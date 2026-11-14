@@ -92,7 +92,7 @@ ds:Subcomponent
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Subcomponent" ;
     ds:sort 1.0 ;
-    skos:definition "A named part of a Component that has design-system identity but is typically not used independently outside its parent" .
+    skos:definition "A named part of a UIBlock that has design-system identity but is typically not used independently outside its parent" .
 
 ds:Group
     a owl:Class ;
@@ -429,24 +429,24 @@ ds:standalone
     rdfs:domain ds:Subcomponent ;
     rdfs:range xsd:boolean ;
     rdfs:label "standalone" ;
-    skos:definition "Whether this subcomponent can be used independently outside its parent component" ;
+    skos:definition "Whether this subcomponent can be used independently outside its parent block" ;
     ds:acceptanceCriteria "Must be true or false. When true, the subcomponent may appear in UIs without its parent." .
 
 ds:parentComponent
     a owl:ObjectProperty ;
     rdfs:domain ds:Subcomponent ;
-    rdfs:range ds:Component ;
+    rdfs:range ds:UIBlock ;
     rdfs:label "parentComponent" ;
-    skos:definition "The component to which this subcomponent structurally belongs" ;
-    ds:acceptanceCriteria "Must reference a valid ds:Component instance" .
+    skos:definition "The UIBlock to which this subcomponent structurally belongs" ;
+    ds:acceptanceCriteria "Must reference a valid ds:UIBlock instance" .
 
 ds:hasSubcomponent
     a owl:ObjectProperty ;
-    rdfs:domain ds:Component ;
+    rdfs:domain ds:UIBlock ;
     rdfs:range ds:Subcomponent ;
     owl:inverseOf ds:parentComponent ;
     rdfs:label "hasSubcomponent" ;
-    skos:definition "Subcomponents that are structural parts of this component" ;
+    skos:definition "Subcomponents that are structural parts of this UIBlock" ;
     ds:acceptanceCriteria "Inverse of ds:parentComponent. Each referenced entity must be a ds:Subcomponent." .
 
 # Layout
