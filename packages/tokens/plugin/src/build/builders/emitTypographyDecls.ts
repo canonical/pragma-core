@@ -15,6 +15,7 @@ export default function emitTypographyDecls(
   resolvedExtensions: Record<string, unknown> | undefined,
   sourceFile: string | undefined,
   emittedProperties: EmittedPropertyRegistry,
+  inheritedExtensions?: Record<string, unknown>,
 ) {
   const cssVar = convertTokenIdToCssVar(t.id);
   if (t.type === "SINGLE_VALUE") {
@@ -47,7 +48,10 @@ export default function emitTypographyDecls(
     // does not model and would otherwise be dropped (see typographyExtensions).
     const subProps: Record<string, string> = {
       ...t.value,
-      ...typographyExtensionDecls(resolvedExtensions ?? t.token.$extensions),
+      ...typographyExtensionDecls(
+        resolvedExtensions ?? t.token.$extensions,
+        inheritedExtensions,
+      ),
     };
     for (const [suffix, val] of Object.entries(subProps)) {
       const subVar = `${cssVar}-${suffix}`;

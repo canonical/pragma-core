@@ -1238,6 +1238,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-heading-5-letter-spacing: var(--dimension-letter-spacing-default);
 		--typography-heading-5-line-height-dimension: var(--dimension-300);
 		--typography-heading-5-font-variant-numeric: oldstyle-nums;
+		--typography-heading-5-font-variant: normal;
 		--typography-heading-5-bold-font-family: var(--typography-font-family-default);
 		--typography-heading-5-bold-font-size: var(--dimension-size-font-size-400);
 		--typography-heading-5-bold-font-weight: var(--typography-weight-bold);
@@ -21890,7 +21891,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 535,
+        "line": 536,
         "atRules": [
           {
             "name": "layer",
@@ -21964,7 +21965,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 536,
+        "line": 537,
         "atRules": [
           {
             "name": "layer",
@@ -22038,7 +22039,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 537,
+        "line": 538,
         "atRules": [
           {
             "name": "layer",
@@ -22112,7 +22113,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 538,
+        "line": 539,
         "atRules": [
           {
             "name": "layer",
@@ -22186,7 +22187,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 539,
+        "line": 540,
         "atRules": [
           {
             "name": "layer",
@@ -22260,7 +22261,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 540,
+        "line": 541,
         "atRules": [
           {
             "name": "layer",
@@ -22334,7 +22335,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 541,
+        "line": 542,
         "atRules": [
           {
             "name": "layer",
@@ -22408,7 +22409,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 542,
+        "line": 543,
         "atRules": [
           {
             "name": "layer",
@@ -22482,7 +22483,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 543,
+        "line": 544,
         "atRules": [
           {
             "name": "layer",
@@ -22556,7 +22557,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 544,
+        "line": 545,
         "atRules": [
           {
             "name": "layer",
@@ -22630,7 +22631,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 545,
+        "line": 546,
         "atRules": [
           {
             "name": "layer",
@@ -22704,7 +22705,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 546,
+        "line": 547,
         "atRules": [
           {
             "name": "layer",
@@ -22778,7 +22779,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 547,
+        "line": 548,
         "atRules": [
           {
             "name": "layer",
@@ -22852,7 +22853,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 548,
+        "line": 549,
         "atRules": [
           {
             "name": "layer",
@@ -22926,7 +22927,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 549,
+        "line": 550,
         "atRules": [
           {
             "name": "layer",
@@ -23000,7 +23001,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 550,
+        "line": 551,
         "atRules": [
           {
             "name": "layer",
@@ -23074,7 +23075,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 551,
+        "line": 552,
         "atRules": [
           {
             "name": "layer",
@@ -23148,7 +23149,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 552,
+        "line": 553,
         "atRules": [
           {
             "name": "layer",
@@ -23222,7 +23223,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 553,
+        "line": 554,
         "atRules": [
           {
             "name": "layer",
@@ -23296,7 +23297,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 554,
+        "line": 555,
         "atRules": [
           {
             "name": "layer",
@@ -23370,7 +23371,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 555,
+        "line": 556,
         "atRules": [
           {
             "name": "layer",
@@ -23444,7 +23445,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 556,
+        "line": 557,
         "atRules": [
           {
             "name": "layer",
@@ -23518,7 +23519,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 557,
+        "line": 558,
         "atRules": [
           {
             "name": "layer",
@@ -23592,7 +23593,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 558,
+        "line": 559,
         "atRules": [
           {
             "name": "layer",
@@ -23666,7 +23667,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 559,
+        "line": 560,
         "atRules": [
           {
             "name": "layer",
@@ -23740,7 +23741,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 560,
+        "line": 561,
         "atRules": [
           {
             "name": "layer",
@@ -23814,7 +23815,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 561,
+        "line": 562,
         "atRules": [
           {
             "name": "layer",
@@ -23888,7 +23889,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 562,
+        "line": 563,
         "atRules": [
           {
             "name": "layer",
@@ -23962,7 +23963,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 563,
+        "line": 564,
         "atRules": [
           {
             "name": "layer",
@@ -24036,7 +24037,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 564,
+        "line": 565,
         "atRules": [
           {
             "name": "layer",
@@ -24110,7 +24111,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 565,
+        "line": 566,
         "atRules": [
           {
             "name": "layer",
@@ -24184,7 +24185,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 566,
+        "line": 567,
         "atRules": [
           {
             "name": "layer",
@@ -24258,7 +24259,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 567,
+        "line": 568,
         "atRules": [
           {
             "name": "layer",
@@ -24332,7 +24333,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 568,
+        "line": 569,
         "atRules": [
           {
             "name": "layer",
@@ -24406,7 +24407,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 569,
+        "line": 570,
         "atRules": [
           {
             "name": "layer",
@@ -24480,7 +24481,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 570,
+        "line": 571,
         "atRules": [
           {
             "name": "layer",
@@ -24554,7 +24555,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 571,
+        "line": 572,
         "atRules": [
           {
             "name": "layer",
@@ -24628,7 +24629,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 572,
+        "line": 573,
         "atRules": [
           {
             "name": "layer",
@@ -24702,7 +24703,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 573,
+        "line": 574,
         "atRules": [
           {
             "name": "layer",
@@ -24776,7 +24777,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 574,
+        "line": 575,
         "atRules": [
           {
             "name": "layer",
@@ -24850,7 +24851,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 575,
+        "line": 576,
         "atRules": [
           {
             "name": "layer",
@@ -24924,7 +24925,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 576,
+        "line": 577,
         "atRules": [
           {
             "name": "layer",
@@ -24998,7 +24999,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 577,
+        "line": 578,
         "atRules": [
           {
             "name": "layer",
@@ -25072,7 +25073,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 578,
+        "line": 579,
         "atRules": [
           {
             "name": "layer",
@@ -25146,7 +25147,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 579,
+        "line": 580,
         "atRules": [
           {
             "name": "layer",
@@ -25220,7 +25221,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 580,
+        "line": 581,
         "atRules": [
           {
             "name": "layer",
@@ -25294,7 +25295,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 581,
+        "line": 582,
         "atRules": [
           {
             "name": "layer",
@@ -25368,7 +25369,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 582,
+        "line": 583,
         "atRules": [
           {
             "name": "layer",
@@ -25442,7 +25443,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 583,
+        "line": 584,
         "atRules": [
           {
             "name": "layer",
@@ -25516,7 +25517,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 584,
+        "line": 585,
         "atRules": [
           {
             "name": "layer",
@@ -25590,7 +25591,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 585,
+        "line": 586,
         "atRules": [
           {
             "name": "layer",
@@ -25664,7 +25665,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 586,
+        "line": 587,
         "atRules": [
           {
             "name": "layer",
@@ -25738,7 +25739,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 587,
+        "line": 588,
         "atRules": [
           {
             "name": "layer",
@@ -25812,7 +25813,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 588,
+        "line": 589,
         "atRules": [
           {
             "name": "layer",
@@ -25886,7 +25887,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 589,
+        "line": 590,
         "atRules": [
           {
             "name": "layer",
@@ -25960,7 +25961,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 590,
+        "line": 591,
         "atRules": [
           {
             "name": "layer",
@@ -26034,7 +26035,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 591,
+        "line": 592,
         "atRules": [
           {
             "name": "layer",
@@ -26108,7 +26109,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 592,
+        "line": 593,
         "atRules": [
           {
             "name": "layer",
@@ -26169,9 +26170,20 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
         ]
       },
       {
+        "selector": ".docs",
+        "file": "modifiers.typography.css",
+        "line": 419,
+        "atRules": [
+          {
+            "name": "layer",
+            "prelude": "ds.modifiers"
+          }
+        ]
+      },
+      {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 593,
+        "line": 594,
         "atRules": [
           {
             "name": "layer",
@@ -26245,7 +26257,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 594,
+        "line": 595,
         "atRules": [
           {
             "name": "layer",
@@ -26308,7 +26320,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 419,
+        "line": 420,
         "atRules": [
           {
             "name": "layer",
@@ -26319,7 +26331,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 595,
+        "line": 596,
         "atRules": [
           {
             "name": "layer",
@@ -26382,7 +26394,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 420,
+        "line": 421,
         "atRules": [
           {
             "name": "layer",
@@ -26393,7 +26405,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 596,
+        "line": 597,
         "atRules": [
           {
             "name": "layer",
@@ -26456,7 +26468,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 421,
+        "line": 422,
         "atRules": [
           {
             "name": "layer",
@@ -26467,7 +26479,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 597,
+        "line": 598,
         "atRules": [
           {
             "name": "layer",
@@ -26530,7 +26542,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 422,
+        "line": 423,
         "atRules": [
           {
             "name": "layer",
@@ -26541,7 +26553,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 598,
+        "line": 599,
         "atRules": [
           {
             "name": "layer",
@@ -26604,7 +26616,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 423,
+        "line": 424,
         "atRules": [
           {
             "name": "layer",
@@ -26615,7 +26627,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 599,
+        "line": 600,
         "atRules": [
           {
             "name": "layer",
@@ -26678,7 +26690,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 424,
+        "line": 425,
         "atRules": [
           {
             "name": "layer",
@@ -26689,7 +26701,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 600,
+        "line": 601,
         "atRules": [
           {
             "name": "layer",
@@ -26752,7 +26764,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 425,
+        "line": 426,
         "atRules": [
           {
             "name": "layer",
@@ -26763,7 +26775,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 601,
+        "line": 602,
         "atRules": [
           {
             "name": "layer",
@@ -26826,7 +26838,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 426,
+        "line": 427,
         "atRules": [
           {
             "name": "layer",
@@ -26837,7 +26849,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 602,
+        "line": 603,
         "atRules": [
           {
             "name": "layer",
@@ -26900,7 +26912,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 427,
+        "line": 428,
         "atRules": [
           {
             "name": "layer",
@@ -26911,7 +26923,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 603,
+        "line": 604,
         "atRules": [
           {
             "name": "layer",
@@ -26974,7 +26986,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 428,
+        "line": 429,
         "atRules": [
           {
             "name": "layer",
@@ -26985,7 +26997,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 604,
+        "line": 605,
         "atRules": [
           {
             "name": "layer",
@@ -27048,7 +27060,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 429,
+        "line": 430,
         "atRules": [
           {
             "name": "layer",
@@ -27059,7 +27071,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 605,
+        "line": 606,
         "atRules": [
           {
             "name": "layer",
@@ -27122,7 +27134,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 430,
+        "line": 431,
         "atRules": [
           {
             "name": "layer",
@@ -27133,7 +27145,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 606,
+        "line": 607,
         "atRules": [
           {
             "name": "layer",
@@ -27196,7 +27208,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 431,
+        "line": 432,
         "atRules": [
           {
             "name": "layer",
@@ -27207,7 +27219,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 607,
+        "line": 608,
         "atRules": [
           {
             "name": "layer",
@@ -27270,7 +27282,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 432,
+        "line": 433,
         "atRules": [
           {
             "name": "layer",
@@ -27281,7 +27293,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 608,
+        "line": 609,
         "atRules": [
           {
             "name": "layer",
@@ -27344,7 +27356,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 433,
+        "line": 434,
         "atRules": [
           {
             "name": "layer",
@@ -27355,7 +27367,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 609,
+        "line": 610,
         "atRules": [
           {
             "name": "layer",
@@ -27418,7 +27430,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 434,
+        "line": 435,
         "atRules": [
           {
             "name": "layer",
@@ -27429,7 +27441,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 610,
+        "line": 611,
         "atRules": [
           {
             "name": "layer",
@@ -27492,7 +27504,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 435,
+        "line": 436,
         "atRules": [
           {
             "name": "layer",
@@ -27503,7 +27515,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 611,
+        "line": 612,
         "atRules": [
           {
             "name": "layer",
@@ -27566,7 +27578,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 436,
+        "line": 437,
         "atRules": [
           {
             "name": "layer",
@@ -27577,7 +27589,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 612,
+        "line": 613,
         "atRules": [
           {
             "name": "layer",
@@ -27640,7 +27652,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 437,
+        "line": 438,
         "atRules": [
           {
             "name": "layer",
@@ -27651,7 +27663,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 613,
+        "line": 614,
         "atRules": [
           {
             "name": "layer",
@@ -27714,7 +27726,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 438,
+        "line": 439,
         "atRules": [
           {
             "name": "layer",
@@ -27725,7 +27737,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 614,
+        "line": 615,
         "atRules": [
           {
             "name": "layer",
@@ -27788,7 +27800,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 439,
+        "line": 440,
         "atRules": [
           {
             "name": "layer",
@@ -27799,7 +27811,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 615,
+        "line": 616,
         "atRules": [
           {
             "name": "layer",
@@ -27862,7 +27874,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 440,
+        "line": 441,
         "atRules": [
           {
             "name": "layer",
@@ -27873,7 +27885,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 616,
+        "line": 617,
         "atRules": [
           {
             "name": "layer",
@@ -27936,7 +27948,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 441,
+        "line": 442,
         "atRules": [
           {
             "name": "layer",
@@ -27947,7 +27959,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 617,
+        "line": 618,
         "atRules": [
           {
             "name": "layer",
@@ -28010,7 +28022,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 442,
+        "line": 443,
         "atRules": [
           {
             "name": "layer",
@@ -28021,7 +28033,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 618,
+        "line": 619,
         "atRules": [
           {
             "name": "layer",
@@ -28084,7 +28096,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 443,
+        "line": 444,
         "atRules": [
           {
             "name": "layer",
@@ -28095,7 +28107,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 619,
+        "line": 620,
         "atRules": [
           {
             "name": "layer",
@@ -28158,7 +28170,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 444,
+        "line": 445,
         "atRules": [
           {
             "name": "layer",
@@ -28169,7 +28181,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 620,
+        "line": 621,
         "atRules": [
           {
             "name": "layer",
@@ -28232,7 +28244,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 445,
+        "line": 446,
         "atRules": [
           {
             "name": "layer",
@@ -28243,7 +28255,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 621,
+        "line": 622,
         "atRules": [
           {
             "name": "layer",
@@ -28306,7 +28318,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 446,
+        "line": 447,
         "atRules": [
           {
             "name": "layer",
@@ -28317,7 +28329,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 622,
+        "line": 623,
         "atRules": [
           {
             "name": "layer",
@@ -28380,7 +28392,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 447,
+        "line": 448,
         "atRules": [
           {
             "name": "layer",
@@ -28391,7 +28403,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 623,
+        "line": 624,
         "atRules": [
           {
             "name": "layer",
@@ -28454,7 +28466,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 448,
+        "line": 449,
         "atRules": [
           {
             "name": "layer",
@@ -28465,7 +28477,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 624,
+        "line": 625,
         "atRules": [
           {
             "name": "layer",
@@ -28528,7 +28540,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 449,
+        "line": 450,
         "atRules": [
           {
             "name": "layer",
@@ -28539,7 +28551,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 625,
+        "line": 626,
         "atRules": [
           {
             "name": "layer",
@@ -28602,7 +28614,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 450,
+        "line": 451,
         "atRules": [
           {
             "name": "layer",
@@ -28613,7 +28625,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 626,
+        "line": 627,
         "atRules": [
           {
             "name": "layer",
@@ -28676,7 +28688,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 451,
+        "line": 452,
         "atRules": [
           {
             "name": "layer",
@@ -28687,7 +28699,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 627,
+        "line": 628,
         "atRules": [
           {
             "name": "layer",
@@ -28750,7 +28762,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 452,
+        "line": 453,
         "atRules": [
           {
             "name": "layer",
@@ -28761,7 +28773,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 628,
+        "line": 629,
         "atRules": [
           {
             "name": "layer",
@@ -28824,7 +28836,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 453,
+        "line": 454,
         "atRules": [
           {
             "name": "layer",
@@ -28835,7 +28847,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 629,
+        "line": 630,
         "atRules": [
           {
             "name": "layer",
@@ -28898,7 +28910,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 454,
+        "line": 455,
         "atRules": [
           {
             "name": "layer",
@@ -28909,7 +28921,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 630,
+        "line": 631,
         "atRules": [
           {
             "name": "layer",
@@ -28972,7 +28984,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 455,
+        "line": 456,
         "atRules": [
           {
             "name": "layer",
@@ -28983,7 +28995,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 631,
+        "line": 632,
         "atRules": [
           {
             "name": "layer",
@@ -29046,7 +29058,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 456,
+        "line": 457,
         "atRules": [
           {
             "name": "layer",
@@ -29057,7 +29069,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 632,
+        "line": 633,
         "atRules": [
           {
             "name": "layer",
@@ -29120,7 +29132,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 457,
+        "line": 458,
         "atRules": [
           {
             "name": "layer",
@@ -29131,7 +29143,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 633,
+        "line": 634,
         "atRules": [
           {
             "name": "layer",
@@ -29194,7 +29206,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 458,
+        "line": 459,
         "atRules": [
           {
             "name": "layer",
@@ -29205,7 +29217,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 634,
+        "line": 635,
         "atRules": [
           {
             "name": "layer",
@@ -29268,7 +29280,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 459,
+        "line": 460,
         "atRules": [
           {
             "name": "layer",
@@ -29279,7 +29291,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 635,
+        "line": 636,
         "atRules": [
           {
             "name": "layer",
@@ -29342,7 +29354,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 460,
+        "line": 461,
         "atRules": [
           {
             "name": "layer",
@@ -29353,7 +29365,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 636,
+        "line": 637,
         "atRules": [
           {
             "name": "layer",
@@ -29416,7 +29428,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 461,
+        "line": 462,
         "atRules": [
           {
             "name": "layer",
@@ -29427,7 +29439,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 637,
+        "line": 638,
         "atRules": [
           {
             "name": "layer",
@@ -29490,7 +29502,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 462,
+        "line": 463,
         "atRules": [
           {
             "name": "layer",
@@ -29501,7 +29513,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 638,
+        "line": 639,
         "atRules": [
           {
             "name": "layer",
@@ -29564,7 +29576,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 463,
+        "line": 464,
         "atRules": [
           {
             "name": "layer",
@@ -29575,7 +29587,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 639,
+        "line": 640,
         "atRules": [
           {
             "name": "layer",
@@ -29638,7 +29650,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 464,
+        "line": 465,
         "atRules": [
           {
             "name": "layer",
@@ -29649,7 +29661,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 640,
+        "line": 641,
         "atRules": [
           {
             "name": "layer",
@@ -29712,7 +29724,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 465,
+        "line": 466,
         "atRules": [
           {
             "name": "layer",
@@ -29723,7 +29735,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 641,
+        "line": 642,
         "atRules": [
           {
             "name": "layer",
@@ -29786,7 +29798,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 466,
+        "line": 467,
         "atRules": [
           {
             "name": "layer",
@@ -29797,7 +29809,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 642,
+        "line": 643,
         "atRules": [
           {
             "name": "layer",
@@ -29860,7 +29872,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 467,
+        "line": 468,
         "atRules": [
           {
             "name": "layer",
@@ -29871,7 +29883,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 643,
+        "line": 644,
         "atRules": [
           {
             "name": "layer",
@@ -29934,7 +29946,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 468,
+        "line": 469,
         "atRules": [
           {
             "name": "layer",
@@ -29945,7 +29957,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 644,
+        "line": 645,
         "atRules": [
           {
             "name": "layer",
@@ -30008,7 +30020,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 469,
+        "line": 470,
         "atRules": [
           {
             "name": "layer",
@@ -30019,7 +30031,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 645,
+        "line": 646,
         "atRules": [
           {
             "name": "layer",
@@ -30082,7 +30094,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 470,
+        "line": 471,
         "atRules": [
           {
             "name": "layer",
@@ -30093,7 +30105,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 646,
+        "line": 647,
         "atRules": [
           {
             "name": "layer",
@@ -30156,7 +30168,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 471,
+        "line": 472,
         "atRules": [
           {
             "name": "layer",
@@ -30167,7 +30179,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 647,
+        "line": 648,
         "atRules": [
           {
             "name": "layer",
@@ -30230,7 +30242,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 472,
+        "line": 473,
         "atRules": [
           {
             "name": "layer",
@@ -30241,7 +30253,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 648,
+        "line": 649,
         "atRules": [
           {
             "name": "layer",
@@ -30304,7 +30316,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 473,
+        "line": 474,
         "atRules": [
           {
             "name": "layer",
@@ -30315,7 +30327,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 649,
+        "line": 650,
         "atRules": [
           {
             "name": "layer",
@@ -30378,7 +30390,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 474,
+        "line": 475,
         "atRules": [
           {
             "name": "layer",
@@ -30389,7 +30401,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 650,
+        "line": 651,
         "atRules": [
           {
             "name": "layer",
@@ -30452,7 +30464,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 475,
+        "line": 476,
         "atRules": [
           {
             "name": "layer",
@@ -30463,7 +30475,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 651,
+        "line": 652,
         "atRules": [
           {
             "name": "layer",
@@ -30526,7 +30538,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 476,
+        "line": 477,
         "atRules": [
           {
             "name": "layer",
@@ -30537,7 +30549,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 652,
+        "line": 653,
         "atRules": [
           {
             "name": "layer",
@@ -30600,7 +30612,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 477,
+        "line": 478,
         "atRules": [
           {
             "name": "layer",
@@ -30611,7 +30623,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 653,
+        "line": 654,
         "atRules": [
           {
             "name": "layer",
@@ -30674,7 +30686,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 478,
+        "line": 479,
         "atRules": [
           {
             "name": "layer",
@@ -30685,7 +30697,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 654,
+        "line": 655,
         "atRules": [
           {
             "name": "layer",
@@ -30748,7 +30760,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 479,
+        "line": 480,
         "atRules": [
           {
             "name": "layer",
@@ -30759,7 +30771,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 655,
+        "line": 656,
         "atRules": [
           {
             "name": "layer",
@@ -30822,7 +30834,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 480,
+        "line": 481,
         "atRules": [
           {
             "name": "layer",
@@ -30833,7 +30845,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 656,
+        "line": 657,
         "atRules": [
           {
             "name": "layer",
@@ -30896,7 +30908,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 481,
+        "line": 482,
         "atRules": [
           {
             "name": "layer",
@@ -30907,7 +30919,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 657,
+        "line": 658,
         "atRules": [
           {
             "name": "layer",
@@ -30970,7 +30982,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 482,
+        "line": 483,
         "atRules": [
           {
             "name": "layer",
@@ -30981,7 +30993,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 658,
+        "line": 659,
         "atRules": [
           {
             "name": "layer",
@@ -31044,7 +31056,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 483,
+        "line": 484,
         "atRules": [
           {
             "name": "layer",
@@ -31055,7 +31067,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 659,
+        "line": 660,
         "atRules": [
           {
             "name": "layer",
@@ -31118,7 +31130,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 484,
+        "line": 485,
         "atRules": [
           {
             "name": "layer",
@@ -31129,7 +31141,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 660,
+        "line": 661,
         "atRules": [
           {
             "name": "layer",
@@ -31192,7 +31204,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 485,
+        "line": 486,
         "atRules": [
           {
             "name": "layer",
@@ -31203,7 +31215,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 661,
+        "line": 662,
         "atRules": [
           {
             "name": "layer",
@@ -31266,7 +31278,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 486,
+        "line": 487,
         "atRules": [
           {
             "name": "layer",
@@ -31277,7 +31289,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 662,
+        "line": 663,
         "atRules": [
           {
             "name": "layer",
@@ -31340,7 +31352,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 487,
+        "line": 488,
         "atRules": [
           {
             "name": "layer",
@@ -31351,7 +31363,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 663,
+        "line": 664,
         "atRules": [
           {
             "name": "layer",
@@ -31414,7 +31426,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 488,
+        "line": 489,
         "atRules": [
           {
             "name": "layer",
@@ -31425,7 +31437,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 664,
+        "line": 665,
         "atRules": [
           {
             "name": "layer",
@@ -31488,7 +31500,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 489,
+        "line": 490,
         "atRules": [
           {
             "name": "layer",
@@ -31499,7 +31511,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 665,
+        "line": 666,
         "atRules": [
           {
             "name": "layer",
@@ -31562,7 +31574,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 490,
+        "line": 491,
         "atRules": [
           {
             "name": "layer",
@@ -31573,7 +31585,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 666,
+        "line": 667,
         "atRules": [
           {
             "name": "layer",
@@ -31636,7 +31648,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 491,
+        "line": 492,
         "atRules": [
           {
             "name": "layer",
@@ -31647,7 +31659,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 667,
+        "line": 668,
         "atRules": [
           {
             "name": "layer",
@@ -31710,7 +31722,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 492,
+        "line": 493,
         "atRules": [
           {
             "name": "layer",
@@ -31721,7 +31733,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 668,
+        "line": 669,
         "atRules": [
           {
             "name": "layer",
@@ -31784,7 +31796,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 493,
+        "line": 494,
         "atRules": [
           {
             "name": "layer",
@@ -31795,7 +31807,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 669,
+        "line": 670,
         "atRules": [
           {
             "name": "layer",
@@ -31858,7 +31870,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 494,
+        "line": 495,
         "atRules": [
           {
             "name": "layer",
@@ -31869,7 +31881,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 670,
+        "line": 671,
         "atRules": [
           {
             "name": "layer",
@@ -31932,7 +31944,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 495,
+        "line": 496,
         "atRules": [
           {
             "name": "layer",
@@ -31943,7 +31955,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 671,
+        "line": 672,
         "atRules": [
           {
             "name": "layer",
@@ -32006,7 +32018,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 496,
+        "line": 497,
         "atRules": [
           {
             "name": "layer",
@@ -32017,7 +32029,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 672,
+        "line": 673,
         "atRules": [
           {
             "name": "layer",
@@ -32080,7 +32092,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 497,
+        "line": 498,
         "atRules": [
           {
             "name": "layer",
@@ -32091,7 +32103,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 673,
+        "line": 674,
         "atRules": [
           {
             "name": "layer",
@@ -32154,7 +32166,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 498,
+        "line": 499,
         "atRules": [
           {
             "name": "layer",
@@ -32165,7 +32177,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 674,
+        "line": 675,
         "atRules": [
           {
             "name": "layer",
@@ -32228,7 +32240,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 499,
+        "line": 500,
         "atRules": [
           {
             "name": "layer",
@@ -32239,7 +32251,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 675,
+        "line": 676,
         "atRules": [
           {
             "name": "layer",
@@ -32302,7 +32314,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 500,
+        "line": 501,
         "atRules": [
           {
             "name": "layer",
@@ -32313,7 +32325,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 676,
+        "line": 677,
         "atRules": [
           {
             "name": "layer",
@@ -32376,7 +32388,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 501,
+        "line": 502,
         "atRules": [
           {
             "name": "layer",
@@ -32387,7 +32399,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 677,
+        "line": 678,
         "atRules": [
           {
             "name": "layer",
@@ -32450,7 +32462,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 502,
+        "line": 503,
         "atRules": [
           {
             "name": "layer",
@@ -32461,7 +32473,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 678,
+        "line": 679,
         "atRules": [
           {
             "name": "layer",
@@ -32524,7 +32536,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 503,
+        "line": 504,
         "atRules": [
           {
             "name": "layer",
@@ -32535,7 +32547,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 679,
+        "line": 680,
         "atRules": [
           {
             "name": "layer",
@@ -32598,7 +32610,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 504,
+        "line": 505,
         "atRules": [
           {
             "name": "layer",
@@ -32609,7 +32621,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 680,
+        "line": 681,
         "atRules": [
           {
             "name": "layer",
@@ -32672,7 +32684,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 505,
+        "line": 506,
         "atRules": [
           {
             "name": "layer",
@@ -32683,7 +32695,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 681,
+        "line": 682,
         "atRules": [
           {
             "name": "layer",
@@ -32746,7 +32758,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 506,
+        "line": 507,
         "atRules": [
           {
             "name": "layer",
@@ -32757,7 +32769,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 682,
+        "line": 683,
         "atRules": [
           {
             "name": "layer",
@@ -32820,7 +32832,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 507,
+        "line": 508,
         "atRules": [
           {
             "name": "layer",
@@ -32831,7 +32843,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 683,
+        "line": 684,
         "atRules": [
           {
             "name": "layer",
@@ -32894,7 +32906,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 508,
+        "line": 509,
         "atRules": [
           {
             "name": "layer",
@@ -32905,7 +32917,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 684,
+        "line": 685,
         "atRules": [
           {
             "name": "layer",
@@ -32968,7 +32980,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 509,
+        "line": 510,
         "atRules": [
           {
             "name": "layer",
@@ -32979,7 +32991,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 685,
+        "line": 686,
         "atRules": [
           {
             "name": "layer",
@@ -33042,7 +33054,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 510,
+        "line": 511,
         "atRules": [
           {
             "name": "layer",
@@ -33053,7 +33065,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 686,
+        "line": 687,
         "atRules": [
           {
             "name": "layer",
@@ -33116,7 +33128,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 511,
+        "line": 512,
         "atRules": [
           {
             "name": "layer",
@@ -33127,7 +33139,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 687,
+        "line": 688,
         "atRules": [
           {
             "name": "layer",
@@ -33190,7 +33202,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 512,
+        "line": 513,
         "atRules": [
           {
             "name": "layer",
@@ -33201,7 +33213,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 688,
+        "line": 689,
         "atRules": [
           {
             "name": "layer",
@@ -33264,7 +33276,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 513,
+        "line": 514,
         "atRules": [
           {
             "name": "layer",
@@ -33275,7 +33287,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 689,
+        "line": 690,
         "atRules": [
           {
             "name": "layer",
@@ -33338,7 +33350,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 514,
+        "line": 515,
         "atRules": [
           {
             "name": "layer",
@@ -33349,7 +33361,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 690,
+        "line": 691,
         "atRules": [
           {
             "name": "layer",
@@ -33412,7 +33424,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 515,
+        "line": 516,
         "atRules": [
           {
             "name": "layer",
@@ -33423,7 +33435,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 691,
+        "line": 692,
         "atRules": [
           {
             "name": "layer",
@@ -33486,7 +33498,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 516,
+        "line": 517,
         "atRules": [
           {
             "name": "layer",
@@ -33497,7 +33509,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 692,
+        "line": 693,
         "atRules": [
           {
             "name": "layer",
@@ -33560,7 +33572,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 517,
+        "line": 518,
         "atRules": [
           {
             "name": "layer",
@@ -33571,7 +33583,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 693,
+        "line": 694,
         "atRules": [
           {
             "name": "layer",
@@ -33634,7 +33646,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 518,
+        "line": 519,
         "atRules": [
           {
             "name": "layer",
@@ -33645,7 +33657,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 694,
+        "line": 695,
         "atRules": [
           {
             "name": "layer",
@@ -33708,7 +33720,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 519,
+        "line": 520,
         "atRules": [
           {
             "name": "layer",
@@ -33719,7 +33731,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 695,
+        "line": 696,
         "atRules": [
           {
             "name": "layer",
@@ -33782,7 +33794,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 520,
+        "line": 521,
         "atRules": [
           {
             "name": "layer",
@@ -33793,7 +33805,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 696,
+        "line": 697,
         "atRules": [
           {
             "name": "layer",
@@ -33856,7 +33868,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 521,
+        "line": 522,
         "atRules": [
           {
             "name": "layer",
@@ -33867,7 +33879,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 697,
+        "line": 698,
         "atRules": [
           {
             "name": "layer",
@@ -33930,7 +33942,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 522,
+        "line": 523,
         "atRules": [
           {
             "name": "layer",
@@ -33941,7 +33953,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 698,
+        "line": 699,
         "atRules": [
           {
             "name": "layer",
@@ -34004,7 +34016,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 523,
+        "line": 524,
         "atRules": [
           {
             "name": "layer",
@@ -34015,7 +34027,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 699,
+        "line": 700,
         "atRules": [
           {
             "name": "layer",
@@ -34078,7 +34090,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 524,
+        "line": 525,
         "atRules": [
           {
             "name": "layer",
@@ -34089,7 +34101,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 700,
+        "line": 701,
         "atRules": [
           {
             "name": "layer",
@@ -34152,7 +34164,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 525,
+        "line": 526,
         "atRules": [
           {
             "name": "layer",
@@ -34163,7 +34175,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 701,
+        "line": 702,
         "atRules": [
           {
             "name": "layer",
@@ -34226,7 +34238,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 526,
+        "line": 527,
         "atRules": [
           {
             "name": "layer",
@@ -34237,7 +34249,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 702,
+        "line": 703,
         "atRules": [
           {
             "name": "layer",
@@ -34300,7 +34312,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 527,
+        "line": 528,
         "atRules": [
           {
             "name": "layer",
@@ -34311,7 +34323,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 703,
+        "line": 704,
         "atRules": [
           {
             "name": "layer",
@@ -34374,7 +34386,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 528,
+        "line": 529,
         "atRules": [
           {
             "name": "layer",
@@ -34385,7 +34397,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 704,
+        "line": 705,
         "atRules": [
           {
             "name": "layer",
@@ -34448,7 +34460,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 529,
+        "line": 530,
         "atRules": [
           {
             "name": "layer",
@@ -34459,7 +34471,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 705,
+        "line": 706,
         "atRules": [
           {
             "name": "layer",
@@ -34522,7 +34534,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 530,
+        "line": 531,
         "atRules": [
           {
             "name": "layer",
@@ -34533,7 +34545,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 706,
+        "line": 707,
         "atRules": [
           {
             "name": "layer",
@@ -34596,7 +34608,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 531,
+        "line": 532,
         "atRules": [
           {
             "name": "layer",
@@ -34607,7 +34619,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 707,
+        "line": 708,
         "atRules": [
           {
             "name": "layer",
@@ -34670,7 +34682,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".docs",
         "file": "modifiers.typography.css",
-        "line": 532,
+        "line": 533,
         "atRules": [
           {
             "name": "layer",
@@ -34681,7 +34693,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 708,
+        "line": 709,
         "atRules": [
           {
             "name": "layer",
@@ -34722,7 +34734,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 709,
+        "line": 710,
         "atRules": [
           {
             "name": "layer",
@@ -34763,7 +34775,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 710,
+        "line": 711,
         "atRules": [
           {
             "name": "layer",
@@ -34804,7 +34816,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 711,
+        "line": 712,
         "atRules": [
           {
             "name": "layer",
@@ -34845,7 +34857,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 712,
+        "line": 713,
         "atRules": [
           {
             "name": "layer",
@@ -34886,7 +34898,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 713,
+        "line": 714,
         "atRules": [
           {
             "name": "layer",
@@ -34927,7 +34939,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 714,
+        "line": 715,
         "atRules": [
           {
             "name": "layer",
@@ -34968,7 +34980,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 715,
+        "line": 716,
         "atRules": [
           {
             "name": "layer",
@@ -35009,7 +35021,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 716,
+        "line": 717,
         "atRules": [
           {
             "name": "layer",
@@ -35050,7 +35062,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 717,
+        "line": 718,
         "atRules": [
           {
             "name": "layer",
@@ -35091,7 +35103,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 718,
+        "line": 719,
         "atRules": [
           {
             "name": "layer",
@@ -35132,7 +35144,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 719,
+        "line": 720,
         "atRules": [
           {
             "name": "layer",
@@ -35173,7 +35185,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 720,
+        "line": 721,
         "atRules": [
           {
             "name": "layer",
@@ -35214,7 +35226,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".site",
         "file": "modifiers.typography.css",
-        "line": 721,
+        "line": 722,
         "atRules": [
           {
             "name": "layer",

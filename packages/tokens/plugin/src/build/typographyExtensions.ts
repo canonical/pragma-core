@@ -86,8 +86,26 @@ const FIGURE_STYLE_CSS: Record<string, string> = {
 /**
  * Extra typography sub-properties from a token's canonical `$extensions`.
  * Returns `{}` when the token has no extension or only default/normal values.
+ *
+ * `inherited` is the same token's extension in the default product context. A
+ * product context whose token returns to the default letter case or figure
+ * style would otherwise emit nothing and keep the inherited variant, so it
+ * emits an explicit `normal` instead.
  */
 export function typographyExtensionDecls(
+  $extensions: Record<string, unknown> | undefined,
+  inherited?: Record<string, unknown>,
+): Record<string, string> {
+  const out = ownTypographyExtensionDecls($extensions);
+  if (!inherited) return out;
+  const base = ownTypographyExtensionDecls(inherited);
+  for (const property of ["font-variant", "font-variant-numeric"]) {
+    if (base[property] && !out[property]) out[property] = "normal";
+  }
+  return out;
+}
+
+function ownTypographyExtensionDecls(
   $extensions: Record<string, unknown> | undefined,
 ): Record<string, string> {
   const ext = $extensions?.["com.canonical.typography"] as

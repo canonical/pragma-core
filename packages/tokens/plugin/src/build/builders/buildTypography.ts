@@ -109,6 +109,7 @@ export default function buildTypography(
         contextExtensions[t.id],
         sourceCatalog?.get(t.id)?.sourceFile,
         emittedProperties,
+        baseExtensions[t.id],
       );
     }
     if (

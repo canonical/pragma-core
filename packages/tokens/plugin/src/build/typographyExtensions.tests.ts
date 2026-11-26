@@ -60,6 +60,33 @@ describe("typographyExtensionDecls", () => {
     ).toEqual({});
   });
 
+  it("resets a variant the default product context sets and this one does not", () => {
+    expect(
+      typographyExtensionDecls(
+        ext({
+          letterCase: ref("letterCase/default"),
+          figureStyle: ref("figureStyle/oldStyleFigure"),
+        }),
+        ext({
+          letterCase: ref("letterCase/smallcaps"),
+          figureStyle: ref("figureStyle/oldStyleFigure"),
+        }),
+      ),
+    ).toEqual({
+      "font-variant": "normal",
+      "font-variant-numeric": "oldstyle-nums",
+    });
+  });
+
+  it("adds nothing when the inherited token also uses the defaults", () => {
+    expect(
+      typographyExtensionDecls(
+        ext({ letterCase: ref("letterCase/default") }),
+        ext({ letterCase: ref("letterCase/default") }),
+      ),
+    ).toEqual({});
+  });
+
   it("returns {} when there is no canonical typography extension", () => {
     expect(typographyExtensionDecls(undefined)).toEqual({});
     expect(typographyExtensionDecls({})).toEqual({});
