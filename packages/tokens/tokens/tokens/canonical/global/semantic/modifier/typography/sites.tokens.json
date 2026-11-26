@@ -3,6 +3,126 @@
   "typography": {
     "$type": "typography",
     "heading": {
+      "1": {
+        "$root": {
+          "$value": {
+            "fontFamily": "{typography.fontFamily.default}",
+            "fontSize": "{dimension.size.fontSize.700}",
+            "fontWeight": "{typography.weight.regular}",
+            "lineHeight": "{number.lineHeight.700}",
+            "letterSpacing": "{dimension.letterSpacing.default}"
+          },
+          "$extensions": {
+            "com.canonical.typography": {
+              "$value": {
+                "letterCase": {
+                  "$ref": "#/typography/letterCase/default/$extensions/com.canonical.typography/$value"
+                },
+                "figureStyle": {
+                  "$ref": "#/typography/figureStyle/oldStyleFigure/$extensions/com.canonical.typography/$value"
+                },
+                "lineHeightDimension": {
+                  "$ref": "#/dimension/600/$value"
+                }
+              }
+            }
+          },
+          "$description": "Primary page heading (e.g. for main titles and hero sections) (42px) (Some properties of this token are not yet supported by the W3C DTCG specification, so they are stored in $extensions and require a token transformer compatible with Canonical design system extensions.)"
+        },
+        "bold": {
+          "$value": {
+            "fontFamily": {
+              "$ref": "#/typography/heading/1/$root/$value/fontFamily"
+            },
+            "fontSize": {
+              "$ref": "#/typography/heading/1/$root/$value/fontSize"
+            },
+            "fontWeight": "{typography.weight.semiBold}",
+            "lineHeight": {
+              "$ref": "#/typography/heading/1/$root/$value/lineHeight"
+            },
+            "letterSpacing": {
+              "$ref": "#/typography/heading/1/$root/$value/letterSpacing"
+            }
+          },
+          "$extensions": {
+            "com.canonical.typography": {
+              "$value": {
+                "letterCase": {
+                  "$ref": "#/typography/heading/1/$root/$extensions/com.canonical.typography/$value/letterCase"
+                },
+                "figureStyle": {
+                  "$ref": "#/typography/heading/1/$root/$extensions/com.canonical.typography/$value/figureStyle"
+                },
+                "lineHeightDimension": {
+                  "$ref": "#/typography/heading/1/$root/$extensions/com.canonical.typography/$value/lineHeightDimension"
+                }
+              }
+            }
+          },
+          "$description": "Bold variant of heading 1 for additional emphasis (42px) (Some properties of this token are not yet supported by the W3C DTCG specification, so they are stored in $extensions and require a token transformer compatible with Canonical design system extensions.)"
+        }
+      },
+      "2": {
+        "$root": {
+          "$value": {
+            "fontFamily": "{typography.fontFamily.default}",
+            "fontSize": "{dimension.size.fontSize.700}",
+            "fontWeight": "{typography.weight.extraLight}",
+            "lineHeight": "{number.lineHeight.700}",
+            "letterSpacing": "{dimension.letterSpacing.default}"
+          },
+          "$extensions": {
+            "com.canonical.typography": {
+              "$value": {
+                "letterCase": {
+                  "$ref": "#/typography/letterCase/default/$extensions/com.canonical.typography/$value"
+                },
+                "figureStyle": {
+                  "$ref": "#/typography/figureStyle/oldStyleFigure/$extensions/com.canonical.typography/$value"
+                },
+                "lineHeightDimension": {
+                  "$ref": "#/dimension/600/$value"
+                }
+              }
+            }
+          },
+          "$description": "Secondary page heading (42px) (Some properties of this token are not yet supported by the W3C DTCG specification, so they are stored in $extensions and require a token transformer compatible with Canonical design system extensions.)"
+        },
+        "bold": {
+          "$value": {
+            "fontFamily": {
+              "$ref": "#/typography/heading/2/$root/$value/fontFamily"
+            },
+            "fontSize": {
+              "$ref": "#/typography/heading/2/$root/$value/fontSize"
+            },
+            "fontWeight": "{typography.weight.regular}",
+            "lineHeight": {
+              "$ref": "#/typography/heading/2/$root/$value/lineHeight"
+            },
+            "letterSpacing": {
+              "$ref": "#/typography/heading/2/$root/$value/letterSpacing"
+            }
+          },
+          "$extensions": {
+            "com.canonical.typography": {
+              "$value": {
+                "letterCase": {
+                  "$ref": "#/typography/heading/2/$root/$extensions/com.canonical.typography/$value/letterCase"
+                },
+                "figureStyle": {
+                  "$ref": "#/typography/heading/2/$root/$extensions/com.canonical.typography/$value/figureStyle"
+                },
+                "lineHeightDimension": {
+                  "$ref": "#/typography/heading/2/$root/$extensions/com.canonical.typography/$value/lineHeightDimension"
+                }
+              }
+            }
+          },
+          "$description": "Bold variant of heading 2 for additional emphasis (42px) (Some properties of this token are not yet supported by the W3C DTCG specification, so they are stored in $extensions and require a token transformer compatible with Canonical design system extensions.)"
+        }
+      },
       "display": {
         "$root": {
           "$value": {
