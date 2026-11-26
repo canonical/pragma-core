@@ -1233,7 +1233,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-heading-4-bold-line-height-dimension: var(--dimension-400);
 		--typography-heading-5-font-family: var(--typography-font-family-default);
 		--typography-heading-5-font-size: var(--dimension-size-font-size-400);
-		--typography-heading-5-font-weight: var(--typography-weight-semi-bold);
+		--typography-heading-5-font-weight: var(--typography-weight-medium);
 		--typography-heading-5-line-height: var(--number-line-height-400);
 		--typography-heading-5-letter-spacing: var(--dimension-letter-spacing-default);
 		--typography-heading-5-line-height-dimension: var(--dimension-300);
@@ -1247,14 +1247,14 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-heading-5-bold-line-height-dimension: var(--dimension-300);
 		--typography-heading-6-font-family: var(--typography-font-family-default);
 		--typography-heading-6-font-size: var(--dimension-size-font-size-400);
-		--typography-heading-6-font-weight: var(--typography-weight-regular);
+		--typography-heading-6-font-weight: var(--typography-weight-light);
 		--typography-heading-6-line-height: var(--number-line-height-400);
 		--typography-heading-6-letter-spacing: var(--dimension-letter-spacing-default);
 		--typography-heading-6-line-height-dimension: var(--dimension-300);
 		--typography-heading-6-font-variant-numeric: oldstyle-nums;
 		--typography-heading-6-bold-font-family: var(--typography-font-family-default);
 		--typography-heading-6-bold-font-size: var(--dimension-size-font-size-400);
-		--typography-heading-6-bold-font-weight: var(--typography-weight-semi-bold);
+		--typography-heading-6-bold-font-weight: var(--typography-weight-medium);
 		--typography-heading-6-bold-line-height: var(--number-line-height-400);
 		--typography-heading-6-bold-letter-spacing: var(--dimension-letter-spacing-default);
 		--typography-heading-6-bold-line-height-dimension: var(--dimension-300);

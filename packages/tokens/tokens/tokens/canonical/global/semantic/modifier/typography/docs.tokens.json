@@ -739,7 +739,7 @@
           "$value": {
             "fontFamily": "{typography.fontFamily.default}",
             "fontSize": "{dimension.size.fontSize.400}",
-            "fontWeight": "{typography.weight.semiBold}",
+            "fontWeight": "{typography.weight.medium}",
             "lineHeight": "{number.lineHeight.400}",
             "letterSpacing": "{dimension.letterSpacing.default}"
           },
@@ -799,7 +799,7 @@
           "$value": {
             "fontFamily": "{typography.fontFamily.default}",
             "fontSize": "{dimension.size.fontSize.400}",
-            "fontWeight": "{typography.weight.regular}",
+            "fontWeight": "{typography.weight.light}",
             "lineHeight": "{number.lineHeight.400}",
             "letterSpacing": "{dimension.letterSpacing.default}"
           },
@@ -828,7 +828,7 @@
             "fontSize": {
               "$ref": "#/typography/heading/6/$root/$value/fontSize"
             },
-            "fontWeight": "{typography.weight.semiBold}",
+            "fontWeight": "{typography.weight.medium}",
             "lineHeight": {
               "$ref": "#/typography/heading/6/$root/$value/lineHeight"
             },
