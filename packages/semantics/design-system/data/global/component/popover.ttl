@@ -6,7 +6,6 @@ ds:global.component.popover a ds:Component;
     ds:name "Popover";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;

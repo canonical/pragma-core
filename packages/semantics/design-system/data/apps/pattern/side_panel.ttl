@@ -4,102 +4,134 @@
 
 ds:apps.pattern.side_panel a ds:Pattern;
     ds:name "SidePanel";
-    ds:summary "A side panel is a non-modal surface that overlaps the main area without changing its size, docked to the edge of the viewport, for work that accompanies the current view rather than interrupting it. The view behind stays visible, clickable and tabbable; there is no backdrop, no focus trap and no aria-modal, and focus moves into the panel on open but is never trapped.";
-    ds:anatomyDsl "\n# Authored 2026-09-17 from @canonical/react-ds-app\n# src/lib/SidePanel/styles.css on .ds.side-panel, which IS the <dialog> element.\n# A NON-MODAL dialog (show(), not showModal()): the top layer supplies nothing,\n# so there is no ::backdrop edge (a backdrop is only painted for modal dialogs,\n# and the application behind must stay interactive) and the panel carries its\n# own positioning, stacking and separation.\nnode:\n  uri: apps.pattern.side_panel\n  styles:\n    # Declared only on [open], because a closed <dialog> is display: none by\n    # user-agent rule and an unconditional display would leave it visible.\n    layout.type: flex\n    layout.direction: column\n    # A non-modal dialog is not in the top layer, so docking is ours:\n    # inset-block: 0 and inset-inline-end: 0 against the viewport's inline-end.\n    layout.position: fixed\n    layout.offset.block.start: 0\n    layout.offset.block.end: 0\n    layout.offset.inline.end: 0\n    # The UA stylesheet sets position: absolute, margin: auto (which would\n    # centre the panel), a ~3px border and 1em of padding — each reset\n    # explicitly rather than left undeclared.\n    spacing.external.block.start: 0\n    spacing.external.block.end: 0\n    spacing.external.inline.start: 0\n    spacing.external.inline.end: 0\n    spacing.internal.block.start: 0\n    spacing.internal.block.end: 0\n    appearance.border.style: none\n    # The inline padding lives here, not on the header, content and footer, so\n    # all three sit inside one text column. The implementation reads\n    # --dimension-300 through a component-local custom property; the roster's\n    # spacing.* keys admit spacing. symbols only, so this is the literal value.\n    spacing.internal.inline.start: 0.75rem\n    spacing.internal.inline.end: 0.75rem\n    # The UA's max-size caps are explicitly lifted (max-inline-size: none,\n    # max-block-size: none) and its fit-content height reverted to auto so\n    # inset-block spans the full viewport — nothing to bind.\n    #\n    # inline-size is min(--side-panel-inline-size, 100vw) with the component\n    # token a 33.5rem literal: size.inline takes a token only and\n    # design-tokens ships no size token, so it is not bound.\n    #\n    # Stacking is ours to manage (no top layer); matches the demo's Drawer.\n    layout.stack: 1000\n    appearance.radius: dimension.radius.medium\n    # box-shadow: 0 0 32px 0 rgba(0,0,0,.2) — design-tokens has no shadow token\n    # and no roster key takes one, so it is not bound. Unlike a modal, where the\n    # backdrop separates, the shadow is what separates the panel from the live\n    # page, so it cannot be dropped.\n    #\n    # The surface channels are read on the element itself, not at :root — a\n    # custom property substitutes where it is declared, and at :root the\n    # channels are unset.\n    appearance.background: [surface.color.background, color.background]\n    typography.color: [surface.color.text, color.text]\n    # The dialog itself is the scroller, not the content pane — the scrollbar\n    # sits at the panel's edge, inside the padding; the header and footer stay\n    # visible by sticking to this scrollport.\n    layout.overflow.block: auto\n    layout.overflow.inline: hidden\n    # Don't hand the scroll to the page behind once the panel bottoms out.\n    layout.overscroll: contain\n    # transform carries the slide-in/out; display is transitioned discretely so\n    # the slide-out is seen before the dialog hides. No overlay in the list: it\n    # only applies to top-layer elements. The translate itself is motion state,\n    # not bound.\n    motion.property: \"transform, display\"\n    motion.duration: motion.duration.medium\n    # The base rule ships the exit easing and [open] swaps to the enter one\n    # (motion-easing-accelerate / motion-easing-decelerate); the roster has one\n    # easing key, so the base is bound and the pair noted.\n    motion.easing: motion.easing.accelerate\n    # outline: none on :focus suppresses the container's focus ring for pointer\n    # focus only (:focus-visible keeps it) — state-scoped, left unbound.\n  edges:\n    - node:\n        uri: apps.subcomponent.side_panel-header\n      relation:\n        cardinality: \"1\"      \n        slotName: header\n    - node:\n        uri: apps.subcomponent.side_panel-content\n      relation:\n        cardinality: \"1\"\n        slotName: default\n    - node:\n        uri: apps.subcomponent.side_panel-footer\n      relation:\n        cardinality: \"0..1\"\n        slotName: footer";
-    ds:anatomyClassic "";
-    ds:usage "**When to use**\n\n- When showing details of a selected entity.\n- When there is work that accompanies the current view — inspecting or editing an item while the list/app behind stays visible and usable.  \n- When the user needs to fill a form in applications (per Modal guidance: websites → modals,  apps → side panels or full pages). Use side panels when there are multi-step flows that need layer/nesting.\n- Viewing an item's associated entities when the main listing page can't be filtered to just those.\n\n\n\n**When not to use:**\n\n- Interruptive moments needing an explicit decision — for confirmations, destructive actions, warnings, unsaved-changes alerts  use Modal.\n- Anything requiring the page behind to be inert: the panel has no backdrop, no focus trap, no aria-modal; the application stays clickable and tabbable by design.\n- Opening from inside a modal — a side panel can trigger a modal, never the reverse.\n- When there is Information the user must acknowledge before continuing.";
+    ds:summary "A side panel is a non-modal surface docked to the edge of the viewport, for work that accompanies the current view rather than interrupting it. The overlay type floats above the main area without changing its size. The inline type sits beside the main area. In both, the main view stays visible, clickable and tabbable. There is no backdrop, no focus trap and no `aria-modal`. Focus moves into the panel on open but is never trapped.";
+    ds:anatomyDsl "---\nnode:\n  uri: apps.pattern.side_panel\n  styles:\n    layout.type: flex\n    layout.direction: column\n    # Content that continues past the panel's edges is clipped.\n    layout.overflow: hidden\n    size.width: 480px\n    appearance.background: color.background\n    # The Overlay type is separated from the view behind it by a drop shadow and\n    # the Inline type has none. The roster has no shadow key, and no per-corner\n    # radius key, so neither is bound.\n  edges:\n    - node:\n        uri: apps.subcomponent.side_panel-header\n        styles:\n          # Sits over the top of the content, which clears it with its own top\n          # padding.\n          layout.position: absolute\n          layout.offset.top: 0\n          layout.offset.left: 0\n          size.width: 100%\n      relation:\n        cardinality: \"1\"\n        slotName: header\n    - node:\n        uri: apps.subcomponent.side_panel-footer\n        styles:\n          # Follows the content until the content continues below the panel's\n          # bottom edge, where it is pinned to that edge instead.\n          size.width: 100%\n      relation:\n        cardinality: \"0..1\"\n        slotName: footer\n    - node:\n        role: content\n        styles:\n          layout.type: flex\n          layout.direction: column\n          # Hugs the content until it is taller than the space between the header\n          # and the footer, then fills that space and scrolls.\n          layout.overflow.block: auto\n          spacing.gap: dimension.300\n          # Clears the header, which sits over the top of the content.\n          spacing.internal.block.start: dimension.800\n          spacing.internal.block.end: dimension.300\n          spacing.internal.inline.start: dimension.300\n          spacing.internal.inline.end: dimension.300\n      relation:\n        cardinality: \"1\"\n        slotName: default";
+    ds:anatomyClassic "## Anatomy\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=15288-4347&t=TFFErubqFoeQwq3Y-1\n\n## Styling\n\n### Layout and spacing\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=15288-4359&t=TFFErubqFoeQwq3Y-1\n\n### Colors\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=15288-4369&t=TFFErubqFoeQwq3Y-1\n\n### Overflow\n\n#### Bottom overflow\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=15288-4394&t=TFFErubqFoeQwq3Y-1\n\n#### Top overflow\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=16296-1833&t=TFFErubqFoeQwq3Y-1\n\n#### Top and bottom overflow\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=16296-1971&t=TFFErubqFoeQwq3Y-1";
+    ds:usage "## When to use\n\n- When showing details of a selected entity.\n- When there is work that accompanies the current view — inspecting or editing an item while the list/app behind stays visible and usable.  \n- **When the user needs to fill a form in applications (per Modal guidance: websites → modals,  apps → side panels or full pages). Use side panels when there are multi-step flows that need layer/nesting.**\n- Viewing an item's associated entities when the main listing page can't be filtered to just those.\n\n## When not to use\n\n- Interruptive moments that need an explicit decision, such as confirmations, destructive actions, warnings or unsaved-changes alerts. Use a [Modal](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-XsokbPLmnc).\n- Anything requiring the page behind to be inert: the panel has no backdrop, no focus trap, no aria-modal; the application stays clickable and tabbable by design.\n- When the action starts from a modal. A side panel can open a modal, but a modal can't open a side panel.\n- When there is Information the user must acknowledge before continuing.";
     ds:guidelines "";
     ds:tier ds:apps;
     ds:documentationStage ds:tag.needscoredocumentation;
-    ds:hasSubcomponent ds:apps.subcomponent.side_panel-footer, ds:apps.subcomponent.side_panel-header, ds:apps.subcomponent.side_panel-content;
+    ds:hasSubcomponent ds:apps.subcomponent.side_panel-footer, ds:apps.subcomponent.side_panel-header;
     ds:hasTokenBinding [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.pattern.side_panel;
         ds:node "$root";
-        anatomy:styleKey "appearance.radius";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.radius.medium
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.pattern.side_panel;
-        ds:node "$root";
         anatomy:styleKey "appearance.background";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:surface.color.background
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.pattern.side_panel;
-        ds:node "$root";
-        anatomy:styleKey "appearance.background";
-        anatomy:styleState "default";
-        ds:rank 2;
         ds:consumesSymbol dt:color.background
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
         ds:node "$root";
+        anatomy:styleKey "spacing.gap";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.block.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.block.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.inline.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.inline.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.background
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root/title";
+        anatomy:styleKey "typography.font";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:typography.heading.2
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root/title";
         anatomy:styleKey "typography.color";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:surface.color.text
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.pattern.side_panel;
-        ds:node "$root";
-        anatomy:styleKey "typography.color";
-        anatomy:styleState "default";
-        ds:rank 2;
         ds:consumesSymbol dt:color.text
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:viaBlock ds:apps.subcomponent.side_panel-header;
+        ds:node "$root/overflow divider";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.border.muted
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_panel-footer;
         ds:node "$root";
-        anatomy:styleKey "motion.duration";
+        anatomy:styleKey "spacing.internal.block.end";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:motion.duration.medium
+        ds:consumesSymbol dt:dimension.300
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:viaBlock ds:apps.subcomponent.side_panel-footer;
         ds:node "$root";
-        anatomy:styleKey "motion.easing";
+        anatomy:styleKey "spacing.internal.inline.start";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:motion.easing.accelerate
+        ds:consumesSymbol dt:dimension.300
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_panel-header;
-        ds:node "$root/title";
-        anatomy:styleKey "typography.size";
+        ds:viaBlock ds:apps.subcomponent.side_panel-footer;
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.inline.end";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:dimension.size.fontSize.500
+        ds:consumesSymbol dt:dimension.300
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_panel-header;
-        ds:node "$root/title";
-        anatomy:styleKey "typography.weight";
+        ds:viaBlock ds:apps.subcomponent.side_panel-footer;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:typography.weight.light
+        ds:consumesSymbol dt:color.background
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_panel-header;
-        ds:node "$root/title";
-        anatomy:styleKey "typography.fontFamily";
+        ds:viaBlock ds:apps.subcomponent.side_panel-footer;
+        ds:node "$root/button group";
+        anatomy:styleKey "spacing.gap";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:typography.fontFamily.default
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_panel-header;
-        ds:node "$root/title";
-        anatomy:styleKey "typography.letterSpacing";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.letterSpacing.default
+        ds:consumesSymbol dt:dimension.100
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:global.component.button;
@@ -279,17 +311,49 @@ ds:apps.pattern.side_panel a ds:Pattern;
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_panel-footer;
-        ds:node "$root";
-        anatomy:styleKey "appearance.border.top.width";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.stroke.thickness.medium
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_panel-footer;
-        ds:node "$root";
-        anatomy:styleKey "appearance.border.block.start.color";
+        ds:node "$root/overflow divider";
+        anatomy:styleKey "appearance.background";
         anatomy:styleState "default";
         ds:rank 1;
         ds:consumesSymbol dt:color.border.muted
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:node "$root/content";
+        anatomy:styleKey "spacing.gap";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:node "$root/content";
+        anatomy:styleKey "spacing.internal.block.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.800
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:node "$root/content";
+        anatomy:styleKey "spacing.internal.block.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:node "$root/content";
+        anatomy:styleKey "spacing.internal.inline.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.pattern.side_panel;
+        ds:node "$root/content";
+        anatomy:styleKey "spacing.internal.inline.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
     ].

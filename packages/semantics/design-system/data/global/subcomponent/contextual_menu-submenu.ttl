@@ -1,0 +1,13 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.subcomponent.contextual_menu-submenu a ds:Subcomponent;
+    ds:name "ContextualMenu.Submenu";
+    ds:summary "A nested menu anchored beside its parent item, shown while that item is highlighted or hovered.";
+    ds:anatomyDsl "";
+    ds:anatomyClassic "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:global;
+    ds:parentComponent ds:global.component.contextual_menu.

@@ -6,7 +6,6 @@ ds:apps_launchpad.component.timestamp a ds:Component;
     ds:name "Timestamp";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps_launchpad.

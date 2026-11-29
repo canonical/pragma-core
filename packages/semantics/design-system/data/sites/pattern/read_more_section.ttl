@@ -6,7 +6,6 @@ ds:sites.pattern.read_more_section a ds:Pattern;
     ds:name "ReadMoreSection";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:sites;

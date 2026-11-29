@@ -6,7 +6,6 @@ ds:apps.subcomponent.drawer-content a ds:Subcomponent;
     ds:name "Drawer.Content";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps;

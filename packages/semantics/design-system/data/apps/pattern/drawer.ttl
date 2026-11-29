@@ -6,7 +6,6 @@ ds:apps.pattern.drawer a ds:Pattern;
     ds:name "Drawer";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps;

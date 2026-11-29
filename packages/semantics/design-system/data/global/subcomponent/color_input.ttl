@@ -6,7 +6,6 @@ ds:global.subcomponent.color_input a ds:Subcomponent;
     ds:name "ColorInput";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;

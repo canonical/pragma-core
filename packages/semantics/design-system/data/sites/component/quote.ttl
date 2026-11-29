@@ -6,7 +6,6 @@ ds:sites.component.quote a ds:Component;
     ds:name "Quote";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:sites;
