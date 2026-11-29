@@ -6,7 +6,6 @@ ds:apps.component.toolbar a ds:Component;
     ds:name "Toolbar";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps;

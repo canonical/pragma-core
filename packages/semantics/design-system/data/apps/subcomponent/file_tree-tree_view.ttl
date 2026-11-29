@@ -1,0 +1,13 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:apps.subcomponent.file_tree-tree_view a ds:Subcomponent;
+    ds:name "FileTree.TreeView";
+    ds:summary "The nested list of folders and files that renders a file tree's data.";
+    ds:anatomyDsl "";
+    ds:anatomyClassic "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:apps;
+    ds:parentComponent ds:apps.component.file_tree.

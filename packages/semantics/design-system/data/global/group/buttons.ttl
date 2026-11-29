@@ -6,7 +6,6 @@ ds:global.group.buttons a ds:Group;
     ds:name "Buttons";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;

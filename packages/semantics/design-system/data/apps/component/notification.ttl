@@ -6,7 +6,6 @@ ds:apps.component.notification a ds:Component;
     ds:name "Notification";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps;

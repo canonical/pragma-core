@@ -1,0 +1,18 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:apps.subcomponent.side_navigation-context_switcher-field a ds:Subcomponent;
+    ds:name "SideNavigation.ContextSwitcher.Field";
+    ds:summary "The trigger of the context switcher: a button showing the current context's name that opens the list of contexts.";
+    ds:anatomyDsl "";
+    ds:anatomyClassic "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:apps;
+    ds:changeLog [
+        a ds:ChangeLogEntry;
+        ds:timestamp "2026-11-28T00:00:00.000+01:00";
+        ds:changeType "decision"
+    ];
+    ds:parentComponent ds:apps.subcomponent.side_navigation-context_switcher.
