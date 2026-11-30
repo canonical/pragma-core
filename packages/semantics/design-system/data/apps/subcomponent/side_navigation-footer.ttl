@@ -5,7 +5,7 @@
 ds:apps.subcomponent.side_navigation-footer a ds:Subcomponent;
     ds:name "SideNavigation.Footer";
     ds:summary "The bottom of the primary side navigation pane, reserved for user-related items such as account settings, notifications and logout. It stays in place while the content scrolls, and shows its items' icons only while the rail is collapsed.";
-    ds:anatomyDsl "---\n# The bottom of the primary pane, reserved for user-related items. It stays in\n# place while the content scrolls. Every item is optional.\n#\n# While the rail is collapsed, the items show their icons only and their\n# labels in a tooltip. That depends on the rail's state, which this anatomy\n# cannot see, so it is not expressed.\nnode:\n  uri: apps.subcomponent.side_navigation-footer\n  styles:\n    layout.type: flex\n    layout.direction: column\n    spacing.internal.block.end: dimension.100\n  edges:\n    - node:\n        uri: apps.subcomponent.side_navigation-item\n      relation:\n        cardinality: \"0..*\"\n        slotName: default";
+    ds:anatomyDsl "---\nnode:\n  uri: apps.subcomponent.side_navigation-footer\n  styles:\n    layout.type: flex\n    layout.direction: column\n    # Anchors the overflow line.\n    layout.position: relative\n    spacing.internal.block.start: dimension.100\n    spacing.internal.block.end: dimension.100\n    appearance.background: color.foreground.navigation.primary\n  edges:\n    - switch:\n        # Collapsed, the items give way to icon buttons.\n        on: props\n        cases:\n          - uri: apps.subcomponent.side_navigation-item\n          - uri: global.component.icon_button\n      relation:\n        cardinality: \"0..*\"\n        slotName: default\n    - node:\n        role: overflow line\n        styles:\n          layout.position: absolute\n          layout.offset.top: 0\n          layout.offset.left: 0\n          size.width: 100%\n          # No stroke-thickness symbol of 2px is declared, so the thickness is a\n          # literal.\n          size.block: 2px\n          appearance.background: color.border.muted\n      relation:\n        # Drawn along the footer's top edge only while the content continues\n        # below it.\n        cardinality: \"0..1\"";
     ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
@@ -15,62 +15,22 @@ ds:apps.subcomponent.side_navigation-footer a ds:Subcomponent;
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-footer;
         ds:node "$root";
+        anatomy:styleKey "spacing.internal.block.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.100
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-footer;
+        ds:node "$root";
         anatomy:styleKey "spacing.internal.block.end";
         anatomy:styleState "default";
         ds:rank 1;
         ds:consumesSymbol dt:dimension.100
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
-        anatomy:styleKey "size.height";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.400
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
-        anatomy:styleKey "spacing.gap";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.100
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
-        anatomy:styleKey "spacing.internal.inline.start";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.100
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
-        anatomy:styleKey "spacing.internal.inline.end";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.100
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
-        anatomy:styleKey "typography.color";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:color.text
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
-        anatomy:styleKey "typography.color";
-        anatomy:styleState "disabled";
-        ds:rank 1;
-        ds:consumesSymbol dt:color.text.disabled
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
+        ds:viaBlock ds:apps.subcomponent.side_navigation-footer;
+        ds:node "$root";
         anatomy:styleKey "appearance.background";
         anatomy:styleState "default";
         ds:rank 1;
@@ -78,7 +38,31 @@ ds:apps.subcomponent.side_navigation-footer a ds:Subcomponent;
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.inline.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.inline.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.navigation.primary
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root";
         anatomy:styleKey "appearance.background";
         anatomy:styleState "hover";
         ds:rank 1;
@@ -86,7 +70,7 @@ ds:apps.subcomponent.side_navigation-footer a ds:Subcomponent;
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
+        ds:node "$root";
         anatomy:styleKey "appearance.background";
         anatomy:styleState "active";
         ds:rank 1;
@@ -94,105 +78,193 @@ ds:apps.subcomponent.side_navigation-footer a ds:Subcomponent;
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
-        anatomy:styleKey "appearance.background";
-        anatomy:styleState "selected";
+        ds:node "$root";
+        anatomy:styleKey "appearance.border.color";
+        anatomy:styleState "active";
         ds:rank 1;
-        ds:consumesSymbol dt:color.foreground.navigation.primary.active
+        ds:consumesSymbol dt:color.border.highlighted
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
+        ds:node "$root";
+        anatomy:styleKey "appearance.border.width";
+        anatomy:styleState "active";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.stroke.thickness.large
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root/content wrapper";
+        anatomy:styleKey "spacing.gap";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.100
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root/content wrapper";
+        anatomy:styleKey "spacing.internal.block.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.050
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root/content wrapper";
+        anatomy:styleKey "spacing.internal.block.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.050
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root/content wrapper/icon wrapper";
+        anatomy:styleKey "size.height";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.300
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root/content wrapper/label";
+        anatomy:styleKey "typography.font";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:typography.text.primary
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root/content wrapper/label";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.text
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
+        ds:node "$root/trailing wrapper";
+        anatomy:styleKey "spacing.internal.inline.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.100
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:surface.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 2;
+        ds:consumesSymbol dt:modifier.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 3;
+        ds:consumesSymbol dt:color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "hover";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.hover
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "active";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.active
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
         anatomy:styleKey "appearance.background";
         anatomy:styleState "disabled";
         ds:rank 1;
-        ds:consumesSymbol dt:color.foreground.navigation.primary.disabled
+        ds:consumesSymbol dt:color.foreground.ghost.disabled
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
         anatomy:styleKey "appearance.outline.color";
         anatomy:styleState "focus";
         ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.focusRing
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.outline.color";
+        anatomy:styleState "focus";
+        ds:rank 2;
         ds:consumesSymbol dt:color.focusRing
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/leading cell";
-        anatomy:styleKey "size.width";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.250
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/leading cell";
-        anatomy:styleKey "size.height";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.250
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/leading cell";
-        anatomy:styleKey "typography.color";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:color.icon
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/leading cell";
-        anatomy:styleKey "typography.color";
-        anatomy:styleState "disabled";
-        ds:rank 1;
-        ds:consumesSymbol dt:color.icon.disabled
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/leading cell/global.component.icon";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
         anatomy:styleKey "size.width";
         anatomy:styleState "default";
         ds:rank 1;
         ds:consumesSymbol dt:dimension.200
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/leading cell/global.component.icon";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
         anatomy:styleKey "size.height";
         anatomy:styleState "default";
         ds:rank 1;
         ds:consumesSymbol dt:dimension.200
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/case[global.component.icon][2]";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
         anatomy:styleKey "typography.color";
         anatomy:styleState "default";
         ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 2;
         ds:consumesSymbol dt:color.icon
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/case[global.component.icon][2]";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
         anatomy:styleKey "typography.color";
         anatomy:styleState "disabled";
         ds:rank 1;
         ds:consumesSymbol dt:color.icon.disabled
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/case[global.component.icon][2]";
-        anatomy:styleKey "motion.duration";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.subcomponent.spinner]";
+        anatomy:styleKey "typography.color";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:motion.duration.fast
+        ds:consumesSymbol dt:color.icon
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-item;
-        ds:node "$root/row/case[global.component.icon][2]";
-        anatomy:styleKey "motion.easing";
+        ds:viaBlock ds:apps.subcomponent.side_navigation-footer;
+        ds:node "$root/overflow line";
+        anatomy:styleKey "appearance.background";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:motion.easing.standard
+        ds:consumesSymbol dt:color.border.muted
     ].

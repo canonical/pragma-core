@@ -4,9 +4,10 @@
 
 ds:global.component.icon_button a ds:Component;
     ds:name "IconButton";
-    ds:summary "An icon button is a square Button with one icon and no visible label. Use it for common actions with a recognizable icon, such as edit or delete in a table row, a settings panel trigger, or toolbar actions. Its baseline matches a labelled Button's, and it is always named and paired with a Tooltip.";
-    ds:anatomyDsl "";
-    ds:usage "A Button with only an icon, for actions whose icon is widely recognized. It keeps Button’s hierarchy, states and density.\n\n### When to use\n\n- Common actions with a recognizable icon (edit, delete, copy, close) where space is short\n- Triggers of a menu or panel whose icon names the action (a gear, three vertical dots)\n- Rows of actions in toolbars and tables\n\n### When not to use\n\n- The icon alone is unclear: use a Button with a label\n- A menu needs a visible cue: use a DropdownButton\n- Navigation: use a link\n- The main action of a page: use a Button with a label";
+    ds:summary "An icon button is a square [Button](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-8SdtbQUhTr) with one icon and no visible label. Use it for common actions with a recognizable icon, such as edit or delete in a table row, a settings panel trigger, or toolbar actions. Its baseline matches that of a labelled [Button](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-8SdtbQUhTr), and it is always named and paired with a [Tooltip](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-ONb9LwkGvW).";
+    ds:anatomyDsl "---\nnode:\n  uri: global.component.icon_button\n  styles:\n    # The box padding is not bound: the step the design uses is not in the\n    # token scale.\n    layout.type: inline-flex\n    layout.align: center\n    layout.justify: center\n    # Tertiary is the baseline importance: no channel routes the Importance\n    # family, so Primary's solid fill and light icon and Secondary's border are\n    # not represented.\n    # Surface comes first because every semantic ghost fill equals the plain\n    # ghost fill on a given surface, so only the surface changes the colour.\n    appearance.background: [surface.color.foreground.ghost, modifier.color.foreground.ghost, color.foreground.ghost]\n    # Semantic and Layer 2 state fills have tokens of their own that no channel\n    # carries, so only the neutral ones are bound.\n    appearance.background@hover: color.foreground.ghost.hover\n    appearance.background@active: color.foreground.ghost.active\n    appearance.background@disabled: color.foreground.ghost.disabled\n    # Focus is not drawn in the design; these follow Button's focus ring.\n    appearance.outline.width@focus: 2px\n    appearance.outline.style@focus: solid\n    appearance.outline.color@focus: [modifier.color.focusRing, color.focusRing, currentColor]\n    appearance.outline.offset@focus: 2px\n  edges:\n    - node:\n        role: icon wrapper\n        styles:\n          layout.type: flex\n          layout.align: center\n          layout.justify: center\n          # Sized to the line height of the primary text style, so the box\n          # matches a labelled Button's.\n          size.width: 1.5rem\n          size.height: 1.5rem\n        edges:\n          - switch:\n              on: props\n              cases:\n                - node:\n                    uri: global.component.icon\n                    styles:\n                      size.width: dimension.200\n                      size.height: dimension.200\n                      typography.color: [modifier.color.icon, color.icon]\n                      # Read as the button's disabled state, not the icon's own.\n                      typography.color@disabled: color.icon.disabled\n                - node:\n                    uri: global.subcomponent.spinner\n                    styles:\n                      # The design binds an icon-size variable that no symbol\n                      # declares, so the 1rem it resolves to is written.\n                      size.width: 1rem\n                      size.height: 1rem\n                      # Unlike the icon, the spinner stays neutral at every\n                      # semantic.\n                      typography.color: color.icon\n            relation:\n              cardinality: \"1\"\n              slotName: icon\n      relation:\n        cardinality: \"1\"";
+    ds:anatomyClassic "## Anatomy\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=16815-113803&t=FVgUlkIoF2WqMxUb-1\n\n## Styling\n\nhttps://www.figma.com/design/WGHcOmGMEUF9hMAEoRafL8/%F0%9F%93%95-Pragma---documentation-visuals?node-id=16815-113814&t=p9CZhyZhtj4yH19f-1";
+    ds:usage "A button with only an icon, used for actions represented by widely recognised icons. It retains the hierarchy, states and density of [Button](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-8SdtbQUhTr).\n\n## When to use\n\n- Common actions with a recognizable icon (edit, delete, copy, close) where space is short\n- Triggers of a menu or panel whose icon names the action (a gear, three vertical dots)\n- Rows of actions in toolbars and tables\n\n## When not to use\n\n- The icon alone is unclear: use a Button with a label\n- A menu needs a visible cue: use a DropdownButton\n- Navigation: use a link\n- The main action of a page: use a Button with a label";
     ds:guidelines "### Tooltip\n\n- Always pair it with a Tooltip that states the action, composed around the button; the button stays the root.\n- Keep the Tooltip closed while a panel the button opened is open.\n\n### Content\n\n- One icon, no text. The Tooltip is a short verb and noun in sentence case.\n\n### Size and responsiveness\n\n- The box is the density cell both ways, and its baseline matches a labelled Button’s. The icon is centred.\n- On touch screens, prefer the comfortable density. A dense box is smaller than the Icon block’s hit area, an open point.\n\n### Hierarchy\n\n- Takes Importance and Anticipation. Most icon buttons are tertiary.\n\n### Localization\n\n- Translate the accessible name and the Tooltip.\n- Mirror directional icons in right-to-left layouts.\n\n### Animation\n\n- No colour transitions under `prefers-reduced-motion: reduce`, as for Button.\n\n### Accessibility and keyboard\n\n- Name it with an accessible label or a reference; the icon is hidden from assistive technology.\n- Focusable with Button’s focus ring; `Enter` or `Space` runs it; a panel trigger exposes whether the panel is expanded.";
     ds:tier ds:global;
     ds:hasProperty [
@@ -31,4 +32,117 @@ ds:global.component.icon_button a ds:Component;
     ];
     ds:documentationStage ds:tag.needscoredocumentation;
     ds:hasModifierFamily ds:global.modifier_family.importance, ds:global.modifier_family.anticipation;
-    ds:inheritsFrom ds:global.component.button.
+    ds:inheritsFrom ds:global.component.button;
+    ds:hasTokenBinding [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:surface.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 2;
+        ds:consumesSymbol dt:modifier.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 3;
+        ds:consumesSymbol dt:color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "hover";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.hover
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "active";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.active
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "disabled";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.disabled
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.outline.color";
+        anatomy:styleState "focus";
+        ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.focusRing
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.outline.color";
+        anatomy:styleState "focus";
+        ds:rank 2;
+        ds:consumesSymbol dt:color.focusRing
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "size.width";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "size.height";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 2;
+        ds:consumesSymbol dt:color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "disabled";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.icon.disabled
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.subcomponent.spinner]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.icon
+    ].
