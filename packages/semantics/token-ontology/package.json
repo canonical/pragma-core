@@ -42,7 +42,7 @@
     "catalogue": "bun run src/catalogue.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@canonical/biome-config": "^0.47.0",
     "@canonical/design-tokens": "^0.47.0",
     "@canonical/typescript-config": "^0.47.0",
