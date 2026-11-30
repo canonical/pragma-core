@@ -94,7 +94,7 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@canonical/biome-config": "^0.47.0",
     "@canonical/terrazzo-lsp": "^0.47.0",
     "@canonical/typescript-config": "^0.47.0",
