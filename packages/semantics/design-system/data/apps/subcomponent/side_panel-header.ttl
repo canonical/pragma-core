@@ -78,6 +78,118 @@ ds:apps.subcomponent.side_panel-header a ds:Subcomponent;
         ds:consumesSymbol dt:color.text
     ], [
         a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:surface.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 2;
+        ds:consumesSymbol dt:modifier.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 3;
+        ds:consumesSymbol dt:color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "hover";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.hover
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "active";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.active
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "disabled";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.disabled
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.outline.color";
+        anatomy:styleState "focus";
+        ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.focusRing
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.outline.color";
+        anatomy:styleState "focus";
+        ds:rank 2;
+        ds:consumesSymbol dt:color.focusRing
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "size.width";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "size.height";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 2;
+        ds:consumesSymbol dt:color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "disabled";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.icon.disabled
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.subcomponent.spinner]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.icon
+    ], [
+        a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_panel-header;
         ds:node "$root/overflow divider";
         anatomy:styleKey "appearance.background";

@@ -5,7 +5,7 @@
 ds:apps.subcomponent.side_navigation-header a ds:Subcomponent;
     ds:name "SideNavigation.Header";
     ds:summary "The top of a side navigation pane. In the primary pane it holds the logo, an optional application title and the collapse toggle; in the secondary pane, the pane's title. It stays in place while the content scrolls.";
-    ds:anatomyDsl "---\n# The top of a side navigation pane. It stays in place while the content\n# scrolls.\n#\n# One Header block serves both panes. The primary pane's header holds the\n# logo, an optional title and the collapse toggle; the secondary pane's holds\n# its title alone. Its own styles are the expanded layout. The primary pane\n# re-lays it out while the rail is collapsed, which its own anatomy cannot\n# see.\nnode:\n  uri: apps.subcomponent.side_navigation-header\n  styles:\n    layout.type: flex\n    layout.direction: row\n    layout.align: baseline\n    layout.justify: space-between\n    spacing.gap: dimension.100\n  edges:\n    - node:\n        # Groups the logo with the title so the two sit closer together than\n        # the toggle.\n        role: brand\n        styles:\n          layout.type: flex\n          layout.align: baseline\n          spacing.gap: dimension.050\n          spacing.internal.inline.start: dimension.100\n          spacing.internal.inline.end: dimension.100\n        edges:\n          - node:\n              # Primary pane only; it links to the logo target. No dimension\n              # symbol declares either size.\n              role: logo\n              styles:\n                size.height: 2.5rem\n                size.width: 1.25rem\n            relation:\n              cardinality: \"0..1\"\n              slotName: logo\n          - node:\n              # Optional in the primary pane, where it is hidden while the rail\n              # is collapsed. Always present in the secondary pane, where it\n              # names what the pane holds; that is not always the label of the\n              # primary item that opened it. Single line; a long title\n              # truncates. Its line height is the logo's height, so the header\n              # stays as tall as the logo. No type style is set for it yet.\n              role: title\n              styles:\n                size.min.width: 0\n                layout.overflow: hidden\n                typography.overflow: ellipsis\n                typography.whiteSpace: nowrap\n                typography.lineHeight: 2.5rem\n            relation:\n              cardinality: \"0..1\"\n              slotName: title\n      relation:\n        cardinality: \"1\"\n    - node:\n        # Primary pane only, where it cannot be turned off. A tooltip names the\n        # action (\"Collapse\" or \"Expand\") after a 1s hover.\n        role: collapse toggle\n        styles:\n          layout.type: flex\n          layout.align: center\n          layout.justify: center\n          # dimension.400 plus dimension.050; no single symbol declares the sum.\n          size.width: 2.25rem\n          size.height: dimension.400\n          appearance.border.style: none\n          appearance.radius: dimension.radius.small\n          appearance.background: transparent\n          appearance.background@hover: color.foreground.navigation.primary.hover\n          appearance.background@active: color.foreground.navigation.primary.active\n          typography.color: color.icon\n          interaction.cursor: pointer\n        edges:\n          - switch:\n              on: internal\n              cases:\n                - node:\n                    uri: global.component.icon\n                    props:\n                      icon: expand-side-nav\n                - node:\n                    uri: global.component.icon\n                    props:\n                      icon: collapse-side-nav\n            relation:\n              cardinality: \"1\"\n          - node:\n              # \"Menu\" or \"Close menu\". Shown in place of the icon below the\n              # small breakpoint only.\n              role: menu label\n            relation:\n              cardinality: \"1\"\n      relation:\n        cardinality: \"0..1\"\n        slotName: collapse";
+    ds:anatomyDsl "---\nnode:\n  uri: apps.subcomponent.side_navigation-header\n  styles:\n    layout.type: flex\n    layout.direction: row\n    layout.align: flex-start\n    # Anchors the overflow line.\n    layout.position: relative\n    spacing.internal.block.start: 0\n    spacing.internal.block.end: dimension.150\n    spacing.internal.inline.start: 0\n    spacing.internal.inline.end: dimension.200\n    appearance.background: color.foreground.navigation.primary\n  edges:\n    # One block serves both panes: the primary pane's header holds the logo and\n    # the collapse button, the secondary pane's holds the title. Collapsed, the\n    # logo shows its mark only and the logo and button stack in a column.\n    - node:\n        role: logo\n        styles:\n          layout.type: flex\n          layout.direction: row\n          layout.flex.grow: 1\n          spacing.gap: dimension.050\n        edges:\n          - node:\n              role: logo mark\n              styles:\n                layout.type: flex\n                layout.direction: row\n                layout.align: flex-end\n                layout.justify: center\n                size.width: 22px\n                size.height: dimension.500\n                spacing.internal.block.start: dimension.050\n                spacing.internal.block.end: dimension.050\n                spacing.internal.inline.start: dimension.025\n                spacing.internal.inline.end: dimension.025\n                appearance.background: color.background.logo\n              edges:\n                - node:\n                    uri: global.component.icon\n                    props:\n                      icon: ubuntu\n                  relation:\n                    cardinality: \"1\"\n            relation:\n              cardinality: \"1\"\n          - node:\n              role: service name\n              styles:\n                layout.type: flex\n                layout.direction: column\n                layout.justify: flex-end\n                spacing.internal.block.start: dimension.225\n                typography.font: typography.heading.4\n                typography.color: color.text\n            relation:\n              cardinality: \"0..1\"\n              slotName: label\n      relation:\n        cardinality: \"0..1\"\n    - node:\n        uri: global.component.icon_button\n        styles:\n          layout.flex.shrink: 0\n          spacing.external.block.start: dimension.150\n      relation:\n        cardinality: \"0..1\"\n        slotName: action\n    - node:\n        role: title\n        styles:\n          typography.font: typography.heading.4\n          typography.color: color.text\n      relation:\n        cardinality: \"0..1\"\n        slotName: default\n    - node:\n        role: overflow line\n        styles:\n          layout.position: absolute\n          layout.offset.bottom: 0\n          layout.offset.left: 0\n          size.width: 100%\n          # No stroke-thickness symbol of 2px is declared, so the thickness is a\n          # literal.\n          size.block: 2px\n          appearance.background: color.border.muted\n      relation:\n        # Drawn along the header's bottom edge only while the content continues\n        # above it.\n        cardinality: \"0..1\"";
     ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
@@ -15,14 +15,30 @@ ds:apps.subcomponent.side_navigation-header a ds:Subcomponent;
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-header;
         ds:node "$root";
-        anatomy:styleKey "spacing.gap";
+        anatomy:styleKey "spacing.internal.block.end";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:dimension.100
+        ds:consumesSymbol dt:dimension.150
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/brand";
+        ds:node "$root";
+        anatomy:styleKey "spacing.internal.inline.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.navigation.primary
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/logo";
         anatomy:styleKey "spacing.gap";
         anatomy:styleState "default";
         ds:rank 1;
@@ -30,57 +46,217 @@ ds:apps.subcomponent.side_navigation-header a ds:Subcomponent;
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/brand";
-        anatomy:styleKey "spacing.internal.inline.start";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.100
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/brand";
-        anatomy:styleKey "spacing.internal.inline.end";
-        anatomy:styleState "default";
-        ds:rank 1;
-        ds:consumesSymbol dt:dimension.100
-    ], [
-        a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/collapse toggle";
+        ds:node "$root/logo/logo mark";
         anatomy:styleKey "size.height";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:dimension.400
+        ds:consumesSymbol dt:dimension.500
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/collapse toggle";
-        anatomy:styleKey "appearance.radius";
+        ds:node "$root/logo/logo mark";
+        anatomy:styleKey "spacing.internal.block.start";
         anatomy:styleState "default";
         ds:rank 1;
-        ds:consumesSymbol dt:dimension.radius.small
+        ds:consumesSymbol dt:dimension.050
     ], [
         a ds:TokenBinding;
         ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/collapse toggle";
+        ds:node "$root/logo/logo mark";
+        anatomy:styleKey "spacing.internal.block.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.050
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/logo/logo mark";
+        anatomy:styleKey "spacing.internal.inline.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.025
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/logo/logo mark";
+        anatomy:styleKey "spacing.internal.inline.end";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.025
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/logo/logo mark";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.background.logo
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/logo/service name";
+        anatomy:styleKey "spacing.internal.block.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.225
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/logo/service name";
+        anatomy:styleKey "typography.font";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:typography.heading.4
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/logo/service name";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.text
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/global.component.icon_button";
+        anatomy:styleKey "spacing.external.block.start";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.150
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:surface.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 2;
+        ds:consumesSymbol dt:modifier.color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 3;
+        ds:consumesSymbol dt:color.foreground.ghost
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
         anatomy:styleKey "appearance.background";
         anatomy:styleState "hover";
         ds:rank 1;
-        ds:consumesSymbol dt:color.foreground.navigation.primary.hover
+        ds:consumesSymbol dt:color.foreground.ghost.hover
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/collapse toggle";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
         anatomy:styleKey "appearance.background";
         anatomy:styleState "active";
         ds:rank 1;
-        ds:consumesSymbol dt:color.foreground.navigation.primary.active
+        ds:consumesSymbol dt:color.foreground.ghost.active
     ], [
         a ds:TokenBinding;
-        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
-        ds:node "$root/collapse toggle";
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "disabled";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.foreground.ghost.disabled
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.outline.color";
+        anatomy:styleState "focus";
+        ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.focusRing
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root";
+        anatomy:styleKey "appearance.outline.color";
+        anatomy:styleState "focus";
+        ds:rank 2;
+        ds:consumesSymbol dt:color.focusRing
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "size.width";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "size.height";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:dimension.200
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:modifier.color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 2;
+        ds:consumesSymbol dt:color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.component.icon]";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "disabled";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.icon.disabled
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:global.component.icon_button;
+        ds:node "$root/icon wrapper/case[global.subcomponent.spinner]";
         anatomy:styleKey "typography.color";
         anatomy:styleState "default";
         ds:rank 1;
         ds:consumesSymbol dt:color.icon
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/title";
+        anatomy:styleKey "typography.font";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:typography.heading.4
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/title";
+        anatomy:styleKey "typography.color";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.text
+    ], [
+        a ds:TokenBinding;
+        ds:viaBlock ds:apps.subcomponent.side_navigation-header;
+        ds:node "$root/overflow line";
+        anatomy:styleKey "appearance.background";
+        anatomy:styleState "default";
+        ds:rank 1;
+        ds:consumesSymbol dt:color.border.muted
     ].
