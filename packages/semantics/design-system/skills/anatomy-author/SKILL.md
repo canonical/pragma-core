@@ -942,10 +942,8 @@ implementation reads first, on the line it belongs to:
 styles:
   # reads --modifier-color-text-disabled first; no symbol declares it.
   typography.color@disabled: color.text.disabled
-  # The transition reads --motion-duration-fast and --motion-easing-standard; both
-  # bindings are dropped because no symbol declares either name and neither var()
-  # carries a literal fallback.
-  motion.property: "background-color, color"
+  # The gap reads --button-gap, a component-local variable no symbol declares,
+  # and the var() carries no literal fallback, so spacing.gap is not bound.
 ```
 
 The comment is where a reader meets the fact, and it travels with the value — there is
@@ -1014,8 +1012,8 @@ a design, write the symbol the implementation reads, not the role you would have
 chosen. When design and implementation conflict, follow the design authority's
 confirmed decision.
 
-**Not every CSS property has a key.** `box-shadow`, `animation`, a vendor prefix, a
-mask: no key in the roster takes them, so an anatomy does not bind what the
+**Not every CSS property has a key.** `animation`, a vendor prefix, a mask: no key in
+the roster takes them, so an anatomy does not bind what the
 implementation consumes through them, and a `#` comment on the node says what was
 left unbound. Do not invent a key for a property that has none.
 
@@ -1088,7 +1086,11 @@ appearance.radius: dimension.radius.medium
 appearance.outline.color@focus: [modifier.color.focusRing, color.focusRing, currentColor]
 appearance.outline.width@focus: dimension.stroke.thickness.large
 appearance.opacity: 0.5                   # primitive
+appearance.shadow: shadow.provisional.default   # either: shadow.*
 ```
+
+A `box-shadow` that draws a focus ring or a border (`0 0 0 1px var(--color-focus-ring)`)
+is not an elevation: leave it unbound and say so in a `#` comment.
 
 #### Size — a dimension symbol, or a literal where the size is structural
 ```yaml
@@ -1114,11 +1116,15 @@ typography.align: center                  # primitive
 interaction.cursor: pointer               # primitive
 interaction.select: none                  # primitive
 motion.property: background-color         # primitive
-# No stratum declares a motion.* symbol yet, so a duration or an easing the
-# stylesheet reads through a variable is not bound at all — a `#` comment on the
-# node says what it reads. A literal the stylesheet writes literally is written.
-motion.easing: ease-in-out                # either: a literal until the family lands
+motion.duration: motion.provisional.duration.fast
+motion.easing: motion.provisional.easing.standard
+# A literal the stylesheet writes literally is written: `motion.easing: ease-in-out`.
 ```
+
+**The motion and shadow strata are provisional.** Every symbol in them is named
+`motion.provisional.*` or `shadow.provisional.*`. Bind them as they are: when the
+values are ratified the `provisional` segment is dropped, and every binding to one
+fails validation until it is migrated. That is the intent.
 
 ### Interaction States (`@state`)
 
@@ -1204,8 +1210,7 @@ node:
     layout.type: flex
     layout.direction: column
     appearance.background: color.background
-    # A shadow has no key: `box-shadow` is one of the properties the roster
-    # leaves unmapped, so it is not bound and this comment is the record.
+    appearance.shadow: shadow.provisional.default
     appearance.radius: dimension.radius.full
 
   edges:
@@ -1384,8 +1389,7 @@ node:
     # Interaction
     interaction.cursor: pointer
     motion.property: background, transform
-    # The transition also reads --motion-duration-fast, which no symbol declares,
-    # so the duration is not bound.
+    motion.duration: motion.provisional.duration.fast
 
   edges:
     - node:
