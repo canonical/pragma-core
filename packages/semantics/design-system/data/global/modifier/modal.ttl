@@ -5,4 +5,4 @@
 ds:global.modifier.modal a ds:Modifier;
     ds:name "Modal";
     ds:summary "";
-    ds:modifierFamily ds:global.modifier_family.surface.
+    ds:modifierFamily ds:global.modifier_family.elevation.
