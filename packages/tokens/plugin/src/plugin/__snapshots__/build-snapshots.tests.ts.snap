@@ -1810,12 +1810,12 @@ exports[`build output snapshots > sets.primitive.css matches snapshot 1`] = `
 		--dimension-space-top-text-baselineNudge-1000: 0.25rem;
 		--dimension-stroke-thickness-large: 3px;
 		--dimension-stroke-thickness-medium: 1px;
-		--motion-duration-fast: 165ms;
-		--motion-duration-medium: 250ms;
-		--motion-duration-slow: 400ms;
-		--motion-easing-accelerate: cubic-bezier(0.4, 0, 1, 1);
-		--motion-easing-decelerate: cubic-bezier(0, 0, 0.2, 1);
-		--motion-easing-standard: cubic-bezier(0, 0, 0.58, 1);
+		--motion-provisional-duration-fast: 165ms;
+		--motion-provisional-duration-medium: 250ms;
+		--motion-provisional-duration-slow: 400ms;
+		--motion-provisional-easing-accelerate: cubic-bezier(0.4, 0, 1, 1);
+		--motion-provisional-easing-decelerate: cubic-bezier(0, 0, 0.2, 1);
+		--motion-provisional-easing-standard: cubic-bezier(0, 0, 0.58, 1);
 		--number-chroma-disabled: 0.1;
 		--number-hue-category: 0;
 		--number-lightness-border-disabled-on-dark: 0.32;
@@ -7492,9 +7492,9 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       }
     ]
   },
-  "--motion-duration-fast": {
-    "cssVar": "--motion-duration-fast",
-    "id": "motion.duration.fast",
+  "--motion-provisional-duration-fast": {
+    "cssVar": "--motion-provisional-duration-fast",
+    "id": "motion.provisional.duration.fast",
     "type": "duration",
     "tier": "primitive",
     "visibility": "public",
@@ -7518,9 +7518,9 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       }
     ]
   },
-  "--motion-duration-medium": {
-    "cssVar": "--motion-duration-medium",
-    "id": "motion.duration.medium",
+  "--motion-provisional-duration-medium": {
+    "cssVar": "--motion-provisional-duration-medium",
+    "id": "motion.provisional.duration.medium",
     "type": "duration",
     "tier": "primitive",
     "visibility": "public",
@@ -7544,9 +7544,9 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       }
     ]
   },
-  "--motion-duration-slow": {
-    "cssVar": "--motion-duration-slow",
-    "id": "motion.duration.slow",
+  "--motion-provisional-duration-slow": {
+    "cssVar": "--motion-provisional-duration-slow",
+    "id": "motion.provisional.duration.slow",
     "type": "duration",
     "tier": "primitive",
     "visibility": "public",
@@ -7570,9 +7570,9 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       }
     ]
   },
-  "--motion-easing-accelerate": {
-    "cssVar": "--motion-easing-accelerate",
-    "id": "motion.easing.accelerate",
+  "--motion-provisional-easing-accelerate": {
+    "cssVar": "--motion-provisional-easing-accelerate",
+    "id": "motion.provisional.easing.accelerate",
     "type": "cubicBezier",
     "tier": "primitive",
     "visibility": "public",
@@ -7596,9 +7596,9 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       }
     ]
   },
-  "--motion-easing-decelerate": {
-    "cssVar": "--motion-easing-decelerate",
-    "id": "motion.easing.decelerate",
+  "--motion-provisional-easing-decelerate": {
+    "cssVar": "--motion-provisional-easing-decelerate",
+    "id": "motion.provisional.easing.decelerate",
     "type": "cubicBezier",
     "tier": "primitive",
     "visibility": "public",
@@ -7622,9 +7622,9 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       }
     ]
   },
-  "--motion-easing-standard": {
-    "cssVar": "--motion-easing-standard",
-    "id": "motion.easing.standard",
+  "--motion-provisional-easing-standard": {
+    "cssVar": "--motion-provisional-easing-standard",
+    "id": "motion.provisional.easing.standard",
     "type": "cubicBezier",
     "tier": "primitive",
     "visibility": "public",
