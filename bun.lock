@@ -67,6 +67,7 @@
         "@canonical/biome-config": "^0.47.0",
         "@canonical/code-standards": "^0.47.0",
         "@canonical/design-system": "^0.47.0",
+        "@canonical/product-design": "^0.47.0",
         "@canonical/summon": "^0.47.0",
         "@canonical/token-ontology": "^0.47.0",
         "@canonical/typescript-config": "^0.47.0",
@@ -232,6 +233,18 @@
         "typescript": "^7.0.2",
         "vite": "^8.0.0",
         "vite-tsconfig-paths": "^6.1.0",
+        "vitest": "^5.0.0",
+      },
+    },
+    "packages/semantics/product-design": {
+      "name": "@canonical/product-design",
+      "version": "0.47.0",
+      "devDependencies": {
+        "@biomejs/biome": "2.6.9",
+        "@canonical/biome-config": "^0.47.0",
+        "@canonical/typescript-config": "^0.47.0",
+        "@types/node": "^26.4.1",
+        "typescript": "^7.0.2",
         "vitest": "^5.0.0",
       },
     },
@@ -636,6 +649,8 @@
     "@canonical/ke-graphql": ["@canonical/ke-graphql@workspace:packages/engine/ke-graphql"],
 
     "@canonical/pragma-cli": ["@canonical/pragma-cli@workspace:packages/cli/pragma"],
+
+    "@canonical/product-design": ["@canonical/product-design@workspace:packages/semantics/product-design"],
 
     "@canonical/renovate-config": ["@canonical/renovate-config@workspace:configs/renovate"],
 

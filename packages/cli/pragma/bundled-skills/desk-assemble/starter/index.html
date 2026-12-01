@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adoption tracker · Info</title>
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<main class="desk-page">
+
+<header data-desk-tab="info" data-desk-state="draft">
+  <h1>Adoption tracker</h1>
+  <p class="desk-purpose">How far four applications have moved to the new design system, shown to the stewards who plan the moves. This tab says what the product is, who owns its design, what is ruled and what is open. Read it before any other tab.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Kept by <code>desk-assemble</code> and by every skill that rules something.</p>
+</header>
+
+<section id="owner">
+  <h2>Who decides</h2>
+  <p>The design is owned by the platform's design lead. Agents propose; a ruling is the owner's.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>Each has an identifier that never changes, so other tabs and conversations can cite it. A decision is <code>proposed</code>, <code>accepted</code> or <code>deprecated</code>; a change is a new decision, and the one it replaces stays, naming it.</p>
+  <dl class="desk-decisions">
+    <dt id="AT.1">AT.1</dt>
+    <dd data-desk-status="accepted">The stewards are the first readers. An app's own team comes second.</dd>
+    <dt id="AT.2">AT.2</dt>
+    <dd data-desk-status="proposed">An app is "stalled" after four weeks without a merged change to its design-system version.</dd>
+  </dl>
+</section>
+
+<section id="questions">
+  <h2>Open questions</h2>
+  <p>What has no answer yet. A question is <code>open</code>, or <code>resolved</code> with the decision that settled it.</p>
+  <dl class="desk-questions">
+    <dt id="AQ.1">AQ.1</dt>
+    <dd data-desk-status="open">Whether a stalled app is shown to everyone or only to its stewards.</dd>
+  </dl>
+</section>
+
+<section id="tabs">
+  <h2>What each tab holds</h2>
+  <p>The head of every tab says what it is for, how far it is, and who fills it. The list of tabs, in order, is at the top of <code>desk.js</code>.</p>
+  <div class="desk-scroll"><table>
+    <tr><th>Tab</th><th>For</th><th>State</th><th>Filled by</th></tr>
+    <tr><td><a href="journeys.html">Journeys</a></td><td>Who uses the product, what each of them needs to get done, and in what order.</td><td>empty</td><td><code>desk-map-journeys</code></td></tr>
+    <tr><td><a href="release-notes.html">Release notes</a></td><td>What changed in the tracker each week, in the stewards' words.</td><td>draft</td><td>whoever ships a change</td></tr>
+  </table></div>
+</section>
+
+<section id="archive">
+  <h2>Archive</h2>
+  <p>Pages that were replaced, kept and still linked. None yet.</p>
+</section>
+
+</main>
+</body>
+</html>

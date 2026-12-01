@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/canonical/pragma-core/packages/semantics/product-design/skills/desk-assemble/desk.schema.json",
+  "title": "Desk",
+  "description": "A desk: the value of window.desk at the top of its desk.js, plain JSON. Its name, its tabs in the order they are shown, and its archived pages.",
+  "type": "object",
+  "required": ["name", "tabs"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": {
+      "description": "The product's name, shown at the start of the line of tabs.",
+      "type": "string",
+      "minLength": 1
+    },
+    "tabs": {
+      "description": "The tabs, in the order they are shown. The first is Info, in index.html.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tab" }
+    },
+    "archive": {
+      "description": "Pages that were replaced. They keep the line of tabs but are not tabs.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/archived" }
+    }
+  },
+  "$defs": {
+    "tab": {
+      "type": "object",
+      "required": ["id", "title", "file", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "The tab's name, the same as its head's data-desk-tab.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "title": {
+          "description": "What the tab says.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "The page, relative to the desk's folder.",
+          "type": "string",
+          "pattern": "^[\\w./-]+\\.html$"
+        },
+        "kind": {
+          "description": "desk: Info, kept by the desk itself. shared: a tab every product can have (journeys, domain). method: a tab of a way of working any product can use (studio, signage, motion). product: a tab of this product alone.",
+          "enum": ["desk", "shared", "method", "product"]
+        },
+        "skill": {
+          "description": "The skill that fills the tab. Left out for a product's own tab.",
+          "type": "string",
+          "pattern": "^[a-z]+(-[a-z0-9]+)+$"
+        }
+      }
+    },
+    "archived": {
+      "type": "object",
+      "required": ["title", "file"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "file": { "type": "string", "pattern": "^[\\w./-]+\\.html$" },
+        "replacedBy": {
+          "description": "The id of the tab that replaced it.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

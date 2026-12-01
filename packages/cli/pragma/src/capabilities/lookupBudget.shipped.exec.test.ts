@@ -49,9 +49,13 @@ import { graphModule } from "./graph/index.js";
  * an expand does. Per noun, `summary` measured: token 548 (4,174 at
  * `detailed`), variable 393 (4,854), tier 101 (3,847), modifier 103 (203),
  * concept 763 (25,302), block 2,312 (70,097), standard 2,425 (6,622).
+ *
+ * **`summary` re-measured 2026-12-01:** the largest is now a block,
+ * ApplicationLayout, at 4,139 bytes, after the design-system data synced from
+ * Coda grew it. Same rule: × 1.5, rounded, 6,200.
  */
 const ENTITY_BUDGET_BYTES: Readonly<Record<DetailLevel, number>> = {
-  summary: 3_700,
+  summary: 6_200,
   standard: 38_000,
   detailed: 105_000,
 };

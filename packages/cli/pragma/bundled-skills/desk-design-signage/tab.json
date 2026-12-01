@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "signage",
+  "title": "Signage",
+  "file": "signage.html",
+  "rank": 60,
+  "kind": "method",
+  "purpose": "The small fixed set of signs (a colour, a rule, a letter, a mark, a place) that mean the same thing in every view, and the rules for using them.",
+  "filledFrom": "the frames and the studio's rulings, where the same idea is marked more than once",
+  "empty": {
+    "headline": "No signs yet.",
+    "until": "Signs are read off frames that mark the same idea in several places. The register starts when two views need the same sign."
+  }
+}

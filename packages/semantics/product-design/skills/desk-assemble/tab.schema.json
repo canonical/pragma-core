@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/canonical/pragma-core/packages/semantics/product-design/skills/desk-assemble/tab.schema.json",
+  "title": "Desk tab",
+  "description": "What a skill declares about the tab it fills, in tab.json beside its SKILL.md. The desk's generator and the skill itself both read it, so the words of an empty tab are written once.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "file",
+    "rank",
+    "kind",
+    "purpose",
+    "filledFrom",
+    "empty"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^[\\w-]+\\.html$"
+    },
+    "rank": {
+      "description": "Where the tab lands when it is first added: Info is 10, the studio 90. After that the order of the list in desk.js rules.",
+      "type": "integer",
+      "minimum": 11,
+      "maximum": 99
+    },
+    "kind": {
+      "enum": ["shared", "method"]
+    },
+    "purpose": {
+      "description": "The head's first line: what the tab is for, in a reader's words.",
+      "type": "string",
+      "minLength": 40
+    },
+    "filledFrom": {
+      "description": "What the skill needs to fill the tab, completing 'Filled by <skill>, from …'.",
+      "type": "string",
+      "minLength": 10
+    },
+    "empty": {
+      "description": "What an empty tab says: a short headline, and what will fill it and when.",
+      "type": "object",
+      "required": ["headline", "until"],
+      "additionalProperties": false,
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 5
+        },
+        "until": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
+    },
+    "rules": {
+      "description": "Rules the tab starts with, printed on its page as proposed rules the operator may change. The page's rules then win over the skill's.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 20
+      }
+    }
+  }
+}

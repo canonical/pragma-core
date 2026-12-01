@@ -1,5 +1,5 @@
 ---
-name: map-journeys
+name: desk-map-journeys
 description: Map who uses an application, what each of them needs, and in what order, as personas, jobs and journeys; also runs as a guided tutorial on a worked example
 ---
 
@@ -54,7 +54,7 @@ Decision gates — pause at each and resolve it WITH the operator:
 
 ## When NOT to Use
 
-- Choosing domains, paths, views or layouts — use `model-domains`, which starts from
+- Choosing domains, paths, views or layouts — use `desk-model-domains`, which starts from
   this skill's lists
 - Specifying a component or a pattern — use `specify-component` or `specify-pattern`
 - Confirming jobs with real users — that is separate research
@@ -102,6 +102,14 @@ more than one earlier output. Ask in one plain line with two options:
 | **New application** | Interview from scratch. | Change only what the request touches. |
 | **Existing application** | Read the application for candidates, then interview. | Also report where the application and the earlier output have drifted apart. |
 
+**Is there a desk?** One exists where a file named `desk.js` sets `window.desk`
+with a `tabs` list. If so, read its Info tab and the head of this tab first: they say
+what is ruled and how far the tab is. The page is the desk's `journeys` tab: if it is new,
+add it to the list in `desk.js` and start its page from this skill's `tab.json`;
+write the page under its head, set the head's state, and add what the owner rules
+to Info. Nothing needs building. If there is no desk, the page stands alone, as it
+always can.
+
 ## Every step is narrated: outcome, path, conclusion
 
 Open every step by telling the operator what it is FOR and how you will get there.
@@ -139,7 +147,7 @@ Asked what this skill does, give the method and the outcome before the list of s
 The operator picks one of three forms. The content is the same in all of them.
 
 - **A page with its data (recommended).** Two files: `journeys.json` holds the lists,
-  and `journeys.html` draws them as a graph and as tables. `model-domains` reads and
+  and `journeys.html` draws them as a graph and as tables. `desk-model-domains` reads and
   extends the same JSON.
 - **A decision record.** Context, alternatives, decision, in the convention of the
   repository that holds it. The graph is a Mermaid flowchart.
@@ -172,7 +180,7 @@ the personas that hold it. Jobs a persona holds outside its journeys hang off a 
 
 `journey-graph.example.html` is a complete example on the worked example's data. It
 sits in this skill's folder, which is the `sourcePath` that
-`pragma skill lookup map-journeys --format json` reports. Start the page from it. Its
+`pragma skill lookup desk-map-journeys --format json` reports. Start the page from it. Its
 title, heading and everything else are drawn from the data.
 
 The page reads `journeys.json` from its own folder, or the same JSON placed in its data
@@ -295,7 +303,7 @@ do I fix next in my app?"
 - One journey per persona is the default. A persona with two questions gets two.
 - A job can be on several journeys, at its own place in each. Journeys overlap wherever
   the work does. Never keep them apart artificially.
-- A journey names no views. `model-domains` adds those.
+- A journey names no views. `desk-model-domains` adds those.
 
 List every job that is on no journey and ask whether that is meant. Some jobs are
 occasional. Others reveal a second question.
@@ -309,7 +317,7 @@ Read every outcome gate again against the finished lists. Each must still hold. 
 on a persona's journey is one of that persona's jobs: where the job does not list the
 persona yet, add it. Then write the output.
 
-`model-domains` takes it from there. It lays out several domain designs, walks every
+`desk-model-domains` takes it from there. It lays out several domain designs, walks every
 journey through each one job by job, and scores what each move costs the persona. It
 adds the views to the same output and may hand back a job it found missing.
 
@@ -324,7 +332,7 @@ An update runs the same steps on the earlier output and touches only what change
 - A changed or new row is marked, with the date of the round.
 - Personas rarely change, because design decisions change what is shown, not who uses
   the application. Revisit them when a new group of people appears.
-- A journey that stays costly in every design `model-domains` scores may hold two
+- A journey that stays costly in every design `desk-model-domains` scores may hold two
   questions, or its persona may be two hats. Raise it. Force nothing.
 
 Update after each round of design decisions, when a new domain appears, and when a view
@@ -336,7 +344,7 @@ Name the things; do not update them yourself.
 
 > Two jobs changed and the app owner's journey has a new order. The domain model was
 > built on the earlier lists: three views serve those jobs, and the scores no longer
-> match. Run `model-domains` as an update next.
+> match. Run `desk-model-domains` as an update next.
 
 Look for the domain model first: the views in the same output. Then anything the
 operator has mentioned that rests on the jobs, such as wireframes or built pages.
@@ -378,8 +386,11 @@ What the tutorial should bring out:
 
 ## Related skills
 
-- `model-domains` — what comes next: domains, paths, views and layouts, judged against
+- `desk-model-domains` — what comes next: domains, paths, views and layouts, judged against
   these journeys
+- `desk-draw-frames`, `desk-run-studio`, `desk-animate-frames` and `desk-design-signage` — the design
+  itself, judged against these journeys
+- `desk-assemble` — gives the page its tab when the product has a desk
 - `specify-component` and `specify-pattern` — for a component or pattern gap that the
   later design work uncovers
 
