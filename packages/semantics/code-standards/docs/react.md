@@ -682,27 +682,26 @@ styles/
 
 **Identifier:** `cs:react.component.subcomponent_export_api`
 
-A subcomponent a consumer places as a child is public: attach it to its parent with dot notation (`Card.Header`), one level deep. Never export a subcomponent under its own name from the package root. A subcomponent the parent renders from its props or data stays private.
+A subcomponent a consumer places is public: export it by name from the package root. Attaching it to its parent (`Card.Header`, one level deep) is optional. One the parent renders from props or data stays private and unexported.
 
 ### Do
 
-Attach a subcomponent the consumer places; keep one the parent renders private
+Export a part the consumer places by name
 ```tsx
-// Card.Header is placed by the consumer: public
-<Card>
-  <Card.Header />
-</Card>
+// src/index.ts: DataViewsQueryBar is placed by the consumer
+export { DataViews, DataViewsQueryBar } from "./lib/index.js";
 
-// SideNavigation renders its items from data: private
-<SideNavigation items={tree} />
+<DataViews>
+  <DataViewsQueryBar />
+</DataViews>
 ```
 
 ### Don't
 
-Export a subcomponent flat, or nest one a second level deep
+Export a part the parent renders, or nest one a second level deep
 ```tsx
-// src/index.ts
-export { Card, CardHeader } from "./lib/index.js";
+// src/index.ts: SideNavigation renders its items from data
+export { SideNavigation, SideNavigationItem } from "./lib/index.js";
 
 <Card>
   <Card.Header>
@@ -776,18 +775,18 @@ Omit the @implements tag that links to the DSL.
 
 **Identifier:** `cs:react.component.tsdoc.import`
 
-A component's TSDoc gives its consumer import in backticks, on its own line before `@implements`, naming what the package exports; a public subcomponent's line names its parent (`` `import { Card } from "@canonical/react-ds-global";` `` for `Card.Header`). Except: a private subcomponent has none.
+A component's TSDoc gives its consumer import in backticks, on its own line before `@implements`, naming the export the consumer imports (`import { DataViewsQueryBar }`); a part reached through attachment names its parent. Except: a private subcomponent has none.
 
 ### Do
 
 Give the consumer's import on its own line before `@implements`
 ```typescript
 /**
- * The header of a card, holding its title and actions.
+ * The settings menu of a data table, holding its view settings.
  *
- * `import { Card } from "@canonical/react-ds-global";`
+ * `import { DataTableSettingsMenu } from "@canonical/dataviews-react";`
  *
- * @implements ds:global.subcomponent.card-header
+ * @implements ds:apps.subcomponent.data_table-settings_menu
  */
 ```
 
