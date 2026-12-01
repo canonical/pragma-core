@@ -138,13 +138,15 @@ adapter is the package's purpose, not a detail of it.
 | `packages/semantics/anatomy-dsl` | `@canonical/anatomy-dsl` |
 | `packages/semantics/code-standards` | `@canonical/code-standards` |
 | `packages/semantics/token-ontology` | `@canonical/token-ontology` |
+| `packages/semantics/product-design` | `@canonical/product-design` |
 
 **Belongs here:** the models that say what a design-system entity *is*, independent of any
 implementation of it: the `ds:` ontology, the component and UI-block specifications synchronised from
 Coda into `data/`, the `collect` library, the agent skills the command-line tool bundles, the grammar
 (plus validating shapes) for writing a component's anatomy as data, the code-standards corpus (its
-ontology, the generated documentation and the `add-standard` skill), and the `dt:` ontology that
-models the design tokens.
+ontology, the generated documentation and the `add-standard` skill), the `dt:` ontology that
+models the design tokens, and the skills for designing a product before it is built (journeys,
+domain model, frames, studio rounds, clips and signage), which carry no ontology yet.
 
 **Does not belong here:** the *implementation* graph — which React or Svelte component realises
 which specification. That is collected from the annotations in the component packages and lives in

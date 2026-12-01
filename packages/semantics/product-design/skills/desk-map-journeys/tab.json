@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "journeys",
+  "title": "Journeys",
+  "file": "journeys.html",
+  "rank": 20,
+  "kind": "shared",
+  "purpose": "Who uses the product, what each of them needs to get done, and in what order: personas, their jobs, and the journeys that string the jobs together. Every other tab is judged against this one.",
+  "filledFrom": "what the owner knows of the people who will use the product",
+  "empty": {
+    "headline": "No journeys yet.",
+    "until": "The first ones arrive when desk-map-journeys runs with the owner. Until then, nothing in the other tabs can be checked against a journey."
+  }
+}

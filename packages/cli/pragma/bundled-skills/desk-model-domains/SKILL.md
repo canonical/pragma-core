@@ -1,12 +1,12 @@
 ---
-name: model-domains
+name: desk-model-domains
 description: Model an application's domains, paths, views and layouts from its personas, jobs and journeys, comparing several domain designs; also runs as a guided tutorial on a worked example
 ---
 
 # Model Domains
 
 Decide how an application is organised: its domains, its paths, its views and the
-layout of each view. The input is the output of `map-journeys`: personas, jobs and
+layout of each view. The input is the output of `desk-map-journeys`: personas, jobs and
 journeys. This skill adds the views, and notes on each job the views where it gets
 done.
 
@@ -65,7 +65,7 @@ Decision gates — pause at each and resolve it WITH the operator:
 
 ## When NOT to Use
 
-- No personas, jobs or journeys yet — use `map-journeys` first
+- No personas, jobs or journeys yet — use `desk-map-journeys` first
 - Specifying a component or a pattern a view needs — use `specify-component` or
   `specify-pattern`
 - Drawing wireframes or building pages — that comes after the views table is approved
@@ -77,7 +77,7 @@ suggestion carrying an example, not as a form to fill in:
 
 > To get started, point me at the personas, jobs and journeys for the application: a
 > file in the repository, or a link to the page. If they do not exist yet, we start
-> with `map-journeys`.
+> with `desk-map-journeys`.
 
 If the message already carries the starting point, say what you took it to be, and go.
 
@@ -109,6 +109,14 @@ guess, and never change earlier output on a guess.**
 |---|---|---|
 | **New application** | Lay out several designs from the jobs alone. | Change only what the request touches. |
 | **Existing application** | Today's routes are the first design in the comparison. | Also report where today's routes and the earlier views have drifted apart. |
+
+**Is there a desk?** One exists where a file named `desk.js` sets `window.desk`
+with a `tabs` list. If so, read its Info tab and the head of this tab first: they say
+what is ruled and how far the tab is. The page is the desk's `domain` tab: if it is new,
+add it to the list in `desk.js` and start its page from this skill's `tab.json`;
+write the page under its head, set the head's state, and add what the owner rules
+to Info. Nothing needs building. If there is no desk, the page stands alone, as it
+always can.
 
 ## Every step is narrated: outcome, path, conclusion
 
@@ -144,7 +152,7 @@ Asked what this skill does, give the method and the outcome before the list of s
 
 ## The output
 
-This skill adds to the output `map-journeys` wrote, in the same form and the same
+This skill adds to the output `desk-map-journeys` wrote, in the same form and the same
 place. It never starts a second document. In a decision record, the designs are the
 alternatives and the operator's choice is the decision.
 
@@ -178,7 +186,7 @@ block, so its spec follows the `turtle` and `ui-blocks` standards.
 
 ### 1. Start from the journeys
 
-Read the personas, jobs and journeys. If any is missing, stop and go to `map-journeys`.
+Read the personas, jobs and journeys. If any is missing, stop and go to `desk-map-journeys`.
 Do not invent personas or jobs here.
 
 Ask two things early, because both shape the views:
@@ -280,7 +288,7 @@ The score is a guide, not a verdict. It compares designs on the same journeys, a
 mostly reflects the order of the jobs, so different designs can tie and a merge of two
 domains can look like a win. Say so when you see it. The operator chooses, sometimes
 for a reason the score cannot see, and that reason is written down. A journey that
-stays costly in every design goes back to `map-journeys` as a question.
+stays costly in every design goes back to `desk-map-journeys` as a question.
 
 Outcome gate: **the operator picks one design, with the comparison in front of them,
 and its scores are recorded with the date.**
@@ -296,7 +304,7 @@ it is a filter, and a filter lives in the address:
 
 **A need with no home is a missing domain.** When a job fits no domain, consider a new
 domain before adding more to an existing view. A new domain brings a job, which goes
-back to `map-journeys`.
+back to `desk-map-journeys`.
 
 Defaults for spelling a path:
 
@@ -420,7 +428,7 @@ Changes that start on this side follow the same care:
   changing the row.
 - Nothing is removed silently. A view that is real but not for now is marked deferred.
 - A changed or new row is marked, with the date of the round.
-- A word that changes meaning is changed everywhere it is used, and `map-journeys`
+- A word that changes meaning is changed everywhere it is used, and `desk-map-journeys`
   rewords any story that named it.
 - A layout proposed as new is checked against the graph again. Once the graph has it,
   the row loses its "new" label.
@@ -440,13 +448,13 @@ Output: <form> at <place>
 - [ ] 7. Layouts: <n> from the graph (<n> unproven, <n> borrowed), <n> new (proposals: …)
 
 On an update, what moved: … (patched | design reopened, because …)
-Jobs handed back to map-journeys: …
+Jobs handed back to desk-map-journeys: …
 Judgment calls made without the operator: …
 ```
 
 ## Worked example: the adoption tracker
 
-This continues the example of `map-journeys`. Its personas, jobs and journeys are the
+This continues the example of `desk-map-journeys`. Its personas, jobs and journeys are the
 data block of `journey-graph.example.html` in that skill's folder.
 
 **Three designs.**
@@ -486,7 +494,9 @@ paid off. C kept B's cheap move, and its apps list shows each app's last run.
 
 ## Related skills
 
-- `map-journeys` — what comes first; new jobs found here go back to it
+- `desk-map-journeys` — what comes first; new jobs found here go back to it
+- `desk-draw-frames` — what comes next: the views drawn, one frame per view and state
+- `desk-assemble` — gives the page its tab when the product has a desk
 - `specify-component` and `anatomy-author` — to specify a new layout proposed in step 7
 - `specify-pattern` — for a recurring arrangement inside a view
 

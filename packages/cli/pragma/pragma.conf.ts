@@ -2055,6 +2055,16 @@ Made by the Canonical Webteam — https://canonical.com.`,
         "git+https://github.com/canonical/pragma-core.git#main:packages/semantics/code-standards",
       stories: codeStandardsStories,
     },
+    // Skills only: how a product is designed before it is built (journeys,
+    // domain model, frames, studio rounds, clips, signage) and the artifact that
+    // holds those pages. It contributes no triples and no stories; it is
+    // declared so that its `skills/` travel with the release like every other
+    // pack's.
+    {
+      name: "@canonical/product-design",
+      source:
+        "git+https://github.com/canonical/pragma-core.git#main:packages/semantics/product-design",
+    },
     // The implementation graph: ds:ImplementationLibrary / ds:ImplementationObject
     // nodes collected from `@implements` annotations across the component
     // packages of canonical/pragma-web (regenerated each release into that

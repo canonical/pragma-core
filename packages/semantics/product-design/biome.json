@@ -1,0 +1,17 @@
+{
+  "extends": ["@canonical/biome-config"],
+  "files": {
+    "includes": ["src", "*.json"]
+  },
+  "overrides": [
+    {
+      "includes": ["skills/desk-assemble/starter/desk.js"],
+      "javascript": {
+        "formatter": {
+          "quoteProperties": "preserve",
+          "trailingCommas": "none"
+        }
+      }
+    }
+  ]
+}

@@ -1063,7 +1063,7 @@ Ceilings × 1.5: 34,000 and 310,000. Warm cost of `token lookup 'color.*'`:
 
 **One looked-up entity, largest of any noun per level:** 2,425 bytes at
 `summary` (a code standard), 25,282 at `standard` (a concept), 70,097 at
-`detailed` (a block). Ceilings × 1.5: 3,700 / 38,000 / 105,000. A lookup that
+`detailed` (a block). Ceilings × 1.5: 3,700 / 38,000 / 105,000. `summary` re-measured 2026-12-01: the largest is a block, ApplicationLayout, at 4,139 bytes, so its ceiling is now 6,200. A lookup that
 declares no levels is given the canonical three with untagged expands from
 `standard`, so for it `standard` equals `detailed`; `summary` vs `detailed` per
 such noun: token 548 / 4,174, variable 393 / 4,854, tier 101 / 3,847, modifier
