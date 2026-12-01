@@ -75,13 +75,22 @@ interface CrossCliFixture extends ConformanceFixture {
 /**
  * The shared fixtures, plus pragma's own for the bindings they do not name:
  * `playground` and `application/svelte`, run without their install so the
- * matrix stays offline, and
+ * matrix stays offline, `desk`, and
  * `page`, which adds to an existing domain, so its cwd is seeded with the
  * domain's routes.ts. The seed is identical for every producer, and it stays
  * in each snapshot, so it cannot hide a difference.
  */
 const FIXTURES: readonly CrossCliFixture[] = [
   ...CONFORMANCE_FIXTURES,
+  {
+    name: "desk",
+    generator: "desk",
+    answers: {
+      deskPath: "my-desk",
+      name: "Adoption tracker",
+      tabs: ["journeys", "domain", "studio"],
+    },
+  },
   {
     name: "playground",
     generator: "playground",

@@ -402,6 +402,40 @@ pragma create component react src/components/Button  # React component with test
 pragma create component svelte src/lib/Card --dry-run  # preview the files without writing
 ```
 
+### pragma create desk
+
+Start a desk: plain HTML pages, one tab per subject of a product's design.
+
+Use when asked for one place to keep a product's design and its decisions.
+
+```
+pragma create desk [desk-path] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[desk-path]` | no | Desk directory. (default: desk) |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | Product name. (default: My product) |
+| `--tabs` | `<value...>` | Tabs to start with (Info is always first). |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `create_desk` tool.
+
+**Examples**
+
+```bash
+pragma create desk docs/desk --name "Adoption tracker"  # Info, with journeys, domain, frames and studio, each empty and saying what fills it
+pragma create desk desk --tabs journeys,domain,studio
+```
+
 ### pragma create package
 
 Scaffold a new npm package for the monorepo.

@@ -1,6 +1,6 @@
 /**
- * The `create` verbs — `component` / `package` / `playground` /
- * `application` / `page`, the FIVE binding-level VerbSpecs (the MCP/covenant/reference grammar). Their params
+ * The `create` verbs — `component` / `package` / `playground` / `desk` /
+ * `application` / `page`, the SIX binding-level VerbSpecs (the MCP/covenant/reference grammar). Their params
  * DERIVE mechanically from the generators' own prompts, projected at build
  * time into `createSurface.generated.ts` — no hand mirrors, no flag aliases:
  * the prompt names ARE the param/MCP-arg names, the FLAG tokens are
@@ -132,6 +132,7 @@ const packageParams: ParamSpec[] = generatorToParams(
 const playgroundParams: ParamSpec[] = generatorToParams(
   surfaceFor("playground").prompts,
 );
+const deskParams: ParamSpec[] = generatorToParams(surfaceFor("desk").prompts);
 const applicationParams: ParamSpec[] = [
   {
     kind: "enum",
@@ -154,6 +155,7 @@ const PATH_PARAM: Record<CreateKind, string | undefined> = {
   component: "componentPath",
   package: undefined,
   playground: "playgroundPath",
+  desk: "deskPath",
   application: "appPath",
   page: undefined,
 };
@@ -590,6 +592,25 @@ export const createVerbs: Record<
       useWhen:
         "when asked for a quick place to prototype or experiment with design-system components in Storybook, in React or Svelte",
       example: { playgroundPath: "my-prototype", framework: "react" },
+    },
+  ),
+  desk: createVerb(
+    "desk",
+    "Start a desk: plain HTML pages, one tab per subject of a product's design.",
+    deskParams,
+    [
+      {
+        cmd: `${BIN_NAME} create desk docs/desk --name "Adoption tracker"`,
+        note: "Info, with journeys, domain, frames and studio, each empty and saying what fills it",
+      },
+      {
+        cmd: `${BIN_NAME} create desk desk --tabs journeys,domain,studio`,
+      },
+    ],
+    {
+      useWhen:
+        "when asked for one place to keep a product's design and its decisions",
+      example: { deskPath: "desk", name: "Adoption tracker" },
     },
   ),
   application: createVerb(

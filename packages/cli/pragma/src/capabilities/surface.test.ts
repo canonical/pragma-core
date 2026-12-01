@@ -200,7 +200,7 @@ describe("surface conformance — capabilities ⊆ covenant (PROTECTED)", () => 
     // args carry the kebab positional the usage line prints, so the covenant
     // names `--no-with-styles` and `[component-path]`, never a
     // `--with-styles` the CLI rejects or a `[componentPath]` its help never
-    // prints. Pin the five entries verbatim so a prompt edit that moves the
+    // prints. Pin the six entries verbatim so a prompt edit that moves the
     // covenant is SEEN.
     expect(emitted.nouns.create?.verbs).toEqual([
       {
@@ -243,6 +243,14 @@ describe("surface conformance — capabilities ⊆ covenant (PROTECTED)", () => 
         ],
         mutates: true,
         mcp: "create_playground",
+      },
+      {
+        v: "desk",
+        args: ["[desk-path]"],
+        // `tabs` is a multiselect: one comma-separated value flag.
+        flags: ["--name", "--tabs"],
+        mutates: true,
+        mcp: "create_desk",
       },
       {
         v: "application",
@@ -418,14 +426,14 @@ describe("surface COMPLETE — emitted == covenant (PROTECTED)", () => {
   // The CLOSING direction: assertConforms already proves emitted ⊆ covenant;
   // this proves covenant ⊆ emitted, so together the tool sets are EQUAL — the
   // surface-complete milestone. After PR7, every covenant tool is realized.
-  it("emits every covenant tool (all 52) — set equality with the covenant", () => {
+  it("emits every covenant tool (all 53) — set equality with the covenant", () => {
     const emittedTools = new Set(emitted.mcpSurface.tools);
     const missing = golden.mcpSurface.tools.filter((t) => !emittedTools.has(t));
     expect(missing).toEqual([]);
     expect([...emitted.mcpSurface.tools].sort()).toEqual(
       [...golden.mcpSurface.tools].sort(),
     );
-    expect(emitted.mcpSurface.tools).toHaveLength(52);
+    expect(emitted.mcpSurface.tools).toHaveLength(53);
   });
 
   // The covenant edit: the non-tool MCP surface is frozen too.

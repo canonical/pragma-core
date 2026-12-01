@@ -304,6 +304,13 @@
           "mcp": "create_playground"
         },
         {
+          "v": "desk",
+          "args": ["[desk-path]"],
+          "flags": ["--name", "--tabs"],
+          "mutates": true,
+          "mcp": "create_desk"
+        },
+        {
           "v": "application",
           "args": ["<framework>", "[app-path]"],
           "flags": [
@@ -414,6 +421,7 @@
       "config_unset",
       "create_application",
       "create_component",
+      "create_desk",
       "create_package",
       "create_page",
       "create_playground",

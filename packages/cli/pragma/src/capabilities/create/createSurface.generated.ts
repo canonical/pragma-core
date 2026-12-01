@@ -258,6 +258,71 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
       }
     ]
   },
+  "desk": {
+    "path": [
+      "desk"
+    ],
+    "description": "Generate a desk: a folder of plain HTML pages, one per tab, that a product's people and agents both read",
+    "prompts": [
+      {
+        "name": "deskPath",
+        "type": "text",
+        "message": "Desk directory:",
+        "default": "desk",
+        "positional": true,
+        "group": "Desk"
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "message": "Product name:",
+        "default": "My product",
+        "group": "Desk"
+      },
+      {
+        "name": "tabs",
+        "type": "multiselect",
+        "message": "Tabs to start with (Info is always first):",
+        "default": [
+          "journeys",
+          "domain",
+          "frames",
+          "studio"
+        ],
+        "choices": [
+          {
+            "label": "journeys - personas, jobs and journeys",
+            "value": "journeys"
+          },
+          {
+            "label": "domain - the domain model",
+            "value": "domain"
+          },
+          {
+            "label": "settings - the settings schema",
+            "value": "settings"
+          },
+          {
+            "label": "frames - the views, drawn in HTML",
+            "value": "frames"
+          },
+          {
+            "label": "motion - clips of the interactions",
+            "value": "motion"
+          },
+          {
+            "label": "signage - the signs every view shares",
+            "value": "signage"
+          },
+          {
+            "label": "studio - rounds of open explorations",
+            "value": "studio"
+          }
+        ],
+        "group": "Desk"
+      }
+    ]
+  },
   "package": {
     "path": [
       "package"
@@ -605,6 +670,23 @@ export const CREATE_CLI_SYNTAX: Readonly<
       "flag": "--use-ts-stories",
       "takesValue": false,
       "kebabName": "use-ts-stories"
+    }
+  },
+  "desk": {
+    "deskPath": {
+      "flag": "--desk-path",
+      "takesValue": true,
+      "kebabName": "desk-path"
+    },
+    "name": {
+      "flag": "--name",
+      "takesValue": true,
+      "kebabName": "name"
+    },
+    "tabs": {
+      "flag": "--tabs",
+      "takesValue": true,
+      "kebabName": "tabs"
     }
   },
   "package": {

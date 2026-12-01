@@ -115,3 +115,22 @@ export interface PlaygroundAnswers {
   /** Run package manager install after creation */
   runInstall: boolean;
 }
+
+/** A tab a desk can start with: one per skill that fills a tab. */
+export type DeskTab =
+  | "journeys"
+  | "domain"
+  | "settings"
+  | "frames"
+  | "motion"
+  | "signage"
+  | "studio";
+
+export interface DeskAnswers {
+  /** Directory to create, relative to the working directory */
+  deskPath: string;
+  /** The product's name, shown at the start of the line of tabs */
+  name: string;
+  /** The tabs to start with, each empty and saying what will fill it; Info is always there */
+  tabs: DeskTab[];
+}
