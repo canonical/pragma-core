@@ -112,6 +112,8 @@ node:
                             # no symbol declares and with no literal fallback,
                             # so that binding is dropped.
                             motion.property: "border-color, background-color, box-shadow"
+                            motion.duration: motion.provisional.duration.fast
+                            motion.easing: ease
                             # The card's own inline padding reads
                             # --form-input-padding-inline (16px) and its block
                             # padding --form-input-padding-block (8px), both
@@ -120,8 +122,9 @@ node:
                             spacing.internal.inline.end: dimension.200
                             spacing.internal.block.start: dimension.100
                             spacing.internal.block.end: dimension.100
-                            # The focus and selected rings are box-shadows,
-                            # which the roster has no key for.
+                            # The focus and selected rings are box-shadows that
+                            # draw a ring rather than a shadow.* elevation, so
+                            # they are not bound.
                         relation:
                           cardinality: "1"
                           slotName: default

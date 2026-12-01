@@ -6,7 +6,7 @@ node:
     layout.position: fixed
     # dropped layout.side: inline-end — the roster has no side key
     size.height: 100vh
-    # dropped appearance.shadow: "0 0 32px 0 rgba(0,0,0,0.2)" — box-shadow has no roster key
+    appearance.shadow: shadow.provisional.deep   # was "0 0 32px 0 rgba(0,0,0,0.2)"
     # dropped appearance.backdrop.color: transparent — the roster has no backdrop key
     appearance.border.style: none
     motion.property: display, transform, overlay

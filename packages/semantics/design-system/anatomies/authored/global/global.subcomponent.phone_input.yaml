@@ -41,6 +41,8 @@ node:
     # admits dimension.* alone.
     typography.font: typography.text.primary
     motion.property: border-color, box-shadow
+    motion.duration: motion.provisional.duration.fast
+    motion.easing: ease
     # The hover fill reads --hover--color-foreground-input first, a computed state
     # variable that no stratum declares as a symbol.
     appearance.background@hover: color.foreground.input.hover
@@ -61,9 +63,8 @@ node:
     #   re-derives the INLINE padding (--form-input-padding-inline, from
     #   --density-padding-inline then --space-200) and never padding-block;
     # - the focus ring and the disabled text colour are a box-shadow at
-    #   --form-focus-ring-color and a read of --disabled--color-text: no roster
-    #   key takes a box-shadow, and the computed state variable is not a symbol;
-    # - the transition duration reads --motion-duration-fast, undeclared;
+    #   --form-focus-ring-color and a read of --disabled--color-text: the ring is
+    #   not a shadow.* elevation, and the computed state variable is not a symbol;
     # - a `.danger` field lights the focus ring at color.focusRing.error, which
     #   needs the compound of invalid and focus that this version of the
     #   notation reserves. Its bottom border is bound above.

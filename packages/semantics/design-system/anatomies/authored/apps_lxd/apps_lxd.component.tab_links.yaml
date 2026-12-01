@@ -56,8 +56,7 @@ node:
                 typography.weight@active: typography.weight.semiBold   # was font/weight/semibold
 
                 motion.property: "background, border, color"   # was interaction.transition.property
-                # was interaction.transition.duration: transition/duration/fast; no
-                # stratum declares motion.duration.fast
+                motion.duration: motion.provisional.duration.fast   # was interaction.transition.duration: transition/duration/fast
                 motion.easing: ease    # was interaction.transition.timing: ease
               edges:
                 - node:

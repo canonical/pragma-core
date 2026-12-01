@@ -32,10 +32,11 @@ node:
     interaction.cursor: pointer
     interaction.cursor@disabled: not-allowed
     motion.property: background-color
+    motion.duration: motion.provisional.duration.fast
+    motion.easing: ease
     # Not bound, and why:
-    # - the transition duration reads --motion-duration-fast, undeclared;
-    # - the focus ring is a box-shadow at color.focusRing, which no roster key
-    #   takes;
+    # - the focus ring is a box-shadow at color.focusRing, which draws a ring
+    #   rather than a shadow.* elevation;
     # - hover shifts only the track, from --hover--color-foreground-switch-
     #   unselected / -selected: computed state variables that are not symbols,
     #   and nothing in either chain resolves;
@@ -63,5 +64,7 @@ node:
           # after the knob and both insets — a calc(), and `translate` has no
           # value key of its own.
           motion.property: translate
+          motion.duration: motion.provisional.duration.fast
+          motion.easing: ease
       relation:
         cardinality: "1"

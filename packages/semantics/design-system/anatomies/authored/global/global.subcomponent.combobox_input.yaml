@@ -103,6 +103,8 @@ node:
           # admits dimension.* alone.
           typography.font: typography.text.primary
           motion.property: border-color, box-shadow
+          motion.duration: motion.provisional.duration.fast
+          motion.easing: ease
           # The hover fill reads --hover--color-foreground-input first, a computed state
           # variable that no stratum declares as a symbol.
           appearance.background@hover: color.foreground.input.hover
@@ -123,9 +125,8 @@ node:
           #   re-derives the INLINE padding (--form-input-padding-inline, from
           #   --density-padding-inline then --space-200) and never padding-block;
           # - the focus ring and the disabled text colour are a box-shadow at
-          #   --form-focus-ring-color and a read of --disabled--color-text: no roster
-          #   key takes a box-shadow, and the computed state variable is not a symbol;
-          # - the transition duration reads --motion-duration-fast, undeclared;
+          #   --form-focus-ring-color and a read of --disabled--color-text: the ring is
+          #   not a shadow.* elevation, and the computed state variable is not a symbol;
           # - a `.danger` field lights the focus ring at color.focusRing.error,
           #   which needs the compound of invalid and focus that this version of
           #   the notation reserves. Its bottom border is bound above.
@@ -171,7 +172,8 @@ node:
                 # Button's own declarations before these are applied.
                 # padding-inline reads --component-padding-inline, which no
                 # stratum declares, and the focus ring is a box-shadow at
-                # color.focusRing, which no roster key takes.
+                # color.focusRing, which draws a ring rather than a shadow.*
+                # elevation.
             relation:
               cardinality: "1"
       relation:
@@ -200,8 +202,9 @@ node:
           spacing.external.inline.end: 0
           # A native popover positioned with CSS anchor positioning
           # (position-anchor: --combobox-input, position-area, width:
-          # anchor-size(inline)) and lifted by a box-shadow: no roster key takes
-          # an anchor, a position-area or a shadow.
+          # anchor-size(inline)): no roster key takes an anchor or a
+          # position-area. It is lifted by a box-shadow literal that matches no
+          # shadow.* symbol, so the shadow is not bound either.
         edges:
           - node:
               role: option

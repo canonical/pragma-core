@@ -47,9 +47,8 @@ node:
     spacing.internal.inline.start: dimension.200  # --button-padding-inline-start
     spacing.internal.inline.end: dimension.200    # --button-padding-inline-end
     motion.property: "background-color, color, border-color"
-    # The transition reads --motion-duration-fast and --motion-easing-standard;
-    # both bindings are dropped because no symbol declares either name and
-    # neither var() carries a literal fallback.
+    motion.duration: motion.provisional.duration.fast
+    motion.easing: motion.provisional.easing.standard
     # reads --focus-outline-width first; no symbol declares it, so the chain's
     # own literal is what is left.
     appearance.outline.width@focus: 2px

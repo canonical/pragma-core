@@ -13,8 +13,10 @@ node:
     spacing.internal.inline.end: dimension.300
     appearance.background: surface.color.background   # was color/surface/default
     appearance.radius: dimension.radius.medium        # was radius/medium
-    # was interaction.transition.duration: motion/duration/medium (slide-in/out); no
-    # stratum declares motion.duration.medium
+    # The panel floats over the live page, so it takes the deep shadow.
+    appearance.shadow: shadow.provisional.deep
+    # was interaction.transition.duration: motion/duration/medium (slide-in/out)
+    motion.duration: motion.provisional.duration.medium
   edges:
     - node:
         uri: apps.subcomponent.side_panel-header
