@@ -648,16 +648,18 @@ exort const Provider = ({ children }: ProviderProps) => {
 
 **Identifier:** `cs:react.component.structure.folder`
 
-Each component must reside in its own folder, which contains all related files: component implementation, tests, type definitions, and optionally stories and styles. Some components may be styleless or may not have stories; in these cases, styles.css and [MyComponent].stories.tsx are optional. Context providers follow a different structure (see cs:react.component.structure.context).
+Each component lives in its own folder with its implementation, tests, types and, optionally, stories and styles. A private connected or scoped variant, such as `ScopedDataTable`, may share its parent's folder; a public variant gets its own.
 
 ### Do
 
-Place all component-related files within a single folder named after the component.
+Keep a component's files in its folder, beside a private variant
 ```bash
-[MyComponent]/
-  ├── [MyComponent].tsx
-  ├── [MyComponent].stories.tsx
-  ├── [MyComponent].test.tsx
+DataTable/
+  ├── DataTable.tsx
+  ├── DataTable.stories.tsx
+  ├── DataTable.test.tsx
+  ├── ScopedDataTable.tsx       # private variant, not exported
+  ├── ScopedDataTable.test.tsx
   ├── index.ts
   ├── styles.css
   └── types.ts
@@ -665,15 +667,13 @@ Place all component-related files within a single folder named after the compone
 
 ### Don't
 
-Scatter component files across different parts of the application.
+Scatter a component's files, or put a public variant in its parent's folder
 ```bash
-# Bad: Files are not co-located
-components/
-  ├── [MyComponent].tsx
-stories/
-  └── [MyComponent].stories.tsx
-styles/
-  └── [MyComponent].css
+# Bad: files are not co-located
+components/DataTable.tsx
+stories/DataTable.stories.tsx
+# Bad: a public variant inside its parent's folder
+DataTable/ConnectedDataTable.tsx    # exported from the package root
 ```
 
 ---
