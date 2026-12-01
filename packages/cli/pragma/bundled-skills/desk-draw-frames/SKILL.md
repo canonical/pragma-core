@@ -49,6 +49,7 @@ Decision gates — pause at each and resolve it WITH the operator:
 - The views are decided (`desk-model-domains`) and nobody has drawn them
 - A ruling has left the studio and needs drawing where the design is kept
 - Clips are planned, and need frames to play over
+- The views are drawn in a design tool, and the desk needs them as frames
 
 ## When NOT to Use
 
@@ -163,6 +164,48 @@ pointer or focus produces (hovered, pressed, focused) is the page's own `:hover`
 `:active` and `:focus` rule, written once in the stylesheet; it gets a frame of its own
 only when the design starts in that state.
 
+### Frames that live in a design tool
+
+When a view is already drawn in a design tool such as Figma, its frame can come from
+there instead of being drawn again. It comes in two forms, and the first is never
+skipped:
+
+1. **A still, always.** Export the frame as an image (the tool's own export, or its
+   MCP server's screenshot of the node) and save it beside the page, named after the
+   frame: `frames/overview.rest.png`. Show it inside the element that names the frame,
+   so it is found like any other. A still opens from disk and offline, and it is the
+   record of what the frame looked like when it was ruled.
+2. **A live embed, when it helps.** The tool's embed address for that one node, in an
+   `<iframe>` under the still. It shows the frame as it is now, but only to a reader who
+   is online and signed in with access to the file; anyone else sees a loading or a
+   sign-in screen. It never replaces the still.
+
+```html
+<figure data-frame="overview.rest" data-code="O1" data-state="rest" data-device="phone">
+  <img src="frames/overview.rest.png" alt="Overview, at rest">
+  <figcaption>From the design file, taken 2 December 2026</figcaption>
+  <iframe title="Overview, at rest, in the design file" loading="lazy"
+          src="https://embed.figma.com/design/<file key>?node-id=<node id>&embed-host=desk"></iframe>
+</figure>
+```
+
+In `frames.json` such a frame says where it came from, so it can be taken again:
+
+```json
+{ "id": "overview.rest", "drawn": "still",
+  "source": { "url": "https://www.figma.com/design/<file key>/?node-id=<node id>",
+              "node": "<node id>", "taken": "2026-12-02" } }
+```
+
+`drawn` is `html` (the default) or `still`. A still is never edited: when the design
+changes, take it again and update `taken`.
+
+**A still cannot do what a drawn frame does.** It has no elements to aim at, so
+`desk-animate-frames` cannot play a clip over it, and it shows no hover or focus of its
+own. A frame a clip needs, or one whose states matter, is drawn in HTML; its still stays
+beside it as the reference it was drawn from. Say which frames are stills when you hand
+on.
+
 Like every tab's page, the catalogue carries `frames.json` in its own data block, so
 it opens from disk with a double-click. The JSON file stays the source: copy it into
 the block whole on every change, and never edit the block by hand.
@@ -194,6 +237,9 @@ the largest number, the language with the longest words.
 - One frame is one moment. Two states side by side are two frames.
 - A frame is drawn whole: the screen from edge to edge, not a cropped part of it.
 - Nothing is drawn that is not ruled, unless it is tagged a guess.
+- A view already drawn in a design tool can be brought in as a still instead (see
+  "Frames that live in a design tool"); ask the operator which views, and draw in HTML
+  every frame a clip will play over.
 
 Outcome gate: **every frame on the list is drawn at its device's width, whole, with
 real content.**
