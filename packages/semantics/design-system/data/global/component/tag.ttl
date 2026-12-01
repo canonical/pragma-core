@@ -17,7 +17,7 @@ ds:global.component.tag a ds:Component;
         ds:optional "false"
     ];
     ds:documentationStage ds:tag.needsfulldocumentation;
-    ds:hasModifierFamily ds:global.modifier_family.criticality;
+    ds:hasModifierFamily ds:global.modifier_family.criticality, ds:global.modifier_family.release;
     ds:hasTokenBinding [
         a ds:TokenBinding;
         ds:viaBlock ds:global.component.tag;
