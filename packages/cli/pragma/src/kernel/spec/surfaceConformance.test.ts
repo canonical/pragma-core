@@ -84,13 +84,14 @@ describe("surface conformance (PROTECTED)", () => {
     );
   });
 
-  it("freezes exactly 52 designed MCP tools including info, the config family, colophon", () => {
-    expect(golden.mcpSurface.tools).toHaveLength(52);
+  it("freezes exactly 53 designed MCP tools including info, the config family, colophon, create_desk", () => {
+    expect(golden.mcpSurface.tools).toHaveLength(53);
     expect(golden.mcpSurface.tools).toContain("info");
     expect(golden.mcpSurface.tools).toContain("config_show");
     expect(golden.mcpSurface.tools).toContain("config_get");
     expect(golden.mcpSurface.tools).toContain("config_set");
     expect(golden.mcpSurface.tools).toContain("config_unset");
     expect(golden.mcpSurface.tools).toContain("colophon");
+    expect(golden.mcpSurface.tools).toContain("create_desk");
   });
 });
