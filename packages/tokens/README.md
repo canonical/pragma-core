@@ -198,7 +198,7 @@ Token definitions live in `packages/tokens/tokens/canonical/` and are organised 
 
 | Tier | Path | Description |
 |------|------|-------------|
-| Primitive | `global/primitive/` | Raw values for colour, dimension, number, and typography. These are the source of truth and are not intended for direct use in application code. |
+| Primitive | `global/primitive/` | Raw values for colour, dimension, number, typography, motion and shadow. These are the source of truth and are not intended for direct use in application code. |
 | Semantic | `global/semantic/` | Aliased tokens referencing primitives. These encode design intent (e.g. `color.background.default`) and are the tokens consumed by components. |
 
 ```jsonc
@@ -223,6 +223,13 @@ Tokens span several CSS value types. The LSP uses these types for diagnostics (c
 | Dimension | `dimension` | `<length>` | `--dimension-300`, `--dimension-1000` |
 | Number | `number` | `<number>` | `--font-weight-bold`, `--opacity-disabled` |
 | Font Family | `fontFamily` | `<custom-ident>+` | `--font-family-default` |
+| Duration | `duration` | `<time>` | `--motion-provisional-duration-fast` |
+| Cubic Bézier | `cubicBezier` | `<easing-function>` | `--motion-provisional-easing-standard` |
+| Shadow | `shadow` | `<shadow>` (not type-checked by the LSP) | `--shadow-provisional-default`, `--shadow-provisional-deep` |
+
+### Provisional tokens
+
+The motion and shadow tokens are provisional: their values are placeholders until they are ratified, and every name carries a `provisional` segment (`motion.provisional.*`, `shadow.provisional.*`). Ratifying a value drops the segment, which renames the custom property, so every consumer breaks loudly and is migrated on purpose rather than silently inheriting a new value. The shadows are Vanilla Framework's `$box-shadow` and `$box-shadow--deep`.
 
 ## Terrazzo LSP
 
