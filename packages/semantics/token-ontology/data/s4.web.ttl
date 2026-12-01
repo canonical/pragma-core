@@ -10167,10 +10167,10 @@
         dt:derives dt:derivation.channel-modifier ;
         dt:computedFrom <--color-text-on-foreground-secondary-information> ] .
 
-<--motion-duration-fast>
+<--motion-provisional-duration-fast>
     a dt:Variable ;
-    rdfs:label "motion-duration-fast" ;
-    dt:ofSymbol dt:motion.duration.fast ;
+    rdfs:label "motion-provisional-duration-fast" ;
+    dt:ofSymbol dt:motion.provisional.duration.fast ;
     dt:tier dt:tier.primitive ;
     dt:visibility dt:visibility.public ;
     dt:declaredAt [
@@ -10179,10 +10179,10 @@
         dt:emits "165ms" ;
         dt:at "sets.primitive.css:264" ] .
 
-<--motion-duration-medium>
+<--motion-provisional-duration-medium>
     a dt:Variable ;
-    rdfs:label "motion-duration-medium" ;
-    dt:ofSymbol dt:motion.duration.medium ;
+    rdfs:label "motion-provisional-duration-medium" ;
+    dt:ofSymbol dt:motion.provisional.duration.medium ;
     dt:tier dt:tier.primitive ;
     dt:visibility dt:visibility.public ;
     dt:declaredAt [
@@ -10191,10 +10191,10 @@
         dt:emits "250ms" ;
         dt:at "sets.primitive.css:265" ] .
 
-<--motion-duration-slow>
+<--motion-provisional-duration-slow>
     a dt:Variable ;
-    rdfs:label "motion-duration-slow" ;
-    dt:ofSymbol dt:motion.duration.slow ;
+    rdfs:label "motion-provisional-duration-slow" ;
+    dt:ofSymbol dt:motion.provisional.duration.slow ;
     dt:tier dt:tier.primitive ;
     dt:visibility dt:visibility.public ;
     dt:declaredAt [
@@ -10203,10 +10203,10 @@
         dt:emits "400ms" ;
         dt:at "sets.primitive.css:266" ] .
 
-<--motion-easing-accelerate>
+<--motion-provisional-easing-accelerate>
     a dt:Variable ;
-    rdfs:label "motion-easing-accelerate" ;
-    dt:ofSymbol dt:motion.easing.accelerate ;
+    rdfs:label "motion-provisional-easing-accelerate" ;
+    dt:ofSymbol dt:motion.provisional.easing.accelerate ;
     dt:tier dt:tier.primitive ;
     dt:visibility dt:visibility.public ;
     dt:declaredAt [
@@ -10215,10 +10215,10 @@
         dt:emits "cubic-bezier(0.4, 0, 1, 1)" ;
         dt:at "sets.primitive.css:267" ] .
 
-<--motion-easing-decelerate>
+<--motion-provisional-easing-decelerate>
     a dt:Variable ;
-    rdfs:label "motion-easing-decelerate" ;
-    dt:ofSymbol dt:motion.easing.decelerate ;
+    rdfs:label "motion-provisional-easing-decelerate" ;
+    dt:ofSymbol dt:motion.provisional.easing.decelerate ;
     dt:tier dt:tier.primitive ;
     dt:visibility dt:visibility.public ;
     dt:declaredAt [
@@ -10227,10 +10227,10 @@
         dt:emits "cubic-bezier(0, 0, 0.2, 1)" ;
         dt:at "sets.primitive.css:268" ] .
 
-<--motion-easing-standard>
+<--motion-provisional-easing-standard>
     a dt:Variable ;
-    rdfs:label "motion-easing-standard" ;
-    dt:ofSymbol dt:motion.easing.standard ;
+    rdfs:label "motion-provisional-easing-standard" ;
+    dt:ofSymbol dt:motion.provisional.easing.standard ;
     dt:tier dt:tier.primitive ;
     dt:visibility dt:visibility.public ;
     dt:declaredAt [
@@ -12963,6 +12963,30 @@
         dt:emits "0.5" ;
         dt:at "sets.primitive.css:496" ] .
 
+<--shadow-provisional-deep>
+    a dt:Variable ;
+    rdfs:label "shadow-provisional-deep" ;
+    dt:ofSymbol dt:shadow.provisional.deep ;
+    dt:tier dt:tier.primitive ;
+    dt:visibility dt:visibility.public ;
+    dt:declaredAt [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-tokens/root> ;
+        dt:emits "0px 0px 2rem oklch(0% 0 0 / 0.2)" ;
+        dt:at "sets.primitive.css:497" ] .
+
+<--shadow-provisional-default>
+    a dt:Variable ;
+    rdfs:label "shadow-provisional-default" ;
+    dt:ofSymbol dt:shadow.provisional.default ;
+    dt:tier dt:tier.primitive ;
+    dt:visibility dt:visibility.public ;
+    dt:declaredAt [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-tokens/root> ;
+        dt:emits "0px 1px 1px oklch(0% 0 0 / 0.15), 0px 2px 2px -1px oklch(0% 0 0 / 0.15), 0px 0px 3px oklch(0% 0 0 / 0.2)" ;
+        dt:at "sets.primitive.css:498" ] .
+
 <--spacing-baseline>
     a dt:Variable ;
     rdfs:label "spacing-baseline" ;
@@ -14163,7 +14187,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "\"Ubuntu Sans Mono\", \"Ubuntu Mono\", \"Noto Color Emoji\", \"Adwaita Mono\", \"Source Code Pro\", \"Hack\", ui-monospace, \"SF Mono\", \"Apple Color Emoji\", \"Cascadia Code\", \"Consolas\", \"Segoe UI Emoji\", \"Roboto Mono\", monospace" ;
-        dt:at "sets.primitive.css:497" ] .
+        dt:at "sets.primitive.css:499" ] .
 
 <--typography-font-family-sans-serif>
     a dt:Variable ;
@@ -14175,7 +14199,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "\"Ubuntu Sans\", \"Ubuntu\", \"Cantarell\", \"Adwaita Sans\", \"Noto Sans\", \"Oxygen\", -apple-system, \"BlinkMacSystemFont\", \"Segoe UI\", \"Roboto\", \"Noto Color Emoji\", \"Apple Color Emoji\", \"Segoe UI Emoji\", sans-serif" ;
-        dt:at "sets.primitive.css:499" ] .
+        dt:at "sets.primitive.css:501" ] .
 
 <--typography-fontFamily-code>
     a dt:Variable ;
@@ -14213,7 +14237,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "\"Ubuntu Sans Mono\", \"Ubuntu Mono\", \"Noto Color Emoji\", \"Adwaita Mono\", \"Source Code Pro\", \"Hack\", ui-monospace, \"SF Mono\", \"Apple Color Emoji\", \"Cascadia Code\", \"Consolas\", \"Segoe UI Emoji\", \"Roboto Mono\", monospace" ;
-        dt:at "sets.primitive.css:498" ] .
+        dt:at "sets.primitive.css:500" ] .
 
 <--typography-fontFamily-sansSerif>
     a dt:Variable ;
@@ -14225,7 +14249,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "\"Ubuntu Sans\", \"Ubuntu\", \"Cantarell\", \"Adwaita Sans\", \"Noto Sans\", \"Oxygen\", -apple-system, \"BlinkMacSystemFont\", \"Segoe UI\", \"Roboto\", \"Noto Color Emoji\", \"Apple Color Emoji\", \"Segoe UI Emoji\", sans-serif" ;
-        dt:at "sets.primitive.css:500" ] .
+        dt:at "sets.primitive.css:502" ] .
 
 <--typography-heading-1-bold-font-family>
     a dt:Variable ;
@@ -19559,7 +19583,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "700" ;
-        dt:at "sets.primitive.css:501" ] .
+        dt:at "sets.primitive.css:503" ] .
 
 <--typography-weight-extra-bold>
     a dt:Variable ;
@@ -19571,7 +19595,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "800" ;
-        dt:at "sets.primitive.css:502" ] .
+        dt:at "sets.primitive.css:504" ] .
 
 <--typography-weight-extra-light>
     a dt:Variable ;
@@ -19583,7 +19607,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "200" ;
-        dt:at "sets.primitive.css:504" ] .
+        dt:at "sets.primitive.css:506" ] .
 
 <--typography-weight-extraBold>
     a dt:Variable ;
@@ -19595,7 +19619,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "800" ;
-        dt:at "sets.primitive.css:503" ] .
+        dt:at "sets.primitive.css:505" ] .
 
 <--typography-weight-extraLight>
     a dt:Variable ;
@@ -19607,7 +19631,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "200" ;
-        dt:at "sets.primitive.css:505" ] .
+        dt:at "sets.primitive.css:507" ] .
 
 <--typography-weight-light>
     a dt:Variable ;
@@ -19619,7 +19643,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "300" ;
-        dt:at "sets.primitive.css:506" ] .
+        dt:at "sets.primitive.css:508" ] .
 
 <--typography-weight-medium>
     a dt:Variable ;
@@ -19631,7 +19655,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "500" ;
-        dt:at "sets.primitive.css:507" ] .
+        dt:at "sets.primitive.css:509" ] .
 
 <--typography-weight-regular>
     a dt:Variable ;
@@ -19643,7 +19667,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "400" ;
-        dt:at "sets.primitive.css:508" ] .
+        dt:at "sets.primitive.css:510" ] .
 
 <--typography-weight-semi-bold>
     a dt:Variable ;
@@ -19655,7 +19679,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "600" ;
-        dt:at "sets.primitive.css:509" ] .
+        dt:at "sets.primitive.css:511" ] .
 
 <--typography-weight-semiBold>
     a dt:Variable ;
@@ -19667,7 +19691,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "600" ;
-        dt:at "sets.primitive.css:510" ] .
+        dt:at "sets.primitive.css:512" ] .
 
 <--typography-weight-thin>
     a dt:Variable ;
@@ -19679,4 +19703,4 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-tokens/root> ;
         dt:emits "100" ;
-        dt:at "sets.primitive.css:511" ] .
+        dt:at "sets.primitive.css:513" ] .
