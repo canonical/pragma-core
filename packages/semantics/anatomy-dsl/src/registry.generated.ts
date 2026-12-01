@@ -103,6 +103,10 @@ export const STYLE_KEYS: Record<string, StyleKeyEntry> = {
     valueKind: "either",
     tokenNamespace: ["dimension.", "modifier.dimension.", "surface.dimension."],
   },
+  "appearance.shadow": {
+    valueKind: "either",
+    tokenNamespace: ["shadow.", "modifier.shadow.", "surface.shadow."],
+  },
   "appearance.visibility": {
     valueKind: "primitive",
     tokenNamespace: [],

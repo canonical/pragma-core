@@ -242,11 +242,13 @@ grammar does not have to.
 |---|---|---|
 | `layout` | `layout.type`, `layout.direction`, `layout.align`, `layout.grid.column` | Primitives: structure does not vary by theme |
 | `spacing` | `spacing.gap`, `spacing.internal.inline.start`, `spacing.external.block.end` | `spacing.*` symbols, and `dimension.*` while the implementations still bind it |
-| `appearance` | `appearance.background`, `appearance.radius`, `appearance.border.color`, `appearance.outline.width` | `color.*` or `dimension.*` symbols, channels included |
+| `appearance` | `appearance.background`, `appearance.radius`, `appearance.border.color`, `appearance.outline.width`, `appearance.shadow` | `color.*` or `dimension.*` symbols, channels included; `shadow.*` symbols for `appearance.shadow` |
 | `typography` | `typography.size`, `typography.weight`, `typography.color`, `typography.lineHeight` | `typography.*`, `dimension.*` or `color.*` symbols |
 | `size` | `size.width`, `size.height`, `size.max.width` | `dimension.*` symbols, or a primitive |
 | `interaction` | `interaction.cursor`, `interaction.select` | Primitives |
 | `motion` | `motion.property`, `motion.duration`, `motion.easing` | `motion.*` symbols: the duration and easing stratum. Where a symbol is not declared, the binding is left out and the `#` comment on the line is the record |
+
+The motion and shadow strata are provisional: every symbol in them is named `motion.provisional.*` or `shadow.provisional.*`, and the segment is dropped when the values are ratified, so every binding to one breaks loudly and is migrated on purpose.
 
 **Which of the three a key takes** is `anatomy:valueKind` on the key —
 `token`, `primitive` or `either` — and it was measured from the reference
@@ -625,7 +627,7 @@ which symbols one slot consumes*. Two consequences follow. Whether a symbol
 exists at all is not asked by this package — and an undeclared name is not
 written into an anatomy either: where the implementation reads something no
 stratum declares, the binding is left out and the `#` comment on the line is
-the record of it (`# reads --motion-duration-fast; no symbol declares it`),
+the record of it (`# reads --focus-outline-width; no symbol declares it`),
 because the programme represents what the implementations do and takes no new
 token decisions. And whether the symbol is *appropriate* for the key is the
 registry's `anatomy:tokenNamespace`, which is a declaration and not a
@@ -1020,7 +1022,7 @@ None of those is a fact the anatomy could have carried, and all of them are
 answerable now that the value names a symbol. Where a name resolves nowhere at
 all it is not written: the binding is left out and the `#` comment on the line
 is the record of what the implementation reads and of the fact that no symbol
-declares it — `# reads --motion-duration-fast; no symbol declares it` — so the
+declares it — `# reads --focus-outline-width; no symbol declares it` — so the
 exception sits on the line it is an exception to, and cannot drift away from
 it.
 

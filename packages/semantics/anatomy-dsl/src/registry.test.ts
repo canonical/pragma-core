@@ -26,8 +26,8 @@ const shapes = readFileSync(resolve(DEFINITIONS, "shapes.ttl"), "utf8");
  * measurement in design-system is redone and lands here as a reviewed edit,
  * never on its own.
  */
-const ROSTER_SIZE = 111;
-const KIND_COUNTS = { token: 13, either: 45, primitive: 53 };
+const ROSTER_SIZE = 112;
+const KIND_COUNTS = { token: 13, either: 46, primitive: 53 };
 /** The keys that admit two namespaces rather than one: every `spacing.*`. */
 const SPACING_KEYS = 18;
 
@@ -190,7 +190,7 @@ describe("the style-key registry", () => {
         ...roster,
         provenance: { ...roster.provenance, keys: 1 },
       }),
-    ).toThrow(/states 1 keys and holds 111/);
+    ).toThrow(/states 1 keys and holds 112/);
   });
 
   it("refuses a roster that contradicts itself", () => {
