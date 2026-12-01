@@ -339,7 +339,14 @@ const STRUCTURE = [
     at: "pragma create <TAB>",
     words: ["pragma", "create", ""],
     cword: 2,
-    offers: ["application", "component", "package", "page", "playground"],
+    offers: [
+      "application",
+      "component",
+      "desk",
+      "package",
+      "page",
+      "playground",
+    ],
   },
   {
     at: "pragma --format <TAB>",
@@ -546,7 +553,14 @@ describe.skipIf(!hasShell("fish"))(
       },
       {
         line: "pragma create ",
-        offers: ["application", "component", "package", "page", "playground"],
+        offers: [
+          "application",
+          "component",
+          "desk",
+          "package",
+          "page",
+          "playground",
+        ],
       },
       // fish's own inline convention: it returns the whole `--flag=value` word,
       // not the bare value bash offers. Assert what fish returns.

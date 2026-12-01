@@ -38,6 +38,9 @@ export const CREATE_GENERATORS = {
   playground: {
     paths: ["playground"],
   },
+  desk: {
+    paths: ["desk"],
+  },
   application: {
     paths: ["application/react", "application/svelte"],
   },

@@ -1,0 +1,109 @@
+[
+  {
+    "skill": "desk-map-journeys",
+    "id": "journeys",
+    "title": "Journeys",
+    "file": "journeys.html",
+    "rank": 20,
+    "kind": "shared",
+    "purpose": "Who uses the product, what each of them needs to get done, and in what order: personas, their jobs, and the journeys that string the jobs together. Every other tab is judged against this one.",
+    "filledFrom": "what the owner knows of the people who will use the product",
+    "empty": {
+      "headline": "No journeys yet.",
+      "until": "The first ones arrive when desk-map-journeys runs with the owner. Until then, nothing in the other tabs can be checked against a journey."
+    }
+  },
+  {
+    "skill": "desk-model-domains",
+    "id": "domain",
+    "title": "Domain model",
+    "file": "domain.html",
+    "rank": 30,
+    "kind": "shared",
+    "purpose": "How the product is divided: its domains, the paths a reader takes through them, the views each path shows, and the layouts those views share, compared across more than one way of dividing it.",
+    "filledFrom": "the personas, jobs and journeys on the Journeys tab",
+    "empty": {
+      "headline": "No domain model yet.",
+      "until": "It is drawn once the Journeys tab holds journeys: the domains are read off what people need to get done, not invented before."
+    }
+  },
+  {
+    "skill": "desk-model-settings",
+    "id": "settings",
+    "title": "Settings",
+    "file": "settings.html",
+    "rank": 35,
+    "kind": "shared",
+    "purpose": "What the product lets its people change, written once: each setting with who holds it, what it takes, what it starts as, what it depends on, and the journey that needs it.",
+    "filledFrom": "the journeys and the views, where someone chooses how the product behaves",
+    "empty": {
+      "headline": "No settings yet.",
+      "until": "Settings are read off the journeys: each is a choice someone needs to make. The schema starts once the Journeys tab holds journeys and the Domain model names the views."
+    }
+  },
+  {
+    "skill": "desk-draw-frames",
+    "id": "frames",
+    "title": "Frames",
+    "file": "frames.html",
+    "rank": 40,
+    "kind": "shared",
+    "purpose": "The product's views drawn in real HTML, one frame per view and state, each named so a ruling, a clip or a conversation can cite it.",
+    "filledFrom": "the views on the Domain model tab and what the studio has ruled",
+    "empty": {
+      "headline": "No frames yet.",
+      "until": "Only what is ruled is drawn here. The first frames arrive when the domain model names the views, or when a studio round rules one."
+    }
+  },
+  {
+    "skill": "desk-animate-frames",
+    "id": "motion",
+    "title": "Motion",
+    "file": "motion.html",
+    "rank": 50,
+    "kind": "method",
+    "purpose": "Short clips of the interactions between frames: a tap, a slide, a scroll, typed words, one clip per journey, with one symbol per kind of interaction and a caption per step.",
+    "filledFrom": "the frames on the Frames tab and the journeys they serve",
+    "empty": {
+      "headline": "No clips yet.",
+      "until": "A clip plays over frames that exist. The first one arrives once a journey's frames are drawn."
+    }
+  },
+  {
+    "skill": "desk-design-signage",
+    "id": "signage",
+    "title": "Signage",
+    "file": "signage.html",
+    "rank": 60,
+    "kind": "method",
+    "purpose": "The small fixed set of signs (a colour, a rule, a letter, a mark, a place) that mean the same thing in every view, and the rules for using them.",
+    "filledFrom": "the frames and the studio's rulings, where the same idea is marked more than once",
+    "empty": {
+      "headline": "No signs yet.",
+      "until": "Signs are read off frames that mark the same idea in several places. The register starts when two views need the same sign."
+    }
+  },
+  {
+    "skill": "desk-run-studio",
+    "id": "studio",
+    "title": "Studio",
+    "file": "studio.html",
+    "rank": 90,
+    "kind": "method",
+    "purpose": "Where open questions are explored before they are decided: rounds of drawn options that commit to nothing, each ending in questions, with a ledger of what was asked, ruled and carried forward.",
+    "filledFrom": "a design question the owner wants options for",
+    "empty": {
+      "headline": "No rounds yet.",
+      "until": "A round opens when a question has several plausible answers that are cheaper to draw than to argue. What a round rules moves to Info and to the tab it concerns."
+    },
+    "rules": [
+      "A round is updated in place only to repair it: a drawing that is wrong, unclear, or against something already ruled. A repair adds no option and changes no question, and is logged in the round.",
+      "Anything else is a new round: alternatives or a variant, a review that came back, a change in the model behind the drawings, or a new set of questions. The round it supersedes is marked replaced, naming the new one.",
+      "A closed or replaced round is never redrawn. It is the record of what was shown when its questions were answered.",
+      "Nothing shown is lost. A new round that adds an option links back to the earlier ones where they were drawn.",
+      "Every drawing has a number, the round's and its place in it (8.3), printed beside it. An exploration's letter (8.B) names the idea.",
+      "The page reads newest first: a compact index of every round, then where the design stands, then the rounds from the newest back.",
+      "Every question has one of six states: open, interviewed, leaning, ruled, carried or dropped. Leaning is not ruled: it is asked again before anything is built on it."
+    ]
+  }
+]

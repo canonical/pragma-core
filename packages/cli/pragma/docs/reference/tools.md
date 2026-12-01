@@ -183,6 +183,22 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
+### create_desk
+
+Use when asked for one place to keep a product's design and its decisions. Example: create_desk { deskPath: "desk", name: "Adoption tracker" }.
+
+Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `deskPath` | string | no | Desk directory. (default: desk) |
+| `name` | string | no | Product name. (default: My product) |
+| `tabs` | string[] | no | Tabs to start with (Info is always first). |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
+
 ### create_package
 
 Use when asked to start a new npm package inside the monorepo. Example: create_package { name: "@canonical/my-lib", type: "library" }.

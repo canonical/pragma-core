@@ -694,6 +694,11 @@ describe("the mounted create grammar (subprocess)", () => {
       "--description": "A replied library.",
       "--framework": "none",
     },
+    desk: {
+      "--desk-path": "replied-desk",
+      "--name": "Replied product",
+      "--tabs": "journeys,studio",
+    },
     playground: {
       "--playground-path": "replied-playground",
       "--framework": "svelte",
