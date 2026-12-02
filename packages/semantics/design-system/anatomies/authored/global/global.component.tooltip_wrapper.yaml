@@ -6,6 +6,24 @@
 # ds:global.component.tooltip — and no wrapper variant.
 node:
   uri: global.component.tooltip_wrapper
+  styles:
+    # The open and close transition, from the specification it shares with
+    # the Tooltip: with no implementation to read, these are its CSS-fallback
+    # values, written as the Tooltip writes them.
+    appearance.opacity: 1
+    appearance.visibility: visible
+    appearance.opacity@exit: 0
+    appearance.visibility@exit: hidden
+    appearance.opacity@enter: 0
+    appearance.transform.scale@enter: 0.96
+    motion.property: "opacity, transform, visibility"
+    motion.duration: 0.4s
+    # The primary transition is a spring (duration 0.4s, bounce 0.2), which no
+    # symbol declares; reduced motion keeps the fade and drops the scale, which
+    # the DSL does not scope; and the transform origin is at the arrow, which
+    # follows the placement. All three are recorded rather than bound.
+    motion.easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+    motion.behavior: allow-discrete
   edges:
     - node:
         role: surface
