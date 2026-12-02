@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+### Features
+
+* **summon-application,pragma-cli:** adds a Svelte application generator ([#239](https://github.com/canonical/pragma-core/issues/239)) ([c34122c](https://github.com/canonical/pragma-core/commit/c34122c202e5f5b45d7b4e1a8a6d36a942207685))
+
+
 # [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
 
 ### Bug Fixes

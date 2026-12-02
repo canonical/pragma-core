@@ -343,6 +343,25 @@ What the tutorial should bring out:
 - **Graduation.** Round 3 closed with two rulings. Both were drawn again as frames, and
   the three explorations that lost stayed in the round, citable.
 
+## Example: a round about the keyboard
+
+A round can be about what the product does from the keyboard. The operator then wants
+two things on the page: what can be done on which key, and how it happens. Three
+drawings carry it:
+
+- **The regions and the Tab order** on one frame, the regions named beside it:
+  "Tab: 1 the list → 2 the detail → 3 the input → 4 the top bar → 1 the list".
+- **A keyboard per region**: a drawn keyboard on which every live key says what it
+  does there (Enter "open", Space "play", Delete "remove"), a modifier's addition in
+  quiet ink on the same key, and dead keys drawn faint. One layout for every region.
+- **A scene per pattern**, played under the drawing it belongs to, with the key pressed
+  shown at every step and no step that changes the screen without a key:
+  "↓ the band moves one row · ↓ a heading is a stop · End the last row".
+
+The appendix `keyboard.md`, next to this file, can be used for such a round. It holds
+the conventions to start from, the full list of drawings, the rules for the scenes,
+what goes wrong, and the questions the round usually ends with.
+
 ## Related skills
 
 - `desk-map-journeys` and `desk-model-domains` — what a round is briefed from and reviewed
