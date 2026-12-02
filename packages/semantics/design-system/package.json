@@ -21,7 +21,7 @@
     "ds:list": "bun src/cli.ts list source.json",
     "ds:extract": "bun src/cli.ts extract source.json",
     "ds:transform": "bun src/cli.ts transform source.json",
-    "ds:sync": "bun src/cli.ts sync src/sync/form-roster.target.json",
+    "ds:sync": "bun src/cli.ts sync examples/form-roster.target.json",
     "build": "echo 'No build step: data/ and definitions/ are published as committed'",
     "generate:coda-types": "openapi-typescript https://coda.io/apis/v1/openapi.json -o src/providers/CodaProvider.types.generated.ts",
     "ds:anatomies": "bun src/cli.ts anatomies",
