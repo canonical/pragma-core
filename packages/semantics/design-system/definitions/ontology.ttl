@@ -633,8 +633,9 @@ ds:libraryTier
 # in fallback order; that list lives in the anatomy graph, on the tuple, as
 # anatomy:consumes. What a QUERY can reach is the reified per-component
 # relation below: one ds:TokenBinding record per (block x viaBlock x node x
-# styleKey x styleState x rank), whose ds:consumesSymbol is the rank-th member
-# of the tuple's list.
+# styleKey x styleState x rank), and x stylePhase where the key carries a
+# presence phase, whose ds:consumesSymbol is the rank-th member of the
+# tuple's list.
 #
 # The records are DERIVED — src/transform/tokenBindings.ts is their only
 # writer, run as a post-step of the transform beside materializeInverses. They
@@ -644,7 +645,8 @@ ds:libraryTier
 # tree parses it with @canonical/anatomy-dsl.
 #
 # This programme's whole vocabulary addition on the design-system side is
-# ds:consumesSymbol. anatomy:styleKey and anatomy:styleState are REUSED from
+# ds:consumesSymbol. anatomy:styleKey, anatomy:styleState and
+# anatomy:stylePhase are REUSED from
 # the anatomy vocabulary — anatomy-dsl 0.4.0 drops their rdfs:domain for
 # exactly this — rather than minted as ds: twins.
 ###############################################################################
@@ -652,7 +654,7 @@ ds:libraryTier
 ds:TokenBinding
     a owl:Class ;
     rdfs:label "Token Binding" ;
-    skos:definition "One symbol a UIBlock consumes, at one node of one tree, for one style key, in one interaction state, at one rank of the fallback order. A record is a blank node in the block's own per-instance file; its identity is the six-tuple (block, viaBlock, node, styleKey, styleState, rank) and ds:consumesSymbol is functionally determined by it." ;
+    skos:definition "One symbol a UIBlock consumes, at one node of one tree, for one style key, in one interaction state or presence phase, at one rank of the fallback order. A record is a blank node in the block's own per-instance file; its identity is the six-tuple (block, viaBlock, node, styleKey, styleState, rank), with anatomy:stylePhase as a seventh member on a record whose key carries a phase (enter or exit), and ds:consumesSymbol is functionally determined by it." ;
     ds:acceptanceCriteria "Derived by deriveTokenBindings from the block's ds:anatomyDsl literal and the transitive closure of its uri: references. Never hand-asserted." .
 
 ds:hasTokenBinding

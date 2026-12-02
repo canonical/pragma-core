@@ -8,7 +8,7 @@ export const NAMESPACES = {
   xsd: "http://www.w3.org/2001/XMLSchema#",
   /**
    * The anatomy vocabulary, `@canonical/anatomy-dsl`'s own namespace. Only
-   * `styleKey` and `styleState` are used here: ADR J §6.1 reuses them on
+   * `styleKey`, `styleState` and `stylePhase` are used here: ADR J §6.1 reuses them on
    * `ds:TokenBinding` rather than minting `ds:` twins, which is why
    * anatomy-dsl 0.4.0 drops their `rdfs:domain`.
    */
@@ -34,6 +34,7 @@ export const PREDICATES = {
   rank: `${NAMESPACES.ds}rank`,
   styleKey: `${NAMESPACES.anatomy}styleKey`,
   styleState: `${NAMESPACES.anatomy}styleState`,
+  stylePhase: `${NAMESPACES.anatomy}stylePhase`,
 } as const;
 
 /** Classes this repository asserts by URI rather than through a table's context. */
