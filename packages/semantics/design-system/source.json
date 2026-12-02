@@ -78,6 +78,7 @@
               "properties": {
                 "timestamp": "ds:timestamp",
                 "description": "ds:change",
+                "owner": "ds:owner",
                 "github_link": "ds:githubLink",
                 "type": "ds:changeType"
               }
