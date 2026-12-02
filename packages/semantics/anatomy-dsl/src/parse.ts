@@ -8,6 +8,7 @@ import type {
   RelationProjection,
   Specification,
   Style,
+  StylePhase,
   Switch,
   SwitchCase,
 } from "./types.js";
@@ -19,6 +20,18 @@ import { authoredSpelling, liftSymbols } from "./value.js";
  * is where a reader looks for it.
  */
 export { liftSymbols } from "./value.js";
+
+/**
+ * The presence phases, which share the `@` position with the interaction
+ * states. A marker in this list is a phase and every other marker is a state:
+ * the two vocabularies are disjoint, so the marker alone says which dimension
+ * it scopes. The state set is closed by the shapes, and so is this one.
+ */
+export const STYLE_PHASES: readonly StylePhase[] = ["enter", "exit"];
+
+function isPhase(marker: string): marker is StylePhase {
+  return (STYLE_PHASES as readonly string[]).includes(marker);
+}
 
 interface RawYaml {
   node: RawNamedNode;
@@ -129,14 +142,14 @@ function toProjection(raw: RawProjection): Projection {
 
 function toStyles(raw: Record<string, unknown>): Style[] {
   return Object.entries(raw).map(([rawKey, value]) => {
-    const [key, state, ...rest] = rawKey.split("@");
+    const [key, marker, ...rest] = rawKey.split("@");
     if (rest.length > 0) {
       throw new Error(`Compound states are not yet supported: ${rawKey}`);
     }
-    if (state === "") {
+    if (marker === "") {
       throw new Error(`Style key has an empty state: ${rawKey}`);
     }
-    if (state === "default") {
+    if (marker === "default") {
       throw new Error(
         `The unmarked key is the default state — drop "@default": ${rawKey}`,
       );
@@ -147,7 +160,11 @@ function toStyles(raw: Record<string, unknown>): Style[] {
       // lifted from it by the one lift every consumer shares (§4.1).
       value: authoredSpelling(value),
       symbols: liftSymbols(value, key),
-      ...(state !== undefined ? { state } : {}),
+      ...(marker === undefined
+        ? {}
+        : isPhase(marker)
+          ? { phase: marker }
+          : { state: marker }),
     };
   });
 }

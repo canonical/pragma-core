@@ -8,7 +8,7 @@
 # constrains every member of anatomy:consumes to one.
 @prefix dt:      <https://dt.canonical.com/> .
 # The design system graph. Bound because ds:TokenBinding reuses
-# anatomy:styleKey and anatomy:styleState, and a reader of these shapes needs
+# anatomy:styleKey, anatomy:styleState and anatomy:stylePhase, and a reader of these shapes needs
 # the other end of that reuse in front of them.
 @prefix ds:      <https://ds.canonical.com/> .
 
@@ -31,9 +31,12 @@
 #   SwitchShape         — discriminator enum, minimum cases
 #   SwitchCaseShape     — case node required
 #   StyleShape          — reified key-value tuple (one key, one value,
-#                         optional closed-vocabulary interaction state);
-#                         targeted by PREDICATE, since style tuples carry
-#                         no rdf:type — see the shape for why
+#                         optional closed-vocabulary interaction state or
+#                         presence phase); targeted by PREDICATE, since
+#                         style tuples carry no rdf:type — see the shape
+#                         for why
+#   StyleMarkerShape    — one marker per tuple, and no @enter on a motion
+#                         key
 #   ProjectionShape     — at least one of projectionType/projectionField
 #   PropShape           — reified name-value tuple (one name, one value)
 # ═══════════════════════════════════════════════════════════════
@@ -535,6 +538,20 @@ anatomy:StyleShape a sh:NodeShape ;
         sh:message "styleState must be one of: hover, active, focus, disabled, selected, expanded, indeterminate, invalid (absent = default state)." ;
     ] ;
 
+    # The presence phases, closed the same way. They share the authored `@`
+    # position with the states and are a separate dimension of the tuple: a
+    # phase says which side of an appearance a value belongs to (the value
+    # the element enters from, or leaves to and holds while absent), never
+    # how the element is being interacted with. There is no "present" phase:
+    # an absent stylePhase IS the present, resting appearance.
+    sh:property [
+        sh:path anatomy:stylePhase ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:in ( "enter" "exit" ) ;
+        sh:message "stylePhase must be one of: enter, exit (absent = the present appearance)." ;
+    ] ;
+
     # BEGIN GENERATED valueKind sh:or — bun run generate:shapes
     sh:or (
         [   # a primitive key: a literal, and nothing consumed
@@ -743,6 +760,26 @@ anatomy:StyleShape a sh:NodeShape ;
     sh:message "A style tuple must match its key's valueKind: a token key consumes symbols, a primitive key carries a literal and consumes none, an either key does one or the other." ;
     # END GENERATED valueKind sh:or
     rdfs:comment "The valueKind disjunction above is generated from registry.ttl." .
+
+# One marker per tuple, and an entry phase only on a value. A key carries a
+# state or a phase and never both, because v1 permits one `@` per key; and a
+# motion.* key takes no @enter, because an entry start value is a value the
+# element starts FROM, while timing belongs to the transition itself: the
+# unmarked timing is the arriving one and @exit is the leaving one.
+anatomy:StyleMarkerShape a sh:NodeShape ;
+    sh:targetClass anatomy:Style ;
+    sh:targetObjectsOf anatomy:hasStyle ;
+    rdfs:label "Style Marker Shape" ;
+    skos:definition "A style tuple carries at most one marker, and a motion key never carries the entry phase." ;
+    sh:not [
+        sh:property [ sh:path anatomy:styleState ; sh:minCount 1 ] ;
+        sh:property [ sh:path anatomy:stylePhase ; sh:minCount 1 ] ;
+    ] ;
+    sh:not [
+        sh:property [ sh:path anatomy:stylePhase ; sh:hasValue "enter" ] ;
+        sh:property [ sh:path anatomy:styleKey ; sh:pattern "^motion\\." ] ;
+    ] ;
+    sh:message "A style tuple carries one marker at most, and a motion.* key takes no @enter: its unmarked timing is the arriving transition's." .
 
 # ───────────────────────────────────────────────────────────────
 # SYMBOL LIST

@@ -1,0 +1,40 @@
+@prefix : <https://anatomy.canonical.com/> .
+@prefix dt: <https://dt.canonical.com/> .
+
+[] a :Specification ;
+    :rootNode [
+        a :NamedNode ;
+        :uri "global.component.tooltip" ;
+        :hasStyle
+            [ a :Style ; :styleKey "layout.type" ; :styleValue "inline-block" ] ,
+            [ a :Style ; :styleKey "layout.position" ; :styleValue "fixed" ] ,
+            [ a :Style ; :styleKey "appearance.background" ; :styleValue "[surface.color.background, color.background]" ; :consumes ( dt:surface.color.background dt:color.background ) ] ,
+            [ a :Style ; :styleKey "typography.color" ; :styleValue "[surface.color.text, color.text]" ; :consumes ( dt:surface.color.text dt:color.text ) ] ,
+            [ a :Style ; :styleKey "appearance.radius" ; :styleValue "dimension.radius.small" ; :consumes ( dt:dimension.radius.small ) ] ,
+            [ a :Style ; :styleKey "appearance.opacity" ; :styleValue "1" ] ,
+            [ a :Style ; :styleKey "appearance.visibility" ; :styleValue "visible" ] ,
+            [ a :Style ; :styleKey "interaction.pointerEvents" ; :styleValue "auto" ] ,
+            [ a :Style ; :styleKey "appearance.opacity" ; :stylePhase "exit" ; :styleValue "0" ] ,
+            [ a :Style ; :styleKey "appearance.visibility" ; :stylePhase "exit" ; :styleValue "hidden" ] ,
+            [ a :Style ; :styleKey "interaction.pointerEvents" ; :stylePhase "exit" ; :styleValue "none" ] ,
+            [ a :Style ; :styleKey "appearance.opacity" ; :stylePhase "enter" ; :styleValue "0" ] ,
+            [ a :Style ; :styleKey "appearance.transform.scale" ; :stylePhase "enter" ; :styleValue "0.96" ] ,
+            [ a :Style ; :styleKey "motion.property" ; :styleValue "opacity, transform, visibility" ] ,
+            [ a :Style ; :styleKey "motion.duration" ; :styleValue "0.4s" ] ,
+            [ a :Style ; :styleKey "motion.easing" ; :styleValue "cubic-bezier(0.22, 1, 0.36, 1)" ] ,
+            [ a :Style ; :styleKey "motion.behavior" ; :styleValue "allow-discrete" ] ;
+        :hasEdge [
+            a :Edge ;
+            :edgeTarget [
+                a :AnonymousNode ;
+                :role "text" ;
+                :hasStyle
+                    [ a :Style ; :styleKey "typography.whiteSpace" ; :styleValue "pre-wrap" ]
+            ] ;
+            :hasRelation [
+                a :Relation ;
+                :cardinality "1" ;
+                :slotName "default"
+            ]
+        ]
+    ] .

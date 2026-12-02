@@ -9,8 +9,8 @@
 # (@canonical/token-ontology): a style value's symbols are dt:TokenSymbol
 # individuals, and anatomy:consumes names them. `ds:` is the design system
 # graph (canonical/design-system), whose ds:TokenBinding record reuses
-# anatomy:styleKey and anatomy:styleState — which is why neither carries an
-# rdfs:domain any more.
+# anatomy:styleKey, anatomy:styleState and anatomy:stylePhase — which is why
+# none of them carries an rdfs:domain any more.
 @prefix dt:      <https://dt.canonical.com/> .
 @prefix ds:      <https://ds.canonical.com/> .
 
@@ -31,17 +31,22 @@
     Consolidates WD404 (core), WD404.1 (addendum 1), projections
     (addendum 2): fragment-style bindings of nodes and relations to
     graph data, prop pinning (addendum 3): fixed prop values on
-    referenced components, and interaction states (addendum 4):
-    state-scoped style values.
+    referenced components, interaction states (addendum 4):
+    state-scoped style values, and presence phases: the values an element
+    enters from and leaves to.
 
     OUT OF SCOPE (matching the DSL itself):
     - Prop surface definition — names, types, and optionality of a
       component's props live in the design system ontology. Pinned prop
       VALUES are in scope as of addendum 3.
-    - State MACHINES — transitions, triggers, and interaction logic.
-      Appearance PER interaction state is in scope as of addendum 4
-      (styleState); structural state variation remains the Switch
-      construct's job.
+    - State MACHINES — triggers and interaction logic: when an element
+      opens or closes, delays, chaining, following a pointer. Appearance
+      PER interaction state is in scope as of addendum 4 (styleState), and
+      appearance OVER TIME — what animates, from what, to what and how —
+      through the motion.* keys and the presence phases (stylePhase);
+      structural state variation remains the Switch construct's job.
+    - Preference handling — what reduced motion changes is the token
+      layer's: the duration symbols resolve to zero under it.
     - Modifier descriptions (only token references)
 
     Validation shapes defined in shapes.ttl.""" .
@@ -351,6 +356,26 @@ anatomy:styleState a owl:DatatypeProperty ;
     @state suffix on the style key.""" ;
     skos:example "hover" , "active" , "focus" , "disabled" , "selected" ,
                  "expanded" , "indeterminate" , "invalid" .
+
+anatomy:stylePhase a owl:DatatypeProperty ;
+    rdfs:label "style phase" ;
+    # No rdfs:domain, for the reason anatomy:styleKey gives.
+    rdfs:range xsd:string ;
+    skos:definition """Presence phase this style value applies in. Absent
+    means the present, resting appearance. Closed vocabulary: 'enter' is the
+    value the element starts from as it appears (CSS @starting-style, a
+    motion runtime's initial values, SwiftUI's insertion transition); 'exit'
+    is the value it leaves to and holds while it is absent (the closed rule,
+    a motion runtime's exit values, SwiftUI's removal transition). A key
+    without an 'enter' value enters from its 'exit' value, and one without an
+    'exit' value leaves at its resting value. On a motion.* key only 'exit'
+    applies: it is the timing of the leaving transition, and the unmarked
+    timing is the arriving one. A phase is not an interaction state and is
+    a separate dimension: a tuple carries a styleState or a stylePhase,
+    never both. Phases re-value style channels only. When an element appears
+    or leaves, and why, is behaviour and out of scope. Authored as an @enter
+    or @exit suffix on the style key.""" ;
+    skos:example "enter" , "exit" .
 
 anatomy:projectionType a owl:DatatypeProperty ;
     rdfs:label "projection type" ;

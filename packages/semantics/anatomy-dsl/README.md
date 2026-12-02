@@ -231,6 +231,44 @@ In TTL, the Style tuple gains one optional dimension:
 `[ a :Style ; :styleKey "appearance.background" ; :styleState "hover" ; :styleValue "…" ]`.
 See `examples/yaml/stateful-button.anatomy.yaml`.
 
+## Presence phases
+
+An element that appears and leaves — a tooltip, a popover, a menu — has three
+appearances: at rest while it is there, the values it starts from as it
+appears, and the values it leaves to and holds while it is gone. The unmarked
+key is the first; `@enter` and `@exit` scope a value to the other two:
+
+```yaml
+styles:
+  appearance.opacity: 1
+  appearance.visibility: visible
+  appearance.opacity@exit: 0            # fades out, and holds 0 while closed
+  appearance.visibility@exit: hidden
+  appearance.opacity@enter: 0           # fades in from 0 …
+  appearance.transform.scale@enter: 0.96   # … and scales up from 0.96
+  motion.property: "opacity, transform, visibility"
+  motion.duration: 0.4s
+  motion.easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+  motion.behavior: allow-discrete
+```
+
+Phases are not interaction states: they are a second, closed dimension that
+shares the `@` position, so a key carries a state or a phase and never both.
+They re-value channels only, like states. A key with no `@enter` value enters
+from its `@exit` value, and one with no `@exit` value leaves at its resting
+value — the tooltip above scales on the way in and not on the way out. On a
+`motion.*` key, `@exit` is the timing of the leaving transition and the
+unmarked timing the arriving one; `@enter` does not apply there.
+
+The same three sides are what every motion runtime asks for: CSS writes them
+as the open rule, the closed rule and `@starting-style`; Motion as `animate`,
+`exit` and `initial`; SwiftUI as the view and its insertion and removal
+transitions. *When* an element appears or leaves — delays, one tooltip at a
+time, skipping an exit when another takes its place — is behaviour, and stays
+out of the DSL. In TTL the phase is its own dimension of the tuple:
+`[ a :Style ; :styleKey "appearance.opacity" ; :stylePhase "exit" ; :styleValue "0" ]`.
+See `examples/yaml/tooltip.anatomy.yaml`.
+
 ## Install
 
 ```sh
@@ -348,7 +386,7 @@ All types mirror the [OWL ontology](definitions/ontology.ttl) exactly:
 | `Node` | `NamedNode \| AnonymousNode` (discriminated on `type`) |
 | `Edge` | Reified parent→child relationship |
 | `Relation` | Cardinality and optional slot name |
-| `Style` | Reified key-value tuple, with an optional interaction `state` dimension |
+| `Style` | Reified key-value tuple, with an optional interaction `state` or presence `phase` dimension |
 | `Switch` | Polymorphic position (discriminator: `props \| internal \| override`) |
 | `SwitchCase` | One alternative within a switch |
 | `Projection` | Fragment-style graph binding on a node (`on` type condition and/or `field` path) |
@@ -376,13 +414,20 @@ testing/       Shared test fixtures
 The Anatomy DSL describes **structure**, **graph-data bindings** (projections
 — what data each position renders), **pinned prop values** (props — fixed
 component configuration at a position), and **state-scoped styles**
-(interaction states — how channels re-value per state). It does not handle:
+(interaction states — how channels re-value per state), and **appearance over
+time** (what animates, from what, to what, and how — the `motion.*` keys and
+the presence phases). It does not handle:
 
 - **Prop surface definition** — which props a component accepts, their types
   and optionality live in the design system ontology; the DSL only pins values
-- **State machines** — transitions, triggers, and interaction logic; the DSL
-  declares appearance per state only, and structural state variation is the
-  switch construct's job
+- **State machines** — triggers and interaction logic: when an element opens
+  or closes, open and close delays, one-at-a-time chaining, skipping a
+  transition when an element is replaced, following the pointer, suppressing
+  on touch. The DSL declares appearance per state and per phase only, and
+  structural state variation is the switch construct's job
+- **Preference handling** — what reduced motion changes belongs to the token
+  layer, which resolves the duration symbols to zero under the preference; an
+  anatomy that departs from that says so in a comment
 - **Modifier descriptions** — only design token references are supported, not semantic modifier definitions
 
 ## Design Notes

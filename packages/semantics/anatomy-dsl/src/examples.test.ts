@@ -61,9 +61,9 @@ const corpus = readdirSync(EXAMPLES)
 const allStyles = corpus.flatMap((c) => c.styles);
 const usedSymbols = [...new Set(allStyles.flatMap((s) => s.symbols))].sort();
 
-describe("the nine examples as corpus", () => {
-  it("is nine anatomies that parse under the value grammar", () => {
-    expect(corpus).toHaveLength(9);
+describe("the ten examples as corpus", () => {
+  it("is ten anatomies that parse under the value grammar", () => {
+    expect(corpus).toHaveLength(10);
     expect(allStyles.length).toBeGreaterThan(60);
   });
 
@@ -146,6 +146,25 @@ describe("the nine examples as corpus", () => {
       "modifier.color.focusRing",
       "color.focusRing",
     ]);
+  });
+
+  it("carries the three sides of a presence transition", () => {
+    const tooltip = corpus.find((c) => c.file.startsWith("tooltip"));
+    const opacity = tooltip?.styles.filter(
+      (s) => s.key === "appearance.opacity",
+    );
+    // At rest, what it leaves to, and what it starts from — one key, three
+    // tuples, told apart by the phase alone.
+    expect(opacity?.map((s) => [s.phase, s.value])).toEqual([
+      [undefined, "1"],
+      ["exit", "0"],
+      ["enter", "0"],
+    ]);
+    expect(opacity?.every((s) => s.state === undefined)).toBe(true);
+    const scale = tooltip?.styles.find(
+      (s) => s.key === "appearance.transform.scale",
+    );
+    expect(scale).toMatchObject({ phase: "enter", value: "0.96" });
   });
 
   it("holds a quoted literal that a bare YAML would read as something else", () => {

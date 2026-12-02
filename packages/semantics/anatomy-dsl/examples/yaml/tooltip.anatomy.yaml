@@ -1,0 +1,38 @@
+---
+# Derived against the Tooltip of @canonical/react-ds-global in
+# canonical/pragma-web#1799, src/lib/component/Tooltip/styles.css on
+# `.ds.tooltip`, abridged to its box and its open and close transition.
+node:
+  uri: global.component.tooltip
+  styles:
+    layout.type: inline-block
+    layout.position: fixed
+    appearance.background: [surface.color.background, color.background]
+    typography.color: [surface.color.text, color.text]
+    appearance.radius: dimension.radius.small
+    # The present appearance: open, at rest.
+    appearance.opacity: 1
+    appearance.visibility: visible
+    interaction.pointerEvents: auto
+    # What it leaves to, and holds while closed. It fades out and does not
+    # scale on the way.
+    appearance.opacity@exit: 0
+    appearance.visibility@exit: hidden
+    interaction.pointerEvents@exit: none
+    # What it starts from as it opens: faded, and slightly scaled down.
+    appearance.opacity@enter: 0
+    appearance.transform.scale@enter: 0.96
+    motion.property: "opacity, transform, visibility"
+    motion.duration: 0.4s
+    motion.easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+    # visibility flips at the end of the fade on the way out, rather than at
+    # its start.
+    motion.behavior: allow-discrete
+  edges:
+    - node:
+        role: text
+        styles:
+          typography.whiteSpace: pre-wrap
+      relation:
+        cardinality: "1"
+        slotName: default
