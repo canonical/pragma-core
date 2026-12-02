@@ -27,6 +27,7 @@ The Anatomy DSL represents design system components as YAML trees with:
 - **Projections**: Graph-data bindings — which entity type a subtree is a view over, and which field each position renders
 - **Props**: Pinned prop values fixing a referenced component's configuration at one position (the icon case)
 - **Interaction states**: Style values scoped to a state via an `@state` key suffix (`appearance.background@hover`)
+- **Presence phases**: The values an element enters from and leaves to, via an `@enter` or `@exit` key suffix (`appearance.opacity@exit`)
 
 This skill helps you author these specifications correctly and consistently.
 
@@ -228,7 +229,9 @@ pragma variable lookup modifier-color-text   # what a CSS variable stands for
 `### Definitions` list, a `### Covered by` list of the families that may rebind it,
 and a `### Values` list. A name nothing declares comes back as `ENTITY_NOT_FOUND`,
 and that is the answer: it is not a value to write. `token list --search motion`
-answers `## Token (0)` today, which is why no anatomy binds a `motion.*` symbol.
+answers with the `motion.provisional.*` durations and easings and with nothing
+else — no spring and no delay — which is why a spring is written as its CSS
+fallback with a `#` comment.
 
 `token list` is the read for "does this family exist under some other name", and it
 needs a filter to be trusted. It pages at 300 rows sorted by name, so a bare
@@ -436,8 +439,9 @@ node:
 AnatomySpec
   -> node: NamedNode (root must be named)
 
-Style keys may carry an @state suffix ("appearance.background@hover");
-the unmarked key is the default state.
+Style keys may carry an @state suffix ("appearance.background@hover") or
+an @enter/@exit phase ("appearance.opacity@exit"); the unmarked key is the
+default state and the present appearance.
 
 NamedNode
   -> uri: string ("tier.type.name")
@@ -960,7 +964,7 @@ a primitive anywhere but last is a parse error.
 
 ### The style keys are a closed roster
 
-There are 111 style keys and they are the DSL's own vocabulary, published as
+There are 116 style keys and they are the DSL's own vocabulary, published as
 `@canonical/anatomy-dsl`'s `definitions/style-keys.yaml`. That file is the authority
 on every question of the form "what does this key take" — it is installed, so read it
 rather than reasoning from the examples here:
@@ -1012,8 +1016,8 @@ a design, write the symbol the implementation reads, not the role you would have
 chosen. When design and implementation conflict, follow the design authority's
 confirmed decision.
 
-**Not every CSS property has a key.** `animation`, a vendor prefix, a mask: no key in
-the roster takes them, so an anatomy does not bind what the
+**Not every CSS property has a key.** `animation`, `transition-delay`,
+`transform-origin`, a vendor prefix, a mask: no key in the roster takes them, so an anatomy does not bind what the
 implementation consumes through them, and a `#` comment on the node says what was
 left unbound. Do not invent a key for a property that has none.
 
@@ -1115,11 +1119,50 @@ typography.align: center                  # primitive
 ```yaml
 interaction.cursor: pointer               # primitive
 interaction.select: none                  # primitive
-motion.property: background-color         # primitive
+motion.property: background-color         # primitive: the stylesheet's own transition-property list
 motion.duration: motion.provisional.duration.fast
 motion.easing: motion.provisional.easing.standard
 # A literal the stylesheet writes literally is written: `motion.easing: ease-in-out`.
+motion.behavior: allow-discrete           # primitive: transition-behavior
+appearance.transform.rotate: -90deg       # primitive: the individual transform properties,
+appearance.transform.scale: 0.96          #   one key each, whether the stylesheet writes
+appearance.transform.translate: "-50% 0"  #   `transform: scale()` or `scale:`
 ```
+
+**Motion is appearance over time, and it is written with the same keys as
+everything else.** A transition says WHAT animates (`motion.property`, transcribed
+from the stylesheet's `transition-property` list), FROM what and TO what (the values
+on the appearance keys, scoped by a state or a phase), and HOW (`motion.duration`,
+`motion.easing`, `motion.behavior`). A state change that moves is an `@state` on the
+moving key — the accordion chevron is `appearance.transform.rotate: -90deg` and
+`appearance.transform.rotate@expanded: 0deg`. An element that appears and leaves uses
+the presence phases below.
+
+- **`transition: visibility … allow-discrete`** beside a fade is
+  `motion.behavior: allow-discrete` on the node: it changes nothing for the properties
+  that interpolate, so one value says it for the whole transition.
+- **The timing keys are one value per transition.** No reference gives two properties
+  of one transition different durations or easings; if one does, say so in a comment
+  rather than splitting the node.
+- **Behaviour is not written.** When an element opens or closes and why — open and
+  close delays, one tooltip at a time, an exit skipped because another element took
+  its place, following the pointer, suppression on touch, the placement the
+  positioning engine picks — is behaviour. Record it in a `#` comment if the reader
+  needs it, and bind nothing.
+- **Reduced motion is the token layer's.** The duration symbols resolve to zero under
+  `prefers-reduced-motion`, so a transition that reads them needs nothing more. Where a
+  reference does something else under the preference — the Tooltip keeps its fade and
+  drops its scale — write a `#` comment saying what it does; there is no preference
+  marker.
+- **A duration or easing the stylesheet writes as a literal is written as that
+  literal**, even when a `motion.provisional.*` symbol has the same value. Say in the
+  comment why the reference does not read the token where it matters: a literal keeps
+  animating under reduced motion, which a token does not.
+- **Springs have no symbol.** Where a specification makes a spring primary and a CSS
+  easing its fallback, write the CSS easing and say in a comment what the spring is
+  (`# primary: spring, duration 0.4s, bounce 0.2`). When the token layer declares a
+  spring, it is bound as the head of the fallback list, with the CSS easing as its
+  terminal literal: `motion.easing: [<spring symbol>, "cubic-bezier(…)"]`.
 
 **The motion and shadow strata are provisional.** Every symbol in them is named
 `motion.provisional.*` or `shadow.provisional.*`. Bind them as they are: when the
@@ -1176,6 +1219,50 @@ hold:
   the key's `@state`.
 - One `@` per key in this version. Compound states (`@selected@hover`) are
   reserved, not available.
+
+### Presence phases (`@enter`, `@exit`)
+
+A tooltip, a popover or a menu has three appearances: at rest while it is there, the
+values it starts from as it appears, and the values it leaves to and holds while it is
+gone. The unmarked key is the first; `@enter` and `@exit` scope a value to the other
+two:
+
+```yaml
+styles:
+  appearance.opacity: 1                      # open, at rest
+  appearance.visibility: visible
+  appearance.opacity@exit: 0                 # the closed rule: what it fades out to
+  appearance.visibility@exit: hidden
+  appearance.opacity@enter: 0                # @starting-style: what it opens from
+  appearance.transform.scale@enter: 0.96
+  motion.property: "opacity, transform, visibility"
+  motion.duration: 0.4s
+  motion.easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+  motion.behavior: allow-discrete
+```
+
+| Marker | The value… | What the implementation keys off |
+|--------|------------|----------------------------------|
+| *(unmarked)* | at rest, while the element is present | the open rule: `[aria-hidden="false"]`, `:popover-open`, `[open]` |
+| `@enter` | the element starts from as it appears | `@starting-style` inside the open rule |
+| `@exit` | the element leaves to, and holds while absent | the closed rule: `[aria-hidden="true"]`, or the base rule where it is the closed one |
+
+- **The unmarked key is the PRESENT appearance**, even where the stylesheet's base
+  rule holds the closed values. Transcribe the open rule's values unmarked, the closed
+  ones under `@exit`, and the `@starting-style` ones under `@enter`.
+- **A phase is not a state.** A key carries a state or a phase, never both. Use a phase
+  for an element that appears and leaves, and a state for one that is always there and
+  changes: a disclosure's open header is `@expanded`, a popover's open panel is the
+  unmarked appearance and its closed one `@exit`.
+- **Defaults.** A key with no `@enter` value enters from its `@exit` value, and one
+  with no `@exit` value leaves at its resting value: the tooltip above scales on the
+  way in and not on the way out. Writing an `@enter` value that equals the `@exit` one,
+  as the reference does, is fine.
+- **Timing.** On a `motion.*` key, `@exit` is the timing of the leaving transition and
+  the unmarked timing the arriving one. `@enter` does not apply to a motion key.
+- **Phases re-value channels; they never add structure.** Whether the element exists
+  while it is closed is its cardinality or a `switch`; the phases say how it looks
+  while it arrives and leaves.
 
 ## Templates
 
@@ -1589,8 +1676,9 @@ silently omit requirements.
 
 For each confirmed variant, responsive change, conditional structure, or state-dependent
 appearance, determine whether it changes the structure or styles. Use `cardinality` for
-optional or repeating parts, `switch` for structural alternatives, and `@state` for
-supported state-specific styles.
+optional or repeating parts, `switch` for structural alternatives, `@state` for
+supported state-specific styles, and `@enter`/`@exit` for the values an element that
+appears and leaves starts from and leaves to.
 
 When applying state-dependent styles to nested nodes, verify which element owns the
 state and which elements must visually change. Do not assume that a state on the parent
@@ -1736,6 +1824,8 @@ Check your anatomy against:
 - [ ] Switch cases carry `uri` or `node` and nothing else — no `default:`
 - [ ] Every `@state` marker is one of hover, active, focus, disabled, selected, expanded, indeterminate, invalid — one `@` per key, never `@default`
 - [ ] No `@state` stands in for a structural difference — that is a `switch`
+- [ ] An element that appears and leaves carries its open values unmarked, its closed ones under `@exit` and its start values under `@enter`; no `@enter` on a `motion.*` key
+- [ ] No behaviour is bound: delays, chaining, skipped transitions and placement are `#` comments at most
 - [ ] Every node `projection` has at least one of `on` / `field`; every relation `projection` has `field` and no `on`
 - [ ] No projection spells an unwrapping path (`edges.node`), and every projected field name exists in the provider SDL
 - [ ] Each projected relation's cardinality matches the field's nullability and multiplicity
@@ -1817,7 +1907,9 @@ When creating an anatomy, respond with:
   `cardinality` defines optional parts and `switch` defines structural alternatives
 - Does not represent portal content (elements rendered elsewhere in DOM)
 - Style inheritance is not yet supported (e.g., "inherits from Card")
-- No runtime behavior specification (only static structure)
+- No runtime behavior specification: appearance per state and per phase, and the
+  timing between them, are described, but not what triggers them (delays, chaining,
+  positioning)
 
 ## References
 
@@ -1880,7 +1972,8 @@ The children one-to-many relation follows inspiration from the [Relay connection
  * Keys may carry an "@state" suffix scoping the value to one interaction
  * state: "appearance.background@hover". The unmarked key is the default
  * state; "@default" is invalid. Vocabulary is closed: hover, active, focus,
- * disabled, selected, expanded, indeterminate, invalid.
+ * disabled, selected, expanded, indeterminate, invalid. Or an "@enter" /
+ * "@exit" presence phase: "appearance.opacity@exit". One marker per key.
  */
 type Styles = Record<StyleKey, Symbol | [...Symbol[], Primitive?] | Primitive>;
 
