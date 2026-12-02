@@ -1,5 +1,5 @@
 export { AnatomySyntaxError, parseAnatomyDocument } from "./document/index.js";
-export { parseAnatomyYAML } from "./parse.js";
+export { parseAnatomyYAML, STYLE_PHASES } from "./parse.js";
 
 export {
   PLACEHOLDER_SEGMENTS,
@@ -21,6 +21,7 @@ export type {
   RelationProjection,
   Specification,
   Style,
+  StylePhase,
   Switch,
   SwitchCase,
 } from "./types.js";

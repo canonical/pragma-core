@@ -229,7 +229,9 @@ ${packages}
 #
 # on ${provenance.measured} — every CSS property those stylesheets bind on a
 # component selector, mapped onto a key — so a key exists because an
-# implementation binds the property. The measurement itself lives in
+# implementation binds the property. The few keys added since, the shadow
+# key and the motion additions, were added on the same rule, and the roster
+# notes each one where it sits. The measurement itself lives in
 # ${provenance.measurement}, which reads the reference stylesheets; this
 # package reads no CSS and holds the roster the measurement produced.
 #

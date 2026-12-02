@@ -70,8 +70,8 @@ const goldens = readdirSync(GOLDENS)
   .sort();
 
 describe("SHACL over the goldens", () => {
-  it("validates the nine goldens with zero violations", async () => {
-    expect(goldens).toHaveLength(9);
+  it("validates the ten goldens with zero violations", async () => {
+    expect(goldens).toHaveLength(10);
     let violations = 0;
     for (const file of goldens) {
       const report = await validate(quads(resolve(GOLDENS, file)));
@@ -129,6 +129,24 @@ describe("SHACL over the goldens", () => {
   :hasStyle [ a :Style ; :styleKey "layout.type" ; :styleState "wobbling" ; :styleValue "flow" ] ] .`,
     ],
     [
+      "a phase outside the closed vocabulary",
+      `@prefix : <https://anatomy.canonical.com/> .
+[] a :Specification ; :rootNode [ a :NamedNode ; :uri "global.component.x" ;
+  :hasStyle [ a :Style ; :styleKey "appearance.opacity" ; :stylePhase "appearing" ; :styleValue "0" ] ] .`,
+    ],
+    [
+      "a tuple carrying both a state and a phase",
+      `@prefix : <https://anatomy.canonical.com/> .
+[] a :Specification ; :rootNode [ a :NamedNode ; :uri "global.component.x" ;
+  :hasStyle [ a :Style ; :styleKey "appearance.opacity" ; :styleState "hover" ; :stylePhase "exit" ; :styleValue "0" ] ] .`,
+    ],
+    [
+      "an entry phase on a motion key",
+      `@prefix : <https://anatomy.canonical.com/> .
+[] a :Specification ; :rootNode [ a :NamedNode ; :uri "global.component.x" ;
+  :hasStyle [ a :Style ; :styleKey "motion.duration" ; :stylePhase "enter" ; :styleValue "0.4s" ] ] .`,
+    ],
+    [
       "a style written as a literal rather than a tuple",
       `@prefix : <https://anatomy.canonical.com/> .
 [] a :Specification ; :rootNode [ a :NamedNode ; :uri "global.component.x" ;
@@ -165,6 +183,25 @@ describe("SHACL over the goldens", () => {
       );
       expect(report.messages, state).toEqual([]);
       expect(report.conforms, state).toBe(true);
+    }
+  });
+
+  it("admits both phases, and the leaving timing on a motion key", async () => {
+    const tuples = [
+      ':styleKey "appearance.opacity" ; :stylePhase "exit" ; :styleValue "0"',
+      ':styleKey "appearance.transform.scale" ; :stylePhase "enter" ; :styleValue "0.96"',
+      ':styleKey "motion.duration" ; :stylePhase "exit" ; :styleValue "0.1s"',
+    ];
+    for (const tuple of tuples) {
+      const report = await validate(
+        new Parser().parse(
+          `@prefix : <https://anatomy.canonical.com/> .
+[] a :Specification ; :rootNode [ a :NamedNode ; :uri "global.component.x" ;
+  :hasStyle [ a :Style ; ${tuple} ] ] .`,
+        ),
+      );
+      expect(report.messages, tuple).toEqual([]);
+      expect(report.conforms, tuple).toBe(true);
     }
   });
 

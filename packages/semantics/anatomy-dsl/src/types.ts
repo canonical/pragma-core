@@ -72,7 +72,18 @@ export interface Style {
    * the marker off and carries it verbatim.
    */
   state?: string;
+  /**
+   * Presence phase this value applies in: `enter`, the value the element
+   * starts from as it appears, or `exit`, the value it leaves to and holds
+   * while it is absent. Absent = the present (resting) appearance. Authored
+   * as an `@enter` or `@exit` suffix on the style key, in the same position
+   * as a state; a key carries a state or a phase, never both.
+   */
+  phase?: StylePhase;
 }
+
+/** The presence phases a style value may be scoped to. */
+export type StylePhase = "enter" | "exit";
 
 /**
  * A pinned property value: the anatomy fixes one prop of the referenced

@@ -14,7 +14,8 @@
 # PROVENANCE — this roster was measured, not designed
 # ───────────────────────────────────────────────────────────────────────────
 #
-# The keys below, all but `appearance.shadow` (noted where it sits), are the
+# The keys below, all but `appearance.shadow` and the motion additions (noted
+# where they sit), are the
 # right-hand column of a table whose left-hand column was every CSS property
 # bound on a component selector across the 89
 # published component stylesheets of the reference packages named in
@@ -75,6 +76,21 @@
 # them is named `motion.provisional.*` or `shadow.provisional.*` — so a
 # binding to one of them breaks loudly when the values are ratified and the
 # segment is dropped.
+#
+# THE MOTION ADDITIONS. `appearance.transform.scale`, `.rotate`,
+# `.translate` and `motion.behavior` were added on 2026-12-02 from a survey of
+# the same four packages at 0.48.0, and of the Tooltip in
+# canonical/pragma-web#1799, for the properties the first measurement left
+# without a key: `transform` (and the individual `scale`, `rotate` and
+# `translate`), `transition-behavior`, `transition-delay`, `transform-origin`,
+# `animation` and `@keyframes`. A key was added where a stylesheet binds the
+# property on a component and an anatomy carries the value; each one names
+# the stylesheets that bind it. Three were surveyed and not added, because no
+# implementation binds them on a component: `transition-delay` (no stylesheet
+# writes one), `animation` (Spinner's keyframed rotation, the one use, which is
+# a loop and not a transition) and `transform-origin` (Tooltip alone, where
+# the value follows the runtime placement and the anatomy records it in a
+# comment). The api-reference's Deferred Items say how each one enters.
 # ═══════════════════════════════════════════════════════════════════════════
 
 version: 1
@@ -84,7 +100,7 @@ version: 1
 # and the whole block is rendered into `registry.ttl`'s header, where a
 # reader of the graph form meets it too.
 provenance:
-  keys: 112
+  keys: 116
   stylesheets: 89
   measured: "2026-09-10"
   measurement: canonical/design-system
@@ -167,6 +183,24 @@ keys:
   appearance.shadow:
     valueKind: either
     namespace: shadow.
+  # Added in the motion survey: the individual transform properties, which
+  # an anatomy writes one per key because their order is fixed (translate,
+  # then rotate, then scale) where the `transform` list's is not.
+  #   rotate     Accordion item chevron (-90deg closed, 0deg open), Launchpad
+  #              GitDiffViewer file header (90deg, 0deg when collapsed)
+  #   scale      Tooltip's entry start value (0.96, read from
+  #              --tooltip-motion-scale), ContextualMenu item's mirrored icon
+  #              (scaleX(-1)), ColorInput's swatch on hover (1.15)
+  #   translate  SwitchInput knob on :checked, Launchpad FileTree indentation
+  #              guide (translateX(-50%)), Tooltip arrow (runtime offsets)
+  appearance.transform.rotate:
+    valueKind: primitive
+  appearance.transform.scale:
+    valueKind: primitive
+    why: "a scale is a number the implementation writes; --tooltip-motion-scale is component-local"
+  appearance.transform.translate:
+    valueKind: primitive
+    why: "a translation is geometry; the knob's travel is a calc() over component-local sizes"
   appearance.visibility:
     valueKind: primitive
 
@@ -269,6 +303,12 @@ keys:
   layout.wrap:
     valueKind: primitive
 
+  # Added in the motion survey: `transition-behavior`. Tooltip, Popover and
+  # ContextualMenu transition `visibility` with `allow-discrete`, so that a
+  # closing element stays visible until its fade ends; every other property in
+  # those transitions interpolates whatever the behaviour says.
+  motion.behavior:
+    valueKind: primitive
   motion.duration:
     valueKind: either
     namespace: motion.

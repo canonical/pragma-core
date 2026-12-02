@@ -52,8 +52,9 @@ export const BINDING_PREFIXES: Readonly<Record<string, string>> = {
 };
 
 /**
- * A record's identity: the six-tuple of ADR J §6.3. `ds:consumesSymbol` is
- * functionally determined by it, which is why it is not a member.
+ * A record's identity: the six-tuple of ADR J §6.3, and the presence phase where
+ * the key carries one. `ds:consumesSymbol` is functionally determined by it, which
+ * is why it is not a member.
  */
 export interface BindingIdentity {
   /** The block that holds the record, as a full IRI. */
@@ -64,6 +65,12 @@ export interface BindingIdentity {
   node: string;
   styleKey: string;
   styleState: string;
+  /**
+   * The presence phase the binding applies in, `enter` or `exit`; absent for the
+   * present appearance. A key carries a state or a phase and never both, so a
+   * phased record's state is the default one.
+   */
+  stylePhase?: string;
   /** 1-based position in the value's fallback order. */
   rank: number;
 }
@@ -140,6 +147,8 @@ export function exitCodeFor(findings: readonly BindingFinding[]): number {
 
 /** A record's identity as one string, for de-duplication and for the Coda key. */
 export function identityKey(identity: BindingIdentity): string {
+  // The phase is appended only where there is one, so the key of every record that
+  // carries none is the six-tuple key it always was.
   return [
     identity.block,
     identity.viaBlock,
@@ -147,6 +156,7 @@ export function identityKey(identity: BindingIdentity): string {
     identity.styleKey,
     identity.styleState,
     String(identity.rank),
+    ...(identity.stylePhase === undefined ? [] : [identity.stylePhase]),
   ].join("");
 }
 
@@ -245,6 +255,7 @@ function walkNode(
         node: path,
         styleKey: style.key,
         styleState: style.state ?? DEFAULT_STATE,
+        ...(style.phase === undefined ? {} : { stylePhase: style.phase }),
         rank: index + 1,
         symbol,
       });
@@ -464,7 +475,7 @@ function isResolutionRow(row: RegisterRow): boolean {
 }
 
 function describe(record: BindingRecord): string {
-  return `${record.block} ${record.node} ${record.styleKey}@${record.styleState} rank ${record.rank}`;
+  return `${record.block} ${record.node} ${record.styleKey}@${record.stylePhase ?? record.styleState} rank ${record.rank}`;
 }
 
 /**
@@ -657,11 +668,15 @@ export function renderWarningLines(
  * Reported, never rejected — the reference does it, and the reference is the source:
  * Button's `:disabled` reads a different symbol on purpose. A state whose base carries
  * no binding at all is not compared, which is Chip's `dismiss` child, given a `:hover`
- * background and no unmarked one.
+ * background and no unmarked one. A phased record is not compared either: the value
+ * an element enters from or leaves to differs from its resting one by definition.
  */
 function stateDifferences(records: readonly BindingRecord[]): BindingFinding[] {
   const byTuple = new Map<string, BindingRecord[]>();
   for (const record of records) {
+    if (record.stylePhase !== undefined) {
+      continue;
+    }
     const key = [
       record.block,
       record.viaBlock,
@@ -731,12 +746,14 @@ export function readBindingRecords(store: GraphStore): BindingRecord[] {
     // Every field is written by `deriveTokenBindings`, the record's only writer, so
     // each lookup finds one. A record missing a field would be a graph nobody wrote,
     // and the view invariant that would catch it is the one this feeds.
+    const stylePhase = fields.get(PREDICATES.stylePhase);
     records.push({
       block: entry.subject.value,
       viaBlock: fields.get(PREDICATES.viaBlock) as string,
       node: fields.get(PREDICATES.bindingNode) as string,
       styleKey: fields.get(PREDICATES.styleKey) as string,
       styleState: fields.get(PREDICATES.styleState) as string,
+      ...(stylePhase === undefined ? {} : { stylePhase }),
       rank: Number(fields.get(PREDICATES.rank)),
       symbol: dottedName(
         fields.get(PREDICATES.consumesSymbol) as string,
@@ -804,6 +821,13 @@ export default function deriveTokenBindings(store: GraphStore): DeriveResult {
       PREDICATES.styleState,
       record.styleState,
     );
+    if (record.stylePhase !== undefined) {
+      store.addLiteralFromBlankNode(
+        node,
+        PREDICATES.stylePhase,
+        record.stylePhase,
+      );
+    }
     // `addLiteralFromBlankNode` writes a plain literal and the rank is an integer, so
     // this one quad goes through the n3 store directly — the same escape hatch
     // `writeDataset` uses to re-add typed terms.

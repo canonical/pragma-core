@@ -135,7 +135,11 @@ function writeStyles(
   for (const [i, style] of styles.entries()) {
     const sep = i < styles.length - 1 ? " ," : isLast ? "" : " ;";
     const statePart =
-      style.state !== undefined ? ` :styleState "${style.state}" ;` : "";
+      style.state !== undefined
+        ? ` :styleState "${style.state}" ;`
+        : style.phase !== undefined
+          ? ` :stylePhase "${style.phase}" ;`
+          : "";
     lines.push(
       `${innerIndent}[ a :Style ; :styleKey "${style.key}" ;${statePart} :styleValue "${style.value}"${consumesPart(style)} ]${sep}`,
     );

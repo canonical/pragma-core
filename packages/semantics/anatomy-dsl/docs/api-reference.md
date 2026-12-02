@@ -1,6 +1,6 @@
 # Anatomy DSL — API Reference
 
-> Consolidated reference merging WD404 (core), WD404.1 (addendum 1), WD404.2 (projections), WD404.3 (prop pinning), and WD404.4 (interaction states).
+> Consolidated reference merging WD404 (core), WD404.1 (addendum 1), WD404.2 (projections), WD404.3 (prop pinning), WD404.4 (interaction states), and the presence phases.
 
 ---
 
@@ -55,10 +55,12 @@ The Anatomy DSL is a YAML-based language for describing the structural anatomy o
 
 ### Out of Scope
 
-The Anatomy DSL describes **structure**, [projected](#310-projection) **graph-data bindings**, and [pinned](#311-prop) **prop values**. The following concerns are explicitly outside its scope:
+The Anatomy DSL describes **structure**, [projected](#310-projection) **graph-data bindings**, [pinned](#311-prop) **prop values**, appearance *per* interaction state, and **appearance over time**. The following concerns are explicitly outside its scope:
 
 - **Prop surface definition** — which props a component accepts, their types and optionality. These live in the design system ontology; the DSL only [pins values](#311-prop).
-- **State machines** — transitions, triggers, and interaction logic. Appearance *per* interaction state is in scope (see [Interaction States](#37-styles)); structural state variation is the [Switch construct](#10-switch-construct)'s job.
+- **State machines** — triggers and interaction logic. Appearance *per* interaction state is in scope (see [Interaction States](#interaction-states-state)); structural state variation is the [Switch construct](#10-switch-construct)'s job.
+- **Behaviour over time** — *when* and *why* an element moves: open and close delays, one-at-a-time chaining, skipping an exit transition when another element takes the place, following the pointer, suppression on touch, and positioning (which placement a tooltip takes, and the transform origin that follows it). Appearance over time is in scope: *what* animates (`motion.property`), *from* what (`@enter`), *to* what (the unmarked value, `@exit`, or an `@state`), and *how* (`motion.duration`, `motion.easing`, `motion.behavior`). See [Presence phases](#presence-phases-enter-exit).
+- **Preference handling** — what `prefers-reduced-motion` changes is the token layer's: the duration symbols resolve to zero under the preference (`@canonical/styles` does this today; a `motion` modifier axis in the token graph is the planned home). An anatomy whose reference departs from that — the Tooltip keeps its fade and drops its scale — records it in a `#` comment. See [§15](#15-deferred-items).
 - **Modifier descriptions** — only design token references are supported; semantic modifier definitions are not modelled (for now).
 
 ### Normative Language
@@ -242,11 +244,11 @@ grammar does not have to.
 |---|---|---|
 | `layout` | `layout.type`, `layout.direction`, `layout.align`, `layout.grid.column` | Primitives: structure does not vary by theme |
 | `spacing` | `spacing.gap`, `spacing.internal.inline.start`, `spacing.external.block.end` | `spacing.*` symbols, and `dimension.*` while the implementations still bind it |
-| `appearance` | `appearance.background`, `appearance.radius`, `appearance.border.color`, `appearance.outline.width`, `appearance.shadow` | `color.*` or `dimension.*` symbols, channels included; `shadow.*` symbols for `appearance.shadow` |
+| `appearance` | `appearance.background`, `appearance.radius`, `appearance.border.color`, `appearance.outline.width`, `appearance.shadow`, `appearance.transform.scale` | `color.*` or `dimension.*` symbols, channels included; `shadow.*` symbols for `appearance.shadow`; primitives for the opacity, the visibility and the three transform keys |
 | `typography` | `typography.size`, `typography.weight`, `typography.color`, `typography.lineHeight` | `typography.*`, `dimension.*` or `color.*` symbols |
 | `size` | `size.width`, `size.height`, `size.max.width` | `dimension.*` symbols, or a primitive |
 | `interaction` | `interaction.cursor`, `interaction.select` | Primitives |
-| `motion` | `motion.property`, `motion.duration`, `motion.easing` | `motion.*` symbols: the duration and easing stratum. Where a symbol is not declared, the binding is left out and the `#` comment on the line is the record |
+| `motion` | `motion.property`, `motion.duration`, `motion.easing`, `motion.behavior` | `motion.*` symbols for the duration and the easing: the duration and easing stratum. Where a symbol is not declared, the literal the implementation writes, and the `#` comment on the line says so. Primitives for the property list and the behaviour |
 
 The motion and shadow strata are provisional: every symbol in them is named `motion.provisional.*` or `shadow.provisional.*`, and the segment is dropped when the values are ratified, so every binding to one breaks loudly and is migrated on purpose.
 
@@ -337,6 +339,89 @@ In Turtle, the state is one optional dimension on the Style tuple:
       :consumes ( dt:color.foreground.primary.hover ) ]
 ```
 
+#### Presence phases (`@enter`, `@exit`)
+
+An element that appears and leaves has three appearances, and a style key
+MAY take a phase marker scoping its value to one of the two that are not the
+resting one:
+
+| Marker | The value… | CSS | Motion | SwiftUI |
+|---|---|---|---|---|
+| *(unmarked)* | at rest, while the element is present | the open rule | `animate` | the view's modifiers |
+| `@enter` | the element starts from as it appears | `@starting-style` inside the open rule | `initial` | the insertion transition |
+| `@exit` | the element leaves to, and holds while absent | the closed rule (`[aria-hidden="true"]`, `:not(:popover-open)`) | `exit` | the removal transition |
+
+```yaml
+styles:
+  appearance.opacity: 1
+  appearance.opacity@exit: 0
+  appearance.visibility: visible
+  appearance.visibility@exit: hidden
+  appearance.opacity@enter: 0
+  appearance.transform.scale@enter: 0.96
+  motion.property: "opacity, transform, visibility"
+  motion.duration: 0.4s
+  motion.easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+  motion.behavior: allow-discrete
+```
+
+**Rules:**
+
+- A phase is **not an interaction state**. It is a second closed dimension,
+  `enter` and `exit`, that shares the `@` position: the vocabularies are
+  disjoint, so the marker says which dimension it scopes. A key carries a
+  state or a phase, never both, while the grammar permits one `@` per key.
+- Phases **re-value channels only**, as states do. Whether the element exists
+  while it is closed is the tree's business (its cardinality, or a switch);
+  the phase says how it looks while it arrives and leaves.
+- **Defaults.** A key with no `@enter` value enters from its `@exit` value,
+  and one with no `@exit` value leaves at its resting value. So the example
+  above scales on the way in and not on the way out. Writing an `@enter`
+  value that equals the `@exit` one is a transcription of a reference that
+  writes both, and is not wrong.
+- **Timing.** On a `motion.*` key, `@exit` is the timing of the leaving
+  transition and the unmarked timing the arriving one — which is where CSS
+  reads them, from the rule the element transitions *to*. `@enter` does not
+  apply to a motion key and is a SHACL violation there.
+- The anatomy says what the phases look like, never what puts an element in
+  one: hover delays, chaining and the skipped exit are behaviour (§1).
+
+The same tooltip, read by three runtimes:
+
+```css
+.tooltip            { opacity: 0; visibility: hidden;
+                      transition: opacity .4s cubic-bezier(.22,1,.36,1),
+                                  transform .4s cubic-bezier(.22,1,.36,1),
+                                  visibility .4s allow-discrete; }
+.tooltip.open       { opacity: 1; visibility: visible;
+                      @starting-style { opacity: 0; transform: scale(.96); } }
+```
+
+```jsx
+<motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1 }}
+  exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} />
+```
+
+```swift
+tooltip.transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)),
+                               removal: .opacity))
+       .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.4), value: isOpen)
+```
+
+A spring-based runtime reads the same tuples: only `motion.easing` changes
+what it resolves to (`transition={{ type: "spring", duration: 0.4, bounce: 0.2 }}`,
+SwiftUI's `.spring(duration: 0.4, bounce: 0.2)`). How a spring enters the
+vocabulary is in [§15](#15-deferred-items).
+
+In Turtle the phase is its own dimension of the tuple, beside the state:
+
+```turtle
+:hasStyle
+    [ a :Style ; :styleKey "appearance.opacity" ; :styleValue "1" ] ,
+    [ a :Style ; :styleKey "appearance.opacity" ; :stylePhase "exit" ; :styleValue "0" ] ,
+    [ a :Style ; :styleKey "appearance.transform.scale" ; :stylePhase "enter" ; :styleValue "0.96" ]
+```
+
 **Platform mapping examples**:
 
 | DSL Key                  | CSS                       | SwiftUI                           | Flutter                          |
@@ -348,6 +433,31 @@ In Turtle, the state is one optional dimension on the Style tuple:
 | `appearance.background`  | `background`              | `.background()`                  | `Container` color                |
 | `appearance.radius`      | `border-radius`           | `.cornerRadius()`                | `BorderRadius`                   |
 | `size.width: 100%`       | `width: 100%`             | `.frame(maxWidth: .infinity)`    | `double.infinity`                |
+| `appearance.opacity`     | `opacity`                 | `.opacity()`                     | `Opacity` / `FadeTransition`     |
+| `appearance.transform.scale` | `scale` (or `transform: scale()`) | `.scaleEffect()`       | `Transform.scale` / `ScaleTransition` |
+| `appearance.transform.rotate` | `rotate` (or `transform: rotate()`) | `.rotationEffect(.degrees())` | `Transform.rotate` / `RotationTransition` |
+| `appearance.transform.translate` | `translate` (or `transform: translate()`) | `.offset(x:y:)` | `Transform.translate` / `SlideTransition` |
+| `motion.property`        | `transition-property`     | the modifiers `.animation(_:value:)` drives | the `Animated*` widget per property |
+| `motion.duration`        | `transition-duration`     | `.easeOut(duration:)`, `.spring(duration:bounce:)` | `Duration` on the controller |
+| `motion.easing`          | `transition-timing-function` | `.timingCurve(…)`, `.spring(…)` | `Curve`, `Cubic(…)`, `SpringDescription` |
+| `motion.behavior: allow-discrete` | `transition-behavior: allow-discrete` | — a discrete property (`.hidden()`) switches when the transition ends | — `Visibility` switches when the animation completes |
+
+The three transform keys are CSS's individual transform properties, one key
+each, because their composition order is fixed — translate, then rotate, then
+scale — where the `transform` list's is whatever the stylesheet wrote. A
+stylesheet that writes `transform: scale(0.96)` is transcribed as
+`appearance.transform.scale: 0.96`; `motion.property` keeps the stylesheet's
+own spelling (`transform`), because it is a transcription of the
+implementation's `transition-property` list.
+
+`motion.behavior` is the one per-property difference the reference
+transitions carry: Tooltip, Popover and ContextualMenu transition
+`visibility … allow-discrete` beside `opacity`, so that a closing element is
+still visible while it fades. `transition-behavior: allow-discrete` on the
+whole transition says the same, because it changes nothing for a property
+that interpolates. No reference gives two properties of one transition
+different durations or easings, so the timing keys are one value for the
+transition (§15).
 
 ### 3.8 Switch
 
@@ -735,10 +845,12 @@ over the **parsed document** — a scalar, or a sequence of scalars — and neve
 over raw text.
 
 ```ebnf
-Binding    = Key ("@" State)? Value       ; a mapping entry: the key scalar, then the value node
+Binding    = Key ("@" Marker)? Value      ; a mapping entry: the key scalar, then the value node
 Key        = Path                         ; the registry closes the roster (§3.7)
+Marker     = State | Phase                ; disjoint, so the marker names its dimension
 State      = "hover" | "active" | "focus" | "disabled" | "selected"
            | "expanded" | "indeterminate" | "invalid"
+Phase      = "enter" | "exit"
 Value      = Symbol | Primitive | List
 List       = Symbol+ (Symbol | Primitive) ; a sequence of two or more scalars, in fallback order
 Symbol     = Path
@@ -1030,7 +1142,7 @@ it.
 
 ## 13. Examples
 
-The nine examples ship with the package, as a YAML file and the Turtle it
+The ten examples ship with the package, as a YAML file and the Turtle it
 transforms to:
 
 ```
@@ -1058,6 +1170,7 @@ the repository; the worked case below is the one exception, because
 | `input-group` | `react/ds-global-form` `TextArea` | a switch with mixed cases, and a token-kind key that admits no bare primitive |
 | `entity-card` | — | projections on nodes, relations and switch cases, beside style bindings |
 | `status-header` | — | pinned props (intrinsic icons), a status switch, an unpinned consumer-filled slot |
+| `tooltip` | `react/ds-global` `Tooltip` (canonical/pragma-web#1799) | `@enter` and `@exit` phases, a transform start value, `motion.behavior` |
 
 ### The worked case: Button's root and icon
 
@@ -1314,11 +1427,15 @@ type StyleKey = string;
 type StyleValue = Symbol | Primitive | (Symbol | Primitive)[];
 
 /**
- * Platform-agnostic style properties. A key MAY carry an interaction-state
- * marker: "appearance.background@hover". The unmarked key is the default
- * state.
+ * Platform-agnostic style properties. A key MAY carry one marker: an
+ * interaction state ("appearance.background@hover") or a presence phase
+ * ("appearance.opacity@exit"). The unmarked key is the default state and the
+ * present appearance.
  */
 type Styles = Record<StyleKey, StyleValue>;
+
+/** The presence phases: the value an element enters from, and leaves to. */
+type StylePhase = "enter" | "exit";
 
 // ─── Projection ─────────────────────────────────────────────────
 
@@ -1448,6 +1565,12 @@ interface AnatomySpec {
 | Portal nodes         | Representation of related nodes displayed in portals.                              |
 | Conditional display  | Representation of conditionality in display.                                       |
 | Style inheritance    | Inheritance reference for styles (e.g. "NetworkCard" inherits styles from "Card"). |
+| Springs | The Tooltip's specification makes a spring primary (duration 0.4 s, bounce 0.2) and the cubic-bezier its CSS fallback; DataTooltip's follows the pointer on a physics spring (stiffness 500, damping 60, mass 1). No implementation runs one, so nothing is bound and the anatomy writes the CSS easing with a `#` comment. A spring enters as a **token**, not a key: a `motion.*` symbol whose type is a spring, bound on `motion.easing` as the head of an ordinary [fallback list](#11-the-fallback-list) whose terminal literal is the CSS easing — `motion.easing: [motion.provisional.spring.gentle, "cubic-bezier(0.22, 1, 0.36, 1)"]`. A CSS implementation resolves the spring to nothing and falls back; a spring runtime reads the spring, and `motion.duration` stays the CSS fallback's duration (a physics spring derives its own). It needs the token format to type a spring and an implementation that reads it; the DSL needs nothing new. |
+| Delay | No reference stylesheet writes `transition-delay`, and the Tooltip's specified delay is 0 s, the default. `motion.delay` (`either`, namespace `motion.`) enters the roster when an implementation binds one, beside a delay token in the motion stratum. The open and close delays (400 ms) are behaviour, not this. |
+| Per-property timing | No reference gives two properties of one transition different durations or easings; the one per-property difference, a discrete `visibility`, is `motion.behavior`. A per-property form — a structured `motion.property` naming roster keys, or a list of transitions — enters when an implementation binds one. |
+| Preference scopes | Reduced motion is the token layer's (§1). A preference marker (`@reduced-motion`) for what an anatomy changes under it — the Tooltip's "fade only" — is not admitted; the Tooltip's departure is a `#` comment, and the `motion` modifier axis in the token graph is where the preference is modelled. |
+| Placement-dependent values | The Tooltip's `transform-origin` follows its runtime placement to the arrow, and so does the arrow's pointing side. Placement is computed by the positioning engine, so there is no key for the origin and no placement dimension; the anatomy records both in comments. |
+| Keyframed animation | Spinner's continuous rotation (`@keyframes`, `animation`) is a loop rather than a transition between appearances, and is its only use. It enters as its own construct when a second one appears. |
 
 ---
 

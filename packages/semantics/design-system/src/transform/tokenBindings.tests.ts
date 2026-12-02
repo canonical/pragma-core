@@ -9,6 +9,7 @@ import deriveTokenBindings, {
   hasFinding,
   identityKey,
   readAnatomies,
+  readBindingRecords,
   referenceIri,
   renderWarningLines,
 } from "./tokenBindings.js";
@@ -179,6 +180,32 @@ describe("deriveBindingRecords", () => {
       ["hover", 1, "hover.color.foreground.secondary"],
       ["hover", 2, "color.foreground.secondary.hover"],
     ]);
+  });
+
+  it("carries the presence phase beside the default state, as its own identity", () => {
+    const spec = anatomy([
+      "node:",
+      "  uri: global.component.tooltip",
+      "  styles:",
+      "    motion.duration: motion.provisional.duration.slow",
+      "    motion.duration@exit: motion.provisional.duration.fast",
+    ]);
+    const { records } = derive({ "global.component.tooltip": spec });
+    expect(
+      records.map((record) => [
+        record.styleState,
+        record.stylePhase,
+        record.symbol,
+      ]),
+    ).toEqual([
+      ["default", undefined, "motion.provisional.duration.slow"],
+      ["default", "exit", "motion.provisional.duration.fast"],
+    ]);
+    // Same block, tree, node, key, state and rank: the phase is what tells them
+    // apart, and a record without one keeps the key it always had.
+    const [resting, exit] = records.map(identityKey);
+    expect(resting).not.toBe(exit);
+    expect(resting).toBe(identityKey({ ...records[0], stylePhase: undefined }));
   });
 
   it("gives an own-tree record viaBlock equal to the block, so inherited is via != block", () => {
@@ -507,6 +534,29 @@ describe("deriveTokenBindings", () => {
       .filter((entry) => entry.predicate.value === PREDICATES.consumesSymbol)
       .map((entry) => entry.object.value);
     expect(symbols).toContain(`${NAMESPACES.dt}modifier.color.border`);
+  });
+
+  it("writes the phase only on a phased record, and reads it back", () => {
+    const store = storeWith({
+      "global.component.tooltip": anatomy([
+        "node:",
+        "  uri: global.component.tooltip",
+        "  styles:",
+        "    motion.duration: motion.provisional.duration.slow",
+        "    motion.duration@exit: motion.provisional.duration.fast",
+      ]),
+    });
+    const before = store.size();
+    deriveTokenBindings(store);
+    expect(store.size() - before).toBe(8 + 9);
+    const phases = store
+      .getQuads()
+      .filter((entry) => entry.predicate.value === PREDICATES.stylePhase)
+      .map((entry) => entry.object.value);
+    expect(phases).toEqual(["exit"]);
+    expect(
+      readBindingRecords(store).map((record) => record.stylePhase),
+    ).toEqual([undefined, "exit"]);
   });
 
   it("writes rank as an xsd:integer, which is what a numeric query reads", () => {

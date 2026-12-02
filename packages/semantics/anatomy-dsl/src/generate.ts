@@ -32,7 +32,7 @@ import { anatomyToTTL } from "./transform.js";
 const ROOT = resolve(import.meta.dirname, "..");
 const EXAMPLES = resolve(ROOT, "examples");
 
-/** Regenerate the nine golden Turtle files from their YAML pairs. */
+/** Regenerate the golden Turtle files from their YAML pairs. */
 export function generateGoldens(): string[] {
   const written: string[] = [];
   const names = readdirSync(resolve(EXAMPLES, "yaml"))

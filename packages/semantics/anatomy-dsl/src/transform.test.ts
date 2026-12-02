@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expectTypeOf } from "expect-type";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { parseAnatomyYAML } from "./parse.js";
+import { parseAnatomyYAML, STYLE_PHASES } from "./parse.js";
 import { anatomyToTTL } from "./transform.js";
 import type {
   AnonymousNode,
@@ -71,6 +71,10 @@ describe("anatomyToTTL", () => {
 
   it("stateful-button — @state style keys across default/hover/active/focus/disabled", () => {
     roundTrip("stateful-button");
+  });
+
+  it("tooltip — @enter and @exit phases, transforms and transition behaviour", () => {
+    roundTrip("tooltip");
   });
 });
 
@@ -242,6 +246,66 @@ describe("interaction states", () => {
         },
       }),
     ).toThrow("empty state");
+  });
+});
+
+describe("presence phases", () => {
+  it("parse carries @enter and @exit as a phase, not a state", () => {
+    const spec = parseAnatomyYAML({
+      node: {
+        uri: "global.component.tooltip",
+        styles: {
+          "appearance.opacity": 1,
+          "appearance.opacity@exit": 0,
+          "appearance.transform.scale@enter": 0.96,
+        },
+      },
+    });
+    expect(spec.root.styles).toEqual([
+      { key: "appearance.opacity", value: "1", symbols: [] },
+      { key: "appearance.opacity", value: "0", symbols: [], phase: "exit" },
+      {
+        key: "appearance.transform.scale",
+        value: "0.96",
+        symbols: [],
+        phase: "enter",
+      },
+    ]);
+  });
+
+  it("names exactly the two phases", () => {
+    expect(STYLE_PHASES).toEqual(["enter", "exit"]);
+  });
+
+  it("emits stylePhase between key and value", () => {
+    const ttl = anatomyToTTL({
+      root: {
+        type: "named",
+        uri: "global.component.tooltip",
+        styles: [
+          {
+            key: "motion.duration",
+            value: "motion.provisional.duration.fast",
+            symbols: ["motion.provisional.duration.fast"],
+            phase: "exit",
+          },
+        ],
+      },
+    });
+    expect(ttl).toContain(
+      '[ a :Style ; :styleKey "motion.duration" ; :stylePhase "exit" ; :styleValue "motion.provisional.duration.fast" ; :consumes ( dt:motion.provisional.duration.fast ) ]',
+    );
+  });
+
+  it("parse rejects a phase compounded with a state", () => {
+    expect(() =>
+      parseAnatomyYAML({
+        node: {
+          uri: "global.component.tooltip",
+          styles: { "appearance.opacity@exit@hover": 0 },
+        },
+      }),
+    ).toThrow("Compound states are not yet supported");
   });
 });
 

@@ -61,8 +61,8 @@ node:
           appearance.background: [surface.color.foreground.switch.knob, color.foreground.switch.knob]
           appearance.background@disabled: color.foreground.switch.knob.disabled
           # Selected, the knob translates to the far edge by the space left over
-          # after the knob and both insets — a calc(), and `translate` has no
-          # value key of its own.
+          # after the knob and both insets.
+          appearance.transform.translate@selected: "calc(var(--switch-track-width) - var(--switch-knob-size) - (var(--switch-knob-inset) * 2)) 0"
           motion.property: translate
           motion.duration: motion.provisional.duration.fast
           motion.easing: ease

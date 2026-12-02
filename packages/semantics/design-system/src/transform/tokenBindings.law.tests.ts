@@ -282,6 +282,17 @@ describe("checkBindings — AT.11's state lint", () => {
     ).toEqual([]);
   });
 
+  it("does not compare a phase with the resting value it leaves or enters from", () => {
+    // An exit timing that differs from the arriving one is the point of writing
+    // it, not a drift to report.
+    expect(
+      checkBindings(
+        [record(), record({ stylePhase: "exit", symbol: "color.text" })],
+        law(),
+      ),
+    ).toEqual([]);
+  });
+
   it("does not compare a state whose base carries no binding at all", () => {
     // Chip's `dismiss` child: the reference gives it a `:hover` background and no
     // unmarked one, so there is nothing to differ from.

@@ -1,5 +1,6 @@
 ---
-# Authored 2026-09-13 from @canonical/react-ds-global src/lib/component/Tooltip/styles.css on .ds.tooltip
+# Authored 2026-12-02 from @canonical/react-ds-global src/lib/component/Tooltip/styles.css
+# on .ds.tooltip, as aligned with the tooltip specification in canonical/pragma-web#1799.
 # The chip itself. The engine wrapper the `withTooltip` HOC renders around the
 # TARGET (.ds.tooltip-area and its .target child) is not part of this tree.
 # The tooltip runs on the `contrasted` surface, so its colours invert against
@@ -17,22 +18,17 @@ node:
     layout.overflow: visible
     appearance.background: [surface.color.background, color.background]
     typography.color: [surface.color.text, color.text]
-    # The border reuses the background colour, so the arrow built from it is
-    # coloured correctly too.
+    # The contrasted surface has no border channel, so the border reuses the
+    # background colour, and the arrow built from it is coloured correctly too.
     appearance.border.color: [surface.color.background, color.background]
     appearance.border.style: solid
-    appearance.border.width: 0
-    appearance.radius: 0
-    # Figma asks for text-secondary (14px / 20px). The reference reads
-    # --font-size-small and --line-height-small, which no symbol declares, so
-    # what is left of each chain is its own literal.
-    typography.size: 14px
-    typography.lineHeight: 20px
-    # The weight reads --font-weight-default with no literal fallback and no
-    # symbol declares it, so the binding is dropped.
+    appearance.border.width: dimension.stroke.thickness.medium
+    appearance.radius: dimension.radius.small
+    # The family, size, weight, letter spacing and line height are each read
+    # from the text-secondary composite's members (14px / 20px).
+    typography.font: typography.text.secondary
     typography.align: left
     typography.decoration: initial
-    interaction.pointerEvents: auto
     size.max.width: 284px
     spacing.external.block.end: 0
     spacing.external.inline.end: 0
@@ -40,15 +36,44 @@ node:
     spacing.internal.inline.end: dimension.200    # --tooltip-padding-horizontal, a surface inset
     spacing.internal.block.start: dimension.100   # --tooltip-padding-vertical
     spacing.internal.block.end: dimension.100     # --tooltip-padding-vertical
-    # Closed by default; `aria-hidden="false"` opens it. That is a display
-    # difference, not one of the five interaction states, so it carries no
-    # @state marker here.
-    appearance.opacity: 0
-    appearance.visibility: hidden
-    motion.property: "opacity, visibility"
-    # --tooltip-motion-duration is a component-local 0.1s literal.
-    motion.duration: 0.1s
-    motion.easing: ease-in-out
+    # Open, at rest (`aria-hidden="false"`).
+    appearance.opacity: 1
+    appearance.visibility: visible
+    interaction.pointerEvents: auto
+    # Closed (`aria-hidden="true"`): what it fades out to and holds. It does not
+    # scale on the way out.
+    appearance.opacity@exit: 0
+    appearance.visibility@exit: hidden
+    interaction.pointerEvents@exit: none
+    # What it opens from (@starting-style): faded, and scaled down from
+    # --tooltip-motion-scale. The closed tooltip is never scaled, so it is
+    # measured at its true size when it is positioned before opening.
+    appearance.opacity@enter: 0
+    appearance.transform.scale@enter: 0.96
+    # The scale grows from the arrow: each placement moves transform-origin to
+    # the arrow's tip, on the edge facing the trigger — top
+    # `calc(50% + var(--tooltip-arrow-offset-left)) 100%`, bottom `… 0`, left
+    # `100% calc(50% + var(--tooltip-arrow-offset-top))`, right `0 …`. The
+    # placement is computed by the positioning engine at runtime, so the origin
+    # carries no binding.
+    motion.property: "opacity, transform, visibility"
+    # --tooltip-motion-duration is a component-local literal. It equals
+    # motion.provisional.duration.slow, but a duration token is zeroed under
+    # prefers-reduced-motion, which would drop the fade the specification keeps.
+    motion.duration: 0.4s
+    # The specification's primary transition is a spring (duration 0.4s, bounce
+    # 0.2); no symbol declares a spring, so its CSS fallback is what is written.
+    motion.easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+    # visibility switches at the end of the fade on the way out.
+    motion.behavior: allow-discrete
+    # Under prefers-reduced-motion the tooltip keeps the fade and drops the
+    # scale: --tooltip-motion-scale becomes 1, so it opens from scale 1. Reduced
+    # motion is the token layer's and the DSL has no preference scope, so this
+    # is recorded rather than bound.
+    # A tooltip closed because another opened in its place skips its exit
+    # transition ([data-transition="none"]); that is the engine's chaining
+    # behaviour, not an appearance, and is not bound. Nor are the 400ms open
+    # and close delays.
   edges:
     - node:
         role: content row
@@ -61,15 +86,10 @@ node:
               role: icon
               styles:
                 layout.type: inline-flex
-                layout.align: center
-                layout.justify: center
                 layout.flex.grow: 0
                 layout.flex.shrink: 0
                 layout.flex.basis: auto
                 size.inline: dimension.200
-                # The box is one text line tall; the reference reads
-                # --tooltip-line-height, whose chain ends in its own literal.
-                size.block: 20px
             relation:
               cardinality: "0..1"
               slotName: icon
@@ -85,14 +105,18 @@ node:
         cardinality: "1"
         slotName: default
     - node:
-        # drawn as ::before
+        # drawn as ::before, in the border colour, with ::after in the
+        # background colour inset by the border width above it; both read the
+        # background here, because the border does.
         role: arrow
         styles:
           layout.position: absolute
           # A CSS border triangle drawn on the pointing side, so it has no box
           # of its own. Which side carries the depth follows the placement class
           # (.top/.bottom/.left/.right); the edge and centring offsets are
-          # calc()s over the arrow geometry, so none of them is bound.
+          # calc()s over the arrow geometry, and the magnetic offset that keeps
+          # the tip on the trigger is a runtime translate, so none of them is
+          # bound.
           size.width: 0
           size.height: 0
           # 8px deep (dimension-100); the 14px base across the edge is two

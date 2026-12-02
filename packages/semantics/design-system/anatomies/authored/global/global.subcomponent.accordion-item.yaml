@@ -57,12 +57,14 @@ node:
                 layout.flex.shrink: 0
                 size.width: dimension.200
                 size.height: dimension.200
-                motion.property: transform
                 # The chevron points right while the item is closed (the down
-                # glyph rotated -90deg) and down once it is open. `[open]` is
-                # the expanded state, but the difference between the two faces
-                # is a transform and no roster key takes one, so the expanded
-                # face carries no binding.
+                # glyph rotated -90deg) and down once it is open: `[open]` is
+                # the expanded state.
+                appearance.transform.rotate: -90deg
+                appearance.transform.rotate@expanded: 0deg
+                motion.property: transform
+                # Under prefers-reduced-motion the transition is removed; the
+                # duration token is zeroed there by the token layer too.
                 motion.duration: motion.provisional.duration.fast
                 motion.easing: motion.provisional.easing.standard
               edges:
