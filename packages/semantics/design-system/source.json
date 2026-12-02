@@ -31,7 +31,6 @@
           "summary": "ds:summary",
           "anatomy_dsl": "ds:anatomyDsl",
           "anatomy_classic": "ds:anatomyClassic",
-          "figma_link": "ds:figmaLink",
           "usage": "ds:usage",
           "guidelines": "ds:guidelines",
           "tier": {
@@ -78,7 +77,7 @@
               "class": "ds:ChangeLogEntry",
               "properties": {
                 "timestamp": "ds:timestamp",
-                "change": "ds:change",
+                "description": "ds:change",
                 "github_link": "ds:githubLink",
                 "type": "ds:changeType"
               }
@@ -203,7 +202,6 @@
           "name": "ds:name",
           "summary": "ds:summary",
           "content": "ds:content",
-          "known edge cases": "ds:knownEdgeCases",
           "type": {
             "@id": "ds:conceptType",
             "@type": "@id"
