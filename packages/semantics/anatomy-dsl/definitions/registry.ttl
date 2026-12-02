@@ -18,7 +18,7 @@
 #                          may admit more than one base namespace, and then it
 #                          carries the three spellings of each.
 #
-# PROVENANCE. The roster is not designed: these 112 keys were measured from
+# PROVENANCE. The roster is not designed: these 116 keys were measured from
 # the 89 published component stylesheets of
 #
 #   @canonical/react-ds-global@0.37.0,
@@ -28,7 +28,9 @@
 #
 # on 2026-09-10 — every CSS property those stylesheets bind on a
 # component selector, mapped onto a key — so a key exists because an
-# implementation binds the property. The measurement itself lives in
+# implementation binds the property. The few keys added since, the shadow
+# key and the motion additions, were added on the same rule, and the roster
+# notes each one where it sits. The measurement itself lives in
 # canonical/design-system, which reads the reference stylesheets; this
 # package reads no CSS and holds the roster the measurement produced.
 #
@@ -155,6 +157,23 @@ anatomy:key.appearance.shadow
     rdfs:label "appearance.shadow" ;
     anatomy:valueKind "either" ;
     anatomy:tokenNamespace "shadow." , "modifier.shadow." , "surface.shadow." .
+
+anatomy:key.appearance.transform.rotate
+    a anatomy:StyleKey ;
+    rdfs:label "appearance.transform.rotate" ;
+    anatomy:valueKind "primitive" .
+
+anatomy:key.appearance.transform.scale
+    a anatomy:StyleKey ;
+    rdfs:label "appearance.transform.scale" ;
+    anatomy:valueKind "primitive" ;
+    rdfs:comment "primitive though the reference reads a var() here: a scale is a number the implementation writes; --tooltip-motion-scale is component-local" .
+
+anatomy:key.appearance.transform.translate
+    a anatomy:StyleKey ;
+    rdfs:label "appearance.transform.translate" ;
+    anatomy:valueKind "primitive" ;
+    rdfs:comment "primitive though the reference reads a var() here: a translation is geometry; the knob's travel is a calc() over component-local sizes" .
 
 anatomy:key.appearance.visibility
     a anatomy:StyleKey ;
@@ -385,6 +404,11 @@ anatomy:key.layout.verticalAlign
 anatomy:key.layout.wrap
     a anatomy:StyleKey ;
     rdfs:label "layout.wrap" ;
+    anatomy:valueKind "primitive" .
+
+anatomy:key.motion.behavior
+    a anatomy:StyleKey ;
+    rdfs:label "motion.behavior" ;
     anatomy:valueKind "primitive" .
 
 anatomy:key.motion.duration

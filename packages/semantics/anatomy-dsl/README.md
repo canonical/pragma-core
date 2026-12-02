@@ -43,11 +43,14 @@ implementation's chain ends in a literal
 
 Keys come from a **closed roster** — `definitions/style-keys.yaml`, from
 which `definitions/registry.ttl` is generated. The roster is measured, not
-designed: 111 of its 112 keys are the right-hand column of a table whose left-hand
+designed: 111 of its 116 keys are the right-hand column of a table whose left-hand
 column was every CSS property bound on a component selector across 89
 published component stylesheets, so a key exists because an implementation
-binds the property. The one exception is `appearance.shadow`, added when the
-shadow stratum gave `box-shadow` a symbol to bind. That measurement lives in `canonical/design-system`,
+binds the property. The other five were added on the same rule:
+`appearance.shadow`, when the shadow stratum gave `box-shadow` a symbol to
+bind, and the motion additions (`appearance.transform.rotate`, `.scale`,
+`.translate` and `motion.behavior`), from a survey of the transitions,
+transforms and reduced-motion rules the reference stylesheets bind. That measurement lives in `canonical/design-system`,
 where the reference stylesheets are an input; this package reads no CSS and
 holds the roster, with its provenance stated in both files. The
 slash-delimited path and the trailing `?` marker of earlier versions are

@@ -242,11 +242,11 @@ grammar does not have to.
 |---|---|---|
 | `layout` | `layout.type`, `layout.direction`, `layout.align`, `layout.grid.column` | Primitives: structure does not vary by theme |
 | `spacing` | `spacing.gap`, `spacing.internal.inline.start`, `spacing.external.block.end` | `spacing.*` symbols, and `dimension.*` while the implementations still bind it |
-| `appearance` | `appearance.background`, `appearance.radius`, `appearance.border.color`, `appearance.outline.width`, `appearance.shadow` | `color.*` or `dimension.*` symbols, channels included; `shadow.*` symbols for `appearance.shadow` |
+| `appearance` | `appearance.background`, `appearance.radius`, `appearance.border.color`, `appearance.outline.width`, `appearance.shadow`, `appearance.transform.scale` | `color.*` or `dimension.*` symbols, channels included; `shadow.*` symbols for `appearance.shadow`; primitives for the opacity, the visibility and the three transform keys |
 | `typography` | `typography.size`, `typography.weight`, `typography.color`, `typography.lineHeight` | `typography.*`, `dimension.*` or `color.*` symbols |
 | `size` | `size.width`, `size.height`, `size.max.width` | `dimension.*` symbols, or a primitive |
 | `interaction` | `interaction.cursor`, `interaction.select` | Primitives |
-| `motion` | `motion.property`, `motion.duration`, `motion.easing` | `motion.*` symbols: the duration and easing stratum. Where a symbol is not declared, the binding is left out and the `#` comment on the line is the record |
+| `motion` | `motion.property`, `motion.duration`, `motion.easing`, `motion.behavior` | `motion.*` symbols for the duration and the easing: the duration and easing stratum. Where a symbol is not declared, the literal the implementation writes, and the `#` comment on the line says so. Primitives for the property list and the behaviour |
 
 The motion and shadow strata are provisional: every symbol in them is named `motion.provisional.*` or `shadow.provisional.*`, and the segment is dropped when the values are ratified, so every binding to one breaks loudly and is migrated on purpose.
 
@@ -348,6 +348,31 @@ In Turtle, the state is one optional dimension on the Style tuple:
 | `appearance.background`  | `background`              | `.background()`                  | `Container` color                |
 | `appearance.radius`      | `border-radius`           | `.cornerRadius()`                | `BorderRadius`                   |
 | `size.width: 100%`       | `width: 100%`             | `.frame(maxWidth: .infinity)`    | `double.infinity`                |
+| `appearance.opacity`     | `opacity`                 | `.opacity()`                     | `Opacity` / `FadeTransition`     |
+| `appearance.transform.scale` | `scale` (or `transform: scale()`) | `.scaleEffect()`       | `Transform.scale` / `ScaleTransition` |
+| `appearance.transform.rotate` | `rotate` (or `transform: rotate()`) | `.rotationEffect(.degrees())` | `Transform.rotate` / `RotationTransition` |
+| `appearance.transform.translate` | `translate` (or `transform: translate()`) | `.offset(x:y:)` | `Transform.translate` / `SlideTransition` |
+| `motion.property`        | `transition-property`     | the modifiers `.animation(_:value:)` drives | the `Animated*` widget per property |
+| `motion.duration`        | `transition-duration`     | `.easeOut(duration:)`, `.spring(duration:bounce:)` | `Duration` on the controller |
+| `motion.easing`          | `transition-timing-function` | `.timingCurve(…)`, `.spring(…)` | `Curve`, `Cubic(…)`, `SpringDescription` |
+| `motion.behavior: allow-discrete` | `transition-behavior: allow-discrete` | — a discrete property (`.hidden()`) switches when the transition ends | — `Visibility` switches when the animation completes |
+
+The three transform keys are CSS's individual transform properties, one key
+each, because their composition order is fixed — translate, then rotate, then
+scale — where the `transform` list's is whatever the stylesheet wrote. A
+stylesheet that writes `transform: scale(0.96)` is transcribed as
+`appearance.transform.scale: 0.96`; `motion.property` keeps the stylesheet's
+own spelling (`transform`), because it is a transcription of the
+implementation's `transition-property` list.
+
+`motion.behavior` is the one per-property difference the reference
+transitions carry: Tooltip, Popover and ContextualMenu transition
+`visibility … allow-discrete` beside `opacity`, so that a closing element is
+still visible while it fades. `transition-behavior: allow-discrete` on the
+whole transition says the same, because it changes nothing for a property
+that interpolates. No reference gives two properties of one transition
+different durations or easings, so the timing keys are one value for the
+transition (§15).
 
 ### 3.8 Switch
 

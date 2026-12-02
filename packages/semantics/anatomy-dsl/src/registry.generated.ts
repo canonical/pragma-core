@@ -107,6 +107,18 @@ export const STYLE_KEYS: Record<string, StyleKeyEntry> = {
     valueKind: "either",
     tokenNamespace: ["shadow.", "modifier.shadow.", "surface.shadow."],
   },
+  "appearance.transform.rotate": {
+    valueKind: "primitive",
+    tokenNamespace: [],
+  },
+  "appearance.transform.scale": {
+    valueKind: "primitive",
+    tokenNamespace: [],
+  },
+  "appearance.transform.translate": {
+    valueKind: "primitive",
+    tokenNamespace: [],
+  },
   "appearance.visibility": {
     valueKind: "primitive",
     tokenNamespace: [],
@@ -280,6 +292,10 @@ export const STYLE_KEYS: Record<string, StyleKeyEntry> = {
     tokenNamespace: [],
   },
   "layout.wrap": {
+    valueKind: "primitive",
+    tokenNamespace: [],
+  },
+  "motion.behavior": {
     valueKind: "primitive",
     tokenNamespace: [],
   },
