@@ -246,11 +246,57 @@ const onlyData = await store.query(
 );
 ```
 
+## SHACL validation
+
+`store.validate()` checks the graph the store holds against [SHACL](https://www.w3.org/TR/shacl12-core/) shapes and returns a validation report. Each shape is compiled to SPARQL and run inside the store, so validation needs no other engine.
+
+```typescript
+const store = await createStore({ sources: ["./data/**/*.ttl"] });
+
+const report = await store.validate({ shapes: ["./shapes.ttl"] });
+// report.conforms === false
+// report.results === [{
+//   focus: { termType: "NamedNode", value: "https://ds.canonical.com/button" },
+//   path: { kind: "predicate", iri: "https://ds.canonical.com/name" },
+//   component: "http://www.w3.org/ns/shacl#MinCountConstraintComponent",
+//   severity: "http://www.w3.org/ns/shacl#Violation",
+//   sourceShape: { termType: "NamedNode", value: "https://ds.canonical.com/ComponentShape" },
+//   messages: [],
+// }]
+```
+
+The options:
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `shapes` | the store itself | Sources of the shapes graph, in the forms `sources` takes. They are loaded apart from the data. |
+| `profile` | `"shacl-1.2"` | The SHACL version: `"shacl-1.2"` (SHACL 1.2 Core) or `"shacl-1.0"` (the SHACL 1.0 Recommendation). |
+| `focus` | every focus node | IRIs of the focus nodes to validate. Only their results are computed. |
+| `conformanceDisallows` | `sh:Violation`, `sh:Warning`, `sh:Info` | SHACL 1.2 only: the severities that make the graph non-conforming. |
+
+The profile is chosen once per call. Under `"shacl-1.0"`, every result makes the graph non-conforming, severities and messages come from shapes only, and the SHACL 1.2 additions are not read. Under `"shacl-1.2"`, constraints can also carry their own `sh:severity`, `sh:message` and `sh:deactivated` on reifiers of their triples, shapes can have conditions (`sh:condition`), and the 1.2 components and targets apply.
+
+What is supported:
+
+- Every SHACL Core constraint component of both versions, including the SHACL 1.2 list, pair and class-hierarchy components, `sh:closed sh:ByTypes`, `sh:reifierShape` and `sh:uniqueValuesFor`.
+- Node, class, implicit class, subjects-of and objects-of targets; in 1.2 also `sh:targetWhere` and `sh:shape`.
+- Property paths of every kind, constant `sh:values` and `sh:defaultValue`.
+- `sh:sparql` constraints written as SELECT queries: one result per solution, with `?value` defaulting to the focus node. `$this`, `$PATH` and, for IRI shapes, `$currentShape` are substituted, and prefixes come from `sh:prefixes`.
+
+What is not:
+
+- **Recursive shapes** are refused with an error that names the cycle, because each referenced shape is inlined into the query that uses it.
+- **Blank nodes cannot be named in a query.** A blank `sh:targetNode` targets nothing, a blank node cannot be passed as `focus`, and comparing with a blank node (`sh:hasValue []`, a blank member of `sh:in`) is refused with an error. Blank nodes reached through data, such as the values of a path, are validated as usual.
+- **Node expressions** beyond constant IRIs and literals, SPARQL-based constraint components, `sh:SelectExpression` targets and rules.
+- **Literals Oxigraph rewrites.** Oxigraph stores typed literals in canonical form: `"1"^^xsd:boolean` becomes `"true"`, `"01"^^xsd:integer` becomes `"1"`, and a valid `"7"^^xsd:byte` becomes `"7"^^xsd:integer`. So `sh:datatype xsd:byte` (and the other integer types derived from `xsd:integer`) accepts any `xsd:integer` in the type's range.
+
+The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 96 of 98 cases and SHACL 1.2 Core 170 of 173; the failures all come from the literal rewriting above, and are listed by name and reason in `src/testing/integration/shaclConformance.test.ts`. The suites are vendored under `src/testing/fixtures/w3c-shacl` from [w3c/data-shapes](https://github.com/w3c/data-shapes) at commit `0d4b2d0bb12fffa152a47f3a052dbef683768038` (the `tests/core`, `tests/sparql/node` and `tests/sparql/property` folders of `data-shapes-test-suite` and `shacl12-test-suite`), under the W3C licence copied beside them.
+
 ## Testing
 
 | Aspect | Detail |
 |--------|--------|
-| Test files | 8 (unit + integration) |
+| Test files | 38 (unit + integration) |
 | Environment | Node (vitest) |
 | Coverage | 100% enforced (statements, branches, functions, lines) |
 | Posture | Enforced |
@@ -293,6 +339,7 @@ test("finds components", async () => {
 | `escapeSparqlValue(v)` | Escape a value for SPARQL interpolation |
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
 | `markAsURI(str)` | Mark a string as a URI at runtime |
+| `store.validate(options)` | Validate the store against SHACL shapes |
 
 ### Sub-path exports
 
@@ -300,7 +347,7 @@ test("finds components", async () => {
 |-------------|-------------|
 | `@canonical/ke` | Core API |
 | `@canonical/ke/http` | SPARQL Protocol HTTP handler |
-| `@canonical/ke/testing` | Test utilities (createTestStore, matchers) |
+| `@canonical/ke/testing` | Test utilities (createTestStore, validateTurtle, matchers) |
 
 ## Trade-offs
 
