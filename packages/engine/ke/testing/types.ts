@@ -45,3 +45,27 @@ export interface TestStoreResult {
   tmpDir: string;
   cleanup: () => void;
 }
+
+/** One validation case of a W3C SHACL test suite. */
+export interface ShaclSuiteCase {
+  /** The entry IRI relative to the suite root, e.g. `core/node/and-001`. */
+  id: string;
+  /** The entry IRI. */
+  entry: string;
+  /** The manifest file that lists the entry. */
+  manifest: string;
+  /** The data graph file. */
+  data: string;
+  /** The shapes graph file. */
+  shapes: string;
+  /** True when the expected outcome is a failure rather than a report. */
+  failure: boolean;
+  /** The conformance-disallow set the expected report declares (empty: the default). */
+  disallows: string[];
+}
+
+/** The outcome of one suite case: the canonical expected and actual reports. */
+export interface ShaclCaseOutcome {
+  expected: string[];
+  actual: string[];
+}

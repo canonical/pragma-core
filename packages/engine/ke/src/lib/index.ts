@@ -22,6 +22,8 @@ export type {
   ReloadOptions,
   ResolvedSource,
   SelectResult,
+  ShaclPath,
+  ShaclProfileName,
   SourceConfig,
   SourceSpec,
   SPARQL,
@@ -31,5 +33,8 @@ export type {
   TermBinding,
   Triple,
   URI,
+  ValidateOptions,
+  ValidationReport,
+  ValidationResult,
 } from "./types.js";
 export { default as validateIri } from "./validateIri.js";

@@ -551,4 +551,99 @@ export interface Store {
    * ```
    */
   api<T = unknown>(pluginName: string): T | undefined;
+
+  /**
+   * Validate the store's graph against SHACL shapes and return the report.
+   *
+   * Shapes are compiled to SPARQL and run inside the store, over the union
+   * of its graphs. Without `shapes`, the shapes are read from the store
+   * itself. Recursive shapes are refused with an error, and so is any input
+   * the profile cannot validate (an ill-formed shape, a failing query).
+   *
+   * @example
+   * ```ts
+   * const report = await store.validate({ shapes: ["./shapes.ttl"] });
+   * if (!report.conforms) console.log(report.results);
+   * ```
+   */
+  validate(options?: ValidateOptions): Promise<ValidationReport>;
+}
+
+// ---------------------------------------------------------------------------
+// SHACL validation
+//
+// `store.validate()` returns a ValidationReport: whether the graph conforms,
+// and one ValidationResult per constraint a focus node fails. The shapes are
+// read under one profile, chosen once per call: "shacl-1.2" (the default,
+// SHACL 1.2 Core) or "shacl-1.0" (the SHACL 1.0 recommendation).
+// ---------------------------------------------------------------------------
+
+/** The SHACL version a validation follows. */
+export type ShaclProfileName = "shacl-1.2" | "shacl-1.0";
+
+/** A SHACL property path, as read from a property shape's `sh:path`. */
+export type ShaclPath =
+  | { kind: "predicate"; iri: string }
+  | { kind: "inverse"; path: ShaclPath }
+  | { kind: "sequence"; paths: ShaclPath[] }
+  | { kind: "alternative"; paths: ShaclPath[] }
+  | { kind: "zeroOrMore"; path: ShaclPath }
+  | { kind: "oneOrMore"; path: ShaclPath }
+  | { kind: "zeroOrOne"; path: ShaclPath };
+
+/** Options for `store.validate()`. */
+export interface ValidateOptions {
+  /**
+   * Where the shapes come from, in the same forms as `StoreConfig.sources`.
+   * They are loaded apart from the data. Omit to read the shapes from the
+   * store itself.
+   */
+  shapes?: SourceSpec[];
+
+  /** The SHACL version to follow. Default: "shacl-1.2". */
+  profile?: ShaclProfileName;
+
+  /**
+   * IRIs of the focus nodes to validate. Only results about these nodes are
+   * produced; the others are not computed. Blank nodes cannot be named here.
+   */
+  focus?: string[];
+
+  /**
+   * Severity IRIs that make a node non-conforming (SHACL 1.2 only).
+   * Default: `sh:Violation`, `sh:Warning` and `sh:Info`.
+   */
+  conformanceDisallows?: string[];
+}
+
+/** One validation result: a constraint a focus node fails. */
+export interface ValidationResult {
+  /** The focus node that was validated. */
+  focus: Term;
+  /** The path of the property shape, or the property a closed shape refuses. */
+  path?: ShaclPath;
+  /** The value that caused the result, when the component names one. */
+  value?: Term;
+  /** IRI of the constraint component, e.g. `sh:MinCountConstraintComponent`. */
+  component: string;
+  /** IRI of the severity, e.g. `sh:Violation`. */
+  severity: string;
+  /** The shape that declares the constraint. */
+  sourceShape: Term;
+  /** The `sh:sparql` constraint that produced the result, if any. */
+  sourceConstraint?: Term;
+  /** Messages copied from the shapes graph (literals). */
+  messages: Term[];
+}
+
+/** The outcome of a validation. */
+export interface ValidationReport {
+  /** True when no result has a disallowed severity (SHACL 1.0: no result at all). */
+  conforms: boolean;
+  /** Every result, in a stable order. */
+  results: ValidationResult[];
+  /** The profile the shapes were read under. */
+  profile: ShaclProfileName;
+  /** The disallowed severities, present only when they differ from the default. */
+  conformanceDisallows?: string[];
 }

@@ -29,6 +29,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
+import { validateGraph } from "./shacl/index.js";
+import type { SelectRunner } from "./shacl/types.js";
 import type {
   AskResult,
   Binding,
@@ -51,6 +53,8 @@ import type {
   Term,
   TermBinding,
   Triple,
+  ValidateOptions,
+  ValidationReport,
 } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -64,6 +68,7 @@ type OxTerm = import("oxigraph").Term;
 type OxQuad = import("oxigraph").Quad;
 type OxNamedNode = import("oxigraph").NamedNode;
 type OxStore = import("oxigraph").Store;
+type Oxigraph = typeof import("oxigraph");
 
 // ---------------------------------------------------------------------------
 // Format mapping
@@ -457,6 +462,7 @@ class KeStore implements Store {
   private _prefixes: PrefixMap;
   private plugins: Plugin[];
   private oxNamedNode: (value: string) => OxNamedNode;
+  private oxigraph: Oxigraph;
   private pluginApis: Map<string, unknown>;
 
   constructor(
@@ -464,13 +470,14 @@ class KeStore implements Store {
     config: StoreConfig,
     prefixes: PrefixMap,
     plugins: Plugin[],
-    oxNamedNode: (value: string) => OxNamedNode,
+    oxigraph: Oxigraph,
   ) {
     this.oxStore = oxStore;
     this.config = config;
     this._prefixes = { ...prefixes }; // Shallow copy — consumer can't mutate
     this.plugins = plugins;
-    this.oxNamedNode = oxNamedNode; // Held for reload(), which needs to create NamedNodes
+    this.oxigraph = oxigraph; // Held for validate(), which builds a separate shapes store
+    this.oxNamedNode = oxigraph.namedNode; // Held for reload(), which needs to create NamedNodes
     this.pluginApis = new Map();
   }
 
@@ -594,6 +601,25 @@ class KeStore implements Store {
     }
   }
 
+  async validate(options: ValidateOptions = {}): Promise<ValidationReport> {
+    // Shapes run their queries straight on Oxigraph: plugin query hooks and
+    // registered prefixes apply to consumer queries, not to compiled shapes.
+    const data = createSelectRunner(this.oxStore);
+    let shapes = data;
+    if (options.shapes) {
+      const shapesStore = new this.oxigraph.Store();
+      const sources = resolveSources(
+        options.shapes,
+        this.config.cwd ?? process.cwd(),
+      );
+      for (const source of sources) {
+        loadSource(shapesStore, this.oxNamedNode, source);
+      }
+      shapes = createSelectRunner(shapesStore);
+    }
+    return validateGraph(data, shapes, options);
+  }
+
   dispose(): void {
     // Run onDispose hooks in reverse order (LIFO, like destructors)
     for (let i = this.plugins.length - 1; i >= 0; i--) {
@@ -608,6 +634,20 @@ class KeStore implements Store {
     }
     this.pluginApis.clear();
   }
+}
+
+/**
+ * Wrap an Oxigraph store as a SELECT runner over the union of its graphs,
+ * returning term-preserving rows.
+ */
+function createSelectRunner(oxStore: OxStore): SelectRunner {
+  // Compiled shapes are SELECT queries, so the result is always a SelectResult.
+  return (query) =>
+    (
+      parseRawResult(
+        oxStore.query(query, { use_default_graph_as_union: true }),
+      ) as SelectResult
+    ).termBindings;
 }
 
 // ---------------------------------------------------------------------------
@@ -815,13 +855,7 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   }
 
   // Create the store instance
-  const store = new KeStore(
-    oxStore,
-    config,
-    prefixes,
-    plugins,
-    oxigraph.namedNode,
-  );
+  const store = new KeStore(oxStore, config, prefixes, plugins, oxigraph);
 
   // Run onReady plugins — store is fully populated and queryable.
   // Skipped on cache hit only if onReady is not defined — if a plugin
