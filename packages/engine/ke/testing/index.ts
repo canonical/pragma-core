@@ -7,6 +7,7 @@ export {
   ONTOLOGY_TTL,
   ORGANIZATIONS_TTL,
   PEOPLE_TTL,
+  SHACL_PREFIXES,
   STANDARDS_TTL,
 } from "./fixtures.js";
 export { registerMatchers } from "./registerMatchers.js";
@@ -15,3 +16,4 @@ export type {
   TestStoreOptions,
   TestStoreResult,
 } from "./types.js";
+export { default as validateTurtle } from "./validateTurtle.js";

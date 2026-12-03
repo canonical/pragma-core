@@ -154,3 +154,13 @@ ex:resource1 ex:boolProp "true"^^xsd:boolean .
 ex:resource1 ex:dateProp "2025-01-01"^^xsd:date .
 ex:resource1 ex:uriProp ex:other .
 `;
+
+/** Prefix declarations for SHACL test graphs. */
+export const SHACL_PREFIXES = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+`;

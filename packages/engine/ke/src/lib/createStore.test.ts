@@ -1451,3 +1451,59 @@ describe("PluginContext.load() — default graph", () => {
     expect((result as AskResult).result).toBe(true);
   });
 });
+
+describe("Store validation", () => {
+  const DATA = `
+@prefix ex: <http://example.org/> .
+ex:a ex:p 1 . ex:b ex:p "x" .
+`;
+  const SHAPES = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:integer ] .
+`;
+
+  it("validates against shapes loaded apart from the data", async () => {
+    const store = await createStore({ sources: [{ content: DATA }] });
+    const report = await store.validate({ shapes: [{ content: SHAPES }] });
+    expect(report.conforms).toBe(false);
+    expect(report.results.map((result) => result.focus.value)).toEqual([
+      "http://example.org/b",
+    ]);
+    // The shapes did not enter the store.
+    expect(store.size).toBe(2);
+    store.dispose();
+  });
+
+  it("reads shapes from the store itself when none are given", async () => {
+    const store = await createStore({
+      sources: [{ content: DATA }, { content: SHAPES, graph: "urn:shapes" }],
+    });
+    expect((await store.validate()).results).toHaveLength(1);
+    store.dispose();
+  });
+
+  it("validates only the given focus nodes", async () => {
+    const store = await createStore({ sources: [{ content: DATA }] });
+    const report = await store.validate({
+      shapes: [{ content: SHAPES }],
+      focus: ["http://example.org/a"],
+    });
+    expect(report).toMatchObject({ conforms: true, results: [] });
+    store.dispose();
+  });
+
+  it("runs the compiled queries without plugin query hooks", async () => {
+    const store = await createStore({
+      sources: [{ content: DATA }],
+      plugins: [
+        definePlugin({ name: "limit", onQuery: (query) => `${query} LIMIT 0` }),
+      ],
+    });
+    expect(
+      (await store.validate({ shapes: [{ content: SHAPES }] })).conforms,
+    ).toBe(false);
+    store.dispose();
+  });
+});
