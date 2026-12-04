@@ -457,7 +457,8 @@ Design decisions about the generated output that are not yet settled:
   that publishes them (`resolvePragmaVersion` in `src/shared/versions.ts`). The
   pragma-web packages (`react-ds-global`, `router-core`, `styles`, …) take
   `^PRAGMA_WEB_VERSION`, the pragma-web release the templates are written against, which
-  Renovate keeps current. The pragma-core packages (`biome-config`) take
+  Renovate keeps current. The Svelte templates take `^PRAGMA_WEB_SVELTE_VERSION`, a
+  later release, since they use Svelte components and form owners first published there. The pragma-core packages (`biome-config`) take
   `^<installed generator version>`, since `@canonical/summon-application` is released in
   lockstep with them. No lookup happens at summon time, so scaffolding is offline and
   reproducible. Note `@canonical/design-tokens` is versioned separately and is *not*

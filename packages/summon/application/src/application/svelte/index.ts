@@ -23,7 +23,10 @@ import {
 import { pickPackageManager } from "../../shared/packageManager.js";
 import { packageVersion } from "../../shared/packageVersion.js";
 import { validateAppPath } from "../../shared/validators.js";
-import { resolvePragmaVersion } from "../../shared/versions.js";
+import {
+  PRAGMA_WEB_SVELTE_VERSION,
+  resolvePragmaVersion,
+} from "../../shared/versions.js";
 import { textHelpers } from "./textHelpers.js";
 
 export interface ApplicationSvelteAnswers {
@@ -355,39 +358,42 @@ export const generator: GeneratorDefinition<ApplicationSvelteAnswers> = {
           code: "APP_DEST_EXISTS",
           message: `"${appPath}" already exists. Choose a different directory or remove it first.`,
         });
-      return flatMap(resolvePragmaVersion(), (ranges) => {
-        const vars = withHelpers({
-          name,
-          ...flags,
-          pragmaVersion: ranges.core,
-          pragmaWebVersion: ranges.web,
-          ...textHelpers(flags.intl),
-        });
-        const write = (file: string) => {
-          const source = path.join(templatesDir, file);
-          const dest = path.join(appPath, destinationOf(file));
-          return file.endsWith(".ejs")
-            ? template({ source, dest, vars })
-            : rawFile({ source, content: load(source).content, dest });
-        };
-        const pm = pickPackageManager();
-        return sequence_([
-          info(`Scaffolding SvelteKit application in "${appPath}"...`),
-          ...files
-            .filter(([, included]) => included(flags))
-            .map(([file]) => write(file)),
-          when(
-            answers.runInstall && pm !== null,
-            sequence_([
-              info(`Installing dependencies with ${pm}...`),
-              exec(pm ?? "bun", ["install"], appPath),
-            ]),
-          ),
-          info(
-            `Application "${appPath}" created. ${answers.runInstall && pm ? "" : "Install dependencies, then "}run the dev script in that directory.`,
-          ),
-        ]);
-      });
+      return flatMap(
+        resolvePragmaVersion(PRAGMA_WEB_SVELTE_VERSION),
+        (ranges) => {
+          const vars = withHelpers({
+            name,
+            ...flags,
+            pragmaVersion: ranges.core,
+            pragmaWebVersion: ranges.web,
+            ...textHelpers(flags.intl),
+          });
+          const write = (file: string) => {
+            const source = path.join(templatesDir, file);
+            const dest = path.join(appPath, destinationOf(file));
+            return file.endsWith(".ejs")
+              ? template({ source, dest, vars })
+              : rawFile({ source, content: load(source).content, dest });
+          };
+          const pm = pickPackageManager();
+          return sequence_([
+            info(`Scaffolding SvelteKit application in "${appPath}"...`),
+            ...files
+              .filter(([, included]) => included(flags))
+              .map(([file]) => write(file)),
+            when(
+              answers.runInstall && pm !== null,
+              sequence_([
+                info(`Installing dependencies with ${pm}...`),
+                exec(pm ?? "bun", ["install"], appPath),
+              ]),
+            ),
+            info(
+              `Application "${appPath}" created. ${answers.runInstall && pm ? "" : "Install dependencies, then "}run the dev script in that directory.`,
+            ),
+          ]);
+        },
+      );
     });
   },
 };
