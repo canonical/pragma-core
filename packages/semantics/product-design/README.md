@@ -11,6 +11,7 @@ The package holds skills and the files they start from. It carries no ontology: 
 | `desk-map-journeys` | Personas, jobs and journeys | `journeys` |
 | `desk-model-domains` | Domains, paths, views and layouts, judged against the journeys | `domain` |
 | `desk-model-settings` | One settings schema: who holds each setting, what it takes, its default, what it depends on | `settings` |
+| `desk-map-blocks` | The blocks the views need, read against the design system's ontology: reused, extended, proposed or kept in the application | `blocks` |
 | `desk-draw-frames` | A catalogue of frames: one per view and state, in real HTML | `frames` |
 | `desk-animate-frames` | Clips of interactions, played over the frames | `motion` |
 | `desk-design-signage` | A register of signs and the rules they obey (a working draft) | `signage` |

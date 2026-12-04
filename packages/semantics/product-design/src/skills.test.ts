@@ -25,6 +25,7 @@ const TABS: [id: string, rank: number, skill: string][] = [
   ["journeys", 20, "desk-map-journeys"],
   ["domain", 30, "desk-model-domains"],
   ["settings", 35, "desk-model-settings"],
+  ["blocks", 38, "desk-map-blocks"],
   ["frames", 40, "desk-draw-frames"],
   ["motion", 50, "desk-animate-frames"],
   ["signage", 60, "desk-design-signage"],

@@ -101,6 +101,7 @@ const prompts: PromptDefinition[] = [
       { label: "journeys - personas, jobs and journeys", value: "journeys" },
       { label: "domain - the domain model", value: "domain" },
       { label: "settings - the settings schema", value: "settings" },
+      { label: "blocks - the blocks the views need", value: "blocks" },
       { label: "frames - the views, drawn in HTML", value: "frames" },
       { label: "motion - clips of the interactions", value: "motion" },
       { label: "signage - the signs every view shares", value: "signage" },
@@ -218,6 +219,7 @@ TABS (--tabs, comma-separated; Info is always there):
   journeys  personas, jobs and journeys          (desk-map-journeys)
   domain    the domain model                     (desk-model-domains)
   settings  the settings schema                  (desk-model-settings)
+  blocks    the blocks the views need            (desk-map-blocks)
   frames    the views, drawn in HTML             (desk-draw-frames)
   motion    clips of the interactions            (desk-animate-frames)
   signage   the signs every view shares          (desk-design-signage)

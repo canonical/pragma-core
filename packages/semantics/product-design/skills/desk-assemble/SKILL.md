@@ -63,7 +63,8 @@ Decision gates — pause at each and resolve it WITH the operator:
 ## When NOT to Use
 
 - Filling a tab's content — use that tab's skill: `desk-map-journeys`, `desk-model-domains`,
-  `desk-model-settings`, `desk-draw-frames`, `desk-run-studio`, `desk-animate-frames`, `desk-design-signage`
+  `desk-model-settings`, `desk-map-blocks`, `desk-draw-frames`, `desk-run-studio`, `desk-animate-frames`,
+  `desk-design-signage`
 - A single page with no siblings — it stands alone, and needs no desk
 - Building the application itself — the desk describes a product, it is not one
 
@@ -206,6 +207,7 @@ while empty. `tab.schema.json`, in this skill's folder, is that file's schema.
 | 20 | Journeys | `desk-map-journeys` |
 | 30 | Domain model | `desk-model-domains` |
 | 35 | Settings | `desk-model-settings` |
+| 38 | Blocks | `desk-map-blocks` |
 | 40 | Frames | `desk-draw-frames` |
 | 50 | Motion | `desk-animate-frames` |
 | 60 | Signage | `desk-design-signage` |
