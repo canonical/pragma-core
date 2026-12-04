@@ -64,7 +64,7 @@ Decision gates — pause at each and resolve it WITH the operator:
 
 - Filling a tab's content — use that tab's skill: `desk-map-journeys`, `desk-model-domains`,
   `desk-model-settings`, `desk-map-blocks`, `desk-draw-frames`, `desk-run-studio`, `desk-animate-frames`,
-  `desk-design-signage`
+  `desk-design-signage`, `desk-plan-ladder`
 - A single page with no siblings — it stands alone, and needs no desk
 - Building the application itself — the desk describes a product, it is not one
 
@@ -211,6 +211,7 @@ while empty. `tab.schema.json`, in this skill's folder, is that file's schema.
 | 40 | Frames | `desk-draw-frames` |
 | 50 | Motion | `desk-animate-frames` |
 | 60 | Signage | `desk-design-signage` |
+| 80 | Ladder | `desk-plan-ladder` |
 | 90 | Studio | `desk-run-studio` |
 
 A new tab lands by its rank. Info is always first. Studio is last, because it is where
@@ -403,6 +404,8 @@ What the tutorial should bring out:
   judged against
 - `desk-draw-frames`, `desk-run-studio`, `desk-animate-frames` and `desk-design-signage` — the tabs of the
   design itself; each adds its own tab when it finds `desk.js`
+- `desk-model-settings`, `desk-map-blocks` and `desk-plan-ladder` — the settings, the blocks the
+  views need, and the ladder the product is built by
 
 ## Support
 

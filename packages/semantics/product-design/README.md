@@ -15,6 +15,7 @@ The package holds skills and the files they start from. It carries no ontology: 
 | `desk-draw-frames` | A catalogue of frames: one per view and state, in real HTML | `frames` |
 | `desk-animate-frames` | Clips of interactions, played over the frames | `motion` |
 | `desk-design-signage` | A register of signs and the rules they obey (a working draft) | `signage` |
+| `desk-plan-ladder` | The work in lanes of pull requests, each with a card the owner approves; optionally mirrored into Jira, Linear or GitHub | `ladder` |
 | `desk-run-studio` | Rounds of explorations that commit to nothing, and a ledger of their questions | `studio` |
 | `desk-assemble` | The desk: its manifest, its build, and Info with the rulings | `info` |
 

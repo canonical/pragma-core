@@ -88,6 +88,7 @@ describe("desk generator", () => {
       "frames",
       "motion",
       "signage",
+      "ladder",
       "studio",
     ]);
   });
@@ -139,6 +140,7 @@ describe("desk generator", () => {
           "frames",
           "motion",
           "signage",
+          "ladder",
           "studio",
         ],
       }),
@@ -192,6 +194,7 @@ describe("desk generator", () => {
       "desk-draw-frames",
       "desk-animate-frames",
       "desk-design-signage",
+      "desk-plan-ladder",
       "desk-run-studio",
       "desk-assemble",
     ]) {
@@ -266,6 +269,6 @@ describe("the desk's files", () => {
       );
       expect(tab, skill).toEqual(declared);
     }
-    expect(tabs).toHaveLength(8);
+    expect(tabs).toHaveLength(9);
   });
 });
