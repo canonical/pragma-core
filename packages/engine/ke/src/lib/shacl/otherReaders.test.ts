@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
+import indexTurtle from "../../testing/indexTurtle.js";
 import validateTurtle from "../../testing/validateTurtle.js";
+import { RDFS } from "./constants.js";
+import readShapes from "./readShapes.js";
+import shacl12Profile from "./shacl12Profile.js";
+import type { GraphIndex } from "./types.js";
 
 const paths = (report: Awaited<ReturnType<typeof validateTurtle>>) =>
   report.results
@@ -39,6 +44,31 @@ describe("otherReaders", () => {
   });
 
   describe("readClosedByTypes", () => {
+    it("works out the allowed pairs only for a graph that uses them, once", async () => {
+      const count = async (ttl: string) => {
+        const graph = await indexTurtle(ttl);
+        let calls = 0;
+        const counting: GraphIndex = {
+          ...graph,
+          findSubjectsWith: (predicate) => {
+            if (predicate === `${RDFS}subClassOf`) calls += 1;
+            return graph.findSubjectsWith(predicate);
+          },
+        };
+        readShapes(counting, shacl12Profile);
+        return calls;
+      };
+      expect(
+        await count(`ex:s sh:targetClass ex:C ; sh:property [ sh:path ex:p ] .
+          ex:t sh:targetClass ex:C ; sh:closed true .`),
+      ).toBe(0);
+      expect(
+        await count(`ex:s sh:targetClass ex:C ; sh:closed sh:ByTypes .
+          ex:t sh:targetClass ex:D ; sh:closed sh:ByTypes .
+          [] sh:property [ sh:path ex:p ] .`),
+      ).toBe(1);
+    });
+
     it("allows the properties the value node's types declare", async () => {
       const report = await validateTurtle(`
         ex:Root a rdfs:Class, sh:NodeShape ; sh:property [ sh:path ex:root ] ; sh:closed sh:ByTypes .
