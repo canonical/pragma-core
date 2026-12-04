@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import indexTurtle from "../../../testing/indexTurtle.js";
+import indexTurtle from "../../testing/indexTurtle.js";
 import compileValidation from "./compileValidation.js";
 import readShapes from "./readShapes.js";
 import shacl12Profile from "./shacl12Profile.js";

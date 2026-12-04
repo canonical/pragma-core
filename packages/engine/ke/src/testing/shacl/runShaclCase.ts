@@ -1,6 +1,6 @@
-import { SH } from "../../src/lib/shacl/constants.js";
-import formatTerm from "../../src/lib/shacl/formatTerm.js";
-import type { ShaclProfileName, Term } from "../../src/lib/types.js";
+import { SH } from "../../lib/shacl/constants.js";
+import formatTerm from "../../lib/shacl/formatTerm.js";
+import type { ShaclProfileName, Term } from "../../lib/types.js";
 import type { ShaclCaseOutcome, ShaclSuiteCase } from "../types.js";
 import { MF } from "./constants.js";
 import formatActualReport from "./formatActualReport.js";

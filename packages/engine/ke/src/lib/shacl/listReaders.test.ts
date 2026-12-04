@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 const LISTS = `
   ex:a ex:p ( 1 2 ), ( 1 ), rdf:nil, ex:open, "lit", ex:loop, ex:twoFirsts, ex:twoRests .

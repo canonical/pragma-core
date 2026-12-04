@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 describe("shacl12Profile", () => {
   it("counts only disallowed severities against conformance", async () => {

@@ -1,4 +1,4 @@
-import type { CompileScope, ShapeModel } from "../src/lib/shacl/types.js";
+import type { CompileScope, ShapeModel } from "../lib/shacl/types.js";
 
 /**
  * A compile scope for one node shape with focus `?f`, whose value nodes

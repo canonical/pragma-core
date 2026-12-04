@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 /** Validates the values 1, 2, 3 and "x" of ex:a against one range constraint. */
 async function failingValues(constraint: string): Promise<string[]> {

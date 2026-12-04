@@ -1,8 +1,8 @@
 import { relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { SH } from "../../src/lib/shacl/constants.js";
-import readList from "../../src/lib/shacl/readList.js";
-import type { Term } from "../../src/lib/types.js";
+import { SH } from "../../lib/shacl/constants.js";
+import readList from "../../lib/shacl/readList.js";
+import type { Term } from "../../lib/types.js";
 import type { ShaclSuiteCase } from "../types.js";
 import { MF, SHT } from "./constants.js";
 import loadTurtleFile from "./loadTurtleFile.js";

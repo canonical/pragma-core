@@ -1,4 +1,4 @@
-import type { Plugin, PrefixMap, Store } from "../src/lib/types.js";
+import type { Plugin, PrefixMap, Store } from "../lib/types.js";
 
 /**
  * A named graph source: TTL content assigned to a specific graph URI.

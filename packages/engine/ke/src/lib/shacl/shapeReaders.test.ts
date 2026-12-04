@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 const components = (report: Awaited<ReturnType<typeof validateTurtle>>) =>
   report.results.map((result) => result.component.split("#")[1]).sort();

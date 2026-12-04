@@ -1,8 +1,8 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import createStore from "../src/lib/createStore.js";
-import type { SourceSpec, StoreConfig } from "../src/lib/types.js";
+import createStore from "../lib/createStore.js";
+import type { SourceSpec, StoreConfig } from "../lib/types.js";
 import { PEOPLE_TTL } from "./fixtures.js";
 import type { TestStoreOptions, TestStoreResult } from "./types.js";
 

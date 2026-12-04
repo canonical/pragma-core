@@ -3,7 +3,7 @@ import type {
   ConstructResult,
   SelectResult,
   Triple,
-} from "../src/lib/types.js";
+} from "../lib/types.js";
 
 /**
  * Custom matcher: check if a ConstructResult contains a specific triple.

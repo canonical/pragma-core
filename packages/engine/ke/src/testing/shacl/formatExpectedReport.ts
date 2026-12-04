@@ -1,9 +1,9 @@
-import compilePath from "../../src/lib/shacl/compilePath.js";
-import { SH } from "../../src/lib/shacl/constants.js";
-import formatTerm from "../../src/lib/shacl/formatTerm.js";
-import readPath from "../../src/lib/shacl/readPath.js";
-import type { GraphIndex } from "../../src/lib/shacl/types.js";
-import type { Term } from "../../src/lib/types.js";
+import compilePath from "../../lib/shacl/compilePath.js";
+import { SH } from "../../lib/shacl/constants.js";
+import formatTerm from "../../lib/shacl/formatTerm.js";
+import readPath from "../../lib/shacl/readPath.js";
+import type { GraphIndex } from "../../lib/shacl/types.js";
+import type { Term } from "../../lib/types.js";
 import formatResultLine from "./formatResultLine.js";
 
 /**

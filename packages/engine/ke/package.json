@@ -19,13 +19,12 @@
       "import": "./dist/esm/lib/plugins/stats.js"
     },
     "./testing": {
-      "types": "./testing/index.ts",
-      "import": "./testing/index.ts"
+      "types": "./dist/types/testing/index.d.ts",
+      "import": "./dist/esm/testing/index.js"
     }
   },
   "files": [
-    "dist",
-    "testing"
+    "dist"
   ],
   "author": {
     "email": "webteam@canonical.com",

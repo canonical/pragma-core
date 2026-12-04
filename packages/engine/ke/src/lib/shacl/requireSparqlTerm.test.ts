@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import createCompileScope from "../../../testing/createCompileScope.js";
+import createCompileScope from "../../testing/createCompileScope.js";
 import requireSparqlTerm from "./requireSparqlTerm.js";
 
 describe("requireSparqlTerm", () => {

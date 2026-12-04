@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import loadShaclSuite from "../../../testing/shacl/loadShaclSuite.js";
-import runShaclCase from "../../../testing/shacl/runShaclCase.js";
+import loadShaclSuite from "../shacl/loadShaclSuite.js";
+import runShaclCase from "../shacl/runShaclCase.js";
 import type { ShaclProfileName } from "../../lib/types.js";
 
 // The W3C SHACL test suites, vendored under ../fixtures/w3c-shacl. Each case

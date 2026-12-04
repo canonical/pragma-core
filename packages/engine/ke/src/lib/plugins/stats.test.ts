@@ -1,13 +1,13 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import createTestStore from "../../../testing/createTestStore.js";
+import createTestStore from "../../testing/createTestStore.js";
 import {
   EMPTY_TTL,
   STATS_INSTANCES_TTL,
   STATS_ONTOLOGY_TTL,
-} from "../../../testing/fixtures.js";
-import type { TestStoreResult } from "../../../testing/types.js";
+} from "../../testing/fixtures.js";
+import type { TestStoreResult } from "../../testing/types.js";
 import { sparql } from "../sparql.js";
 import type { SelectResult } from "../types.js";
 import type { StatsApi } from "./stats.js";

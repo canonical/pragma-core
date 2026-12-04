@@ -1,4 +1,4 @@
-import { RDF_TYPE, SH } from "../../src/lib/shacl/constants.js";
+import { RDF_TYPE, SH } from "../../lib/shacl/constants.js";
 
 /** The predicates of a result the test suite compares, in canonical order. */
 const FIELDS = [

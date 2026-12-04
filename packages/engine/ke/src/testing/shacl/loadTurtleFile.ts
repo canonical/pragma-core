@@ -1,5 +1,5 @@
-import createStore from "../../src/lib/createStore.js";
-import type { Store } from "../../src/lib/types.js";
+import createStore from "../../lib/createStore.js";
+import type { Store } from "../../lib/types.js";
 import readTurtleSource from "./readTurtleSource.js";
 
 /**

@@ -7,7 +7,7 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: ["src/**/*.ts", "testing/**/*.ts"],
+      include: ["src/**/*.ts"],
       exclude: ["**/index.ts", "**/*.test.ts", "**/*.d.ts", "**/types.ts"],
       thresholds: {
         statements: 100,
