@@ -1,6 +1,6 @@
 ---
 name: desk-plan-ladder
-description: Plan how a product gets built as a ladder of lanes and pull requests, each with a card the owner approves before work starts, kept as facts a board or a tracker can be drawn from; optionally paired with Jira; also runs as a guided tutorial on a worked example
+description: Plan how a product gets built as a ladder of lanes and pull requests, each with a card the owner approves before work starts, kept as facts a board or a tracker can be drawn from; optionally mirrored into Jira, Linear or GitHub with whatever access the operator has; also runs as a guided tutorial on a worked example
 ---
 
 # Plan the Ladder
@@ -61,7 +61,7 @@ Decision gates. Pause at each and resolve it WITH the operator:
   lands, in what order, and what waits
 - A plan has one-line items, and the work is going places nobody announced
 - A ladder needs updating after merges, new rulings, or a change of direction
-- A ladder needs mirroring into Jira, or comparing with what Jira says
+- A ladder needs mirroring into a tracker (Jira, Linear, GitHub), or comparing with what the tracker says
 
 ## When NOT to Use
 
@@ -142,7 +142,7 @@ Asked what this skill does, give the method and the outcome before the list of s
 > a card you approve before anyone starts: its goal, what it brings together, what it
 > leaves out, what it waits for, and how to tell it is done. Everything is kept as
 > facts, so the board, the order and the critical path are worked out, not drawn, and
-> the whole ladder can be mirrored into Jira.
+> the ladder can be mirrored into Jira, Linear or GitHub, with whatever access you have.
 
 ## What a ladder is made of
 
@@ -182,7 +182,7 @@ Fields every rung has:
 | `state` | `proposed`, `approved`, `building`, `open`, `merged`, `cut` |
 | `waitsFor` | What must happen first, each item named: a rung's id, a ruling's id, or an outside event in one line |
 | `who` | Who climbs it: a person, a team, or an agent the owner names |
-| `link` | The pull request, the branch, or the record, once one exists |
+| `link` | The pull request's URL once one exists; before that, the branch or the record. Shown as a link wherever the rung is |
 
 **`waitsFor` names things.** "After the data layer" is prose; `A1` is a fact. A rung that
 waits for a ruling names the ruling's id, and the ruling is on Info as an open question
@@ -196,7 +196,7 @@ A card is the rung written out. It is what the owner approves.
 |---|---|
 | Goal | One sentence: what is true once it lands |
 | Why now | Why this rung, at this place in the ladder |
-| Where | Repository, packages, and the branch or pull request if one exists |
+| Where | Repository, packages, and the branch; the pull request as a link, once there is one |
 | Title | The pull request's title |
 | Brings together | What the pull request contains, as a short list |
 | Left out | What a reader might expect in it, and is not, with where it goes instead |
@@ -276,6 +276,11 @@ table, one row per rung (id, what it brings together, what it waits for, state),
 its card under the table, closed until a reader opens it or selects its row; then what
 was folded and cut. The board is drawn from the data on the page, not written.
 
+**Link every pull request.** Wherever a rung with a pull request appears (its row, its
+card, the board, a rung that waits for it, what was folded or cut) its number is a link
+to the pull request. The same goes for a paired tracker item. A reader should never have
+to search for the pull request a rung names.
+
 Where the output is committed, that repository's rules and the `git` standards apply
 (`pragma standard categories` lists the current set).
 
@@ -345,41 +350,41 @@ Write the page and its data. Read every outcome gate again against the rungs.
 
 Outcome gate: **the ladder is written; its edition and sources are stated.**
 
-## Paired with Jira (optional)
+## Paired with a tracker (optional)
 
-A ladder can be mirrored into Jira for the people who steer work there. The pairing is
-optional, and the ladder still leads: Jira shows the ladder, it does not decide it.
+A ladder can be mirrored where the team already follows its work: Jira, Linear, GitHub
+issues or a GitHub project, or nothing at all. The pairing is optional and loose. The
+ladder leads; the tracker is a convenience for the people who live there, not a second
+plan to keep in step line by line.
 
-Use whatever access the operator has: an Atlassian connector in the session, or the
-team's own Jira command line. This skill requires neither, and never asks for a token.
-Ask which project, and which issue types, before anything else.
+**Use whatever access the operator has.** An Atlassian or Linear connector in the
+session, the `gh` command, the team's own command line, or the operator pasting links by
+hand: each is fine. This skill requires none of them, and never asks for a token. If
+nothing is available, the pairing is simply the links recorded on the rungs.
 
-**The mapping, proposed:**
+**What to pair, by default.** Match the team's habits before proposing anything:
 
-| Ladder | Jira |
-|---|---|
-| The ladder's top | An epic, or the parent the team already uses |
-| A lane | An epic, or a component or label, if the team works that way |
-| A rung | A story or task, with the rung's id at the start of its summary: `A1 · The data layer, with slots` |
-| The card | The issue's description: the goal, the done-when list, and a link back to the card on the desk. Not the whole card |
-| `waitsFor` a rung | An issue link of type "is blocked by" |
-| `state` | A status, through a table the operator rules once (`approved` to "To Do", `building` to "In Progress", and so on) |
+| Ladder | Jira | Linear | GitHub |
+|---|---|---|---|
+| The top, or a lane | An epic | A project, or a milestone | A milestone, or a project |
+| A rung | A story or task | An issue | An issue, or the pull request itself |
+| `waitsFor` a rung | "is blocked by" | "blocked by" | A line "Waits for #n" in the body |
 
-**Rules for the pairing:**
+A rung's id goes at the start of the item's title (`A1 · The data layer, with slots`),
+and the item links back to the card on the desk. The card stays on the desk; the
+tracker gets the goal and the done-when list at most.
 
-- **Read first.** Start by searching the project for issues that already match rungs, by
-  id in the summary, by the pull request link, or by title. Pair what exists before
-  proposing anything new.
-- **Every write is planned, then applied.** Show the operator each issue to create, each
-  field to set and each transition to make, exactly as it would be sent. Send it only on
-  their word. Never create, move or close an issue on your own.
-- **One key per rung.** Record the issue's key and link in the rung's `tracker`, with the
-  date it was checked.
-- **Drift is reported, not resolved.** On every update, compare the ladder with Jira: an
-  issue closed while its rung is not merged, a rung merged while its issue is open, an
-  issue with no rung, a rung with no issue. List them, and ask which side is right.
-- **The ladder is not rewritten from Jira.** A change made in Jira comes back as a
-  question to the operator, and the ladder changes only if they say so.
+**Light rules:**
+
+- **Read first.** Look for items that already match rungs, by id, by pull request link
+  or by title, and pair those before proposing new ones.
+- **Ask before writing.** Show what would be created or changed, and send it on the
+  operator's word. How much to mirror is theirs to choose: everything, only Now, or
+  just the links.
+- **Record the link.** A paired rung keeps the item's key and URL in `tracker`.
+- **Differences are mentioned, not chased.** On an update, say where the two disagree
+  (an item closed while its rung is open, a rung merged while its item is open) and let
+  the operator decide. The ladder changes only on their word.
 
 ## Running as an update
 
@@ -398,9 +403,9 @@ anything.
 
 | What moved | What to do |
 |---|---|
-| A rung merged | State `merged`; the board is drawn again, and what waited for it may move to Next |
+| A rung merged | State `merged`, with its link kept; the board is drawn again, and what waited for it may move to Next |
 | A ruling was made | Every rung that waited for it is checked; a card it changes goes back for approval |
-| A pull request opened that is not a rung | Fold it, make it a rung, or record it as cut, with the operator |
+| A pull request opened that is not a rung | Fold it, make it a rung, or record it as cut, with the operator; link it either way |
 | A rung grew past the band | Bring a split to the operator |
 | The direction changed | Reopen the lanes (step 3); never rewrite the top silently |
 
@@ -412,7 +417,7 @@ A new edition gets the date. Nothing is removed: a rung that is no longer wanted
 ```markdown
 Situation: <new | existing> product, <create | update>
 Top: <one sentence>; out: …
-Output: <form> at <place>; tracker: <none | Jira project KEY>
+Output: <form> at <place>; tracker: <none | Jira, Linear or GitHub, and where>
 
 - [ ] 1. Read: <n> decisions, <n> open pull requests, <n> branches
 - [ ] 2. Top agreed
@@ -424,7 +429,7 @@ Output: <form> at <place>; tracker: <none | Jira project KEY>
 
 Board: Now <ids> · Next <ids> · Later <ids>
 Waiting on the owner: <ruling ids>
-Tracker: <n> paired, <n> to create (planned, not sent), drift: …
+Tracker: <n> paired, <n> proposed, differences: …
 Judgment calls made without the operator: …
 ```
 
@@ -464,8 +469,9 @@ page can be traced to its evidence." Out: alerts, and apps outside the four.
 - **Folding.** A separate "add filters to the address" rung was folded into V2: alone it
   was a 60-line pull request.
 - **The board is a view.** Merging N2 moved V2 to Next without anyone editing the board.
-- **Jira, if paired.** Each rung became one issue with its id in the summary, N, V and D
-  became epics, and nothing was sent until the operator read the plan.
+- **A tracker, if paired.** The team followed its work in GitHub, so each rung that is a
+  pull request was paired with the pull request itself, and the three lanes became
+  milestones. Nothing was created until the operator said so.
 
 ## Related skills
 
