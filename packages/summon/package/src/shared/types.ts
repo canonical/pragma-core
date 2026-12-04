@@ -121,6 +121,7 @@ export type DeskTab =
   | "journeys"
   | "domain"
   | "settings"
+  | "blocks"
   | "frames"
   | "motion"
   | "signage"

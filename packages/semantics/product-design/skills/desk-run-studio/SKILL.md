@@ -101,7 +101,7 @@ Work out three things before step 1, and say what you took them to be in one lin
 This is the decision that goes wrong most often, so it has a rule.
 
 **The rules below are proposals, and the studio's page holds the ones in force.** A
-desk's Studio tab starts with them in a section "How this studio runs", marked as
+desk's Studio tab starts with them in a section "The rules of this tab", marked as
 proposed. The operator may change them there, and from then on the page's rules win
 over the ones in this skill: read that section before anything else, and never change
 it without the operator's word.

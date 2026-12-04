@@ -303,6 +303,10 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
             "value": "settings"
           },
           {
+            "label": "blocks - the blocks the views need",
+            "value": "blocks"
+          },
+          {
             "label": "frames - the views, drawn in HTML",
             "value": "frames"
           },

@@ -84,6 +84,7 @@ describe("desk generator", () => {
       "journeys",
       "domain",
       "settings",
+      "blocks",
       "frames",
       "motion",
       "signage",
@@ -134,6 +135,7 @@ describe("desk generator", () => {
           "journeys",
           "domain",
           "settings",
+          "blocks",
           "frames",
           "motion",
           "signage",
@@ -186,6 +188,7 @@ describe("desk generator", () => {
       "desk-map-journeys",
       "desk-model-domains",
       "desk-model-settings",
+      "desk-map-blocks",
       "desk-draw-frames",
       "desk-animate-frames",
       "desk-design-signage",
@@ -201,7 +204,7 @@ describe("desk generator", () => {
   it("starts the studio with its proposed rules, which the page then owns", () => {
     const written = files(answers());
     const studio = written.get("desk/studio.html") ?? "";
-    expect(studio).toContain("<h2>How this studio runs</h2>");
+    expect(studio).toContain("<h2>The rules of this tab</h2>");
     expect(read(studio)).toContain(
       "A closed or replaced round is never redrawn.",
     );
@@ -263,6 +266,6 @@ describe("the desk's files", () => {
       );
       expect(tab, skill).toEqual(declared);
     }
-    expect(tabs).toHaveLength(7);
+    expect(tabs).toHaveLength(8);
   });
 });
