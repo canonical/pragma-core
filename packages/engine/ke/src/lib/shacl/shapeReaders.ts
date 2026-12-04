@@ -75,21 +75,28 @@ function readLogical(
   );
 }
 
-/** `sh:and`: each value node conforms to all the shapes. */
+/**
+ * `sh:and`: each value node conforms to all the shapes. A conformance
+ * check that appears twice is written once, since `&&` is idempotent.
+ */
 export function readAnd(scope: ReadScope): ConstraintDraft[] {
   return readLogical(scope, "and", "AndConstraintComponent", (conforms) =>
     conforms.length === 0
       ? "false"
-      : `!(${conforms.map((c) => `(${c})`).join(" && ")})`,
+      : `!(${[...new Set(conforms)].map((c) => `(${c})`).join(" && ")})`,
   );
 }
 
-/** `sh:or`: each value node conforms to at least one of the shapes. */
+/**
+ * `sh:or`: each value node conforms to at least one of the shapes. A
+ * conformance check that appears twice is written once, since `||` is
+ * idempotent.
+ */
 export function readOr(scope: ReadScope): ConstraintDraft[] {
   return readLogical(scope, "or", "OrConstraintComponent", (conforms) =>
     conforms.length === 0
       ? "true"
-      : `!(${conforms.map((c) => `(${c})`).join(" || ")})`,
+      : `!(${[...new Set(conforms)].map((c) => `(${c})`).join(" || ")})`,
   );
 }
 

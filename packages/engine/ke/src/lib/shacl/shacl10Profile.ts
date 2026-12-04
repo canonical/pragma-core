@@ -55,9 +55,13 @@ function requireIri(term: Term, role: string): Term {
  * The SHACL 1.0 profile: the W3C Recommendation of 2017.
  *
  * Every result makes a node non-conforming, whatever its severity.
- * Severities, messages and deactivation are read from shapes only, and
+ * Severities, messages and deactivation are read from shapes only (a
+ * SPARQL constraint's results take its shape's severity), and
  * `sh:class`, `sh:datatype`, `sh:nodeKind` and the property pair parameters
- * take single IRIs.
+ * take single IRIs. In a SPARQL constraint, `$currentShape` is the shape,
+ * `$shapesGraph` is refused, `VALUES` is refused and every subquery must
+ * project `$this`. Language tags compare without base direction, which
+ * SHACL 1.0 does not know.
  */
 const shacl10Profile: ShaclProfile = {
   name: "shacl-1.0",
@@ -128,7 +132,25 @@ const shacl10Profile: ShaclProfile = {
     return () => true;
   },
   readDefaultPrefixes: () => [],
-  forbiddenSparql: [/\bMINUS\b/i, /\bSERVICE\b/i, /\bVALUES\b/i],
+  sparql: {
+    forbidden: ["MINUS", "SERVICE", "VALUES"],
+    preBound: ["this", "currentShape", "shapesGraph"],
+    subqueriesProjectThis: true,
+    bindShapeVariables: (shape) => ({
+      currentShape:
+        shape.termType === "NamedNode"
+          ? { term: `<${shape.value}>` }
+          : {
+              refused: `uses $currentShape, which a query cannot name for the blank shape ${formatTerm(shape)}`,
+            },
+      shapesGraph: {
+        refused:
+          "uses $shapesGraph, which is not supported: the shapes graph is not a graph of the data",
+      },
+    }),
+    readSeverity: () => undefined,
+  },
+  compileLanguageKey: (variable) => `LANG(${variable})`,
   readUnion: (_graph, term) => [requireIri(term, "the value")],
   readPairPath: (_graph, term) => ({
     kind: "predicate",

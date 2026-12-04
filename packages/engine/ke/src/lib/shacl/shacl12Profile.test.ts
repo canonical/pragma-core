@@ -99,4 +99,23 @@ describe("shacl12Profile", () => {
       ex:s sh:targetNode ex:a ; sh:sparql [ sh:select "SELECT $this WHERE { $this my:p 1 }" ] .`);
     expect(report.results).toHaveLength(1);
   });
+
+  it("gives SPARQL results the constraint node's severity", async () => {
+    const report = await validateTurtle(
+      `ex:S sh:targetNode ex:a ; sh:sparql [ sh:severity sh:Warning ; sh:select """
+        SELECT $this WHERE { $this <http://example.org/p> ?x }""" ] .
+      ex:a ex:p 1 .`,
+    );
+    expect(report.results.map((result) => result.severity)).toEqual([
+      "http://www.w3.org/ns/shacl#Warning",
+    ]);
+  });
+
+  it("compares language tags with their base direction", async () => {
+    const report = await validateTurtle(
+      `ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:uniqueLang true ] .
+      ex:a ex:p "x"@en--ltr , "y"@en--rtl .`,
+    );
+    expect(report.conforms).toBe(true);
+  });
 });

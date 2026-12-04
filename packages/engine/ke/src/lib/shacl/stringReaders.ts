@@ -120,10 +120,12 @@ export function readLanguageIn(scope: ReadScope): ConstraintDraft[] {
 }
 
 /**
- * `sh:uniqueLang true`: no two value nodes share a language tag (and base
- * direction). One result per shared tag, without a value.
+ * `sh:uniqueLang true`: no two value nodes share a language tag, compared as
+ * the profile says (SHACL 1.2 adds the base direction). One result per
+ * shared tag, without a value.
  */
 export function readUniqueLang(scope: ReadScope): ConstraintDraft[] {
+  const key = scope.profile.compileLanguageKey;
   return readParameter(
     scope,
     "uniqueLang",
@@ -138,9 +140,8 @@ export function readUniqueLang(scope: ReadScope): ConstraintDraft[] {
         return {
           pattern: `${first.pattern} ${second.pattern}
           FILTER(!sameTerm(${first.variable}, ${second.variable}) && LANG(${first.variable}) != ""
-            && LANG(${first.variable}) = LANG(${second.variable})
-            && COALESCE(LANGDIR(${first.variable}), "") = COALESCE(LANGDIR(${second.variable}), ""))
-          BIND(CONCAT(LANG(${first.variable}), "--", COALESCE(LANGDIR(${first.variable}), "")) AS ${tag})`,
+            && ${key(first.variable)} = ${key(second.variable)})
+          BIND(${key(first.variable)} AS ${tag})`,
           keys: [tag],
         };
       };

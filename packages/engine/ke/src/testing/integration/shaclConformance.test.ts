@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { ShaclProfileName } from "../../lib/types.js";
 import loadShaclSuite from "../shacl/loadShaclSuite.js";
 import runShaclCase from "../shacl/runShaclCase.js";
-import type { ShaclProfileName } from "../../lib/types.js";
 
 // The W3C SHACL test suites, vendored under ../fixtures/w3c-shacl. Each case
 // validates its data graph and compares the report with the expected one as
@@ -15,6 +15,10 @@ const FIXTURES = join(import.meta.dirname, "../fixtures/w3c-shacl");
 /** Oxigraph rewrites typed literals to a canonical form when it loads them. */
 const REWRITE =
   "Oxigraph stores typed literals in canonical form, so the data no longer holds the literal the case is about";
+
+/** SPARQL-based constraint components are not part of this engine. */
+const COMPONENTS =
+  "needs SPARQL-based constraint components, which are not supported, so the validator that binds the pre-bound ?value is never read";
 
 /** Node expressions are not part of this engine. */
 const NODE_EXPRESSIONS =
@@ -51,6 +55,18 @@ const SUITES: Suite[] = [
     failures: {},
   },
   {
+    name: "SHACL 1.0 SPARQL pre-binding",
+    profile: "shacl-1.0",
+    root: "shacl-1.0",
+    manifests: ["sparql/pre-binding/manifest.ttl"],
+    minimum: 12,
+    failures: {
+      "sparql/pre-binding/shapesGraph-001":
+        "pre-binds $shapesGraph, which SHACL 1.0 makes optional and this engine refuses: the shapes graph is not a graph of the data",
+      "sparql/pre-binding/unsupported-sparql-006": COMPONENTS,
+    },
+  },
+  {
     name: "SHACL 1.2 Core",
     profile: "shacl-1.2",
     root: "shacl-1.2",
@@ -73,6 +89,16 @@ const SUITES: Suite[] = [
       "sparql/property/property-select-001": `${NODE_EXPRESSIONS}: sh:values takes a sh:select expression`,
       "sparql/property/property-select-002": `${NODE_EXPRESSIONS}: sh:values takes a sh:select expression`,
       "sparql/property/property-sparqlExpr-001": `${NODE_EXPRESSIONS}: sh:values takes a sh:sparqlExpr expression`,
+    },
+  },
+  {
+    name: "SHACL 1.2 SPARQL pre-binding",
+    profile: "shacl-1.2",
+    root: "shacl-1.2",
+    manifests: ["sparql/pre-binding/manifest.ttl"],
+    minimum: 12,
+    failures: {
+      "sparql/pre-binding/unsupported-sparql-006": COMPONENTS,
     },
   },
 ];

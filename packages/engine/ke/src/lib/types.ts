@@ -640,7 +640,7 @@ export interface ValidationResult {
 export interface ValidationReport {
   /** True when no result has a disallowed severity (SHACL 1.0: no result at all). */
   conforms: boolean;
-  /** Every result, in a stable order. */
+  /** Every result, ordered by focus node, path, component, value and source shape. */
   results: ValidationResult[];
   /** The profile the shapes were read under. */
   profile: ShaclProfileName;

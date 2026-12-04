@@ -8,6 +8,8 @@ import {
 } from "./constants.js";
 import formatTerm from "./formatTerm.js";
 import type {
+  CompiledQuery,
+  CompileOptions,
   CompileScope,
   ConstraintModel,
   ShapeModel,
@@ -16,33 +18,29 @@ import type {
   ValueNodes,
 } from "./types.js";
 
-/** One query of a validation, and how to read its rows back into results. */
-export interface CompiledQuery {
-  query: string;
+/** The longest query the compiler writes before it gives up. */
+const MAX_QUERY_LENGTH = 4_000_000;
+
+/** A nested `sh:sparql` constraint that can report a failure, and where it is reached from. */
+interface FailureProbe {
   shape: ShapeModel;
-  /** Name of the focus variable in the rows. */
-  focus: string;
-  /** The constraints the rows refer to: by index in `ke_c`, or the only one. */
-  constraints: ConstraintModel[];
-  /** True for a `sh:sparql` constraint, whose rows are the query's own solutions. */
-  sparql: boolean;
+  constraint: ConstraintModel;
+  /** A shape with focus nodes from which the constraint is reached. */
+  root: ShapeModel;
 }
 
-/** Options of a compilation. */
-export interface CompileOptions {
-  /** Whether a severity makes a node non-conforming. */
-  disallowed: (severity: string) => boolean;
-  /** IRIs that restrict the focus nodes of every query. */
-  focus?: string[];
-}
-
-/** State shared while one query is compiled: fresh variables and prefixes. */
+/** State shared while one query is compiled. */
 interface QueryContext {
   shapes: ShapesModel;
   parents: Map<string, ShapeModel[]>;
   options: CompileOptions;
   next: { value: number };
-  prefixes: Map<string, string>;
+  /** Conformance expressions already compiled, by shape key and variable. */
+  conforms: Map<string, string>;
+  /** The shape whose query this is. */
+  root: ShapeModel;
+  /** Nested constraints that can report a failure, shared by every query. */
+  probes: Map<ConstraintModel, FailureProbe>;
 }
 
 const RESULT_VARIABLES = {
@@ -63,22 +61,38 @@ function formatSparqlTerm(term: Term): string | undefined {
   return term.termType === "BlankNode" ? undefined : formatTerm(term);
 }
 
+/** Whether a path can match with no step at all, reaching the node it starts from. */
+function isNullable(path: ShaclPath): boolean {
+  switch (path.kind) {
+    case "predicate":
+      return false;
+    case "zeroOrMore":
+    case "zeroOrOne":
+      return true;
+    case "sequence":
+      return path.paths.every(isNullable);
+    case "alternative":
+      return path.paths.some(isNullable);
+    default:
+      return isNullable(path.path);
+  }
+}
+
 /** A pattern binding `into` to the nodes reached from `focus` by `path`. */
 function compilePathPattern(
+  context: QueryContext,
   path: ShaclPath,
   focus: string,
   into: string,
 ): string {
-  // The store finds no zero-length match from a node absent from the data
-  // (such as a literal focus node), so the zero-length step is spelt out.
-  if (path.kind === "zeroOrMore" || path.kind === "zeroOrOne") {
-    const step =
-      path.kind === "zeroOrMore"
-        ? `(${compilePath(path.path)})+`
-        : compilePath(path.path);
-    return `{ BIND(${focus} AS ${into}) } UNION { ${focus} ${step} ${into} }`;
-  }
-  return `${focus} ${compilePath(path)} ${into}`;
+  const pattern = `${focus} ${compilePath(path)} ${into}`;
+  if (!isNullable(path)) return pattern;
+  // The store finds no zero-length match from a term that is the subject
+  // or object of no triple, such as a literal focus node, wherever the
+  // zero-length step sits in the path. Such a term reaches only itself.
+  const [predicate, other] = [createVariable(context), createVariable(context)];
+  return `{ ${pattern} } UNION { BIND(${focus} AS ${into})
+    FILTER NOT EXISTS { { ${focus} ${predicate} ${other} } UNION { ${other} ${predicate} ${focus} } } }`;
 }
 
 /** The value nodes of a shape from a bound focus variable, bound to `into`. */
@@ -89,7 +103,7 @@ function compileValueNodes(
   into: string,
 ): string {
   if (!shape.path) return `BIND(${focus} AS ${into})`;
-  const reached = compilePathPattern(shape.path, focus, into);
+  const reached = compilePathPattern(context, shape.path, focus, into);
   const constants = (terms: Term[]) => terms.map(formatTerm).join(" ");
   if (shape.values.length > 0) {
     return `{ ${reached} } UNION { VALUES ${into} { ${constants(shape.values)} } }`;
@@ -97,12 +111,26 @@ function compileValueNodes(
   if (shape.defaults.length > 0) {
     const any = createVariable(context);
     return `{ ${reached} } UNION { VALUES ${into} { ${constants(shape.defaults)} }
-      FILTER NOT EXISTS { ${compilePathPattern(shape.path, focus, any)} } }`;
+      FILTER NOT EXISTS { ${compilePathPattern(context, shape.path, focus, any)} } }`;
   }
   return reached;
 }
 
-/** A boolean expression: the bound `variable` conforms to the shape with `key`. */
+/** Refuses a compiled text longer than the compiler writes. */
+function assertLength(text: string, shape: ShapeModel): string {
+  if (text.length > MAX_QUERY_LENGTH) {
+    throw new Error(
+      `SHACL: the shape ${shape.key} compiles to more than ${MAX_QUERY_LENGTH} characters of SPARQL; a shape reached along many routes (through sh:node, sh:and, sh:or and the like) is written out once per route`,
+    );
+  }
+  return text;
+}
+
+/**
+ * A boolean expression: the bound `variable` conforms to the shape with
+ * `key`. A shape is compiled once per variable and query, so a shape
+ * reached twice for the same variable repeats the same text.
+ */
 function compileConforms(
   context: QueryContext,
   key: string,
@@ -110,17 +138,33 @@ function compileConforms(
 ): string {
   const shape = context.shapes.get(key);
   if (!shape || shape.deactivated) return "true";
+  const memo = `${key} ${variable}`;
+  const known = context.conforms.get(memo);
+  if (known !== undefined) return known;
   const scope = createScope(context, shape, variable);
-  const constraints = shape.constraints
-    .filter((constraint) => context.options.disallowed(constraint.severity))
-    .map((constraint) => `NOT EXISTS { ${constraint.compile(scope).pattern} }`);
+  const active = shape.constraints.filter((constraint) =>
+    context.options.disallowed(constraint.severity),
+  );
+  for (const constraint of active) {
+    if (constraint.reportsFailure && !context.probes.has(constraint)) {
+      context.probes.set(constraint, { shape, constraint, root: context.root });
+    }
+  }
+  const constraints = active.map(
+    (constraint) => `NOT EXISTS { ${constraint.compile(scope).pattern} }`,
+  );
   const properties = shape.properties.map((property) => {
     const { pattern, variable: value } = scope.bindValueNodes();
     return `NOT EXISTS { ${pattern} FILTER(!(${compileConforms(context, property, value)})) }`;
   });
   const body = [...constraints, ...properties].join(" && ") || "true";
   const conditions = compileConditions(context, shape, variable);
-  return conditions ? `(!(${conditions}) || (${body}))` : `(${body})`;
+  const expression = assertLength(
+    conditions ? `(!(${conditions}) || (${body}))` : `(${body})`,
+    shape,
+  );
+  context.conforms.set(memo, expression);
+  return expression;
 }
 
 /** A boolean expression: `variable` meets the conditions of the shape, or undefined without any. */
@@ -261,41 +305,21 @@ function createScope(
     },
     compilePath,
     formatTerm: formatSparqlTerm,
-    declare: (prefix, namespace) => {
-      context.prefixes.set(prefix, namespace);
-    },
   };
-}
-
-/** Prepends the prefixes declared while compiling. */
-function withPrologue(context: QueryContext, query: string): string {
-  const prologue = [...context.prefixes]
-    .map(([prefix, namespace]) => `PREFIX ${prefix}: <${namespace}>`)
-    .join("\n");
-  return prologue ? `${prologue}\n${query}` : query;
 }
 
 /** Compiles the queries of one shape that has focus nodes. */
 function compileShape(
-  shapes: ShapesModel,
-  parents: Map<string, ShapeModel[]>,
-  options: CompileOptions,
+  createContext: (root: ShapeModel) => QueryContext,
   shape: ShapeModel,
 ): CompiledQuery[] {
-  const createContext = (): QueryContext => ({
-    shapes,
-    parents,
-    options,
-    next: { value: 0 },
-    prefixes: new Map(),
-  });
   const queries: CompiledQuery[] = [];
   const focus = `?${VARIABLE_PREFIX}focus`;
-  if (!compileFocusBlock(createContext(), shape, focus, true)) return [];
+  if (!compileFocusBlock(createContext(shape), shape, focus, true)) return [];
 
   const core = shape.constraints.filter((constraint) => !constraint.source);
   if (core.length > 0) {
-    const context = createContext();
+    const context = createContext(shape);
     const block = compileFocusBlock(context, shape, focus, true) as FocusBlock;
     const scope = createScope(context, shape, focus);
     let keyCount = 0;
@@ -329,54 +353,118 @@ function compileShape(
       ),
     ].join(" ");
     queries.push({
-      query: withPrologue(
-        context,
+      query: assertLength(
         `SELECT DISTINCT ${projection} WHERE { ${block.pattern} LATERAL { ${branches.join(" UNION ")} } }`,
+        shape,
       ),
       shape,
       focus: focus.slice(1),
       constraints: core,
-      sparql: false,
+      kind: "core",
     });
   }
 
   for (const constraint of shape.constraints.filter(
     (candidate) => candidate.source,
   )) {
-    const context = createContext();
+    const context = createContext(shape);
     const block = compileFocusBlock(context, shape, focus, true) as FocusBlock;
     const violation = constraint.compile(createScope(context, shape, focus));
     queries.push({
-      query: withPrologue(
-        context,
+      query: assertLength(
         `SELECT * WHERE { ${block.pattern} LATERAL { ${violation.pattern} } }`,
+        shape,
       ),
       shape,
       focus: focus.slice(1),
       constraints: [constraint],
-      sparql: true,
+      kind: "sparql",
     });
   }
   return queries;
 }
 
 /**
+ * The query that finds whether a nested `sh:sparql` constraint reports a
+ * failure. Its shape is inlined as a conformance check, which cannot carry
+ * the failure out, so the constraint is also run on its own, for any focus
+ * node, once its root shape has a focus node.
+ */
+function compileProbe(
+  createContext: (root: ShapeModel) => QueryContext,
+  probe: FailureProbe,
+): CompiledQuery {
+  const context = createContext(probe.root);
+  const rootFocus = `?${VARIABLE_PREFIX}focus`;
+  const block = compileFocusBlock(
+    context,
+    probe.root,
+    rootFocus,
+    true,
+  ) as FocusBlock;
+  const focus = createVariable(context);
+  const { pattern } = probe.constraint.compile(
+    createScope(context, probe.shape, focus),
+  );
+  return {
+    query: `SELECT ${focus} WHERE { { SELECT ${rootFocus} WHERE { ${block.pattern} } LIMIT 1 }
+      ${pattern} FILTER(sameTerm(?failure, true)) } LIMIT 1`,
+    shape: probe.shape,
+    focus: focus.slice(1),
+    constraints: [probe.constraint],
+    kind: "failure",
+  };
+}
+
+/** Refuses a focus IRI that a query cannot name between angle brackets. */
+function assertFocusIri(iri: string): void {
+  const unsafe = [...iri].some(
+    (character) => character <= " " || '<>"{}|^`\\'.includes(character),
+  );
+  if (unsafe) {
+    throw new Error(
+      `SHACL: the focus node ${JSON.stringify(iri)} is not an IRI a query can name`,
+    );
+  }
+}
+
+/**
  * Compile the shapes to the SPARQL queries that find every validation
  * result. Each active shape with focus nodes gets one query for its core
  * constraints and one per `sh:sparql` constraint. Shapes that other shapes
- * refer to are inlined as conformance checks, so the queries never recurse.
+ * refer to are inlined as conformance checks, so the queries never recurse;
+ * a nested `sh:sparql` constraint that can report a failure gets a query
+ * of its own that looks for one.
+ *
+ * @throws When a focus IRI cannot be named in a query, or a query grows
+ * longer than the compiler writes.
  */
 export default function compileValidation(
   shapes: ShapesModel,
   options: CompileOptions,
 ): CompiledQuery[] {
+  for (const iri of options.focus ?? []) assertFocusIri(iri);
   const parents = new Map<string, ShapeModel[]>();
   for (const shape of shapes.values()) {
     for (const property of shape.properties) {
       parents.set(property, [...(parents.get(property) ?? []), shape]);
     }
   }
-  return [...shapes.values()]
+  const probes = new Map<ConstraintModel, FailureProbe>();
+  const createContext = (root: ShapeModel): QueryContext => ({
+    shapes,
+    parents,
+    options,
+    next: { value: 0 },
+    conforms: new Map(),
+    root,
+    probes,
+  });
+  const queries = [...shapes.values()]
     .filter((shape) => !shape.deactivated)
-    .flatMap((shape) => compileShape(shapes, parents, options, shape));
+    .flatMap((shape) => compileShape(createContext, shape));
+  return [
+    ...queries,
+    ...[...probes.values()].map((probe) => compileProbe(createContext, probe)),
+  ];
 }

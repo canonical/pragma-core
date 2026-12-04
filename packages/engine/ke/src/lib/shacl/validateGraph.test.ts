@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { SHACL_PREFIXES } from "../../testing/fixtures.js";
 import validateTurtle from "../../testing/validateTurtle.js";
+import createStore from "../createStore.js";
+
+/** Validates data against shapes loaded apart from it. */
+async function validateApart(data: string, shapes: string) {
+  const store = await createStore({
+    sources: [{ content: `${SHACL_PREFIXES}\n${data}` }],
+  });
+  try {
+    return await store.validate({
+      shapes: [{ content: `${SHACL_PREFIXES}\n${shapes}` }],
+    });
+  } finally {
+    store.dispose();
+  }
+}
 
 describe("validateGraph", () => {
   it("returns a conforming report for a graph without shapes", async () => {
@@ -52,6 +68,53 @@ describe("validateGraph", () => {
     expect(report.results.map((result) => result.value?.value)).toEqual([
       "lit",
       "lit",
+    ]);
+  });
+
+  it("reaches a node absent from the data through nested zero-length steps", async () => {
+    const report = await validateApart(
+      "ex:x ex:r ex:y .",
+      `ex:s sh:targetNode ex:absent , "lit" ;
+        sh:property [ sh:path [ sh:alternativePath ( [ sh:zeroOrMorePath ex:p ] ex:q ) ] ; sh:minCount 1 ] ;
+        sh:property [ sh:path [ sh:inversePath [ sh:zeroOrOnePath ex:p ] ] ; sh:minCount 1 ] ;
+        sh:property [ sh:path ( [ sh:zeroOrOnePath ex:p ] [ sh:zeroOrMorePath ex:q ] ) ; sh:minCount 1 ] ;
+        sh:property [ sh:path [ sh:oneOrMorePath [ sh:zeroOrOnePath ex:p ] ] ; sh:minCount 1 ] ;
+        sh:property [ sh:path ( ex:p [ sh:zeroOrOnePath ex:q ] ) ; sh:maxCount 0 ] .`,
+    );
+    expect(report.results).toEqual([]);
+  });
+
+  it("fails when a SPARQL constraint inside a referenced shape reports a failure", async () => {
+    await expect(
+      validateTurtle(`
+        ex:s sh:targetNode ex:a ; sh:node ex:n .
+        ex:n sh:sparql [ sh:select "SELECT $this ?failure WHERE { BIND(true AS ?failure) }" ] .`),
+    ).rejects.toThrow("reported a failure");
+    const report = await validateTurtle(`
+      ex:s sh:targetNode ex:a ; sh:node ex:n .
+      ex:n sh:sparql [ sh:select "SELECT $this ?failure WHERE { BIND(false AS ?failure) }" ] .`);
+    expect(report.conforms).toBe(false);
+  });
+
+  it("orders results by focus node, path, component and value", async () => {
+    const report = await validateTurtle(`
+      ex:b ex:p 2, 1 . ex:a ex:q "x" .
+      ex:s sh:targetNode ex:b, ex:a ;
+        sh:property [ sh:path ex:q ; sh:minCount 1 ; sh:datatype xsd:integer ] ;
+        sh:property [ sh:path ex:p ; sh:datatype xsd:string ; sh:maxCount 1 ] .`);
+    expect(
+      report.results.map((result) => [
+        result.focus.value.slice(-1),
+        result.path?.kind === "predicate" ? result.path.iri.slice(-1) : "",
+        result.component.split("#")[1],
+        result.value?.value ?? "",
+      ]),
+    ).toEqual([
+      ["a", "q", "DatatypeConstraintComponent", "x"],
+      ["b", "p", "DatatypeConstraintComponent", "1"],
+      ["b", "p", "DatatypeConstraintComponent", "2"],
+      ["b", "p", "MaxCountConstraintComponent", ""],
+      ["b", "q", "MinCountConstraintComponent", ""],
     ]);
   });
 });
