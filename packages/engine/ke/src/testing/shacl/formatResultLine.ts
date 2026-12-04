@@ -1,27 +1,18 @@
-import { RDF_TYPE, SH } from "../../lib/shacl/constants.js";
-
-/** The predicates of a result the test suite compares, in canonical order. */
-const FIELDS = [
-  RDF_TYPE,
-  `${SH}focusNode`,
-  `${SH}resultPath`,
-  `${SH}resultSeverity`,
-  `${SH}sourceConstraint`,
-  `${SH}sourceConstraintComponent`,
-  `${SH}sourceShape`,
-  `${SH}value`,
-  `${SH}resultMessage`,
-];
+import { RESULT_FIELDS } from "./constants.js";
 
 /**
  * The canonical line of one validation result: each compared predicate
- * with its values, sorted, so that equal results give equal lines.
+ * with its values, sorted, so that equal results give equal lines. Only
+ * `fields` are written, all the compared predicates by default.
  */
 export default function formatResultLine(
   values: (predicate: string) => string[],
+  fields: string[] = RESULT_FIELDS,
 ): string {
-  return FIELDS.map(
-    (field) =>
-      `${field.slice(field.lastIndexOf("#") + 1)}=${[...values(field)].sort().join(",")}`,
-  ).join(" ");
+  return fields
+    .map(
+      (field) =>
+        `${field.slice(field.lastIndexOf("#") + 1)}=${[...values(field)].sort().join(",")}`,
+    )
+    .join(" ");
 }
