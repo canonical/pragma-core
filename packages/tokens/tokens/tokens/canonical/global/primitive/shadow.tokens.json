@@ -1,0 +1,65 @@
+{
+  "$schema": "https://designtokens.org/schemas/2025.10/format.json",
+  "shadow": {
+    "provisional": {
+      "$type": "shadow",
+      "$description": "Provisional shadows, taken as they stand from Vanilla Framework's $box-shadow and $box-shadow--deep. The `provisional` segment is part of every name on purpose: when the values are accepted it is dropped, so every consumer breaks and is migrated deliberately.",
+      "default": {
+        "$description": "Raised surfaces that sit just above the page: contextual menus, cards, modals, navigation dropdowns (Vanilla $box-shadow)",
+        "$value": [
+          {
+            "color": {
+              "colorSpace": "oklch",
+              "components": [0, 0, 0],
+              "alpha": 0.15,
+              "hex": "#000000"
+            },
+            "offsetX": { "value": 0, "unit": "px" },
+            "offsetY": { "value": 1, "unit": "px" },
+            "blur": { "value": 1, "unit": "px" },
+            "spread": { "value": 0, "unit": "px" }
+          },
+          {
+            "color": {
+              "colorSpace": "oklch",
+              "components": [0, 0, 0],
+              "alpha": 0.15,
+              "hex": "#000000"
+            },
+            "offsetX": { "value": 0, "unit": "px" },
+            "offsetY": { "value": 2, "unit": "px" },
+            "blur": { "value": 2, "unit": "px" },
+            "spread": { "value": -1, "unit": "px" }
+          },
+          {
+            "color": {
+              "colorSpace": "oklch",
+              "components": [0, 0, 0],
+              "alpha": 0.2,
+              "hex": "#000000"
+            },
+            "offsetX": { "value": 0, "unit": "px" },
+            "offsetY": { "value": 0, "unit": "px" },
+            "blur": { "value": 3, "unit": "px" },
+            "spread": { "value": 0, "unit": "px" }
+          }
+        ]
+      },
+      "deep": {
+        "$description": "Surfaces that float well above the page: application side panels (Vanilla $box-shadow--deep)",
+        "$value": {
+          "color": {
+            "colorSpace": "oklch",
+            "components": [0, 0, 0],
+            "alpha": 0.2,
+            "hex": "#000000"
+          },
+          "offsetX": { "value": 0, "unit": "px" },
+          "offsetY": { "value": 0, "unit": "px" },
+          "blur": { "value": 2, "unit": "rem" },
+          "spread": { "value": 0, "unit": "px" }
+        }
+      }
+    }
+  }
+}

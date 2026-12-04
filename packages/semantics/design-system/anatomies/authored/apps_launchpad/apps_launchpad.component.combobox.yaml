@@ -9,7 +9,7 @@ node:
     appearance.background: color.background   # was color/background/default
     appearance.border.style: solid   # was border/style/container
     appearance.radius: dimension.radius.medium   # was radius/medium
-    # dropped appearance.shadow: shadow/overlay/default — box-shadow has no roster key
+    appearance.shadow: shadow.provisional.default   # was shadow/overlay/default
   edges:
     - node:
         uri: apps_launchpad.subcomponent.combobox-search

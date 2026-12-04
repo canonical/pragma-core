@@ -18,7 +18,7 @@
 #                          may admit more than one base namespace, and then it
 #                          carries the three spellings of each.
 #
-# PROVENANCE. The roster is not designed: these 111 keys were measured from
+# PROVENANCE. The roster is not designed: these 112 keys were measured from
 # the 89 published component stylesheets of
 #
 #   @canonical/react-ds-global@0.37.0,
@@ -149,6 +149,12 @@ anatomy:key.appearance.radius
     rdfs:label "appearance.radius" ;
     anatomy:valueKind "either" ;
     anatomy:tokenNamespace "dimension." , "modifier.dimension." , "surface.dimension." .
+
+anatomy:key.appearance.shadow
+    a anatomy:StyleKey ;
+    rdfs:label "appearance.shadow" ;
+    anatomy:valueKind "either" ;
+    anatomy:tokenNamespace "shadow." , "modifier.shadow." , "surface.shadow." .
 
 anatomy:key.appearance.visibility
     a anatomy:StyleKey ;

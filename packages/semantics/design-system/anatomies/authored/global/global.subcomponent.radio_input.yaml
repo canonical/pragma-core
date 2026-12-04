@@ -34,8 +34,10 @@ node:
     interaction.cursor: pointer
     interaction.cursor@disabled: not-allowed
     motion.property: background-color, border-color
-    # Not bound: the transition duration reads --motion-duration-fast; the focus
-    # ring is a box-shadow at color.focusRing; and a hovered selected radio
+    motion.duration: motion.provisional.duration.fast
+    motion.easing: ease
+    # Not bound: the focus ring is a box-shadow at color.focusRing, which draws
+    # a ring rather than an elevation; and a hovered selected radio
     # repaints the gradient from --hover--color-foreground-radio-selected, a
     # computed state variable that is not a symbol and would need a compound
     # state in any case.

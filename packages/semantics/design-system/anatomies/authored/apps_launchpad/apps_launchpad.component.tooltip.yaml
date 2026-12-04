@@ -24,7 +24,7 @@ node:
           appearance.background: color.background.contrasted   # was color/background/inverted
           appearance.border.style: none
           appearance.radius: dimension.radius.small   # was radius/small
-          # dropped appearance.shadow: shadow/overlay/default — box-shadow has no roster key
+          appearance.shadow: shadow.provisional.default   # was shadow/overlay/default
           typography.color: color.text.contrasted   # was color/text/inverted
           typography.font: typography.text.tertiary   # was typography/paragraph/extra-small
         edges:

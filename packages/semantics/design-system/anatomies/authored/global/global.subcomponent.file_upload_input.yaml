@@ -28,6 +28,8 @@ node:
           typography.color: color.text.muted
           interaction.cursor: pointer
           motion.property: border-color, background-color
+          motion.duration: motion.provisional.duration.fast
+          motion.easing: ease
           # The hover fill reads --hover--color-foreground-input first, a computed
           # state variable that no stratum declares as a symbol.
           appearance.background@hover: color.foreground.input.hover
@@ -45,7 +47,6 @@ node:
           #   --component-padding-inline: neither is declared;
           # - the focus ring is a box-shadow at --form-focus-ring-color, and the
           #   disabled text colour reads the computed --disabled--color-text;
-          # - the transition duration reads --motion-duration-fast, undeclared;
           # - `.drag-over` takes the focus border and the hover fill, which is a
           #   variant rather than one of the states.
         edges:

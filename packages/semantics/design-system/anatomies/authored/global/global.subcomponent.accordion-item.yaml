@@ -63,9 +63,8 @@ node:
                 # the expanded state, but the difference between the two faces
                 # is a transform and no roster key takes one, so the expanded
                 # face carries no binding.
-                # The rotation transition reads --motion-duration-fast and
-                # --motion-easing-standard, which no stratum declares, and the
-                # chain has no literal to fall back to, so neither is bound.
+                motion.duration: motion.provisional.duration.fast
+                motion.easing: motion.provisional.easing.standard
               edges:
                 - node:
                     # drawn as ::before

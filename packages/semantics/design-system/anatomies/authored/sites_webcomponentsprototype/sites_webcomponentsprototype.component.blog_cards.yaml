@@ -12,7 +12,7 @@ node:
     size.height: fill
     appearance.background: color.background   # was color/surface/card
     appearance.radius: dimension.radius.medium   # was shape/rounded/medium
-    # dropped appearance.shadow: shadow/card? — box-shadow has no roster key
+    appearance.shadow: shadow.provisional.default   # was shadow/card?
     layout.overflow: hidden
   edges:
     - node:

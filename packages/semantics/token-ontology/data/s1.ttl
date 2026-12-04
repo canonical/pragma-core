@@ -38,6 +38,11 @@
     w3c-tokens:path "global/primitive/number.tokens.json" ;
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" .
 
+<global/primitive/shadow.tokens.json>
+    a w3c-tokens:File ;
+    w3c-tokens:path "global/primitive/shadow.tokens.json" ;
+    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" .
+
 <global/primitive/typography.tokens.json>
     a w3c-tokens:File ;
     w3c-tokens:path "global/primitive/typography.tokens.json" ;
@@ -841,12 +846,12 @@ dt:dimension.space.top.text.baselineNudge.900 a dt:TokenSymbol ; rdfs:label "dim
 dt:dimension.space.top.text.baselineNudge.950 a dt:TokenSymbol ; rdfs:label "dimension.space.top.text.baselineNudge.950" .
 dt:dimension.stroke.thickness.large a dt:TokenSymbol ; rdfs:label "dimension.stroke.thickness.large" .
 dt:dimension.stroke.thickness.medium a dt:TokenSymbol ; rdfs:label "dimension.stroke.thickness.medium" .
-dt:motion.duration.fast a dt:TokenSymbol ; rdfs:label "motion.duration.fast" .
-dt:motion.duration.medium a dt:TokenSymbol ; rdfs:label "motion.duration.medium" .
-dt:motion.duration.slow a dt:TokenSymbol ; rdfs:label "motion.duration.slow" .
-dt:motion.easing.accelerate a dt:TokenSymbol ; rdfs:label "motion.easing.accelerate" .
-dt:motion.easing.decelerate a dt:TokenSymbol ; rdfs:label "motion.easing.decelerate" .
-dt:motion.easing.standard a dt:TokenSymbol ; rdfs:label "motion.easing.standard" .
+dt:motion.provisional.duration.fast a dt:TokenSymbol ; rdfs:label "motion.provisional.duration.fast" .
+dt:motion.provisional.duration.medium a dt:TokenSymbol ; rdfs:label "motion.provisional.duration.medium" .
+dt:motion.provisional.duration.slow a dt:TokenSymbol ; rdfs:label "motion.provisional.duration.slow" .
+dt:motion.provisional.easing.accelerate a dt:TokenSymbol ; rdfs:label "motion.provisional.easing.accelerate" .
+dt:motion.provisional.easing.decelerate a dt:TokenSymbol ; rdfs:label "motion.provisional.easing.decelerate" .
+dt:motion.provisional.easing.standard a dt:TokenSymbol ; rdfs:label "motion.provisional.easing.standard" .
 dt:number.chroma.disabled a dt:TokenSymbol ; rdfs:label "number.chroma.disabled" .
 dt:number.hue.category a dt:TokenSymbol ; rdfs:label "number.hue.category" .
 dt:number.lightness.border.disabled.onDark a dt:TokenSymbol ; rdfs:label "number.lightness.border.disabled.onDark" .
@@ -962,6 +967,8 @@ dt:number.lineHeight.900 a dt:TokenSymbol ; rdfs:label "number.lineHeight.900" .
 dt:number.lineHeight.950 a dt:TokenSymbol ; rdfs:label "number.lineHeight.950" .
 dt:number.lineHeight.975 a dt:TokenSymbol ; rdfs:label "number.lineHeight.975" .
 dt:number.opacity.backdrop a dt:TokenSymbol ; rdfs:label "number.opacity.backdrop" .
+dt:shadow.provisional.deep a dt:TokenSymbol ; rdfs:label "shadow.provisional.deep" .
+dt:shadow.provisional.default a dt:TokenSymbol ; rdfs:label "shadow.provisional.default" .
 dt:spacing.baseline a dt:TokenSymbol ; rdfs:label "spacing.baseline" .
 dt:spacing.gap.field.block a dt:TokenSymbol ; rdfs:label "spacing.gap.field.block" .
 dt:spacing.gap.group.block a dt:TokenSymbol ; rdfs:label "spacing.gap.group.block" .
@@ -2881,56 +2888,56 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:description "Primitive stroke thickness medium (1px)" ;
     dt:tokenType w3c-tokens:dimension .
 
-<global/primitive/motion.tokens.json#motion.duration.fast>
+<global/primitive/motion.tokens.json#motion.provisional.duration.fast>
     a w3c-tokens:Token ;
-    w3c-tokens:name "motion.duration.fast" ;
+    w3c-tokens:name "motion.provisional.duration.fast" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
-    dt:symbol dt:motion.duration.fast ;
+    dt:symbol dt:motion.provisional.duration.fast ;
     w3c-tokens:value "{\"value\":165,\"unit\":\"ms\"}"^^rdf:JSON ;
     w3c-tokens:description "Small state changes: chevrons, toggles" ;
     dt:tokenType w3c-tokens:duration .
 
-<global/primitive/motion.tokens.json#motion.duration.medium>
+<global/primitive/motion.tokens.json#motion.provisional.duration.medium>
     a w3c-tokens:Token ;
-    w3c-tokens:name "motion.duration.medium" ;
+    w3c-tokens:name "motion.provisional.duration.medium" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
-    dt:symbol dt:motion.duration.medium ;
+    dt:symbol dt:motion.provisional.duration.medium ;
     w3c-tokens:value "{\"value\":250,\"unit\":\"ms\"}"^^rdf:JSON ;
     w3c-tokens:description "Panels and disclosures" ;
     dt:tokenType w3c-tokens:duration .
 
-<global/primitive/motion.tokens.json#motion.duration.slow>
+<global/primitive/motion.tokens.json#motion.provisional.duration.slow>
     a w3c-tokens:Token ;
-    w3c-tokens:name "motion.duration.slow" ;
+    w3c-tokens:name "motion.provisional.duration.slow" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
-    dt:symbol dt:motion.duration.slow ;
+    dt:symbol dt:motion.provisional.duration.slow ;
     w3c-tokens:value "{\"value\":400,\"unit\":\"ms\"}"^^rdf:JSON ;
     w3c-tokens:description "Larger transitions and overlays" ;
     dt:tokenType w3c-tokens:duration .
 
-<global/primitive/motion.tokens.json#motion.easing.accelerate>
+<global/primitive/motion.tokens.json#motion.provisional.easing.accelerate>
     a w3c-tokens:Token ;
-    w3c-tokens:name "motion.easing.accelerate" ;
+    w3c-tokens:name "motion.provisional.easing.accelerate" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
-    dt:symbol dt:motion.easing.accelerate ;
+    dt:symbol dt:motion.provisional.easing.accelerate ;
     w3c-tokens:value "[0.4,0,1,1]"^^rdf:JSON ;
     w3c-tokens:description "Exiting" ;
     dt:tokenType w3c-tokens:cubicBezier .
 
-<global/primitive/motion.tokens.json#motion.easing.decelerate>
+<global/primitive/motion.tokens.json#motion.provisional.easing.decelerate>
     a w3c-tokens:Token ;
-    w3c-tokens:name "motion.easing.decelerate" ;
+    w3c-tokens:name "motion.provisional.easing.decelerate" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
-    dt:symbol dt:motion.easing.decelerate ;
+    dt:symbol dt:motion.provisional.easing.decelerate ;
     w3c-tokens:value "[0,0,0.2,1]"^^rdf:JSON ;
     w3c-tokens:description "Entering" ;
     dt:tokenType w3c-tokens:cubicBezier .
 
-<global/primitive/motion.tokens.json#motion.easing.standard>
+<global/primitive/motion.tokens.json#motion.provisional.easing.standard>
     a w3c-tokens:Token ;
-    w3c-tokens:name "motion.easing.standard" ;
+    w3c-tokens:name "motion.provisional.easing.standard" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
-    dt:symbol dt:motion.easing.standard ;
+    dt:symbol dt:motion.provisional.easing.standard ;
     w3c-tokens:value "[0,0,0.58,1]"^^rdf:JSON ;
     w3c-tokens:description "Enter and exit default (CSS ease-out)" ;
     dt:tokenType w3c-tokens:cubicBezier .
@@ -3969,6 +3976,24 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:value "0.5"^^rdf:JSON ;
     w3c-tokens:description "Opacity for backdrop elements" ;
     dt:tokenType w3c-tokens:number .
+
+<global/primitive/shadow.tokens.json#shadow.provisional.deep>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "shadow.provisional.deep" ;
+    w3c-tokens:inFile <global/primitive/shadow.tokens.json> ;
+    dt:symbol dt:shadow.provisional.deep ;
+    w3c-tokens:value "{\"color\":{\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"alpha\":0.2,\"hex\":\"#000000\"},\"offsetX\":{\"value\":0,\"unit\":\"px\"},\"offsetY\":{\"value\":0,\"unit\":\"px\"},\"blur\":{\"value\":2,\"unit\":\"rem\"},\"spread\":{\"value\":0,\"unit\":\"px\"}}"^^rdf:JSON ;
+    w3c-tokens:description "Surfaces that float well above the page: application side panels (Vanilla $box-shadow--deep)" ;
+    dt:tokenType w3c-tokens:shadow .
+
+<global/primitive/shadow.tokens.json#shadow.provisional.default>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "shadow.provisional.default" ;
+    w3c-tokens:inFile <global/primitive/shadow.tokens.json> ;
+    dt:symbol dt:shadow.provisional.default ;
+    w3c-tokens:value "[{\"color\":{\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"alpha\":0.15,\"hex\":\"#000000\"},\"offsetX\":{\"value\":0,\"unit\":\"px\"},\"offsetY\":{\"value\":1,\"unit\":\"px\"},\"blur\":{\"value\":1,\"unit\":\"px\"},\"spread\":{\"value\":0,\"unit\":\"px\"}},{\"color\":{\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"alpha\":0.15,\"hex\":\"#000000\"},\"offsetX\":{\"value\":0,\"unit\":\"px\"},\"offsetY\":{\"value\":2,\"unit\":\"px\"},\"blur\":{\"value\":2,\"unit\":\"px\"},\"spread\":{\"value\":-1,\"unit\":\"px\"}},{\"color\":{\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"alpha\":0.2,\"hex\":\"#000000\"},\"offsetX\":{\"value\":0,\"unit\":\"px\"},\"offsetY\":{\"value\":0,\"unit\":\"px\"},\"blur\":{\"value\":3,\"unit\":\"px\"},\"spread\":{\"value\":0,\"unit\":\"px\"}}]"^^rdf:JSON ;
+    w3c-tokens:description "Raised surfaces that sit just above the page: contextual menus, cards, modals, navigation dropdowns (Vanilla $box-shadow)" ;
+    dt:tokenType w3c-tokens:shadow .
 
 <global/primitive/typography.tokens.json#typography.fontFamily.monospace>
     a w3c-tokens:Token ;
@@ -14408,15 +14433,21 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:inFile <global/primitive/dimension.tokens.json> ;
     w3c-tokens:type "dimension" .
 
-<global/primitive/motion.tokens.json#motion.duration>
+<global/primitive/motion.tokens.json#motion.provisional>
     a w3c-tokens:Group ;
-    w3c-tokens:name "motion.duration" ;
+    w3c-tokens:name "motion.provisional" ;
+    w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
+    w3c-tokens:description "Provisional motion values, not yet ratified. The `provisional` segment is part of every name on purpose: when the values are accepted it is dropped, so every consumer breaks and is migrated deliberately." .
+
+<global/primitive/motion.tokens.json#motion.provisional.duration>
+    a w3c-tokens:Group ;
+    w3c-tokens:name "motion.provisional.duration" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
     w3c-tokens:type "duration" .
 
-<global/primitive/motion.tokens.json#motion.easing>
+<global/primitive/motion.tokens.json#motion.provisional.easing>
     a w3c-tokens:Group ;
-    w3c-tokens:name "motion.easing" ;
+    w3c-tokens:name "motion.provisional.easing" ;
     w3c-tokens:inFile <global/primitive/motion.tokens.json> ;
     w3c-tokens:type "cubicBezier" .
 
@@ -14425,6 +14456,13 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:name "number" ;
     w3c-tokens:inFile <global/primitive/number.tokens.json> ;
     w3c-tokens:type "number" .
+
+<global/primitive/shadow.tokens.json#shadow.provisional>
+    a w3c-tokens:Group ;
+    w3c-tokens:name "shadow.provisional" ;
+    w3c-tokens:inFile <global/primitive/shadow.tokens.json> ;
+    w3c-tokens:type "shadow" ;
+    w3c-tokens:description "Provisional shadows, taken as they stand from Vanilla Framework's $box-shadow and $box-shadow--deep. The `provisional` segment is part of every name on purpose: when the values are accepted it is dropped, so every consumer breaks and is migrated deliberately." .
 
 <global/primitive/typography.tokens.json#typography.figureStyle.liningFigures>
     a w3c-tokens:Group ;
@@ -14784,7 +14822,7 @@ dt:set.primitive
     a w3c-tokens:TokenSet ;
     w3c-tokens:name "primitive" ;
     w3c-tokens:description "Base primitive tokens: color palette, dimensions, numbers, typography primitives." ;
-    w3c-tokens:includes ( <global/primitive/color.tokens.json> <global/primitive/dimension.tokens.json> <global/primitive/motion.tokens.json> <global/primitive/number.tokens.json> <global/primitive/typography.tokens.json> ) .
+    w3c-tokens:includes ( <global/primitive/color.tokens.json> <global/primitive/dimension.tokens.json> <global/primitive/motion.tokens.json> <global/primitive/number.tokens.json> <global/primitive/shadow.tokens.json> <global/primitive/typography.tokens.json> ) .
 
 dt:axis.anticipation
     a w3c-tokens:ResolverModifier ;

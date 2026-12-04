@@ -14,8 +14,9 @@
 # PROVENANCE — this roster was measured, not designed
 # ───────────────────────────────────────────────────────────────────────────
 #
-# The 111 keys below are the right-hand column of a table whose left-hand
-# column was every CSS property bound on a component selector across the 89
+# The keys below, all but `appearance.shadow` (noted where it sits), are the
+# right-hand column of a table whose left-hand column was every CSS property
+# bound on a component selector across the 89
 # published component stylesheets of the reference packages named in
 # `provenance.packages`, at the exact versions stated, measured on
 # 2026-09-10. A key exists because an implementation binds the property,
@@ -68,9 +69,12 @@
 # marked as such below.
 #
 # `motion.` admits the duration and easing symbols the motion stratum
-# declares. Where a symbol is not declared, the binding is not written: the
-# `#` comment on the line is the record. `shadow.` is NOT declared — nothing
-# names it — so no shadow key is in the roster.
+# declares, and `appearance.shadow` admits the `shadow.` symbols. Where a
+# symbol is not declared, the binding is not written: the `#` comment on the
+# line is the record. Both strata are provisional today — every symbol in
+# them is named `motion.provisional.*` or `shadow.provisional.*` — so a
+# binding to one of them breaks loudly when the values are ratified and the
+# segment is dropped.
 # ═══════════════════════════════════════════════════════════════════════════
 
 version: 1
@@ -80,7 +84,7 @@ version: 1
 # and the whole block is rendered into `registry.ttl`'s header, where a
 # reader of the graph form meets it too.
 provenance:
-  keys: 111
+  keys: 112
   stylesheets: 89
   measured: "2026-09-10"
   measurement: canonical/design-system
@@ -158,6 +162,11 @@ keys:
   appearance.radius:
     valueKind: either
     namespace: dimension.
+  # Added after the measurement: box-shadow was bound throughout the
+  # reference stylesheets but took no symbol until the shadow stratum landed.
+  appearance.shadow:
+    valueKind: either
+    namespace: shadow.
   appearance.visibility:
     valueKind: primitive
 

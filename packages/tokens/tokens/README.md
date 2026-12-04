@@ -30,7 +30,7 @@ Tokens are available as CSS custom properties:
 
 | Tier | Path | Description |
 |------|------|-------------|
-| Primitive | `tokens/canonical/global/primitive/` | Raw values for colour, dimension, number, and typography. Not intended for direct use in application code. |
+| Primitive | `tokens/canonical/global/primitive/` | Raw values for colour, dimension, number, typography, motion and shadow. Not intended for direct use in application code. |
 | Semantic | `tokens/canonical/global/semantic/` | Aliased tokens referencing primitives. These encode design intent and are the tokens consumed by components. |
 
 ## Building

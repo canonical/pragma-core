@@ -5896,39 +5896,39 @@
 
 []
     a dt:ResolvedValue ;
-    dt:forSymbol dt:motion.duration.fast ;
+    dt:forSymbol dt:motion.provisional.duration.fast ;
     dt:resolvesTo "{\"unit\":\"ms\",\"value\":165}"^^rdf:JSON ;
-    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.duration.fast> ) .
+    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.provisional.duration.fast> ) .
 
 []
     a dt:ResolvedValue ;
-    dt:forSymbol dt:motion.duration.medium ;
+    dt:forSymbol dt:motion.provisional.duration.medium ;
     dt:resolvesTo "{\"unit\":\"ms\",\"value\":250}"^^rdf:JSON ;
-    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.duration.medium> ) .
+    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.provisional.duration.medium> ) .
 
 []
     a dt:ResolvedValue ;
-    dt:forSymbol dt:motion.duration.slow ;
+    dt:forSymbol dt:motion.provisional.duration.slow ;
     dt:resolvesTo "{\"unit\":\"ms\",\"value\":400}"^^rdf:JSON ;
-    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.duration.slow> ) .
+    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.provisional.duration.slow> ) .
 
 []
     a dt:ResolvedValue ;
-    dt:forSymbol dt:motion.easing.accelerate ;
+    dt:forSymbol dt:motion.provisional.easing.accelerate ;
     dt:resolvesTo "[0.4,0,1,1]"^^rdf:JSON ;
-    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.easing.accelerate> ) .
+    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.provisional.easing.accelerate> ) .
 
 []
     a dt:ResolvedValue ;
-    dt:forSymbol dt:motion.easing.decelerate ;
+    dt:forSymbol dt:motion.provisional.easing.decelerate ;
     dt:resolvesTo "[0,0,0.2,1]"^^rdf:JSON ;
-    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.easing.decelerate> ) .
+    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.provisional.easing.decelerate> ) .
 
 []
     a dt:ResolvedValue ;
-    dt:forSymbol dt:motion.easing.standard ;
+    dt:forSymbol dt:motion.provisional.easing.standard ;
     dt:resolvesTo "[0,0,0.58,1]"^^rdf:JSON ;
-    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.easing.standard> ) .
+    dt:resolutionChain ( <global/primitive/motion.tokens.json#motion.provisional.easing.standard> ) .
 
 []
     a dt:ResolvedValue ;
@@ -6619,6 +6619,18 @@
     dt:forSymbol dt:number.opacity.backdrop ;
     dt:resolvesTo "0.5"^^rdf:JSON ;
     dt:resolutionChain ( <global/primitive/number.tokens.json#number.opacity.backdrop> ) .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:shadow.provisional.deep ;
+    dt:resolvesTo "{\"blur\":{\"unit\":\"rem\",\"value\":2},\"color\":{\"alpha\":0.2,\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"hex\":\"#000000\"},\"offsetX\":{\"unit\":\"px\",\"value\":0},\"offsetY\":{\"unit\":\"px\",\"value\":0},\"spread\":{\"unit\":\"px\",\"value\":0}}"^^rdf:JSON ;
+    dt:resolutionChain ( <global/primitive/shadow.tokens.json#shadow.provisional.deep> ) .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:shadow.provisional.default ;
+    dt:resolvesTo "[{\"blur\":{\"unit\":\"px\",\"value\":1},\"color\":{\"alpha\":0.15,\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"hex\":\"#000000\"},\"offsetX\":{\"unit\":\"px\",\"value\":0},\"offsetY\":{\"unit\":\"px\",\"value\":1},\"spread\":{\"unit\":\"px\",\"value\":0}},{\"blur\":{\"unit\":\"px\",\"value\":2},\"color\":{\"alpha\":0.15,\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"hex\":\"#000000\"},\"offsetX\":{\"unit\":\"px\",\"value\":0},\"offsetY\":{\"unit\":\"px\",\"value\":2},\"spread\":{\"unit\":\"px\",\"value\":-1}},{\"blur\":{\"unit\":\"px\",\"value\":3},\"color\":{\"alpha\":0.2,\"colorSpace\":\"oklch\",\"components\":[0,0,0],\"hex\":\"#000000\"},\"offsetX\":{\"unit\":\"px\",\"value\":0},\"offsetY\":{\"unit\":\"px\",\"value\":0},\"spread\":{\"unit\":\"px\",\"value\":0}}]"^^rdf:JSON ;
+    dt:resolutionChain ( <global/primitive/shadow.tokens.json#shadow.provisional.default> ) .
 
 []
     a dt:ResolvedValue ;

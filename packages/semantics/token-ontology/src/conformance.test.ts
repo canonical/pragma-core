@@ -118,16 +118,16 @@ const buildSurplus = only(ids, base);
 
 describe("the graph and the build agree on which symbols resolve", () => {
   it("compares non-empty sets, so no assertion below holds vacuously", () => {
-    expect(base.size).toBe(733);
-    expect(ids.size).toBe(893);
+    expect(base.size).toBe(735);
+    expect(ids.size).toBe(895);
     // And no set below owes its size to deduplication: every artifact entry
     // that carries an id carries a distinct one.
     expect(identified).toBe(ids.size);
   });
 
-  it("shares 706 symbols", () => {
+  it("shares 708 symbols", () => {
     const shared = [...base].filter((s) => ids.has(s));
-    expect(shared.length).toBe(706);
+    expect(shared.length).toBe(708);
     // Among them all 115 `number.*` — the lightness, chroma and hue parameters
     // the derivation rules consume. The artifact names every one, which is why
     // the graph's surplus below holds none.
