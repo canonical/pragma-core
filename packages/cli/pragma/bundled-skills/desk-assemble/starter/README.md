@@ -45,6 +45,7 @@ skill finds `desk.js`, adds its tab if it is missing, and fills it.
 | Frames | `desk-draw-frames` | The product's views drawn in real HTML, one frame per view and state, each named so a ruling, a clip or a conversation can cite it. |
 | Motion | `desk-animate-frames` | Short clips of the interactions between frames: a tap, a slide, a scroll, typed words, one clip per journey, with one symbol per kind of interaction and a caption per step. |
 | Signage | `desk-design-signage` | The small fixed set of signs (a colour, a rule, a letter, a mark, a place) that mean the same thing in every view, and the rules for using them. |
+| Ladder | `desk-plan-ladder` | How the product gets built: the work in lanes, each rung one pull request or one decision, with a card that says what it brings together, what it leaves out, what it waits for and how to tell it is done. |
 | Studio | `desk-run-studio` | Where open questions are explored before they are decided: rounds of drawn options that commit to nothing, each ending in questions, with a ledger of what was asked, ruled and carried forward. |
 | Info | `desk-assemble` | Keeps the desk itself: its list of tabs, the head of each, Info with its decisions and open questions, and the archive. |
 

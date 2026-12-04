@@ -125,6 +125,7 @@ export type DeskTab =
   | "frames"
   | "motion"
   | "signage"
+  | "ladder"
   | "studio";
 
 export interface DeskAnswers {

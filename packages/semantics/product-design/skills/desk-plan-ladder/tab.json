@@ -1,0 +1,20 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "ladder",
+  "title": "Ladder",
+  "file": "ladder.html",
+  "rank": 80,
+  "kind": "shared",
+  "purpose": "How the product gets built: the work in lanes, each rung one pull request or one decision, with a card that says what it brings together, what it leaves out, what it waits for and how to tell it is done.",
+  "filledFrom": "what the other tabs decided, the rulings on Info, and the work already in flight",
+  "empty": {
+    "headline": "No ladder yet.",
+    "until": "The ladder starts once enough is decided to build: the views on the Domain model tab, and the blocks they need. Work already in flight is brought onto it first."
+  },
+  "rules": [
+    "No rung is built from its title: work starts only from a card the owner approved.",
+    "A rung waits for named things: another rung's id, a ruling's id, or one outside event. The board and the order are drawn from that, never by hand.",
+    "A pull request is one concern someone can review. Small work is folded into the rung that touches the same area; what cannot be reviewed is split on the owner's word.",
+    "If the ladder is mirrored into a tracker, the ladder leads, and nothing is written to the tracker without the operator's word."
+  ]
+}

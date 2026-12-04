@@ -105,6 +105,7 @@ const prompts: PromptDefinition[] = [
       { label: "frames - the views, drawn in HTML", value: "frames" },
       { label: "motion - clips of the interactions", value: "motion" },
       { label: "signage - the signs every view shares", value: "signage" },
+      { label: "ladder - the work in lanes of pull requests", value: "ladder" },
       { label: "studio - rounds of open explorations", value: "studio" },
     ],
     default: ["journeys", "domain", "frames", "studio"],
@@ -223,6 +224,7 @@ TABS (--tabs, comma-separated; Info is always there):
   frames    the views, drawn in HTML             (desk-draw-frames)
   motion    clips of the interactions            (desk-animate-frames)
   signage   the signs every view shares          (desk-design-signage)
+  ladder    the work in lanes of pull requests   (desk-plan-ladder)
   studio    rounds of open explorations          (desk-run-studio)
 
 The desk opens from disk: open index.html. Fill a tab with its skill

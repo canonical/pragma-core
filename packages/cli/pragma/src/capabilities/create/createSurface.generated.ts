@@ -319,6 +319,10 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
             "value": "signage"
           },
           {
+            "label": "ladder - the work in lanes of pull requests",
+            "value": "ladder"
+          },
+          {
             "label": "studio - rounds of open explorations",
             "value": "studio"
           }
