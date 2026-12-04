@@ -143,6 +143,12 @@ Every form keeps working:<% if (forms) { %> contact<% if (appShell) { %> and set
 instance panel opens through `?create=1` and creates through an action,<% } %><% if (appShell) { %> a
 Details button chooses through `?selected=`, and the danger-zone Modal opens
 and closes through invoker commands<% } %>.
+<% if (forms) { -%>
+
+With JavaScript, the contact form's owner checks the values with the action's
+own rules, then posts them to the action through `enhance` and logs what the
+action accepted.
+<% } -%>
 <% } -%>
 
 ## Data

@@ -1,62 +1,86 @@
 <script lang="ts">
   import { Button } from "@canonical/svelte-ds-global";
-  import { Field, Form } from "@canonical/svelte-ds-global-form";
+  import {
+    createFormState,
+    Field,
+    Form,
+  } from "@canonical/svelte-ds-global-form";
+  import type { Attachment } from "svelte/attachments";
   import formatDocumentTitle from "../../formatDocumentTitle.js";
 <% if (intl) { -%>
   import { createAppTranslator, getLocaleSource } from "../../i18n/index.js";
 <% } -%>
   import type { ContactErrors, ContactValues } from "./types.js";
-  import { readContact, validateContact } from "./validateContact.js";
+  import { validateContact } from "./validateContact.js";
 
   let {
     form,
+    post,
+    onSubmit,
   }: {
-    /** The action's answer, when the form posted without JavaScript. */
+    /** The action's answer to the last post: the values and their errors. */
     form?: { values?: ContactValues; errors?: ContactErrors } | null;
+    /** Posts a valid form to the page's action in place, such as `enhance`. */
+    post?: Attachment<HTMLFormElement>;
+    /** Handles a valid submit instead of posting, where there is no action. */
+    onSubmit?: (values: ContactValues) => void;
   } = $props();
 <% if (intl) { -%>
 
   const locale = getLocaleSource();
   const t = $derived(createAppTranslator($locale));
 <% } -%>
-  // The action's answer seeds the errors; after hydration the page owns them.
-  // svelte-ignore state_referenced_locally
-  let errors = $state<ContactErrors>({ ...form?.errors });
   const subjects = $derived([
     { value: "general", label: <%- str("contact.subjectGeneral", "General enquiry") %> },
     { value: "support", label: <%- str("contact.subjectSupport", "Support") %> },
     { value: "feedback", label: <%- str("contact.subjectFeedback", "Feedback") %> },
   ]);
 
-  /** Submitting logs the values; nothing is sent. */
-  function handleSubmit(event: SubmitEvent) {
-    event.preventDefault();
-    const values = readContact(
-      new FormData(event.currentTarget as HTMLFormElement),
-    );
+  // Each answer of the action seeds a fresh owner, so the server's values and
+  // errors show with JavaScript or without it. The owner validates with the
+  // action's own rules before the form posts.
+  const owner = $derived(
+    createFormState<ContactValues>({
+      defaultValues: form?.values ?? {
+        name: "",
+        email: "",
+        subject: "general",
+        message: "",
+      },
+      errors: form?.errors,
+      validate: validateContact,
+      onSubmit,
+    }),
+  );
+<% if (intl) { -%>
 
-    errors = validateContact(values);
-    if (Object.keys(errors).length === 0) {
-      console.log("Form submitted:", values);
-    }
-  }
+  /** Translates a field's error, which holds a catalog key. */
+  const translateError = (name: keyof ContactValues) => {
+    const key = (owner.errors as ContactErrors)[name];
+    return key ? t(key) : undefined;
+  };
+<% } -%>
 </script>
 
 <svelte:head><title>{formatDocumentTitle(<%- str("contact.title", "Contact") %>)}</title></svelte:head>
 
 <section aria-labelledby="contact-title">
   <h1 id="contact-title"><%- msg("contact.heading", "Contact") %></h1>
-  <Form method="post" onsubmit={handleSubmit}>
-    <Field inputType="text" label=<%- attr("contact.name", "Full name") %> name="name" value={form?.values?.name} />
-    <Field error=<%- intl ? "{errors.email ? t(errors.email) : undefined}" : "{errors.email}" %> inputType="text" label=<%- attr("contact.email", "Email address") %> name="email" value={form?.values?.email} />
-    <Field inputType="select" label=<%- attr("contact.subject", "Subject") %> name="subject" options={subjects} value={form?.values?.subject} />
-    <Field description=<%- attr("contact.messageHint", "Maximum 500 characters") %> inputType="textarea" label=<%- attr("contact.message", "Message") %> name="message" value={form?.values?.message} />
+  <Form method="post" {owner} {@attach post}>
+    <Field inputType="text" label=<%- attr("contact.name", "Full name") %> name="name" />
+    <Field error=<%- intl ? '{translateError("email")}' : "{owner.errors.email}" %> inputType="text" label=<%- attr("contact.email", "Email address") %> name="email" />
+    <Field inputType="select" label=<%- attr("contact.subject", "Subject") %> name="subject" options={subjects} />
+    <Field description=<%- attr("contact.messageHint", "Maximum 500 characters") %> inputType="textarea" label=<%- attr("contact.message", "Message") %> name="message" />
     <Button type="submit"><%- msg("contact.send", "Send message") %></Button>
   </Form>
 </section>
 
 <!-- @component
-The contact form. Submitting validates the email and logs the values; nothing
-is sent. Without JavaScript the form posts to the
-page's action, which validates the same way and redisplays the values.
+The contact form. Its owner validates the email before the form posts, with
+the rules the page's action uses, and is seeded from the action's answer, so
+the action's values and errors show with JavaScript or without it. With `post`
+(SvelteKit's `enhance`), a valid form posts to the action in place; with
+`onSubmit`, a valid submit is handled instead of posted, as in the client-only
+build, which has no action. Without JavaScript the form posts natively and the
+action validates the same way.
 -->

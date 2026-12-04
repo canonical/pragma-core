@@ -5,6 +5,7 @@ import { produceReference } from "@canonical/summon-core/testing";
 import { dryRun } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import { pickPackageManager } from "../../shared/packageManager.js";
+import { PRAGMA_WEB_SVELTE_VERSION } from "../../shared/versions.js";
 import { formatWithBiome } from "../../testing/formatWithBiome.js";
 import { generator } from "./index.js";
 
@@ -53,6 +54,29 @@ describe("Svelte application generator", () => {
     expect(tree.get("my-app/src/i18n/en.ts")).toContain(
       '"preferences.apply": "Apply"',
     );
+  });
+
+  it("lets a form owner check the contact form before it posts to the action", async () => {
+    const tree = await produce();
+    const page = tree.get("my-app/src/domains/contact/ContactPage.svelte");
+    expect(page).toContain("createFormState<ContactValues>({");
+    expect(page).toContain("validate: validateContact,");
+    expect(page).toContain('<Form method="post" {owner} {@attach post}>');
+    expect(page).not.toMatch(/\$app\/|@sveltejs\/kit/);
+    const route = tree.get(`${routes}/(public)/contact/+page.svelte`);
+    expect(route).toContain('import { enhance } from "$app/forms";');
+    expect(route).toContain("<ContactPage {form} {post} />");
+    const manifest = JSON.parse(tree.get("my-app/package.json") ?? "");
+    expect(manifest.dependencies["@canonical/svelte-ds-global-form"]).toBe(
+      `^${PRAGMA_WEB_SVELTE_VERSION}`,
+    );
+  });
+
+  it("logs a valid contact submit in the client-only build, which has no action", async () => {
+    const tree = await produce({ rendering: "spa" });
+    const route = tree.get(`${routes}/(public)/contact/+page.svelte`);
+    expect(route).toContain("<ContactPage onSubmit={logSubmitted} />");
+    expect(route).not.toContain("$app/forms");
   });
 
   it("names the application in the top bar and the document title", async () => {
