@@ -281,6 +281,14 @@ card, the board, a rung that waits for it, what was folded or cut) its number is
 to the pull request. The same goes for a paired tracker item. A reader should never have
 to search for the pull request a rung names.
 
+**Link every rung id.** Wherever a rung id appears (in a `waitsFor` cell, on the board,
+in another card, in what was folded) it links to that rung's row, and opens its card. A
+reader follows a dependency with one click.
+
+**Link a branch only where it lasts.** Many teams delete a branch once its pull request
+merges, and a link to it then leads nowhere. Link a branch while no pull request exists,
+or where the team keeps its branches; otherwise the pull request is the link.
+
 Where the output is committed, that repository's rules and the `git` standards apply
 (`pragma standard categories` lists the current set).
 
