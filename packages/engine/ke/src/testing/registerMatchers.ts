@@ -1,9 +1,5 @@
 import { expect } from "vitest";
-import type {
-  ConstructResult,
-  SelectResult,
-  Triple,
-} from "../lib/types.js";
+import type { ConstructResult, SelectResult, Triple } from "../lib/types.js";
 
 /**
  * Custom matcher: check if a ConstructResult contains a specific triple.
