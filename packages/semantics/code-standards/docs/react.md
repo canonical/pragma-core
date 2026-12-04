@@ -100,52 +100,29 @@ Use string concatenation or template literals to add class names.
 
 **Identifier:** `cs:react.component.dependencies`
 
-Component dependencies must follow a strict unidirectional flow:
-- Subcomponents must be in a `common/` folder within the parent component's directory
-- Dependencies can flow downwards (parent to subcomponent) or sideways (between siblings)
-- Dependencies must not flow upwards (subcomponent to parent)
+Place a subcomponent in its parent's `common/`; imports flow down or sideways, never up or into another `common/`. A part shared across one package, or a public part placed inside a pattern, may live in `subcomponent/<Name>/` or `subcomponent/<Parent><Part>/`, placed in one parent.
 
 ### Do
 
-Place subcomponents in a `common/` folder inside the parent component directory.
+Keep a part in its parent's `common/`; put a shared or pattern-placed part in `subcomponent/`
 ```
-Card/
-  ├── Card.tsx
-  ├── Card.test.tsx
-  ├── common/
-  │   ├── Header/
-  │   │   ├── Header.tsx
-  │   │   └── Header.test.tsx
-  │   ├── Footer/
-  │   │   ├── Footer.tsx
-  │   │   └── Footer.test.tsx
-  │   └── utils/
-  │       ├── helpers.ts
-  │       └── helpers.test.ts
-  └── index.ts
-```
-
-Allow subcomponents to depend on siblings or shared utilities within the same component scope.
-```typescript
-// Header.tsx can import from utils/
-import { helper } from '../utils/helpers.js';
-
-// Footer.tsx can import from Header.tsx
-import Header from '../Header.js';
+src/lib/
+  ├── component/Card/
+  │   ├── Card.tsx
+  │   └── common/Header/Header.tsx
+  └── subcomponent/
+      ├── Field/Label/Label.tsx   // used by every *Field, attached as Field.Label
+      └── DataTableSettingsMenu/  // placed in DataTable's settings
 ```
 
 ### Don't
 
-Create dependencies that flow upwards from a subcomponent to its parent.
+Import upwards, or from another component's `common/`
 ```typescript
-// Bad: Header.tsx in Card/common/ should not import from Card.tsx
-import Card from '../../Card.js';
-```
-
-Allow external components to depend on the internal structure of another component.
-```typescript
-// Bad: AnotherComponent should not import from Card's internal common folder
-import Header from '../Card/common/Header.js';
+// Card/common/Header/Header.tsx
+import Card from "../../Card.js";
+// TextField/TextField.tsx
+import Label from "../CheckboxField/common/Label/index.js";
 ```
 
 ---
@@ -671,16 +648,18 @@ exort const Provider = ({ children }: ProviderProps) => {
 
 **Identifier:** `cs:react.component.structure.folder`
 
-Each component must reside in its own folder, which contains all related files: component implementation, tests, type definitions, and optionally stories and styles. Some components may be styleless or may not have stories; in these cases, styles.css and [MyComponent].stories.tsx are optional. Context providers follow a different structure (see cs:react.component.structure.context).
+Each component lives in its own folder with its implementation, tests, types and, optionally, stories and styles. A private connected or scoped variant, such as `ScopedDataTable`, may share its parent's folder; a public variant gets its own.
 
 ### Do
 
-Place all component-related files within a single folder named after the component.
+Keep a component's files in its folder, beside a private variant
 ```bash
-[MyComponent]/
-  ├── [MyComponent].tsx
-  ├── [MyComponent].stories.tsx
-  ├── [MyComponent].test.tsx
+DataTable/
+  ├── DataTable.tsx
+  ├── DataTable.stories.tsx
+  ├── DataTable.test.tsx
+  ├── ScopedDataTable.tsx       # private variant, not exported
+  ├── ScopedDataTable.test.tsx
   ├── index.ts
   ├── styles.css
   └── types.ts
@@ -688,15 +667,13 @@ Place all component-related files within a single folder named after the compone
 
 ### Don't
 
-Scatter component files across different parts of the application.
+Scatter a component's files, or put a public variant in its parent's folder
 ```bash
-# Bad: Files are not co-located
-components/
-  ├── [MyComponent].tsx
-stories/
-  └── [MyComponent].stories.tsx
-styles/
-  └── [MyComponent].css
+# Bad: files are not co-located
+components/DataTable.tsx
+stories/DataTable.stories.tsx
+# Bad: a public variant inside its parent's folder
+DataTable/ConnectedDataTable.tsx    # exported from the package root
 ```
 
 ---
@@ -705,27 +682,26 @@ styles/
 
 **Identifier:** `cs:react.component.subcomponent_export_api`
 
-A subcomponent a consumer places as a child is public: attach it to its parent with dot notation (`Card.Header`), one level deep. Never export a subcomponent under its own name from the package root. A subcomponent the parent renders from its props or data stays private.
+A subcomponent a consumer places is public: export it by name from the package root. Attaching it to its parent (`Card.Header`, one level deep) is optional. One the parent renders from props or data stays private and unexported.
 
 ### Do
 
-Attach a subcomponent the consumer places; keep one the parent renders private
+Export a part the consumer places by name
 ```tsx
-// Card.Header is placed by the consumer: public
-<Card>
-  <Card.Header />
-</Card>
+// src/index.ts: DataViewsQueryBar is placed by the consumer
+export { DataViews, DataViewsQueryBar } from "./lib/index.js";
 
-// SideNavigation renders its items from data: private
-<SideNavigation items={tree} />
+<DataViews>
+  <DataViewsQueryBar />
+</DataViews>
 ```
 
 ### Don't
 
-Export a subcomponent flat, or nest one a second level deep
+Export a part the parent renders, or nest one a second level deep
 ```tsx
-// src/index.ts
-export { Card, CardHeader } from "./lib/index.js";
+// src/index.ts: SideNavigation renders its items from data
+export { SideNavigation, SideNavigationItem } from "./lib/index.js";
 
 <Card>
   <Card.Header>
@@ -799,18 +775,18 @@ Omit the @implements tag that links to the DSL.
 
 **Identifier:** `cs:react.component.tsdoc.import`
 
-A component's TSDoc gives its consumer import in backticks, on its own line before `@implements`, naming what the package exports; a public subcomponent's line names its parent (`` `import { Card } from "@canonical/react-ds-global";` `` for `Card.Header`). Except: a private subcomponent has none.
+A component's TSDoc gives its consumer import in backticks, on its own line before `@implements`, naming the export the consumer imports (`import { DataViewsQueryBar }`); a part reached through attachment names its parent. Except: a private subcomponent has none.
 
 ### Do
 
 Give the consumer's import on its own line before `@implements`
 ```typescript
 /**
- * The header of a card, holding its title and actions.
+ * The settings menu of a data table, holding its view settings.
  *
- * `import { Card } from "@canonical/react-ds-global";`
+ * `import { DataTableSettingsMenu } from "@canonical/dataviews-react";`
  *
- * @implements ds:global.subcomponent.card-header
+ * @implements ds:apps.subcomponent.data_table-settings_menu
  */
 ```
 
