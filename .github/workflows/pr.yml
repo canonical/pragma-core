@@ -81,7 +81,7 @@ jobs:
       - name: Check the sigstore patch still applies
         uses: ./.github/actions/check-patch-applies
         with:
-          dependency: sigstore@4.1.0
+          dependency: sigstore@5.0.1
 
       - name: Check workspace sibling version ranges
         run: bun run check:ranges

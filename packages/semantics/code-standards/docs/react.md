@@ -749,12 +749,13 @@ Use the description from the DSL ontology verbatim.
 /**
  * The label component is a compact, non-interactive visual element used to
  * categorize content or indicate a status. Its primary role is metadata
- * visualization. While it has similar visual properties to the Chip, it is
- * purely informational and does not trigger actions or allow for removal.
+ * visualization. While it has similar visual properties to the
+ * [Chip](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-N-fnT7n4mU),
+ * it is purely informational and does not trigger actions or allow for removal.
  *
- * @implements ds:global.component.label
+ * @implements ds:global.component.tag
  */
-const Label = ({ children, criticality, className, ...props }: LabelProps) => (
+const Tag = ({ children, criticality, className, ...props }: TagProps) => (
   <span className={[componentCssClassName, criticality, className].filter(Boolean).join(" ")} {...props}>
     {children}
   </span>
@@ -767,7 +768,7 @@ Write custom descriptions that deviate from the DSL.
 ```typescript
 // Bad: Custom title and paraphrased description
 /**
- * Label component
+ * Tag component
  *
  * A compact visual element for status indication.
  */
@@ -777,11 +778,11 @@ Include @example blocks - stories fulfill this role.
 ```typescript
 // Bad: Examples belong in stories, not TSDoc
 /**
- * The label component is a compact...
+ * The tag component is a compact...
  *
  * @example
- * <Label>Default</Label>
- * <Label criticality="warning">Warning</Label>
+ * <Tag>Default</Tag>
+ * <Tag criticality="warning">Warning</Tag>
  */
 ```
 
@@ -789,7 +790,7 @@ Omit the @implements tag that links to the DSL.
 ```typescript
 // Bad: Missing @implements tag
 /**
- * The label component is a compact...
+ * The tag component is a compact...
  */
 ```
 
