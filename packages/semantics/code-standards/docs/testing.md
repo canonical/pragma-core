@@ -8,7 +8,7 @@ Standards for testing development.
 
 **Identifier:** `cs:testing.file.structure`
 
-Every source file has a colocated, type-checked test named after it: `X.test.ts(x)` or `X.<facet>.test.ts(x)`; a `X.types.test.ts` holds only promised type rejections. Except: barrels, `*.d.ts`, pure type files, stories, stylesheets, and the configs and entry files a tool loads. `testing/` may ship only as an `@experimental` `./testing` subpath.
+Each source file has a type-checked test beside it, named `X.test.ts(x)` or `X.<facet>.test.ts(x)`. `X.types.test.ts` holds only type rejections. Exempt: barrels, `*.d.ts`, pure type files, stories, stylesheets, tool configs and entry files. Ship `testing/` only as an `@experimental` `./testing` subpath.
 
 ### Do
 
