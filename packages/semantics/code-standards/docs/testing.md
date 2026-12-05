@@ -8,7 +8,7 @@ Standards for testing development.
 
 **Identifier:** `cs:testing.file.structure`
 
-Every source file has a colocated, type-checked test named after it: `X.test.ts(x)` or `X.<facet>.test.ts(x)`. Except: barrels, `*.d.ts`, pure type files, stories, stylesheets, and the configs and entry files a tool loads. `testing/` may ship only as an `@experimental` `./testing` subpath.
+Every source file has a colocated, type-checked test named after it: `X.test.ts(x)` or `X.<facet>.test.ts(x)`; a `X.types.test.ts` holds only promised type rejections. Except: barrels, `*.d.ts`, pure type files, stories, stylesheets, and the configs and entry files a tool loads. `testing/` may ship only as an `@experimental` `./testing` subpath.
 
 ### Do
 
@@ -24,14 +24,41 @@ testing/
 
 ### Don't
 
-Leave a file untested, write a type test, or mirror the source in `__tests__/`
+Leave a file untested, or mirror the source in `__tests__/`
 ```
 src/
 ├── parseThing.ts
 ├── readHeader.ts           # Bad: no readHeader.test.ts
-├── parseThing.types.test.ts  # Bad: no type tests
 └── __tests__/
     └── parseThing.spec.ts  # Bad: not colocated, and .spec
+```
+
+---
+
+## Test only promised type rejections
+
+**Identifier:** `cs:testing.types.rejection`
+
+Test that a public type rejects an input only when the type is computed (conditional, mapped, template literal or constrained generic) and its docs promise the rejection. Pair each rejection with the nearest accepted input. Type-check `X.types.test.ts`; never run it.
+
+### Do
+
+Pair a promised rejection of a computed public type with its nearest accepted input
+```
+// Path.types.test.ts — checked by tsc, not run
+type Values = { address: { city: string } };
+const ok: Path<Values> = "address.city";
+// @ts-expect-error: "address.town" is not a path of Values
+const bad: Path<Values> = "address.town";
+```
+
+### Don't
+
+Test a rejection of a plainly annotated type, or a rejection with no accepted input beside it
+```
+function setName(name: string) {}
+// @ts-expect-error  Bad: obvious, the annotation already says it
+setName(42);
 ```
 
 ---
