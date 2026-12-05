@@ -37,6 +37,10 @@ export default defineConfig({
         "**/*.d.ts",
         "**/types.ts",
         "**/bin.ts",
+        // The program `run.ts` loads behind the entry: like `bin.ts` (which it
+        // was), it runs in spawned processes the suite drives end to end, so
+        // the in-process instrumentation cannot see it.
+        "src/main.ts",
         "src/testing/**",
       ],
       // Ratcheted to the measured floor, rounded down. The gate sat at 50
