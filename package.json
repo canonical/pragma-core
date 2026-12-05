@@ -49,6 +49,6 @@
     "sigstore@4.1.0": "patches/sigstore@4.1.0.patch"
   },
   "engines": {
-    "node": "^22.13.0 || ^24.0.0 || ^26.0.0"
+    "node": "^24.0.0 || ^26.0.0"
   }
 }
