@@ -53,7 +53,7 @@ inputs:
   attempts:
     required: true
 # caller
-- uses: ./ci/actions/lerna-version
+- uses: ./ci/actions/bump-versions
   with:
     attempts: "3"
     """
@@ -80,7 +80,7 @@ cs:ci.workflow.explicit_differences a cs:CodeStandard ;
         cs:code """
 - name: Build the implementations dataset
   uses: ./.github/actions/build-implementations-dataset
-- uses: canonical/pragma-core/ci/actions/github-release@<sha> # v0.50.0
+- uses: canonical/pragma-core/ci/actions/create-release@<sha> # v0.50.0
   with:
     files: pragma-implementations.ttl
     """
@@ -116,5 +116,83 @@ cs:ci.workflow.no_inline_shell a cs:CodeStandard ;
   run: |
     projects=$(bunx nx show projects --affected -t test)
     echo "projects=$projects" >> "$GITHUB_OUTPUT"
+    """
+    ] .
+
+# Action Names
+cs:ci.naming.action a cs:CodeStandard ;
+    rdfs:label "Actions are named for their intent"@en ;
+    cs:hasCategory cs:ci ;
+    cs:description "An action folder is kebab-case, verb first, and names what the action achieves, never the tool it runs. The folder is the action's public id." ;
+    cs:do [
+        cs:description "Name the outcome." ;
+        cs:language "yaml" ;
+        cs:code """
+- uses: ./ci/actions/bump-versions
+- uses: ./ci/actions/publish-packages
+    """
+    ] ;
+    cs:dont [
+        cs:description "Name the tool, or put the noun first." ;
+        cs:language "yaml" ;
+        cs:code """
+- uses: ./ci/actions/lerna-version
+- uses: ./ci/actions/npm-publish
+    """
+    ] .
+
+# Workflow File Names
+cs:ci.naming.workflow a cs:CodeStandard ;
+    rdfs:label "Workflow files are named purpose then trigger"@en ;
+    cs:hasCategory cs:ci ;
+    cs:description "A workflow file is `<purpose>.<trigger>.yml`. A purpose with several triggers is one thin file per trigger calling a local `_<purpose>.yml` that holds the jobs. `tag.yml` keeps its name." ;
+    cs:do [
+        cs:description "One trigger per file, the jobs in the shared file." ;
+        cs:language "yaml" ;
+        cs:code """
+# check-links.weekly.yml
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+jobs:
+  check-links:
+    uses: ./.github/workflows/_check-links.yml
+    """
+    ] ;
+    cs:dont [
+        cs:description "Branch one file on the event." ;
+        cs:language "yaml" ;
+        cs:code """
+# links.yml
+on: [pull_request, schedule]
+jobs:
+  external:
+    if: github.event_name == 'schedule'
+    """
+    ] .
+
+# Display Names
+cs:ci.naming.display a cs:CodeStandard ;
+    rdfs:label "Display names state the intent"@en ;
+    cs:hasCategory cs:ci ;
+    cs:description "Every `name:` of a workflow, job, step and action is sentence case and states the intent, not the tool doing it, without abbreviations: a workflow a noun phrase, a job what it guarantees, an action or step an imperative." ;
+    cs:do [
+        cs:description "Write the intent in sentence case." ;
+        cs:language "yaml" ;
+        cs:code """
+name: Pull request checks
+jobs:
+  test:
+    name: Unit tests (Node 24)
+    """
+    ] ;
+    cs:dont [
+        cs:description "Name the tool or abbreviate." ;
+        cs:language "yaml" ;
+        cs:code """
+name: PR Lint
+jobs:
+  test:
+    name: Vitest
     """
     ] .
