@@ -16,7 +16,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
   check:
     name: Code quality checks
@@ -29,7 +32,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Code quality checks
         run: bun run check
@@ -45,7 +51,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Test
         run: bun run test

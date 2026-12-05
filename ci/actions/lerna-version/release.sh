@@ -20,9 +20,9 @@
 # retry cannot fix, and the script fails at once.
 # INPUTS:
 # $1: release_type (required) - "stable" or a pre-release identifier.
-# $2: tag_prefix (optional, default "v") - Prefix of the release git tag.
-# $3: force_publish (optional, default "false") - "true" bumps every package.
-# $4: attempts (optional, default 3) - Bump-and-push attempts before giving up.
+# $2: tag_prefix (required, may be empty) - Prefix of the release git tag.
+# $3: force_publish (required) - "true" bumps every package.
+# $4: attempts (required) - Bump-and-push attempts before giving up.
 # $5: regenerate_command (required) - Regenerates the repository's release data;
 #     bump.sh runs it on every attempt, so a retry regenerates on the new main.
 # OUTPUTS:
@@ -33,9 +33,9 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 release_type="${1:?release_type argument is required}"
-tag_prefix="${2:-v}"
-force_publish="${3:-false}"
-attempts="${4:-3}"
+tag_prefix="${2?tag_prefix argument is required}"
+force_publish="${3:?force_publish argument is required}"
+attempts="${4:?attempts argument is required}"
 regenerate_command="${5:?regenerate_command argument is required}"
 remote="origin"
 branch="main"

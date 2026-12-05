@@ -38,7 +38,7 @@
  *
  * LINTING
  *   This file is not part of any package's biome scope. Lint manually:
- *   bunx biome check .github/actions/setup-env/nx-cache-server.ts
+ *   bunx biome check ci/actions/setup-env/nx-cache-server.ts
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";

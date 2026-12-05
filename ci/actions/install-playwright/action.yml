@@ -1,0 +1,22 @@
+name: Install Playwright browsers
+description: Installs the browsers a browser test suite launches, through that suite's own Playwright, and verifies the exact revisions it expects, or skips when not requested.
+inputs:
+  install:
+    description: "'true' installs the browsers; any other value skips the install and says so in the log. Required: a pull request job passes its own detection result, a full run passes 'true'."
+    required: true
+  package:
+    description: "The workspace package, relative to the repository root, whose own `playwright` dependency resolves the install, such as `packages/svelte/ds-global`. It must declare `playwright` itself."
+    required: true
+  browsers:
+    description: "The browsers to install and verify, separated by spaces, such as `chromium firefox webkit`."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install and verify the browsers
+      shell: bash
+      env:
+        INSTALL_PLAYWRIGHT: ${{ inputs.install }}
+        PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
+        PLAYWRIGHT_BROWSERS: ${{ inputs.browsers }}
+      run: '"$GITHUB_ACTION_PATH/install-playwright.sh"'
