@@ -225,7 +225,7 @@ band, and it goes in the tab's rules. Two rules hold whatever the band:
 These are worked out from the rungs, never kept by hand:
 
 - **The board.** Now: approved and building, or open. Next: proposed, and everything it
-  waits for is merged, done or ruled. Later: the rest.
+  waits for is merged or ruled. Later: the rest.
 - **The order.** Any order that respects `waitsFor`.
 - **The longest path.** The chain of `waitsFor` to the top that takes longest.
 - **What is blocked on the owner.** Every rung waiting for a ruling.
@@ -271,65 +271,31 @@ of it, the way the Journeys tab embeds `journeys.json`.
 from. `folded` and `cut` account for every open pull request or old item that is not a
 rung of its own, so nothing in flight is dropped silently.
 
-The page shows, in this order: how to read it, with the date of the edition and the
-words a state can take; a table of the lanes; what was decided since the last edition, if
-anything; then each lane as a table, one row per rung, with its card under the table,
-closed until a reader opens it or selects its row; then what was folded and cut. The
-board is drawn from the data on the page, not written.
+The page shows, in this order: how to read it; a table of the lanes; then each lane as a
+table, one row per rung (id, what it brings together, what it waits for, state), with
+its card under the table, closed until a reader opens it or selects its row; then what
+was folded and cut. The board is drawn from the data on the page, not written.
 
-### The lane table
-
-Every lane's table has the same five columns, in this order. A reader who has learned
-one lane can read them all, and can run an eye down one column across the whole page.
-
-| Column | What it holds |
-|---|---|
-| Rung | The id, as a link that opens the card |
-| What it does | One or two sentences, with the rulings it rests on as links. No state here |
-| Waits for | Ids only, each a link; "Nothing" when it waits for nothing |
-| Pull request | The number as a link to it. "Not opened" while there is none. For a rung that is not a pull request, what it is: "None, an experiment" |
-| State | One word in a box, then at most one short sentence |
-
-**The state is one word, the same word everywhere.** Use the rung's `state`, or the word
-below where the state alone would mislead a reader. Show the same word in the row, on
-the card's heading, on the board and in the table of lanes.
-
-| Shown | When |
-|---|---|
-| `proposed`, `approved`, `building`, `open`, `merged`, `cut` | The rung's state |
-| `done` | In place of `merged` for an experiment, a decision, a review or an act: it is finished, and nothing was merged |
-| `next` | In place of `proposed` for a rung on the board's Next. Worked out, never kept |
-
-The word carries the meaning; a colour may repeat it and never replaces it. A pull
-request that is a draft is `open`, and the sentence after the word says "Draft".
-
-**The sentence after the word says only what a reader must know to act**: what blocks
-it, what it is waiting on, or who has it. "Conflicts with main", "Draft; second review
-round", "Waiting on the owner: Q.7". Everything else belongs on the card. When the
-sentence stops being true, remove it; a stale sentence is worse than none.
-
-**One row, one state.** A row never names two pull requests that can be in different
-states. If two pull requests were planned as one rung and one of them merges first, the
-row is split, each half keeping a link to the same card or getting its own.
-
-**The table of lanes counts, it does not describe.** Its columns are the lane, the
-number of rungs, and how many are merged or done, open, and not yet opened. The counts
-are worked out from the rungs, so they cannot disagree with the rows.
-
-Do:
+A lane's table reads well when the pull request and the state each have a column of
+their own, and the state is one word a reader can find at a glance:
 
 > | Rung | What it does | Waits for | Pull request | State |
 > |---|---|---|---|---|
-> | [R2](#card-R2) | Group a record of routes | Nothing | [#1494](…) | `open` Conflicts with main since [#1832](…) merged |
-> | [A0](#card-A0) | Can the package ship its own compiled queries | Nothing | None, an experiment | `done` Yes, with a condition; not ruled |
+> | [R2](#card-R2) | Group a record of routes | Nothing | [#1494](https://github.com/acme/web/pull/1494) | `open` Conflicts with main |
+> | [A0](#card-A0) | Can the package ship its own compiled queries | Nothing | None, an experiment | `done` Yes, with a condition |
 > | [B2](#card-B2) | The generator's templates emit the same | [B1](#card-B1) | Not opened | `proposed` |
 
-Don't:
+The same table gets hard to read when the state turns into a paragraph, or when one row
+holds two pull requests that can move apart:
 
 > | Pull request | What it does | State |
 > |---|---|---|
 > | R2 | Group a record of routes | Pull request 1494, open, based on main. It predates R1 and must be rebased; the root gate was not run |
 > | 1493, 1497 | The schema gate and the Markdown package land as they are | Nothing |
+
+A short sentence after the word is useful for what a reader needs to act on, such as
+what blocks the rung. `done` reads better than `merged` for an experiment or a decision,
+where nothing was merged.
 
 **Link every pull request.** Wherever a rung with a pull request appears (its row, its
 card, the board, a rung that waits for it, what was folded or cut) its number is a link
@@ -467,40 +433,25 @@ anything.
 | What moved | What to do |
 |---|---|
 | A rung merged | State `merged`, with its link kept; the board is drawn again, and what waited for it may move to Next |
-| A pull request opened for a rung | State `open`, and the Pull request cell becomes its link, in the same edit |
-| A ruling was made | Record it on Info first, in the owner's words. Then check every rung that waited for it; a card it changes goes back for approval |
-| The owner changed what an open pull request holds | The rung keeps its id and its pull request. Rewrite "What it does" and the card to the new scope, and say in the State sentence that it is being reworked. Do not open a second rung for the same pull request |
-| A ruling added work nobody had planned | A new rung, in the lane that delivers it, `proposed`, waiting for what it needs |
+| A ruling was made | Every rung that waited for it is checked; a card it changes goes back for approval |
 | A pull request opened that is not a rung | Fold it, make it a rung, or record it as cut, with the operator; link it either way |
-| A pull request conflicts, fails its checks or is in review | Only the sentence after the state changes. Review findings stay on the pull request, not on the ladder |
 | A rung grew past the band | Bring a split to the operator |
 | The direction changed | Reopen the lanes (step 3); never rewrite the top silently |
 
-### What an update leaves on the page
-
-- **The date.** The "how to read it" part says "As of" the new edition's date and what
-  is merged, open and next, in one sentence.
-- **What was decided, in order.** When rulings were made since the last edition, add a
-  table under the table of lanes: the ruling's id as a link to Info, what was ruled in a
-  line, and the rungs it changed, each with the state it is left in. An owner who rules
-  ten things in a day can then see what each one did to the plan, and a rung that is
-  still proposed or open does not read as settled.
-- **Every row touched by a ruling, changed in the same edit.** A ruling recorded on Info
-  while the row it changes still says the old thing is the commonest way a ladder goes
-  wrong.
-- **No stale sentence.** Read the State sentence of every open rung again; remove what
-  is no longer true.
-- **The counts**, worked out again.
-
-Then tell the operator what changed on the page, as a short list of rows, and which of
-the changes rest on a call of yours and not on a ruling.
-
-**Update when something moves, not at the end of the day.** A ladder that is updated
-once a day is read as a record. One that is updated as each pull request opens, merges
-or changes scope is steered by.
-
 A new edition gets the date. Nothing is removed: a rung that is no longer wanted is
 `cut`, with why.
+
+When the owner has ruled on several things since the last edition, a small table of
+those rulings, in order, shows what each one did to the plan:
+
+> | Ruling | What was ruled | Rungs it changed |
+> |---|---|---|
+> | [T.26](index.html#T.26) | The open Markdown pull request is reworked, not followed by a second one | A3: same pull request, new scope |
+> | [T.27](index.html#T.27) | A core package, and a Svelte one later | A3; a new rung, A6 |
+
+Two things are easy to miss on an update. A ruling recorded on Info while the row it
+changes still says the old thing. And a sentence after a state that has stopped being
+true, such as "Conflicts with main" on a rung that has since been brought up to date.
 
 ## Response format
 
@@ -516,11 +467,6 @@ Output: <form> at <place>; tracker: <none | Jira, Linear or GitHub, and where>
 - [ ] 5. waitsFor: all named, no cycle; longest path: <ids>
 - [ ] 6. Approved: <n> of <n>; Now holds only approved cards
 - [ ] 7. Written; edition <date>
-
-On an update, in place of the seven lines:
-- Moved: <rungs merged, opened, reworked, added, cut>
-- Rulings since the last edition: <ids>, and the rungs each changed
-- Rows changed: <ids>; State sentences removed as stale: <ids>
 
 Board: Now <ids> · Next <ids> · Later <ids>
 Waiting on the owner: <ruling ids>
@@ -564,12 +510,6 @@ page can be traced to its evidence." Out: alerts, and apps outside the four.
 - **Folding.** A separate "add filters to the address" rung was folded into V2: alone it
   was a 60-line pull request.
 - **The board is a view.** Merging N2 moved V2 to Next without anyone editing the board.
-- **One word for a state.** V1's row first said "open, two approvals, waiting for the
-  design review to finish". It became `open` and "Waiting on the design review"; the
-  approvals stayed on the pull request.
-- **A ruling changes rows the same day.** The owner ruled that a folder matches
-  subfolders. The ruling went on Info, V2's card lost its open question in the same
-  edit, and the table of what was decided named the ruling and V2.
 - **A tracker, if paired.** The team followed its work in GitHub, so each rung that is a
   pull request was paired with the pull request itself, and the three lanes became
   milestones. Nothing was created until the operator said so.

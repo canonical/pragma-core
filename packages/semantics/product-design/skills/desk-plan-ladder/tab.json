@@ -15,7 +15,6 @@
     "No rung is built from its title: work starts only from a card the owner approved.",
     "A rung waits for named things: another rung's id, a ruling's id, or one outside event. The board and the order are drawn from that, never by hand.",
     "A pull request is one concern someone can review. Small work is folded into the rung that touches the same area; what cannot be reviewed is split on the owner's word.",
-    "Every lane's table has the same columns: the rung, what it does, what it waits for, its pull request, and its state as one word with at most one sentence. A ruling changes the rows it touches in the same edit that records it.",
     "Every pull request a rung names is a link to it. If the ladder is mirrored into a tracker (Jira, Linear, GitHub), the ladder leads, and nothing is written there without the operator's word."
   ]
 }
