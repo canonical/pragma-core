@@ -1261,7 +1261,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
     const result = await graphql({
       schema,
       contextValue: orphanContext,
-      source: `{ orphanProp { name required singular inherited } }`,
+      source: `{ orphanProp { name required singular inherited label description } }`,
     });
     expect(result.errors).toBeUndefined();
     const cp = result.data?.orphanProp as Record<string, unknown>;
@@ -1273,6 +1273,9 @@ describe("TBox defensive branches (synthetic parents)", () => {
     // The class is unknown → ownProperties lookup yields the `?? false` default,
     // so the property is reported as inherited.
     expect(cp.inherited).toBe(true);
+    // No property and no shape: the local name labels it, nothing describes it.
+    expect(cp.label).toBe("ghostProp");
+    expect(cp.description).toBeNull();
   });
 
   it("falls back to a known property's defaults when its class is unknown", async () => {
@@ -1284,7 +1287,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
     });
     expect(result.errors).toBeUndefined();
     const cp = result.data?.orphanClassProp as Record<string, boolean>;
-    // resolveCardinality found no class node and no per-class spec → the kind
+    // resolveShapeSpec found no class node and no per-class spec → the kind
     // default (object property → not singular, not required) applies.
     expect(cp.required).toBe(false);
     expect(cp.singular).toBe(false);

@@ -5,11 +5,12 @@ import type { PropertyNode, ShapeSpec } from "./types.js";
  * shape on the class and on each of its ancestors applies together. The
  * conjunction takes the largest minimum, the smallest maximum and every
  * class; for each other fact and hint, the nearest class that states it
- * wins. A property is singular on the class when the conjunction's maximum
- * is 1, and a list otherwise, even where its default is singular: a shape
- * that bounds nothing allows many values. On the singular axis an explicit
- * tier (a custom mapping or `graphql:singular`) outranks the shapes; with
- * no shape at all the property's default cardinality holds.
+ * wins. A maximum decides the singular axis: 1 makes the field singular,
+ * more makes it a list. A shape that states no maximum leaves the
+ * property's default cardinality as it is. On the singular axis an
+ * explicit tier (a custom mapping or `graphql:singular`) outranks the
+ * shapes. Only constraints at sh:Violation severity reach a spec, so a
+ * warning or an info never changes a field.
  */
 export default function resolveShapeSpec(
   property: PropertyNode,
@@ -38,7 +39,9 @@ export default function resolveShapeSpec(
   ) as ShapeSpec;
   return {
     ...merged,
-    singular: property.explicitSingular ?? maxCount === 1,
+    singular:
+      property.explicitSingular ??
+      (maxCount === undefined ? property.functional : maxCount === 1),
     required: (minCount ?? 0) >= 1,
     omit: maxCount === 0,
     ...(minCount === undefined ? {} : { minCount }),

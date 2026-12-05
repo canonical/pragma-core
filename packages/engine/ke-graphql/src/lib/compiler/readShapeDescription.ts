@@ -56,7 +56,8 @@ const readFacts = (
     enforced.flatMap(
       (constraint) => constraint.parameters[`${SH}${name}`] ?? [],
     );
-  const classes = all("class").flatMap((term) => lexical(term) ?? []);
+  // The engine refuses a sh:class that is not an IRI or a list of IRIs.
+  const classes = all("class").map((term) => term.value);
   const inValues = enforced.some((c) => c.parameters[`${SH}in`])
     ? all("in").flatMap((term) => lexical(term) ?? [])
     : undefined;

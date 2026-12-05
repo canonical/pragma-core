@@ -29,7 +29,7 @@ type Item implements Node {
   rank: Int
 
   """One of: fast, slow, auto."""
-  modes: [String!]!
+  mode: String
   summary: String
   ver: String
   label: String
@@ -296,7 +296,12 @@ The SHACL validation report of the store this schema serves: the store's latest 
 """
 type ValidationReport {
   """
-  True when no result has a severity that makes a node non-conforming (by default: any result).
+  True when no result is at sh:Violation severity. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid.
+  """
+  violationFree: Boolean!
+
+  """
+  SHACL's own verdict: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. See `violationFree`.
   """
   conforms: Boolean!
 
@@ -322,7 +327,7 @@ type ValidationReport {
   ): ValidationResultConnection!
 
   """
-  The shapes the store breaks, most results first; with `severity`, those whose most severe result has it.
+  The shapes the store breaks: most results first, then the most severe; with `severity`, those whose most severe result has it.
   """
   shapes(severity: Severity): [ValidationShape!]!
 

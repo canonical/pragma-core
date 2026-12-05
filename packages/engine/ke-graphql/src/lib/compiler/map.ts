@@ -378,14 +378,13 @@ const computeShapedFieldType = (
   if (range.kind !== "class" || narrower.length === 0) {
     return base;
   }
-  const [target] = narrower;
-  const targetName = target ? state.typeNames.get(target) : undefined;
+  const targetName = state.typeNames.get(narrower[0] as string);
   const expressible =
     narrower.length === 1 &&
     singular &&
     base.kind === "type" &&
     targetName !== undefined &&
-    (state.ir.classes.get(range.uri)?.isAbstract ?? false) &&
+    (state.ir.classes.get(range.uri) as ClassNode).isAbstract &&
     !isEmbeddedRange(state, property);
   if (expressible) {
     return { kind: "type", name: targetName as string };

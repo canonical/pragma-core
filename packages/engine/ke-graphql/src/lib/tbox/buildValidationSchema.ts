@@ -78,6 +78,12 @@ const rank = (iri: string): number => {
   return index < 0 ? SEVERITY_NAMES.length : index;
 };
 
+/** The most severe severity among a shape's results. */
+const worstOf = (shape: BrokenShape): string =>
+  shape.entries
+    .map((entry) => entry.result.severity)
+    .sort((a, b) => rank(a) - rank(b))[0] as string;
+
 /** A term in the N-Triples form shape keys use. */
 const keyOf = (term: ValidationResult["sourceShape"]): string =>
   term.termType === "NamedNode" ? `<${term.value}>` : `_:${term.value}`;
@@ -244,10 +250,12 @@ export default function buildValidationSchema(
             return null;
           }
           const entity = await ctx.entityLoader.load(focus.value);
-          const classUri = entity
-            ? mapped.nameMap.toOWL(entity.typename)
+          // A loaded entity's typename is always a compiled type.
+          const node = entity
+            ? mapped.ir.classes.get(
+                mapped.nameMap.toOWL(entity.typename) as string,
+              )
             : undefined;
-          const node = classUri ? mapped.ir.classes.get(classUri) : undefined;
           return node?.allProperties.includes(path.iri)
             ? { propertyUri: path.iri, classUri: node.uri }
             : null;
@@ -369,7 +377,9 @@ export default function buildValidationSchema(
           const { own, owner } = await placeShape(s, ctx);
           const targets = own?.targets.length
             ? own.targets
-            : (owner?.targets ?? []);
+            : // A shape a result names has targets of its own, or belongs
+              // to a node shape through sh:property.
+              (owner as ShapeDescription).targets;
           return targets.map((t) => ({
             kind: t.kind,
             value:
@@ -386,12 +396,7 @@ export default function buildValidationSchema(
       severity: {
         type: new GraphQLNonNull(severity),
         description: "The most severe severity among its results.",
-        resolve: (s) =>
-          severityOf(
-            [...s.entries]
-              .map((e) => e.result.severity)
-              .sort((a, b) => rank(a) - rank(b))[0] as string,
-          ),
+        resolve: (s) => severityOf(worstOf(s)),
       },
       resultCount: {
         type: new GraphQLNonNull(GraphQLInt),
@@ -412,10 +417,17 @@ export default function buildValidationSchema(
     description:
       "The SHACL validation report of the store this schema serves: the store's latest validation run, which its validation graph also holds.",
     fields: () => ({
+      violationFree: {
+        type: new GraphQLNonNull(GraphQLBoolean),
+        description:
+          "True when no result is at sh:Violation severity. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid.",
+        resolve: (r) =>
+          !r.run.results.some((result) => result.severity === `${SH}Violation`),
+      },
       conforms: {
         type: new GraphQLNonNull(GraphQLBoolean),
         description:
-          "True when no result has a severity that makes a node non-conforming (by default: any result).",
+          "SHACL's own verdict: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. See `violationFree`.",
         resolve: (r) => r.run.conforms,
       },
       profile: {
@@ -465,24 +477,17 @@ export default function buildValidationSchema(
         ),
         args: { severity: { type: severity } },
         description:
-          "The shapes the store breaks, most results first; with `severity`, those whose most severe result has it.",
+          "The shapes the store breaks: most results first, then the most severe; with `severity`, those whose most severe result has it.",
         resolve: (r, args: { severity?: string | null }) =>
           [...indexRun(r.run).byShape.values()]
             .filter(
-              (s) =>
-                !args.severity ||
-                severityOf(
-                  [...s.entries]
-                    .map((e) => e.result.severity)
-                    .sort((a, b) => rank(a) - rank(b))[0] as string,
-                ) === args.severity,
+              (s) => !args.severity || severityOf(worstOf(s)) === args.severity,
             )
-            .sort((a, b) =>
-              a.entries.length !== b.entries.length
-                ? b.entries.length - a.entries.length
-                : a.key < b.key
-                  ? -1
-                  : 1,
+            .sort(
+              (a, b) =>
+                b.entries.length - a.entries.length ||
+                rank(worstOf(a)) - rank(worstOf(b)) ||
+                (a.key < b.key ? -1 : 1),
             ),
       },
       shape: {

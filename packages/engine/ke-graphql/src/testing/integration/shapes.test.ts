@@ -77,12 +77,12 @@ ex:details a sh:PropertyGroup ; sh:order 2 .
 ex:PersonShape a sh:NodeShape ; sh:targetClass ex:Person ;
   sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
     sh:name "Full name"@en, "Nom"@fr ; sh:description "How the person is addressed." ;
-    sh:group ex:identity ; sh:order 1 ; sh:pattern "^[A-Z]" ; sh:minLength 1 ; sh:maxLength 40 ] ;
+    sh:group ex:identity ; sh:order 1 ; sh:pattern "^[A-Z]" ; sh:minLength 2 ; sh:maxLength 40 ] ;
   sh:property [ sh:path ex:age ; sh:maxCount 1 ; sh:datatype xsd:integer ;
     sh:group ex:details ; sh:order 1 ; sh:defaultValue 0 ] ;
-  sh:property [ sh:path ex:nick ; sh:maxCount 1 ; sh:in ( "x" "y" ) ; sh:maxLength 1 ;
+  sh:property [ sh:path ex:nick ; sh:maxCount 1 ; sh:in ( "x" "y" ) ; sh:minLength 1 ; sh:maxLength 1 ;
     sh:group ex:identity ; sh:order 2 ] ;
-  sh:property [ sh:path ex:tags ; sh:minCount 1 ; sh:maxCount 3 ] ;
+  sh:property [ sh:path ex:tags ; sh:minCount 2 ; sh:maxCount 3 ; sh:group ex:misc ] ;
   sh:property [ sh:path ex:motto ; sh:maxCount 1 ; sh:datatype rdf:langString ; sh:uniqueLang true ] .
 `;
 
@@ -130,7 +130,7 @@ describe("shapes read into the schema", () => {
       minCount: 1,
       maxCount: 1,
       pattern: "^[A-Z]",
-      minLength: 1,
+      minLength: 2,
       maxLength: 40,
       oneOf: null,
     });
@@ -144,10 +144,10 @@ describe("shapes read into the schema", () => {
       group: { uri: "http://example.org/details", label: "details", order: 2 },
     });
     expect(byName.tags).toMatchObject({
-      minCount: 1,
+      minCount: 2,
       maxCount: 3,
       singular: false,
-      group: null,
+      group: { uri: "http://example.org/misc", label: "misc", order: null },
     });
     expect(byName.motto).toMatchObject({ description: null, order: null });
   });
@@ -156,13 +156,13 @@ describe("shapes read into the schema", () => {
     const compiled = await setup(`${PERSON}${PERSON_SHAPE}`);
     const sdl = printSchema(compiled.result.schema);
     expect(sdl).toContain(
-      '  """\n  How the person is addressed.\n  \n  Pattern: ^[A-Z]. At least 1 character. At most 40 characters.\n  """\n  name: String',
+      '  """\n  How the person is addressed.\n  \n  Pattern: ^[A-Z]. At least 2 characters. At most 40 characters.\n  """\n  name: String',
     );
     expect(sdl).toContain(
-      '  """One of: x, y. At most 1 character."""\n  nick: String',
+      '  """One of: x, y. At least 1 character. At most 1 character."""\n  nick: String',
     );
     expect(sdl).toContain(
-      '  """At least 1 value. At most 3 values."""\n  tags: [String!]!',
+      '  """At least 2 values. At most 3 values."""\n  tags: [String!]!',
     );
     // sh:datatype chooses the scalar where the ontology states no range.
     expect(sdl).toContain("  age: Int\n");
@@ -218,13 +218,60 @@ ex:Warn sh:targetClass ex:Thing ;
     const fields = (
       data.thing as { _meta: { fields: Array<{ name: string }> } }
     )._meta.fields;
-    // A warning enforces nothing, but its hints still name the field. Any
-    // shape that bounds nothing makes the field a list.
+    // A warning enforces nothing, but its hints still name the field.
     expect([...fields].sort((x, y) => (x.name < y.name ? -1 : 1))).toEqual([
       { name: "a", required: false, label: "a" },
       { name: "b", required: false, label: "b" },
-      { name: "cs", required: false, label: "Cee" },
+      { name: "c", required: false, label: "Cee" },
     ]);
+  });
+
+  it("never combines a warning's requirement with a violation's kind on one path", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class .
+ex:size a owl:DatatypeProperty ; rdfs:domain ex:Thing .
+ex:t a ex:Thing ; ex:size 3 .
+ex:S sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:size ; sh:minCount 1 ; sh:maxCount 5 ; sh:severity sh:Warning ] ;
+  sh:property [ sh:path ex:size ; sh:datatype xsd:integer ] .`);
+    // The violation's kind types the field; the warning's counts decide
+    // neither its cardinality nor whether it is required.
+    expect(printSchema(compiled.result.schema)).toContain("  size: Int\n");
+    const data = await run(
+      compiled,
+      `{ thing(uri: "ex:t") { size _meta { field(name: "size") { required singular minCount maxCount } } } }`,
+    );
+    expect(data.thing).toEqual({
+      size: 3,
+      _meta: {
+        field: {
+          required: false,
+          singular: true,
+          minCount: null,
+          maxCount: null,
+        },
+      },
+    });
+  });
+
+  it("keeps a property's default cardinality when no shape states a maximum", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class .
+ex:title a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:owner a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Thing .
+ex:links a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Thing .
+ex:many a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:t a ex:Thing .
+ex:S sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:title ; sh:minCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path ex:owner ; sh:class ex:Thing ] ;
+  sh:property [ sh:path ex:links ; sh:minCount 1 ] ;
+  sh:property [ sh:path ex:many ; sh:maxCount 3 ] .`);
+    const sdl = printSchema(compiled.result.schema);
+    expect(sdl).toContain("  title: String\n");
+    expect(sdl).toContain("  owner: Thing\n");
+    expect(sdl).toContain("  links(");
+    expect(sdl).toContain("  manies: [String!]!");
   });
 
   it("narrows a singular field to a subclass of an abstract range", async () => {
@@ -255,7 +302,8 @@ ex:OwnerShape sh:targetClass ex:Owner ;
 ex:Animal a owl:Class . ex:Cat a owl:Class ; rdfs:subClassOf ex:Animal .
 ex:Owner a owl:Class .
 ex:pet a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain ex:Owner ; rdfs:range ex:Animal .
-ex:a1 a ex:Animal . ex:c1 a ex:Cat . ex:o1 a ex:Owner .
+ex:SubOwner a owl:Class ; rdfs:subClassOf ex:Owner .
+ex:a1 a ex:Animal . ex:c1 a ex:Cat . ex:o1 a ex:Owner . ex:o2 a ex:SubOwner .
 ex:OwnerShape sh:targetClass ex:Owner ; sh:property [ sh:path ex:pet ; sh:maxCount 1 ; sh:class ex:Cat ] .`);
     expect(printSchema(compiled.result.schema)).toContain("  pet: Animal\n");
     expect(
@@ -318,13 +366,14 @@ ex:rel a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Sub .
 ex:loose a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Missing .
 ex:free a owl:DatatypeProperty ; rdfs:domain ex:Thing .
 ex:t a ex:Thing . ex:s a ex:Sub .
+ex:Ghost sh:targetClass ex:NotDeclared ; sh:property [ sh:path ex:count ; sh:minCount 1 ] .
 ex:S sh:targetClass ex:Thing ;
   sh:property [ sh:path ex:count ; sh:datatype xsd:int ] ;
-  sh:property [ sh:path ex:rel ; sh:class ex:Thing, ex:Sub ] ;
+  sh:property [ sh:path ex:rel ; sh:class ex:Thing, ex:Sub, ex:NotDeclared ] ;
   sh:property [ sh:path ex:loose ; sh:class ex:Thing ; sh:datatype xsd:boolean ] ;
   sh:property [ sh:path ex:free ; sh:class ex:Thing ; sh:datatype ex:Custom ] .`);
     const sdl = printSchema(compiled.result.schema);
     expect(sdl).toContain("  looses: [Boolean!]!");
-    expect(sdl).toContain("  frees: [String!]!");
+    expect(sdl).toContain("  free: String\n");
   });
 });

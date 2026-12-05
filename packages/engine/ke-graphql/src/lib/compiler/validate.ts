@@ -6,6 +6,7 @@
 // =============================================================================
 
 import {
+  type ClassNode,
   type Diagnostic,
   getLocalName,
   type OntologyIR,
@@ -255,11 +256,11 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
           return false;
         }
         const target = ir.classes.get(uri);
-        const rangeNode = ir.classes.get(range.uri);
+        const rangeNode = ir.classes.get(range.uri) as ClassNode;
         return (
           target !== undefined &&
           !target.ancestors.includes(range.uri) &&
-          !(rangeNode?.ancestors.includes(uri) ?? false)
+          !rangeNode.ancestors.includes(uri)
         );
       });
       if (outside.length > 0) {

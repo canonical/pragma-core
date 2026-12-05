@@ -533,9 +533,10 @@ export default function buildTBoxSchema(
       group: {
         type: propertyGroup,
         description: "The shape's sh:group.",
+        // Every group a shape names is described with the shapes.
         resolve: (cp) => {
           const uri = specOf(cp).group;
-          return uri ? (groupsByUri.get(uri) ?? { uri, labels: [] }) : null;
+          return uri === undefined ? null : groupsByUri.get(uri);
         },
       },
       defaultValue: {
@@ -596,28 +597,19 @@ export default function buildTBoxSchema(
     const rows = node.allProperties
       .filter((uri) => !(ir.properties.get(uri)?.isAnnotation ?? false))
       .map((propertyUri) => ({ propertyUri, classUri: node.uri }));
+    // Unordered sorts last; MAX_VALUE rather than Infinity keeps the
+    // differences below finite.
     const keyOf = (cp: ClassPropertyValue): [number, number] => {
       const spec = specOf(cp);
       const group = spec.group ? groupsByUri.get(spec.group) : undefined;
-      return [
-        group?.order ?? Number.POSITIVE_INFINITY,
-        spec.order ?? Number.POSITIVE_INFINITY,
-      ];
+      return [group?.order ?? Number.MAX_VALUE, spec.order ?? Number.MAX_VALUE];
     };
     const keys = new Map(rows.map((row) => [row, keyOf(row)]));
     // Array.prototype.sort is stable: equal keys keep the declared order.
     return rows.sort((a, b) => {
       const [ga, oa] = keys.get(a) as [number, number];
       const [gb, ob] = keys.get(b) as [number, number];
-      return ga !== gb
-        ? ga < gb
-          ? -1
-          : 1
-        : oa !== ob
-          ? oa < ob
-            ? -1
-            : 1
-          : 0;
+      return ga - gb || oa - ob;
     });
   };
 
