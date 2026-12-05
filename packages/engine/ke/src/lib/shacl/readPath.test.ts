@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import indexTurtle from "../../../testing/indexTurtle.js";
+import indexTurtle from "../../testing/indexTurtle.js";
 import readPath from "./readPath.js";
 
 const EX = "http://example.org/";

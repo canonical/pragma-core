@@ -265,6 +265,8 @@ const report = await store.validate({ shapes: ["./shapes.ttl"] });
 // }]
 ```
 
+Results come in a stable order: by focus node, path, component, value and source shape.
+
 The options:
 
 | Option | Default | Meaning |
@@ -281,28 +283,34 @@ What is supported:
 - Every SHACL Core constraint component of both versions, including the SHACL 1.2 list, pair and class-hierarchy components, `sh:closed sh:ByTypes`, `sh:reifierShape` and `sh:uniqueValuesFor`.
 - Node, class, implicit class, subjects-of and objects-of targets; in 1.2 also `sh:targetWhere` and `sh:shape`.
 - Property paths of every kind, constant `sh:values` and `sh:defaultValue`.
-- `sh:sparql` constraints written as SELECT queries: one result per solution, with `?value` defaulting to the focus node. `$this`, `$PATH` and, for IRI shapes, `$currentShape` are substituted, and prefixes come from `sh:prefixes`.
+- `sh:sparql` constraints written as SELECT queries: one result per solution, with `?value` defaulting to the focus node, `?path`, `?message` and `?failure` read. The query is read as tokens, so strings, IRIs and comments are never rewritten. `$this` is bound to the focus node in the query and in every subquery that uses it: SHACL 1.2 adds it to such a subquery's projection (and `GROUP BY`), and SHACL 1.0 refuses a subquery that does not project it. A SELECT that aggregates without `GROUP BY` and does not project `$this` is refused. `$PATH` becomes the path of a property shape. Under SHACL 1.0, `$currentShape` is the shape (refused for a blank shape) and `$shapesGraph` is refused; under 1.2 neither is pre-bound. Prefixed names are written out with the constraint's own prefixes (`sh:prefixes`, then the query's `PREFIX` lines) and relative IRIs resolved against its own `BASE`, so constraints never share declarations. `MINUS` and `SERVICE` are refused, `VALUES` is refused under 1.0 and, under 1.2, only when it binds `$this`; `AS $this` is refused under both. Results take the constraint node's `sh:severity` under 1.2 and the shape's under 1.0. A `?failure` from a constraint inside a referenced shape also fails the validation.
 
 What is not:
 
-- **Recursive shapes** are refused with an error that names the cycle, because each referenced shape is inlined into the query that uses it.
+- **Recursive shapes** are refused with an error that names the cycle, because each referenced shape is inlined into the query that uses it. A shape reached twice for the same node is written once, but one reached along many distinct routes is written once per route, so a query that would grow past 4,000,000 characters is refused with an error that names the shape.
+- **Nested `?failure` is checked broadly.** A `sh:sparql` constraint inside a referenced shape that can report `?failure` is also run on its own, for any focus node, so a failure it reports fails the validation even for a node the referencing shape never reaches.
 - **Blank nodes cannot be named in a query.** A blank `sh:targetNode` targets nothing, a blank node cannot be passed as `focus`, and comparing with a blank node (`sh:hasValue []`, a blank member of `sh:in`) is refused with an error. Blank nodes reached through data, such as the values of a path, are validated as usual.
 - **Node expressions** beyond constant IRIs and literals, SPARQL-based constraint components, `sh:SelectExpression` targets and rules.
-- **Literals Oxigraph rewrites.** Oxigraph stores typed literals in canonical form: `"1"^^xsd:boolean` becomes `"true"`, `"01"^^xsd:integer` becomes `"1"`, and a valid `"7"^^xsd:byte` becomes `"7"^^xsd:integer`. So `sh:datatype xsd:byte` (and the other integer types derived from `xsd:integer`) accepts any `xsd:integer` in the type's range.
+- **Literals Oxigraph rewrites.** Oxigraph stores typed literals in canonical form when it loads them: `"1"^^xsd:boolean` becomes `"true"`, `"01"^^xsd:integer` becomes `"1"`, `"1.0E0"^^xsd:double` becomes `"1"^^xsd:double`, and a valid literal of an integer type derived from `xsd:integer` becomes a plain `xsd:integer` (`"7"^^xsd:byte` becomes `"7"^^xsd:integer`). Ill-typed literals such as `"c"^^xsd:byte` keep their datatype. Validation only ever sees the stored form, which has these consequences:
+  - `sh:datatype` with an integer type derived from `xsd:integer` accepts any `xsd:integer` in the type's range, since a valid value of the type is stored as one: `sh:datatype xsd:nonNegativeInteger` accepts a plain `5`, and `sh:datatype xsd:byte` accepts `"5"^^xsd:integer`. An out-of-range value such as `"300"^^xsd:byte` is still flagged.
+  - `sh:datatype xsd:integer` accepts `"5"^^xsd:byte`, which is stored as `"5"^^xsd:integer`.
+  - `sh:in`, `sh:hasValue`, `sh:pattern`, `sh:minLength`, `sh:maxLength` and the other string constraints see the canonical form: `"01"^^xsd:integer` matches `sh:in ( 1 )` and has length 1, and `"4"^^xsd:byte` matches `sh:in ( 4 )`.
+  - A literal whose lexical form is valid only after canonicalisation, such as `" 5"^^xsd:int` with its leading space, is flagged as ill-formed by `sh:datatype`, a minor false positive.
+- **Zero-length paths need care.** Oxigraph gives no zero-length match from a term that is the subject or object of no triple, such as a literal focus node or an IRI absent from the data, wherever the zero-length step sits in the path. The compiler adds that match itself for every path that can match with no step.
 
-The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 96 of 98 cases and SHACL 1.2 Core 170 of 173; the failures all come from the literal rewriting above, and are listed by name and reason in `src/testing/integration/shaclConformance.test.ts`. The suites are vendored under `src/testing/fixtures/w3c-shacl` from [w3c/data-shapes](https://github.com/w3c/data-shapes) at commit `0d4b2d0bb12fffa152a47f3a052dbef683768038` (the `tests/core`, `tests/sparql/node` and `tests/sparql/property` folders of `data-shapes-test-suite` and `shacl12-test-suite`), under the W3C licence copied beside them.
+The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 96 of 98 cases and SHACL 1.2 Core 170 of 173; those failures all come from the literal rewriting above. The SPARQL pre-binding suites pass 12 of 14 cases (1.0) and 12 of 13 (1.2); their failures need `$shapesGraph` or SPARQL-based constraint components. Every expected failure is listed by name and reason in `src/testing/integration/shaclConformance.test.ts`. The suites are vendored under `src/testing/fixtures/w3c-shacl` from [w3c/data-shapes](https://github.com/w3c/data-shapes) at commit `0d4b2d0bb12fffa152a47f3a052dbef683768038` (the `tests/core`, `tests/sparql/node`, `tests/sparql/property` and `tests/sparql/pre-binding` folders of `data-shapes-test-suite` and `shacl12-test-suite`), under the W3C licence copied beside them.
 
 ## Testing
 
 | Aspect | Detail |
 |--------|--------|
-| Test files | 38 (unit + integration) |
+| Test files | 40 (unit + integration) |
 | Environment | Node (vitest) |
 | Coverage | 100% enforced (statements, branches, functions, lines) |
 | Posture | Enforced |
 | Visual regression | Not applicable (no UI) |
 
-ke provides test utilities at `@canonical/ke/testing`:
+ke provides test utilities at `@canonical/ke/testing`, an experimental subpath built with the package:
 
 ```typescript
 import { createTestStore, registerMatchers } from "@canonical/ke/testing";

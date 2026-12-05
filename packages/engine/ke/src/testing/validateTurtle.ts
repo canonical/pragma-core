@@ -1,5 +1,5 @@
-import createStore from "../src/lib/createStore.js";
-import type { ValidateOptions, ValidationReport } from "../src/lib/types.js";
+import createStore from "../lib/createStore.js";
+import type { ValidateOptions, ValidationReport } from "../lib/types.js";
 import { SHACL_PREFIXES } from "./fixtures.js";
 
 /**

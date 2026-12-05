@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 const options = { profile: "shacl-1.0" as const };
 
@@ -58,5 +58,35 @@ describe("shacl10Profile", () => {
         options,
       ),
     ).rejects.toThrow("VALUES");
+  });
+
+  it("gives SPARQL results the shape's severity, not the constraint node's", async () => {
+    const report = await validateTurtle(
+      `ex:S sh:targetNode ex:a ; sh:sparql [ sh:severity sh:Warning ; sh:select """
+        SELECT $this WHERE { $this <http://example.org/p> ?x }""" ] .
+      ex:a ex:p 1 .`,
+      options,
+    );
+    expect(report.results.map((result) => result.severity)).toEqual([
+      "http://www.w3.org/ns/shacl#Violation",
+    ]);
+  });
+
+  it("refuses $shapesGraph in a SPARQL constraint", async () => {
+    await expect(
+      validateTurtle(
+        `ex:s sh:targetNode ex:a ; sh:sparql [ sh:select "SELECT $this WHERE { GRAPH $shapesGraph { } }" ] .`,
+        options,
+      ),
+    ).rejects.toThrow("uses $shapesGraph");
+  });
+
+  it("compares language tags without base direction", async () => {
+    const report = await validateTurtle(
+      `ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:uniqueLang true ] .
+      ex:a ex:p "x"@en--ltr , "y"@en--rtl .`,
+      options,
+    );
+    expect(report.conforms).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import type { InlineSource } from "../../src/lib/types.js";
+import type { InlineSource } from "../../lib/types.js";
 
 /**
  * The Turtle source of a file, with its file URL as base so the relative

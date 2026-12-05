@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 describe("readCoreTargets", () => {
   it("selects node, class, subjects-of, objects-of and implicit class targets", async () => {

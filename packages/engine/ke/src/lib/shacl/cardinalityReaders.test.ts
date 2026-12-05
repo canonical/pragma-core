@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 describe("cardinalityReaders", () => {
   it("readMinCount and readMaxCount count distinct value nodes", async () => {

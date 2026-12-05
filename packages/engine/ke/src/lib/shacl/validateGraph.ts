@@ -6,12 +6,14 @@ import type {
   ValidationReport,
   ValidationResult,
 } from "../types.js";
-import compileValidation, { type CompiledQuery } from "./compileValidation.js";
+import compilePath from "./compilePath.js";
+import compileValidation from "./compileValidation.js";
 import { DEFAULT_DISALLOWED, VARIABLE_PREFIX } from "./constants.js";
+import formatTerm from "./formatTerm.js";
 import readShapes from "./readShapes.js";
 import readShapesGraph from "./readShapesGraph.js";
 import resolveProfile from "./resolveProfile.js";
-import type { ConstraintModel, SelectRunner } from "./types.js";
+import type { CompiledQuery, ConstraintModel, SelectRunner } from "./types.js";
 
 /** Replaces `{?name}` and `{$name}` in a message with the row's values; `this` is the focus node. */
 function fillMessage(message: Term, row: TermBinding, focus: Term): Term {
@@ -39,14 +41,16 @@ function readResults(
   rows: TermBinding[],
 ): ValidationResult[] {
   const { shape } = compiled;
+  if (compiled.kind === "failure" && rows.length > 0) {
+    throw new Error("SHACL: a SPARQL constraint reported a failure");
+  }
   return rows.flatMap((row): ValidationResult[] => {
     // Every row binds the focus, and the index of a constraint of the query.
     const focus = row[compiled.focus] as Term;
-    const index = compiled.sparql
-      ? 0
-      : Number(row[`${VARIABLE_PREFIX}c`]?.value);
+    const sparql = compiled.kind === "sparql";
+    const index = sparql ? 0 : Number(row[`${VARIABLE_PREFIX}c`]?.value);
     const constraint = compiled.constraints.at(index) as ConstraintModel;
-    if (compiled.sparql) {
+    if (sparql) {
       if (row.failure?.value === "true") {
         throw new Error("SHACL: a SPARQL constraint reported a failure");
       }
@@ -82,10 +86,36 @@ function readResults(
   });
 }
 
+/** The fields a result is ordered by, most significant first. */
+function readSortKey(result: ValidationResult): string[] {
+  const term = (value: Term | undefined) => (value ? formatTerm(value) : "");
+  return [
+    term(result.focus),
+    result.path ? compilePath(result.path) : "",
+    result.component,
+    term(result.value),
+    term(result.sourceShape),
+    term(result.sourceConstraint),
+    result.severity,
+    result.messages.map(formatTerm).join(" "),
+  ];
+}
+
+/** Orders results by focus node, path, component, value and source shape. */
+function compareResults(a: ValidationResult, b: ValidationResult): number {
+  const [left, right] = [readSortKey(a), readSortKey(b)];
+  const index = left.findIndex(
+    (field, position) => field !== right.at(position),
+  );
+  if (index < 0) return 0;
+  return (left.at(index) as string) < (right.at(index) as string) ? -1 : 1;
+}
+
 /**
  * Validate a data graph against a shapes graph: read the shapes under the
  * profile, compile them to SPARQL, run the queries on the data and gather
- * the results into a report.
+ * the results into a report, ordered by focus node, path, component, value
+ * and source shape.
  *
  * @note Impure — runs queries against the stores behind `data` and `shapes`.
  * @throws When a shape is ill-formed or recursive, or a query fails.
@@ -102,9 +132,9 @@ export default function validateGraph(
     disallowed,
     focus: options.focus,
   });
-  const results = queries.flatMap((compiled) =>
-    readResults(compiled, data(compiled.query)),
-  );
+  const results = queries
+    .flatMap((compiled) => readResults(compiled, data(compiled.query)))
+    .sort(compareResults);
   const requested = options.conformanceDisallows;
   const custom =
     requested !== undefined &&

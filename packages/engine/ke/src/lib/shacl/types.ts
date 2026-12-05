@@ -70,8 +70,6 @@ export interface CompileScope {
   compilePath(path: ShaclPath): string;
   /** The SPARQL form of a term, or undefined for a blank node. */
   formatTerm(term: Term): string | undefined;
-  /** Declares a prefix for the query being compiled. */
-  declare(prefix: string, namespace: string): void;
 }
 
 /** A constraint read from a shape, ready to compile. */
@@ -84,6 +82,8 @@ export interface ConstraintModel {
   references: string[];
   /** The node of a `sh:sparql` constraint. */
   source?: Term;
+  /** Whether a `sh:sparql` constraint can report a failure through `?failure`. */
+  reportsFailure?: boolean;
   compile(scope: CompileScope): Violation;
 }
 
@@ -124,6 +124,8 @@ export interface ConstraintDraft {
   triples: Array<{ predicate: string; object: Term }>;
   references: string[];
   source?: Term;
+  /** Whether a `sh:sparql` constraint can report a failure through `?failure`. */
+  reportsFailure?: boolean;
   /** Messages the constraint itself declares, below reifier messages and above the shape's. */
   messages?: Term[];
   /** Severity the constraint itself declares, below a reifier's and above the shape's. */
@@ -169,7 +171,7 @@ export interface Annotations {
 
 /**
  * Everything that differs between SHACL versions. A validation picks one
- * profile and asks it; no other code knows which version it serves.
+ * profile and asks it; no other code asks which version it serves.
  */
 export interface ShaclProfile {
   name: ShaclProfileName;
@@ -198,12 +200,93 @@ export interface ShaclProfile {
   ): (severity: string) => boolean;
   /** Prefix declarations that apply to a SPARQL query without `sh:prefixes`. */
   readDefaultPrefixes(graph: GraphIndex): Term[];
-  /** Words a SPARQL constraint may not use. */
-  forbiddenSparql: RegExp[];
+  /** How the queries of `sh:sparql` constraints are restricted and bound. */
+  sparql: SparqlRules;
+  /** An expression for the language of a bound literal that `sh:uniqueLang` compares. */
+  compileLanguageKey(variable: string): string;
   /** Reads a `sh:class`, `sh:datatype` or `sh:nodeKind` value as a set of IRIs. */
   readUnion(graph: GraphIndex, term: Term): Term[];
   /** Reads a property-pair parameter value as a path. */
   readPairPath(graph: GraphIndex, term: Term): ShaclPath;
   /** The node kinds `sh:nodeKind` may name. */
   nodeKinds: string[];
+}
+
+/** The kinds of token a SPARQL query is split into. */
+export type SparqlTokenKind =
+  | "space"
+  | "comment"
+  | "string"
+  | "iri"
+  | "variable"
+  | "blank"
+  | "pname"
+  | "lang"
+  | "word"
+  | "number"
+  | "punct";
+
+/** One token of a SPARQL query, with its text as written. */
+export interface SparqlToken {
+  kind: SparqlTokenKind;
+  text: string;
+}
+
+/** What a shape variable stands for in a query: a term, or why it cannot be bound. */
+export type SparqlVariableBinding = { term: string } | { refused: string };
+
+/** How a SHACL version restricts and binds the queries of SPARQL constraints. */
+export interface SparqlRules {
+  /** Keywords a query may not use, in upper case. */
+  forbidden: string[];
+  /** The pre-bound variables, which a query may not bind with `AS` or `VALUES`. */
+  preBound: string[];
+  /** Whether every subquery must project `$this` itself, rather than having it added. */
+  subqueriesProjectThis: boolean;
+  /** What the shape variables other than `$this` stand for in a query of `shape`. */
+  bindShapeVariables(shape: Term): Record<string, SparqlVariableBinding>;
+  /** The severity a SPARQL constraint node gives its results, where the version reads one. */
+  readSeverity(graph: GraphIndex, constraint: Term): string | undefined;
+}
+
+/** What a SPARQL constraint is prepared with, besides the profile's rules. */
+export interface PrepareContext {
+  /** Prefix declarations from `sh:prefixes`, before the query's own. */
+  prefixes: Array<[string, string]>;
+  /** What the shape variables (such as `$currentShape`) stand for. */
+  variables: Record<string, SparqlVariableBinding>;
+  /** Names the constraint in errors. */
+  label: string;
+}
+
+/** A SPARQL constraint's query, checked and ready to place in a compiled query. */
+export interface PreparedSelect {
+  /** Whether the query can report a failure through `?failure`. */
+  reportsFailure: boolean;
+  /** The query as a subquery, with the focus variable and the SPARQL path of the shape. */
+  render(focus: string, path?: string): string;
+}
+
+/** One query of a validation, and how to read its rows back into results. */
+export interface CompiledQuery {
+  query: string;
+  shape: ShapeModel;
+  /** Name of the focus variable in the rows. */
+  focus: string;
+  /** The constraints the rows refer to: by index in `ke_c`, or the only one. */
+  constraints: ConstraintModel[];
+  /**
+   * What a row is: a result of a core constraint, a solution of a
+   * `sh:sparql` constraint, or a failure a nested `sh:sparql` constraint
+   * reports.
+   */
+  kind: "core" | "sparql" | "failure";
+}
+
+/** Options of a compilation. */
+export interface CompileOptions {
+  /** Whether a severity makes a node non-conforming. */
+  disallowed: (severity: string) => boolean;
+  /** IRIs that restrict the focus nodes of every query. */
+  focus?: string[];
 }

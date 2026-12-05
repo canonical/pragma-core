@@ -1,6 +1,6 @@
-import createGraphIndex from "../../src/lib/shacl/createGraphIndex.js";
-import type { GraphIndex, Reification } from "../../src/lib/shacl/types.js";
-import type { SPARQL, Store } from "../../src/lib/types.js";
+import createGraphIndex from "../../lib/shacl/createGraphIndex.js";
+import type { GraphIndex, Reification } from "../../lib/shacl/types.js";
+import type { SPARQL, Store } from "../../lib/types.js";
 
 /**
  * Index every triple of a store, and every reifier, to walk manifests,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import validateTurtle from "../../../testing/validateTurtle.js";
+import validateTurtle from "../../testing/validateTurtle.js";
 
 const values = (report: Awaited<ReturnType<typeof validateTurtle>>) =>
   report.results.map((result) => result.value?.value);
@@ -60,6 +60,40 @@ describe("valueTypeReaders", () => {
           sh:property [ sh:path ex:positive ; sh:datatype xsd:positiveInteger ] ;
           sh:property [ sh:path ex:negative ; sh:datatype xsd:negativeInteger ] .`);
       expect(values(report).sort()).toEqual(["1", "c", "x"]);
+    });
+
+    it("flags an out-of-range literal of a derived integer type", async () => {
+      const report = await validateTurtle(`
+        ex:a ex:p "300"^^xsd:byte .
+        ex:s sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:datatype xsd:byte ] .`);
+      expect(report.conforms).toBe(false);
+    });
+
+    // Oxigraph stores a valid literal of a type derived from xsd:integer as
+    // a plain xsd:integer, so the original datatype is gone before
+    // validation starts. These cases are documented in the README.
+    const REWRITE =
+      "Oxigraph stores the literal as xsd:integer, so its original datatype is lost";
+
+    it.fails(`does not accept an xsd:integer as an xsd:byte (expected to fail: ${REWRITE})`, async () => {
+      const report = await validateTurtle(`
+        ex:a ex:p "5"^^xsd:integer .
+        ex:s sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:datatype xsd:byte ] .`);
+      expect(report.conforms).toBe(false);
+    });
+
+    it.fails(`does not accept an xsd:integer as an xsd:nonNegativeInteger (expected to fail: ${REWRITE})`, async () => {
+      const report = await validateTurtle(`
+        ex:a ex:p 5 .
+        ex:s sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:datatype xsd:nonNegativeInteger ] .`);
+      expect(report.conforms).toBe(false);
+    });
+
+    it.fails(`does not accept an xsd:byte as an xsd:integer (expected to fail: ${REWRITE})`, async () => {
+      const report = await validateTurtle(`
+        ex:a ex:p "5"^^xsd:byte .
+        ex:s sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:datatype xsd:integer ] .`);
+      expect(report.conforms).toBe(false);
     });
 
     it("trusts the lexical form of other datatypes", async () => {

@@ -1,18 +1,21 @@
-import compilePath from "../../src/lib/shacl/compilePath.js";
-import { RDF_TYPE, SH } from "../../src/lib/shacl/constants.js";
-import formatTerm from "../../src/lib/shacl/formatTerm.js";
-import type { Term, ValidationReport } from "../../src/lib/types.js";
+import compilePath from "../../lib/shacl/compilePath.js";
+import { RDF_TYPE, SH } from "../../lib/shacl/constants.js";
+import formatTerm from "../../lib/shacl/formatTerm.js";
+import type { Term, ValidationReport } from "../../lib/types.js";
+import { MATCH_FIELDS } from "./constants.js";
 import formatResultLine from "./formatResultLine.js";
 
 /**
  * The canonical lines of a report `store.validate()` returned, written as
  * the RDF report it stands for, in the form `formatExpectedReport` gives
- * the expected report. Messages are kept only when the expected report has
- * them, as the suite asks.
+ * the expected report. A result keeps a message only when an expected
+ * result that matches it on every other compared predicate has that
+ * message, as the suite asks; `expectedMessages` holds those messages by
+ * the line of the other predicates.
  */
 export default function formatActualReport(
   report: ValidationReport,
-  expectedMessages: Set<string>,
+  expectedMessages: Map<string, Set<string>>,
 ): string[] {
   const lines = [
     `conforms=${report.conforms}`,
@@ -32,11 +35,13 @@ export default function formatActualReport(
       [`${SH}sourceConstraintComponent`]: iri(result.component),
       [`${SH}sourceShape`]: term(result.sourceShape),
       [`${SH}value`]: term(result.value),
-      [`${SH}resultMessage`]: result.messages
-        .map(formatTerm)
-        .filter((message) => expectedMessages.has(message)),
     };
-    lines.push(formatResultLine((field) => values[field] as string[]));
+    const read = (field: string) => values[field] as string[];
+    const kept = expectedMessages.get(formatResultLine(read, MATCH_FIELDS));
+    values[`${SH}resultMessage`] = result.messages
+      .map(formatTerm)
+      .filter((message) => kept?.has(message));
+    lines.push(formatResultLine(read));
   }
   return lines.sort();
 }

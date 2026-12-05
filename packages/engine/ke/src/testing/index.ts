@@ -1,3 +1,10 @@
+/**
+ * `@canonical/ke/testing`: helpers for testing code that uses a ke store.
+ *
+ * @experimental A testing contract kept apart from the main barrel; it may
+ * change between minor versions.
+ * @module
+ */
 export { default as createTestStore } from "./createTestStore.js";
 export {
   COMPONENTS_TTL,

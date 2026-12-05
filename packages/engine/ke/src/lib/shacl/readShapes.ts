@@ -96,6 +96,7 @@ function readShape(
             ) ?? [],
           references: draft.references,
           source: draft.source,
+          reportsFailure: draft.reportsFailure,
           compile: draft.compile,
         },
       ];

@@ -103,12 +103,17 @@ function collectProperties(
   }
 }
 
+/** The `(type property)` pairs `sh:closed sh:ByTypes` allows, by shapes graph. */
+const closedTypePairs = new WeakMap<GraphIndex, string>();
+
 /**
- * `sh:closed sh:ByTypes`: value nodes use only `rdf:type` and the properties
- * their types declare, through the shapes and superclasses of each type.
+ * The `(type property)` pairs of a shapes graph, as SPARQL `VALUES` rows:
+ * each type with the properties its shapes and superclasses declare.
+ * Computed once per shapes graph.
  */
-export function readClosedByTypes(scope: ReadScope): ConstraintDraft[] {
-  const { graph } = scope;
+function readClosedTypePairs(graph: GraphIndex): string {
+  const known = closedTypePairs.get(graph);
+  if (known !== undefined) return known;
   const types = new Map<string, Term>();
   for (const term of [
     ...graph.findSubjectsWith(`${SH}property`),
@@ -127,9 +132,26 @@ export function readClosedByTypes(scope: ReadScope): ConstraintDraft[] {
     collectProperties(graph, type, new Set(), found);
     for (const iri of found) pairs.push(`(<${type.value}> <${iri}>)`);
   }
+  const rows = pairs.join(" ");
+  closedTypePairs.set(graph, rows);
+  return rows;
+}
+
+/**
+ * `sh:closed sh:ByTypes`: value nodes use only `rdf:type` and the properties
+ * their types declare, through the shapes and superclasses of each type.
+ * The allowed pairs are worked out only for a shapes graph that uses it.
+ */
+export function readClosedByTypes(scope: ReadScope): ConstraintDraft[] {
+  const { graph } = scope;
+  const byTypes = graph
+    .findObjects(scope.shape, `${SH}closed`)
+    .some((value) => value.value === `${SH}ByTypes`);
+  if (!byTypes) return [];
+  const pairs = readClosedTypePairs(graph);
   return readClosedWith(scope, `${SH}ByTypes`, (predicate, value, fresh) => {
     const type = fresh();
-    return `sameTerm(${predicate}, <${RDF_TYPE}>) || EXISTS { ${value} <${RDF_TYPE}> ${type} VALUES (${type} ${predicate}) { ${pairs.join(" ")} } }`;
+    return `sameTerm(${predicate}, <${RDF_TYPE}>) || EXISTS { ${value} <${RDF_TYPE}> ${type} VALUES (${type} ${predicate}) { ${pairs} } }`;
   });
 }
 

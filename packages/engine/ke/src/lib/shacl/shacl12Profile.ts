@@ -133,6 +133,10 @@ function readUnion(graph: GraphIndex, term: Term): Term[] {
  * deactivation on reifiers of their triples. Shapes may have conditions,
  * constant `sh:values` and `sh:defaultValue`, where targets and explicit
  * `sh:shape` targets, and the list and pair components of 1.2 apply.
+ * In a SPARQL constraint only `$this` is pre-bound (`$currentShape` and
+ * `$shapesGraph` are plain variables), `VALUES` may not bind it, a subquery
+ * that uses it has it projected, and the constraint node's own
+ * `sh:severity` applies. Language tags compare with their base direction.
  */
 const shacl12Profile: ShaclProfile = {
   name: "shacl-1.2",
@@ -261,7 +265,16 @@ const shacl12Profile: ShaclProfile = {
       value: OWL_ONTOLOGY,
     }),
   ],
-  forbiddenSparql: [/\bMINUS\b/i, /\bSERVICE\b/i],
+  sparql: {
+    forbidden: ["MINUS", "SERVICE"],
+    preBound: ["this"],
+    subqueriesProjectThis: false,
+    bindShapeVariables: () => ({}),
+    readSeverity: (graph, constraint) =>
+      graph.findObjects(constraint, sh("severity")).at(0)?.value,
+  },
+  compileLanguageKey: (variable) =>
+    `CONCAT(LANG(${variable}), "--", COALESCE(LANGDIR(${variable}), ""))`,
   readUnion,
   readPairPath: readPath,
   nodeKinds: [

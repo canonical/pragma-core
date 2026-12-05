@@ -1,5 +1,5 @@
-import createStore from "../src/lib/createStore.js";
-import type { GraphIndex } from "../src/lib/shacl/types.js";
+import createStore from "../lib/createStore.js";
+import type { GraphIndex } from "../lib/shacl/types.js";
 import { SHACL_PREFIXES } from "./fixtures.js";
 import readTurtleIndex from "./shacl/readTurtleIndex.js";
 
