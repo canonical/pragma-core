@@ -1,30 +1,31 @@
 /**
- * The pragma distribution config — identity, default packs, and the read
- * stories those packs supply.
+ * The pragma distribution — identity, default packs, the read stories those
+ * packs supply, and the package, skills and graph snapshot it ships.
  *
- * Consumed three times: statically imported by `src/kernel/config/defaults.ts`
- * as the lowest config layer (compiled with the source — no fs), by
- * `src/capabilities/distribution.ts` (which compiles the declared stories into
- * capability modules at module load), and at build time by the bundler. A
- * NON-magic name on purpose: `findProjectConfig` only discovers
- * `pragma.config.{ts,js}`, so this file is never mistaken for a project config.
- * Validated by the same `parseRawConfig` as every layer.
+ * `distribution` (the last export) is what `src/bin.ts` hands to the program;
+ * the default export is its configuration, which is also the lowest config
+ * layer, validated by the same `parseRawConfig` as every layer, and read at
+ * build time by the bundler. A NON-magic name on purpose: `findProjectConfig`
+ * only discovers `pragma.config.{ts,js}`, so this file is never mistaken for a
+ * project config.
  *
- * INERT DATA. It must never gain a value import: `src/constants.ts` statically
- * imports it to project the program's identity, so anything that runs at this
- * module's load runs on `--help`, `__complete` and `--version`. That also makes
- * the reverse edge impossible — importing `constants.js` from here is a
- * temporal-dead-zone cycle. It is also why no string below names the binary
- * except `name` itself: an `emptyRecovery.call` names a verb path, never the
- * binary, and the renderer spells it for the consuming distribution.
+ * INERT DATA. It must never gain a value import of code — only its own
+ * `package.json` and the generated snapshot's small data modules: the entry
+ * imports it statically, so anything that runs at this module's load runs on
+ * `--help`, `__complete` and `--version`. It is also why no string below names
+ * the binary except `name` itself: an `emptyRecovery.call` names a verb path,
+ * never the binary, and the renderer spells it for the consuming distribution.
  * `capabilities/lazy.test.ts` pins both halves of that.
  */
 
+import pkg from "./package.json" with { type: "json" };
 import type {
   Distribution,
   DistributionConfig,
 } from "./src/kernel/distribution/types.js";
 import type { PackDefinition } from "./src/kernel/packs/types.js";
+import { manifestJson } from "./src/kernel/runtime/graphpack/embedded/pack.manifest.generated.js";
+import { storiesJson } from "./src/kernel/runtime/graphpack/embedded/pack.stories.generated.js";
 
 /**
  * The design-system domain colophon — the ontology + graph story, surfaced by
@@ -2146,4 +2147,29 @@ export const distribution: Distribution = {
   config,
   configFile: "pragma.conf.ts",
   vocabulary,
+  package: pkg,
+  // This file runs from the package root as source and from `dist/` once
+  // emitted (`tsconfig.build.json` keeps `rootDir: "."`), so the skills
+  // directory beside `package.json` is one level further up from the emitted
+  // copy.
+  skillsDir: new URL(
+    import.meta.url.endsWith(".ts")
+      ? "./bundled-skills/"
+      : "../bundled-skills/",
+    import.meta.url,
+  ),
+  // The graph snapshot `bun run bundle` writes. The index and the payload are
+  // loaded only by the paths that read them.
+  embedded: {
+    manifest: manifestJson,
+    stories: storiesJson,
+    index: async () =>
+      (
+        await import(
+          "./src/kernel/runtime/graphpack/embedded/pack.index.generated.js"
+        )
+      ).indexJson,
+    data: () =>
+      import("./src/kernel/runtime/graphpack/embedded/pack.generated.js"),
+  },
 };

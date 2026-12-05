@@ -18,6 +18,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { PACKAGE_NAME } from "../../constants.js";
 import {
   classifyInstall,
   containsPath,
@@ -27,7 +28,6 @@ import {
   managerFromPath,
   pmUpdateCommand,
 } from "./packageManager.js";
-import { PRAGMA_PACKAGE } from "./registry.js";
 
 /** The module-relative suffix the running entry carries under `dist`. */
 const ENTRY = "dist/src/capabilities/shared/packageManager.js";
@@ -91,8 +91,8 @@ describe("classifyInstall — global installs", () => {
     expect(install).toMatchObject({ kind: "global", pm: "npm" });
     expect(install.label).toBe("npm (global)");
     if (install.kind === "global") {
-      expect(pmUpdateCommand(install, PRAGMA_PACKAGE)).toBe(
-        `npm i -g ${PRAGMA_PACKAGE}`,
+      expect(pmUpdateCommand(install, PACKAGE_NAME)).toBe(
+        `npm i -g ${PACKAGE_NAME}`,
       );
     }
   });
@@ -125,8 +125,8 @@ describe("classifyInstall — global installs", () => {
     );
     expect(install).toMatchObject({ kind: "global", pm: "bun" });
     if (install.kind === "global") {
-      expect(pmUpdateCommand(install, PRAGMA_PACKAGE)).toBe(
-        `bun add -g ${PRAGMA_PACKAGE}`,
+      expect(pmUpdateCommand(install, PACKAGE_NAME)).toBe(
+        `bun add -g ${PACKAGE_NAME}`,
       );
     }
   });
@@ -151,8 +151,8 @@ describe("classifyInstall — global installs", () => {
     );
     expect(install).toMatchObject({ kind: "global", pm: "volta" });
     if (install.kind === "global") {
-      expect(pmUpdateCommand(install, PRAGMA_PACKAGE)).toBe(
-        `volta install ${PRAGMA_PACKAGE}`,
+      expect(pmUpdateCommand(install, PACKAGE_NAME)).toBe(
+        `volta install ${PACKAGE_NAME}`,
       );
     }
   });
@@ -200,7 +200,7 @@ describe("classifyInstall — the LINKED development install (the headline)", ()
     }
     // No upgrade command exists for it: `pmUpdateCommand` only accepts the
     // global arm, so the following would not compile —
-    //   pmUpdateCommand(install, PRAGMA_PACKAGE)
+    //   pmUpdateCommand(install, PACKAGE_NAME)
     // — and the runtime data carries guidance instead (see upgrade.test.ts).
   });
 

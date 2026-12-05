@@ -78,7 +78,7 @@ export async function main(): Promise<void> {
     const matches = await runComplete(
       words,
       capabilities,
-      indexCompletionEnv(process.cwd()),
+      await indexCompletionEnv(process.cwd()),
     );
     if (matches.length > 0) process.stdout.write(`${matches.join("\n")}\n`);
     return;

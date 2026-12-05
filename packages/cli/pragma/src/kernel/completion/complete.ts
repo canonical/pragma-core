@@ -16,7 +16,7 @@
  *   candidates → zero bytes. Nothing else is ever written to stdout.
  * - Exit code: ALWAYS 0. `runComplete` never throws — any internal error
  *   degrades to zero candidates so TAB never breaks a shell.
- * - stderr is silent unless `PRAGMA_COMPLETE_DEBUG=1`, which logs the
+ * - stderr is silent unless `<NAME>_COMPLETE_DEBUG=1`, which logs the
  *   classified context, "nothing" reasons (unknown noun/verb, exhausted
  *   positionals, reserved completion kinds), dropped unsafe candidates, and
  *   timing.
@@ -45,7 +45,7 @@ const DEFAULT_ENV: CompletionEnv = { names: emptyNameSource };
  *
  * Builds the model, parses the words, resolves the request — wrapped in a
  * never-throw guard: on ANY internal error the answer is zero candidates and
- * (under `PRAGMA_COMPLETE_DEBUG=1`) a stderr note, never an exception.
+ * (under `<NAME>_COMPLETE_DEBUG=1`) a stderr note, never an exception.
  *
  * @param words - The command words after the program name; the last is the
  *   partial being completed (possibly empty).

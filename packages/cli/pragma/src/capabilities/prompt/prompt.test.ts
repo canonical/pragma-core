@@ -116,7 +116,7 @@ describe("prompt — native MCP prompts surface (PROTECTED)", () => {
 describe("prompt — storeless native listing (PROTECTED)", () => {
   it("listing the prompts does NOT boot the store", async () => {
     const runtime = bootRuntime(FLAGS, fixture.cwd);
-    const summaries = listPromptSummaries(
+    const summaries = await listPromptSummaries(
       resolveSources(await runtime.loadConfig(), runtime.cwd),
     );
     expect(summaries.map((s) => s.name).sort()).toEqual(EXPECTED);

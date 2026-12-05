@@ -78,10 +78,10 @@ function isPromptEntity(entity: {
  * @param decision - The boot decision from `resolveSources`.
  * @returns Prompt summaries (name from the entity label, sorted by name).
  */
-export function listPromptSummaries(
+export async function listPromptSummaries(
   decision: SourcesDecision,
-): PromptSummary[] {
-  const index = readPackIndex(decision);
+): Promise<PromptSummary[]> {
+  const index = await readPackIndex(decision);
   if (!index || !Array.isArray(index.entities)) return [];
   const summaries: PromptSummary[] = [];
   for (const entity of index.entities) {

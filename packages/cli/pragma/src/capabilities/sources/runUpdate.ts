@@ -30,7 +30,7 @@ import {
   type Task,
   writeFile,
 } from "@canonical/task";
-import { VERSION } from "../../constants.js";
+import { BIN_NAME, VERSION } from "../../constants.js";
 import { callRecovery, PragmaError } from "../../kernel/error/index.js";
 // DIRECT LEAF IMPORT, not `graphpack/index.js`. The barrel re-exports
 // `embedded.ts`, which statically imports the ~1.9 MB generated pack — and
@@ -248,7 +248,7 @@ export async function buildUpdateTask(
   let built: Awaited<ReturnType<typeof buildPack>>;
   try {
     built = await buildPack(inputs, {
-      name: "pragma",
+      name: BIN_NAME,
       version: VERSION,
       sourceRef,
       prefixes,
@@ -279,7 +279,7 @@ export async function buildUpdateTask(
       );
     try {
       built = await buildPack(usableInputs, {
-        name: "pragma",
+        name: BIN_NAME,
         version: VERSION,
         sourceRef,
         // Re-harvest prefixes from only the sources that survived, so a dropped

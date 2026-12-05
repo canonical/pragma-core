@@ -7,8 +7,8 @@
  */
 
 import chalk from "chalk";
+import { PACKAGE_NAME } from "../../constants.js";
 import type { Formatters } from "../../kernel/spec/index.js";
-import { PRAGMA_PACKAGE } from "../shared/index.js";
 import type { UpgradeData } from "./types.js";
 
 export const upgradeFormatters: Formatters<UpgradeData> = {
@@ -24,7 +24,7 @@ export const upgradeFormatters: Formatters<UpgradeData> = {
     }
     lines.push(
       "",
-      `${PRAGMA_PACKAGE}  ${data.current} → ${chalk.green(String(data.latest))}`,
+      `${PACKAGE_NAME}  ${data.current} → ${chalk.green(String(data.latest))}`,
       "",
     );
     if (data.executed) {

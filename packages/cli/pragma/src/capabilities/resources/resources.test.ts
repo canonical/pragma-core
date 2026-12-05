@@ -88,7 +88,7 @@ const EVERYTHING: McpListable = { sources: [{ as: "entities" }] };
 const LISTING_BUDGET_BYTES = 100_000;
 
 describe("resource listing (storeless, over the pack index)", () => {
-  it("degrades to a recovery entry on a missing or legacy index", () => {
+  it("degrades to a recovery entry on a missing or legacy index", async () => {
     expect(buildResourceList(undefined, declaredListing())).toEqual([
       expect.objectContaining({
         uri: "pragma:sources",
@@ -101,8 +101,8 @@ describe("resource listing (storeless, over the pack index)", () => {
     );
   });
 
-  it("lists the declared COLLECTIONS with their counts, not the individuals", () => {
-    const index = readPackIndex({ kind: "embedded" });
+  it("lists the declared COLLECTIONS with their counts, not the individuals", async () => {
+    const index = await readPackIndex({ kind: "embedded" });
     expect(index?.version).toBe(3);
     const resources = buildResourceList(index, declaredListing());
 
@@ -119,9 +119,9 @@ describe("resource listing (storeless, over the pack index)", () => {
     expect(resources.length).toBeLessThan((index?.entities.length ?? 0) / 4);
   });
 
-  it("keeps the whole listing inside the payload budget", () => {
+  it("keeps the whole listing inside the payload budget", async () => {
     const resources = buildResourceList(
-      readPackIndex({ kind: "embedded" }),
+      await readPackIndex({ kind: "embedded" }),
       declaredListing(),
     );
     // UTF-8 BYTES, not `String.length`'s UTF-16 code units: the budget is about
@@ -134,7 +134,7 @@ describe("resource listing (storeless, over the pack index)", () => {
     ).toBeLessThan(LISTING_BUDGET_BYTES);
   });
 
-  it("DERIVES a story's collection from the types its lookup declares", () => {
+  it("DERIVES a story's collection from the types its lookup declares", async () => {
     // The proof that this is derived, not agreed: the block story is compiled
     // from `pragma.conf.ts` and its module authors NO listing — the four types
     // its lookup constrains its name resolve to are the four collections it
@@ -152,7 +152,7 @@ describe("resource listing (storeless, over the pack index)", () => {
     ]);
     // ...and each of those reaches the listing as a collection entry.
     const resources = buildResourceList(
-      readPackIndex({ kind: "embedded" }),
+      await readPackIndex({ kind: "embedded" }),
       collectListable([block ?? { name: "none", verbs: [] }]),
     );
     expect(resources.map((r) => r.name).sort()).toEqual([
@@ -163,11 +163,11 @@ describe("resource listing (storeless, over the pack index)", () => {
     ]);
   });
 
-  it("contributes NOTHING for a declared type the index does not know", () => {
+  it("contributes NOTHING for a declared type the index does not know", async () => {
     // `ds:Token` is declared by the token read story but SPARQL-served, never
     // indexed. An empty collection would advertise a browse with nothing to
     // show, so the slice yields no entry at all.
-    const index = readPackIndex({ kind: "embedded" });
+    const index = await readPackIndex({ kind: "embedded" });
     expect(
       index?.entities.some((e) => (e.prefixed ?? e.name) === "ds:Token"),
     ).toBe(false);
@@ -177,7 +177,7 @@ describe("resource listing (storeless, over the pack index)", () => {
     expect(listed).toEqual([]);
   });
 
-  it("emits ONE resource per URI for an OWL-punned subject (A8)", () => {
+  it("emits ONE resource per URI for an OWL-punned subject (A8)", async () => {
     // A punned subject (a class IRI also asserted as an individual) is indexed
     // as TWO facets — tbox + abox — sharing one prefixed URI. The listing must
     // dedup them so the MCP resource surface carries no duplicate URI. The abox
@@ -219,9 +219,9 @@ describe("resource listing (storeless, over the pack index)", () => {
     expect(slider.at(0)?._meta?.["pragma/box"]).toBe("tbox");
   });
 
-  it("enriches each entry with the _meta taxonomy (box + type + count)", () => {
+  it("enriches each entry with the _meta taxonomy (box + type + count)", async () => {
     const resources = buildResourceList(
-      readPackIndex({ kind: "embedded" }),
+      await readPackIndex({ kind: "embedded" }),
       declaredListing(),
     );
     const component = resources.find((r) => r.uri === COMPONENT_URI);
@@ -236,7 +236,7 @@ describe("resource listing (storeless, over the pack index)", () => {
     expect(component?.annotations?.audience).toEqual(["user", "assistant"]);
   });
 
-  it("names an entry by its URI and TITLES it from the index's human name", () => {
+  it("names an entry by its URI and TITLES it from the index's human name", async () => {
     // 383 of the 714 indexed entities carry an `altNames[0]` ("Button",
     // "FileTree") and no `rdfs:label`; before this the listing showed them as a
     // bare URI while the readable name sat unused one field away. `name` stays
@@ -263,7 +263,7 @@ describe("resource listing (storeless, over the pack index)", () => {
     expect(entry?.title).toBe("FileTree");
   });
 
-  it("mints every URI in the scheme the declared template routes", () => {
+  it("mints every URI in the scheme the declared template routes", async () => {
     // Two writings of one decision: the template `register` installs (and the
     // covenant publishes as `mcpSurface.resources`) and the scheme every listed
     // URI carries. Nothing compared them, and a half-derivation left a fork
@@ -274,7 +274,10 @@ describe("resource listing (storeless, over the pack index)", () => {
     const declared = resourceProvider.surface?.templates?.[0];
     const scheme = `${declared?.split(":")[0]}:`;
     const listed = [
-      ...buildResourceList(readPackIndex({ kind: "embedded" }), EVERYTHING),
+      ...buildResourceList(
+        await readPackIndex({ kind: "embedded" }),
+        EVERYTHING,
+      ),
       ...buildResourceList(undefined, EVERYTHING),
     ];
     expect(listed.length).toBeGreaterThan(1);
@@ -283,8 +286,8 @@ describe("resource listing (storeless, over the pack index)", () => {
 });
 
 describe("URI completion ranking", () => {
-  it("ranks autocomplete over prefixed URI and label", () => {
-    const index = readPackIndex({ kind: "embedded" });
+  it("ranks autocomplete over prefixed URI and label", async () => {
+    const index = await readPackIndex({ kind: "embedded" });
     const hits = rankUriCompletions(
       index?.entities ?? [],
       "global.component.button",
@@ -292,13 +295,13 @@ describe("URI completion ranking", () => {
     expect(hits).toContain(BUTTON_NAME);
   });
 
-  it("sinks a lightly weighted type below every heavier one at equal match", () => {
+  it("sinks a lightly weighted type below every heavier one at equal match", async () => {
     // The declared `weights: { "ds:Subcomponent": 0.6 }` on the block story does
     // TWO jobs, and this is the second: with ties broken alphabetically alone,
     // `ds:apps_launchpad.subcomponent.modal-content-header-close_button` and its
     // kin outranked `ds:global.component.button` for the query "button" on the
     // strength of their spelling. Read from the compiled story, not restated.
-    const index = readPackIndex({ kind: "embedded" });
+    const index = await readPackIndex({ kind: "embedded" });
     const entities = index?.entities ?? [];
     const weights = completionWeights(declaredListing());
     expect(weights["ds:Subcomponent"]).toBe(0.6);
@@ -322,11 +325,11 @@ describe("URI completion ranking", () => {
     );
   });
 
-  it("returns EVERY match so the SDK's total/hasMore can be honest", () => {
+  it("returns EVERY match so the SDK's total/hasMore can be honest", async () => {
     // The SDK derives the wire's `total`/`hasMore` from this array
     // (`values.slice(0, 100)`, `total: length`, `hasMore: length > 100`), so a
     // cap here made a truncated answer describe itself as complete.
-    const index = readPackIndex({ kind: "embedded" });
+    const index = await readPackIndex({ kind: "embedded" });
     const entities = index?.entities ?? [];
     const hits = rankUriCompletions(entities, "ds:");
     // Distinct prefixed URIs: a punned subject is two index entities sharing
@@ -548,7 +551,7 @@ describe("a percent-encoded resource URI reads (PROTECTED)", () => {
 });
 
 describe("listing + ranking edge cases the review surfaced", () => {
-  it("states zero for a declared collection whose class has no instances", () => {
+  it("states zero for a declared collection whose class has no instances", async () => {
     // Without a default, an empty collection carries NO `pragma/instanceCount`
     // and is indistinguishable from an entry that is not a collection at all.
     const index: PackIndex = {
@@ -576,7 +579,7 @@ describe("listing + ranking edge cases the review surfaced", () => {
     expect(listed[0]?._meta?.["pragma/instanceCount"]).toBe(0);
   });
 
-  it("weighs an entity by every type it is declared under, not the primary one", () => {
+  it("weighs an entity by every type it is declared under, not the primary one", async () => {
     // `type` is one lexically chosen primary among `types`. Weighing only that
     // ignored a weight declared for a secondary type, and let ranking move when
     // an unrelated, lexically earlier type was added.

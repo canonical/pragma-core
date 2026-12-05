@@ -76,14 +76,14 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
   });
 
   it("index: entity names of a prefixed type", async () => {
-    const env = indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
+    const env = await indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
     expect(await env.names({ from: "index", type: "ex:Component" })).toEqual([
       "ex:Button",
     ]);
   });
 
   it("index + field label: emits the label, and nothing for an entity without one", async () => {
-    const env = indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
+    const env = await indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
     expect(
       await env.names({ from: "index", type: "ex:Prompt", field: "label" }),
     ).toEqual(["build-a-block"]);
@@ -96,7 +96,7 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
   });
 
   it("index + field altNames: emits only the alt names, never a label in their place", async () => {
-    const env = indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
+    const env = await indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
     // `ex:tier.lxd` carries `apps/lxd`; `ex:tier.core` carries none, so its
     // label `core` is NOT offered — a bespoke tier lookup filters on the
     // declared alt-name property and would refuse it.
@@ -106,7 +106,7 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
   });
 
   it("prefixes: the index's prefixes ∪ the default display map", async () => {
-    const env = indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
+    const env = await indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
     const prefixes = await env.names({ from: "prefixes" });
     expect(prefixes).toContain("ex"); // from the index
     expect(prefixes).toContain("ds"); // default map
@@ -134,14 +134,14 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
       (skill) => skill.name,
     );
     const expected = [...new Set(["docx", ...bundled])].sort();
-    const env = indexCompletionEnv(cwd);
+    const env = await indexCompletionEnv(cwd);
     expect(await env.names({ from: "skills" })).toEqual(expected);
     // A second read returns the same list (one filesystem walk per env).
     expect(await env.names({ from: "skills" })).toEqual(expected);
   });
 
   it("a type nothing matches yields [] (prefixes still list the default map)", async () => {
-    const env = indexCompletionEnv(
+    const env = await indexCompletionEnv(
       projectWithIndex({
         version: 2,
         contentHash: CRAFTED_HASH,
@@ -162,38 +162,40 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
 });
 
 describe("entity source contract (PROTECTED)", () => {
-  it("reads the embedded index storelessly, filtering by type + partial", () => {
+  it("reads the embedded index storelessly, filtering by type + partial", async () => {
     const read = createIndexEntityReader(freshCwd());
 
     // An abox individual of ds:Component. Membership, not the full 100+ list:
     // the roster moves whenever the design system does, but a design system
     // without a button is a change a human should look at.
-    expect(read("ds:Component", "")).toContain("ds:global.component.button");
+    expect(await read("ds:Component", "")).toContain(
+      "ds:global.component.button",
+    );
     // Tbox class.
-    expect(read("owl:Class", "")).toContain("ds:Component");
+    expect(await read("owl:Class", "")).toContain("ds:Component");
     // Partial-prefix filter: every candidate starts with what was typed.
-    const partial = read("ds:Component", "ds:global.component.but");
+    const partial = await read("ds:Component", "ds:global.component.but");
     expect(partial).toContain("ds:global.component.button");
     for (const name of partial) {
       expect(name.startsWith("ds:global.component.but")).toBe(true);
     }
     // Unknown type → no matches (never throws).
-    expect(read("ds:Nope", "")).toEqual([]);
+    expect(await read("ds:Nope", "")).toEqual([]);
   });
 
-  it("relies only on the frozen { name, type } minimum", () => {
+  it("relies only on the frozen { name, type } minimum", async () => {
     const read = createIndexEntityReader(freshCwd());
     // Every result is a bare name token (string), usable with no other field.
-    for (const name of read("ds:Component", "")) {
+    for (const name of await read("ds:Component", "")) {
       expect(typeof name).toBe("string");
       expect(name.startsWith("ds:")).toBe(true);
     }
   });
 
-  it("is fast (well under the 50ms storeless budget)", () => {
+  it("is fast (well under the 50ms storeless budget)", async () => {
     const read = createIndexEntityReader(freshCwd());
     const start = performance.now();
-    read("ds:Component", "");
+    await read("ds:Component", "");
     expect(performance.now() - start).toBeLessThan(50);
   });
 });
@@ -242,7 +244,7 @@ describe("__complete entity tier wiring", () => {
       runComplete(
         ["block", "lookup", "ds:global.component.but"],
         [lookupModule],
-        indexCompletionEnv(freshCwd()),
+        await indexCompletionEnv(freshCwd()),
       ),
     ).resolves.toContain("ds:global.component.button");
     // Without the env, the entity tier yields nothing (grammar-only).
@@ -263,9 +265,9 @@ describe("readPackIndex answers the boot decision, never around it", () => {
   // `info`, `doctor`, the MCP resource browser and native `prompts/list` all
   // read through this. It takes the decision rather than re-deriving one, so it
   // covers all three arms — including the one a re-derivation gets wrong.
-  it("reads the pack the decision names", () => {
+  it("reads the pack the decision names", async () => {
     projectWithIndex(CRAFTED_INDEX); // plants the pack under a stubbed cache
-    const index = readPackIndex({
+    const index = await readPackIndex({
       kind: "pack",
       dir: packDir(CRAFTED_HASH),
       contentHash: CRAFTED_HASH,
@@ -274,18 +276,18 @@ describe("readPackIndex answers the boot decision, never around it", () => {
     expect(index?.entities.map((entity) => entity.name)).toContain("ex:Button");
   });
 
-  it("reads the embedded snapshot on the embedded arm", () => {
-    const index = readPackIndex({ kind: "embedded" });
+  it("reads the embedded snapshot on the embedded arm", async () => {
+    const index = await readPackIndex({ kind: "embedded" });
     expect(index?.contentHash).toBe(embeddedManifest().contentHash);
   });
 
-  it("reads NOTHING when the store is unavailable", () => {
+  it("reads NOTHING when the store is unavailable", async () => {
     // The row that matters: a project that declared its own packs and never
     // built them must not be listed the distribution's graph while every read
     // of it fails STORE_UNAVAILABLE.
-    expect(readPackIndex({ kind: "unavailable", reason: "not built" })).toBe(
-      undefined,
-    );
+    expect(
+      await readPackIndex({ kind: "unavailable", reason: "not built" }),
+    ).toBe(undefined);
   });
 });
 
@@ -307,9 +309,9 @@ describe("the storeless fast path implements the pointer half", () => {
     mkdirSync(dirname(pointer), { recursive: true });
     writeFileSync(pointer, CRAFTED_HASH); // …but no pack directory for it.
 
-    expect(createIndexEntityReader(cwd)("ds:Component", "")).toEqual([]);
+    expect(await createIndexEntityReader(cwd)("ds:Component", "")).toEqual([]);
     expect(
-      await indexCompletionEnv(cwd).names({ from: "index", type: "" }),
+      (await indexCompletionEnv(cwd)).names({ from: "index", type: "" }),
     ).toEqual([]);
   });
 
@@ -346,9 +348,9 @@ describe("the storeless fast path implements the pointer half", () => {
       kind: "unavailable",
       reason: "packs are configured but the store has not been built",
     });
-    expect(readPackIndex(decision)).toBeUndefined();
+    expect(await readPackIndex(decision)).toBeUndefined();
 
-    expect(createIndexEntityReader(cwd)("ds:Component", "")).toContain(
+    expect(await createIndexEntityReader(cwd)("ds:Component", "")).toContain(
       "ds:global.component.button",
     );
   });

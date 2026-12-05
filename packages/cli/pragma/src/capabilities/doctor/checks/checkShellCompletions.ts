@@ -75,7 +75,7 @@ async function completeProbe(cwd: string): Promise<number> {
   const matches = await runComplete(
     [""],
     capabilities,
-    indexCompletionEnv(cwd),
+    await indexCompletionEnv(cwd),
   );
   return matches.length;
 }

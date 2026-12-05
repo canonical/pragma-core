@@ -42,11 +42,11 @@ export const completeVerb: VerbSpec<Record<string, unknown>, string[]> = {
       import("../../kernel/completion/complete.js"),
       import("../../kernel/completion/entitySource.js"),
       import("../index.js"),
-    ]).then(([completion, entitySource, caps]) =>
+    ]).then(async ([completion, entitySource, caps]) =>
       completion.runComplete(
         (params.words as string[] | undefined) ?? [],
         caps.capabilities,
-        entitySource.indexCompletionEnv(runtime.cwd),
+        await entitySource.indexCompletionEnv(runtime.cwd),
       ),
     ),
 };

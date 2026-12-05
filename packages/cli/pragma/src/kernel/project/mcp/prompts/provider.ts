@@ -71,8 +71,10 @@ export const promptProvider: McpPromptProvider = {
     server.server.setRequestHandler(ListPromptsRequestSchema, async () => {
       await guardStore();
       return {
-        prompts: listPromptSummaries(
-          resolveSources(await runtime.loadConfig(), runtime.cwd),
+        prompts: (
+          await listPromptSummaries(
+            resolveSources(await runtime.loadConfig(), runtime.cwd),
+          )
         ).map((prompt) => ({
           name: prompt.name,
           ...(prompt.description ? { description: prompt.description } : {}),

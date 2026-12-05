@@ -61,11 +61,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { discoverSkills } from "../../capabilities/skill/discover.js";
+import { installedDistribution } from "../distribution/registry.js";
 // Inlined embedded index — its OWN generated module (only the index string), so
 // the storeless `__complete` path never pulls the n-quads/schema/manifest
 // strings that live in `pack.generated.ts`.
 import { DEFAULT_PREFIX_MAP } from "../render/index.js";
-import { indexJson as EMBEDDED_INDEX_JSON } from "../runtime/graphpack/embedded/pack.index.generated.js";
 import type { PackIndex, PackIndexEntity } from "../runtime/graphpack/types.js";
 import { packDir, readActivePack } from "../runtime/paths.js";
 import type { SourcesDecision } from "../runtime/resolveSources.js";
@@ -91,14 +91,14 @@ const INDEX_FILE = "index.json";
  * @param decision - The boot decision from `resolveSources`.
  * @returns The answering pack's index, or `undefined` when none answers.
  */
-export function readPackIndex(
+export async function readPackIndex(
   decision: SourcesDecision,
-): PackIndex | undefined {
+): Promise<PackIndex | undefined> {
   switch (decision.kind) {
     case "pack":
       return readIndexFile(decision.dir);
     case "embedded":
-      return parseIndex(EMBEDDED_INDEX_JSON);
+      return loadEmbeddedIndex();
     case "unavailable":
       return undefined;
   }
@@ -136,6 +136,17 @@ function parseIndex(json: string): PackIndex | undefined {
   }
 }
 
+/**
+ * Load the distribution's snapshot index; `undefined` when it ships none or the
+ * index is malformed.
+ */
+async function loadEmbeddedIndex(): Promise<PackIndex | undefined> {
+  const embedded = installedDistribution().embedded;
+  return embedded === undefined
+    ? undefined
+    : parseIndex(await embedded.index());
+}
+
 /** Read a pack directory's `index.json`; any I/O or parse error is `undefined`. */
 function readIndexFile(dir: string): PackIndex | undefined {
   try {
@@ -151,10 +162,10 @@ function readIndexFile(dir: string): PackIndex | undefined {
  * pointer whose pack the cache lost yields no candidates rather than the
  * snapshot's, which is what the boot decision does with the same state.
  */
-function loadActiveIndex(cwd: string): PackIndex | undefined {
+async function loadActiveIndex(cwd: string): Promise<PackIndex | undefined> {
   const contentHash = readActivePack(cwd);
   return contentHash === undefined
-    ? parseIndex(EMBEDDED_INDEX_JSON)
+    ? loadEmbeddedIndex()
     : readIndexFile(packDir(contentHash));
 }
 
@@ -185,14 +196,11 @@ export function matchesType(entity: PackIndexEntity, type: string): boolean {
  */
 export function createIndexEntityReader(
   cwd: string,
-): (type: string, partial: string) => string[] {
-  let index: PackIndex | undefined;
-  let loaded = false;
-  return (type, partial) => {
-    if (!loaded) {
-      index = loadActiveIndex(cwd);
-      loaded = true;
-    }
+): (type: string, partial: string) => Promise<string[]> {
+  let loading: Promise<PackIndex | undefined> | undefined;
+  return async (type, partial) => {
+    loading ??= loadActiveIndex(cwd);
+    const index = await loading;
     if (!index) return [];
     const names = new Set<string>();
     for (const entity of index.entities) {
@@ -262,24 +270,18 @@ function prefixNames(index: PackIndex | undefined): string[] {
  * reader every name family shares. Wired at the `__complete` fast path (bin) and
  * the `__complete` verb; storeless throughout (see the module docblock).
  *
- * The pack index is loaded once, lazily, and reused across the index and
- * prefixes sources; the skills filesystem walk is memoized to one walk per
+ * The pack index is loaded once, up front, and reused across the index and
+ * prefixes sources (the snapshot's index arrives through an async loader, and
+ * the shell is waiting on this one answer either way); the skills filesystem walk is memoized to one walk per
  * process (the design's perf caveat). Every source returns the FULL candidate
  * list in canonical casing — the resolver ranks/filters against the partial.
  *
  * @param cwd - The project directory (to resolve the active pack + skills).
  * @returns A {@link CompletionEnv} dispatching on {@link CompletionSourceRef}.
  */
-export function indexCompletionEnv(cwd: string): CompletionEnv {
-  let index: PackIndex | undefined;
-  let indexLoaded = false;
-  const getIndex = (): PackIndex | undefined => {
-    if (!indexLoaded) {
-      index = loadActiveIndex(cwd);
-      indexLoaded = true;
-    }
-    return index;
-  };
+export async function indexCompletionEnv(cwd: string): Promise<CompletionEnv> {
+  const index = await loadActiveIndex(cwd);
+  const getIndex = (): PackIndex | undefined => index;
   let skills: readonly string[] | undefined;
   const getSkills = (): readonly string[] => {
     if (skills === undefined) skills = discoverSkills(cwd).map((s) => s.name);

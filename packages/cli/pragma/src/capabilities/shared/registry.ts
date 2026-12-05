@@ -12,13 +12,6 @@
 
 import type { Channel } from "../../kernel/config/types.js";
 
-/**
- * The published package `info`/`upgrade` check for updates: the stable name
- * users installed, so the check answers "is a newer release of the tool
- * available".
- */
-export const PRAGMA_PACKAGE = "@canonical/pragma-cli";
-
 /** Maps each release channel to its corresponding npm dist-tag (internal). */
 const DIST_TAG_MAP: Record<Channel, string> = {
   normal: "latest",

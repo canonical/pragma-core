@@ -96,18 +96,28 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     // is the grammar that type-checks the declared stories, and its own
     // docblock promises it stays zod-free BECAUSE it lands here).
     const graph = [...staticImportGraph(conf)];
+    // The conf's own value imports are DATA: its `package.json` and the two
+    // small generated snapshot modules, each an exported string literal and
+    // nothing else. Every other file on the graph imports types only.
+    const data =
+      /^import (?!type\b).*from "\.\/(package\.json|src\/kernel\/runtime\/graphpack\/embedded\/pack\.(manifest|stories)\.generated\.js)"/;
     for (const file of graph) {
-      expect(readFileSync(file, "utf-8"), file).not.toMatch(
-        /^import (?!type\b)/m,
-      );
+      const valueImports = readFileSync(file, "utf-8")
+        .split("\n")
+        .filter((line) => /^import (?!type\b)/.test(line))
+        .filter((line) => !(file === conf && data.test(line)));
+      expect(valueImports, file).toEqual([]);
     }
     // The enumeration is exact, not a subset: a type import from a module that
     // itself imports something grows this list and fails here.
     expect(graph.map((f) => relative(pkgRoot, f)).sort()).toEqual([
+      "package.json",
       "pragma.conf.ts",
       "src/kernel/config/types.ts",
       "src/kernel/distribution/types.ts",
       "src/kernel/packs/types.ts",
+      "src/kernel/runtime/graphpack/embedded/pack.manifest.generated.ts",
+      "src/kernel/runtime/graphpack/embedded/pack.stories.generated.ts",
     ]);
   });
 
@@ -146,9 +156,6 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
       "../kernel/runtime/loadSession.ts",
     ]) {
       const graph = staticImportGraph(resolve(here, entry));
-      expect(has(graph, "embedded/pack.manifest.generated.ts"), entry).toBe(
-        true,
-      );
       expect(has(graph, "embedded/pack.generated.ts"), entry).toBe(false);
     }
   });

@@ -18,8 +18,8 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { installedDistribution } from "../../distribution/registry.js";
 import type { SourcesDecision } from "../resolveSources.js";
-import { storiesJson } from "./embedded/pack.stories.generated.js";
 import { STORIES_FILE } from "./types.js";
 
 /** One package-declared story as the pack carries it: the file it came from, verbatim. */
@@ -77,7 +77,7 @@ export function activeStories(
         return [];
       }
     case "embedded":
-      return parseRecords(storiesJson);
+      return parseRecords(installedDistribution().embedded?.stories ?? "[]");
     case "unavailable":
       return [];
   }

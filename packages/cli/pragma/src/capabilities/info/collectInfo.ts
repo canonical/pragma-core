@@ -14,6 +14,7 @@
  * the command tree never pulls it onto the `--help` fast path.
  */
 
+import { PACKAGE_NAME } from "../../constants.js";
 import {
   entityTotal,
   readPackIndex,
@@ -25,7 +26,6 @@ import {
   checkRegistryVersion,
   detectInstallSource,
   isSemverNewer,
-  PRAGMA_PACKAGE,
   pmUpdateCommand,
   updateGuidance,
 } from "../shared/index.js";
@@ -45,7 +45,7 @@ export async function collectInfo(runtime: PragmaRuntime): Promise<InfoData> {
   const install = detectInstallSource();
 
   // Update-check: unconditional (no flag exists), 3s timeout, silent-fail.
-  const registry = await checkRegistryVersion(PRAGMA_PACKAGE, config.channel);
+  const registry = await checkRegistryVersion(PACKAGE_NAME, config.channel);
   // Only a GLOBAL install gets a command; every other state gets the honest
   // guidance sentence — a confidently wrong `npm i -g` against a linked
   // checkout would overwrite the development link. An update exists only when
@@ -56,7 +56,7 @@ export async function collectInfo(runtime: PragmaRuntime): Promise<InfoData> {
           current: runtime.version,
           latest: registry.latest,
           ...(install.kind === "global"
-            ? { command: pmUpdateCommand(install, PRAGMA_PACKAGE) }
+            ? { command: pmUpdateCommand(install, PACKAGE_NAME) }
             : { guidance: updateGuidance(install) }),
         }
       : undefined;
@@ -64,7 +64,7 @@ export async function collectInfo(runtime: PragmaRuntime): Promise<InfoData> {
 
   // Entity total: storeless, over the pack the boot decision names — so a
   // configured-but-unbuilt project reports no total rather than the snapshot's.
-  const index = readPackIndex(resolveSources(layers, runtime.cwd));
+  const index = await readPackIndex(resolveSources(layers, runtime.cwd));
   const entities = index ? entityTotal(index) : undefined;
 
   return {

@@ -58,7 +58,7 @@ const HOSTILE_NAMES = [
 ];
 
 describe("injection safety (PROTECTED)", () => {
-  it("buildCompletionModel throws on every hostile verb name", () => {
+  it("buildCompletionModel throws on every hostile verb name", async () => {
     for (const name of HOSTILE_NAMES) {
       expect(() => buildCompletionModel([adversarialModule([name])])).toThrow(
         /unsafe token/,
@@ -101,7 +101,7 @@ describe("injection safety (PROTECTED)", () => {
     expect([...matches].sort()).toEqual([...legitimate].sort());
   });
 
-  it("buildCompletionModel and emitScripts throw for the same hostile grammar", () => {
+  it("buildCompletionModel and emitScripts throw for the same hostile grammar", async () => {
     for (const name of HOSTILE_NAMES) {
       const module = adversarialModule(["thing", name]);
       expect(() => buildCompletionModel([module])).toThrow(/unsafe token/);
@@ -122,14 +122,14 @@ describe("script safety (PROTECTED)", () => {
       .join("\n");
   }
 
-  it("no script ever evals", () => {
+  it("no script ever evals", async () => {
     for (const shell of shells) {
       expect(code(scripts[shell])).not.toMatch(/\beval\b/);
       expect(code(scripts[shell])).not.toContain("`");
     }
   });
 
-  it("every bash compgen -W wordlist is a generator-validated literal", () => {
+  it("every bash compgen -W wordlist is a generator-validated literal", async () => {
     const script = scripts.bash;
     const uses = [...script.matchAll(/compgen -W (\S)/g)];
     expect(uses.length).toBeGreaterThan(0);
@@ -142,18 +142,18 @@ describe("script safety (PROTECTED)", () => {
     }
   });
 
-  it("bash ingests dynamic candidates via mapfile, never word-splitting", () => {
+  it("bash ingests dynamic candidates via mapfile, never word-splitting", async () => {
     expect(scripts.bash).toContain("mapfile -t COMPREPLY < <(");
   });
 
-  it("zsh always guards compadd with -- and splits on newlines only", () => {
+  it("zsh always guards compadd with -- and splits on newlines only", async () => {
     const compadds = [...code(scripts.zsh).matchAll(/compadd (\S+)/g)];
     expect(compadds.length).toBeGreaterThan(0);
     for (const use of compadds) expect(use[1]).toBe("--");
     expect(scripts.zsh).toContain('"${(f)$(');
   });
 
-  it("fish command substitutions are exactly the __complete delegation", () => {
+  it("fish command substitutions are exactly the __complete delegation", async () => {
     const substitutions = [
       ...code(scripts.fish).matchAll(/-a "\(([^)]*)/g),
     ].map((use) => use[1]);
@@ -163,7 +163,7 @@ describe("script safety (PROTECTED)", () => {
     }
   });
 
-  it("every inlined fish/zsh value list is inert", () => {
+  it("every inlined fish/zsh value list is inert", async () => {
     for (const [, list] of code(scripts.fish).matchAll(/-a "([^"(][^"]*)"/g)) {
       expect(list).toMatch(/^[A-Za-z0-9@/:._+ -]*$/);
     }
@@ -220,7 +220,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     resolve(here, "../../capabilities/meta/complete.verb.ts"),
   ];
 
-  it("the completion import graph never reaches boot, config, store, or zod", () => {
+  it("the completion import graph never reaches boot, config, store, or zod", async () => {
     for (const entry of entries) {
       const graph = staticImportGraph(entry);
       // Runtime boot (bootRuntime) — never on the completion path.
@@ -250,7 +250,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     }
   });
 
-  it("the model derivation is reachable from the grammar alone", () => {
+  it("the model derivation is reachable from the grammar alone", async () => {
     const graph = staticImportGraph(resolve(here, "model.ts"));
     expect(has(graph, "kernel/spec/emitSurface.ts")).toBe(true);
     expect(has(graph, "kernel/spec/types.ts")).toBe(true);
@@ -299,7 +299,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     const matches = await runComplete(
       ["block", "lookup", "ds:global.component.but"],
       [lookupModule],
-      indexCompletionEnv(cwd),
+      await indexCompletionEnv(cwd),
     );
     // It DID read the index (a real name came back)…
     expect(matches).toContain("ds:global.component.button");
@@ -312,7 +312,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     // `label`/`altNames` fields — every family completes storelessly against
     // the live capabilities. A fresh cwd → no pointer → the embedded index.
     const cwd = mkdtempSync(join(tmpdir(), "pragma-storeless-src-"));
-    const env = indexCompletionEnv(cwd);
+    const env = await indexCompletionEnv(cwd);
 
     // prefixes: `ds` is in the default display map, so it comes back for `d`.
     await expect(
@@ -348,7 +348,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     expect(vi.mocked(createStore)).not.toHaveBeenCalled();
   });
 
-  it("the spawned __complete fast path answers without touching any state", () => {
+  it("the spawned __complete fast path answers without touching any state", async () => {
     // The perf globalSetup guarantees the emitted `dist/` exists.
     // A FRESH INSTALL, reproduced: nothing is inherited from this process's
     // environment, the cwd holds no config, and $HOME plus all three XDG roots
@@ -409,7 +409,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     expect(readdirSync(emptyCwd)).toEqual([]);
   });
 
-  it("the spawned fast path emits zero bytes for zero candidates, exit 0", () => {
+  it("the spawned fast path emits zero bytes for zero candidates, exit 0", async () => {
     const entry = fileURLToPath(
       new URL("../../../dist/src/bin.js", import.meta.url),
     );

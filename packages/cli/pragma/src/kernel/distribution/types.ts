@@ -64,6 +64,40 @@ export interface DistributionConfig extends RawConfig {
   readonly packs?: readonly DistributionPack[];
 }
 
+/**
+ * The npm package that ships the distribution: what `--version` prints, what
+ * `info` and `upgrade` check and install, and the Node range `doctor` holds the
+ * running Node to. A distribution's own `package.json` satisfies it.
+ */
+export interface DistributionPackage {
+  readonly name: string;
+  readonly version: string;
+  readonly engines: { readonly node: string };
+}
+
+/**
+ * A snapshot of the distribution's graph, shipped inside its package so a fresh
+ * install answers store-backed reads offline (`scripts/bundle.ts` writes it).
+ *
+ * The two small artifacts are plain strings. The two large ones are LOADERS:
+ * the index is read only by completion and the storeless surfaces, the payload
+ * only when the snapshot is first written to the pack cache, and holding either
+ * as a value would parse megabytes on every invocation, `--help` included.
+ */
+export interface EmbeddedSnapshot {
+  /** The snapshot's manifest, as JSON — its provenance and content hash. */
+  readonly manifest: string;
+  /** The read stories the snapshot carries, as JSON. */
+  readonly stories: string;
+  /** Load the snapshot's entity index, as JSON. */
+  readonly index: () => Promise<string>;
+  /** Load the snapshot's graph (N-Quads) and SHACL schema (JSON). */
+  readonly data: () => Promise<{
+    readonly dataNq: string;
+    readonly schemaJson: string;
+  }>;
+}
+
 /** Everything one command line is built from. */
 export interface Distribution {
   /** The distribution's configuration. */
@@ -75,4 +109,13 @@ export interface Distribution {
   readonly configFile: string;
   /** The domain terms the kernel reads the distribution's graph with. */
   readonly vocabulary: DeclaredVocabulary;
+  /** The package that ships the distribution. */
+  readonly package: DistributionPackage;
+  /**
+   * The directory of skills the package ships, offered after a project's own
+   * and the installed ones. Absent when it ships none.
+   */
+  readonly skillsDir?: URL;
+  /** The graph snapshot the package ships. Absent when it ships none. */
+  readonly embedded?: EmbeddedSnapshot;
 }

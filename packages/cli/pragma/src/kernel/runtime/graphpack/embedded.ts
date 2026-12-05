@@ -1,7 +1,7 @@
 /**
- * The embedded pack: the distribution's own graph, compiled from the packs
- * `pragma.conf.ts` declares and inlined into the source as escaped strings
- * (`pack.generated.ts`, produced by `scripts/bundle.ts`). It is the store the
+ * The embedded pack: the distribution's own graph, compiled from the packs it
+ * declares and inlined into its package as escaped strings (the distribution's
+ * `embedded` snapshot, produced by its bundle script). It is the store the
  * CLI boots when the user has not pinned their own packs and has not built
  * anything yet — so a fresh install answers real store-backed reads with no
  * network, no cache, and no git credentials.
@@ -38,10 +38,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { installedDistribution } from "../../distribution/registry.js";
+import type { EmbeddedSnapshot } from "../../distribution/types.js";
 import { packDir } from "../paths.js";
-import { indexJson } from "./embedded/pack.index.generated.js";
-import { manifestJson } from "./embedded/pack.manifest.generated.js";
-import { storiesJson } from "./embedded/pack.stories.generated.js";
 import { packIsComplete } from "./manifest.js";
 import { manifestSchema } from "./schemas.js";
 import {
@@ -55,6 +54,29 @@ import {
 } from "./types.js";
 
 /**
+ * The installed distribution's snapshot.
+ *
+ * @throws Error when it ships none — a boot decision of `embedded` is only
+ *   ever made for a distribution that does (`resolveSources`).
+ */
+function snapshot(): EmbeddedSnapshot {
+  const { embedded } = installedDistribution();
+  if (embedded === undefined) {
+    throw new Error("This distribution ships no graph snapshot.");
+  }
+  return embedded;
+}
+
+/**
+ * Load the embedded pack's entity index, as JSON.
+ *
+ * @returns The index JSON.
+ */
+export function embeddedIndexJson(): Promise<string> {
+  return snapshot().index();
+}
+
+/**
  * The embedded pack's manifest, parsed from the inlined string.
  *
  * Carries the provenance `sources status` and `doctor` report — `sourceRef`
@@ -64,7 +86,7 @@ import {
  * materialize the 1.9 MB pack just to describe it.
  */
 export function embeddedManifest(): Manifest {
-  return manifestSchema.parse(JSON.parse(manifestJson));
+  return manifestSchema.parse(JSON.parse(snapshot().manifest));
 }
 
 /**
@@ -84,7 +106,9 @@ export async function materializeEmbeddedPack(): Promise<string> {
   // payload, and it is the branch that does NOT run once the pack is cached.
   // A static import would parse ~2.1 MB of inlined n-quads on every boot to
   // reach a return statement six lines above.
-  const { dataNq, schemaJson } = await import("./embedded/pack.generated.js");
+  const embedded = snapshot();
+  const { dataNq, schemaJson } = await embedded.data();
+  const indexJson = await embedded.index();
 
   // The temp directory is a sibling of the pack, so the rename that publishes
   // it never crosses a filesystem.
@@ -98,9 +122,9 @@ export async function materializeEmbeddedPack(): Promise<string> {
     );
     writeFileSync(join(temp, SCHEMA_FILE), schemaJson);
     writeFileSync(join(temp, INDEX_FILE), indexJson);
-    writeFileSync(join(temp, STORIES_FILE), storiesJson);
+    writeFileSync(join(temp, STORIES_FILE), embedded.stories);
     // Written last — the completeness marker.
-    writeFileSync(join(temp, MANIFEST_FILE), manifestJson);
+    writeFileSync(join(temp, MANIFEST_FILE), embedded.manifest);
     if (!packIsComplete(dir)) {
       rmSync(dir, { recursive: true, force: true });
       renameSync(temp, dir);

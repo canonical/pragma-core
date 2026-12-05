@@ -5,7 +5,10 @@
 
 export { installDistribution, installedDistribution } from "./registry.js";
 export type {
+  DeclaredVocabulary,
   Distribution,
   DistributionConfig,
   DistributionPack,
+  DistributionPackage,
+  EmbeddedSnapshot,
 } from "./types.js";

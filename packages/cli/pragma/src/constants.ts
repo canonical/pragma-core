@@ -16,12 +16,16 @@
  * validator closes the `detail` field over them.
  */
 
-import pkg from "../package.json" with { type: "json" };
 import { DETAIL_LEVELS, type DetailLevel } from "./kernel/config/types.js";
 import { installedDistribution } from "./kernel/distribution/registry.js";
 
+const distribution = installedDistribution();
+
 /** The installed distribution's configuration — the identity projected below. */
-const identity = installedDistribution().config;
+const identity = distribution.config;
+
+/** The package that ships the distribution. */
+const pkg = distribution.package;
 
 /** CLI binary name — the distribution's `name`. */
 const BIN_NAME = identity.name;
@@ -41,20 +45,21 @@ const PROGRAM_DESCRIPTION = identity.help;
 /** Where the distribution asks users to file issues and feedback. */
 const ISSUES_URL = identity.issuesUrl;
 
-/** Semver version string read from package.json. */
+/** Semver version string of the package that ships the distribution. */
 const VERSION: string = pkg.version;
 
 /**
- * The published package name, read from package.json — what another copy of
- * THIS package on disk identifies itself as, so a manifest found beside a
+ * The published package name of the distribution — what `info` and `upgrade`
+ * check and install, and what another copy of THIS package on disk identifies
+ * itself as, so a manifest found beside a
  * skill directory can be told apart from any other package that happens to
  * ship a directory of the same name.
  */
 const PACKAGE_NAME: string = pkg.name;
 
 /**
- * The Node.js range this distribution supports, read from `engines.node` in
- * package.json so the manifest stays the single statement of the floor. The
+ * The Node.js range this distribution supports, read from its package's
+ * `engines.node` so the manifest stays the single statement of the floor. The
  * doctor check quotes it, and `isSupportedNodeVersion` is pinned to it by test.
  */
 const SUPPORTED_NODE_RANGE: string = pkg.engines.node;
@@ -80,6 +85,13 @@ const PROJECT_CONFIG_FILENAME = `${identity.name}.config.ts`;
  * sentences.
  */
 const RECOVERY_CLI_PREFIX = `${identity.name} `;
+
+/**
+ * The prefix of the environment variables the program reads — the
+ * distribution's name in upper case, with any character a variable name cannot
+ * hold turned into `_` (`pragma` reads `PRAGMA_NO_AUTO_LLM`).
+ */
+const ENV_PREFIX = identity.name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
 
 /** The output formats the renderer selects between (`llm` = condensed Markdown). */
 const OUTPUT_FORMATS = ["plain", "llm", "json"] as const;
@@ -119,6 +131,7 @@ export {
   BIN_NAME,
   DEFAULT_DETAIL_LEVEL,
   DETAIL_LEVELS,
+  ENV_PREFIX,
   ISSUES_URL,
   MCP_SERVER_NAME,
   OUTPUT_FORMATS,

@@ -61,7 +61,7 @@ describe("verb-level candidates: the SET matches the live surface", () => {
     ([, verbs]) => verbs.length > 1,
   );
 
-  it("has at least one multi-verb noun to sweep", () => {
+  it("has at least one multi-verb noun to sweep", async () => {
     expect(multiVerbNouns.length).toBeGreaterThan(0);
   });
 
@@ -75,7 +75,7 @@ describe("verb-level candidates: the SET matches the live surface", () => {
 });
 
 describe("flags are kebab-cased at emission (the live, testable guarantee)", () => {
-  it("every emitted flag is kebab-case, never camelCase", () => {
+  it("every emitted flag is kebab-case, never camelCase", async () => {
     const { nouns } = emitSurface(capabilities);
     let sawAtLeastOneFlag = false;
     for (const { verbs } of Object.values(nouns)) {
@@ -102,7 +102,7 @@ describe("entity params resolve from the project's built pack, not the embedded 
       const all = await runComplete(
         ["block", "lookup", ""],
         capabilities,
-        indexCompletionEnv(fixture.cwd),
+        await indexCompletionEnv(fixture.cwd),
       );
       // The four `ds:Component` subjects the canonical fixture declares
       // (`blockGraph.ts`'s Button/Modal plus `canonical.ts`'s LXD Panel and
@@ -122,7 +122,7 @@ describe("entity params resolve from the project's built pack, not the embedded 
       const narrowed = await runComplete(
         ["block", "lookup", "ds:b"],
         capabilities,
-        indexCompletionEnv(fixture.cwd),
+        await indexCompletionEnv(fixture.cwd),
       );
       // Every ranked candidate carries the partial (case-insensitive), and the
       // filter is strictly narrowing — the ranker really ran over this index.

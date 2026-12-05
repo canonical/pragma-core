@@ -24,7 +24,11 @@
  * (`--format json`) and equals (`--format=json`) forms are recognized.
  */
 
-import { DETAIL_LEVELS, type DetailLevel } from "../../../constants.js";
+import {
+  DETAIL_LEVELS,
+  type DetailLevel,
+  ENV_PREFIX,
+} from "../../../constants.js";
 import { stdoutIsCaptured } from "../../interactivity.js";
 import type { GlobalFlags } from "../../runtime/index.js";
 
@@ -157,7 +161,7 @@ function readOutputEnvironment(): OutputEnvironment {
     // The OUTPUT-SHAPE question, on stdout — not the prompting one. A run whose
     // stdout is captured may still have a terminal to prompt on (`canPrompt`).
     isTty: !stdoutIsCaptured(),
-    noAutoLlm: Boolean(process.env.PRAGMA_NO_AUTO_LLM),
+    noAutoLlm: Boolean(process.env[`${ENV_PREFIX}_NO_AUTO_LLM`]),
   };
 }
 
@@ -177,7 +181,7 @@ function readDetail(argv: readonly string[]): DetailLevel | undefined {
  * redirected — the shape an agent captures), `llm` defaults to true so agents
  * get condensed Markdown without a flag. Any explicit `--format` overrides it —
  * `--format plain` forces human output down a pipe, `--format llm` forces the
- * condensed form even on a TTY — as does `PRAGMA_NO_AUTO_LLM`.
+ * condensed form even on a TTY — as does `<NAME>_NO_AUTO_LLM` (`ENV_PREFIX`).
  *
  * @param argv - The user's arguments (no `node`/script prefix).
  * @param env - Output environment probe (defaults to the real process).

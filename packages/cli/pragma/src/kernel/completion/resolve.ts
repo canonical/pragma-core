@@ -15,6 +15,7 @@
  * Structural candidates were already asserted safe when the model was built.
  */
 
+import { ENV_PREFIX } from "../../constants.js";
 import { findNoun, SAFE_TOKEN_RE } from "./model.js";
 import { filterPrefix, MAX_CANDIDATES, rankCandidates } from "./rank.js";
 import type {
@@ -25,7 +26,7 @@ import type {
 } from "./types.js";
 
 /**
- * Write a completion debug line to stderr when `PRAGMA_COMPLETE_DEBUG=1`.
+ * Write a completion debug line to stderr when `<NAME>_COMPLETE_DEBUG=1` (`ENV_PREFIX`).
  * Silent otherwise — stdout is reserved for candidates, and stderr must not
  * leak into shell buffers during normal completion.
  *
@@ -33,7 +34,7 @@ import type {
  * @note Impure — reads the environment, writes stderr.
  */
 export function completionDebug(message: string): void {
-  if (process.env.PRAGMA_COMPLETE_DEBUG === "1") {
+  if (process.env[`${ENV_PREFIX}_COMPLETE_DEBUG`] === "1") {
     process.stderr.write(`[complete] ${message}\n`);
   }
 }

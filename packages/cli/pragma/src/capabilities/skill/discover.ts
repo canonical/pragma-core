@@ -5,7 +5,7 @@
  * `description`, and the #856 `prompt` flag among others). Skills are discovered
  * from conventional roots — project skills under `<cwd>/.pragma/skills`, which
  * take precedence, then installed skills under `$XDG_DATA_HOME/pragma/skills`,
- * then the BUNDLED snapshot this package ships (`bundled-skills/`) — with
+ * then the BUNDLED snapshot the distribution's package ships (`skillsDir`) — with
  * missing files and invalid frontmatter skipped gracefully. Reads only the
  * filesystem, never the graph store, so `skill list`/`lookup` are storeless
  * (needsStore: false).
@@ -13,9 +13,10 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BIN_NAME } from "../../constants.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 
 /** Parsed SKILL.md frontmatter. */
 export interface SkillFrontmatter {
@@ -136,61 +137,27 @@ export function projectSkillsDir(cwd: string): string {
 }
 
 /**
- * The directory name of the SNAPSHOT of pack skills this package ships, at its
- * own root. Written by `scripts/bundle.ts` and COMMITTED, exactly as
- * `src/kernel/runtime/graphpack/embedded/pack.generated.ts` is — see
- * {@link bundledSkillsDir}.
- */
-const BUNDLED_SKILLS_DIRNAME = "bundled-skills";
-
-/**
- * How far above this module the package root can be. `src/capabilities/skill`
- * is three levels up; the emitted `dist/src/capabilities/skill` is four. The
- * bound exists so a tree that is MISSING the artifact stops at the package
- * instead of walking to `/` and adopting an unrelated directory.
- */
-const BUNDLED_SEARCH_DEPTH = 6;
-
-/**
- * The BUNDLED-skills root: `<package root>/bundled-skills`, the snapshot of the
- * declared packs' `skills/<name>/` that `scripts/bundle.ts` commits alongside
- * the embedded graph — `undefined` when this build ships none.
+ * The BUNDLED-skills root: the snapshot of the declared packs' `skills/<name>/`
+ * the distribution's package ships beside its embedded graph (`skillsDir`) —
+ * `undefined` when the distribution declares none or the directory is absent.
  *
- * WHY IT EXISTS. The embedded pack (`pack.generated.ts`) is what lets a fresh
- * install answer `block lookup` offline. The skills came out of the very same
+ * WHY IT EXISTS. The embedded pack is what lets a fresh install answer
+ * `block lookup` offline. The skills came out of the very same
  * `resolvePackage` calls and were left on the build machine's disk, so the same
  * fresh install listed ZERO skills and told the user to run `sources update`
  * first — a network round trip and two commands for something already resolved
  * at release time. This is the skills half of the snapshot the graph has had
  * all along.
  *
- * WHY IT IS FOUND BY WALKING UP rather than by a fixed relative path. `files`
- * ships BOTH `src` and `dist`, and `tsconfig.build.json` sets `rootDir: "."`,
- * so this module runs from `src/capabilities/skill/` in a source or test run
- * and from `dist/src/capabilities/skill/` in the shipped one — the package root
- * is three levels up in one and four in the other, and no single
- * `new URL("../../..")` is right for both. The walk anchors on the artifact's
- * own name sitting NEXT TO a `package.json`, which is true only at the package
- * root: `dist/` carries a `package.json` too (`resolveJsonModule` copies it)
- * but never the snapshot.
- *
- * @returns The bundled root, or `undefined` when no ancestor holds one.
- * @note Impure — stats up to {@link BUNDLED_SEARCH_DEPTH} ancestor directories.
- *   Reached from the `__complete` fast path, so it stays `node:fs` /
- *   `node:path` / `node:url` only and costs a handful of `stat`s.
+ * @returns The bundled root, or `undefined` when none ships.
+ * @note Impure — stats one directory. Reached from the `__complete` fast path,
+ *   so it stays `node:fs` / `node:url` only.
  */
 export function bundledSkillsDir(): string | undefined {
-  let dir = dirname(fileURLToPath(import.meta.url));
-  for (let up = 0; up < BUNDLED_SEARCH_DEPTH; up += 1) {
-    const candidate = join(dir, BUNDLED_SKILLS_DIRNAME);
-    if (existsSync(join(dir, "package.json")) && existsSync(candidate)) {
-      return candidate;
-    }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return undefined;
+  const declared = installedDistribution().skillsDir;
+  if (declared === undefined) return undefined;
+  const dir = fileURLToPath(declared).replace(/[\\/]$/, "");
+  return existsSync(dir) ? dir : undefined;
 }
 
 /**

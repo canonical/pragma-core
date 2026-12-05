@@ -26,6 +26,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PACKAGE_NAME } from "../../constants.js";
 import type { ConfigLayers } from "../../kernel/config/types.js";
 import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";
 import {
@@ -33,7 +34,6 @@ import {
   parsePackDeclaration,
 } from "../../kernel/runtime/refs/parseRef.js";
 import { resolveSources } from "../../kernel/runtime/resolveSources.js";
-import { PRAGMA_PACKAGE } from "./registry.js";
 
 /** One part of the running CLI that is past its release. */
 export interface UnreleasedPart {
@@ -178,7 +178,7 @@ function findCliRoot(): string | undefined {
     const manifest = join(dir, "package.json");
     if (existsSync(manifest)) {
       try {
-        if (JSON.parse(readFileSync(manifest, "utf-8")).name === PRAGMA_PACKAGE)
+        if (JSON.parse(readFileSync(manifest, "utf-8")).name === PACKAGE_NAME)
           root = dir;
       } catch {
         // An unreadable package.json is not ours; keep walking.

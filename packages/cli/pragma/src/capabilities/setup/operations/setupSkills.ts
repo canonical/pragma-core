@@ -69,7 +69,16 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   deleteFile,
   mkdir,
@@ -78,6 +87,7 @@ import {
   type Task,
 } from "@canonical/task";
 import { BIN_NAME, PACKAGE_NAME, VERSION } from "../../../constants.js";
+import { installedDistribution } from "../../../kernel/distribution/registry.js";
 import type { PragmaRuntime } from "../../../kernel/runtime/index.js";
 import type { Scope } from "../types.js";
 
@@ -277,12 +287,17 @@ export function withinAnyRoot(
 }
 
 /**
- * The directory a release's bundled skills live in, inside the package.
+ * The name of the directory a release's bundled skills live in, inside the
+ * package — the basename of the distribution's `skillsDir`, or `undefined`
+ * when it ships none.
  *
- * Named here because it is the ONE shape that identifies a link as pragma's
- * without asking where the package currently sits.
+ * Named here because it is the ONE shape that identifies a link as this
+ * distribution's without asking where the package currently sits.
  */
-const BUNDLED_DIR_SEGMENT = "bundled-skills";
+const BUNDLED_DIR_SEGMENT: string | undefined = (() => {
+  const declared = installedDistribution().skillsDir;
+  return declared === undefined ? undefined : basename(fileURLToPath(declared));
+})();
 
 /**
  * Whether this link is pragma's to rewrite or remove.
@@ -315,6 +330,7 @@ function ownsLink(
   rawTarget: string,
 ): boolean {
   if (withinAnyRoot(roots, linkPath, rawTarget)) return true;
+  if (BUNDLED_DIR_SEGMENT === undefined) return false;
   return resolve(dirname(linkPath), rawTarget)
     .split(sep)
     .includes(BUNDLED_DIR_SEGMENT);
@@ -418,6 +434,7 @@ function sameContent(shipped: string, candidate: string): boolean {
  * @note Impure — reads one `package.json`.
  */
 function shippedVersionOf(path: string): string | undefined {
+  if (BUNDLED_DIR_SEGMENT === undefined) return undefined;
   const segments = path.split(sep);
   const at = segments.lastIndexOf(BUNDLED_DIR_SEGMENT);
   if (at < 1) return undefined;

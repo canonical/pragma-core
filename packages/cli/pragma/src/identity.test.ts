@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import chalk from "chalk";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { installDistribution } from "./kernel/distribution/registry.js";
@@ -24,6 +25,15 @@ installDistribution({
     detail: "standard",
   },
   configFile: "recipes.conf.ts",
+  package: {
+    name: "@example/recipes-cli",
+    version: "9.9.9",
+    engines: { node: ">=24" },
+  },
+  // The fork's package ships its own skills directory, at a path of its own.
+  skillsDir: pathToFileURL(
+    `${mkdtempSync(join(tmpdir(), "recipes-skills-"))}/`,
+  ),
   // The fork's domain vocabulary, declared beside its identity. Every read of
   // a domain term must follow from THIS object, which the last case below
   // asserts by capturing the SPARQL the readers actually emit.
@@ -241,6 +251,28 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     for (const root of namespaced) {
       expect(root).not.toMatch(THIS_DISTRIBUTION);
     }
+  });
+
+  it("boots from no snapshot when the fork ships none", async () => {
+    // A distribution without `embedded` must never be answered by another
+    // distribution's graph: a fresh install with no built pack is unavailable,
+    // and the snapshot's arms read as empty rather than throwing.
+    const { resolveSources } = await import(
+      "./kernel/runtime/resolveSources.js"
+    );
+    const { activeStories } = await import(
+      "./kernel/runtime/graphpack/stories.js"
+    );
+    const { readPackIndex } = await import(
+      "./kernel/completion/entitySource.js"
+    );
+    const decision = resolveSources(
+      { origins: { packs: "default" } } as never,
+      mkdtempSync(join(tmpdir(), "identity-boot-")),
+    );
+    expect(decision.kind).toBe("unavailable");
+    expect(activeStories({ kind: "embedded" })).toEqual([]);
+    expect(await readPackIndex({ kind: "embedded" })).toBeUndefined();
   });
 
   it("introduces its MCP server on the wire under the fork's name", async () => {

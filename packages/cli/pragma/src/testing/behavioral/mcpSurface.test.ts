@@ -53,7 +53,7 @@ beforeAll(async () => {
   });
   mcp = await projectMcp(capabilities, fixture.cwd);
   registeredTools = await mcp.listTools();
-  activeIndex = readPackIndex(
+  activeIndex = await readPackIndex(
     resolveSources(await fixture.runtime.loadConfig(), fixture.cwd),
   );
 
@@ -110,7 +110,7 @@ function representativeValue(
 }
 
 describe("every MCP tool is callable and returns a well-formed envelope (B4)", () => {
-  it("has tools to sweep", () => {
+  it("has tools to sweep", async () => {
     expect(everyExposedVerb.length).toBeGreaterThan(0);
   });
 

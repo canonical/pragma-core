@@ -26,6 +26,7 @@
  */
 
 import { $, exec, gen, info, type Task, warn } from "@canonical/task";
+import { PACKAGE_NAME } from "../../constants.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import {
   assertExecOk,
@@ -33,7 +34,6 @@ import {
   detectInstallSource,
   guardMissingBinary,
   isSemverNewer,
-  PRAGMA_PACKAGE,
   pmUpdateCommand,
   updateGuidance,
 } from "../shared/index.js";
@@ -58,13 +58,13 @@ export async function runUpgrade(
   // must never be handed `npm i -g`: it would overwrite the development link.
   const command =
     install.kind === "global"
-      ? pmUpdateCommand(install, PRAGMA_PACKAGE)
+      ? pmUpdateCommand(install, PACKAGE_NAME)
       : undefined;
   const pm = install.label;
   const kind = install.kind;
   const current = rt.version;
 
-  const registry = await checkRegistryVersion(PRAGMA_PACKAGE, channel);
+  const registry = await checkRegistryVersion(PACKAGE_NAME, channel);
 
   if (registry === undefined) {
     const data: UpgradeData = {
@@ -124,7 +124,7 @@ export async function runUpgrade(
     });
   }
 
-  const updateCommand = pmUpdateCommand(install, PRAGMA_PACKAGE);
+  const updateCommand = pmUpdateCommand(install, PACKAGE_NAME);
   const data: UpgradeData = {
     pm,
     kind,

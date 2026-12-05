@@ -132,7 +132,7 @@ export async function checkPackageRefs(
     };
   }
 
-  const index = readPackIndex(decision);
+  const index = await readPackIndex(decision);
   const entities = (index ? entityTotal(index) : 0).toLocaleString();
   // The pack DOES answer reads, so the check itself passes; the ignored stories
   // are failing sub-items under it. (A `warn` status would ripple through the

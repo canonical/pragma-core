@@ -42,6 +42,7 @@
 import { existsSync } from "node:fs";
 import { BIN_NAME, VERSION } from "../../constants.js";
 import type { ConfigLayers } from "../config/types.js";
+import { installedDistribution } from "../distribution/registry.js";
 import { packArtifactsPresent, readManifest } from "./graphpack/manifest.js";
 import { packIsOlderThanCli } from "./packVersion.js";
 import { packDir, readActivePack } from "./paths.js";
@@ -112,6 +113,7 @@ export function resolveSources(
   cwd: string,
 ): SourcesDecision {
   const contentHash = readActivePack(cwd);
+  const shipsSnapshot = installedDistribution().embedded !== undefined;
   if (contentHash !== undefined) {
     const dir = packDir(contentHash);
     // The manifest is read ONCE and used twice — for completeness (the half of
@@ -123,6 +125,7 @@ export function resolveSources(
     if (manifest !== undefined && packArtifactsPresent(dir)) {
       if (
         layers.origins.packs === "default" &&
+        shipsSnapshot &&
         packIsOlderThanCli(manifest.version, VERSION)
       ) {
         return {
@@ -149,7 +152,12 @@ export function resolveSources(
   }
 
   if (layers.origins.packs === "default") {
-    return { kind: "embedded" };
+    return shipsSnapshot
+      ? { kind: "embedded" }
+      : {
+          kind: "unavailable",
+          reason: "the store has not been built and no snapshot ships",
+        };
   }
   return {
     kind: "unavailable",
