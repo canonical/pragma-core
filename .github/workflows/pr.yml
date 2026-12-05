@@ -36,7 +36,7 @@ jobs:
         # How many test tasks Nx runs at once on the 4-core runner, written
         # out rather than left to Nx's default.
       - name: Test
-        run: bunx nx affected -t test --parallel=4 --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
+        run: bunx nx affected -t test --parallel=2 --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
         env:
           NX_PROFILE: nx-profile.json
 
