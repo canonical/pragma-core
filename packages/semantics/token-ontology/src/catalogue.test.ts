@@ -109,7 +109,7 @@ describe("KNOWN_CHANNELS partitions the channel variables", () => {
 
 describe("the six laws", () => {
   it("L1 records every declaration, and one foreign property", () => {
-    expect(findings.l1.declarations).toBe(1919);
+    expect(findings.l1.declarations).toBe(1908);
     expect(findings.l1.files).toBe(11);
     // `color-scheme` is not a custom property, so no term holds it. Pinned so
     // a second foreign property is a decision rather than a surprise.
@@ -117,18 +117,20 @@ describe("the six laws", () => {
   });
 
   it("L2 mints a distinct slug per condition", () => {
-    expect(findings.l2.conditions).toBe(31);
+    expect(findings.l2.conditions).toBe(30);
     expect(findings.l2.slugs).toBe(findings.l2.conditions);
   });
 
   it("L3 joins every symbol-bearing declaration to a resolved value", () => {
     // Zero missing is the law. `matched` rose from 1,204 to 1,384 when the 25
     // channels gained dt:ofSymbol and S3 gained their 165 positions, and
-    // `no-symbol` fell by the same 165.
+    // `no-symbol` fell by the same 165. It fell to 1,376 when severity lost
+    // the success context and its eight channel positions, and `no-symbol`
+    // to 793 with its three declarations that name no symbol.
     expect(findings.l3.missing).toBe(0);
     expect(findings.l3.declined).toBe(0);
-    expect(findings.l3.matched).toBe(1384);
-    expect(findings.l3.noSymbol).toBe(796);
+    expect(findings.l3.matched).toBe(1376);
+    expect(findings.l3.noSymbol).toBe(793);
     // The typography slots, PRA-157: artifact ids that are not symbols, so
     // they carry no dt:ofSymbol rather than a dangling IRI.
     expect(findings.l3.phantoms).toBe(187);
@@ -136,7 +138,7 @@ describe("the six laws", () => {
 
   it("L4 names no coordinate S2 does not have", () => {
     expect(findings.l4.unknown).toEqual([]);
-    expect(findings.l4.named).toBe(23);
+    expect(findings.l4.named).toBe(22);
   });
 
   it("L5 leaves no referenced variable outside the catalogue", () => {

@@ -486,7 +486,7 @@ describe("3.4b canonical naming and exact typography", () => {
 describe("3.5 modifiers.{family}.css", () => {
   const families = [
     "anticipation",
-    "criticality",
+    "severity",
     "emphasis",
     "importance",
   ] as const;
@@ -723,7 +723,7 @@ describe("3.8 cross-file consistency", () => {
     "modifiers.spacing.css": ["sets.primitive.css"],
     "modifiers.typography.css": ["sets.primitive.css"],
     "modifiers.anticipation.css": ["modifiers.theme.css"],
-    "modifiers.criticality.css": ["modifiers.theme.css"],
+    "modifiers.severity.css": ["modifiers.theme.css"],
     "modifiers.emphasis.css": ["modifiers.theme.css"],
     "modifiers.importance.css": ["modifiers.theme.css"],
     "modifiers.lifecycle.css": ["modifiers.theme.css"],
@@ -733,7 +733,7 @@ describe("3.8 cross-file consistency", () => {
       "sets.primitive.css",
       "modifiers.theme.css",
       "modifiers.anticipation.css",
-      "modifiers.criticality.css",
+      "modifiers.severity.css",
       "modifiers.emphasis.css",
       "modifiers.importance.css",
       "modifiers.lifecycle.css",
@@ -846,7 +846,7 @@ describe("3.8 cross-file consistency", () => {
   it("modifier var() targets exist in modifiers.theme.css or sets.primitive.css", () => {
     const familyFiles = [
       "modifiers.anticipation.css",
-      "modifiers.criticality.css",
+      "modifiers.severity.css",
       "modifiers.emphasis.css",
     ];
     const missing: string[] = [];
@@ -929,7 +929,7 @@ describe("3.8 cross-file consistency", () => {
 
     const modifierFiles = [
       "modifiers.anticipation.css",
-      "modifiers.criticality.css",
+      "modifiers.severity.css",
       "modifiers.emphasis.css",
       "modifiers.importance.css",
     ];

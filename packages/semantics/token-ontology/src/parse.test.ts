@@ -56,15 +56,16 @@ describe("the strata hold what the populator reported", () => {
       .length;
 
   it.each([
-    [`${W3C}File`, 46],
+    [`${W3C}File`, 45],
     // 1326 includes the 68 new authored definitions from the baseline and
     // product-spacing documents, after the prior 30 identity rebinds were
-    // removed from layer1 and modal.
+    // removed from layer1 and modal. 1318 after the eight tokens of the
+    // severity success context were removed.
     // authored (15 each) are no longer tokens anywhere. They stated a RESET —
     // an alias naming the node it sat on — which the source cannot express
     // once the override moves to $root, so the CSS profile carries them.
-    [`${W3C}Token`, 1326],
-    [`${W3C}ResolverContext`, 44],
+    [`${W3C}Token`, 1318],
+    [`${W3C}ResolverContext`, 43],
     [`${W3C}ResolverModifier`, 10],
     // 760 = the 735 authored symbols of s1, plus the 25 channels s2 mints
     // from coverage. The channels are symbols like any other; what makes one a
@@ -73,12 +74,12 @@ describe("the strata hold what the populator reported", () => {
     // Breakpoint no longer covers a semantic token after its baseline is
     // retired, so the observed-coverage draft omits that empty contract.
     [`${DT}Contract`, 9],
-    [`${DT}Coordinate`, 36],
-    // 1,252 = 1,087 along mode, plus one channel routing per (channel x
-    // coordinate) pair the platform provisions — 165. Not 330: a routing
+    [`${DT}Coordinate`, 35],
+    // 1,244 = 1,087 along mode, plus one channel routing per (channel x
+    // coordinate) pair the platform provisions — 157. Not 314: a routing
     // carries no value of its own, so there is nothing for a second row at
     // color.dark to hold, and the mode coordinate is off the node.
-    [`${DT}ResolvedValue`, 1252],
+    [`${DT}ResolvedValue`, 1244],
   ])("%s → %i", (cls, expected) => {
     expect(countOf(cls)).toBe(expected);
   });

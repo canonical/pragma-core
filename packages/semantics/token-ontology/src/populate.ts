@@ -660,7 +660,7 @@ const FAMILY_ENCODING: Record<string, string> = {
   theme: "color",
   surface: "surface",
   anticipation: "anticipation",
-  criticality: "criticality",
+  severity: "severity",
   emphasis: "emphasis",
   importance: "importance",
   lifecycle: "lifecycle",
@@ -684,7 +684,7 @@ const LEVEL: Record<string, string> = {
   typography: "dt:level.shell",
   surface: "dt:level.layout",
   anticipation: "dt:level.local",
-  criticality: "dt:level.local",
+  severity: "dt:level.local",
   emphasis: "dt:level.local",
   importance: "dt:level.local",
   lifecycle: "dt:level.local",
@@ -986,7 +986,7 @@ interface Routing {
  * because a naming rule is wrong: `modifier.X` at coordinate C is NOT the
  * symbol `X.<last segment of C>`. Measured against the catalogue's 175 channel
  * declarations, that rule names the right symbol 102 times and the wrong one
- * 73 — every lifecycle and release position aliases the criticality ramp,
+ * 73 — every lifecycle and release position aliases the severity ramp,
  * `caution` aliases `warning`, the surface channels are emitted at their base
  * symbol's own value under layer1 and modal — and it invents symbols the
  * platform never emits. The platform's own routing is right 175 times.

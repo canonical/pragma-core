@@ -294,8 +294,8 @@ export function channelSymbol(variable: string, symbols: Set<string>): string {
 // ---------------------------------------------------------------------------
 
 interface Algebra {
-  coordinates: Set<string>; // "color.dark", "criticality.success", …
-  byContextName: Map<string, string>; // "success" → "criticality.success"
+  coordinates: Set<string>; // "color.dark", "severity.error", …
+  byContextName: Map<string, string>; // "error" → "severity.error"
   symbols: Set<string>; // every dt:TokenSymbol in S1
 }
 

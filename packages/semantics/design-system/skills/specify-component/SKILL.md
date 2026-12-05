@@ -328,7 +328,7 @@ renders SKILL.md only — open that file directly for the complete spec).
 
 **A modifier family the spec claims is expressed in the anatomy by CONSUMING its
 channel, never by naming it.** There is no style key, `@state` or `switch`
-discriminator that takes a family name, so an anatomy that supports Criticality on its
+discriminator that takes a family name, so an anatomy that supports Severity on its
 fill colour says so by binding the channel of the symbol the fill reads —
 `appearance.background: [modifier.color.foreground.primary, color.foreground.primary]`
 for a filled surface, `typography.color: [modifier.color.text, color.text]` for text.
