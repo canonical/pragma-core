@@ -23,6 +23,6 @@ Standards documentation generated from the code-standards ontology.
   - Unit Testing
 - [TSDoc](./tsdoc.md) (3)
 - [Turtle](./turtle.md) (4)
-- [UI Blocks](./ui-blocks.md) (9)
+- [UI Blocks](./ui-blocks.md) (10)
   - No-JavaScript
 - [Web Components](./webcomponents.md) (6)

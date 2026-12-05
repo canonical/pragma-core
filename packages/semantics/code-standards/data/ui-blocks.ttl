@@ -211,6 +211,37 @@ cs:ui_blocks.forms.native_validation a cs:CodeStandard ;
         """
     ] .
 
+cs:ui_blocks.security.inline_style_values a cs:CodeStandard ;
+    rdfs:label "Inline style values from data"@en ;
+    cs:hasCategory cs:ui_blocks ;
+    cs:description "A value from outside the component reaches an inline style only through a guard that maps it to a fixed set. A typed style key does not check the value. Prefer a data attribute or a modifier class." ;
+    cs:do [
+        cs:description "Check the value against a fixed set, and carry it as an attribute the stylesheet reads." ;
+        cs:language "tsx" ;
+        cs:code """
+const ALIGNMENTS = ["left", "center", "right"] as const;
+type Alignment = (typeof ALIGNMENTS)[number];
+
+const isAlignment = (value: unknown): value is Alignment =>
+  ALIGNMENTS.includes(value as Alignment);
+
+const Cell = ({ align, children }: CellProps) => (
+  <td data-align={isAlignment(align) ? align : undefined}>{children}</td>
+);
+        """
+    ] ;
+    cs:dont [
+        cs:description "Pass an unchecked value to a style, even under a typed key: the server writes it as it is." ;
+        cs:language "tsx" ;
+        cs:code """
+// align = "left;background:url(https://evil.example/x)" renders as
+// <td style="text-align:left;background:url(https://evil.example/x)">
+const Cell = ({ align, children }: CellProps) => (
+  <td style={{ textAlign: align }}>{children}</td>
+);
+        """
+    ] .
+
 cs:ui_blocks.media.lazy_loading a cs:CodeStandard ;
     rdfs:label "Native lazy media loading"@en ;
     cs:hasCategory cs:ui_blocks ;

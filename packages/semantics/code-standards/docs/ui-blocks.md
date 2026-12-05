@@ -80,6 +80,40 @@ Gate the core task behind JavaScript so it is unreachable until, and unless, a s
 
 ---
 
+## Inline style values from data
+
+**Identifier:** `cs:ui_blocks.security.inline_style_values`
+
+A value from outside the component reaches an inline style only through a guard that maps it to a fixed set. A typed style key does not check the value. Prefer a data attribute or a modifier class.
+
+### Do
+
+Check the value against a fixed set, and carry it as an attribute the stylesheet reads.
+```tsx
+const ALIGNMENTS = ["left", "center", "right"] as const;
+type Alignment = (typeof ALIGNMENTS)[number];
+
+const isAlignment = (value: unknown): value is Alignment =>
+  ALIGNMENTS.includes(value as Alignment);
+
+const Cell = ({ align, children }: CellProps) => (
+  <td data-align={isAlignment(align) ? align : undefined}>{children}</td>
+);
+```
+
+### Don't
+
+Pass an unchecked value to a style, even under a typed key: the server writes it as it is.
+```tsx
+// align = "left;background:url(https://evil.example/x)" renders as
+// <td style="text-align:left;background:url(https://evil.example/x)">
+const Cell = ({ align, children }: CellProps) => (
+  <td style={{ textAlign: align }}>{children}</td>
+);
+```
+
+---
+
 # No-JavaScript
 
 > **Scope:** These standards apply where requirements include operation before or without client-side JavaScript. They do not apply to flows explicitly dependent on a client-side application runtime. Use declarative platform features only when they meet the product's browser-support requirements, or provide an appropriate fallback.
