@@ -162,8 +162,10 @@ type, at compile time.
 its best literal for the language. The four pointer slots and each fact answer a `EntityFact`: the field
 name of the property on the node's class (as `ClassProperty.name` gives it), a total display
 `value(lang)`, and the `node` the value names. A pointer slot walks its chain in order: a predicate
-with a literal answers with its literals; otherwise its IRIs are tried in code-point order and the
-first that names a node (as `node(id:)` resolves it) answers. An IRI that names no node is skipped,
+with a literal answers with its literals; otherwise its IRIs, never the node's own, are tried in
+code-point order, at most sixteen of them in one batch through the entity loader, and the first
+that names a node (as `node(id:)` resolves it) answers. Parents may form a cycle; a client walking
+`parent` bounds its walk. An IRI that names no node is skipped,
 so a slot never points at nothing and is null when no predicate answers. A single- and a
 multi-valued property read the same way.
 

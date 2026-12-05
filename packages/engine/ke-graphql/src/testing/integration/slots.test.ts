@@ -196,6 +196,29 @@ describe("slots from the defaults alone", () => {
     expect(third.parent).toBeNull();
   });
 
+  it("never names the node itself as its own parent", async () => {
+    const loop = (await slotsOf("loop")) as Record<string, unknown>;
+    expect(loop.parent).toEqual({
+      name: "isPartOf",
+      value: `${EX}first`,
+      node: { uri: `${EX}first` },
+    });
+  });
+
+  it("follows a two-node cycle as stated: a client walking parent must bound its walk", async () => {
+    const ping = (await slotsOf("ping")) as Record<string, unknown>;
+    const pong = (await slotsOf("pong")) as Record<string, unknown>;
+    expect(ping.parent).toMatchObject({ node: { uri: `${EX}pong` } });
+    expect(pong.parent).toMatchObject({ node: { uri: `${EX}ping` } });
+  });
+
+  it("examines at most sixteen IRIs of one property before moving on", async () => {
+    // Sixteen IRIs that name nothing sort before the one that names a node,
+    // so the property is given up on and the next default answers.
+    const crowded = (await slotsOf("crowded")) as Record<string, unknown>;
+    expect(crowded.parent).toMatchObject({ name: "isPartOf" });
+  });
+
   it("skips a blank node and falls through to the next default", async () => {
     const fifth = (await slotsOf("fifth")) as Record<string, unknown>;
     expect(fifth.parent).toEqual({

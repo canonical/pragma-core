@@ -970,6 +970,50 @@ describe("_meta.slots", () => {
     });
   });
 
+  it("never names a node as its own parent, and examines at most sixteen references", async () => {
+    const gone = Array.from({ length: 16 }, (_, index) => ({
+      ref: `urn:gone:${String(index).padStart(2, "0")}`,
+    }));
+    const data = await runWith(
+      {
+        ontologies: [],
+        classes: [{ uri: "urn:C", isAbstract: false, properties: [] }],
+        properties: [],
+        entities: [
+          {
+            uri: "urn:e1",
+            type: "urn:C",
+            typename: "Thing",
+            values: {
+              [SKOS_BROADER]: [{ ref: "urn:e1" }],
+              "http://purl.org/dc/terms/isPartOf": [{ ref: "urn:e2" }],
+            },
+          },
+          {
+            uri: "urn:e2",
+            type: "urn:C",
+            typename: "Thing",
+            values: {
+              [SKOS_BROADER]: [...gone, { ref: "urn:zz-real" }],
+              "http://purl.org/dc/terms/isPartOf": [{ ref: "urn:e1" }],
+            },
+          },
+          { uri: "urn:zz-real", type: "urn:C", typename: "Thing" },
+        ],
+      },
+      `{ self: node(id: "urn:e1") { _meta { slots { parent { name value } } } }
+         crowded: node(id: "urn:e2") { _meta { slots { parent { name value } } } } }`,
+    );
+    expect(data).toEqual({
+      self: {
+        _meta: { slots: { parent: { name: "isPartOf", value: "urn:e2" } } },
+      },
+      crowded: {
+        _meta: { slots: { parent: { name: "isPartOf", value: "urn:e1" } } },
+      },
+    });
+  });
+
   it("lets a rule name a title, label, comment and definition property", async () => {
     const data = await runWith(
       {

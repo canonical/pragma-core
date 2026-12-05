@@ -57,6 +57,13 @@ import {
 /** The typename the TBox gives a class's own `_meta` parent. */
 const ONTOLOGY_CLASS_TYPENAME = "OntologyClass";
 
+/**
+ * How many IRIs of one property a pointer slot examines before it moves on,
+ * so a property holding thousands of IRIs that name nothing cannot stall a
+ * request.
+ */
+const MAX_POINTER_CANDIDATES = 16;
+
 /** The defaults of the pointer slots that have one. */
 const PARENT_DEFAULTS = [SKOS_BROADER, DCTERMS_IS_PART_OF];
 const VERSION_DEFAULTS = [OWL_VERSION_INFO];
@@ -219,21 +226,35 @@ export default function buildSlotsSchema(
     return labels;
   };
 
-  /** The node an IRI names, as `node(id:)` resolves it, or null. */
-  const loadNode = async (
-    iri: string,
+  /**
+   * The nodes the IRIs name, as `node(id:)` resolves them, in the same order:
+   * the entities in one batch through the loader, then the classes.
+   */
+  const loadNodes = async (
+    iris: readonly string[],
     ctx: CompilerContext,
-  ): Promise<unknown> =>
-    (await ctx.entityLoader.load(iri)) ??
-    ir.classes.get(iri) ??
-    (iri === OWL_CLASS ? OWL_CLASS_NODE : null);
+  ): Promise<unknown[]> => {
+    const entities = await ctx.entityLoader.loadMany(iris);
+    return iris.map((iri, index) => {
+      const entity = entities[index];
+      if (
+        entity !== null &&
+        entity !== undefined &&
+        !(entity instanceof Error)
+      ) {
+        return entity;
+      }
+      return ir.classes.get(iri) ?? (iri === OWL_CLASS ? OWL_CLASS_NODE : null);
+    });
+  };
 
   /**
    * The fact one pointer slot answers with. The chain is walked in order: a
-   * predicate with a literal answers with its literals; otherwise its IRIs
-   * are tried in code-point order and the first that names a node answers. A
-   * predicate whose IRIs name no node is skipped, so the slot never points at
-   * nothing, and is null when no predicate answers. A single- and a
+   * predicate with a literal answers with its literals; otherwise its IRIs,
+   * other than the node's own, are tried in code-point order, at most
+   * MAX_POINTER_CANDIDATES of them, and the first that names a node answers.
+   * A predicate whose IRIs name no node is skipped, so the slot never points
+   * at nothing, and is null when no predicate answers. A single- and a
    * multi-valued property read the same way.
    */
   const selectPointer = async (
@@ -255,19 +276,25 @@ export default function buildSlotsSchema(
       const iris = [
         ...new Set(
           values.flatMap((value) =>
-            value.kind === "uri" ? [value.value] : [],
+            value.kind === "uri" && value.value !== parent.uri
+              ? [value.value]
+              : [],
           ),
         ),
-      ].sort();
-      for (const iri of iris) {
-        const node = await loadNode(iri, ctx);
-        if (node !== null) {
-          return {
-            name: nameOf(predicate),
-            values: [{ kind: "uri", value: iri }],
-            node,
-          };
-        }
+      ]
+        .sort()
+        .slice(0, MAX_POINTER_CANDIDATES);
+      if (iris.length === 0) {
+        continue;
+      }
+      const nodes = await loadNodes(iris, ctx);
+      const index = nodes.findIndex((node) => node !== null);
+      if (index !== -1) {
+        return {
+          name: nameOf(predicate),
+          values: [{ kind: "uri", value: iris[index] as string }],
+          node: nodes[index],
+        };
       }
     }
     return null;

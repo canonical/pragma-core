@@ -7,7 +7,7 @@ import {
   GraphQLSchema,
   graphql,
 } from "graphql";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MINIMAL_TTL, PREFIXES } from "../../testing/index.js";
 import { compile, createStoreQueryFn } from "../compiler/index.js";
 import type { CompilerContext, EntityValue } from "../shared/index.js";
@@ -58,6 +58,59 @@ describe("buildSlotsSchema", () => {
         facts: [],
         version: { name: "versionInfo", value: "7" },
       });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("loads a pointer's candidate IRIs in one batch, at most sixteen of them", async () => {
+    const { store, cleanup } = await createTestStore({
+      ttl: MINIMAL_TTL,
+      prefixes: PREFIXES,
+    });
+    try {
+      const { mapped } = await compile(createStoreQueryFn(store), PREFIXES);
+      const nodeInterface = new GraphQLInterfaceType({
+        name: "Node",
+        fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
+      });
+      const slots = buildSlotsSchema(mapped, nodeInterface);
+      const iris = Array.from(
+        { length: 40 },
+        (_, index) => `urn:gone:${String(index).padStart(2, "0")}`,
+      );
+      const orphan: EntityValue = {
+        uri: "urn:orphan",
+        typename: "NotAType",
+        triples: new Map([
+          [
+            "http://www.w3.org/2004/02/skos/core#broader",
+            [...iris]
+              .reverse()
+              .map((value) => ({ kind: "uri" as const, value })),
+          ],
+        ]),
+      };
+      const loadMany = vi.fn(async (keys: readonly string[]) =>
+        keys.map(() => null),
+      );
+      const schema = new GraphQLSchema({
+        query: new GraphQLObjectType({
+          name: "Query",
+          fields: { orphan: { type: slots, resolve: () => orphan } },
+        }),
+      });
+      const result = await graphql({
+        schema,
+        source: "{ orphan { parent { name } } }",
+        contextValue: {
+          entityLoader: { loadMany },
+        } as unknown as CompilerContext,
+      });
+      expect(result.errors).toBeUndefined();
+      expect(result.data?.orphan).toEqual({ parent: null });
+      expect(loadMany).toHaveBeenCalledTimes(1);
+      expect(loadMany).toHaveBeenCalledWith(iris.slice(0, 16));
     } finally {
       cleanup();
     }

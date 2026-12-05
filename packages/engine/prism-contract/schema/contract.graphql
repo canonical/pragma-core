@@ -132,7 +132,8 @@ type EntitySlots {
   location: EntityFact
   """
   What it belongs to: the class's `parentFrom` property, else skos:broader,
-  else dcterms:isPartOf.
+  else dcterms:isPartOf. Never the node itself, but parents may form a cycle
+  (a's parent b, b's parent a): a client walking `parent` must bound its walk.
   """
   parent: EntityFact
   "Its state: the class's `statusFrom` property. Null with no rule."
@@ -143,10 +144,12 @@ type EntitySlots {
 
 """
 One property value a node shows. A pointer slot walks its chain in order: a
-property with a literal answers with it; otherwise its IRIs are tried in
-code-point order and the first that names a node answers. An IRI that names
-no node is skipped, so a slot never points at nothing and is null when no
-property answers. A single- and a multi-valued property read the same way.
+property with a literal answers with its least literal (by lexical form, so
+"10" comes before "9"); otherwise its IRIs, never the node's own, are tried in
+code-point order, at most sixteen of them, and the first that names a node
+answers. An IRI that names no node is skipped, so a slot never points at
+nothing and is null when no property answers. A single- and a multi-valued
+property read the same way.
 """
 type EntityFact {
   "The name the property answers to on this node's class, as `ClassProperty.name`."

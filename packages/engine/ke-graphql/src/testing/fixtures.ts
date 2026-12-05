@@ -467,6 +467,21 @@ ex:third a ex:Note ;
 ex:fourth a ex:Note ;
   dcterms:isPartOf ex:button , "a literal wins" .
 
+ex:loop a ex:Note ;
+  skos:broader ex:loop ;
+  dcterms:isPartOf ex:first .
+
+ex:ping a ex:Note ; skos:broader ex:pong .
+ex:pong a ex:Note ; skos:broader ex:ping .
+
+ex:crowded a ex:Note ;
+  skos:broader ex:gone-01 , ex:gone-02 , ex:gone-03 , ex:gone-04 , ex:gone-05 ,
+    ex:gone-06 , ex:gone-07 , ex:gone-08 , ex:gone-09 , ex:gone-10 , ex:gone-11 ,
+    ex:gone-12 , ex:gone-13 , ex:gone-14 , ex:gone-15 , ex:gone-16 , ex:zz-real ;
+  dcterms:isPartOf ex:first .
+
+ex:zz-real a ex:Note .
+
 ex:fifth a ex:Note ;
   skos:broader [ rdfs:label "A blank node is no parent" ] ;
   dcterms:isPartOf ex:first .

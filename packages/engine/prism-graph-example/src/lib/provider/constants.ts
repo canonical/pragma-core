@@ -83,6 +83,9 @@ export const DCTERMS_DESCRIPTION = "http://purl.org/dc/terms/description";
 /** owl:versionInfo: the default of the `version` slot. */
 export const OWL_VERSION_INFO = "http://www.w3.org/2002/07/owl#versionInfo";
 
+/** How many references of one property a pointer slot examines. */
+export const MAX_POINTER_CANDIDATES = 16;
+
 /** How many facts `EntitySlots.facts` answers when the caller does not say. */
 export const DEFAULT_FACT_COUNT = 3;
 
