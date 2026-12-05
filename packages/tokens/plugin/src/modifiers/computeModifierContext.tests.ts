@@ -116,12 +116,7 @@ describe("computeModifierContext", () => {
       ),
     };
 
-    const result = computeModifierContext(
-      "severity",
-      "error",
-      base,
-      overlay,
-    );
+    const result = computeModifierContext("severity", "error", base, overlay);
     expect(result.declarations).toEqual([
       {
         type: "Declaration",
