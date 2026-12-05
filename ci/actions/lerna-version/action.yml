@@ -5,20 +5,17 @@ inputs:
     description: "Release type. If not 'stable', the current version will be bumped as a pre-release instead of a stable release."
     required: true
   tag_prefix:
-    description: "Prefix for the git tag. Default is 'v'."
-    required: false
-    default: "v"
+    description: "Prefix for the git tag, such as 'v'."
+    required: true
   force_publish:
-    description: "'true' bumps every package, changed or not. Default 'false'."
-    required: false
-    default: "false"
+    description: "'true' bumps every package, changed or not; 'false' bumps the changed ones."
+    required: true
   regenerate-command:
     description: "The command that regenerates this repository's release data for the new version, run before the version commit on every attempt, so a retry regenerates on the new main. It runs in bash from the repository root, with the new version, without tag prefix, in RELEASE_VERSION. Required: each repository writes its own in its tag.yml."
     required: true
   attempts:
-    description: "How many times to bump and push before giving up when main keeps moving. Default 3."
-    required: false
-    default: "3"
+    description: "How many times to bump and push before giving up when main keeps moving, such as '3'."
+    required: true
 outputs:
   VERSION:
     description: "The released version number, set only once its commit and tag are on origin."
@@ -26,12 +23,6 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Setup Git CLI
-      uses: ./ci/actions/setup-git
-      with:
-        # This param sets the name of the committer to the person who ran the action.
-        name: ${{ github.actor }}
-
       # release.sh runs bump.sh (version, repair, lockfile, format, the
       # regenerate command, verify, commit, tag) and pushes the commit and tag atomically. When the
       # push is rejected because a merge landed on main during the run, it
@@ -40,8 +31,12 @@ runs:
     - name: Bump, commit, tag and push
       id: release
       shell: bash
-      # The command goes through the environment, not the command line, so its
-      # own quotes and expansions reach bash unchanged.
+      # The inputs go through the environment, not the command line, so their
+      # own quotes and expansions reach the script unchanged.
       env:
+        RELEASE_TYPE: ${{ inputs.release_type }}
+        TAG_PREFIX: ${{ inputs.tag_prefix }}
+        FORCE_PUBLISH: ${{ inputs.force_publish }}
+        ATTEMPTS: ${{ inputs.attempts }}
         REGENERATE_COMMAND: ${{ inputs.regenerate-command }}
-      run: ${{ github.action_path }}/release.sh "${{ inputs.release_type }}" "${{ inputs.tag_prefix }}" "${{ inputs.force_publish }}" "${{ inputs.attempts }}" "$REGENERATE_COMMAND"
+      run: '"$GITHUB_ACTION_PATH/release.sh" "$RELEASE_TYPE" "$TAG_PREFIX" "$FORCE_PUBLISH" "$ATTEMPTS" "$REGENERATE_COMMAND"'

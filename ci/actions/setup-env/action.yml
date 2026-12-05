@@ -3,12 +3,11 @@ description: Installs build tools, restores caches, starts Nx cache server, and 
 inputs:
   node-version:
     # Node is required for Storybook and Lerna (Bun is used as package manager only)
-    # Storybook 10 supports Node 20.16+, 22.19+, or 24+
-    default: '24'
-    description: Version of Node to use
+    required: true
+    description: "The Node version to install, such as '24'. Required: each job writes its own, or its matrix value."
   build-command:
-    default: 'bunx lerna run build:all'
-    description: Build command to run. Override with nx affected for PR workflows.
+    required: true
+    description: "The command that builds the packages, run in bash from the repository root, such as `bunx lerna run build:all` or an `nx affected` command for pull requests. Required: each job writes its own."
 runs:
   using: composite
   steps:
@@ -82,8 +81,12 @@ runs:
       # as named steps AFTER this composite.
     - name: Start Nx cache server
       shell: bash
-      run: ${{ github.action_path }}/start-nx-cache-server.sh
+      run: '"$GITHUB_ACTION_PATH/start-nx-cache-server.sh"'
 
+      # The command goes through the environment, not the command line, so its
+      # own quotes and expansions reach bash unchanged.
     - name: Build packages
       shell: bash
-      run: ${{ inputs.build-command }}
+      env:
+        BUILD_COMMAND: ${{ inputs.build-command }}
+      run: '"$GITHUB_ACTION_PATH/build.sh"'

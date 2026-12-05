@@ -6,8 +6,8 @@
 # the push and the retry.
 # INPUTS:
 # $1: release_type (required) - "stable" or a pre-release identifier.
-# $2: tag_prefix (optional, default "v") - Prefix of the release git tag.
-# $3: force_publish (optional, default "false") - "true" bumps every package.
+# $2: tag_prefix (required, may be empty) - Prefix of the release git tag.
+# $3: force_publish (required) - "true" bumps every package.
 # $4: regenerate_command (required) - Regenerates the repository's release data.
 #     Run in bash from the repository root, with the new version in
 #     RELEASE_VERSION.
@@ -17,8 +17,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 release_type="${1:?release_type argument is required}"
-tag_prefix="${2:-v}"
-force_publish="${3:-false}"
+tag_prefix="${2?tag_prefix argument is required}"
+force_publish="${3:?force_publish argument is required}"
 regenerate_command="${4:?regenerate_command argument is required}"
 
 step() {

@@ -114,3 +114,5 @@ jobs:
       # title never leaves a stale type behind.
       - name: Derive the type label from the PR title
         uses: ./ci/actions/apply-type-label
+        with:
+          github-token: ${{ github.token }}

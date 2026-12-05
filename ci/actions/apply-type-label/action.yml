@@ -3,12 +3,11 @@ description: Reconciles a pull request's managed type labels against its title.
 inputs:
   github-token:
     description: >-
-      Token used to read the pull request and write its labels. Defaults to the
-      job's own token, which is all the labelling needs. Note that supplying a
-      wider one does not extend the action to pull requests from forks: those
-      are skipped on principle, not for want of permission.
-    required: false
-    default: ${{ github.token }}
+      Token used to read the pull request and write its labels. The job's own
+      token (`github.token`) is all the labelling needs. Supplying a wider one
+      does not extend the action to pull requests from forks: those are
+      skipped on principle, not for want of permission.
+    required: true
 runs:
   using: composite
   steps:

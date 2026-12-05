@@ -57,6 +57,9 @@ jobs:
 
       - name: Setup environment
         uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
   check:
     name: Code quality checks
@@ -70,6 +73,9 @@ jobs:
 
       - name: Setup environment
         uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Code quality checks
         run: bun run check
@@ -86,6 +92,9 @@ jobs:
 
       - name: Setup environment
         uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Test
         run: bun run test
@@ -107,13 +116,25 @@ jobs:
 
       - name: Setup environment
         uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
+
+      - name: Set the committer identity
+        uses: ./ci/actions/setup-git
+        with:
+          # The committer is the person who dispatched the release.
+          name: ${{ github.actor }}
+          email: webteam@canonical.com
 
       - name: Bump package versions, commit, tag, and push to Git (re-bump if main moved)
         id: lerna_version
         uses: ./ci/actions/lerna-version
         with:
           release_type: ${{ github.event.inputs.release_type }}
+          tag_prefix: v
           force_publish: ${{ github.event.inputs.force_publish }}
+          attempts: "3"
           # Refreshes the CLI's embedded pack, so a release ships a graph snapshot
           # current with its own tag. The manifest's contentHash is the verdict on
           # upstream movement: the generated files churn on every run.
@@ -145,6 +166,9 @@ jobs:
 
       - name: Setup Environment
         uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Setup Node, authenticate with NPM registry
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -163,5 +187,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           version: ${{ env.VERSION }}
+          tag_prefix: v
           # Core attaches no file to its releases.
           files: ""
