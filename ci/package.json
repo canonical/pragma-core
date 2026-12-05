@@ -1,6 +1,6 @@
 {
   "name": "@canonical/ci",
-  "version": "0.49.0-experimental.0",
+  "version": "0.49.0",
   "private": true,
   "description": "The composite actions pragma-core shares with other repositories, and the lint of every workflow, action and script under ci/ and .github/",
   "license": "LGPL-3.0",
@@ -24,7 +24,7 @@
     "test": "bun run check:ci"
   },
   "devDependencies": {
-    "@canonical/webarchitect": "^0.49.0-experimental.0"
+    "@canonical/webarchitect": "^0.49.0"
   },
   "nx": {
     "targets": {
