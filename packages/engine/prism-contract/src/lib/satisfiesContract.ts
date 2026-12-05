@@ -23,26 +23,27 @@
  *   type of the same name. Every real provider already does, because the
  *   contract is the shape it was compiled from — but "already does" is not a
  *   check, and this predicate is quoted as an equivalence.
- * - `findDangerousChanges` is not consulted. Adding an optional argument, a
- *   union member, or an enum value is dangerous for a CLIENT and perfectly
- *   legal for a superset PROVIDER, and every real provider does several. One
- *   member of that set is a genuine divergence rather than a superset —
- *   `ARG_DEFAULT_VALUE_CHANGE` — and it is knowingly out of scope: a default
- *   changes what an omitted argument MEANS, not which operations are legal,
- *   and the contract's promise is about legality. `satisfiesContract.test.ts`
- *   pins that acceptance so the boundary is measured rather than assumed.
+ * - Of `findDangerousChanges`, only `ARG_DEFAULT_VALUE_CHANGE` is a
+ *   violation. Adding an optional argument, a union member, or an enum value
+ *   is dangerous for a CLIENT and perfectly legal for a superset PROVIDER,
+ *   and every real provider does several. A changed default is not a
+ *   superset: it changes what an omitted argument means, so the same
+ *   operation asks a different question (`facts` without `first`, a label
+ *   without `lang`).
  */
 
 import {
   assertValidSchema,
   buildSchema,
   findBreakingChanges,
+  findDangerousChanges,
   GraphQLError,
   type GraphQLObjectType,
   type GraphQLSchema,
   validateSchema,
 } from "graphql";
 import {
+  ARG_DEFAULT_VALUE_CHANGE,
   INVALID_SCHEMA,
   INVALID_SDL,
   ROOT_TYPE_MISMATCH,
@@ -185,6 +186,12 @@ export const satisfiesContract = (
       code: change.type as ContractViolation["code"],
       message: change.description,
     })),
+    ...findDangerousChanges(contractSchema, providerSchema)
+      .filter((change) => change.type === ARG_DEFAULT_VALUE_CHANGE)
+      .map((change) => ({
+        code: ARG_DEFAULT_VALUE_CHANGE,
+        message: change.description,
+      })),
     ...findRootTypeMismatches(contractSchema, providerSchema),
   ];
 

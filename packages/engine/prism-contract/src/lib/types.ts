@@ -18,7 +18,9 @@
  * `string` cannot. `contractViolationCodes.test.ts` pins the union against
  * graphql's own set, so a drift is a failure rather than a silent divergence.
  *
- * The last three are this package's own: see `constants.ts`.
+ * Then `ARG_DEFAULT_VALUE_CHANGE`, graphql-js's one dangerous change the
+ * check reports, and last the three this package defines itself: see
+ * `constants.ts`.
  */
 export type ContractViolationCode =
   | "TYPE_REMOVED"
@@ -37,6 +39,7 @@ export type ContractViolationCode =
   | "REQUIRED_DIRECTIVE_ARG_ADDED"
   | "DIRECTIVE_REPEATABLE_REMOVED"
   | "DIRECTIVE_LOCATION_REMOVED"
+  | "ARG_DEFAULT_VALUE_CHANGE"
   | "INVALID_SDL"
   | "INVALID_SCHEMA"
   | "ROOT_TYPE_MISMATCH";

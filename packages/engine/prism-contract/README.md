@@ -134,8 +134,10 @@ provider satisfies contract  ⇔  findBreakingChanges(contract, provider).length
 `findBreakingChanges` compares type maps by name and never looks at which type a schema uses as a
 root, so a provider that declares `schema { query: RootQuery }` and leaves a conforming but
 unreachable `type Query` behind would pass while serving nothing. This package reports that case as
-`ROOT_TYPE_MISMATCH`. `findDangerousChanges` is not consulted: adding an optional argument or an enum
-value is dangerous for a client and legal for a superset provider.
+`ROOT_TYPE_MISMATCH`. Of `findDangerousChanges`, only a changed argument default is a violation
+(`ARG_DEFAULT_VALUE_CHANGE`): it changes what an omitted argument means, so the same operation asks
+a different question. Adding an optional argument or an enum value is dangerous for a client and
+legal for a superset provider, and passes.
 
 ### SDL in, never a schema object
 
@@ -153,10 +155,11 @@ major.
 | Contract SDL does not parse, or is not a valid schema | throws: the contract is ours, so a broken one is a programmer error |
 | Provider is missing or narrows anything | one violation per graphql-js `BreakingChangeType` |
 | Provider serves a contract operation from a differently named root type | one violation, code `ROOT_TYPE_MISMATCH` |
+| Provider gives a contract argument another default, or none | one violation per argument, code `ARG_DEFAULT_VALUE_CHANGE`, naming the argument and both defaults |
 
 Match on `code`, not on `message`. `code` is typed as `ContractViolationCode`: graphql-js's sixteen
-`BreakingChangeType` members, identical in v16 and v17, plus `INVALID_SDL`, `INVALID_SCHEMA` and
-`ROOT_TYPE_MISMATCH`. The message is graphql-js's own prose and differs between majors.
+`BreakingChangeType` members, identical in v16 and v17, plus `ARG_DEFAULT_VALUE_CHANGE`,
+`INVALID_SDL`, `INVALID_SCHEMA` and `ROOT_TYPE_MISMATCH`. The message is graphql-js's own prose and differs between majors.
 
 ## Where the check runs
 

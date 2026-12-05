@@ -14,9 +14,10 @@
  * excluded from the build, so nothing here reaches `dist/`.
  */
 
-import { BreakingChangeType } from "graphql";
+import { BreakingChangeType, DangerousChangeType } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
+  ARG_DEFAULT_VALUE_CHANGE,
   INVALID_SCHEMA,
   INVALID_SDL,
   ROOT_TYPE_MISMATCH,
@@ -52,6 +53,11 @@ describe("ContractViolationCode", () => {
     expect([...GRAPHQL_CODES].sort()).toEqual(
       Object.values(BreakingChangeType).sort(),
     );
+  });
+
+  it("adds graphql's changed-default code, the one dangerous change it reports", () => {
+    const code: ContractViolationCode = ARG_DEFAULT_VALUE_CHANGE;
+    expect(Object.values(DangerousChangeType)).toContain(code);
   });
 
   it("adds exactly the three codes this package defines itself", () => {

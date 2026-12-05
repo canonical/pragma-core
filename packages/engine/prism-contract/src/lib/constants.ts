@@ -35,6 +35,13 @@ export const INVALID_SCHEMA = "INVALID_SCHEMA";
  */
 export const ROOT_TYPE_MISMATCH = "ROOT_TYPE_MISMATCH";
 
+/**
+ * Violation code used when the provider gives a contract argument another
+ * default, or none. The one member of graphql-js's `DangerousChangeType` the
+ * check reports: a changed default changes what an omitted argument means.
+ */
+export const ARG_DEFAULT_VALUE_CHANGE = "ARG_DEFAULT_VALUE_CHANGE" as const;
+
 /** The schema directory sits at the package root, beside src/ and dist/. */
 export const SCHEMA_RELATIVE_PATH = "schema/contract.graphql";
 

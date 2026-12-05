@@ -338,22 +338,51 @@ describe("satisfiesContract: the rulings the contract argues for", () => {
   });
 });
 
+describe("satisfiesContract: argument defaults", () => {
+  // A default decides what an omitted argument means. A site that asks for
+  // `facts` without `first`, or a label without `lang`, relies on the
+  // contract's default, so a provider that changes one answers a different
+  // question to the same operation.
+
+  it("rejects a provider that changed how many facts it answers by default", () => {
+    const result = satisfiesContract(
+      mutateContract("facts(first: Int = 3)", "facts(first: Int = 50)"),
+    );
+    expect(result.violations.map((v) => v.code)).toEqual([
+      "ARG_DEFAULT_VALUE_CHANGE",
+    ]);
+    const message = joinMessages(result);
+    expect(message).toContain("EntitySlots.facts");
+    expect(message).toContain("3");
+    expect(message).toContain("50");
+  });
+
+  it("rejects a provider that answers labels in another language by default", () => {
+    const result = satisfiesContract(
+      mutateContract('lang: String = "en"', 'lang: String = "fr"'),
+    );
+    expect(result.violations.map((v) => v.code)).toEqual([
+      "ARG_DEFAULT_VALUE_CHANGE",
+    ]);
+    expect(joinMessages(result)).toContain('"fr"');
+  });
+
+  it("rejects a provider that dropped a default", () => {
+    const result = satisfiesContract(
+      mutateContract("facts(first: Int = 3)", "facts(first: Int)"),
+    );
+    expect(result.violations.map((v) => v.code)).toEqual([
+      "ARG_DEFAULT_VALUE_CHANGE",
+    ]);
+  });
+});
+
 describe("satisfiesContract: what the check deliberately does NOT enforce", () => {
   // Negative space, measured rather than assumed. Both of these are supersets
   // in the sense the contract cares about — every operation legal against the
   // contract still runs — so accepting them is correct, not a gap. Pinned so
   // that a future change to the accepted set is a decision rather than a
   // side effect.
-
-  it("accepts a provider that changed an argument's default value", () => {
-    // A default changes what an OMITTED argument means, not which operations
-    // are legal. graphql-js agrees: ARG_DEFAULT_VALUE_CHANGE is a DANGEROUS
-    // change, not a breaking one, and findDangerousChanges is not consulted.
-    const result = satisfiesContract(
-      mutateContract('lang: String = "en"', 'lang: String = "fr"'),
-    );
-    expect(result).toEqual({ satisfied: true, violations: [] });
-  });
 
   it("accepts a provider that added a value to a contract enum", () => {
     const result = satisfiesContract(
