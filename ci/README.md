@@ -28,4 +28,8 @@ Nothing is published to a registry: GitHub resolves any folder of this public re
 
 ## Contract
 
-Each action's README states its inputs, outputs, what it changes and what it never does. Every input is required and written in the caller; an action never reads a file of the calling repository by path, and its scripts are reached through `$GITHUB_ACTION_PATH`. Adding, removing or renaming an input is an API change. The `ci` code standards in `packages/semantics/code-standards` state these rules, and `.github/scripts/check-ci.sh` lints this folder and `.github/`.
+Each action's README states its inputs, outputs, what it changes and what it never does. Every input is required and written in the caller; an action never reads a file of the calling repository by path, and its scripts are reached through `$GITHUB_ACTION_PATH`. Adding, removing or renaming an input is an API change. The `ci` code standards in `packages/semantics/code-standards` state these rules.
+
+## Lint
+
+This folder is the private workspace package `@canonical/ci`. Its `check` runs `scripts/check-ci.sh` over `ci/` and `.github/`: actionlint and shellcheck block, zizmor reports. The three are release binaries pinned by version and SHA-256. A change under either folder makes the package affected, so `nx affected -t check` runs it in pull requests; `bun run check:ci` runs it alone.

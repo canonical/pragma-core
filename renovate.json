@@ -28,8 +28,8 @@
     },
     {
       "customType": "regex",
-      "description": "The linter releases check-ci.sh pins; a bump fails the CI lint job until the checksums beside it are updated",
-      "managerFilePatterns": ["/^\\.github/scripts/check-ci\\.sh$/"],
+      "description": "The linter releases check-ci.sh pins; a bump fails the ci package's check until the checksums beside it are updated",
+      "managerFilePatterns": ["/^ci/scripts/check-ci\\.sh$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[A-Z_]+_VERSION=\"(?<currentValue>[^\"]+)\""
       ],
@@ -44,11 +44,11 @@
     },
     {
       "description": "The linters check-ci.sh pins by checksum: Renovate bumps the version, a person adds the new release's SHA-256 values",
-      "matchFileNames": [".github/scripts/check-ci.sh"],
+      "matchFileNames": ["ci/scripts/check-ci.sh"],
       "automerge": false,
       "prBodyNotes": [
         "### Checksums required",
-        "Update the SHA-256 values in `.github/scripts/check-ci.sh` for every platform from the new release's assets; the CI lint job fails until they match."
+        "Update the SHA-256 values in `ci/scripts/check-ci.sh` for every platform from the new release's assets; the ci package's check fails until they match."
       ]
     }
   ]
