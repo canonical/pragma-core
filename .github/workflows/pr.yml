@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
         with:
           node-version: ${{ matrix.node-version }}
           build-command: bunx nx affected -t build:all --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD

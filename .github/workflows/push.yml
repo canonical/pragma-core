@@ -16,7 +16,7 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
 
   check:
     name: Code quality checks
@@ -29,7 +29,7 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
 
       - name: Code quality checks
         run: bun run check
@@ -45,7 +45,7 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
 
       - name: Test
         run: bun run test

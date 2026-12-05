@@ -27,7 +27,7 @@ runs:
   using: composite
   steps:
     - name: Setup Git CLI
-      uses: ./.github/actions/setup-git
+      uses: ./ci/actions/setup-git
       with:
         # This param sets the name of the committer to the person who ran the action.
         name: ${{ github.actor }}
