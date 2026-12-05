@@ -6,5 +6,4 @@ ds:global.modifier_family.surface a ds:ModifierFamily;
     ds:name "Surface";
     ds:summary "";
     ds:tier ds:global;
-    ds:modifierSubclass ds:SurfaceModifier;
-    ds:hasModifier ds:global.modifier.layer3, ds:global.modifier.layer2, ds:global.modifier.layer1.
+    ds:hasModifier ds:global.modifier.surface3, ds:global.modifier.surface2, ds:global.modifier.surface1.

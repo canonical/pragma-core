@@ -98,7 +98,7 @@ describe("the channels minted from coverage", () => {
 describe("the routings the channels carry", () => {
   it("holds one node per (channel x coordinate) pair — 165, not 330", () => {
     expect(resolution.routings).toHaveLength(165);
-    // S3's total: 733 at the all-defaults position, 354 at color.dark, 165 on
+    // S3's total: 733 at the all-defaults position, 354 at mode.dark, 165 on
     // the channels. It was 1,402 while every channel row also carried a copy
     // of its target's value and so needed a second row per mode; a routing
     // holds no value, so the mode row has nothing to say and is gone.
@@ -129,7 +129,7 @@ describe("the routings the channels carry", () => {
     const families = new Set(
       resolution.routings.map((r) => r.coordinate.split(".")[0]),
     );
-    expect(families.has("color")).toBe(false);
+    expect(families.has("mode")).toBe(false);
     // And the pairs are distinct: one node per pair, not two.
     const pairs = new Set(
       resolution.routings.map((r) => `${r.channel}@${r.coordinate}`),
@@ -208,7 +208,7 @@ describe("the routings the channels carry", () => {
       if (!block.includes("dt:derivedFrom")) continue;
       expect(block).not.toContain("dt:resolutionChain");
       expect(block).not.toContain("dt:resolvesTo");
-      expect(block).not.toContain("dt:coordinate.color.");
+      expect(block).not.toContain("dt:coordinate.mode.");
     }
   });
 });
@@ -273,11 +273,11 @@ describe("the value of a channel at a position, as a consumer reads it", () => {
   const valueAt = (symbol: string, mode: "light" | "dark"): unknown => {
     const nodes = nodesAt(
       symbol,
-      mode === "dark" ? ["coordinate.color.dark"] : [],
+      mode === "dark" ? ["coordinate.mode.dark"] : [],
     );
-    expect(nodes, `${symbol} at color.${mode}`).toHaveLength(1);
+    expect(nodes, `${symbol} at mode.${mode}`).toHaveLength(1);
     const raw = resolvesTo.get(nodes[0]);
-    expect(raw, `${symbol} at color.${mode}`).toBeDefined();
+    expect(raw, `${symbol} at mode.${mode}`).toBeDefined();
     return JSON.parse(raw as string);
   };
 
@@ -311,7 +311,7 @@ describe("the value of a channel at a position, as a consumer reads it", () => {
     expect(
       nodesAt("modifier.color.text", [
         "coordinate.anticipation.constructive",
-        "coordinate.color.dark",
+        "coordinate.mode.dark",
       ]),
     ).toEqual([]);
   });

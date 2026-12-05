@@ -657,7 +657,7 @@ function emitS1(src: Source, resolver: Obj): string {
 
 /** Design-system counterparts, by the names the two vocabularies actually use. */
 const FAMILY_ENCODING: Record<string, string> = {
-  theme: "color",
+  theme: "mode",
   surface: "surface",
   anticipation: "anticipation",
   criticality: "criticality",
@@ -668,6 +668,9 @@ const FAMILY_ENCODING: Record<string, string> = {
 };
 const CONTEXT_ENCODING: Record<string, string> = {
   "lifecycle.inProgress": "in_progress",
+  "surface.layer1": "surface1",
+  "surface.layer2": "surface2",
+  "surface.layer3": "surface3",
   "surface.modal": "modal",
 };
 /**
@@ -711,7 +714,7 @@ const INDETERMINATE: Record<string, { preference: string; otherwise: string }> =
   {
     theme: {
       preference: "dt:preference.colorScheme",
-      otherwise: "dt:coordinate.color.light",
+      otherwise: "dt:coordinate.mode.light",
     },
   };
 const PROVIDES_TYPE: Record<string, string> = {

@@ -24,7 +24,7 @@
 
 dt:context.theme.dark
     a w3c-tokens:ResolverContext ; w3c-tokens:name "dark" ;
-    dt:encodes dt:coordinate.color.dark .
+    dt:encodes dt:coordinate.mode.dark .
 
 dt:context.anticipation.constructive
     a w3c-tokens:ResolverContext ; w3c-tokens:name "constructive" ;
@@ -112,7 +112,7 @@ dt:context.anticipation.constructive
 # (primary × {dark, constructive}) — same green, the dark branch wins hop two
 [] a dt:ResolvedValue ;
     dt:forSymbol dt:color.foreground.primary ;
-    dt:coordinate dt:coordinate.color.dark , dt:coordinate.anticipation.constructive ;
+    dt:coordinate dt:coordinate.mode.dark , dt:coordinate.anticipation.constructive ;
     dt:resolvesTo """{"colorSpace":"oklch","components":[0.551,0.1575,144.01],"alpha":1}"""^^rdf:JSON ;
     dt:resolutionChain ( <global/semantic/modifier/anticipation/constructive.tokens.json#color.foreground.primary>
                          <global/semantic/color/dark.tokens.json#color.foreground.primary.constructive.$root>

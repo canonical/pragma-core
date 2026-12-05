@@ -129,10 +129,6 @@
           "tier": {
             "@id": "ds:tier",
             "@type": "@id"
-          },
-          "subclass_uri": {
-            "@id": "ds:modifierSubclass",
-            "@type": "@id"
           }
         },
         "class": "ds:ModifierFamily",

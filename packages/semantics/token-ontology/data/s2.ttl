@@ -159,7 +159,7 @@ dt:contract.surface
     dt:provision dt:provision.selected ;
     dt:providesType "color" .
 
-ds:global.modifier_family.color
+ds:global.modifier_family.mode
     dt:contract dt:contract.theme ;
     ds:exclusive true ;
     dt:covers dt:color.backdrop ;
@@ -517,7 +517,7 @@ ds:global.modifier_family.color
     dt:covers dt:color.text.warning ;
     dt:covers dt:color.text.warning.disabled .
 
-dt:axis.theme dt:encodes ds:global.modifier_family.color .
+dt:axis.theme dt:encodes ds:global.modifier_family.mode .
 
 dt:contract.theme
     a dt:Contract ;
@@ -817,19 +817,19 @@ dt:context.surface.contrasted dt:encodes dt:coordinate.surface.contrasted .
 dt:coordinate.surface.layer1
     a dt:Coordinate ;
     dt:family ds:global.modifier_family.surface ;
-    dt:concept ds:global.modifier.layer1 .
+    dt:concept ds:global.modifier.surface1 .
 dt:context.surface.layer1 dt:encodes dt:coordinate.surface.layer1 .
 
 dt:coordinate.surface.layer2
     a dt:Coordinate ;
     dt:family ds:global.modifier_family.surface ;
-    dt:concept ds:global.modifier.layer2 .
+    dt:concept ds:global.modifier.surface2 .
 dt:context.surface.layer2 dt:encodes dt:coordinate.surface.layer2 .
 
 dt:coordinate.surface.layer3
     a dt:Coordinate ;
     dt:family ds:global.modifier_family.surface ;
-    dt:concept ds:global.modifier.layer3 .
+    dt:concept ds:global.modifier.surface3 .
 dt:context.surface.layer3 dt:encodes dt:coordinate.surface.layer3 .
 
 dt:coordinate.surface.modal
@@ -843,22 +843,22 @@ dt:coordinate.surface.none
     dt:family ds:global.modifier_family.surface .
 dt:context.surface.none dt:encodes dt:coordinate.surface.none .
 
-dt:coordinate.color.dark
+dt:coordinate.mode.dark
     a dt:Coordinate ;
-    dt:family ds:global.modifier_family.color ;
+    dt:family ds:global.modifier_family.mode ;
     dt:concept ds:global.modifier.dark .
-dt:context.theme.dark dt:encodes dt:coordinate.color.dark .
+dt:context.theme.dark dt:encodes dt:coordinate.mode.dark .
 
-dt:coordinate.color.light
+dt:coordinate.mode.light
     a dt:Coordinate ;
-    dt:family ds:global.modifier_family.color ;
+    dt:family ds:global.modifier_family.mode ;
     dt:concept ds:global.modifier.light .
-dt:context.theme.light dt:encodes dt:coordinate.color.light .
+dt:context.theme.light dt:encodes dt:coordinate.mode.light .
 
-dt:coordinate.color.indeterminate
+dt:coordinate.mode.indeterminate
     a dt:Coordinate ;
-    dt:family ds:global.modifier_family.color ;
+    dt:family ds:global.modifier_family.mode ;
     dt:resolvesBy dt:preference.colorScheme ;
-    dt:otherwise dt:coordinate.color.light .
+    dt:otherwise dt:coordinate.mode.light .
 
 

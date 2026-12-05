@@ -294,7 +294,7 @@ export function channelSymbol(variable: string, symbols: Set<string>): string {
 // ---------------------------------------------------------------------------
 
 interface Algebra {
-  coordinates: Set<string>; // "color.dark", "criticality.success", …
+  coordinates: Set<string>; // "mode.dark", "criticality.success", …
   byContextName: Map<string, string>; // "success" → "criticality.success"
   symbols: Set<string>; // every dt:TokenSymbol in S1
 }
@@ -509,7 +509,7 @@ export function build() {
             `        dt:references ( ${r.map((v) => `<${v}>`).join(" ")} ) ;`,
           );
         if (d.value.startsWith("light-dark("))
-          rows.push(`        dt:alsoAt dt:coordinate.color.dark ;`);
+          rows.push(`        dt:alsoAt dt:coordinate.mode.dark ;`);
         if (t?.derivation) {
           rows.push(`        dt:derives dt:derivation.${t.derivation} ;`);
           const from = CHANNEL.has(t.derivation) ? r[0] : t.derivedFrom;
@@ -537,7 +537,7 @@ export function build() {
     "# symbol.",
     "#",
     "# Deliberately absent: dt:selectsCoordinate on the dark media query — whether",
-    "# it selects color.dark or color.indeterminate is a judgement, not derivable.",
+    "# it selects mode.dark or mode.indeterminate is a judgement, not derivable.",
     "###############################################################################",
     "",
     "@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .",
@@ -649,7 +649,7 @@ export function laws(b: ReturnType<typeof build>): {
       const held = positions.get(f.ofSymbol);
       const posKeys = [
         c ?? "",
-        ...(d.value.startsWith("light-dark(") ? ["color.dark"] : []),
+        ...(d.value.startsWith("light-dark(") ? ["mode.dark"] : []),
       ].map((k) => k);
       for (const k of posKeys) {
         if (!held) {
@@ -659,7 +659,7 @@ export function laws(b: ReturnType<typeof build>): {
           continue;
         }
         if (held.has(k)) matched++;
-        else if (k === "" || k === "color.dark") {
+        else if (k === "" || k === "mode.dark") {
           missing++;
           if (missingSample.length < 3)
             missingSample.push(`${name} @ ${k || "default"}`);
@@ -680,7 +680,7 @@ export function laws(b: ReturnType<typeof build>): {
     const k = selectsCoordinate(c, b.alg);
     if (k) named.add(k);
   }
-  named.add("color.dark");
+  named.add("mode.dark");
   const unknown = [...named].filter((k) => !b.alg.coordinates.has(k));
   say(
     `L4 coordinates     ${named.size} named, ${unknown.length} unknown to S2${unknown.length ? `: ${unknown.join(", ")}` : ""}`,

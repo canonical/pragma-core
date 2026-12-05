@@ -6,5 +6,4 @@ ds:global.modifier_family.lifecycle a ds:ModifierFamily;
     ds:name "Lifecycle";
     ds:summary "";
     ds:tier ds:global;
-    ds:modifierSubclass ds:SemanticModifier;
     ds:hasModifier ds:global.modifier.failed, ds:global.modifier.completed, ds:global.modifier.in_progress, ds:global.modifier.planned.

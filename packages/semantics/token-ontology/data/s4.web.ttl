@@ -14,7 +14,7 @@
 # symbol.
 #
 # Deliberately absent: dt:selectsCoordinate on the dark media query — whether
-# it selects color.dark or color.indeterminate is a judgement, not derivable.
+# it selects mode.dark or mode.indeterminate is a judgement, not derivable.
 ###############################################################################
 
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -67,7 +67,7 @@
     a dt:Condition ;
     dt-web:inAtRule ( "@layer ds.modifiers" ) ;
     dt-web:selector ".dark" ;
-    dt:selectsCoordinate dt:coordinate.color.dark .
+    dt:selectsCoordinate dt:coordinate.mode.dark .
 
 <cond/layer-ds-modifiers/destructive>
     a dt:Condition ;
@@ -323,7 +323,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89.75% 0 0 / 0.5), oklch(42.02% 0 0 / 0.5))" ;
         dt:at "modifiers.theme.css:5" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-background>
     a dt:Variable ;
@@ -337,7 +337,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:6" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-background-container>
     a dt:Variable ;
@@ -351,7 +351,7 @@
         dt:emits "light-dark(var(--color-palette-gray-40), var(--color-palette-gray-990))" ;
         dt:at "modifiers.theme.css:7" ;
         dt:references ( <--color-palette-gray-40> <--color-palette-gray-990> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-background-contrasted>
     a dt:Variable ;
@@ -365,7 +365,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:8" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-background-layer2>
     a dt:Variable ;
@@ -379,7 +379,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:9" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-background-layer3>
     a dt:Variable ;
@@ -393,7 +393,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:10" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-background-logo>
     a dt:Variable ;
@@ -420,7 +420,7 @@
         dt:emits "light-dark(var(--color-palette-gray-520), var(--color-palette-gray-398))" ;
         dt:at "modifiers.theme.css:12" ;
         dt:references ( <--color-palette-gray-520> <--color-palette-gray-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-branded>
     a dt:Variable ;
@@ -434,7 +434,7 @@
         dt:emits "light-dark(var(--color-palette-orange-520), var(--color-palette-orange-398))" ;
         dt:at "modifiers.theme.css:13" ;
         dt:references ( <--color-palette-orange-520> <--color-palette-orange-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-branded-disabled>
     a dt:Variable ;
@@ -447,7 +447,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 37.97), oklch(32% 0.1 37.76))" ;
         dt:at "modifiers.theme.css:14" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-category>
     a dt:Variable ;
@@ -461,7 +461,7 @@
         dt:emits "light-dark(var(--color-palette-gray-520), var(--color-palette-gray-398))" ;
         dt:at "modifiers.theme.css:15" ;
         dt:references ( <--color-palette-gray-520> <--color-palette-gray-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-category-disabled>
     a dt:Variable ;
@@ -474,7 +474,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0 0), oklch(32% 0 0))" ;
         dt:at "modifiers.theme.css:16" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-constructive>
     a dt:Variable ;
@@ -488,7 +488,7 @@
         dt:emits "light-dark(var(--color-palette-green-520), var(--color-palette-green-398))" ;
         dt:at "modifiers.theme.css:17" ;
         dt:references ( <--color-palette-green-520> <--color-palette-green-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-constructive-disabled>
     a dt:Variable ;
@@ -501,7 +501,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 144), oklch(32% 0.1 144))" ;
         dt:at "modifiers.theme.css:18" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-destructive>
     a dt:Variable ;
@@ -515,7 +515,7 @@
         dt:emits "light-dark(var(--color-palette-red-520), var(--color-palette-red-398))" ;
         dt:at "modifiers.theme.css:19" ;
         dt:references ( <--color-palette-red-520> <--color-palette-red-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-destructive-disabled>
     a dt:Variable ;
@@ -528,7 +528,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 24), oklch(32% 0.1 24))" ;
         dt:at "modifiers.theme.css:20" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-disabled>
     a dt:Variable ;
@@ -541,7 +541,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0 0), oklch(32% 0 0))" ;
         dt:at "modifiers.theme.css:21" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-error>
     a dt:Variable ;
@@ -555,7 +555,7 @@
         dt:emits "light-dark(var(--color-palette-red-520), var(--color-palette-red-398))" ;
         dt:at "modifiers.theme.css:22" ;
         dt:references ( <--color-palette-red-520> <--color-palette-red-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-error-disabled>
     a dt:Variable ;
@@ -568,7 +568,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 24), oklch(32% 0.1 24))" ;
         dt:at "modifiers.theme.css:23" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-highlighted>
     a dt:Variable ;
@@ -582,7 +582,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:24" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-highlighted-disabled>
     a dt:Variable ;
@@ -595,7 +595,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0 0), oklch(45% 0 0))" ;
         dt:at "modifiers.theme.css:25" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-information>
     a dt:Variable ;
@@ -609,7 +609,7 @@
         dt:emits "light-dark(var(--color-palette-blue-520), var(--color-palette-blue-398))" ;
         dt:at "modifiers.theme.css:26" ;
         dt:references ( <--color-palette-blue-520> <--color-palette-blue-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-information-disabled>
     a dt:Variable ;
@@ -622,7 +622,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 256), oklch(32% 0.1 256))" ;
         dt:at "modifiers.theme.css:27" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-muted>
     a dt:Variable ;
@@ -636,7 +636,7 @@
         dt:emits "light-dark(var(--color-palette-gray-100), var(--color-palette-gray-820))" ;
         dt:at "modifiers.theme.css:28" ;
         dt:references ( <--color-palette-gray-100> <--color-palette-gray-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-muted-disabled>
     a dt:Variable ;
@@ -649,7 +649,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0 0), oklch(23% 0 0))" ;
         dt:at "modifiers.theme.css:29" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-success>
     a dt:Variable ;
@@ -663,7 +663,7 @@
         dt:emits "light-dark(var(--color-palette-green-520), var(--color-palette-green-398))" ;
         dt:at "modifiers.theme.css:30" ;
         dt:references ( <--color-palette-green-520> <--color-palette-green-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-success-disabled>
     a dt:Variable ;
@@ -676,7 +676,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 144), oklch(32% 0.1 144))" ;
         dt:at "modifiers.theme.css:31" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-warning>
     a dt:Variable ;
@@ -690,7 +690,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-520), var(--color-palette-yellow-398))" ;
         dt:at "modifiers.theme.css:32" ;
         dt:references ( <--color-palette-yellow-520> <--color-palette-yellow-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-border-warning-disabled>
     a dt:Variable ;
@@ -703,7 +703,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 66.86), oklch(32% 0.1 67.1))" ;
         dt:at "modifiers.theme.css:33" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-brand-primary>
     a dt:Variable ;
@@ -730,7 +730,7 @@
         dt:emits "light-dark(var(--color-palette-blue-520), var(--color-palette-blue-398))" ;
         dt:at "modifiers.theme.css:35" ;
         dt:references ( <--color-palette-blue-520> <--color-palette-blue-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-focus-ring-constructive>
     a dt:Variable ;
@@ -978,7 +978,7 @@
         dt:emits "light-dark(var(--color-palette-blue-520), var(--color-palette-blue-398))" ;
         dt:at "modifiers.theme.css:48" ;
         dt:references ( <--color-palette-blue-520> <--color-palette-blue-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-checkbox-selected-disabled>
     a dt:Variable ;
@@ -991,7 +991,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 256), oklch(36% 0.1 256))" ;
         dt:at "modifiers.theme.css:49" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-checkbox-unselected>
     a dt:Variable ;
@@ -1174,7 +1174,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:63" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-active>
     a dt:Variable ;
@@ -1187,7 +1187,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(30% 0 0))" ;
         dt:at "modifiers.theme.css:64" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded>
     a dt:Variable ;
@@ -1201,7 +1201,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:65" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-active>
     a dt:Variable ;
@@ -1214,7 +1214,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0395 37.53), oklch(30% 0.0436 38.46))" ;
         dt:at "modifiers.theme.css:66" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-contrasted>
     a dt:Variable ;
@@ -1228,7 +1228,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:67" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-disabled>
     a dt:Variable ;
@@ -1242,7 +1242,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:68" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-hover>
     a dt:Variable ;
@@ -1255,7 +1255,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0395 37.53), oklch(27% 0.0436 38.46))" ;
         dt:at "modifiers.theme.css:69" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer2>
     a dt:Variable ;
@@ -1269,7 +1269,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:70" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer2-active>
     a dt:Variable ;
@@ -1282,7 +1282,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(92% 0.0395 37.53), oklch(27% 0.0436 38.46))" ;
         dt:at "modifiers.theme.css:71" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer2-disabled>
     a dt:Variable ;
@@ -1295,7 +1295,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0 0), oklch(19% 0 0))" ;
         dt:at "modifiers.theme.css:72" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer2-hover>
     a dt:Variable ;
@@ -1308,7 +1308,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0395 37.53), oklch(24% 0.0436 38.46))" ;
         dt:at "modifiers.theme.css:73" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer3>
     a dt:Variable ;
@@ -1322,7 +1322,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:74" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer3-active>
     a dt:Variable ;
@@ -1335,7 +1335,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0395 37.53), oklch(30% 0.0436 38.46))" ;
         dt:at "modifiers.theme.css:75" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer3-disabled>
     a dt:Variable ;
@@ -1349,7 +1349,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:76" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-branded-layer3-hover>
     a dt:Variable ;
@@ -1362,7 +1362,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0395 37.53), oklch(27% 0.0436 38.46))" ;
         dt:at "modifiers.theme.css:77" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive>
     a dt:Variable ;
@@ -1376,7 +1376,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:78" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-active>
     a dt:Variable ;
@@ -1389,7 +1389,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0757 144), oklch(30% 0.0363 144))" ;
         dt:at "modifiers.theme.css:79" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-contrasted>
     a dt:Variable ;
@@ -1403,7 +1403,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:80" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-disabled>
     a dt:Variable ;
@@ -1417,7 +1417,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:81" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-hover>
     a dt:Variable ;
@@ -1430,7 +1430,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0757 144), oklch(27% 0.0363 144))" ;
         dt:at "modifiers.theme.css:82" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer2>
     a dt:Variable ;
@@ -1444,7 +1444,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:83" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer2-active>
     a dt:Variable ;
@@ -1457,7 +1457,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(92% 0.0757 144), oklch(27% 0.0363 144))" ;
         dt:at "modifiers.theme.css:84" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer2-disabled>
     a dt:Variable ;
@@ -1470,7 +1470,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0 0), oklch(19% 0 0))" ;
         dt:at "modifiers.theme.css:85" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer2-hover>
     a dt:Variable ;
@@ -1483,7 +1483,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0757 144), oklch(24% 0.0363 144))" ;
         dt:at "modifiers.theme.css:86" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer3>
     a dt:Variable ;
@@ -1497,7 +1497,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:87" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer3-active>
     a dt:Variable ;
@@ -1510,7 +1510,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0757 144), oklch(30% 0.0363 144))" ;
         dt:at "modifiers.theme.css:88" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer3-disabled>
     a dt:Variable ;
@@ -1524,7 +1524,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:89" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-constructive-layer3-hover>
     a dt:Variable ;
@@ -1537,7 +1537,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0757 144), oklch(27% 0.0363 144))" ;
         dt:at "modifiers.theme.css:90" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-contrasted>
     a dt:Variable ;
@@ -1551,7 +1551,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:91" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive>
     a dt:Variable ;
@@ -1565,7 +1565,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:92" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-active>
     a dt:Variable ;
@@ -1578,7 +1578,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0364 24), oklch(30% 0.0475 24))" ;
         dt:at "modifiers.theme.css:93" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-contrasted>
     a dt:Variable ;
@@ -1592,7 +1592,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:94" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-disabled>
     a dt:Variable ;
@@ -1606,7 +1606,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:95" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-hover>
     a dt:Variable ;
@@ -1619,7 +1619,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0364 24), oklch(27% 0.0475 24))" ;
         dt:at "modifiers.theme.css:96" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer2>
     a dt:Variable ;
@@ -1633,7 +1633,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:97" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer2-active>
     a dt:Variable ;
@@ -1646,7 +1646,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(92% 0.0364 24), oklch(27% 0.0475 24))" ;
         dt:at "modifiers.theme.css:98" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer2-disabled>
     a dt:Variable ;
@@ -1659,7 +1659,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0 0), oklch(19% 0 0))" ;
         dt:at "modifiers.theme.css:99" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer2-hover>
     a dt:Variable ;
@@ -1672,7 +1672,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0364 24), oklch(24% 0.0475 24))" ;
         dt:at "modifiers.theme.css:100" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer3>
     a dt:Variable ;
@@ -1686,7 +1686,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:101" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer3-active>
     a dt:Variable ;
@@ -1699,7 +1699,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0364 24), oklch(30% 0.0475 24))" ;
         dt:at "modifiers.theme.css:102" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer3-disabled>
     a dt:Variable ;
@@ -1713,7 +1713,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:103" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-destructive-layer3-hover>
     a dt:Variable ;
@@ -1726,7 +1726,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0364 24), oklch(27% 0.0475 24))" ;
         dt:at "modifiers.theme.css:104" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-disabled>
     a dt:Variable ;
@@ -1740,7 +1740,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:105" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-hover>
     a dt:Variable ;
@@ -1753,7 +1753,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0 0), oklch(27% 0 0))" ;
         dt:at "modifiers.theme.css:106" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer2>
     a dt:Variable ;
@@ -1767,7 +1767,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:107" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer2-active>
     a dt:Variable ;
@@ -1780,7 +1780,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(92% 0 0), oklch(27% 0 0))" ;
         dt:at "modifiers.theme.css:108" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer2-disabled>
     a dt:Variable ;
@@ -1793,7 +1793,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0 0), oklch(19% 0 0))" ;
         dt:at "modifiers.theme.css:109" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer2-hover>
     a dt:Variable ;
@@ -1806,7 +1806,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(24% 0 0))" ;
         dt:at "modifiers.theme.css:110" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer3>
     a dt:Variable ;
@@ -1820,7 +1820,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:111" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer3-active>
     a dt:Variable ;
@@ -1833,7 +1833,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(30% 0 0))" ;
         dt:at "modifiers.theme.css:112" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer3-disabled>
     a dt:Variable ;
@@ -1847,7 +1847,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(12% 0 0))" ;
         dt:at "modifiers.theme.css:113" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-ghost-layer3-hover>
     a dt:Variable ;
@@ -1860,7 +1860,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0 0), oklch(27% 0 0))" ;
         dt:at "modifiers.theme.css:114" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input>
     a dt:Variable ;
@@ -1874,7 +1874,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:115" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-active>
     a dt:Variable ;
@@ -1887,7 +1887,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0 0), oklch(19% 0 0))" ;
         dt:at "modifiers.theme.css:116" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-contrasted>
     a dt:Variable ;
@@ -1901,7 +1901,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:117" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-disabled>
     a dt:Variable ;
@@ -1914,7 +1914,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0 0), oklch(15% 0 0))" ;
         dt:at "modifiers.theme.css:118" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error>
     a dt:Variable ;
@@ -1928,7 +1928,7 @@
         dt:emits "light-dark(var(--color-palette-red-20), var(--color-palette-red-960))" ;
         dt:at "modifiers.theme.css:119" ;
         dt:references ( <--color-palette-red-20> <--color-palette-red-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-active>
     a dt:Variable ;
@@ -1941,7 +1941,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0.0058 24), oklch(19% 0.035 24))" ;
         dt:at "modifiers.theme.css:120" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-contrasted>
     a dt:Variable ;
@@ -1955,7 +1955,7 @@
         dt:emits "light-dark(var(--color-palette-red-40), var(--color-palette-red-930))" ;
         dt:at "modifiers.theme.css:121" ;
         dt:references ( <--color-palette-red-40> <--color-palette-red-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-disabled>
     a dt:Variable ;
@@ -1968,7 +1968,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 24), oklch(15% 0.1 24))" ;
         dt:at "modifiers.theme.css:122" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-hover>
     a dt:Variable ;
@@ -1981,7 +1981,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0058 24), oklch(24% 0.035 24))" ;
         dt:at "modifiers.theme.css:123" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer2>
     a dt:Variable ;
@@ -1995,7 +1995,7 @@
         dt:emits "light-dark(var(--color-palette-red-40), var(--color-palette-red-930))" ;
         dt:at "modifiers.theme.css:124" ;
         dt:references ( <--color-palette-red-40> <--color-palette-red-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer2-active>
     a dt:Variable ;
@@ -2008,7 +2008,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(100% 0.0124 24), oklch(23% 0.0475 24))" ;
         dt:at "modifiers.theme.css:125" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer2-disabled>
     a dt:Variable ;
@@ -2021,7 +2021,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 24), oklch(17% 0.1 24))" ;
         dt:at "modifiers.theme.css:126" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer2-hover>
     a dt:Variable ;
@@ -2034,7 +2034,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0124 24), oklch(27% 0.0475 24))" ;
         dt:at "modifiers.theme.css:127" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer3>
     a dt:Variable ;
@@ -2048,7 +2048,7 @@
         dt:emits "light-dark(var(--color-palette-red-20), var(--color-palette-red-960))" ;
         dt:at "modifiers.theme.css:128" ;
         dt:references ( <--color-palette-red-20> <--color-palette-red-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer3-active>
     a dt:Variable ;
@@ -2061,7 +2061,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0.0058 24), oklch(19% 0.035 24))" ;
         dt:at "modifiers.theme.css:129" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer3-disabled>
     a dt:Variable ;
@@ -2074,7 +2074,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 24), oklch(15% 0.1 24))" ;
         dt:at "modifiers.theme.css:130" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-error-layer3-hover>
     a dt:Variable ;
@@ -2087,7 +2087,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0058 24), oklch(24% 0.035 24))" ;
         dt:at "modifiers.theme.css:131" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-hover>
     a dt:Variable ;
@@ -2100,7 +2100,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(24% 0 0))" ;
         dt:at "modifiers.theme.css:132" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer2>
     a dt:Variable ;
@@ -2114,7 +2114,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:133" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer2-active>
     a dt:Variable ;
@@ -2128,7 +2128,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(23% 0 0))" ;
         dt:at "modifiers.theme.css:134" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer2-disabled>
     a dt:Variable ;
@@ -2141,7 +2141,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0 0), oklch(17% 0 0))" ;
         dt:at "modifiers.theme.css:135" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer2-hover>
     a dt:Variable ;
@@ -2154,7 +2154,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0 0), oklch(27% 0 0))" ;
         dt:at "modifiers.theme.css:136" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer3>
     a dt:Variable ;
@@ -2168,7 +2168,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:137" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer3-active>
     a dt:Variable ;
@@ -2181,7 +2181,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0 0), oklch(19% 0 0))" ;
         dt:at "modifiers.theme.css:138" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer3-disabled>
     a dt:Variable ;
@@ -2194,7 +2194,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0 0), oklch(15% 0 0))" ;
         dt:at "modifiers.theme.css:139" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-layer3-hover>
     a dt:Variable ;
@@ -2207,7 +2207,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(24% 0 0))" ;
         dt:at "modifiers.theme.css:140" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success>
     a dt:Variable ;
@@ -2221,7 +2221,7 @@
         dt:emits "light-dark(var(--color-palette-green-20), var(--color-palette-green-960))" ;
         dt:at "modifiers.theme.css:141" ;
         dt:references ( <--color-palette-green-20> <--color-palette-green-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-active>
     a dt:Variable ;
@@ -2234,7 +2234,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0.0103 144), oklch(19% 0.0274 144))" ;
         dt:at "modifiers.theme.css:142" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-contrasted>
     a dt:Variable ;
@@ -2248,7 +2248,7 @@
         dt:emits "light-dark(var(--color-palette-green-40), var(--color-palette-green-930))" ;
         dt:at "modifiers.theme.css:143" ;
         dt:references ( <--color-palette-green-40> <--color-palette-green-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-disabled>
     a dt:Variable ;
@@ -2261,7 +2261,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 144), oklch(15% 0.1 144))" ;
         dt:at "modifiers.theme.css:144" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-hover>
     a dt:Variable ;
@@ -2274,7 +2274,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0103 144), oklch(24% 0.0274 144))" ;
         dt:at "modifiers.theme.css:145" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer2>
     a dt:Variable ;
@@ -2288,7 +2288,7 @@
         dt:emits "light-dark(var(--color-palette-green-40), var(--color-palette-green-930))" ;
         dt:at "modifiers.theme.css:146" ;
         dt:references ( <--color-palette-green-40> <--color-palette-green-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer2-active>
     a dt:Variable ;
@@ -2301,7 +2301,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(100% 0.0231 144), oklch(23% 0.0363 144))" ;
         dt:at "modifiers.theme.css:147" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer2-disabled>
     a dt:Variable ;
@@ -2314,7 +2314,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 144), oklch(17% 0.1 144))" ;
         dt:at "modifiers.theme.css:148" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer2-hover>
     a dt:Variable ;
@@ -2327,7 +2327,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0231 144), oklch(27% 0.0363 144))" ;
         dt:at "modifiers.theme.css:149" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer3>
     a dt:Variable ;
@@ -2341,7 +2341,7 @@
         dt:emits "light-dark(var(--color-palette-green-20), var(--color-palette-green-960))" ;
         dt:at "modifiers.theme.css:150" ;
         dt:references ( <--color-palette-green-20> <--color-palette-green-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer3-active>
     a dt:Variable ;
@@ -2354,7 +2354,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0.0103 144), oklch(19% 0.0274 144))" ;
         dt:at "modifiers.theme.css:151" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer3-disabled>
     a dt:Variable ;
@@ -2367,7 +2367,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 144), oklch(15% 0.1 144))" ;
         dt:at "modifiers.theme.css:152" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-success-layer3-hover>
     a dt:Variable ;
@@ -2380,7 +2380,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0103 144), oklch(24% 0.0274 144))" ;
         dt:at "modifiers.theme.css:153" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning>
     a dt:Variable ;
@@ -2394,7 +2394,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-20), var(--color-palette-yellow-960))" ;
         dt:at "modifiers.theme.css:154" ;
         dt:references ( <--color-palette-yellow-20> <--color-palette-yellow-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-active>
     a dt:Variable ;
@@ -2407,7 +2407,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0.0076 61.45), oklch(19% 0.0277 66.26))" ;
         dt:at "modifiers.theme.css:155" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-contrasted>
     a dt:Variable ;
@@ -2421,7 +2421,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-40), var(--color-palette-yellow-930))" ;
         dt:at "modifiers.theme.css:156" ;
         dt:references ( <--color-palette-yellow-40> <--color-palette-yellow-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-disabled>
     a dt:Variable ;
@@ -2434,7 +2434,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 61.45), oklch(15% 0.1 66.26))" ;
         dt:at "modifiers.theme.css:157" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-hover>
     a dt:Variable ;
@@ -2447,7 +2447,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0076 61.45), oklch(24% 0.0277 66.26))" ;
         dt:at "modifiers.theme.css:158" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer2>
     a dt:Variable ;
@@ -2461,7 +2461,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-40), var(--color-palette-yellow-930))" ;
         dt:at "modifiers.theme.css:159" ;
         dt:references ( <--color-palette-yellow-40> <--color-palette-yellow-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer2-active>
     a dt:Variable ;
@@ -2474,7 +2474,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(100% 0.0162 64.67), oklch(23% 0.0359 66.12))" ;
         dt:at "modifiers.theme.css:160" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer2-disabled>
     a dt:Variable ;
@@ -2487,7 +2487,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 64.67), oklch(17% 0.1 66.12))" ;
         dt:at "modifiers.theme.css:161" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer2-hover>
     a dt:Variable ;
@@ -2500,7 +2500,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0.0162 64.67), oklch(27% 0.0359 66.12))" ;
         dt:at "modifiers.theme.css:162" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer3>
     a dt:Variable ;
@@ -2514,7 +2514,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-20), var(--color-palette-yellow-960))" ;
         dt:at "modifiers.theme.css:163" ;
         dt:references ( <--color-palette-yellow-20> <--color-palette-yellow-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer3-active>
     a dt:Variable ;
@@ -2527,7 +2527,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(98% 0.0076 61.45), oklch(19% 0.0277 66.26))" ;
         dt:at "modifiers.theme.css:164" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer3-disabled>
     a dt:Variable ;
@@ -2540,7 +2540,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0.1 61.45), oklch(15% 0.1 66.26))" ;
         dt:at "modifiers.theme.css:165" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-input-warning-layer3-hover>
     a dt:Variable ;
@@ -2553,7 +2553,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0.0076 61.45), oklch(24% 0.0277 66.26))" ;
         dt:at "modifiers.theme.css:166" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary>
     a dt:Variable ;
@@ -2567,7 +2567,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:167" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-active>
     a dt:Variable ;
@@ -2580,7 +2580,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(92% 0 0), oklch(27% 0 0))" ;
         dt:at "modifiers.theme.css:168" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-contrasted>
     a dt:Variable ;
@@ -2594,7 +2594,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:169" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-disabled>
     a dt:Variable ;
@@ -2607,7 +2607,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0 0), oklch(15% 0 0))" ;
         dt:at "modifiers.theme.css:170" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-hover>
     a dt:Variable ;
@@ -2620,7 +2620,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(24% 0 0))" ;
         dt:at "modifiers.theme.css:171" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer2>
     a dt:Variable ;
@@ -2634,7 +2634,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-gray-930))" ;
         dt:at "modifiers.theme.css:172" ;
         dt:references ( <--color-palette-white> <--color-palette-gray-930> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer2-active>
     a dt:Variable ;
@@ -2647,7 +2647,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(30% 0 0))" ;
         dt:at "modifiers.theme.css:173" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer2-disabled>
     a dt:Variable ;
@@ -2660,7 +2660,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0 0), oklch(17% 0 0))" ;
         dt:at "modifiers.theme.css:174" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer2-hover>
     a dt:Variable ;
@@ -2673,7 +2673,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0 0), oklch(27% 0 0))" ;
         dt:at "modifiers.theme.css:175" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer3>
     a dt:Variable ;
@@ -2687,7 +2687,7 @@
         dt:emits "light-dark(var(--color-palette-gray-20), var(--color-palette-gray-960))" ;
         dt:at "modifiers.theme.css:176" ;
         dt:references ( <--color-palette-gray-20> <--color-palette-gray-960> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer3-active>
     a dt:Variable ;
@@ -2700,7 +2700,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(92% 0 0), oklch(27% 0 0))" ;
         dt:at "modifiers.theme.css:177" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer3-disabled>
     a dt:Variable ;
@@ -2713,7 +2713,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0 0), oklch(15% 0 0))" ;
         dt:at "modifiers.theme.css:178" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-primary-layer3-hover>
     a dt:Variable ;
@@ -2726,7 +2726,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(94% 0 0), oklch(24% 0 0))" ;
         dt:at "modifiers.theme.css:179" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-secondary>
     a dt:Variable ;
@@ -2740,7 +2740,7 @@
         dt:emits "light-dark(var(--color-palette-gray-40), var(--color-palette-gray-990))" ;
         dt:at "modifiers.theme.css:180" ;
         dt:references ( <--color-palette-gray-40> <--color-palette-gray-990> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-secondary-active>
     a dt:Variable ;
@@ -2753,7 +2753,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(90% 0 0), oklch(24% 0 0))" ;
         dt:at "modifiers.theme.css:181" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-secondary-disabled>
     a dt:Variable ;
@@ -2766,7 +2766,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(99% 0 0), oklch(17% 0 0))" ;
         dt:at "modifiers.theme.css:182" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-navigation-secondary-hover>
     a dt:Variable ;
@@ -2779,7 +2779,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(92% 0 0), oklch(20% 0 0))" ;
         dt:at "modifiers.theme.css:183" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary>
     a dt:Variable ;
@@ -2793,7 +2793,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:184" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-active>
     a dt:Variable ;
@@ -2806,7 +2806,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(22% 0 0), oklch(94% 0 0))" ;
         dt:at "modifiers.theme.css:185" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-branded>
     a dt:Variable ;
@@ -2820,7 +2820,7 @@
         dt:emits "light-dark(var(--color-palette-orange-520), var(--color-palette-orange-398))" ;
         dt:at "modifiers.theme.css:186" ;
         dt:references ( <--color-palette-orange-520> <--color-palette-orange-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-branded-active>
     a dt:Variable ;
@@ -2833,7 +2833,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1746 37.97), oklch(70% 0.1941 37.76))" ;
         dt:at "modifiers.theme.css:187" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-branded-disabled>
     a dt:Variable ;
@@ -2846,7 +2846,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 37.97), oklch(36% 0.1 37.76))" ;
         dt:at "modifiers.theme.css:188" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-branded-hover>
     a dt:Variable ;
@@ -2859,7 +2859,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1746 37.97), oklch(67% 0.1941 37.76))" ;
         dt:at "modifiers.theme.css:189" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-caution>
     a dt:Variable ;
@@ -2873,7 +2873,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-520), var(--color-palette-yellow-398))" ;
         dt:at "modifiers.theme.css:190" ;
         dt:references ( <--color-palette-yellow-520> <--color-palette-yellow-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-caution-active>
     a dt:Variable ;
@@ -2886,7 +2886,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1199 66.86), oklch(70% 0.1384 67.1))" ;
         dt:at "modifiers.theme.css:191" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-caution-disabled>
     a dt:Variable ;
@@ -2899,7 +2899,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 66.86), oklch(36% 0.1 67.1))" ;
         dt:at "modifiers.theme.css:192" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-caution-hover>
     a dt:Variable ;
@@ -2912,7 +2912,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1199 66.86), oklch(67% 0.1384 67.1))" ;
         dt:at "modifiers.theme.css:193" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-constructive>
     a dt:Variable ;
@@ -2926,7 +2926,7 @@
         dt:emits "light-dark(var(--color-palette-green-520), var(--color-palette-green-398))" ;
         dt:at "modifiers.theme.css:194" ;
         dt:references ( <--color-palette-green-520> <--color-palette-green-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-constructive-active>
     a dt:Variable ;
@@ -2939,7 +2939,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1339 144), oklch(70% 0.1525 144))" ;
         dt:at "modifiers.theme.css:195" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-constructive-disabled>
     a dt:Variable ;
@@ -2952,7 +2952,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 144), oklch(36% 0.1 144))" ;
         dt:at "modifiers.theme.css:196" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-constructive-hover>
     a dt:Variable ;
@@ -2965,7 +2965,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1339 144), oklch(67% 0.1525 144))" ;
         dt:at "modifiers.theme.css:197" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-destructive>
     a dt:Variable ;
@@ -2979,7 +2979,7 @@
         dt:emits "light-dark(var(--color-palette-red-520), var(--color-palette-red-398))" ;
         dt:at "modifiers.theme.css:198" ;
         dt:references ( <--color-palette-red-520> <--color-palette-red-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-destructive-active>
     a dt:Variable ;
@@ -2992,7 +2992,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1907 24), oklch(70% 0.1953 24))" ;
         dt:at "modifiers.theme.css:199" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-destructive-disabled>
     a dt:Variable ;
@@ -3005,7 +3005,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 24), oklch(36% 0.1 24))" ;
         dt:at "modifiers.theme.css:200" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-destructive-hover>
     a dt:Variable ;
@@ -3018,7 +3018,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1907 24), oklch(67% 0.1953 24))" ;
         dt:at "modifiers.theme.css:201" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-disabled>
     a dt:Variable ;
@@ -3031,7 +3031,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0 0), oklch(45% 0 0))" ;
         dt:at "modifiers.theme.css:202" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-error>
     a dt:Variable ;
@@ -3045,7 +3045,7 @@
         dt:emits "light-dark(var(--color-palette-red-520), var(--color-palette-red-398))" ;
         dt:at "modifiers.theme.css:203" ;
         dt:references ( <--color-palette-red-520> <--color-palette-red-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-error-active>
     a dt:Variable ;
@@ -3058,7 +3058,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1907 24), oklch(70% 0.1953 24))" ;
         dt:at "modifiers.theme.css:204" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-error-disabled>
     a dt:Variable ;
@@ -3071,7 +3071,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 24), oklch(36% 0.1 24))" ;
         dt:at "modifiers.theme.css:205" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-error-hover>
     a dt:Variable ;
@@ -3084,7 +3084,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1907 24), oklch(67% 0.1953 24))" ;
         dt:at "modifiers.theme.css:206" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-hover>
     a dt:Variable ;
@@ -3097,7 +3097,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(19% 0 0), oklch(96% 0 0))" ;
         dt:at "modifiers.theme.css:207" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-information>
     a dt:Variable ;
@@ -3111,7 +3111,7 @@
         dt:emits "light-dark(var(--color-palette-blue-520), var(--color-palette-blue-398))" ;
         dt:at "modifiers.theme.css:208" ;
         dt:references ( <--color-palette-blue-520> <--color-palette-blue-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-information-active>
     a dt:Variable ;
@@ -3124,7 +3124,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1572 256), oklch(70% 0.1549 256))" ;
         dt:at "modifiers.theme.css:209" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-information-disabled>
     a dt:Variable ;
@@ -3137,7 +3137,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 256), oklch(36% 0.1 256))" ;
         dt:at "modifiers.theme.css:210" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-information-hover>
     a dt:Variable ;
@@ -3150,7 +3150,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1572 256), oklch(67% 0.1549 256))" ;
         dt:at "modifiers.theme.css:211" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-success>
     a dt:Variable ;
@@ -3164,7 +3164,7 @@
         dt:emits "light-dark(var(--color-palette-green-520), var(--color-palette-green-398))" ;
         dt:at "modifiers.theme.css:212" ;
         dt:references ( <--color-palette-green-520> <--color-palette-green-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-success-active>
     a dt:Variable ;
@@ -3177,7 +3177,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1339 144), oklch(70% 0.1525 144))" ;
         dt:at "modifiers.theme.css:213" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-success-disabled>
     a dt:Variable ;
@@ -3190,7 +3190,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 144), oklch(36% 0.1 144))" ;
         dt:at "modifiers.theme.css:214" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-success-hover>
     a dt:Variable ;
@@ -3203,7 +3203,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1339 144), oklch(67% 0.1525 144))" ;
         dt:at "modifiers.theme.css:215" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-warning>
     a dt:Variable ;
@@ -3217,7 +3217,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-520), var(--color-palette-yellow-398))" ;
         dt:at "modifiers.theme.css:216" ;
         dt:references ( <--color-palette-yellow-520> <--color-palette-yellow-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-warning-active>
     a dt:Variable ;
@@ -3230,7 +3230,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(51% 0.1199 66.86), oklch(70% 0.1384 67.1))" ;
         dt:at "modifiers.theme.css:217" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-warning-disabled>
     a dt:Variable ;
@@ -3243,7 +3243,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 66.86), oklch(36% 0.1 67.1))" ;
         dt:at "modifiers.theme.css:218" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-primary-warning-hover>
     a dt:Variable ;
@@ -3256,7 +3256,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(52% 0.1199 66.86), oklch(67% 0.1384 67.1))" ;
         dt:at "modifiers.theme.css:219" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-radio-checkmark>
     a dt:Variable ;
@@ -3556,7 +3556,7 @@
         dt:emits "light-dark(var(--color-palette-gray-70), var(--color-palette-gray-820))" ;
         dt:at "modifiers.theme.css:242" ;
         dt:references ( <--color-palette-gray-70> <--color-palette-gray-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-active>
     a dt:Variable ;
@@ -3569,7 +3569,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(87% 0 0), oklch(38% 0 0))" ;
         dt:at "modifiers.theme.css:243" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-branded>
     a dt:Variable ;
@@ -3583,7 +3583,7 @@
         dt:emits "light-dark(var(--color-palette-orange-70), var(--color-palette-orange-820))" ;
         dt:at "modifiers.theme.css:244" ;
         dt:references ( <--color-palette-orange-70> <--color-palette-orange-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-branded-active>
     a dt:Variable ;
@@ -3596,7 +3596,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(87% 0.0251 38), oklch(38% 0.0846 37.83))" ;
         dt:at "modifiers.theme.css:245" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-branded-disabled>
     a dt:Variable ;
@@ -3609,7 +3609,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(95% 0.1 38), oklch(23% 0.1 37.83))" ;
         dt:at "modifiers.theme.css:246" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-branded-hover>
     a dt:Variable ;
@@ -3622,7 +3622,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89% 0.0251 38), oklch(36% 0.0846 37.83))" ;
         dt:at "modifiers.theme.css:247" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-category>
     a dt:Variable ;
@@ -3636,7 +3636,7 @@
         dt:emits "light-dark(var(--color-palette-gray-70), var(--color-palette-gray-820))" ;
         dt:at "modifiers.theme.css:248" ;
         dt:references ( <--color-palette-gray-70> <--color-palette-gray-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-category-active>
     a dt:Variable ;
@@ -3649,7 +3649,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(87% 0 0), oklch(38% 0 0))" ;
         dt:at "modifiers.theme.css:249" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-category-disabled>
     a dt:Variable ;
@@ -3662,7 +3662,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(95% 0 0), oklch(23% 0 0))" ;
         dt:at "modifiers.theme.css:250" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-category-hover>
     a dt:Variable ;
@@ -3675,7 +3675,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89% 0 0), oklch(36% 0 0))" ;
         dt:at "modifiers.theme.css:251" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-disabled>
     a dt:Variable ;
@@ -3688,7 +3688,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(95% 0 0), oklch(23% 0 0))" ;
         dt:at "modifiers.theme.css:252" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-error>
     a dt:Variable ;
@@ -3702,7 +3702,7 @@
         dt:emits "light-dark(var(--color-palette-red-70), var(--color-palette-red-820))" ;
         dt:at "modifiers.theme.css:253" ;
         dt:references ( <--color-palette-red-70> <--color-palette-red-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-error-active>
     a dt:Variable ;
@@ -3715,7 +3715,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(87% 0.0237 24), oklch(38% 0.09 24))" ;
         dt:at "modifiers.theme.css:254" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-error-disabled>
     a dt:Variable ;
@@ -3728,7 +3728,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(95% 0.1 24), oklch(23% 0.1 24))" ;
         dt:at "modifiers.theme.css:255" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-error-hover>
     a dt:Variable ;
@@ -3741,7 +3741,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89% 0.0237 24), oklch(36% 0.09 24))" ;
         dt:at "modifiers.theme.css:256" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-hover>
     a dt:Variable ;
@@ -3754,7 +3754,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89% 0 0), oklch(36% 0 0))" ;
         dt:at "modifiers.theme.css:257" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-information>
     a dt:Variable ;
@@ -3768,7 +3768,7 @@
         dt:emits "light-dark(var(--color-palette-blue-70), var(--color-palette-blue-820))" ;
         dt:at "modifiers.theme.css:258" ;
         dt:references ( <--color-palette-blue-70> <--color-palette-blue-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-information-active>
     a dt:Variable ;
@@ -3781,7 +3781,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(87% 0.0227 256), oklch(38% 0.0798 256))" ;
         dt:at "modifiers.theme.css:259" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-information-disabled>
     a dt:Variable ;
@@ -3794,7 +3794,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(95% 0.1 256), oklch(23% 0.1 256))" ;
         dt:at "modifiers.theme.css:260" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-information-hover>
     a dt:Variable ;
@@ -3807,7 +3807,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89% 0.0227 256), oklch(36% 0.0798 256))" ;
         dt:at "modifiers.theme.css:261" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-success>
     a dt:Variable ;
@@ -3821,7 +3821,7 @@
         dt:emits "light-dark(var(--color-palette-green-70), var(--color-palette-green-820))" ;
         dt:at "modifiers.theme.css:262" ;
         dt:references ( <--color-palette-green-70> <--color-palette-green-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-success-active>
     a dt:Variable ;
@@ -3834,7 +3834,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(87% 0.0473 144), oklch(38% 0.0643 144))" ;
         dt:at "modifiers.theme.css:263" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-success-disabled>
     a dt:Variable ;
@@ -3847,7 +3847,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(95% 0.1 144), oklch(23% 0.1 144))" ;
         dt:at "modifiers.theme.css:264" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-success-hover>
     a dt:Variable ;
@@ -3860,7 +3860,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89% 0.0473 144), oklch(36% 0.0643 144))" ;
         dt:at "modifiers.theme.css:265" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-warning>
     a dt:Variable ;
@@ -3874,7 +3874,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-70), var(--color-palette-yellow-820))" ;
         dt:at "modifiers.theme.css:266" ;
         dt:references ( <--color-palette-yellow-70> <--color-palette-yellow-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-warning-active>
     a dt:Variable ;
@@ -3887,7 +3887,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(87% 0.0313 67), oklch(38% 0.0623 67.4))" ;
         dt:at "modifiers.theme.css:267" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-warning-disabled>
     a dt:Variable ;
@@ -3900,7 +3900,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(95% 0.1 67), oklch(23% 0.1 67.4))" ;
         dt:at "modifiers.theme.css:268" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-secondary-warning-hover>
     a dt:Variable ;
@@ -3913,7 +3913,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(89% 0.0313 67), oklch(36% 0.0623 67.4))" ;
         dt:at "modifiers.theme.css:269" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-slider-progress>
     a dt:Variable ;
@@ -3927,7 +3927,7 @@
         dt:emits "light-dark(var(--color-palette-blue-520), var(--color-palette-blue-398))" ;
         dt:at "modifiers.theme.css:270" ;
         dt:references ( <--color-palette-blue-520> <--color-palette-blue-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-slider-progress-disabled>
     a dt:Variable ;
@@ -3940,7 +3940,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0.1 256), oklch(36% 0.1 256))" ;
         dt:at "modifiers.theme.css:271" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-slider-track>
     a dt:Variable ;
@@ -3954,7 +3954,7 @@
         dt:emits "light-dark(var(--color-palette-gray-100), var(--color-palette-gray-820))" ;
         dt:at "modifiers.theme.css:272" ;
         dt:references ( <--color-palette-gray-100> <--color-palette-gray-820> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-slider-track-disabled>
     a dt:Variable ;
@@ -3967,7 +3967,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(96% 0 0), oklch(23% 0 0))" ;
         dt:at "modifiers.theme.css:273" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-slider-track-endstop>
     a dt:Variable ;
@@ -3981,7 +3981,7 @@
         dt:emits "light-dark(var(--color-palette-gray-520), var(--color-palette-gray-398))" ;
         dt:at "modifiers.theme.css:274" ;
         dt:references ( <--color-palette-gray-520> <--color-palette-gray-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-slider-track-endstop-disabled>
     a dt:Variable ;
@@ -3994,7 +3994,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0 0), oklch(36% 0 0))" ;
         dt:at "modifiers.theme.css:275" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-switch-knob>
     a dt:Variable ;
@@ -4125,7 +4125,7 @@
         dt:emits "light-dark(var(--color-palette-gray-520), var(--color-palette-gray-398))" ;
         dt:at "modifiers.theme.css:285" ;
         dt:references ( <--color-palette-gray-520> <--color-palette-gray-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-foreground-switch-unselected-disabled>
     a dt:Variable ;
@@ -4138,7 +4138,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(83% 0 0), oklch(36% 0 0))" ;
         dt:at "modifiers.theme.css:286" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-icon>
     a dt:Variable ;
@@ -6299,7 +6299,7 @@
         dt:emits "light-dark(var(--color-palette-black), var(--color-palette-white))" ;
         dt:at "modifiers.theme.css:322" ;
         dt:references ( <--color-palette-black> <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-branded>
     a dt:Variable ;
@@ -6313,7 +6313,7 @@
         dt:emits "light-dark(var(--color-palette-orange-590), var(--color-palette-orange-398))" ;
         dt:at "modifiers.theme.css:323" ;
         dt:references ( <--color-palette-orange-590> <--color-palette-orange-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-branded-disabled>
     a dt:Variable ;
@@ -6326,7 +6326,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0.1 37.79), oklch(45% 0.1 37.76))" ;
         dt:at "modifiers.theme.css:324" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-constructive>
     a dt:Variable ;
@@ -6340,7 +6340,7 @@
         dt:emits "light-dark(var(--color-palette-green-590), var(--color-palette-green-398))" ;
         dt:at "modifiers.theme.css:325" ;
         dt:references ( <--color-palette-green-590> <--color-palette-green-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-constructive-disabled>
     a dt:Variable ;
@@ -6353,7 +6353,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0.1 144), oklch(45% 0.1 144))" ;
         dt:at "modifiers.theme.css:326" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-contrasted>
     a dt:Variable ;
@@ -6367,7 +6367,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-black))" ;
         dt:at "modifiers.theme.css:327" ;
         dt:references ( <--color-palette-white> <--color-palette-black> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-destructive>
     a dt:Variable ;
@@ -6381,7 +6381,7 @@
         dt:emits "light-dark(var(--color-palette-red-590), var(--color-palette-red-398))" ;
         dt:at "modifiers.theme.css:328" ;
         dt:references ( <--color-palette-red-590> <--color-palette-red-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-destructive-disabled>
     a dt:Variable ;
@@ -6394,7 +6394,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0.1 24), oklch(45% 0.1 24))" ;
         dt:at "modifiers.theme.css:329" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-disabled>
     a dt:Variable ;
@@ -6407,7 +6407,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0 0), oklch(45% 0 0))" ;
         dt:at "modifiers.theme.css:330" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-error>
     a dt:Variable ;
@@ -6421,7 +6421,7 @@
         dt:emits "light-dark(var(--color-palette-red-590), var(--color-palette-red-398))" ;
         dt:at "modifiers.theme.css:331" ;
         dt:references ( <--color-palette-red-590> <--color-palette-red-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-error-disabled>
     a dt:Variable ;
@@ -6434,7 +6434,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0.1 24), oklch(45% 0.1 24))" ;
         dt:at "modifiers.theme.css:332" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-information>
     a dt:Variable ;
@@ -6448,7 +6448,7 @@
         dt:emits "light-dark(var(--color-palette-blue-590), var(--color-palette-blue-398))" ;
         dt:at "modifiers.theme.css:333" ;
         dt:references ( <--color-palette-blue-590> <--color-palette-blue-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-information-disabled>
     a dt:Variable ;
@@ -6461,7 +6461,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0.1 256), oklch(45% 0.1 256))" ;
         dt:at "modifiers.theme.css:334" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-link>
     a dt:Variable ;
@@ -6475,7 +6475,7 @@
         dt:emits "light-dark(var(--color-palette-blue-590), var(--color-palette-blue-398))" ;
         dt:at "modifiers.theme.css:335" ;
         dt:references ( <--color-palette-blue-590> <--color-palette-blue-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-link-disabled>
     a dt:Variable ;
@@ -6488,7 +6488,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(80% 0.1 256), oklch(36% 0.1 256))" ;
         dt:at "modifiers.theme.css:336" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-link-visited>
     a dt:Variable ;
@@ -6502,7 +6502,7 @@
         dt:emits "light-dark(var(--color-palette-purple-590), var(--color-palette-purple-398))" ;
         dt:at "modifiers.theme.css:337" ;
         dt:references ( <--color-palette-purple-590> <--color-palette-purple-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-link-visited-disabled>
     a dt:Variable ;
@@ -6515,7 +6515,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(80% 0.1 290.01), oklch(36% 0.1 290.2))" ;
         dt:at "modifiers.theme.css:338" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-muted>
     a dt:Variable ;
@@ -6529,7 +6529,7 @@
         dt:emits "light-dark(var(--color-palette-gray-590), var(--color-palette-gray-398))" ;
         dt:at "modifiers.theme.css:339" ;
         dt:references ( <--color-palette-gray-590> <--color-palette-gray-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-muted-disabled>
     a dt:Variable ;
@@ -6542,7 +6542,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(80% 0 0), oklch(36% 0 0))" ;
         dt:at "modifiers.theme.css:340" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-primary>
     a dt:Variable ;
@@ -6556,7 +6556,7 @@
         dt:emits "light-dark(var(--color-palette-white), var(--color-palette-black))" ;
         dt:at "modifiers.theme.css:341" ;
         dt:references ( <--color-palette-white> <--color-palette-black> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-primary-disabled>
     a dt:Variable ;
@@ -6570,7 +6570,7 @@
         dt:emits "light-dark(var(--color-palette-white), oklch(10% 0 0))" ;
         dt:at "modifiers.theme.css:342" ;
         dt:references ( <--color-palette-white> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary>
     a dt:Variable ;
@@ -6584,7 +6584,7 @@
         dt:emits "light-dark(var(--color-palette-gray-700), var(--color-palette-gray-180))" ;
         dt:at "modifiers.theme.css:343" ;
         dt:references ( <--color-palette-gray-700> <--color-palette-gray-180> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-category>
     a dt:Variable ;
@@ -6598,7 +6598,7 @@
         dt:emits "light-dark(var(--color-palette-gray-700), var(--color-palette-gray-180))" ;
         dt:at "modifiers.theme.css:344" ;
         dt:references ( <--color-palette-gray-700> <--color-palette-gray-180> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-category-disabled>
     a dt:Variable ;
@@ -6611,7 +6611,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(77% 0 0), oklch(41% 0 0))" ;
         dt:at "modifiers.theme.css:345" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-disabled>
     a dt:Variable ;
@@ -6624,7 +6624,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(77% 0 0), oklch(41% 0 0))" ;
         dt:at "modifiers.theme.css:346" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-error>
     a dt:Variable ;
@@ -6638,7 +6638,7 @@
         dt:emits "light-dark(var(--color-palette-red-700), var(--color-palette-red-180))" ;
         dt:at "modifiers.theme.css:347" ;
         dt:references ( <--color-palette-red-700> <--color-palette-red-180> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-error-disabled>
     a dt:Variable ;
@@ -6651,7 +6651,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(77% 0.1 24), oklch(41% 0.1 24))" ;
         dt:at "modifiers.theme.css:348" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-information>
     a dt:Variable ;
@@ -6665,7 +6665,7 @@
         dt:emits "light-dark(var(--color-palette-blue-700), var(--color-palette-blue-180))" ;
         dt:at "modifiers.theme.css:349" ;
         dt:references ( <--color-palette-blue-700> <--color-palette-blue-180> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-information-disabled>
     a dt:Variable ;
@@ -6678,7 +6678,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(77% 0.1 256), oklch(41% 0.1 256))" ;
         dt:at "modifiers.theme.css:350" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-success>
     a dt:Variable ;
@@ -6692,7 +6692,7 @@
         dt:emits "light-dark(var(--color-palette-green-700), var(--color-palette-green-180))" ;
         dt:at "modifiers.theme.css:351" ;
         dt:references ( <--color-palette-green-700> <--color-palette-green-180> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-success-disabled>
     a dt:Variable ;
@@ -6705,7 +6705,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(77% 0.1 144), oklch(41% 0.1 144))" ;
         dt:at "modifiers.theme.css:352" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-warning>
     a dt:Variable ;
@@ -6719,7 +6719,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-700), var(--color-palette-yellow-180))" ;
         dt:at "modifiers.theme.css:353" ;
         dt:references ( <--color-palette-yellow-700> <--color-palette-yellow-180> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-on-foreground-secondary-warning-disabled>
     a dt:Variable ;
@@ -6732,7 +6732,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(77% 0.1 67.69), oklch(41% 0.1 66.99))" ;
         dt:at "modifiers.theme.css:354" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-onForegroundPrimary>
     a dt:Variable ;
@@ -6928,7 +6928,7 @@
         dt:emits "light-dark(var(--color-palette-green-590), var(--color-palette-green-398))" ;
         dt:at "modifiers.theme.css:355" ;
         dt:references ( <--color-palette-green-590> <--color-palette-green-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-success-disabled>
     a dt:Variable ;
@@ -6941,7 +6941,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0.1 144), oklch(45% 0.1 144))" ;
         dt:at "modifiers.theme.css:356" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-warning>
     a dt:Variable ;
@@ -6955,7 +6955,7 @@
         dt:emits "light-dark(var(--color-palette-yellow-590), var(--color-palette-yellow-398))" ;
         dt:at "modifiers.theme.css:357" ;
         dt:references ( <--color-palette-yellow-590> <--color-palette-yellow-398> ) ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--color-text-warning-disabled>
     a dt:Variable ;
@@ -6968,7 +6968,7 @@
         dt:under <cond/layer-ds-modifiers/root> ;
         dt:emits "light-dark(oklch(69% 0.1 67.44), oklch(45% 0.1 67.1))" ;
         dt:at "modifiers.theme.css:358" ;
-        dt:alsoAt dt:coordinate.color.dark ] .
+        dt:alsoAt dt:coordinate.mode.dark ] .
 
 <--delta-active-color-foreground-checkbox-unselected>
     a dt:Variable ;
