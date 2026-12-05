@@ -2,7 +2,7 @@
  * The pragma distribution — identity, default packs, the read stories those
  * packs supply, and the package, skills and graph snapshot it ships.
  *
- * `distribution` (the last export) is what `src/bin.ts` hands to the program;
+ * `distribution` (the last export) is what `src/index.ts` hands to the program;
  * the default export is its configuration, which is also the lowest config
  * layer, validated by the same `parseRawConfig` as every layer, and read at
  * build time by the bundler. A NON-magic name on purpose: `findProjectConfig`
@@ -18,14 +18,14 @@
  * `capabilities/lazy.test.ts` pins both halves of that.
  */
 
-import pkg from "./package.json" with { type: "json" };
 import type {
   Distribution,
   DistributionConfig,
-} from "./src/kernel/distribution/types.js";
-import type { PackDefinition } from "./src/kernel/packs/types.js";
-import { manifestJson } from "./src/kernel/runtime/graphpack/embedded/pack.manifest.generated.js";
-import { storiesJson } from "./src/kernel/runtime/graphpack/embedded/pack.stories.generated.js";
+  PackDefinition,
+} from "@canonical/prism-cli";
+import pkg from "./package.json" with { type: "json" };
+import { manifestJson } from "./src/embedded/pack.manifest.generated.js";
+import { storiesJson } from "./src/embedded/pack.stories.generated.js";
 
 /**
  * The design-system domain colophon — the ontology + graph story, surfaced by
@@ -2261,13 +2261,18 @@ export const vocabulary = {
 
 /**
  * Everything the command line is built from, handed to the program by
- * `src/bin.ts` and installed by the test setup the same way.
+ * `src/index.ts` and installed by the test setup the same way.
  */
 export const distribution: Distribution = {
   config,
   configFile: "pragma.conf.ts",
   vocabulary,
-  package: pkg,
+  package: {
+    name: pkg.name,
+    version: pkg.version,
+    engines: pkg.engines,
+    url: import.meta.url,
+  },
   // This file runs from the package root as source and from `dist/` once
   // emitted (`tsconfig.build.json` keeps `rootDir: "."`), so the skills
   // directory beside `package.json` is one level further up from the emitted
@@ -2284,12 +2289,7 @@ export const distribution: Distribution = {
     manifest: manifestJson,
     stories: storiesJson,
     index: async () =>
-      (
-        await import(
-          "./src/kernel/runtime/graphpack/embedded/pack.index.generated.js"
-        )
-      ).indexJson,
-    data: () =>
-      import("./src/kernel/runtime/graphpack/embedded/pack.generated.js"),
+      (await import("./src/embedded/pack.index.generated.js")).indexJson,
+    data: () => import("./src/embedded/pack.generated.js"),
   },
 };

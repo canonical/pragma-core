@@ -10,7 +10,7 @@
  * it imports any module that reads identity.
  */
 
+import { installDistribution } from "../../prism/src/kernel/distribution/registry.js";
 import { distribution } from "../pragma.conf.js";
-import { installDistribution } from "../src/kernel/distribution/registry.js";
 
 installDistribution(distribution);

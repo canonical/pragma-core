@@ -14,24 +14,24 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../capabilities/index.js";
+import { capabilities } from "../../../../prism/src/capabilities/index.js";
 import {
   executeVerb,
   extractParams,
-} from "../../kernel/project/cli/dispatch.js";
+} from "../../../../prism/src/kernel/project/cli/dispatch.js";
 import {
   nounVerbMap,
   resolveUnknownCommand,
-} from "../../kernel/project/cli/suggest.js";
-import { kebabCase } from "../../kernel/spec/emitSurface.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
+} from "../../../../prism/src/kernel/project/cli/suggest.js";
+import { kebabCase } from "../../../../prism/src/kernel/spec/emitSurface.js";
+import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
 import {
   CANONICAL_CONFIG,
   CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
-import { extractPragmaCommands } from "../helpers/extractSnippets.js";
-import { bootFixtureRuntime } from "../helpers/fixtureGraph.js";
-import { projectCli } from "../helpers/projectCli.js";
+} from "../../../../prism/src/testing/fixtures/graph/canonical.js";
+import { extractPragmaCommands } from "../../../../prism/src/testing/helpers/extractSnippets.js";
+import { bootFixtureRuntime } from "../../../../prism/src/testing/helpers/fixtureGraph.js";
+import { projectCli } from "../../../../prism/src/testing/helpers/projectCli.js";
 
 /** Read a shipped doc exactly as a reader (or lychee) would. */
 function readDoc(relPath: string): string {

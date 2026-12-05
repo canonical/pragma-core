@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { embeddedManifest } from "./graphpack/embedded.js";
+import { embeddedManifest } from "../../../../prism/src/kernel/runtime/graphpack/embedded.js";
 
 /**
  * The store-boot path at the PROCESS BOUNDARY: whether oxigraph's WASM and the
@@ -17,7 +17,7 @@ import { embeddedManifest } from "./graphpack/embedded.js";
  * shipped artifact WAS that binary and the question was whether the WASM
  * survived embedding. The package now ships emitted JavaScript, so the same
  * guard points at the same place it always did — what a consumer runs — which is
- * `node dist/src/bin.js`. Compiling a binary here would test an artifact nobody
+ * `node dist/src/index.js`. Compiling a binary here would test an artifact nobody
  * receives.
  *
  * Every spawn runs in a scratch cwd with `HOME` and all three XDG roots inside
@@ -27,7 +27,7 @@ let workdir: string;
 
 /** The shipped entry, provisioned by `testing/perf/globalSetup.ts`. */
 const shippedEntry = fileURLToPath(
-  new URL("../../../dist/src/bin.js", import.meta.url),
+  new URL("../../../dist/src/index.js", import.meta.url),
 );
 
 beforeAll(() => {
@@ -141,5 +141,23 @@ ex:one a ex:Widget ; rdfs:label "One" .
     // Distinct abox subjects: the one individual (ex:one). The ex:Widget class
     // is tbox schema, not an entity — the raw entity count would double this (A1).
     expect(envelope.data.entityCount).toBe(1);
+  });
+
+  it("the shipped entry completes entity names from the embedded index, storelessly", () => {
+    // The headline guarantee of the embedded pack: a user who has installed
+    // the shipped entry and nothing else gets ENTITY candidates on the first
+    // TAB. Every other pin on the embedded index runs in-process, where an emit
+    // change that made the index unreachable FROM THE SHIPPED ENTRY would leave
+    // the whole suite green.
+    const run = runBinary([
+      "__complete",
+      "--",
+      "block",
+      "lookup",
+      "ds:global.component.but",
+    ]);
+    expect(run.status).toBe(0);
+    expect(run.stderr).toBe("");
+    expect(run.stdout.split("\n").at(0)).toBe("ds:global.component.button");
   });
 });

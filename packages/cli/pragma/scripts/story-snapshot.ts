@@ -6,7 +6,7 @@
  * K-1 moved a story's declared filters and its `--limit`/`--after` pair INSIDE
  * the generated query. Its gate is that the declared stories answer exactly as
  * they did before, so the evidence has to be the answer a caller actually gets:
- * the built `dist/src/bin.js`, `--format json`, over the shipped pack. Anything
+ * the built `dist/src/index.js`, `--format json`, over the shipped pack. Anything
  * closer to the kernel (calling a run body, comparing rows) would compare the
  * thing that changed against itself.
  *
@@ -26,11 +26,14 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { declaredStories } from "../src/capabilities/distribution.js";
-import type { PackFilter, PackList } from "../src/kernel/packs/types.js";
-import { bootRuntime } from "../src/kernel/runtime/boot.js";
+import { declaredStories } from "../../prism/src/capabilities/distribution.js";
+import type {
+  PackFilter,
+  PackList,
+} from "../../prism/src/kernel/packs/types.js";
+import { bootRuntime } from "../../prism/src/kernel/runtime/boot.js";
 
-const ENTRY = fileURLToPath(new URL("../dist/src/bin.js", import.meta.url));
+const ENTRY = fileURLToPath(new URL("../dist/src/index.js", import.meta.url));
 const env = {
   ...process.env,
   XDG_CONFIG_HOME: mkdtempSync(join(tmpdir(), "pragma-snap-cfg-")),

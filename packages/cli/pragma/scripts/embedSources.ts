@@ -12,7 +12,7 @@
  * make impossible.
  */
 
-import type { PackDeclaration } from "../src/kernel/config/types.js";
+import type { PackDeclaration } from "../../prism/src/kernel/config/types.js";
 
 /**
  * Build-environment source overrides: a declared pack whose source is not

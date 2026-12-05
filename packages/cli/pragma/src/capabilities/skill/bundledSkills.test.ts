@@ -32,23 +32,23 @@ import { fileURLToPath } from "node:url";
 import { dryRun } from "@canonical/task";
 import { runTask } from "@canonical/task/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BIN_NAME } from "../../constants.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import { runCli } from "../../testing/helpers/runCli.js";
-import { scopedChecks } from "../doctor/checks/targetHealth.js";
+import { scopedChecks } from "../../../../prism/src/capabilities/doctor/checks/targetHealth.js";
 import {
   composeSkills,
   detectSkills,
   staleSkillLinks,
-} from "../setup/operations/setupSkills.js";
+} from "../../../../prism/src/capabilities/setup/operations/setupSkills.js";
 import {
   bundledSkillsDir,
   discoverSkills,
   globalSkillRoots,
   installedSkillsDir,
   parseFrontmatter,
-} from "./discover.js";
+} from "../../../../prism/src/capabilities/skill/discover.js";
+import { BIN_NAME } from "../../../../prism/src/constants.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
+import { runCli } from "../../../../prism/src/testing/helpers/runCli.js";
 
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -78,6 +78,11 @@ function freshInstallEnv(): Record<string, string> {
     XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), "pragma-fresh-cache-")),
   };
 }
+
+/** This distribution's shipped entry, emitted by `testing/build.globalSetup.ts`. */
+const SHIPPED_ENTRY = fileURLToPath(
+  new URL("../../../dist/src/index.js", import.meta.url),
+);
 
 describe("bundled skills — the shipped snapshot", () => {
   it("the committed artifact is a real, well-formed skills root", () => {
@@ -110,6 +115,7 @@ describe("bundled skills — a fresh install, through the shipped entry", () => 
     // roots, so anything answered here was answered from the package itself.
     const cwd = mkdtempSync(join(tmpdir(), "pragma-fresh-proj-"));
     const outcome = runCli(["skill", "list", "--format", "json"], {
+      entry: SHIPPED_ENTRY,
       cwd,
       env: freshInstallEnv(),
     });
@@ -136,6 +142,7 @@ describe("bundled skills — a fresh install, through the shipped entry", () => 
     // and pointed at `sources update` as the remedy.
     const cwd = mkdtempSync(join(tmpdir(), "pragma-fresh-setup-"));
     const outcome = runCli(["setup", "--dry-run", "--global"], {
+      entry: SHIPPED_ENTRY,
       cwd,
       env: freshInstallEnv(),
     });

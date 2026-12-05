@@ -31,15 +31,18 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  declaredStories,
+  storyModules,
+} from "../../../prism/src/capabilities/distribution.js";
+import {
   isNestedExpand,
   type PackExpandSelect,
-} from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
+} from "../../../prism/src/kernel/packs/types.js";
+import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
+import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
+import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
+import type { VerbSpec } from "../../../prism/src/kernel/spec/types.js";
+import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
 
 const story = declaredStories.get("block");
 if (!story?.lookup) {

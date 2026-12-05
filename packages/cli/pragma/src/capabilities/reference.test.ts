@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { emitReference } from "../kernel/spec/emitReference.js";
-import { capabilities } from "./index.js";
+import { capabilities } from "../../../prism/src/capabilities/index.js";
+import { emitReference } from "../../../prism/src/kernel/spec/emitReference.js";
 
 /** Read a committed reference page exactly as a consumer (or lychee) would. */
 function readCommitted(relPath: string): string {
@@ -23,7 +23,9 @@ describe("reference docs drift-guard — emitReference == committed (PROTECTED)"
 
   it("the committed file set matches the generated key set (no orphans, none missing)", () => {
     const committed = readdirSync(
-      fileURLToPath(new URL("../../docs/reference/", import.meta.url)),
+      fileURLToPath(
+        new URL("../../../pragma/docs/reference/", import.meta.url),
+      ),
     )
       .filter((name) => name.endsWith(".md"))
       .sort();

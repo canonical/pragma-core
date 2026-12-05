@@ -38,22 +38,34 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compileStoryModule } from "../kernel/packs/compile.js";
-import { DEFAULT_LIST_LIMIT, MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
-import { listEntityNames } from "../kernel/packs/resolveEntity.js";
+import {
+  declaredStories,
+  storyModules,
+} from "../../../prism/src/capabilities/distribution.js";
+import { compileStoryModule } from "../../../prism/src/kernel/packs/compile.js";
+import {
+  DEFAULT_LIST_LIMIT,
+  MAX_LIST_WINDOW,
+} from "../../../prism/src/kernel/packs/paging.js";
+import { listEntityNames } from "../../../prism/src/kernel/packs/resolveEntity.js";
 import {
   distributionSource,
   type PackDefinition,
   type PackPage,
-} from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { compactUri, DEFAULT_PREFIX_MAP } from "../kernel/render/index.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../kernel/spec/types.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
+} from "../../../prism/src/kernel/packs/types.js";
+import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
+import {
+  compactUri,
+  DEFAULT_PREFIX_MAP,
+} from "../../../prism/src/kernel/render/index.js";
+import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
+import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
+import type {
+  CapabilityModule,
+  VerbSpec,
+} from "../../../prism/src/kernel/spec/types.js";
+import { buildFixtureRuntime } from "../../../prism/src/testing/helpers/packRuntime.js";
+import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
 
 /** The provenance label the distribution's own compiled stories carry. */
 const SOURCE = distributionSource("pragma.conf.ts");

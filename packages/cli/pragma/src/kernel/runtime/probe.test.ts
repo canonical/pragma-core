@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { embeddedManifest } from "./graphpack/embedded.js";
-import { runStoreProbe } from "./probe.js";
+import { embeddedManifest } from "../../../../prism/src/kernel/runtime/graphpack/embedded.js";
+import { runStoreProbe } from "../../../../prism/src/kernel/runtime/probe.js";
 
 describe("store probe (in-process)", () => {
   it("boots the embedded pack and finds the triples its manifest claims", async () => {

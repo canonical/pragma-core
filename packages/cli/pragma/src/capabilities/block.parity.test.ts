@@ -31,14 +31,17 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { LookupOutput } from "../kernel/packs/resolveEntity.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { BLOCK_PREFIXES, BLOCK_TTL } from "../testing/fixtures/blockGraph.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { storyModules } from "./distribution.js";
+import { storyModules } from "../../../prism/src/capabilities/distribution.js";
+import type { LookupOutput } from "../../../prism/src/kernel/packs/resolveEntity.js";
+import type { PackPage } from "../../../prism/src/kernel/packs/types.js";
+import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
+import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
+import type { VerbSpec } from "../../../prism/src/kernel/spec/types.js";
+import {
+  BLOCK_PREFIXES,
+  BLOCK_TTL,
+} from "../../../prism/src/testing/fixtures/blockGraph.js";
+import { buildFixtureRuntime } from "../../../prism/src/testing/helpers/packRuntime.js";
 
 const blockModule = storyModules.get("block");
 if (!blockModule) {

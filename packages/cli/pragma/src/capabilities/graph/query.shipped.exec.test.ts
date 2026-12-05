@@ -12,12 +12,12 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { verbKey } from "../../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
-import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
-import { graphModule } from "./index.js";
+import { graphModule } from "../../../../prism/src/capabilities/graph/index.js";
+import { verbKey } from "../../../../prism/src/kernel/packs/uniqueness.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import type { PragmaRuntime } from "../../../../prism/src/kernel/runtime/types.js";
+import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
+import { TEST_FLAGS } from "../../../../prism/src/testing/helpers/projectCli.js";
 
 type Select = { type: string; bindings?: readonly unknown[] };
 

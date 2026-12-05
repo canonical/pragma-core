@@ -27,26 +27,29 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { storyModules } from "../../capabilities/distribution.js";
-import { graphQueryVerb } from "../../capabilities/graph/query.verb.js";
+import { storyModules } from "../../../../prism/src/capabilities/distribution.js";
+import { graphQueryVerb } from "../../../../prism/src/capabilities/graph/query.verb.js";
 import {
   ontologyListVerb,
   ontologyLookupVerb,
-} from "../../capabilities/ontology/verbs.js";
-import { updateVerb } from "../../capabilities/sources/update.verb.js";
+} from "../../../../prism/src/capabilities/ontology/verbs.js";
+import { updateVerb } from "../../../../prism/src/capabilities/sources/update.verb.js";
 import {
   entityTotal,
   readPackIndex,
-} from "../../kernel/completion/entitySource.js";
-import { PragmaError } from "../../kernel/error/PragmaError.js";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { PackIndex } from "../../kernel/runtime/graphpack/types.js";
-import { SCHEMA_FILE } from "../../kernel/runtime/graphpack/types.js";
-import { packDir, readActivePack } from "../../kernel/runtime/paths.js";
-import { resolveSources } from "../../kernel/runtime/resolveSources.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
+} from "../../../../prism/src/kernel/completion/entitySource.js";
+import { PragmaError } from "../../../../prism/src/kernel/error/PragmaError.js";
+import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import type { PackIndex } from "../../../../prism/src/kernel/runtime/graphpack/types.js";
+import { SCHEMA_FILE } from "../../../../prism/src/kernel/runtime/graphpack/types.js";
+import {
+  packDir,
+  readActivePack,
+} from "../../../../prism/src/kernel/runtime/paths.js";
+import { resolveSources } from "../../../../prism/src/kernel/runtime/resolveSources.js";
+import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
+import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
 import {
   DEFAULT_PACK_ALL_VISIBLE_CONFIG,
   DEFAULT_PACK_CONFIG,
@@ -55,12 +58,12 @@ import {
   MALFORMED_TTL,
   NO_BLOCKS_TTL,
   UNTIERED_BLOCK_NAME,
-} from "../fixtures/graph/defaultPack.js";
+} from "../../../../prism/src/testing/fixtures/graph/defaultPack.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
   type FixtureGraphOptions,
-} from "../helpers/fixtureGraph.js";
+} from "../../../../prism/src/testing/helpers/fixtureGraph.js";
 
 const JSON_FLAGS: GlobalFlags = {
   llm: false,

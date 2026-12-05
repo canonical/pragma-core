@@ -12,14 +12,15 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compileStoryModule } from "../kernel/packs/compile.js";
-import { MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
+import { declaredStories } from "../../../prism/src/capabilities/distribution.js";
+import { compileStoryModule } from "../../../prism/src/kernel/packs/compile.js";
+import { MAX_LIST_WINDOW } from "../../../prism/src/kernel/packs/paging.js";
 import {
   type LookupOutput,
   listEntityNames,
   resolveEntityIris,
-} from "../kernel/packs/resolveEntity.js";
-import { nounsNamed } from "../kernel/packs/storyRules.js";
+} from "../../../prism/src/kernel/packs/resolveEntity.js";
+import { nounsNamed } from "../../../prism/src/kernel/packs/storyRules.js";
 import {
   distributionSource,
   isNestedExpand,
@@ -29,14 +30,13 @@ import {
   type PackEntity,
   type PackList,
   type PackPage,
-} from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { CapabilityModule } from "../kernel/spec/types.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories } from "./distribution.js";
+} from "../../../prism/src/kernel/packs/types.js";
+import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
+import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
+import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
+import type { CapabilityModule } from "../../../prism/src/kernel/spec/types.js";
+import { buildFixtureRuntime } from "../../../prism/src/testing/helpers/packRuntime.js";
+import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
 
 const SOURCE = distributionSource("pragma.conf.ts");
 

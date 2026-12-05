@@ -14,33 +14,37 @@ import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { configModule } from "../../capabilities/config/index.js";
-import { capabilities } from "../../capabilities/index.js";
-import { infoModule } from "../../capabilities/info/index.js";
-import { sourcesModule } from "../../capabilities/sources/index.js";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
+import { configModule } from "../../../../prism/src/capabilities/config/index.js";
+import { capabilities } from "../../../../prism/src/capabilities/index.js";
+import { infoModule } from "../../../../prism/src/capabilities/info/index.js";
+import { sourcesModule } from "../../../../prism/src/capabilities/sources/index.js";
+import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
+import {
+  listVerbs,
+  liveVerbs,
+  lookupVerbs,
+} from "../../../../prism/src/testing/behavioral/liveReadSurface.js";
 import {
   fixtureEffectsModule,
   touchPath,
-} from "../fixtures/fixtureCapability.js";
+} from "../../../../prism/src/testing/fixtures/fixtureCapability.js";
 import {
   ALL_VISIBLE_CONFIG,
   CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
+} from "../../../../prism/src/testing/fixtures/graph/canonical.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
-} from "../helpers/fixtureGraph.js";
+} from "../../../../prism/src/testing/helpers/fixtureGraph.js";
 import {
   assertCliMcpParity,
   JSON_FLAGS,
   NO_MUTATION,
   noticeOf,
-} from "../helpers/parity.js";
-import { projectMcp } from "../helpers/projectMcp.js";
-import { listVerbs, liveVerbs, lookupVerbs } from "./liveReadSurface.js";
+} from "../../../../prism/src/testing/helpers/parity.js";
+import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
 
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-parity-"));
 

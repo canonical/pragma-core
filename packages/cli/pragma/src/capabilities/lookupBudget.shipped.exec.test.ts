@@ -22,20 +22,29 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DETAIL_LEVELS, type DetailLevel } from "../constants.js";
-import { MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
+import {
+  declaredStories,
+  storyModules,
+} from "../../../prism/src/capabilities/distribution.js";
+import { graphModule } from "../../../prism/src/capabilities/graph/index.js";
+import {
+  DETAIL_LEVELS,
+  type DetailLevel,
+} from "../../../prism/src/constants.js";
+import { MAX_LIST_WINDOW } from "../../../prism/src/kernel/packs/paging.js";
 import {
   GLOB_EXPANSION_CAP,
   type LookupOutput,
-} from "../kernel/packs/resolveEntity.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
-import { graphModule } from "./graph/index.js";
+} from "../../../prism/src/kernel/packs/resolveEntity.js";
+import type { PackPage } from "../../../prism/src/kernel/packs/types.js";
+import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
+import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
+import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
+import type {
+  CapabilityModule,
+  VerbSpec,
+} from "../../../prism/src/kernel/spec/types.js";
+import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
 
 /**
  * The ceiling on ONE looked-up entity, in bytes, per level.

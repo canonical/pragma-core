@@ -6,7 +6,7 @@
   "module": "src/index.ts",
   "types": "src/index.ts",
   "bin": {
-    "pragma": "dist/src/bin.js"
+    "pragma": "dist/src/index.js"
   },
   "files": [
     "src",
@@ -44,27 +44,12 @@
     "check:biome:fix": "biome check --write",
     "check:ts": "tsc --noEmit",
     "test": "bun run check:packs:test && bun run test:vitest",
-    "test:vitest": "vitest run --coverage",
+    "test:vitest": "vitest run",
     "test:perf": "vitest run --config vitest.perf.config.ts",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "eval": "bun run src/testing/eval/report.ts"
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "@canonical/harnesses": "^0.49.0",
-    "@canonical/ke": "^0.49.0",
-    "@canonical/ke-graphql": "^0.49.0",
-    "@canonical/summon-application": "^0.49.0",
-    "@canonical/summon-component": "^0.49.0",
-    "@canonical/summon-core": "^0.49.0",
-    "@canonical/summon-package": "^0.49.0",
-    "@canonical/task": "^0.49.0",
-    "@modelcontextprotocol/sdk": "^1.12.0",
-    "chalk": "^6.0.0",
-    "commander": "^15.0.0",
-    "graphql": "17.1.0",
-    "oxigraph": "^0.5.0",
-    "zod": "^4.0.0"
+    "@canonical/prism-cli": "^0.49.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
@@ -73,13 +58,14 @@
     "@canonical/code-standards": "^0.49.0",
     "@canonical/design-system": "^0.49.0",
     "@canonical/product-design": "^0.49.0",
-    "@canonical/summon": "^0.49.0",
+    "@canonical/summon-core": "^0.49.0",
+    "@canonical/task": "^0.49.0",
     "@canonical/token-ontology": "^0.49.0",
     "@canonical/typescript-config": "^0.49.0",
     "@canonical/webarchitect": "^0.49.0",
     "@types/bun": "^1.3.10",
     "@types/node": "^26.0.0",
-    "@vitest/coverage-v8": "^5.0.0",
+    "commander": "^15.0.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   },
