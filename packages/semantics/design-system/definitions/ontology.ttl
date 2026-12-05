@@ -218,6 +218,13 @@ ds:summary
     ds:acceptanceCriteria "Concise paragraph (3-5 sentences) that clearly describes the purpose of the entity, lists at least 2-3 use cases, and is written in a clear and accessible way. Enables readers to quickly determine if this is the right component for their needs." ;
     ds:completionGuidance "Write an introduction that gives a quick overview of the entity. Start with the primary purpose and list all the main use cases. Make sure to include information that can help users decide if this is the right element they need." .
 
+ds:sort
+    a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ds:Entity ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "sort" ;
+    skos:definition "The entity's position among the members of its set, such as a tier among tiers or a modifier among the values of its family. Lower values come first; equal values have no order between them." .
+
 ds:version
     a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain ds:Entity ;
