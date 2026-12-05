@@ -9,7 +9,7 @@
 // the consumer registered on the store.
 // =============================================================================
 
-import { OWL, RDF, RDFS, SH, XSD } from "../shared/index.js";
+import { OWL, RDF, RDFS, XSD } from "../shared/index.js";
 
 /** rdf:Property class IRI. */
 export const RDF_PROPERTY = `${RDF}Property`;
@@ -48,23 +48,6 @@ export const OWL_ON_DATATYPE = `${OWL}onDatatype`;
 /** owl:withRestrictions predicate IRI (custom datatype facet list). */
 export const OWL_WITH_RESTRICTIONS = `${OWL}withRestrictions`;
 
-/** sh:NodeShape class IRI. */
-export const SH_NODE_SHAPE = `${SH}NodeShape`;
-/** sh:targetClass predicate IRI. */
-export const SH_TARGET_CLASS = `${SH}targetClass`;
-/** sh:property predicate IRI. */
-export const SH_PROPERTY = `${SH}property`;
-/** sh:path predicate IRI. */
-export const SH_PATH = `${SH}path`;
-/** sh:minCount predicate IRI. */
-export const SH_MIN_COUNT = `${SH}minCount`;
-/** sh:maxCount predicate IRI. */
-export const SH_MAX_COUNT = `${SH}maxCount`;
-/** sh:or predicate IRI. */
-export const SH_OR = `${SH}or`;
-/** sh:in predicate IRI. */
-export const SH_IN = `${SH}in`;
-
 /** xsd:pattern facet IRI (custom datatype restrictions). */
 export const XSD_PATTERN = `${XSD}pattern`;
 
@@ -85,8 +68,14 @@ export const XSD_PATTERN = `${XSD}pattern`;
  * a v1 artifact: the fold is lossy, and what was folded is exactly what would
  * have to be recovered. So the version is bumped and old artifacts are
  * rejected with a regenerate instruction, which costs one recompile.
+ *
+ * 3 — `shaclConstraints` rows are read from the knowledge engine's shape
+ * description and carry value constraints and presentation hints, and
+ * `shapeGroups` is added. A v2 artifact's rows were read by the compiler's
+ * own SHACL queries, which ignored severity, deactivation and implicit class
+ * targets: the same sources would compile to a different schema.
  */
-export const ARTIFACT_VERSION = 2;
+export const ARTIFACT_VERSION = 3;
 
 // ---------------------------------------------------------------------------
 // Provenance — the seven-line contract block stamped onto the printed SDL:

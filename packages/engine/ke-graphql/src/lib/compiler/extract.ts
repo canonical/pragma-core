@@ -1,22 +1,24 @@
 // =============================================================================
 // Pass 1 — Extract: ke store → RawExtraction
 //
-// The only pass that touches the store. Seventeen SPARQL queries: eleven TBox
-// queries plus six ABox probes, which is what keeps Passes 2–7 pure.
+// The only pass that touches the store. Fourteen SPARQL queries — eight TBox
+// queries plus six ABox probes — and one description of the SHACL shapes
+// from the knowledge engine, which is what keeps Passes 2–7 pure.
 //
 // The Q1…Q12 markers below number the extraction STEPS, not the queries: Q6
-// (namespace discovery) runs in code and issues none, Q7a and Q8 issue two
-// each, and the graphql-vocabulary, annotation, and depth-guard probes carry
-// no Q number at all. Two of the seventeen are conditional — Q11 runs only
-// when the TBox declares an owl:FunctionalProperty, the annotation probe only
-// when it declares an annotation property.
+// (namespace discovery) runs in code and issues none, Q7 asks the engine to
+// describe the shapes and issues no SPARQL of its own, Q8 issues two, and the
+// graphql-vocabulary, annotation, and depth-guard probes carry no Q number at
+// all. Two of the fourteen are conditional — Q11 runs only when the TBox
+// declares an owl:FunctionalProperty, the annotation probe only when it
+// declares an annotation property.
 //
 // Queries use absolute IRIs so they are independent of registered prefixes,
 // and consume ke's term-preserving results (termBindings) so that NamedNodes,
 // literals, and blank nodes are distinguishable.
 // =============================================================================
 
-import type { SelectResult, Term } from "@canonical/ke";
+import type { SelectResult, SPARQL, Term } from "@canonical/ke";
 import {
   type Diagnostic,
   GRAPHQL,
@@ -32,6 +34,7 @@ import {
   type RawProperty,
   type RawPropertyKind,
   type RawShaclConstraint,
+  type RawShapeGroup,
   type RawUnion,
   RDF_TYPE,
   RDFS_COMMENT,
@@ -53,17 +56,12 @@ import {
   RDFS_DOMAIN,
   RDFS_RANGE,
   RDFS_SUBCLASS_OF,
-  SH_IN,
-  SH_MAX_COUNT,
-  SH_MIN_COUNT,
-  SH_OR,
-  SH_PATH,
-  SH_PROPERTY,
-  SH_TARGET_CLASS,
   XSD_PATTERN,
 } from "./constants.js";
 import getNamespace from "./getNamespace.js";
 import isStandardVocab from "./isStandardVocab.js";
+import readShapeDescription from "./readShapeDescription.js";
+import type { CompileSource } from "./types.js";
 
 const PHASE = "extract";
 
@@ -125,14 +123,16 @@ const getIntValue = (term: Term | undefined): number | undefined => {
  * Extract the TBox structure and ABox probes from a ke store as a
  * RawExtraction (Pass 1) — the only pipeline step that queries the store.
  *
- * @note Impure — executes the extraction SPARQL queries (seventeen; two of
- * them conditional) against the store through the provided query function.
+ * @note Impure — executes the extraction SPARQL queries (fourteen; two of
+ * them conditional) against the store and asks it to describe its shapes.
  */
 export default async function extract(
-  query: QueryFn,
-  prefixes: Readonly<Record<string, string>>,
+  source: CompileSource,
 ): Promise<PassResult<RawExtraction>> {
   const diagnostics: Diagnostic[] = [];
+  const query: QueryFn = (sparqlText) =>
+    source.query(sparqlText as SPARQL<string>);
+  const { prefixes } = source;
 
   // ── Q1: classes with labels, definitions, superclasses ──
   // Blank-node superclasses (owl:Restriction) are excluded with isIRI.
@@ -398,98 +398,22 @@ export default async function extract(
     namespaces.set(ns, prefix);
   }
 
-  // ── Q7a: direct SHACL cardinality constraints ──
-  const shaclConstraints: RawShaclConstraint[] = [];
-  const directShaclRows = await select(
-    query,
-    `SELECT ?targetClass ?path ?minCount ?maxCount ?inList WHERE {
-      ?shape <${SH_TARGET_CLASS}> ?targetClass ;
-             <${SH_PROPERTY}> ?propShape .
-      ?propShape <${SH_PATH}> ?path .
-      OPTIONAL { ?propShape <${SH_MIN_COUNT}> ?minCount }
-      OPTIONAL { ?propShape <${SH_MAX_COUNT}> ?maxCount }
-      OPTIONAL { ?propShape <${SH_IN}> ?inList }
-    }`,
-    diagnostics,
-    "Q7a shacl direct",
-  );
-
-  // sh:in values are an RDF list; resolve them per (targetClass, property) so
-  // two shapes that constrain the same property with different sh:in lists do
-  // not bleed into a single over-broad enumeration. The key uses the named
-  // targetClass + path (no blank-node identity to match across queries).
-  const shInKey = (targetClass: string, path: string): string =>
-    `${targetClass}\u0000${path}`;
-  const shIn = new Map<string, string[]>();
-  const inListRows = await select(
-    query,
-    `SELECT ?targetClass ?path ?value WHERE {
-      ?shape <${SH_TARGET_CLASS}> ?targetClass ;
-             <${SH_PROPERTY}> ?propShape .
-      ?propShape <${SH_PATH}> ?path ;
-                 <${SH_IN}> ?list .
-      ?list <${RDF_REST}>*/<${RDF_FIRST}> ?value .
-    }`,
-    diagnostics,
-    "Q7a sh:in values",
-  );
-  for (const row of inListRows) {
-    const targetClass = getNamedValue(row.targetClass);
-    const path = getNamedValue(row.path);
-    const value = getLiteralValue(row.value) ?? getNamedValue(row.value);
-    if (!targetClass || !path || value === undefined) {
-      continue;
-    }
-    const key = shInKey(targetClass, path);
-    const values = shIn.get(key) ?? [];
-    values.push(value);
-    shIn.set(key, values);
-  }
-
-  for (const row of directShaclRows) {
-    const targetClass = getNamedValue(row.targetClass);
-    const path = getNamedValue(row.path);
-    if (!targetClass || !path) {
-      continue;
-    }
-    shaclConstraints.push({
-      targetClass,
-      property: path,
-      minCount: getIntValue(row.minCount),
-      maxCount: getIntValue(row.maxCount),
-      inValues: row.inList ? shIn.get(shInKey(targetClass, path)) : undefined,
-    });
-  }
-
-  // ── Q7b: SHACL sh:or branches ──
-  // sh:or points at an RDF list of branch blank nodes; each branch carries
-  // its own sh:property shapes. The direct pattern in Q7a cannot see them.
-  const orShaclRows = await select(
-    query,
-    `SELECT ?targetClass ?path ?minCount ?maxCount WHERE {
-      ?shape <${SH_TARGET_CLASS}> ?targetClass ;
-             <${SH_OR}> ?orList .
-      ?orList <${RDF_REST}>*/<${RDF_FIRST}> ?branch .
-      ?branch <${SH_PROPERTY}> ?propShape .
-      ?propShape <${SH_PATH}> ?path .
-      OPTIONAL { ?propShape <${SH_MIN_COUNT}> ?minCount }
-      OPTIONAL { ?propShape <${SH_MAX_COUNT}> ?maxCount }
-    }`,
-    diagnostics,
-    "Q7b shacl sh:or",
-  );
-  for (const row of orShaclRows) {
-    const targetClass = getNamedValue(row.targetClass);
-    const path = getNamedValue(row.path);
-    if (!targetClass || !path) {
-      continue;
-    }
-    shaclConstraints.push({
-      targetClass,
-      property: path,
-      minCount: getIntValue(row.minCount),
-      maxCount: getIntValue(row.maxCount),
-      fromOr: true,
+  // ── Q7: what the shapes say, as the knowledge engine reads them ──
+  // The engine is the one reader of SHACL: the same reader validation runs,
+  // so the schema and the validator agree on what is deactivated,
+  // conditional or below sh:Violation.
+  let shaclConstraints: RawShaclConstraint[] = [];
+  let shapeGroups: RawShapeGroup[] = [];
+  try {
+    const read = readShapeDescription(await source.describeShapes());
+    shaclConstraints = read.constraints;
+    shapeGroups = read.groups;
+  } catch (error) {
+    diagnostics.push({
+      severity: "error",
+      code: "E001",
+      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)}`,
+      phase: PHASE,
     });
   }
 
@@ -683,6 +607,7 @@ export default async function extract(
       namespaces,
       deferredSyntheticNamespaces,
       shaclConstraints,
+      shapeGroups,
       unions,
       instanceStats,
       selfReferential,

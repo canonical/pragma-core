@@ -24,11 +24,7 @@ import {
   PREFIXES,
   SHACL_TTL,
 } from "../../testing/index.js";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../compiler/index.js";
+import { type CompilerResult, compile } from "../compiler/index.js";
 import {
   type ClassNode,
   type CompilerContext,
@@ -60,11 +56,11 @@ interface Compiled {
 
 const setup = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<Compiled> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   return {
     result,
     schema: result.schema,
@@ -1022,7 +1018,7 @@ const unionProperty: PropertyNode = {
   domains: [KNOWN],
   range: { kind: "union", name: "PetUnion", members: ["Cat", "Dog"] },
   functional: false,
-  classCardinality: new Map(),
+  classShapes: new Map(),
   isAnnotation: false,
   annotations: new Map(),
 };
@@ -1056,7 +1052,10 @@ const buildSyntheticIR = (): MappedIR => {
     graphql: { classes: new Map(), properties: new Map(), prefixes: new Map() },
     // Only instanceStats is read by the TBox schema; an empty map drives the
     // `?? 0` fallback in instanceCount.
-    extraction: { instanceStats: new Map() } as unknown as RawExtraction,
+    extraction: {
+      instanceStats: new Map(),
+      shapeGroups: [],
+    } as unknown as RawExtraction,
   };
   return {
     ir,
@@ -1107,7 +1106,14 @@ const buildSyntheticSchema = (): GraphQLSchema => {
       name: "TestConnection",
       fields: { _empty: { type: GraphQLString } },
     });
-  const tbox = buildTBoxSchema(mapped, nodeInterface, nodeConnection);
+  const pageInfo = new GraphQLObjectType({
+    name: "PageInfo",
+    fields: { hasNextPage: { type: GraphQLString } },
+  });
+  const tbox = buildTBoxSchema(mapped, nodeInterface, nodeConnection, {
+    pageInfo,
+    explicit: false,
+  });
 
   const query = new GraphQLObjectType({
     name: "Query",

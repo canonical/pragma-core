@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MINIMAL_TTL, PREFIXES } from "../../testing/index.js";
 import { GRAPHQL, GRAPHQL_TERMS, type QueryFn } from "../shared/index.js";
 import extract from "./extract.js";
-import { createStoreQueryFn } from "./index.js";
+import type { CompileSource } from "./types.js";
 
 const OWL = "http://www.w3.org/2002/07/owl#";
 const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
@@ -57,6 +57,20 @@ const router =
 
 const NO_PREFIXES: Record<string, string> = {};
 
+/** A store with a crafted query surface and no shapes. */
+const fromQuery = (
+  query: QueryFn,
+  prefixes: Record<string, string>,
+): CompileSource => ({
+  query: (sparql) => query(sparql) as never,
+  prefixes,
+  describeShapes: async () => ({
+    profile: "shacl-1.2",
+    shapes: [],
+    groups: [],
+  }),
+});
+
 describe("extract — real fixture store", () => {
   let cleanup: (() => void) | undefined;
   afterEach(() => {
@@ -70,10 +84,7 @@ describe("extract — real fixture store", () => {
       prefixes: PREFIXES,
     });
     cleanup = store.cleanup;
-    const { output, diagnostics } = await extract(
-      createStoreQueryFn(store.store),
-      PREFIXES,
-    );
+    const { output, diagnostics } = await extract(store.store);
     expect(output.classes.map((c) => c.uri)).toContain(`${EX}Thing`);
     const thing = output.classes.find((c) => c.uri === `${EX}Thing`);
     expect(thing?.label).toBe("Thing");
@@ -99,7 +110,7 @@ describe("extract — select failure modes", () => {
         { type: "ask", result: true },
       ],
     ]);
-    const { output, diagnostics } = await extract(query, PREFIXES);
+    const { output, diagnostics } = await extract(fromQuery(query, PREFIXES));
     expect(output.classes).toEqual([]);
     const e001 = diagnostics.find(
       (d) => d.code === "E001" && d.message.includes("expected SELECT"),
@@ -116,7 +127,7 @@ describe("extract — select failure modes", () => {
         },
       ],
     ]);
-    const { diagnostics } = await extract(query, PREFIXES);
+    const { diagnostics } = await extract(fromQuery(query, PREFIXES));
     expect(
       diagnostics.some((d) => d.code === "E001" && d.message.includes("boom")),
     ).toBe(true);
@@ -129,7 +140,7 @@ describe("extract — select failure modes", () => {
       }
       return EMPTY;
     };
-    const { diagnostics } = await extract(query, PREFIXES);
+    const { diagnostics } = await extract(fromQuery(query, PREFIXES));
     expect(
       diagnostics.some((d) => d.message.includes("plain string failure")),
     ).toBe(true);
@@ -156,7 +167,7 @@ describe("extract — class rows", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.classes).toHaveLength(1);
     const a = output.classes[0];
     expect(a?.uri).toBe(`${EX}A`);
@@ -186,7 +197,7 @@ describe("extract — property rows", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     const byUri = new Map(output.properties.map((p) => [p.uri, p]));
     expect(byUri.has(`${RDFS}label`)).toBe(false);
     expect(byUri.get(`${EX}d`)?.kind).toBe("datatype");
@@ -207,7 +218,7 @@ describe("extract — inverses (Q3)", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.inverses).toEqual([
       { property: `${EX}hasChild`, inverse: `${EX}childOf` },
     ]);
@@ -225,7 +236,7 @@ describe("extract — self-referential predicates (Q10)", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.selfReferential.has(`${EX}extends`)).toBe(true);
     expect(output.selfReferential.size).toBe(1);
   });
@@ -246,7 +257,7 @@ describe("extract — datatypes", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.datatypes).toHaveLength(1);
     expect(output.datatypes[0]).toEqual({
       uri: `${EX}Version`,
@@ -265,7 +276,9 @@ describe("extract — namespace discovery", () => {
       ],
     ]);
     // Pass an empty prefix map so the discovered namespace has no prefix.
-    const { output, diagnostics } = await extract(query, NO_PREFIXES);
+    const { output, diagnostics } = await extract(
+      fromQuery(query, NO_PREFIXES),
+    );
     expect(output.namespaces.get("http://unregistered.test/")).toBe("ns");
     expect(
       diagnostics.some(
@@ -290,7 +303,7 @@ describe("extract — graphql: vocabulary probe", () => {
   ) => {
     const store = await createTestStore({ ttl, prefixes });
     cleanup = store.cleanup;
-    return extract(createStoreQueryFn(store.store), prefixes);
+    return extract(store.store);
   };
 
   it("captures both value kinds — unknown local names included — sorted by (target, term, kind, value)", async () => {
@@ -529,7 +542,7 @@ ex:Thing a owl:Class .
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.graphqlAnnotations).toEqual([
       [`${EX}A`, GRAPHQL_TERMS.name, "Alpha", "literal"],
       [`${EX}B`, GRAPHQL_TERMS.name, "Beta", "literal"],
@@ -538,142 +551,56 @@ ex:Thing a owl:Class .
   });
 });
 
-describe("extract — SHACL direct constraints", () => {
-  it("resolves sh:in values, skips guard rows, attaches inValues", async () => {
-    const query = router([
-      [
-        "?targetClass ?path ?minCount ?maxCount ?inList",
-        select([
-          // guard: missing path is skipped
-          { targetClass: named(`${EX}C`) },
-          {
-            targetClass: named(`${EX}C`),
-            path: named(`${EX}mode`),
-            minCount: literal("1"),
-            maxCount: literal("not-a-number"),
-            inList: named("_:list"),
-          },
-        ]),
-      ],
-      [
-        "?targetClass ?path ?value WHERE",
-        select([
-          // guard: missing targetClass/path skipped
-          { value: literal("x") },
-          // guard: value neither literal nor NamedNode (blank) skipped
-          {
-            targetClass: named(`${EX}C`),
-            path: named(`${EX}mode`),
-            value: blank("_:b"),
-          },
-          {
-            targetClass: named(`${EX}C`),
-            path: named(`${EX}mode`),
-            value: literal("fast"),
-          },
-          {
-            targetClass: named(`${EX}C`),
-            path: named(`${EX}mode`),
-            value: named(`${EX}slow`),
-          },
-        ]),
-      ],
-    ]);
-    const { output } = await extract(query, PREFIXES);
-    expect(output.shaclConstraints).toHaveLength(1);
-    const c = output.shaclConstraints[0];
-    expect(c?.minCount).toBe(1);
-    // non-numeric maxCount parses to undefined
-    expect(c?.maxCount).toBeUndefined();
-    expect(c?.inValues).toEqual(["fast", `${EX}slow`]);
+describe("extract — shapes", () => {
+  let cleanup: (() => void) | undefined;
+  afterEach(() => {
+    cleanup?.();
+    cleanup = undefined;
   });
 
-  it("scopes sh:in per (targetClass, property), not globally by path", async () => {
-    // A and B both constrain :status, with different sh:in lists. Keying by
-    // path alone merged them into one over-broad enum; keying by
-    // (targetClass, path) keeps each shape's enumeration its own.
-    const query = router([
-      [
-        "?targetClass ?path ?minCount ?maxCount ?inList",
-        select([
-          {
-            targetClass: named(`${EX}A`),
-            path: named(`${EX}status`),
-            inList: blank("_:la"),
-          },
-          {
-            targetClass: named(`${EX}B`),
-            path: named(`${EX}status`),
-            inList: blank("_:lb"),
-          },
-        ]),
-      ],
-      [
-        "?targetClass ?path ?value WHERE",
-        select([
-          {
-            targetClass: named(`${EX}A`),
-            path: named(`${EX}status`),
-            value: literal("active"),
-          },
-          {
-            targetClass: named(`${EX}A`),
-            path: named(`${EX}status`),
-            value: literal("inactive"),
-          },
-          {
-            targetClass: named(`${EX}B`),
-            path: named(`${EX}status`),
-            value: literal("open"),
-          },
-          {
-            targetClass: named(`${EX}B`),
-            path: named(`${EX}status`),
-            value: literal("closed"),
-          },
-        ]),
-      ],
+  it("reads the shapes through the store's description of them", async () => {
+    const store = await createTestStore({
+      ttl: `
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ex: <http://example.org/> .
+ex:S sh:targetClass ex:C ;
+  sh:property [ sh:path ex:mode ; sh:in ("fast" "slow") ; sh:group ex:g ] .
+ex:g a sh:PropertyGroup ; sh:order 1 .`,
+      prefixes: PREFIXES,
+    });
+    cleanup = store.cleanup;
+    const { output, diagnostics } = await extract(store.store);
+    expect(output.shaclConstraints).toEqual([
+      {
+        targetClass: `${EX}C`,
+        property: `${EX}mode`,
+        inValues: ["fast", "slow"],
+        group: `${EX}g`,
+      },
     ]);
-    const { output } = await extract(query, PREFIXES);
-    const byClass = (tc: string) =>
-      output.shaclConstraints.find(
-        (constraint) => constraint.targetClass === tc,
+    expect(output.shapeGroups).toEqual([
+      { uri: `${EX}g`, labels: [], order: 1 },
+    ]);
+    expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("emits E001 when the store cannot describe its shapes", async () => {
+    for (const failure of [new Error("recursive"), "plain"]) {
+      const { output, diagnostics } = await extract({
+        ...fromQuery(router([]), PREFIXES),
+        describeShapes: async () => {
+          throw failure;
+        },
+      });
+      expect(output.shaclConstraints).toEqual([]);
+      expect(diagnostics).toContainEqual(
+        expect.objectContaining({
+          severity: "error",
+          code: "E001",
+          message: `Q7 shapes: ${failure instanceof Error ? failure.message : failure}`,
+        }),
       );
-    expect(byClass(`${EX}A`)?.inValues).toEqual(["active", "inactive"]);
-    expect(byClass(`${EX}B`)?.inValues).toEqual(["open", "closed"]);
-  });
-
-  it("omits inValues when no sh:in list is present", async () => {
-    const query = router([
-      [
-        "?targetClass ?path ?minCount ?maxCount ?inList",
-        select([{ targetClass: named(`${EX}C`), path: named(`${EX}p`) }]),
-      ],
-    ]);
-    const { output } = await extract(query, PREFIXES);
-    expect(output.shaclConstraints[0]?.inValues).toBeUndefined();
-  });
-});
-
-describe("extract — SHACL sh:or branches", () => {
-  it("flags sh:or constraints and skips guard rows", async () => {
-    const query = router([
-      [
-        "?targetClass ?path ?minCount ?maxCount WHERE",
-        select([
-          { targetClass: named(`${EX}C`) }, // missing path → skipped
-          {
-            targetClass: named(`${EX}C`),
-            path: named(`${EX}hop`),
-            maxCount: literal("1"),
-          },
-        ]),
-      ],
-    ]);
-    const { output } = await extract(query, PREFIXES);
-    const fromOr = output.shaclConstraints.filter((c) => c.fromOr);
-    expect(fromOr).toHaveLength(1);
-    expect(fromOr[0]?.property).toBe(`${EX}hop`);
+    }
   });
 });
 
@@ -689,7 +616,7 @@ describe("extract — unions", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     const named1 = output.unions.find((u) => u.uri === `${EX}U`);
     expect(named1?.members).toEqual([`${EX}A`, `${EX}B`]);
   });
@@ -705,7 +632,7 @@ describe("extract — unions", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     const anon = output.unions.find((u) => u.property === `${EX}rel`);
     expect(anon?.members).toEqual([`${EX}A`, `${EX}B`]);
   });
@@ -724,7 +651,7 @@ describe("extract — instance stats", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.instanceStats.has(`${EX}A`)).toBe(false);
     expect(output.instanceStats.get(`${EX}B`)).toEqual({ total: 3, named: 2 });
     expect(output.instanceStats.get(`${EX}C`)).toEqual({ total: 1, named: 0 });
@@ -749,7 +676,7 @@ describe("extract — functional violations (Q11)", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.functionals.has(`${EX}rank`)).toBe(true);
     expect(output.functionals.size).toBe(1);
     expect(output.functionalViolations.has(`${EX}rank`)).toBe(true);
@@ -774,7 +701,7 @@ describe("extract — undeclared predicates (Q12)", () => {
         select([{ class: named(`${EX}Thing`) }]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.undeclaredPredicates.has(`${EX}undeclared`)).toBe(true);
     expect(output.undeclaredPredicates.has(`${RDFS}label`)).toBe(false);
     expect(output.undeclaredPredicates.has("http://foreign.test/pred")).toBe(
@@ -810,7 +737,7 @@ describe("extract — annotation assertions", () => {
         ]),
       ],
     ]);
-    const { output } = await extract(query, PREFIXES);
+    const { output } = await extract(fromQuery(query, PREFIXES));
     expect(output.annotations.get(`${EX}A`)?.get(`${EX}note`)).toBe("hello");
   });
 });
@@ -818,7 +745,7 @@ describe("extract — annotation assertions", () => {
 describe("extract — depth guard", () => {
   it("warns when blank nodes nest deeper than one level", async () => {
     const query = router([["ASK", { type: "ask", result: true }]]);
-    const { output, diagnostics } = await extract(query, PREFIXES);
+    const { output, diagnostics } = await extract(fromQuery(query, PREFIXES));
     expect(output.deepBlankNesting).toBe(true);
     expect(
       diagnostics.some(
@@ -834,7 +761,7 @@ describe("extract — depth guard", () => {
       }
       return EMPTY;
     };
-    const { output, diagnostics } = await extract(query, PREFIXES);
+    const { output, diagnostics } = await extract(fromQuery(query, PREFIXES));
     expect(output.deepBlankNesting).toBe(false);
     expect(
       diagnostics.some(
@@ -851,7 +778,7 @@ describe("extract — depth guard", () => {
       }
       return EMPTY;
     };
-    const { diagnostics } = await extract(query, PREFIXES);
+    const { diagnostics } = await extract(fromQuery(query, PREFIXES));
     expect(diagnostics.some((d) => d.message.includes("depth guard: 42"))).toBe(
       true,
     );

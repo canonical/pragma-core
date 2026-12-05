@@ -1,0 +1,187 @@
+import type {
+  ConstraintDescription,
+  ShapeDescription,
+  ShapesDescription,
+  Term,
+} from "@canonical/ke";
+import type {
+  RawShaclConstraint,
+  RawShapeGroup,
+  RawText,
+} from "../shared/index.js";
+import { SH } from "../shared/index.js";
+
+const SH_VIOLATION = `${SH}Violation`;
+const SH_OR = `${SH}OrConstraintComponent`;
+
+/** The lexical form or IRI of a term; undefined for a blank node. */
+const lexical = (term: Term | undefined): string | undefined =>
+  term && term.termType !== "BlankNode" ? term.value : undefined;
+
+/** A base-10 integer a literal states, or undefined. */
+const integer = (term: Term | undefined): number | undefined => {
+  const value = term?.termType === "Literal" ? Number(term.value) : Number.NaN;
+  return Number.isInteger(value) ? value : undefined;
+};
+
+/** Literals as [value, language] pairs. */
+const texts = (terms: Term[]): RawText[] =>
+  terms.flatMap((term) =>
+    term.termType === "Literal" ? [[term.value, term.language ?? ""]] : [],
+  );
+
+/** Whether a shape decides anything: active, and applying to every focus node. */
+const isPlain = (
+  shape: ShapeDescription | undefined,
+): shape is ShapeDescription =>
+  shape !== undefined && !shape.deactivated && shape.conditions.length === 0;
+
+/**
+ * The facts one property shape states, from its active constraints at
+ * sh:Violation severity, plus its hints.
+ */
+const readFacts = (
+  shape: ShapeDescription,
+): Omit<RawShaclConstraint, "targetClass" | "property" | "fromOr"> => {
+  const enforced = shape.constraints.filter(
+    (constraint) => constraint.severity === SH_VIOLATION,
+  );
+  const first = (name: string): Term | undefined =>
+    enforced
+      .map((constraint: ConstraintDescription) =>
+        constraint.parameters[`${SH}${name}`]?.at(0),
+      )
+      .find((term) => term !== undefined);
+  const all = (name: string): Term[] =>
+    enforced.flatMap(
+      (constraint) => constraint.parameters[`${SH}${name}`] ?? [],
+    );
+  const classes = all("class").flatMap((term) => lexical(term) ?? []);
+  const inValues = enforced.some((c) => c.parameters[`${SH}in`])
+    ? all("in").flatMap((term) => lexical(term) ?? [])
+    : undefined;
+  const names = texts(shape.names);
+  const descriptions = texts(shape.descriptions);
+  const facts = {
+    minCount: integer(first("minCount")),
+    maxCount: integer(first("maxCount")),
+    datatype: lexical(first("datatype")),
+    classes: classes.length > 0 ? classes : undefined,
+    nodeKind: lexical(first("nodeKind")),
+    inValues,
+    pattern: lexical(first("pattern")),
+    minLength: integer(first("minLength")),
+    maxLength: integer(first("maxLength")),
+    uniqueLang: first("uniqueLang")?.value === "true" ? true : undefined,
+    names: names.length > 0 ? names : undefined,
+    descriptions: descriptions.length > 0 ? descriptions : undefined,
+    order: shape.order,
+    group: shape.group?.startsWith("<") ? shape.group.slice(1, -1) : undefined,
+    defaultValue: lexical(shape.defaultValues.at(0)),
+  };
+  return Object.fromEntries(
+    Object.entries(facts).filter(([, value]) => value !== undefined),
+  );
+};
+
+/** Orders rows by class, property, then branch, then content, for a stable artifact. */
+const compareRows = (a: RawShaclConstraint, b: RawShaclConstraint): number => {
+  const left = [
+    a.targetClass,
+    a.property,
+    a.fromOr ? "1" : "0",
+    JSON.stringify(a),
+  ];
+  const right = [
+    b.targetClass,
+    b.property,
+    b.fromOr ? "1" : "0",
+    JSON.stringify(b),
+  ];
+  const index = left.findIndex((field, position) => field !== right[position]);
+  if (index < 0) {
+    return 0;
+  }
+  return (left[index] as string) < (right[index] as string) ? -1 : 1;
+};
+
+/**
+ * Read the knowledge engine's description of the shapes into the rows the
+ * schema compiler uses: one per property shape with a single-predicate path
+ * that an active, unconditional node shape attaches, directly or inside an
+ * active `sh:or` at violation severity, to a class it targets (explicitly or
+ * by being the class). The property groups those rows name come with them.
+ * Pure.
+ */
+export default function readShapeDescription(description: ShapesDescription): {
+  constraints: RawShaclConstraint[];
+  groups: RawShapeGroup[];
+} {
+  const shapes = new Map(description.shapes.map((shape) => [shape.key, shape]));
+  const rows: RawShaclConstraint[] = [];
+  const addProperties = (
+    owner: ShapeDescription,
+    targetClass: string,
+    fromOr: boolean,
+  ) => {
+    for (const key of owner.properties) {
+      const property = shapes.get(key);
+      if (!isPlain(property) || property.path?.kind !== "predicate") {
+        continue;
+      }
+      rows.push({
+        targetClass,
+        property: property.path.iri,
+        ...(fromOr ? { fromOr } : {}),
+        ...readFacts(property),
+      });
+    }
+  };
+  for (const shape of description.shapes) {
+    if (!isPlain(shape)) {
+      continue;
+    }
+    for (const target of shape.targets) {
+      if (target.kind !== "class") {
+        continue;
+      }
+      addProperties(shape, target.class, false);
+      for (const constraint of shape.constraints) {
+        if (
+          constraint.component !== SH_OR ||
+          constraint.severity !== SH_VIOLATION
+        ) {
+          continue;
+        }
+        for (const branch of constraint.shapes) {
+          const member = shapes.get(branch);
+          if (isPlain(member)) {
+            addProperties(member, target.class, true);
+          }
+        }
+      }
+    }
+  }
+  rows.sort(compareRows);
+  const unique = rows.filter(
+    (row, index) =>
+      index === 0 ||
+      compareRows(row, rows[index - 1] as RawShaclConstraint) !== 0,
+  );
+  const named = new Set(
+    unique.flatMap((row) => (row.group ? [row.group] : [])),
+  );
+  const groups = description.groups
+    .filter(
+      (group) =>
+        group.term.termType === "NamedNode" && named.has(group.term.value),
+    )
+    .map(
+      (group): RawShapeGroup => ({
+        uri: group.term.value,
+        labels: texts(group.labels),
+        ...(group.order === undefined ? {} : { order: group.order }),
+      }),
+    );
+  return { constraints: unique, groups };
+}

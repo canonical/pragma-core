@@ -1,0 +1,330 @@
+// =============================================================================
+// What the shapes say, read into the schema: types, descriptions and the
+// class-scoped field metadata, through the knowledge engine's description.
+// =============================================================================
+
+import { createStore, type Store } from "@canonical/ke";
+import { graphql, printSchema } from "graphql";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  CompilationError,
+  type CompilerResult,
+  compile,
+  type SchemaPluginOptions,
+} from "../../lib/compiler/index.js";
+import { PREFIXES } from "../index.js";
+
+const HEAD = `
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+`;
+
+let stores: Store[] = [];
+afterEach(() => {
+  for (const store of stores) store.dispose();
+  stores = [];
+});
+
+const boot = async (ttl: string): Promise<Store> => {
+  const store = await createStore({
+    sources: [{ content: `${HEAD}${ttl}` }],
+    prefixes: PREFIXES,
+  });
+  stores.push(store);
+  return store;
+};
+
+const setup = async (
+  ttl: string,
+  options: SchemaPluginOptions = {},
+): Promise<{ result: CompilerResult; store: Store }> => {
+  const store = await boot(ttl);
+  return { result: await compile(store, options), store };
+};
+
+const run = async (
+  compiled: { result: CompilerResult; store: Store },
+  source: string,
+) => {
+  const response = await graphql({
+    schema: compiled.result.schema,
+    source,
+    contextValue: compiled.result.createContext(compiled.store),
+  });
+  expect(response.errors).toBeUndefined();
+  return response.data as Record<string, never>;
+};
+
+const PERSON = `
+ex:Person a owl:Class .
+ex:name a owl:DatatypeProperty ; rdfs:domain ex:Person ; rdfs:range xsd:string ;
+  rdfs:label "name" ; rdfs:comment "What the person is called." .
+ex:age a owl:DatatypeProperty ; rdfs:domain ex:Person .
+ex:nick a owl:DatatypeProperty ; rdfs:domain ex:Person ; rdfs:range xsd:string .
+ex:tags a owl:DatatypeProperty ; rdfs:domain ex:Person ; rdfs:range xsd:string .
+ex:motto a owl:DatatypeProperty ; rdfs:domain ex:Person .
+ex:ada a ex:Person ; ex:name "Ada" ; ex:age 36 ; ex:tags "a", "b" ;
+  ex:motto "Analyse"@en, "Analyser"@fr .
+`;
+
+const PERSON_SHAPE = `
+ex:identity a sh:PropertyGroup ; rdfs:label "Identity"@en, "Identité"@fr ; sh:order 1 .
+ex:details a sh:PropertyGroup ; sh:order 2 .
+ex:PersonShape a sh:NodeShape ; sh:targetClass ex:Person ;
+  sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+    sh:name "Full name"@en, "Nom"@fr ; sh:description "How the person is addressed." ;
+    sh:group ex:identity ; sh:order 1 ; sh:pattern "^[A-Z]" ; sh:minLength 1 ; sh:maxLength 40 ] ;
+  sh:property [ sh:path ex:age ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+    sh:group ex:details ; sh:order 1 ; sh:defaultValue 0 ] ;
+  sh:property [ sh:path ex:nick ; sh:maxCount 1 ; sh:in ( "x" "y" ) ; sh:maxLength 1 ;
+    sh:group ex:identity ; sh:order 2 ] ;
+  sh:property [ sh:path ex:tags ; sh:minCount 1 ; sh:maxCount 3 ] ;
+  sh:property [ sh:path ex:motto ; sh:maxCount 1 ; sh:datatype rdf:langString ; sh:uniqueLang true ] .
+`;
+
+describe("shapes read into the schema", () => {
+  it("serves each field's hints, limits and group on ClassProperty, in group order", async () => {
+    const compiled = await setup(`${PERSON}${PERSON_SHAPE}`);
+    const data = await run(
+      compiled,
+      `{ person(uri: "ex:ada") { _meta { fields {
+          name required singular label fr: label(lang: "fr") description order
+          group { uri label fr: label(lang: "fr") order } defaultValue
+          minCount maxCount pattern minLength maxLength oneOf } } } }`,
+    );
+    const fields = (
+      data.person as { _meta: { fields: Array<Record<string, unknown>> } }
+    )._meta.fields;
+    // Grouped fields by group order, then sh:order; the others after them.
+    expect(fields.slice(0, 3).map((f) => f.name)).toEqual([
+      "name",
+      "nick",
+      "age",
+    ]);
+    expect(
+      fields
+        .slice(3)
+        .map((f) => f.name)
+        .sort(),
+    ).toEqual(["motto", "tags"]);
+    const byName = Object.fromEntries(fields.map((f) => [f.name, f]));
+    expect(fields[0]).toEqual({
+      name: "name",
+      required: true,
+      singular: true,
+      label: "Full name",
+      fr: "Nom",
+      description: "How the person is addressed.",
+      order: 1,
+      group: {
+        uri: "http://example.org/identity",
+        label: "Identity",
+        fr: "Identité",
+        order: 1,
+      },
+      defaultValue: null,
+      minCount: 1,
+      maxCount: 1,
+      pattern: "^[A-Z]",
+      minLength: 1,
+      maxLength: 40,
+      oneOf: null,
+    });
+    expect(fields[1]).toMatchObject({
+      oneOf: ["x", "y"],
+      label: "nick",
+      required: false,
+    });
+    expect(fields[2]).toMatchObject({
+      defaultValue: "0",
+      group: { uri: "http://example.org/details", label: "details", order: 2 },
+    });
+    expect(byName.tags).toMatchObject({
+      minCount: 1,
+      maxCount: 3,
+      singular: false,
+      group: null,
+    });
+    expect(byName.motto).toMatchObject({ description: null, order: null });
+  });
+
+  it("types fields and words their descriptions from the shapes", async () => {
+    const compiled = await setup(`${PERSON}${PERSON_SHAPE}`);
+    const sdl = printSchema(compiled.result.schema);
+    expect(sdl).toContain(
+      '  """\n  How the person is addressed.\n  \n  Pattern: ^[A-Z]. At least 1 character. At most 40 characters.\n  """\n  name: String',
+    );
+    expect(sdl).toContain(
+      '  """One of: x, y. At most 1 character."""\n  nick: String',
+    );
+    expect(sdl).toContain(
+      '  """At least 1 value. At most 3 values."""\n  tags: [String!]!',
+    );
+    // sh:datatype chooses the scalar where the ontology states no range.
+    expect(sdl).toContain("  age: Int\n");
+    expect(sdl).toContain('  motto(lang: String = "en"): String\n');
+    const data = await run(
+      compiled,
+      `{ person(uri: "ex:ada") { age motto fr: motto(lang: "fr") de: motto(lang: "de") nullLang: motto(lang: null) } }`,
+    );
+    expect(data.person).toEqual({
+      age: 36,
+      motto: "Analyse",
+      fr: "Analyser",
+      de: null,
+      nullLang: "Analyse",
+    });
+  });
+
+  it("applies every shape on a class and its ancestors together", async () => {
+    const compiled = await setup(`
+ex:Block a owl:Class . ex:Component a owl:Class ; rdfs:subClassOf ex:Block .
+ex:tier a owl:DatatypeProperty ; rdfs:domain ex:Block ; rdfs:range xsd:string .
+ex:b0 a ex:Block . ex:b1 a ex:Component ; ex:tier "global" .
+ex:BlockShape sh:targetClass ex:Block ; sh:property [ sh:path ex:tier ; sh:minCount 1 ] .
+ex:ComponentShape sh:targetClass ex:Component ; sh:property [ sh:path ex:tier ; sh:maxCount 1 ] .`);
+    const data = await run(
+      compiled,
+      `{ component(uri: "ex:b1") { tier _meta { field(name: "tier") { required singular minCount maxCount } } } }`,
+    );
+    expect(data.component).toEqual({
+      tier: "global",
+      _meta: {
+        field: { required: true, singular: true, minCount: 1, maxCount: 1 },
+      },
+    });
+  });
+
+  it("decides nothing from a deactivated, conditional or warning shape", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class .
+ex:a a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:b a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:c a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:t a ex:Thing .
+ex:Off sh:targetClass ex:Thing ; sh:deactivated true ; sh:property [ sh:path ex:a ; sh:minCount 1 ] .
+ex:When sh:targetClass ex:Thing ; sh:condition ex:Never ; sh:property [ sh:path ex:b ; sh:minCount 1 ] .
+ex:Never sh:property [ sh:path ex:flag ; sh:minCount 1 ] .
+ex:Warn sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:c ; sh:minCount 1 ; sh:severity sh:Warning ; sh:name "Cee" ] .`);
+    const data = await run(
+      compiled,
+      `{ thing(uri: "ex:t") { _meta { fields { name required label } } } }`,
+    );
+    const fields = (
+      data.thing as { _meta: { fields: Array<{ name: string }> } }
+    )._meta.fields;
+    // A warning enforces nothing, but its hints still name the field. Any
+    // shape that bounds nothing makes the field a list.
+    expect([...fields].sort((x, y) => (x.name < y.name ? -1 : 1))).toEqual([
+      { name: "a", required: false, label: "a" },
+      { name: "b", required: false, label: "b" },
+      { name: "cs", required: false, label: "Cee" },
+    ]);
+  });
+
+  it("narrows a singular field to a subclass of an abstract range", async () => {
+    const ttl = `
+ex:Animal a owl:Class . ex:Cat a owl:Class ; rdfs:subClassOf ex:Animal .
+ex:Dog a owl:Class ; rdfs:subClassOf ex:Animal .
+ex:Owner a owl:Class .
+ex:pet a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain ex:Owner ; rdfs:range ex:Animal .
+ex:pets a owl:ObjectProperty ; rdfs:domain ex:Owner ; rdfs:range ex:Animal .
+ex:c1 a ex:Cat . ex:d1 a ex:Dog . ex:o1 a ex:Owner ; ex:pet ex:c1 ; ex:pets ex:c1 .
+ex:OwnerShape sh:targetClass ex:Owner ;
+  sh:property [ sh:path ex:pet ; sh:maxCount 1 ; sh:class ex:Cat ] ;
+  sh:property [ sh:path ex:pets ; sh:class ex:Cat ] ;
+  sh:property [ sh:path ex:pet ; sh:class ex:Animal ] .`;
+    const compiled = await setup(ttl);
+    const sdl = printSchema(compiled.result.schema);
+    expect(sdl).toContain("  pet: Cat\n");
+    expect(sdl).toContain("  pets(");
+    expect(compiled.result.diagnostics).toContainEqual(
+      expect.objectContaining({ code: "V020", severity: "info" }),
+    );
+    const data = await run(compiled, `{ owner(uri: "ex:o1") { pet { uri } } }`);
+    expect(data.owner).toEqual({ pet: { uri: "http://example.org/c1" } });
+  });
+
+  it("leaves a narrowing of a concrete range out with a notice", async () => {
+    const compiled = await setup(`
+ex:Animal a owl:Class . ex:Cat a owl:Class ; rdfs:subClassOf ex:Animal .
+ex:Owner a owl:Class .
+ex:pet a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain ex:Owner ; rdfs:range ex:Animal .
+ex:a1 a ex:Animal . ex:c1 a ex:Cat . ex:o1 a ex:Owner .
+ex:OwnerShape sh:targetClass ex:Owner ; sh:property [ sh:path ex:pet ; sh:maxCount 1 ; sh:class ex:Cat ] .`);
+    expect(printSchema(compiled.result.schema)).toContain("  pet: Animal\n");
+    expect(
+      compiled.result.diagnostics.filter((d) => d.code === "V020"),
+    ).toHaveLength(1);
+  });
+
+  it("refuses shapes that contradict the ontology or cannot be met", async () => {
+    const refused = async (ttl: string) => {
+      const store = await boot(ttl);
+      const error = await compile(store).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(CompilationError);
+      return (error as CompilationError).diagnostics
+        .filter((d) => d.severity === "error")
+        .map((d) => d.code);
+    };
+    const base = `
+ex:Thing a owl:Class . ex:Other a owl:Class . ex:Sub a owl:Class ; rdfs:subClassOf ex:Thing .
+ex:count a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:integer .
+ex:rel a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Thing .
+ex:u a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range [ owl:unionOf ( ex:Thing ex:Other ) ] .
+ex:t a ex:Thing . ex:o a ex:Other . ex:s a ex:Sub .`;
+    expect(
+      await refused(
+        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:count ; sh:datatype xsd:string ] .`,
+      ),
+    ).toEqual(["V018"]);
+    expect(
+      await refused(
+        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:rel ; sh:datatype xsd:string ] .`,
+      ),
+    ).toEqual(["V018"]);
+    expect(
+      await refused(
+        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:u ; sh:datatype xsd:string ] .`,
+      ),
+    ).toEqual(["V018"]);
+    expect(
+      await refused(
+        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:rel ; sh:class ex:Other ] .`,
+      ),
+    ).toEqual(["V019"]);
+    expect(
+      await refused(
+        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:count ; sh:class ex:Other ] .`,
+      ),
+    ).toEqual(["V019"]);
+    expect(
+      await refused(`${base}
+        ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:count ; sh:minCount 2 ] .
+        ex:T sh:targetClass ex:Sub ; sh:property [ sh:path ex:count ; sh:maxCount 1 ] .`),
+    ).toEqual(["V017"]);
+  });
+
+  it("accepts shapes that agree with the ontology", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class . ex:Sub a owl:Class ; rdfs:subClassOf ex:Thing .
+ex:count a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:integer .
+ex:rel a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Sub .
+ex:loose a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Missing .
+ex:free a owl:DatatypeProperty ; rdfs:domain ex:Thing .
+ex:t a ex:Thing . ex:s a ex:Sub .
+ex:S sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:count ; sh:datatype xsd:int ] ;
+  sh:property [ sh:path ex:rel ; sh:class ex:Thing, ex:Sub ] ;
+  sh:property [ sh:path ex:loose ; sh:class ex:Thing ; sh:datatype xsd:boolean ] ;
+  sh:property [ sh:path ex:free ; sh:class ex:Thing ; sh:datatype ex:Custom ] .`);
+    const sdl = printSchema(compiled.result.schema);
+    expect(sdl).toContain("  looses: [Boolean!]!");
+    expect(sdl).toContain("  frees: [String!]!");
+  });
+});

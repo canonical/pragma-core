@@ -9,6 +9,7 @@
 import type { GraphQLFieldResolver } from "graphql";
 import {
   type CompilerContext,
+  DEFAULT_LANG,
   type EntityValue,
   type MappedField,
   RDF_TYPE,
@@ -21,6 +22,7 @@ import {
   paginateUriWindow,
   unwrapEntities,
 } from "./connection.js";
+import { resolveLabel, selectLexicals } from "./descriptive.js";
 import type { ConnectionArgs, ScalarName } from "./types.js";
 
 /**
@@ -77,10 +79,18 @@ const resolveEmbeddedTypename = (
 /**
  * Create a Template 1 resolver (singular datatype field): coerces the first
  * literal value to the field's scalar; URI values surface as strings on
- * B003 String fallbacks.
+ * B003 String fallbacks. A value-per-language field answers the value
+ * tagged with `lang` exactly, else the untagged one, as `_meta.label` does.
  */
 export const createDatatypeResolver = (field: MappedField): Resolver => {
   const scalar = getScalarName(field);
+  if (field.lang) {
+    return (parent, args: { lang?: string | null }) =>
+      resolveLabel(
+        selectLexicals(parent.triples, [field.propertyUri]),
+        args.lang ?? DEFAULT_LANG,
+      );
+  }
   return (parent, _args, ctx) => {
     const values = parent.triples.get(field.propertyUri);
     if (!values?.length) {

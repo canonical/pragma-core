@@ -10,7 +10,10 @@ import {
   getLocalName,
   type OntologyIR,
   type PassResult,
+  RDF,
+  resolveShapeSpec,
   XSD,
+  XSD_SCALARS,
 } from "../shared/index.js";
 import isStandardVocab from "./isStandardVocab.js";
 
@@ -191,13 +194,79 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
         source: property.uri,
       });
     }
-    // V010/V011/V012 — SHACL specifics
-    for (const [classUri, spec] of property.classCardinality) {
+    // V010/V011/V012/V017/V018/V019 — SHACL specifics, once per class whose
+    // own shapes state them
+    for (const [classUri, spec] of property.classShapes) {
       if (spec.omit) {
         push({
           severity: "warning",
           code: "V010",
           message: `${getLocalName(property.uri)} has sh:maxCount 0 on ${getLocalName(classUri)} — field omitted`,
+          source: property.uri,
+        });
+      }
+      // The conjunction over the class and its ancestors: a minimum above
+      // the maximum is a requirement no instance can meet.
+      const node = ir.classes.get(classUri);
+      const merged = resolveShapeSpec(
+        property,
+        classUri,
+        node?.ancestors ?? [],
+      );
+      if (
+        merged.minCount !== undefined &&
+        merged.maxCount !== undefined &&
+        merged.minCount > merged.maxCount
+      ) {
+        push({
+          severity: "error",
+          code: "V017",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: the shapes require at least ${merged.minCount} and at most ${merged.maxCount} values — no instance can conform`,
+          source: property.uri,
+        });
+      }
+      const shapedScalar =
+        spec.datatype === `${RDF}langString`
+          ? "String"
+          : spec.datatype
+            ? (XSD_SCALARS[spec.datatype] ?? "String")
+            : undefined;
+      const range = property.range;
+      const datatypeContradicts =
+        shapedScalar !== undefined &&
+        (range.kind === "class" ||
+          range.kind === "union" ||
+          (range.kind === "scalar" &&
+            !range.assumed &&
+            range.graphqlScalar !== shapedScalar));
+      if (datatypeContradicts) {
+        push({
+          severity: "error",
+          code: "V018",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} contradicts the range ${range.kind === "scalar" ? getLocalName(range.xsd) : "of class values"} — make the shape and the ontology agree`,
+          source: property.uri,
+        });
+      }
+      const outside = (spec.classes ?? []).filter((uri) => {
+        if (range.kind === "scalar") {
+          return !range.assumed;
+        }
+        if (range.kind !== "class" || uri === range.uri) {
+          return false;
+        }
+        const target = ir.classes.get(uri);
+        const rangeNode = ir.classes.get(range.uri);
+        return (
+          target !== undefined &&
+          !target.ancestors.includes(range.uri) &&
+          !(rangeNode?.ancestors.includes(uri) ?? false)
+        );
+      });
+      if (outside.length > 0) {
+        push({
+          severity: "error",
+          code: "V019",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:class ${outside.map(getLocalName).join(", ")} is outside the range ${range.kind === "class" ? getLocalName(range.uri) : "of literal values"} — make the shape and the ontology agree`,
           source: property.uri,
         });
       }
@@ -220,7 +289,7 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
       push({
         severity: "info",
         code: "V012",
-        message: `${getLocalName(property.uri)} has sh:in (${inConstraint.inValues?.join(", ")}) — mapped to String, enum deferred`,
+        message: `${getLocalName(property.uri)} has sh:in (${inConstraint.inValues?.join(", ")}) — served as ClassProperty.oneOf, no enum type`,
         source: property.uri,
       });
     }

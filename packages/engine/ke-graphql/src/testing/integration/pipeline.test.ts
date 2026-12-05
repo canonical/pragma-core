@@ -10,7 +10,6 @@ import {
   CompilationError,
   type CompilerResult,
   compile,
-  createStoreQueryFn,
 } from "../../lib/compiler/index.js";
 import { GRAPHQL } from "../../lib/shared/index.js";
 import {
@@ -37,14 +36,14 @@ afterEach(() => {
 
 const compileFixture = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<CompilerResult> => {
   const { store, cleanup } = await createTestStore({
     ttl,
     prefixes: PREFIXES,
   });
   cleanups.push(cleanup);
-  return compile(createStoreQueryFn(store), PREFIXES, options);
+  return compile(store, options);
 };
 
 const codes = (result: CompilerResult): string[] =>
@@ -491,6 +490,7 @@ ex:note rdfs:label "an unrelated triple" .
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "validation",
     ]);
     expect(result.sdl).toContain("type EntityMeta");
     expect(result.sdl).toContain("type OntologyClass implements Node");
