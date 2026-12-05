@@ -3,4 +3,5 @@
 @prefix dt: <https://dt.canonical.com/>.
 
 ds:apps_debcrafters a ds:Tier;
-    ds:name "Apps/Debcrafters".
+    ds:name "Apps/Debcrafters";
+    ds:sort 3.0.
