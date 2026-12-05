@@ -409,7 +409,7 @@ still be the wrong symbol for the property you are writing — `anatomy-author` 
 the per-key namespaces, and `anatomies validate --authored` is what enforces them.
 
 **`token values --symbol <symbol>`** is one row per position. For a channel it shows
-the routing: `modifier.color.text | criticality.error | color.text.error` says that
+the routing: `modifier.color.text | severity.error | color.text.error` says that
 under `.error`, reading the channel gets you the error text colour. For a flat symbol
 it shows the resolved value per coordinate, `mode.dark` included.
 

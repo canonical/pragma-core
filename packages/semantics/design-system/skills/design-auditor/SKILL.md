@@ -243,8 +243,8 @@ it would accept.
 
 **A symbol's coverage — which families may rebind it — is `token lookup`'s
 `### Covered by` section**, not `modifier lookup`'s. `pragma modifier lookup
-Criticality` answers with the family's `### Values` (Error, Information, Success,
-Warning) and is the read for what a family offers; `pragma token lookup color.text`
+Severity` answers with the family's `### Values` (Information, Warning,
+Error) and is the read for what a family offers; `pragma token lookup color.text`
 answers with the families that reach it. Audit from both ends: a family with values
 nothing covers, and a symbol no family covers, are different findings.
 
@@ -252,13 +252,13 @@ The family end has no verb of its own — the predicate is `dt:covers`, and the 
 below is the read (the Family Coverage query under Key Queries lists it per family):
 
 ```bash
-pragma graph query "SELECT ?symbol WHERE { ds:global.modifier_family.criticality dt:covers ?symbol }"
+pragma graph query "SELECT ?symbol WHERE { ds:global.modifier_family.severity dt:covers ?symbol }"
 ```
 
 `modifier lookup` renders the family's values and nothing else, so the family's OWN
 documentation fields never appear in it — a family with a blank `ds:summary` looks
 identical to a documented one. For a quality finding about the family itself, inspect
-it: `pragma graph inspect ds:global.modifier_family.criticality`. This is the
+it: `pragma graph inspect ds:global.modifier_family.severity`. This is the
 present-but-blank trap again, one level up from the blocks.
 
 `pragma variable lookup modifier-color-text` is the third view of the same fact, and

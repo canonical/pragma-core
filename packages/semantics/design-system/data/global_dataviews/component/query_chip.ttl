@@ -73,7 +73,7 @@ ds:global_dataviews.component.query_chip a ds:Component;
     ];
     ds:documentationStage ds:tag.needstriage;
     ds:hasSubcomponent ds:global_dataviews.subcomponent.query_chip-segment, ds:global_dataviews.subcomponent.query_chip-entry;
-    ds:hasModifierFamily ds:global.modifier_family.criticality;
+    ds:hasModifierFamily ds:global.modifier_family.severity;
     ds:hasTokenBinding [
         a ds:TokenBinding;
         ds:viaBlock ds:global_dataviews.component.query_chip;

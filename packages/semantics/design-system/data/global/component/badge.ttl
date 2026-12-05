@@ -46,4 +46,4 @@ ds:global.component.badge a ds:Component;
         ds:optional "true"
     ];
     ds:documentationStage ds:tag.needscoredocumentation;
-    ds:hasModifierFamily ds:global.modifier_family.criticality, ds:global.modifier_family.release.
+    ds:hasModifierFamily ds:global.modifier_family.severity, ds:global.modifier_family.release.

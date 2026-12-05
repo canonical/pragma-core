@@ -149,7 +149,7 @@ ds:SemanticModifier
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Semantic Modifier" ;
     ds:sort 4.0 ;
-    skos:definition "A modifier that says what a block means, such as its importance, criticality or release stage. It is set on the block itself, changes how the block is understood and sometimes how it is perceived, and does not cascade." .
+    skos:definition "A modifier that says what a block means, such as its importance, severity or release stage. It is set on the block itself, changes how the block is understood and sometimes how it is perceived, and does not cascade." .
 
 ds:StateFamily
     a owl:Class ;

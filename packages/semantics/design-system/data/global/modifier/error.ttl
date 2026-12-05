@@ -5,4 +5,4 @@
 ds:global.modifier.error a ds:SemanticModifier;
     ds:name "Error";
     ds:summary "";
-    ds:modifierFamily ds:global.modifier_family.criticality.
+    ds:modifierFamily ds:global.modifier_family.severity.
