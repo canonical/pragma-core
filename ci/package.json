@@ -21,7 +21,8 @@
     "check:fix": "bun run check",
     "check:ci": "bash scripts/check-ci.sh",
     "check:webarchitect": "webarchitect base",
-    "test": "bun run check:ci"
+    "test": "bun run check:ci && bun run test:actions",
+    "test:actions": "bun test ./actions"
   },
   "devDependencies": {
     "@canonical/webarchitect": "^0.49.0-experimental.0"

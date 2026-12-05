@@ -20,7 +20,8 @@ Bumps package versions and changelogs, regenerates the caller's release data, co
 
 ## What it changes
 
-- Runs `lerna version` with conventional commits, then `bun install`, then the caller's `check:ranges --fix`, `check:fix`, `regenerate-command` and `check:ranges` package scripts.
+- Runs `lerna version` with conventional commits. Before 1.0.0 a breaking change bumps the minor, for a pre-release too (`0.49.0` → `0.50.0-experimental.0`, not `1.0.0-experimental.0`); the changelog still lists it under breaking changes.
+- Then runs `bun install`, then the caller's `check:ranges --fix`, `check:fix`, `regenerate-command` and `check:ranges` package scripts.
 - Commits every change as `chore: version bump to <tag>`, creates an annotated tag and pushes both in one atomic push to `origin main`.
 - On a rejected push when `main` moved: resets to the new `main` and starts again, up to `attempts` times.
 
