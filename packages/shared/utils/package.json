@@ -1,7 +1,7 @@
 {
   "name": "@canonical/utils",
   "description": "Standard utility functions for Canonical's Web Engineering team",
-  "version": "0.48.0",
+  "version": "0.49.0-experimental.0",
   "type": "module",
   "module": "dist/esm/index.js",
   "types": "dist/types/index.d.ts",
@@ -48,7 +48,7 @@
     "@biomejs/biome": "2.6.9",
     "@canonical/biome-config": "^0.48.0",
     "@canonical/typescript-config": "^0.48.0",
-    "@canonical/webarchitect": "^0.48.0",
+    "@canonical/webarchitect": "^0.49.0-experimental.0",
     "@types/node": "^26.0.0",
     "globals": "^17.4.0",
     "typescript": "^7.0.2",
