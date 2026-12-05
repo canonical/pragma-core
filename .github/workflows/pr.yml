@@ -33,8 +33,10 @@ jobs:
       - name: Code quality checks
         run: bunx nx affected -t check --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
 
+        # How many test tasks Nx runs at once on the 4-core runner, written
+        # out rather than left to Nx's default.
       - name: Test
-        run: bunx nx affected -t test --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
+        run: bunx nx affected -t test --parallel=3 --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
 
         # Only the newest commit of a pull request reaches this step: a push
         # cancels the run of the commit before it (see concurrency above).
