@@ -2,8 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.state.invalid a ds:AvailabilityState;
+ds:global.state.invalid a ds:State;
     ds:name "Invalid";
     ds:summary "";
-    ds:stateFamily ds:global.state_family.validity;
     ds:tier ds:global.

@@ -2,8 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.state.focused a ds:ProgressState;
+ds:global.state.focused a ds:State;
     ds:name "Focused";
     ds:summary "";
-    ds:stateFamily ds:global.state_family.focus;
     ds:tier ds:global.
