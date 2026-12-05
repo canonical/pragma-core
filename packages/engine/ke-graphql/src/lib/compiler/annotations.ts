@@ -64,6 +64,10 @@ const TERM_SPECS: Readonly<Record<string, TermSpec>> = {
   [GRAPHQL_TERMS.labelFrom]: { targets: ["class"], value: "iri" },
   [GRAPHQL_TERMS.commentFrom]: { targets: ["class"], value: "iri" },
   [GRAPHQL_TERMS.definitionFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.locationFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.parentFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.statusFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.versionFrom]: { targets: ["class"], value: "iri" },
   [GRAPHQL_TERMS.expose]: { targets: ["class"], value: "boolean" },
   [GRAPHQL_TERMS.searchable]: { targets: ["property"], value: "boolean" },
 };
@@ -342,9 +346,21 @@ export default function resolveGraphqlAnnotations(
       case GRAPHQL_TERMS.commentFrom:
         forClass(target).commentFrom = resolved as string;
         break;
-      default:
-        // definitionFrom — the last recognized class-descriptive term.
+      case GRAPHQL_TERMS.definitionFrom:
         forClass(target).definitionFrom = resolved as string;
+        break;
+      case GRAPHQL_TERMS.locationFrom:
+        forClass(target).locationFrom = resolved as string;
+        break;
+      case GRAPHQL_TERMS.parentFrom:
+        forClass(target).parentFrom = resolved as string;
+        break;
+      case GRAPHQL_TERMS.statusFrom:
+        forClass(target).statusFrom = resolved as string;
+        break;
+      default:
+        // versionFrom — the last recognized class-to-property term.
+        forClass(target).versionFrom = resolved as string;
         break;
     }
   }

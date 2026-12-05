@@ -18,13 +18,17 @@ export {
   unwrapEntities,
 } from "./connection.js";
 export {
-  type DescriptiveSourceField,
+  type AnnotatedSourceField,
+  type DescriptiveChains,
   type Lexical,
   resolveLabel,
+  resolveLiteral,
   resolveTitle,
   selectAnnotatedSource,
+  selectDescriptiveChains,
   selectDescriptivePredicates,
   selectLexicals,
+  selectSpeakingPredicate,
 } from "./descriptive.js";
 export {
   createDatatypeListResolver,

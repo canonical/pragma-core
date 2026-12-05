@@ -82,8 +82,12 @@ describe("annotations — overlay application", () => {
       [uri("Thing"), GRAPHQL_TERMS.embeddable, "true", "literal"],
       [uri("Thing"), GRAPHQL_TERMS.expose, "true", "literal"],
       [uri("Thing"), GRAPHQL_TERMS.labelFrom, uri("shortName"), "iri"],
+      [uri("Thing"), GRAPHQL_TERMS.locationFrom, uri("tier"), "iri"],
       [uri("Thing"), GRAPHQL_TERMS.name, "Item", "literal"],
+      [uri("Thing"), GRAPHQL_TERMS.parentFrom, uri("partOf"), "iri"],
+      [uri("Thing"), GRAPHQL_TERMS.statusFrom, uri("stage"), "iri"],
       [uri("Thing"), GRAPHQL_TERMS.titleFrom, uri("displayName"), "iri"],
+      [uri("Thing"), GRAPHQL_TERMS.versionFrom, uri("release"), "iri"],
     ]);
     expect(diagnostics).toEqual([]);
     expect(output.classes.get(uri("Thing"))).toEqual({
@@ -93,8 +97,12 @@ describe("annotations — overlay application", () => {
       embeddable: true,
       expose: true,
       labelFrom: uri("shortName"),
+      locationFrom: uri("tier"),
       name: "Item",
+      parentFrom: uri("partOf"),
+      statusFrom: uri("stage"),
       titleFrom: uri("displayName"),
+      versionFrom: uri("release"),
     });
     expect(output.properties.size).toBe(0);
     expect(output.prefixes.size).toBe(0);

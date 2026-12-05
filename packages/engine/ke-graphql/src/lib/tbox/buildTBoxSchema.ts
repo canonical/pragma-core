@@ -59,6 +59,7 @@ import {
   SKOS_PREF_LABEL,
   type TripleSet,
 } from "../shared/index.js";
+import { buildSlotsSchema } from "../slots/index.js";
 import { OWL_CLASS_NODE, OWL_CLASS_PREFIXED } from "./metaClass.js";
 
 interface ClassPropertyValue {
@@ -621,6 +622,8 @@ export default function buildTBoxSchema(
     }),
   });
 
+  const slots = buildSlotsSchema(mapped, nodeInterface);
+
   const entityMeta = new GraphQLObjectType<EntityValue, CompilerContext>({
     name: "EntityMeta",
     description:
@@ -734,6 +737,12 @@ export default function buildTBoxSchema(
           const node = classUri ? ir.classes.get(classUri) : undefined;
           return node ? listClassProperties(node) : [];
         },
+      },
+      slots: {
+        type: new GraphQLNonNull(slots),
+        description:
+          "The same eight questions answered for every node: label, category, description, facts, location, parent, status, version.",
+        resolve: (parent) => parent,
       },
     }),
   });

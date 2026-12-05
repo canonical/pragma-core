@@ -399,6 +399,14 @@ export interface GraphqlClassOverlay {
   commentFrom?: string;
   /** graphql:definitionFrom — predicate heading the `_meta.definition` chain. */
   definitionFrom?: string;
+  /** graphql:locationFrom — predicate heading the `location` slot. */
+  locationFrom?: string;
+  /** graphql:parentFrom — predicate heading the `parent` slot. */
+  parentFrom?: string;
+  /** graphql:statusFrom — predicate heading the `status` slot. */
+  statusFrom?: string;
+  /** graphql:versionFrom — predicate heading the `version` slot. */
+  versionFrom?: string;
 }
 
 /** Property-targeted `graphql:` overrides, resolved and validated. */
