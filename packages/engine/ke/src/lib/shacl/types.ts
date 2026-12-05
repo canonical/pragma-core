@@ -1,6 +1,7 @@
 import type {
   ShaclPath,
   ShaclProfileName,
+  ShapeTarget,
   Term,
   TermBinding,
 } from "../types.js";
@@ -78,6 +79,8 @@ export interface ConstraintModel {
   component: string;
   severity: string;
   messages: Term[];
+  /** The shapes-graph triples that declare the constraint, as predicate and object. */
+  triples: Array<{ predicate: string; object: Term }>;
   /** Keys of the shapes this constraint refers to (for the recursion check). */
   references: string[];
   /** The node of a `sh:sparql` constraint. */
@@ -88,13 +91,7 @@ export interface ConstraintModel {
 }
 
 /** How a shape selects its focus nodes. */
-export type TargetModel =
-  | { kind: "node"; node: Term }
-  | { kind: "class"; class: string }
-  | { kind: "subjectsOf"; predicate: string }
-  | { kind: "objectsOf"; predicate: string }
-  | { kind: "where"; shape: string }
-  | { kind: "explicit"; shape: string };
+export type TargetModel = ShapeTarget;
 
 /** A shape read from the shapes graph. */
 export interface ShapeModel {

@@ -6,10 +6,9 @@ import type {
   ValidationReport,
   ValidationResult,
 } from "../types.js";
-import compilePath from "./compilePath.js";
 import compileValidation from "./compileValidation.js";
 import { DEFAULT_DISALLOWED, VARIABLE_PREFIX } from "./constants.js";
-import formatTerm from "./formatTerm.js";
+import readResultKey from "./readResultKey.js";
 import readShapes from "./readShapes.js";
 import readShapesGraph from "./readShapesGraph.js";
 import resolveProfile from "./resolveProfile.js";
@@ -86,24 +85,9 @@ function readResults(
   });
 }
 
-/** The fields a result is ordered by, most significant first. */
-function readSortKey(result: ValidationResult): string[] {
-  const term = (value: Term | undefined) => (value ? formatTerm(value) : "");
-  return [
-    term(result.focus),
-    result.path ? compilePath(result.path) : "",
-    result.component,
-    term(result.value),
-    term(result.sourceShape),
-    term(result.sourceConstraint),
-    result.severity,
-    result.messages.map(formatTerm).join(" "),
-  ];
-}
-
 /** Orders results by focus node, path, component, value and source shape. */
 function compareResults(a: ValidationResult, b: ValidationResult): number {
-  const [left, right] = [readSortKey(a), readSortKey(b)];
+  const [left, right] = [readResultKey(a), readResultKey(b)];
   const index = left.findIndex(
     (field, position) => field !== right.at(position),
   );

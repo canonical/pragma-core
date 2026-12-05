@@ -169,7 +169,27 @@ export interface StoreConfig {
    * Defaults to `process.cwd()` if omitted.
    */
   cwd?: string;
+
+  /**
+   * Whether the store validates its graph against the SHACL shapes in its
+   * own sources. Default: "off". See ValidationMode.
+   */
+  validation?: ValidationMode;
 }
+
+/**
+ * How a store validates itself.
+ *
+ * - `"off"`: no validation runs; `store.validation` is undefined and the
+ *   validation graph is empty.
+ * - `"report"`: after every load and reload, before the plugins' `onReady`
+ *   and `onReload`, the store validates its graph under SHACL 1.2, keeps the
+ *   run as `store.validation`, and writes it as a SHACL validation report
+ *   into the named graph `VALIDATION_GRAPH`. The store serves its data
+ *   whatever the report says. A shape the validator cannot read fails the
+ *   load.
+ */
+export type ValidationMode = "off" | "report";
 
 // ---------------------------------------------------------------------------
 // Resolved source (internal, but exposed for plugins)
@@ -424,6 +444,9 @@ export interface PluginContext {
 
   /** The registered prefix map (readonly). */
   prefixes: Readonly<PrefixMap>;
+
+  /** Describe the SHACL shapes in the store (same semantics as Store.describeShapes). */
+  describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
 }
 
 // ---------------------------------------------------------------------------
@@ -506,9 +529,10 @@ export interface Store {
    * - `sparql\`CONSTRUCT ...\`` → `ConstructResult`
    * - `sparql\`ASK ...\`` → `AskResult`
    *
-   * Queries always run with `use_default_graph_as_union: true`, meaning
-   * triples from all named graphs are visible unless you explicitly scope
-   * with a GRAPH clause.
+   * The default graph is the union of the store's graphs, so triples from
+   * every named graph are visible without a GRAPH clause. The one exception
+   * is the validation report: `VALIDATION_GRAPH` is left out of the default
+   * graph and is read with `GRAPH <urn:ke:validation> { … }`.
    */
   query<Q extends string>(sparql: SPARQL<Q>): Promise<InferQueryResult<Q>>;
 
@@ -567,6 +591,24 @@ export interface Store {
    * ```
    */
   validate(options?: ValidateOptions): Promise<ValidationReport>;
+
+  /**
+   * The latest validation run when the store validates itself
+   * (`StoreConfig.validation: "report"`); undefined when validation is off.
+   * It is the same run the validation graph holds.
+   */
+  readonly validation: ValidationReport | undefined;
+
+  /**
+   * Describe, as plain data, the SHACL shapes in the store: what the
+   * validator reads from them under the profile, with the shapes'
+   * presentation hints. The description and `validate()` read the shapes
+   * the same way, so they agree on what is deactivated, conditional or at
+   * which severity.
+   *
+   * @throws When a shape is ill-formed or recursive.
+   */
+  describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
 }
 
 // ---------------------------------------------------------------------------
@@ -646,4 +688,112 @@ export interface ValidationReport {
   profile: ShaclProfileName;
   /** The disallowed severities, present only when they differ from the default. */
   conformanceDisallows?: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Shape descriptions
+//
+// `store.describeShapes()` returns what the SHACL reader found in the shapes
+// graph, as plain data, read by the same code under the same profile as
+// `store.validate()`. A consumer that needs to know what the shapes require
+// (a schema compiler, a form, a linter) reads this instead of querying the
+// SHACL vocabulary itself.
+// ---------------------------------------------------------------------------
+
+/** Options for `store.describeShapes()`. */
+export interface DescribeShapesOptions {
+  /** The SHACL version to read the shapes under. Default: "shacl-1.2". */
+  profile?: ShaclProfileName;
+}
+
+/** How a shape selects its focus nodes. Shape references are shape keys. */
+export type ShapeTarget =
+  | { kind: "node"; node: Term }
+  | { kind: "class"; class: string }
+  | { kind: "subjectsOf"; predicate: string }
+  | { kind: "objectsOf"; predicate: string }
+  | { kind: "where"; shape: string }
+  | { kind: "explicit"; shape: string };
+
+/** One active constraint of a shape, as the validator runs it. */
+export interface ConstraintDescription {
+  /** IRI of the constraint component, e.g. `sh:MinCountConstraintComponent`. */
+  component: string;
+  /** The effective severity: a reifier's, else the constraint's, else the shape's. */
+  severity: string;
+  /**
+   * The values of the parameters that declare the constraint, by predicate
+   * IRI. An RDF list value (`sh:in`, `sh:or`, …) is given as its members.
+   */
+  parameters: Record<string, Term[]>;
+  /** Keys of the shapes the constraint refers to (`sh:node`, `sh:or` members, …). */
+  shapes: string[];
+}
+
+/** One shape of the shapes graph. */
+export interface ShapeDescription {
+  /**
+   * The shape's term in N-Triples form, `<iri>` or `_:label`. A blank-node
+   * key is stable within one load of the store only.
+   */
+  key: string;
+  term: Term;
+  /** The path, for a property shape. */
+  path?: ShaclPath;
+  targets: ShapeTarget[];
+  /** Keys of the property shapes it declares through an active `sh:property`. */
+  properties: string[];
+  /** Keys of the shapes a focus node must conform to for this shape to apply (SHACL 1.2 `sh:condition`). */
+  conditions: string[];
+  /** Whether the shape is `sh:deactivated`. */
+  deactivated: boolean;
+  /** The shape's own severity (`sh:severity`, else `sh:Violation`). */
+  severity: string;
+  /**
+   * The active constraints. A constraint switched off by a reifier is
+   * absent, exactly as the validator leaves it out.
+   */
+  constraints: ConstraintDescription[];
+  /** `sh:name` values. */
+  names: Term[];
+  /** `sh:description` values. */
+  descriptions: Term[];
+  /** `sh:order`, when it is a number. */
+  order?: number;
+  /** Key of the `sh:group`. */
+  group?: string;
+  /** `sh:defaultValue` values. */
+  defaultValues: Term[];
+  /** Constant `sh:values` (SHACL 1.2). */
+  values: Term[];
+}
+
+/** A `sh:PropertyGroup` that some shape names. */
+export interface PropertyGroupDescription {
+  key: string;
+  term: Term;
+  /** `rdfs:label` values. */
+  labels: Term[];
+  /** `sh:order`, when it is a number. */
+  order?: number;
+}
+
+/** What `store.describeShapes()` returns. */
+export interface ShapesDescription {
+  /** The profile the shapes were read under. */
+  profile: ShaclProfileName;
+  /** Every shape, ordered by key. */
+  shapes: ShapeDescription[];
+  /** Every group a shape names, ordered by key. */
+  groups: PropertyGroupDescription[];
+}
+
+/** A validation result put into words, by `describeValidationResult()`. */
+export interface ResultDescription {
+  /** The focus node: a prefixed name, an IRI, or "a blank node". */
+  thing: string;
+  /** The result path in SPARQL syntax with prefixed names, when the result has one. */
+  property?: string;
+  /** The shape's `sh:message`, else a sentence that names the thing and the property. */
+  message: string;
 }

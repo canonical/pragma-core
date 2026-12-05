@@ -19,6 +19,7 @@ export const RDF_REST = `${RDF}rest`;
 export const RDF_NIL = `${RDF}nil`;
 export const RDF_REIFIES = `${RDF}reifies`;
 export const RDFS_CLASS = `${RDFS}Class`;
+export const RDFS_LABEL = `${RDFS}label`;
 export const RDFS_SUBCLASS_OF = `${RDFS}subClassOf`;
 export const XSD_STRING = `${XSD}string`;
 export const XSD_BOOLEAN = `${XSD}boolean`;
@@ -79,3 +80,16 @@ export const INTEGER_RANGES: Record<
 
 /** Prefix of every variable the compiler generates, to keep them apart from query authors' names. */
 export const VARIABLE_PREFIX = "ke_";
+
+/**
+ * The named graph a self-validating store writes its SHACL validation report
+ * into. It is left out of the store's default graph: read it with
+ * `GRAPH <urn:ke:validation> { … }`.
+ */
+export const VALIDATION_GRAPH = "urn:ke:validation";
+
+/** The report node in the validation graph. */
+export const VALIDATION_REPORT = `${VALIDATION_GRAPH}#report`;
+
+/** The stem of a result's IRI in the validation graph; a digest of the result follows. */
+export const VALIDATION_RESULT = `${VALIDATION_GRAPH}#result-`;

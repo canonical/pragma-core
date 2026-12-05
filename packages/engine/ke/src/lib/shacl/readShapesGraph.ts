@@ -8,6 +8,7 @@ import {
   RDF_REST,
   RDF_TYPE,
   RDFS_CLASS,
+  RDFS_LABEL,
   RDFS_SUBCLASS_OF,
   SH,
 } from "./constants.js";
@@ -19,7 +20,8 @@ const TRIPLES = `SELECT ?s ?p ?o WHERE {
   FILTER(STRSTARTS(STR(?p), "${SH}")
     || ?p IN (<${RDF_FIRST}>, <${RDF_REST}>, <${RDFS_SUBCLASS_OF}>, <${OWL_IMPORTS}>, <${OWL_VERSION_IRI}>)
     || (sameTerm(?p, <${RDF_TYPE}>) && isIRI(?o) && (STRSTARTS(STR(?o), "${SH}") || STRSTARTS(STR(?o), "${OWL}")
-      || sameTerm(?o, <${RDFS_CLASS}>) || EXISTS { ?o <${RDFS_SUBCLASS_OF}>+ ?super })))
+      || sameTerm(?o, <${RDFS_CLASS}>) || EXISTS { ?o <${RDFS_SUBCLASS_OF}>+ ?super }))
+    || (sameTerm(?p, <${RDFS_LABEL}>) && EXISTS { ?s <${RDF_TYPE}> <${SH}PropertyGroup> }))
 }`;
 
 const REIFICATIONS = `SELECT ?r ?s ?p ?o WHERE {
@@ -30,7 +32,8 @@ const REIFICATIONS = `SELECT ?r ?s ?p ?o WHERE {
 /**
  * Read the part of a graph SHACL needs as its shapes graph: every triple
  * with a SHACL predicate, the list, subclass and import triples, the type
- * triples that name a class, and the reifiers of SHACL triples.
+ * triples that name a class, the labels of property groups, and the
+ * reifiers of SHACL triples.
  *
  * @note Impure — runs queries against the store behind `select`.
  */

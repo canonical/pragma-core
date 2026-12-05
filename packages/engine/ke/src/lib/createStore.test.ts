@@ -1507,3 +1507,216 @@ ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:int
     store.dispose();
   });
 });
+
+describe("Store self-validation", () => {
+  const SOURCE = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+ex:a a ex:C ; ex:name "A" .
+ex:b a ex:C .
+ex:S sh:targetClass ex:C ;
+  sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:message "A thing needs a name."@en ] .
+`;
+  const RESULTS = sparql`
+    PREFIX sh: <http://www.w3.org/ns/shacl#>
+    SELECT ?focus ?shape ?message WHERE {
+      GRAPH <urn:ke:validation> {
+        ?report sh:result ?result .
+        ?result sh:focusNode ?focus ; sh:sourceShape ?shape ; sh:resultMessage ?message ;
+          sh:resultSeverity sh:Violation .
+      }
+    }`;
+
+  it("does not validate by default", async () => {
+    const store = await createStore({ sources: [{ content: SOURCE }] });
+    expect(store.validation).toBeUndefined();
+    expect((await store.query(RESULTS)).bindings).toEqual([]);
+    store.dispose();
+  });
+
+  it("keeps the run and writes it into the validation graph", async () => {
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+    });
+    expect(store.validation).toMatchObject({
+      conforms: false,
+      profile: "shacl-1.2",
+      results: [{ focus: { value: "http://example.org/b" } }],
+    });
+    const rows = (await store.query(RESULTS)).bindings;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      focus: "http://example.org/b",
+      message: "A thing needs a name.",
+    });
+    expect(rows[0]?.shape).toBe(
+      `_:${store.validation?.results[0]?.sourceShape.value}`,
+    );
+    store.dispose();
+  });
+
+  it("keeps the language and direction of a message", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `@prefix ex: <http://example.org/> . @prefix sh: <http://www.w3.org/ns/shacl#> .
+            @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+            ex:a ex:name "A" .
+            ex:R sh:targetNode ex:a ; sh:property [ sh:path ex:name ; sh:datatype xsd:integer ;
+              sh:severity sh:Info ; sh:message "Names are optional."@en--ltr ] .`,
+        },
+      ],
+      validation: "report",
+    });
+    const info = await store.query(
+      sparql`SELECT ?m WHERE { GRAPH <urn:ke:validation> { ?r <http://www.w3.org/ns/shacl#resultMessage> ?m } FILTER(LANGDIR(?m) = "ltr") }`,
+    );
+    expect(info.bindings).toEqual([{ m: "Names are optional." }]);
+    store.dispose();
+  });
+
+  it("leaves the validation graph out of the default graph", async () => {
+    const store = await createStore({
+      sources: [
+        { content: SOURCE },
+        {
+          content: `<http://example.org/c> <http://example.org/name> "C" .`,
+          graph: "urn:other",
+        },
+      ],
+      validation: "report",
+    });
+    const reports = sparql`ASK { ?r a <http://www.w3.org/ns/shacl#ValidationReport> }`;
+    expect(((await store.query(reports)) as AskResult).result).toBe(false);
+    // Other named graphs stay in the default graph.
+    const names = await store.query(
+      sparql`SELECT DISTINCT ?name WHERE { ?s <http://example.org/name> ?name }`,
+    );
+    expect(names.bindings.map((row) => row.name).sort()).toEqual(["A", "C"]);
+    // A second run does not validate the first run's report.
+    await store.reload();
+    expect(store.validation?.results).toHaveLength(1);
+    // Validating again by hand does not see the report either.
+    expect((await store.validate()).results).toHaveLength(1);
+    store.dispose();
+  });
+
+  it("replaces the report on reload and joins it with the data", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-validation-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, SOURCE);
+    const store = await createStore({ sources: [file], validation: "report" });
+    const firstIri = await store.query(
+      sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+    );
+    writeFileSync(
+      file,
+      `${SOURCE}\n<http://example.org/b> <http://example.org/name> "B" .`,
+    );
+    await store.reload();
+    expect(store.validation).toMatchObject({ conforms: true, results: [] });
+    const conforms = await store.query(
+      sparql`SELECT ?c WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#conforms> ?c } }`,
+    );
+    expect(conforms.bindings).toEqual([{ c: "true" }]);
+    writeFileSync(file, SOURCE);
+    await store.reload();
+    const again = await store.query(
+      sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+    );
+    expect(again.bindings).toEqual(firstIri.bindings);
+    const joined = await store.query(
+      sparql`SELECT ?focus WHERE {
+        GRAPH <urn:ke:validation> { ?r <http://www.w3.org/ns/shacl#focusNode> ?focus }
+        ?focus a <http://example.org/C> }`,
+    );
+    expect(joined.bindings).toEqual([{ focus: "http://example.org/b" }]);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("validates a cached store and never caches the report", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-validation-cache-"));
+    const cache = join(dir, "store.nq");
+    const first = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+      cache,
+    });
+    expect(readFileSync(cache, "utf-8")).not.toContain("urn:ke:validation");
+    first.dispose();
+    const cached = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+      cache,
+    });
+    expect(cached.validation?.results).toHaveLength(1);
+    await cached.reload({ force: true });
+    expect(cached.validation?.results).toHaveLength(1);
+    expect(readFileSync(cache, "utf-8")).not.toContain("urn:ke:validation");
+    // A reload from the cache validates again too.
+    await cached.reload();
+    expect(cached.validation).toBeDefined();
+    cached.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("sees graphs a plugin writes while a report exists", async () => {
+    let write: ((sparql: string) => void) | undefined;
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+      plugins: [
+        definePlugin({
+          name: "writer",
+          onQuery: (query, ctx) => {
+            write ??= ctx.update;
+            return query;
+          },
+        }),
+      ],
+    });
+    const ask = sparql`ASK { <http://example.org/x> <http://example.org/y> 1 }`;
+    expect(((await store.query(ask)) as AskResult).result).toBe(false);
+    write?.(
+      "INSERT DATA { GRAPH <urn:late> { <http://example.org/x> <http://example.org/y> 1 } }",
+    );
+    expect(((await store.query(ask)) as AskResult).result).toBe(true);
+    store.dispose();
+  });
+
+  it("describes its shapes to consumers and plugins alike", async () => {
+    let fromPlugin: string[] = [];
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      plugins: [
+        definePlugin({
+          name: "shapes",
+          async onReady(ctx) {
+            fromPlugin = (await ctx.describeShapes()).shapes.map((s) => s.key);
+          },
+        }),
+      ],
+    });
+    const description = await store.describeShapes();
+    expect(description.shapes.map((s) => s.key)).toEqual(fromPlugin);
+    expect(fromPlugin).toContain("<http://example.org/S>");
+    store.dispose();
+  });
+
+  it("fails the load when the shapes cannot be read", async () => {
+    await expect(
+      createStore({
+        sources: [
+          {
+            content: `@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <http://example.org/> .
+              ex:a sh:node ex:b . ex:b sh:node ex:a .`,
+          },
+        ],
+        validation: "report",
+      }),
+    ).rejects.toThrow("recursive shapes are not supported");
+  });
+});

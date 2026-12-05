@@ -94,6 +94,7 @@ function readShape(
             [annotations.messages, draft.messages ?? [], messages].find(
               (candidate) => candidate.length > 0,
             ) ?? [],
+          triples: draft.triples,
           references: draft.references,
           source: draft.source,
           reportsFailure: draft.reportsFailure,

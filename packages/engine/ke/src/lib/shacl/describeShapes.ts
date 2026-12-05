@@ -1,0 +1,142 @@
+import type {
+  ConstraintDescription,
+  DescribeShapesOptions,
+  PropertyGroupDescription,
+  ShapeDescription,
+  ShapesDescription,
+  Term,
+} from "../types.js";
+import { RDFS_LABEL, SH, SH_VIOLATION } from "./constants.js";
+import formatTerm from "./formatTerm.js";
+import readList from "./readList.js";
+import readShapes from "./readShapes.js";
+import readShapesGraph from "./readShapesGraph.js";
+import resolveProfile from "./resolveProfile.js";
+import type {
+  ConstraintModel,
+  GraphIndex,
+  SelectRunner,
+  ShapeModel,
+} from "./types.js";
+
+/** Orders by key; keys are unique, so no two compare equal. */
+const byKey = (a: { key: string }, b: { key: string }) =>
+  a.key < b.key ? -1 : 1;
+
+/** Terms in a stable order, since the store returns them in none. */
+const sortTerms = (terms: Term[]): Term[] =>
+  terms
+    .map((term) => ({ key: formatTerm(term), term }))
+    .sort(byKey)
+    .map(({ term }) => term);
+
+/** The number a literal states, or undefined when it states none. */
+function readNumber(term: Term | undefined): number | undefined {
+  if (term?.termType !== "Literal" || term.value.trim() === "") {
+    return undefined;
+  }
+  const value = Number(term.value);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+/** The parameters of a constraint by predicate, with each RDF list given as its members. */
+function describeParameters(
+  graph: GraphIndex,
+  constraint: ConstraintModel,
+): Record<string, Term[]> {
+  const parameters: Record<string, Term[]> = {};
+  for (const { predicate, object } of constraint.triples) {
+    const values = (object.termType === "Literal"
+      ? undefined
+      : readList(graph, object)) ?? [object];
+    parameters[predicate] = [...(parameters[predicate] ?? []), ...values];
+  }
+  return parameters;
+}
+
+/** One constraint of a shape as data. */
+function describeConstraint(
+  graph: GraphIndex,
+  constraint: ConstraintModel,
+): ConstraintDescription {
+  return {
+    component: constraint.component,
+    severity: constraint.severity,
+    parameters: describeParameters(graph, constraint),
+    shapes: constraint.references,
+  };
+}
+
+/** One shape as data: the model the validator runs, plus the shape's hints. */
+function describeShape(graph: GraphIndex, shape: ShapeModel): ShapeDescription {
+  const values = (name: string) =>
+    graph.findObjects(shape.term, `${SH}${name}`);
+  const order = readNumber(values("order").at(0));
+  const group = values("group").at(0);
+  return {
+    key: shape.key,
+    term: shape.term,
+    ...(shape.path ? { path: shape.path } : {}),
+    targets: shape.targets,
+    properties: shape.properties,
+    conditions: shape.conditions,
+    deactivated: shape.deactivated,
+    severity: values("severity").at(0)?.value ?? SH_VIOLATION,
+    constraints: shape.constraints.map((constraint) =>
+      describeConstraint(graph, constraint),
+    ),
+    names: sortTerms(values("name")),
+    descriptions: sortTerms(values("description")),
+    ...(order === undefined ? {} : { order }),
+    ...(group ? { group: formatTerm(group) } : {}),
+    defaultValues: sortTerms(values("defaultValue")),
+    values: shape.values,
+  };
+}
+
+/** A property group as data: its labels and its order. */
+function describeGroup(
+  graph: GraphIndex,
+  term: Term,
+): PropertyGroupDescription {
+  const order = readNumber(graph.findObjects(term, `${SH}order`).at(0));
+  return {
+    key: formatTerm(term),
+    term,
+    labels: sortTerms(graph.findObjects(term, RDFS_LABEL)),
+    ...(order === undefined ? {} : { order }),
+  };
+}
+
+/**
+ * Describe the shapes of a shapes graph as plain data: read them under the
+ * profile with the validator's own reader, and add the presentation hints
+ * (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`)
+ * and the property groups the shapes name.
+ *
+ * @note Impure — runs queries against the store behind `shapes`.
+ * @throws When a shape is ill-formed or recursive.
+ */
+export default function describeShapes(
+  shapes: SelectRunner,
+  options: DescribeShapesOptions = {},
+): ShapesDescription {
+  const profile = resolveProfile(options.profile);
+  const graph = readShapesGraph(shapes);
+  const model = readShapes(graph, profile);
+  const described = [...model.values()]
+    .map((shape) => describeShape(graph, shape))
+    .sort(byKey);
+  const groups = new Map<string, Term>();
+  for (const shape of model.values()) {
+    const group = graph.findObjects(shape.term, `${SH}group`).at(0);
+    if (group) groups.set(formatTerm(group), group);
+  }
+  return {
+    profile: profile.name,
+    shapes: described,
+    groups: [...groups.values()]
+      .map((term) => describeGroup(graph, term))
+      .sort(byKey),
+  };
+}
