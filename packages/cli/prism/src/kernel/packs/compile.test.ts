@@ -855,21 +855,21 @@ describe("compileListable — absolute IRIs reach the prefixed contract", () => 
     const listable = compileListable({
       noun: "widget",
       lookup: {
-        by: "ds:name",
-        types: ["https://ds.canonical.com/Component", "ds:Pattern"],
-        weights: { "https://ds.canonical.com/Component": 0.4 },
+        by: "ex:title",
+        types: ["https://example.com/recipes#Component", "ex:Pattern"],
+        weights: { "https://example.com/recipes#Component": 0.4 },
       },
     } as PackDefinition);
 
     expect(listable?.sources.map((s) => s.type)).toEqual([
-      "ds:Component",
-      "ds:Pattern",
+      "ex:Component",
+      "ex:Pattern",
     ]);
     // The weight followed its type through the same compaction, so it still
     // applies — keying it on the raw IRI would have silently dropped it.
-    const component = listable?.sources.find((s) => s.type === "ds:Component");
+    const component = listable?.sources.find((s) => s.type === "ex:Component");
     expect(component?.weight).toBe(0.4);
-    expect(listable?.sources.find((s) => s.type === "ds:Pattern")?.weight).toBe(
+    expect(listable?.sources.find((s) => s.type === "ex:Pattern")?.weight).toBe(
       1,
     );
   });

@@ -12,18 +12,18 @@ import {
 } from "./constants.js";
 
 describe("constants", () => {
-  it("projects the shipped distribution's identity", () => {
-    // Every value here is read from `pragma.conf.ts`, so this pins what THIS
-    // distribution ships. That the projection is real — a fork changing the
-    // config changes the CLI — is proven by `src/identity.test.ts`.
-    expect(BIN_NAME).toBe("pragma");
-    expect(MCP_SERVER_NAME).toBe("pragma");
-    expect(PROGRAM_DESCRIPTION).toBe("Explore the design system");
-    expect(RECOVERY_CLI_PREFIX).toBe("pragma ");
-    expect(ISSUES_URL).toBe("https://github.com/canonical/pragma-core/issues");
+  it("projects the installed distribution's identity", () => {
+    // Every value here is read from the installed distribution — the test
+    // suite's example (`testing/distribution.ts`). That a different
+    // distribution changes the CLI is proven by `src/identity.test.ts`.
+    expect(BIN_NAME).toBe("recipes");
+    expect(MCP_SERVER_NAME).toBe("recipes");
+    expect(PROGRAM_DESCRIPTION).toBe("Explore the recipe graph");
+    expect(RECOVERY_CLI_PREFIX).toBe("recipes ");
+    expect(ISSUES_URL).toBe("https://example.invalid/recipes/issues");
   });
 
-  it("reads a semver version from package.json", () => {
+  it("reads a semver version from the distribution's package", () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+/);
   });
 

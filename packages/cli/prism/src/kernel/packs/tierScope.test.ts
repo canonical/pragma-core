@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import { executeVerb } from "../project/cli/dispatch.js";
 import type { GlobalFlags, PragmaRuntime } from "../runtime/types.js";
+import { declareVerbs } from "../spec/call.js";
 import type { VerbSpec } from "../spec/types.js";
 import { compilePack } from "./compile.js";
 import { lookupFormatters } from "./renderPack.js";
@@ -163,6 +164,28 @@ afterAll(async () => {
 });
 
 describe("the scope rule, over the tiers themselves", () => {
+  // A refused tier recovers to `tier list`, the verb a distribution with a
+  // tier noun answers; the suite checks every call it renders against the
+  // declared verbs, and this fixture's tier noun is not the distribution's.
+  beforeAll(() => {
+    declareVerbs([
+      {
+        path: ["tier", "list"],
+        summary: "List the tiers.",
+        params: [],
+        output: {
+          formatters: {
+            plain: (data) => String(data),
+            llm: (data) => String(data),
+            json: (data) => JSON.stringify(data),
+          },
+        },
+        capability: { needsStore: true, mutates: false, mcp: { expose: true } },
+        run: async () => null,
+      },
+    ]);
+  });
+
   const hierarchy = () =>
     buildTierHierarchy(
       [

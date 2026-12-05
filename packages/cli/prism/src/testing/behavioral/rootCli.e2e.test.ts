@@ -53,11 +53,11 @@ describe("global value flags reject bad values loudly (e2e)", () => {
 
 describe("unknown verb / noun → suggestion + exit 2 (A3, e2e)", () => {
   it("an unknown noun ranks the nearest known noun", () => {
-    const result = runCli(["blck"]);
+    const result = runCli(["recipy"]);
     expect(result.exitCode).toBe(2);
-    expect(result.stderr).toContain('Unknown command "blck"');
+    expect(result.stderr).toContain('Unknown command "recipy"');
     expect(result.stderr).toContain("Did you mean?");
-    expect(result.stderr).toContain("- block");
+    expect(result.stderr).toContain("- recipe");
   });
 
   it("an unknown verb under a known noun ranks that noun's verbs", () => {

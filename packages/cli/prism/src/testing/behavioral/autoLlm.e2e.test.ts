@@ -12,6 +12,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { BIN_NAME, ENV_PREFIX } from "../../constants.js";
 import { runCli } from "../helpers/runCli.js";
 
 describe("auto-LLM on a piped (non-TTY) stdout (A10, e2e)", () => {
@@ -29,11 +30,13 @@ describe("auto-LLM on a piped (non-TTY) stdout (A10, e2e)", () => {
     expect(result.stdout.startsWith("#")).toBe(false);
   });
 
-  it("PRAGMA_NO_AUTO_LLM keeps plain output when piped", () => {
-    const result = runCli(["info"], { env: { PRAGMA_NO_AUTO_LLM: "1" } });
+  it("<NAME>_NO_AUTO_LLM keeps plain output when piped", () => {
+    const result = runCli(["info"], {
+      env: { [`${ENV_PREFIX}_NO_AUTO_LLM`]: "1" },
+    });
     expect(result.exitCode).toBe(0);
     expect(result.stdout.startsWith("#")).toBe(false);
-    expect(result.stdout).toContain("pragma v");
+    expect(result.stdout).toContain(`${BIN_NAME} v`);
   });
 
   it("an explicit --format llm matches the auto-selected output", () => {
@@ -46,7 +49,7 @@ describe("auto-LLM on a piped (non-TTY) stdout (A10, e2e)", () => {
     // The covenant's whole premise: the dedicated `--llm` flag is GONE, folded
     // into `--format llm` (and the piped auto-default). A real command must now
     // FAIL on it as a usage error — not silently accept or ignore it.
-    const result = runCli(["block", "list", "--llm"]);
+    const result = runCli(["recipe", "list", "--llm"]);
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("unknown option");
     expect(result.stderr).toContain("--llm");

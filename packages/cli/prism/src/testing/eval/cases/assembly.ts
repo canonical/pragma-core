@@ -102,7 +102,17 @@ export const assemblyEvalCases: readonly EvalCase[] = [
       assert.ok(instructions, "expected server instructions at initialize");
       assert.match(String(instructions), /capabilities/);
       assert.match(String(instructions), /^When asked:$/m);
-      assert.match(String(instructions), /^token_consumers — /m);
+      // The verbs that read the store lead the index: the first entry under
+      // "When asked:" is one of them.
+      const first = /^When asked:\n(\S+) — /m.exec(String(instructions))?.[1];
+      const readers = capabilities
+        .flatMap((module) => module.verbs)
+        .filter((verb) => verb.capability.needsStore)
+        .map((verb) => verb.path.join("_"));
+      assert.ok(
+        first !== undefined && readers.includes(first),
+        `expected a store-reading tool to lead the index, got ${first}`,
+      );
     },
   },
   {

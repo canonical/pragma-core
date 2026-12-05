@@ -4,7 +4,7 @@
  * Validates the framework pieces PR4 adds — NOT per-noun behavior (that's
  * commits 2/4's job). Proves: (1) `bootFixtureRuntime` boots a real, built-pack
  * store that BOTH the CLI and MCP surfaces resolve identically
- * (via the shared canonical graph, one real lookup); (2) the compiler/runtime
+ * (via a noun the installed distribution declares, one real lookup); (2) the compiler/runtime
  * is ontology-agnostic — a pack over the foreign `ex:` recipe namespace
  * registers its 2 tools and resolves on both surfaces; (3) `runCli` can spawn
  * and capture the real bin; (4) the golden `plain()` normalizer does its job.
@@ -18,10 +18,6 @@ import { compilePack } from "../../kernel/packs/compile.js";
 import { verbKey } from "../../kernel/packs/uniqueness.js";
 import type { CapabilityModule } from "../../kernel/spec/types.js";
 import {
-  CANONICAL_CONFIG,
-  CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
-import {
   RECIPE_PREFIXES,
   RECIPE_TTL,
   recipePack,
@@ -31,36 +27,33 @@ import { plain } from "../helpers/golden.js";
 import { assertCliMcpParity } from "../helpers/parity.js";
 import { runCli } from "../helpers/runCli.js";
 
-const blockModule = storyModules.get("block");
-if (!blockModule) {
-  throw new Error('pragma.conf.ts declares no story for "block"');
+const declaredModule = storyModules.get("recipe");
+if (!declaredModule) {
+  throw new Error('the test distribution declares no story for "recipe"');
 }
 
-describe("bootFixtureRuntime — the shared canonical graph (commit-1 smoke)", () => {
+describe("bootFixtureRuntime — a distribution-declared noun (commit-1 smoke)", () => {
   it("boots a built-pack store both CLI and MCP resolve identically", async () => {
-    const fixture = await bootFixtureRuntime({
-      ttl: CANONICAL_TTL,
-      config: CANONICAL_CONFIG,
-    });
+    const fixture = await bootFixtureRuntime({ ttl: RECIPE_TTL });
     try {
-      const lookupVerb = blockModule.verbs.find(
-        (v) => verbKey(v.path) === "block lookup",
+      const lookupVerb = declaredModule.verbs.find(
+        (v) => verbKey(v.path) === "recipe lookup",
       );
       expect(lookupVerb).toBeDefined();
       if (!lookupVerb) return;
 
       const envelope = await assertCliMcpParity({
-        modules: [blockModule],
+        modules: [declaredModule],
         verb: lookupVerb,
-        tool: "block_lookup",
+        tool: "recipe_lookup",
         cwd: fixture.cwd,
-        params: { name: ["Button"] },
+        params: { name: ["Pancakes"] },
       });
       const data = envelope.data as {
         results: { name: string; uri: string }[];
       };
-      expect(data.results[0]?.name).toBe("Button");
-      expect(data.results[0]?.uri).toBe("https://ds.canonical.com/button");
+      expect(data.results[0]?.name).toBe("Pancakes");
+      expect(data.results[0]?.uri).toBe("https://example.com/recipes#pancakes");
     } finally {
       await fixture.dispose();
     }

@@ -30,8 +30,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { capabilities } from "../../capabilities/index.js";
+import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { readActivePack } from "../../kernel/runtime/paths.js";
-import { DEFAULT_PACK_TTL } from "../fixtures/graph/defaultPack.js";
+import { RECIPE_TTL } from "../fixtures/packs/recipe.js";
 import { type McpHarness, projectMcp } from "../helpers/projectMcp.js";
 
 /** The transient roots one test creates; removed in `afterEach`. */
@@ -52,7 +53,7 @@ function coldProject(ttl: string): string {
   writeFileSync(join(pkg, "definitions", "pack.ttl"), ttl);
   const cwd = tempDir("e2-proj-");
   writeFileSync(
-    join(cwd, "pragma.config.ts"),
+    join(cwd, PROJECT_CONFIG_FILENAME),
     `export default { packs: [{ name: "default", source: "file://${pkg}" }] };\n`,
   );
   return cwd;
@@ -70,12 +71,12 @@ afterEach(async () => {
 
 describe("MCP lifecycle — cold store recovers after sources_update (E2, C1)", () => {
   it("a cold read fails STORE_UNAVAILABLE with the sources_update recovery, then the retry succeeds", async () => {
-    const cwd = coldProject(DEFAULT_PACK_TTL);
+    const cwd = coldProject(RECIPE_TTL);
     mcp = await projectMcp(capabilities, cwd);
 
     // 1) COLD: the store has no pack — a store-backed read must fail cleanly,
     //    pointing the agent at the recovery TOOL (not just a CLI string).
-    const cold = await mcp.callTool("block_list");
+    const cold = await mcp.callTool("recipe_list");
     expect(cold.ok).toBe(false);
     const error = cold.error as {
       code: string;
@@ -99,7 +100,7 @@ describe("MCP lifecycle — cold store recovers after sources_update (E2, C1)", 
     //    mutation, so the memoized cold rejection is gone and the read re-boots
     //    against the new pack. This is the guarantee a fresh-runtime test cannot
     //    make.
-    const warm = await mcp.callTool("block_list");
+    const warm = await mcp.callTool("recipe_list");
     expect(warm.ok).toBe(true);
     const names = (warm.data as { name: string }[])
       .map((row) => row.name)
@@ -108,7 +109,7 @@ describe("MCP lifecycle — cold store recovers after sources_update (E2, C1)", 
     // untiered Orphan Widget, and the tier scope admits the rest because every
     // tier this fixture declares is top-level. Add a nested one upstream and
     // this set becomes the default scope's, not the pack's.
-    expect(names).toEqual(["Beta Badge", "Button", "Card", "Orphan Widget"]);
+    expect(names).toEqual(["Gazpacho", "Pancakes"]);
   });
 });
 
@@ -149,7 +150,7 @@ describe("MCP lifecycle — config_set is visible to the next read (E2, C2)", ()
 
 describe("MCP lifecycle — discovery from a cold store (E2)", () => {
   it("the capabilities catalog resolves cold, then browse -> inspect works once warm", async () => {
-    const cwd = coldProject(DEFAULT_PACK_TTL);
+    const cwd = coldProject(RECIPE_TTL);
     mcp = await projectMcp(capabilities, cwd);
 
     // Discovery is storeless: the capabilities catalog answers even with a cold
@@ -165,12 +166,12 @@ describe("MCP lifecycle — discovery from a cold store (E2)", () => {
 
     // Warm the store, then follow a browse -> inspect discovery step end to end.
     await mcp.callTool("sources_update", { confirm: true });
-    const list = await mcp.callTool("block_list");
+    const list = await mcp.callTool("recipe_list");
     expect(list.ok).toBe(true);
     const first = (list.data as { name: string }[]).at(0);
     expect(first?.name).toBeDefined();
 
-    const lookup = await mcp.callTool("block_lookup", {
+    const lookup = await mcp.callTool("recipe_lookup", {
       name: [first?.name ?? ""],
     });
     expect(lookup.ok).toBe(true);

@@ -16,26 +16,24 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../capabilities/index.js";
-import {
-  ALL_VISIBLE_CONFIG,
-  CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
+import { KITCHEN_TTL } from "../fixtures/packs/kitchen.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
 } from "../helpers/fixtureGraph.js";
 import { projectMcp } from "../helpers/projectMcp.js";
-import { listVerbs, liveVerbs, lookupVerbs } from "./liveReadSurface.js";
+import { KITCHEN_MODULES, kitchenSurface } from "./liveReadSurface.js";
+
+const { listVerbs, liveVerbs, lookupVerbs } = kitchenSurface;
 
 /** Nouns exposing BOTH a `list` and a `lookup` — the "browse then inspect" pair. */
 const browsableNouns = listVerbs
   .map((v) => v.noun)
   .filter((noun) => lookupVerbs.some((v) => v.noun === noun));
 
-/** The one live verb literally named `categories`, if any noun declares one. */
-const categoriesVerb = liveVerbs.find(
-  (v) => v.verb === "categories" && v.tool !== false,
+/** The kitchen's vocabulary verb: the cuisines a dish list filters on. */
+const cuisinesVerb = liveVerbs.find(
+  (v) => v.noun === "dish" && v.verb === "cuisines" && v.tool !== false,
 );
 
 let fixture: FixtureGraph;
@@ -43,10 +41,9 @@ let mcp: Awaited<ReturnType<typeof projectMcp>>;
 
 beforeAll(async () => {
   fixture = await bootFixtureRuntime({
-    ttl: CANONICAL_TTL,
-    config: ALL_VISIBLE_CONFIG,
+    ttl: KITCHEN_TTL,
   });
-  mcp = await projectMcp(capabilities, fixture.cwd);
+  mcp = await projectMcp(KITCHEN_MODULES, fixture.cwd);
 });
 
 afterAll(async () => {
@@ -103,23 +100,24 @@ describe("agent session — list, pick, lookup (B1)", () => {
   );
 });
 
-describe("agent session — the categories journey, if the live surface declares one (B1)", () => {
-  it("categories -> list{category} -> lookup has dos", async () => {
-    if (!categoriesVerb) return; // No noun currently declares `categories` — skip gracefully.
-    const noun = categoriesVerb.noun;
+describe("agent session — the vocabulary journey (B1)", () => {
+  it("cuisines -> list{cuisine} -> lookup has steps", async () => {
+    expect(cuisinesVerb).toBeDefined();
+    if (!cuisinesVerb) return;
+    const noun = cuisinesVerb.noun;
 
-    const categories = await mcp.callTool(`${noun}_categories`);
+    const categories = await mcp.callTool(`${noun}_cuisines`);
     expect(categories.ok).toBe(true);
     const categoryRows = categories.data as { name: string }[];
     expect(categoryRows.length).toBeGreaterThan(0);
 
-    // Walk categories -> entries until the sweep finds one with declared
-    // `dos` (a category whose standards happen to have none is not a
+    // Walk cuisines -> entries until the sweep finds one with declared
+    // `steps` (a cuisine whose dishes happen to have none is not a
     // failure — the journey just needs ONE positive case to prove the shape).
     let foundDos: readonly unknown[] | undefined;
     for (const category of categoryRows) {
       const filtered = await mcp.callTool(`${noun}_list`, {
-        category: category.name,
+        cuisine: category.name,
       });
       const rows = filtered.data as { name: string }[];
       for (const row of rows) {
@@ -127,8 +125,8 @@ describe("agent session — the categories journey, if the live surface declares
           name: [row.name],
           detail: "standard",
         });
-        const data = lookup.data as { results: { dos?: unknown[] }[] };
-        const dos = data.results[0]?.dos;
+        const data = lookup.data as { results: { steps?: unknown[] }[] };
+        const dos = data.results[0]?.steps;
         if (dos && dos.length > 0) {
           foundDos = dos;
           break;
@@ -141,24 +139,26 @@ describe("agent session — the categories journey, if the live surface declares
 });
 
 describe("the SPARQL escape hatch — deterministic bindings (B2, adapted)", () => {
-  it("resolves the 4 canonical components, ordered by name", async () => {
+  it("resolves the 3 kitchen recipes, ordered by name", async () => {
     const result = await fixture.runtime.query.sparql(
-      "SELECT ?name WHERE { ?c a ds:Component ; ds:name ?name } ORDER BY ?name",
+      "SELECT ?name WHERE { ?c a ex:Recipe ; ex:title ?name } ORDER BY ?name",
     );
     expect(result.type).toBe("select");
     const names =
       result.type === "select" ? result.bindings.map((b) => b.name) : [];
-    expect(names).toEqual(["Beta Widget", "Button", "LXD Panel", "Modal"]);
+    expect(names).toEqual(["Gazpacho", "Paella", "Pancakes"]);
   });
 
-  it("a COUNT aggregate over ds:Component matches the list length", async () => {
+  it("a COUNT aggregate over ex:Recipe matches the list length", async () => {
     const countResult = await fixture.runtime.query.sparql(
-      "SELECT (COUNT(*) AS ?c) WHERE { ?comp a ds:Component }",
+      "SELECT (COUNT(*) AS ?c) WHERE { ?r a ex:Recipe }",
     );
     const count =
       countResult.type === "select"
         ? Number(countResult.bindings[0]?.c ?? 0)
         : 0;
-    expect(count).toBe(4);
+    expect(count).toBe(3);
+    const list = await mcp.callTool("recipe_list");
+    expect((list.data as unknown[]).length).toBe(count);
   });
 });

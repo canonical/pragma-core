@@ -12,15 +12,15 @@
  */
 
 import assert from "node:assert/strict";
-import { capabilities } from "../../../capabilities/index.js";
+import { capabilities } from "../../../../../prism/src/capabilities/index.js";
+import type { EvalCase } from "../../../../../prism/src/testing/eval/harness.js";
 import {
   ALL_VISIBLE_CONFIG,
   CANONICAL_CONFIG,
   CANONICAL_TTL,
-} from "../../fixtures/graph/canonical.js";
-import { bootFixtureRuntime } from "../../helpers/fixtureGraph.js";
-import { projectMcp } from "../../helpers/projectMcp.js";
-import type { EvalCase } from "../harness.js";
+} from "../../../../../prism/src/testing/fixtures/graph/canonical.js";
+import { bootFixtureRuntime } from "../../../../../prism/src/testing/helpers/fixtureGraph.js";
+import { projectMcp } from "../../../../../prism/src/testing/helpers/projectMcp.js";
 
 /** Run one case's body against a fresh canonical fixture, always disposing. */
 async function withCanonicalFixture(
@@ -556,6 +556,100 @@ export const readNounEvalCases: readonly EvalCase[] = [
         const blockLookup = tools.find((t) => t.name === "block_lookup");
         assert.ok(blockLookup, "expected a block_lookup tool in the catalog");
         assert.match(String(blockLookup?.description ?? ""), /block/i);
+      });
+    },
+  },
+  {
+    id: "tool-token-noun-is-read-only",
+    kind: "tool",
+    input:
+      "the `token` noun exposes only reads — `token_add-config` (the tokens.config.mjs writer) was REMOVED in L-OPEN-9, not ported.",
+    async expect() {
+      await withCanonicalFixture(CANONICAL_CONFIG, async (mcp) => {
+        // This case used to pin `token_add-config`'s plan-first contract. The
+        // verb is gone, so it pins the ruling instead: the read surface is
+        // declared content and carries no mutation. (The plan-first MECHANIC is
+        // still covered by `tool-config-set-is-plan-first` and
+        // `tool-upgrade-is-plan-first`.)
+        const tools = (await mcp.listTools()).map((tool) => tool.name);
+        assert.ok(!tools.includes("token_add-config"));
+        assert.deepEqual(
+          tools.filter((name) => name.startsWith("token")).sort(),
+          [
+            "token_consumers",
+            "token_list",
+            "token_lookup",
+            "token_sample",
+            "token_values",
+          ],
+        );
+      });
+    },
+  },
+  {
+    id: "tool-tier-lookup-lists-scoped-blocks",
+    kind: "tool",
+    input:
+      "tier_lookup {name:[apps/lxd]} resolves the tier and expands the blocks scoped to it (LXD Panel).",
+    async expect() {
+      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
+        // The declared pack lookup (L-OPEN-9): variadic names in, the uniform
+        // `{ results, errors }` lookup envelope out, blocks as an expand.
+        const result = await mcp.callTool("tier_lookup", {
+          name: ["apps/lxd"],
+        });
+        assert.equal(result.ok, true);
+        const data = result.data as {
+          results: { name: string; blocks: { name: string }[] }[];
+        };
+        const tier = data.results[0];
+        assert.equal(tier?.name, "apps/lxd");
+        assert.ok(tier?.blocks.some((block) => block.name === "LXD Panel"));
+      });
+    },
+  },
+  {
+    id: "tool-block-sample-returns-exemplars",
+    kind: "tool",
+    input:
+      "block_sample (the no-argument PR7 sample) returns complete block exemplars for shape discovery.",
+    async expect() {
+      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
+        const result = await mcp.callTool("block_sample");
+        assert.equal(result.ok, true);
+        const data = result.data as { samples: unknown[]; totalCount: number };
+        assert.ok(data.samples.length > 0, "expected at least one exemplar");
+        assert.ok(data.totalCount >= data.samples.length);
+      });
+    },
+  },
+  {
+    id: "tool-modifier-sample-returns-exemplars",
+    kind: "tool",
+    input:
+      "modifier_sample (the no-argument PR7 sample) returns complete modifier exemplars for shape discovery.",
+    async expect() {
+      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
+        const result = await mcp.callTool("modifier_sample");
+        assert.equal(result.ok, true);
+        const data = result.data as { samples: unknown[]; totalCount: number };
+        assert.ok(data.samples.length > 0, "expected at least one exemplar");
+        assert.ok(data.totalCount >= data.samples.length);
+      });
+    },
+  },
+  {
+    id: "tool-token-sample-returns-exemplars",
+    kind: "tool",
+    input:
+      "token_sample (the no-argument PR7 sample) returns complete token exemplars for shape discovery.",
+    async expect() {
+      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
+        const result = await mcp.callTool("token_sample");
+        assert.equal(result.ok, true);
+        const data = result.data as { samples: unknown[]; totalCount: number };
+        assert.ok(data.samples.length > 0, "expected at least one exemplar");
+        assert.ok(data.totalCount >= data.samples.length);
       });
     },
   },

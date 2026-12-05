@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createStore } from "@canonical/ke";
 import { describe, expect, it, vi } from "vitest";
 import { capabilities } from "../../capabilities/index.js";
+import { BIN_NAME } from "../../constants.js";
 import { completionFixture } from "../../testing/fixtures/completionFixture.js";
 import type { CapabilityModule, VerbSpec } from "../spec/types.js";
 import { runComplete } from "./complete.js";
@@ -159,7 +160,7 @@ describe("script safety (PROTECTED)", () => {
     ].map((use) => use[1]);
     expect(substitutions.length).toBeGreaterThan(0);
     for (const substitution of substitutions) {
-      expect(substitution).toMatch(/^pragma __complete -- /);
+      expect(substitution.startsWith(`${BIN_NAME} __complete -- `)).toBe(true);
     }
   });
 
@@ -263,18 +264,18 @@ describe("storeless guarantee (PROTECTED)", () => {
       name: "store-spy-fixture",
       verbs: [
         {
-          path: ["block", "lookup"],
-          summary: "Look up a block.",
+          path: ["recipe", "lookup"],
+          summary: "Look up a recipe.",
           params: [
             {
               kind: "string",
               name: "name",
-              doc: "The block name.",
+              doc: "The recipe name.",
               positional: true,
               required: true,
               complete: {
                 kind: "names",
-                source: { from: "index", type: "ds:Component" },
+                source: { from: "index", type: "ex:Recipe" },
               },
             },
           ],
@@ -297,12 +298,12 @@ describe("storeless guarantee (PROTECTED)", () => {
     // Fresh cwd → no pointer → the reader falls back to the embedded index.
     const cwd = mkdtempSync(join(tmpdir(), "pragma-storespy-"));
     const matches = await runComplete(
-      ["block", "lookup", "ds:global.component.but"],
+      ["recipe", "lookup", "ex:panc"],
       [lookupModule],
       await indexCompletionEnv(cwd),
     );
     // It DID read the index (a real name came back)…
-    expect(matches).toContain("ds:global.component.button");
+    expect(matches).toContain("ex:pancakes");
     // …and it did so without ever constructing the store.
     expect(vi.mocked(createStore)).not.toHaveBeenCalled();
   });
@@ -314,19 +315,19 @@ describe("storeless guarantee (PROTECTED)", () => {
     const cwd = mkdtempSync(join(tmpdir(), "pragma-storeless-src-"));
     const env = await indexCompletionEnv(cwd);
 
-    // prefixes: `ds` is in the default display map, so it comes back for `d`.
+    // prefixes: `ex` is in the default display map, so it comes back for `e`.
     await expect(
-      runComplete(["ontology", "lookup", "d"], capabilities, env),
-    ).resolves.toContain("ds");
+      runComplete(["ontology", "lookup", "e"], capabilities, env),
+    ).resolves.toContain("ex");
 
-    // index (derived, no field): the tier lookup is a declared pack lookup
-    // (L-OPEN-9), so its candidates are the index's entity NAMES for the
-    // declared type — prefixed IRIs, like every other declared lookup's
-    // (D9-A). `ds:apps` is a real `ds:Tier` subject in the embedded index,
-    // and the lookup resolves a prefixed-IRI candidate directly.
+    // index (derived, no field): the recipe lookup is a declared pack lookup,
+    // so its candidates are the index's entity NAMES for the declared type —
+    // prefixed IRIs, like every other declared lookup's (D9-A).
+    // `ex:pancakes` is a real `ex:Recipe` subject in the embedded index, and
+    // the lookup resolves a prefixed-IRI candidate directly.
     await expect(
-      runComplete(["tier", "lookup", "ap"], capabilities, env),
-    ).resolves.toContain("ds:apps");
+      runComplete(["recipe", "lookup", "ex:pa"], capabilities, env),
+    ).resolves.toContain("ex:pancakes");
 
     // skills: the BUNDLED snapshot ships inside the package, so even this
     // fresh cwd with an empty XDG data home completes REAL skill names — and

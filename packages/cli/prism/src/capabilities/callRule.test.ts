@@ -8,7 +8,8 @@
  *    validate against that verb's OWN MCP input schema, so none can rot.
  *
  * The verbs, their examples and the stories' empty-state recoveries are DERIVED
- * from the registry and `declaredStories`. The generic dead ends are constants
+ * from the registry and `declaredStories`, plus a fully authored example story
+ * (`fixtures/stories`) so every kind of call has a subject. The generic dead ends are constants
  * their renderers export, and are imported below by name: a new one has to be
  * added here. Error recoveries are built where they are thrown and cannot be
  * listed at all; `testing/setupCallChecking.ts` holds each to the same
@@ -21,6 +22,10 @@ import { renderCall } from "../kernel/spec/call.js";
 import { exampleCall } from "../kernel/spec/guidance.js";
 import type { Call, VerbSpec } from "../kernel/spec/index.js";
 import { wireType } from "../kernel/spec/wireType.js";
+import {
+  dishModule,
+  dishStory,
+} from "../testing/fixtures/stories/kernelStories.js";
 import { findCallProblem } from "../testing/helpers/callSchema.js";
 import { declaredStories } from "./distribution.js";
 import { EMPTY_QUERY_CALLS } from "./graph/query.render.js";
@@ -31,7 +36,7 @@ import {
   VERBOSE_BUILD_CALL,
 } from "./shared/calls.js";
 
-const verbs: readonly VerbSpec[] = capabilities
+const verbs: readonly VerbSpec[] = [...capabilities, dishModule]
   .flatMap((module) => module.verbs)
   .filter((verb) => !verb.hidden);
 const byPath = new Map(verbs.map((verb) => [verb.path.join(" "), verb]));
@@ -39,7 +44,7 @@ const findProblem = (call: Call): string | undefined =>
   findCallProblem(call, byPath.get(call.verb));
 const label = (verb: VerbSpec): string => verb.path.join(" ");
 
-const storyEmpties = [...declaredStories.values()].flatMap((story) =>
+const storyEmpties = [...declaredStories.values(), dishStory].flatMap((story) =>
   [story.list, ...(story.verbs ?? [])].flatMap((half) =>
     half?.emptyRecovery?.call ? [half.emptyRecovery.call] : [],
   ),
@@ -123,15 +128,15 @@ describe("every call names a registered verb and params its schema accepts", () 
     ).toBeUndefined();
     expect(
       findProblem({
-        verb: "block lookup",
-        params: { name: ["Button"], detail: "summary" },
+        verb: "graph inspect",
+        params: { uri: "owl:Class", detail: "summary" },
       }),
     ).toBeUndefined();
     expect(
-      findProblem({ verb: "block list", params: { confirm: true } }),
+      findProblem({ verb: "dish list", params: { confirm: true } }),
     ).toMatch(/confirm/i);
     expect(
-      findProblem({ verb: "standard sample", params: { count: 2 } }),
+      findProblem({ verb: "dish cuisines", params: { count: 2 } }),
     ).toMatch(/count/);
   });
 

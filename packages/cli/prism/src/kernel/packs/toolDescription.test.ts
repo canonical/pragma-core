@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { storyModules } from "../../capabilities/distribution.js";
+import { dishModule } from "../../testing/fixtures/stories/kernelStories.js";
 import { projectMcp } from "../../testing/helpers/projectMcp.js";
 import { formatVerbHelp } from "../project/cli/verbHelp.js";
 import { renderCall } from "../spec/call.js";
@@ -28,14 +29,9 @@ import { describeTool, exampleCall } from "../spec/guidance.js";
 import { toolName } from "../spec/index.js";
 import type { VerbSpec } from "../spec/types.js";
 
-const standardModule = storyModules.get("standard");
-if (!standardModule) {
-  throw new Error('pragma.conf.ts declares no story for "standard"');
-}
-const tokenModule = storyModules.get("token");
-if (!tokenModule) {
-  throw new Error('pragma.conf.ts declares no story for "token"');
-}
+/** A story with every guidance field authored (`fixtures/stories`). */
+const tokenModule = dishModule;
+const standardModule = dishModule;
 
 const verb = (
   module: { verbs: readonly VerbSpec[] },
@@ -57,58 +53,58 @@ describe("pack toolDescription wiring (PROTECTED)", () => {
   it("routes the lookup-level toolDescription to MCP, whole (with the call example)", async () => {
     const mcp = await projectMcp([tokenModule]);
     const desc = (await mcp.listTools()).find(
-      (t) => t.name === "token_lookup",
+      (t) => t.name === "dish_lookup",
     )?.description;
     await mcp.cleanup();
-    expect(desc).toContain("Get one design-token symbol in full");
+    expect(desc).toContain("Get one dish in full");
     // The declared example reaches MCP, rendered as a tool call.
     expect(desc).toContain(
-      'Example: token_lookup { name: ["color.text","color.border"] }.',
+      'Example: dish_lookup { name: ["Pancakes","Gazpacho"] }.',
     );
   });
 
   it("routes the definition-level toolDescription to the MCP list tool", async () => {
     const mcp = await projectMcp([tokenModule]);
     const desc = (await mcp.listTools()).find(
-      (t) => t.name === "token_list",
+      (t) => t.name === "dish_list",
     )?.description;
     await mcp.cleanup();
     // The rich description reaches MCP (was previously dropped — only `summary`
     // reached the tool), behind the question it answers and before its example.
-    expect(desc).toMatch(/^Use when asked which design tokens exist/);
-    expect(desc).toContain("List the design-token SYMBOLS");
+    expect(desc).toMatch(/^Use when asked which dishes the kitchen can make/);
+    expect(desc).toContain("List dishes: one ROW per dish");
     expect(desc).toContain(
-      'Example: token_list { type: ["color","dimension"] }.',
+      'Example: dish_list { cuisine: ["spanish","breakfast"] }.',
     );
   });
 
   it("routes an extra-verb toolDescription to its MCP tool", async () => {
     const mcp = await projectMcp([standardModule]);
     const desc = (await mcp.listTools()).find(
-      (t) => t.name === "standard_categories",
+      (t) => t.name === "dish_cuisines",
     )?.description;
     await mcp.cleanup();
     // The authored prose reaches the extra verb's tool, whole. Asserted by
     // fragment rather than by exact string: the wiring is what this pins, and
     // tool descriptions are explicitly not frozen (`registerVerb.ts:324-326`).
-    expect(desc).toContain("List all code standard categories");
+    expect(desc).toContain("List every cuisine the kitchen cooks");
     // Callable with no arguments, so there is no example to show.
     expect(desc).not.toContain("Example:");
   });
 
   it("CLI --help shows the prose and the example as a COMMAND, never as a tool call", () => {
-    const lookupHelp = formatVerbHelp("pragma", verb(tokenModule, "lookup"));
-    expect(lookupHelp).toContain("Get one design-token symbol in full");
-    expect(lookupHelp).toContain("Use when asked everything about one token");
+    const lookupHelp = formatVerbHelp("recipes", verb(tokenModule, "lookup"));
+    expect(lookupHelp).toContain("Get one dish in full");
+    expect(lookupHelp).toContain("Use when asked how to cook one dish");
     // The same declared example, spelled for this surface.
-    expect(lookupHelp).toContain("pragma token lookup color.text");
-    // No-leaks: the `token_lookup {…}` MCP call shape must not reach CLI help.
-    expect(lookupHelp).not.toContain("token_lookup {");
+    expect(lookupHelp).toContain("recipes dish lookup Pancakes Gazpacho");
+    // No-leaks: the `dish_lookup {…}` MCP call shape must not reach CLI help.
+    expect(lookupHelp).not.toContain("dish_lookup {");
     expect(lookupHelp).not.toContain("Example:");
 
-    const listHelp = formatVerbHelp("pragma", verb(tokenModule, "list"));
-    expect(listHelp).toContain("List the design-token SYMBOLS");
-    expect(listHelp).not.toContain("token_list {");
+    const listHelp = formatVerbHelp("recipes", verb(tokenModule, "list"));
+    expect(listHelp).toContain("List dishes: one ROW per dish");
+    expect(listHelp).not.toContain("dish_list {");
   });
 });
 
@@ -119,7 +115,8 @@ describe("every story tool's description is GENERATED from its verb (PROTECTED)"
   // from what the verb declares, so this asserts the build — for EVERY story
   // tool, against the one generator — rather than pattern-matching the prose.
   it("is the question, then the prose, then the verb's own example as a tool call", async () => {
-    const modules = [...storyModules.values()];
+    // The installed distribution's stories, and the fully authored example.
+    const modules = [...storyModules.values(), dishModule];
     const mcp = await projectMcp(modules);
     try {
       const tools = await mcp.listTools();

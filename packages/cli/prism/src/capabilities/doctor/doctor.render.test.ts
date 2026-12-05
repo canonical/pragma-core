@@ -33,7 +33,7 @@ const SCOPED_DATA: DoctorData = {
       name: "MCP configured",
       status: "available",
       detail: "not set up for Windsurf",
-      remedy: "pragma setup mcp",
+      remedy: "recipes setup mcp",
       scope: "global",
     },
     {
@@ -61,13 +61,13 @@ const COLOR_DATA: DoctorData = {
         { label: "core", status: "fail", detail: "not built" },
         { label: "ui", status: "fail", detail: "not built" },
       ],
-      remedy: "pragma sources update",
+      remedy: "recipes sources update",
     },
     {
       name: "Shell completions",
       status: "available",
       detail: "resolver OK; zsh script not installed",
-      remedy: "pragma setup completions",
+      remedy: "recipes setup completions",
     },
     { name: "Skills symlinked", status: "skip", detail: "no harness" },
   ],
@@ -125,7 +125,7 @@ describe("doctor render — scoped plain report", () => {
     expect(at("MCP configured")).toBeLessThan(at("Local project"));
     expect(at("Local project")).toBeLessThan(at("Skills symlinked"));
     // An available scoped check keeps its inline setup command under its scope.
-    expect(out).toContain("fix: pragma setup mcp");
+    expect(out).toContain("fix: recipes setup mcp");
     // The tally closes the report.
     expect(out).toContain("2 passed");
   });
@@ -164,14 +164,14 @@ describe("doctor render — piped output is ANSI-free (F1)", () => {
       // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting NO ESC byte survives
       expect(out).not.toMatch(/\x1b\[/);
       // The structural, color-free content still renders (glyphs, names, remedy).
-      expect(out).toContain("pragma doctor");
+      expect(out).toContain("recipes doctor");
       expect(out).toContain("✓  Node version");
       expect(out).toContain("✗  pack refs");
       expect(out).toContain("◇  Shell completions");
       expect(out).toContain("○  Skills symlinked");
-      expect(out).toContain("↳ fix: pragma sources update");
+      expect(out).toContain("↳ fix: recipes sources update");
       // The available tier keeps its setup command inline, like a fail's fix.
-      expect(out).toContain("↳ fix: pragma setup completions");
+      expect(out).toContain("↳ fix: recipes setup completions");
       expect(out).toContain("  1 passed · 1 failed · 1 available · 1 skipped");
     });
   });

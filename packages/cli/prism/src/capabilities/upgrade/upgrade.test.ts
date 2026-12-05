@@ -129,10 +129,10 @@ describe("checkRegistryVersion — unit contract", () => {
     // Each channel selects its dist-tag; the RETURNED version proves the
     // mapping (normal→latest→1.0.0, etc.) — the dist-tag is internal now.
     expect(
-      await checkRegistryVersion("@canonical/pragma-cli", "normal"),
+      await checkRegistryVersion("@example/recipes-cli", "normal"),
     ).toEqual({ latest: "1.0.0" });
     expect(calls[0]?.url).toBe(
-      "https://registry.npmjs.org/%40canonical%2Fpragma-cli",
+      "https://registry.npmjs.org/%40example%2Frecipes-cli",
     );
     // The timeout is wired via AbortSignal.timeout(3000).
     expect(calls[0]?.opts.signal).toBeInstanceOf(AbortSignal);
@@ -197,7 +197,7 @@ describe("upgrade — update needed", () => {
     expect(
       plan.some(
         (line) =>
-          line.startsWith("Execute:") && line.includes("@canonical/pragma-cli"),
+          line.startsWith("Execute:") && line.includes("@example/recipes-cli"),
       ),
     ).toBe(true);
   });
@@ -274,7 +274,7 @@ describe("assertExecOk — the exec-exitCode guard", () => {
 
     let thrown: unknown;
     try {
-      assertExecOk("npm i -g @canonical/pragma-cli", {
+      assertExecOk("npm i -g @example/recipes-cli", {
         stdout: "",
         stderr: "  npm ERR! code EACCES  ",
         exitCode: 13,
@@ -289,7 +289,7 @@ describe("assertExecOk — the exec-exitCode guard", () => {
     expect(err.recovery?.message).not.toContain("report this issue");
     expect(err.recovery?.message).toMatch(/elevated privileges/i);
     // Surfaces the command + exit code + the captured stderr (trimmed).
-    expect(err.message).toContain("npm i -g @canonical/pragma-cli");
+    expect(err.message).toContain("npm i -g @example/recipes-cli");
     expect(err.message).toContain("code 13");
     expect(err.message).toContain("npm ERR! code EACCES");
   });

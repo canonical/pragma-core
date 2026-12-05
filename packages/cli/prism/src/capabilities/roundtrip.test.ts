@@ -40,7 +40,7 @@ describe("info round-trip", () => {
       NO_MUT,
       bootRuntime(flags("plain"), cwd),
     );
-    expect(plain.stdout).toContain(`pragma v${VERSION}`);
+    expect(plain.stdout).toContain(`recipes v${VERSION}`);
     expect(plain.stdout).toContain("channel: normal");
 
     const llm = await executeVerb(
@@ -49,7 +49,7 @@ describe("info round-trip", () => {
       NO_MUT,
       bootRuntime(flags("plain", true), cwd),
     );
-    expect(llm.stdout).toContain(`# pragma v${VERSION}`);
+    expect(llm.stdout).toContain(`# recipes v${VERSION}`);
   });
 
   it("CLI --format json deep-equals the MCP tool envelope", async () => {

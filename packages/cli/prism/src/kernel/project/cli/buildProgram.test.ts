@@ -7,6 +7,26 @@ import type { GlobalFlags } from "../../runtime/index.js";
 import type { CapabilityModule, VerbSpec } from "../../spec/types.js";
 import { formatRootHelp, placedNouns } from "./rootHelp.js";
 
+/**
+ * A wordmark for the audience cases: the test distribution declares none, so
+ * a fresh instance of the help module is loaded under one that does. The
+ * module reads the art at load, which is why this is a fresh instance rather
+ * than a re-install.
+ */
+const ART = ["  ,--.", " ( () )", "  `--'"];
+vi.resetModules();
+{
+  const [{ installDistribution }, { testDistribution }] = await Promise.all([
+    import("../../distribution/registry.js"),
+    import("../../../testing/distribution.js"),
+  ]);
+  installDistribution({
+    ...testDistribution,
+    config: { ...testDistribution.config, logo: ART },
+  });
+}
+const { formatRootHelp: formatRootHelpWithArt } = await import("./rootHelp.js");
+
 // Root/noun/verb help styling (helpFormat.ts) routes through chalk, whose
 // `supports-color` enables color when GITHUB_ACTIONS is set — even off a TTY —
 // so CI would paint ANSI into these plain goldens and the bare-noun `--help`
@@ -462,7 +482,7 @@ describe("buildProgram — sub-verb-only noun invoked bare (U2)", () => {
     // The bare action returns normally (exit 0) — it never throws the way
     // `--help` does (commander.helpDisplayed).
     expect(bare.threw).toBeUndefined();
-    expect(bare.out).toContain("Usage: pragma gadget <verb> [flags]");
+    expect(bare.out).toContain("Usage: recipes gadget <verb> [flags]");
     expect(bare.out).toContain("list");
     expect(bare.out).toContain("show");
     // Byte-for-byte identical to the designed `--help` page.
@@ -472,7 +492,7 @@ describe("buildProgram — sub-verb-only noun invoked bare (U2)", () => {
   it("`gadget list` still routes to the sub-verb, not the bare-help action", async () => {
     const routed = await run(["gadget", "list"]);
     expect(routed.out).toContain("GADGET_LIST");
-    expect(routed.out).not.toContain("Usage: pragma gadget <verb>");
+    expect(routed.out).not.toContain("Usage: recipes gadget <verb>");
   });
 
   it("`gadget bogus` re-raises unknownCommand so the bin can suggest a verb", async () => {
@@ -480,7 +500,7 @@ describe("buildProgram — sub-verb-only noun invoked bare (U2)", () => {
     // unrecognized sub-verb into a generic "too many arguments" — it re-raises
     // the same commander.unknownCommand the suggester routes on.
     const bogus = await run(["gadget", "bogus"]);
-    expect(bogus.out).not.toContain("Usage: pragma gadget <verb>");
+    expect(bogus.out).not.toContain("Usage: recipes gadget <verb>");
     expect((bogus.threw as { code?: string })?.code).toBe(
       "commander.unknownCommand",
     );
@@ -503,10 +523,10 @@ const CAPTURED_FLAGS: GlobalFlags = {
 };
 
 /** The first line of the wordmark art — present iff the wordmark printed. */
-const WORDMARK_LINE = "(___,";
+const WORDMARK_LINE = " ( () )";
 
 const rootHelpFor = (flags: GlobalFlags): string =>
-  formatRootHelp(
+  formatRootHelpWithArt(
     "pragma",
     "pragma test",
     [
@@ -593,9 +613,9 @@ describe("formatRootHelp — the wordmark is gated on the AUDIENCE", () => {
   it("differs ONLY by the wordmark block", () => {
     const human = rootHelpFor(HUMAN_FLAGS).split("\n");
     const captured = rootHelpFor(CAPTURED_FLAGS).split("\n");
-    // 10 art lines + the blank that separates them from the header.
-    expect(human.length - captured.length).toBe(11);
-    expect(human.slice(11)).toEqual(captured);
+    // The art lines + the blank that separates them from the header.
+    expect(human.length - captured.length).toBe(ART.length + 1);
+    expect(human.slice(ART.length + 1)).toEqual(captured);
   });
 });
 
@@ -636,16 +656,9 @@ describe("formatRootHelp — grouping", () => {
 
   it("renders the unified root page (restyle golden)", () => {
     expect(help).toMatchInlineSnapshot(`
-      "              _
-                  /' \`\\
-                /'     )
-              /' (___,/'____     ____     ____     ,__________     ____
-            /'        )'    )--/'    )  /'    )   /'    )     )  /'    )
-          /'        /'       /'    /' /'    /'  /'    /'    /' /'    /'
-      (,/'        /'        (___,/(__(___,/(__/'    /'    /(__(___,/(__
-                                        /'
-                                /     /'
-                               (___,/'
+      "  ,--.
+       ( () )
+        \`--'
 
       pragma v1.2.3 — pragma test
 

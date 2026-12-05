@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { capabilities } from "../../capabilities/index.js";
+import { BIN_NAME } from "../../constants.js";
 import { completionFixture } from "../../testing/fixtures/completionFixture.js";
 import type { CapabilityModule } from "../spec/types.js";
 import { emitScripts } from "./emitScripts.js";
@@ -30,11 +31,11 @@ describe("emitScripts — static tier contract", () => {
 
   it("delegates only entity contexts to __complete", () => {
     expect(scripts.bash).toContain(
-      'mapfile -t COMPREPLY < <("pragma" __complete --',
+      'mapfile -t COMPREPLY < <("recipes" __complete --',
     );
-    expect(scripts.zsh).toContain("${(f)$(pragma __complete --");
+    expect(scripts.zsh).toContain("${(f)$(recipes __complete --");
     expect(scripts.fish).toContain(
-      '-a "(pragma __complete -- (__pragma_words) 2>/dev/null)"',
+      '-a "(recipes __complete -- (__recipes_words) 2>/dev/null)"',
     );
   });
 
@@ -55,7 +56,7 @@ describe("emitScripts — static tier contract", () => {
       .split("\n")
       .filter((line) => line.includes("--version"));
     expect(bashRoot.length).toBe(1);
-    expect(scripts.fish).toContain(`-n "__pragma_at ''" -l version`);
+    expect(scripts.fish).toContain(`-n "__recipes_at ''" -l version`);
   });
 
   it("hidden verbs never reach a script", () => {
@@ -78,7 +79,7 @@ describe("emitScripts — minChars gate + family opt-out", () => {
     // the leading `$` to keep the parameter expansion out of a JS string.)
     expect(scripts.bash).toContain("#cur} -ge 2 ] || return 0");
     expect(scripts.zsh).toContain("#cur} >= 2 )) || return 0");
-    expect(scripts.fish).toContain("__pragma_minchars 2");
+    expect(scripts.fish).toContain("__recipes_minchars 2");
     expect(scripts.bash).toContain('compgen -W "anatomy full summary"');
     expect(scripts.zsh).toContain("compadd -- anatomy full summary");
   });
@@ -91,7 +92,7 @@ describe("emitScripts — minChars gate + family opt-out", () => {
     expect(off.bash).not.toContain("-ge");
     // (`#cur} >=` avoids the `zsh >= 5` shell-floor comment in the header.)
     expect(off.zsh).not.toContain("#cur} >=");
-    expect(off.fish).not.toContain("__pragma_minchars");
+    expect(off.fish).not.toContain("__recipes_minchars");
   });
 
   it("disabledFamilies drops a noun's name completion (config opt-out)", () => {
@@ -101,23 +102,24 @@ describe("emitScripts — minChars gate + family opt-out", () => {
     // block's only-positional name verb loses its exec entirely…
     expect(scripts.bash).toContain("block/diff)");
     expect(off.bash).not.toContain("block/diff)");
-    expect(off.fish).not.toContain("__pragma_at block diff");
+    expect(off.fish).not.toContain("__recipes_at block diff");
     // …while a non-disabled family (standard) still execs the resolver.
     expect(off.bash).toContain("standard/)");
-    expect(off.bash).toContain("_pragma_dynamic");
+    expect(off.bash).toContain("_recipes_dynamic");
   });
 });
 
 describe("emitScripts — binName parameterization", () => {
-  it("defaults to pragma", () => {
-    expect(scripts.bash).toContain("complete -F _pragma pragma");
-    expect(scripts.zsh.startsWith("#compdef pragma")).toBe(true);
+  it("defaults to the installed distribution's name", () => {
+    expect(BIN_NAME).toBe("recipes");
+    expect(scripts.bash).toContain("complete -F _recipes recipes");
+    expect(scripts.zsh.startsWith("#compdef recipes")).toBe(true);
   });
 
   it("targets a custom bin everywhere", () => {
     const renamed = emitScripts([completionFixture], { binName: "widget9" });
     for (const shell of ["bash", "zsh", "fish"] as const) {
-      expect(renamed[shell]).not.toContain("pragma");
+      expect(renamed[shell]).not.toContain(BIN_NAME);
       expect(renamed[shell]).toContain("widget9");
     }
     expect(renamed.bash).toContain("complete -F _widget9 widget9");

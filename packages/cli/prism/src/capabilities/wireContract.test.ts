@@ -17,10 +17,18 @@ import { z } from "zod";
 import { buildToolShape } from "../kernel/project/mcp/registerVerb.js";
 import { toolName } from "../kernel/spec/index.js";
 import type { ParamSpec, VerbSpec } from "../kernel/spec/types.js";
+import { dishModule } from "../testing/fixtures/stories/kernelStories.js";
 import { type McpHarness, projectMcp } from "../testing/helpers/projectMcp.js";
 import { capabilities } from "./index.js";
 
-const exposed: readonly VerbSpec[] = capabilities
+/**
+ * The registry, plus the fully authored example story — the installed
+ * distribution's own story declares no set filter, and the rule must be held
+ * over a story that does.
+ */
+const modules = [...capabilities, dishModule];
+
+const exposed: readonly VerbSpec[] = modules
   .flatMap((module) => module.verbs)
   .filter((verb) => !verb.hidden && verb.capability.mcp.expose !== false);
 
@@ -85,7 +93,7 @@ describe("what is advertised is a plain array", () => {
   let harness: McpHarness;
   let schemas: Map<string, Record<string, Record<string, unknown>>>;
   beforeAll(async () => {
-    harness = await projectMcp(capabilities);
+    harness = await projectMcp(modules);
     schemas = new Map(
       (await harness.listTools()).map((tool) => [
         tool.name,

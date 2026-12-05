@@ -17,6 +17,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { runCli } from "../helpers/runCli.js";
 
 describe("exit-code covenant, spawn-observed (A4, e2e)", () => {
@@ -39,15 +40,15 @@ describe("exit-code covenant, spawn-observed (A4, e2e)", () => {
 
   it("3 — store unavailable (configured packs, never built)", () => {
     const cwd = mkdtempSync(join(tmpdir(), "pragma-exit3-"));
-    // A pragma.config.ts with custom `packs` flips `origins.packs` to
+    // A project config (`<name>.config.ts`) with custom `packs` flips `origins.packs` to
     // "project" — with nothing built for this project, resolveSources refuses
     // to boot (no network probing) rather than serve the embedded pack, which
     // is a DIFFERENT graph from the one this project asked for.
     writeFileSync(
-      join(cwd, "pragma.config.ts"),
+      join(cwd, PROJECT_CONFIG_FILENAME),
       'export default { packs: [{ name: "never-built", source: "file:///nonexistent" }] };\n',
     );
-    const result = runCli(["block", "list"], { cwd });
+    const result = runCli(["recipe", "list"], { cwd });
     expect(result.exitCode).toBe(3);
     expect(result.stderr).toContain("sources update");
   });

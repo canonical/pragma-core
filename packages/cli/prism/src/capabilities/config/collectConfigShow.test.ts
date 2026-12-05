@@ -33,14 +33,7 @@ describe("config show payload", () => {
       data.config.packs?.map((pack) =>
         typeof pack === "string" ? pack : pack.name,
       ),
-    ).toEqual([
-      "@canonical/design-system",
-      "@canonical/anatomy-dsl",
-      "@canonical/token-ontology",
-      "@canonical/code-standards",
-      "@canonical/product-design",
-      "@canonical/ds-implementations",
-    ]);
+    ).toEqual(["@example/recipes"]);
     for (const pack of data.config.packs ?? []) {
       expect(
         typeof pack === "string" ? undefined : pack.stories,

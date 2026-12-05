@@ -16,15 +16,28 @@
 
 import { describe, expect, it } from "vitest";
 import { capabilities } from "../../capabilities/index.js";
+import { BIN_NAME } from "../../constants.js";
 import { runComplete } from "../../kernel/completion/complete.js";
 import { indexCompletionEnv } from "../../kernel/completion/entitySource.js";
 import { emitSurface } from "../../kernel/spec/emitSurface.js";
-import {
-  ALL_VISIBLE_CONFIG,
-  CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
 import { bootFixtureRuntime } from "../helpers/fixtureGraph.js";
 import { liveVerbs } from "./liveReadSurface.js";
+
+/**
+ * A project's own recipe graph, disjoint from the example snapshot's: its
+ * completions can only have come from the project's built pack.
+ */
+const PROJECT_RECIPES_TTL = `
+@prefix ex: <https://example.com/recipes#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:Recipe a owl:Class .
+ex:title a owl:DatatypeProperty ; rdfs:domain ex:Recipe .
+ex:omelette a ex:Recipe ; ex:title "Omelette" .
+ex:ramen a ex:Recipe ; ex:title "Ramen" .
+ex:risotto a ex:Recipe ; ex:title "Risotto" .
+`;
 
 const liveNouns = [...new Set(liveVerbs.map((v) => v.noun))];
 /** noun -> its live verb labels (self-verb nouns get one entry: the noun itself). */
@@ -50,7 +63,7 @@ describe("noun-level candidates: sorted, prefix-filtered, program name stripped"
 
   it("strips a leading program name some shells include", async () => {
     const expected = liveNouns.filter((n) => n.startsWith("s")).sort();
-    await expect(runComplete(["pragma", "s"], capabilities)).resolves.toEqual(
+    await expect(runComplete([BIN_NAME, "s"], capabilities)).resolves.toEqual(
       expected,
     );
   });
@@ -92,42 +105,35 @@ describe("flags are kebab-cased at emission (the live, testable guarantee)", () 
 
 describe("entity params resolve from the project's built pack, not the embedded snapshot (B10)", () => {
   it("a lookup's entity positional offers the built pack's subjects and none of the snapshot's", async () => {
-    const fixture = await bootFixtureRuntime({
-      ttl: CANONICAL_TTL,
-      config: ALL_VISIBLE_CONFIG,
-    });
+    const fixture = await bootFixtureRuntime({ ttl: PROJECT_RECIPES_TTL });
     try {
       // The built-pack branch of the storeless reader: a real index.json on
       // disk under the fixture cwd, read without booting the store.
       const all = await runComplete(
-        ["block", "lookup", ""],
+        ["recipe", "lookup", ""],
         capabilities,
         await indexCompletionEnv(fixture.cwd),
       );
-      // The four `ds:Component` subjects the canonical fixture declares
-      // (`blockGraph.ts`'s Button/Modal plus `canonical.ts`'s LXD Panel and
-      // Beta Widget) — the fixture's own data, not a recomputation. Stating
-      // the SET is what makes the distribution's own snapshot names provably
-      // absent: a pointer read that regressed to the embedded fallback would
-      // complete another graph's names while every read answered correctly,
-      // and the old `narrowed.length < all.length` heuristic only noticed by
-      // the accident that no snapshot name contains `ds:b`.
+      // The three `ex:Recipe` subjects this project's graph declares — the
+      // fixture's own data, not a recomputation. Stating the SET is what makes
+      // the snapshot's names (`ex:pancakes`, `ex:gazpacho`) provably absent: a
+      // pointer read that regressed to the embedded fallback would complete
+      // the snapshot's names while every read answered correctly.
       expect([...all].sort()).toEqual([
-        "ds:betaWidget",
-        "ds:button",
-        "ds:lxdPanel",
-        "ds:modal",
+        "ex:omelette",
+        "ex:ramen",
+        "ex:risotto",
       ]);
 
       const narrowed = await runComplete(
-        ["block", "lookup", "ds:b"],
+        ["recipe", "lookup", "ex:r"],
         capabilities,
         await indexCompletionEnv(fixture.cwd),
       );
       // Every ranked candidate carries the partial (case-insensitive), and the
       // filter is strictly narrowing — the ranker really ran over this index.
       expect(
-        narrowed.every((name) => name.toLowerCase().includes("ds:b")),
+        narrowed.every((name) => name.toLowerCase().includes("ex:r")),
       ).toBe(true);
       expect(narrowed.length).toBeGreaterThan(0);
       expect(narrowed.length).toBeLessThan(all.length);

@@ -72,7 +72,7 @@ describe("runSelect — unanswerable-store remap (ROOT A)", () => {
     );
     const recovery = (caught as { recovery?: Record<string, unknown> })
       .recovery;
-    expect(recovery?.cli).toBe("pragma sources update");
+    expect(recovery?.cli).toBe("recipes sources update");
     // An agent cannot run a shell command — it recovers via the tool.
     expect(recovery?.mcp).toMatchObject({ tool: "sources_update" });
   });
@@ -145,14 +145,14 @@ describe("runSelect — an unbound prefix is diagnosed by PROVENANCE", () => {
       await runSelect(
         throwingRuntime(unbound()),
         "SELECT ?x WHERE { ?x a ds:Thing }",
-        distributionSource("pragma.conf.ts"),
+        distributionSource("recipes.conf.ts"),
       );
     } catch (error) {
       caught = error;
     }
     expect(caught).toMatchObject({ code: "STORE_UNAVAILABLE" });
     expect((caught as { recovery?: { cli?: string } }).recovery?.cli).toBe(
-      "pragma sources update",
+      "recipes sources update",
     );
   });
 
@@ -189,7 +189,7 @@ describe("runSelect — one SECTION degrades where the answer itself raises", ()
     const rows = await runSelect(
       throwingRuntime(unbound()),
       "SELECT ?key WHERE { ?child anatomy:styleKey ?key }",
-      distributionSource("pragma.conf.ts"),
+      distributionSource("recipes.conf.ts"),
       { degradeOnUnboundPrefix: true },
     );
     expect(rows).toEqual([]);

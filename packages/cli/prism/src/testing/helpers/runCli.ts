@@ -1,5 +1,5 @@
 /**
- * Test helper: spawn-and-CAPTURE the real `pragma` entry point.
+ * Test helper: spawn-and-CAPTURE a real entry point.
  *
  * {@link measureCommand} (the perf helper) discards stdout/stderr — it only
  * times spawns. This is the complementary helper for tests that need to READ
@@ -17,6 +17,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { distribution as bareDistribution } from "../../../prism.conf.js";
+import { BIN_NAME } from "../../constants.js";
 
 /**
  * The shipped entry the perf `globalSetup` guarantees exists before tests run —
@@ -82,7 +84,9 @@ export interface RunCliResult {
 }
 
 /**
- * A shared XDG_CONFIG_HOME seeded with `pragma/config.json` already present, so
+ * A shared XDG_CONFIG_HOME seeded with `<name>/config.json` already present —
+ * for the installed distribution (what source mode and a distribution's own
+ * entry run as) and for the bare `prism` (what shipped mode runs) — so
  * a default `runCli` invocation is PAST first-run — otherwise every spawn's
  * stderr would carry the onboarding banner, making assertions order-dependent
  * on whether a given test happens to run first. Memoized per process (module
@@ -92,17 +96,19 @@ export interface RunCliResult {
 let seededConfigHome: string | undefined;
 function seededXdgConfigHome(): string {
   if (seededConfigHome !== undefined) return seededConfigHome;
-  const dir = mkdtempSync(join(tmpdir(), "pragma-runcli-seeded-xdg-"));
-  mkdirSync(join(dir, "pragma"), { recursive: true });
-  writeFileSync(join(dir, "pragma", "config.json"), "{}\n");
+  const dir = mkdtempSync(join(tmpdir(), "runcli-seeded-xdg-"));
+  for (const name of new Set([BIN_NAME, bareDistribution.config.name])) {
+    mkdirSync(join(dir, name), { recursive: true });
+    writeFileSync(join(dir, name, "config.json"), "{}\n");
+  }
   seededConfigHome = dir;
   return dir;
 }
 
 /**
- * Spawn the real `pragma` CLI and capture its output.
+ * Spawn a real CLI entry and capture its output.
  *
- * @param args - Argv passed to the CLI (no `pragma`/runtime prefix).
+ * @param args - Argv passed to the CLI (no binary/runtime prefix).
  * @param options - cwd, env overrides, mode, and timeout.
  * @returns The captured stdout/stderr/exitCode/signal.
  * @note Impure — spawns a child process.
@@ -193,13 +199,13 @@ export function runCli(
 
 /**
  * Build a fresh, unseeded XDG env overlay — for tests that WANT first-run
- * (a config home with no `pragma/config.json` yet).
+ * (a config home with no `<name>/config.json` yet).
  *
  * @returns An env overlay a caller spreads into `RunCliOptions.env`.
  * @note Impure — creates a temp directory.
  */
 export function freshXdgEnv(): Record<string, string> {
-  const configHome = mkdtempSync(join(tmpdir(), "pragma-runcli-fresh-cfg-"));
-  const stateHome = mkdtempSync(join(tmpdir(), "pragma-runcli-fresh-state-"));
+  const configHome = mkdtempSync(join(tmpdir(), "runcli-fresh-cfg-"));
+  const stateHome = mkdtempSync(join(tmpdir(), "runcli-fresh-state-"));
   return { XDG_CONFIG_HOME: configHome, XDG_STATE_HOME: stateHome };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dataNq } from "../../../pragma/src/embedded/pack.generated.js";
+import { testDistribution } from "../testing/distribution.js";
+import { installedDistribution } from "./distribution/registry.js";
 import type { DeclaredVocabulary } from "./distribution/types.js";
 import { embeddedManifest } from "./runtime/graphpack/embedded.js";
 import { parseVocabulary, VOCABULARY } from "./vocabulary.js";
@@ -127,38 +128,31 @@ describe("parseVocabulary", () => {
   });
 });
 
-describe("the shipped declaration", () => {
-  it("declares the name property entities are addressed by", () => {
-    expect(VOCABULARY.altName).toBe("ds:name");
+describe("the installed declaration", () => {
+  it("is the distribution's own, validated", () => {
+    expect(VOCABULARY).toEqual(testDistribution.vocabulary);
   });
 
-  it("names a property the shipped pack actually carries", () => {
-    // The declaration and the committed pack are produced independently, and
-    // NOTHING makes the pack follow the declaration: `contentHash` covers pack
-    // sources only, and `buildPack` reuses any complete cache directory, so
-    // editing `altName` here re-mints no index and `sources update` cannot
-    // repair the mismatch. Left silent, the CLI would offer the old property's
-    // tokens from the index and match the new one in every lookup.
+  it("names a property the distribution's snapshot actually carries", async () => {
+    // The declaration and the snapshot are produced independently, and
+    // NOTHING makes the snapshot follow the declaration: `contentHash` covers
+    // pack sources only, and `buildPack` reuses any complete cache directory,
+    // so editing `altName` re-mints no index and `sources update` cannot repair
+    // the mismatch. Left silent, the CLI would offer the old property's tokens
+    // from the index and match the new one in every lookup.
     //
-    // So expand the declared term through the pack's OWN manifest and look for
-    // it as a predicate in the pack's data. The prompt terms get no such check
-    // — they are a read contract, and this graph carries no prompt entities.
-    const [prefix, local] = VOCABULARY.altName.split(":");
+    // So expand the declared term through the snapshot's OWN manifest and look
+    // for it as a predicate in the snapshot's data.
+    const altName = VOCABULARY?.altName ?? "";
+    const [prefix, local] = altName.split(":");
     const namespace = embeddedManifest().prefixes[prefix ?? ""];
     expect(namespace, `pack binding for \`${prefix}:\``).toBeDefined();
+    const embedded = installedDistribution().embedded;
+    expect(embedded).toBeDefined();
+    const { dataNq } = (await embedded?.data()) ?? { dataNq: "" };
     expect(
       dataNq.includes(` <${namespace}${local}> `),
-      `\`${VOCABULARY.altName}\` used as a predicate in the shipped pack`,
+      `\`${altName}\` used as a predicate in the snapshot`,
     ).toBe(true);
-  });
-
-  it("declares the prompt entity shape, value for value", () => {
-    expect(VOCABULARY.prompt).toEqual({
-      type: "ds:Prompt",
-      body: "ds:promptBody",
-      argument: "ds:promptArgument",
-      argName: "ds:argName",
-      argRequired: "ds:argRequired",
-    });
   });
 });

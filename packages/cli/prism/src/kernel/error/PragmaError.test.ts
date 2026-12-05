@@ -74,18 +74,18 @@ describe("serializeError", () => {
   });
 
   it("includes suggestions, recovery, validOptions, and filters when present", () => {
-    const error = PragmaError.notFound("block", "Buton", {
-      suggestions: ["Button"],
-      recovery: callRecovery({ verb: "block list" }, "List blocks."),
+    const error = PragmaError.notFound("recipe", "Pancake", {
+      suggestions: ["Pancakes"],
+      recovery: callRecovery({ verb: "recipe list" }, "List recipes."),
     });
     expect(serializeError(error)).toEqual({
       code: "ENTITY_NOT_FOUND",
-      message: 'block "Buton" not found.',
-      suggestions: ["Button"],
+      message: 'recipe "Pancake" not found.',
+      suggestions: ["Pancakes"],
       recovery: {
-        cli: "pragma block list",
-        message: "List blocks.",
-        mcp: { tool: "block_list", params: {} },
+        cli: "recipes recipe list",
+        message: "List recipes.",
+        mcp: { tool: "recipe_list", params: {} },
       },
     });
   });

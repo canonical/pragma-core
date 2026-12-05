@@ -32,26 +32,26 @@ import {
 import { runCli } from "../helpers/runCli.js";
 
 const TTL = `
-@prefix ex: <https://example.org/kitchen#> .
+@prefix kt: <https://example.org/kitchen#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-ex:Recipe a owl:Class .
-ex:name a owl:DatatypeProperty ; rdfs:domain ex:Recipe ; rdfs:range xsd:string .
+kt:Meal a owl:Class .
+kt:name a owl:DatatypeProperty ; rdfs:domain kt:Meal ; rdfs:range xsd:string .
 
-ex:soup a ex:Recipe ; ex:name "Soup" .
-ex:stew a ex:Recipe ; ex:name "Stew" .
+kt:soup a kt:Meal ; kt:name "Soup" .
+kt:stew a kt:Meal ; kt:name "Stew" .
 `;
 
 /** A valid read story — the noun the distribution never shipped. */
-const RECIPE_STORY = JSON.stringify({
-  noun: "recipe",
-  description: "List recipes.",
-  colophon: "Recipes are modelled as ex:Recipe individuals.",
+const MEAL_STORY = JSON.stringify({
+  noun: "meal",
+  description: "List meals.",
+  colophon: "Meals are modelled as kt:Meal individuals.",
   list: {
     query:
-      "SELECT ?uri ?name WHERE { ?uri a ex:Recipe ; ex:name ?name } ORDER BY ?name",
+      "SELECT ?uri ?name WHERE { ?uri a kt:Meal ; kt:name ?name } ORDER BY ?name",
     columns: [{ field: "uri" }, { field: "name" }],
   },
 });
@@ -64,7 +64,7 @@ beforeAll(async () => {
   graph = await bootFixtureRuntime({
     ttl: TTL,
     stories: {
-      "recipe.json": RECIPE_STORY,
+      "meal.json": MEAL_STORY,
       // Not JSON at all.
       "broken.json": "{ this is not json",
       "invalid.json": INVALID_STORY,
@@ -85,24 +85,22 @@ describe("a package's stories reach the pack", () => {
     expect(carried.map((record) => record.source)).toEqual([
       "fixture/stories/broken.json",
       "fixture/stories/invalid.json",
-      "fixture/stories/recipe.json",
+      "fixture/stories/meal.json",
     ]);
     expect(
-      carried.find((r) => r.source === "fixture/stories/recipe.json")?.content,
-    ).toBe(RECIPE_STORY);
+      carried.find((r) => r.source === "fixture/stories/meal.json")?.content,
+    ).toBe(MEAL_STORY);
   });
 });
 
 describe("a package-declared noun answers reads (in-process)", () => {
-  it("recipe list returns rows from the package's own graph", async () => {
+  it("meal list returns rows from the package's own graph", async () => {
     const { modules } = await loadEffectiveModules(capabilities, graph.cwd);
-    const recipe = modules.find((module) => module.name === "recipe");
-    expect(recipe?.story).toBe(true);
-    expect(recipe?.colophon).toBe(
-      "Recipes are modelled as ex:Recipe individuals.",
-    );
-    const list = recipe?.verbs.find(
-      (verb) => verb.path.join(" ") === "recipe list",
+    const meal = modules.find((module) => module.name === "meal");
+    expect(meal?.story).toBe(true);
+    expect(meal?.colophon).toBe("Meals are modelled as kt:Meal individuals.");
+    const list = meal?.verbs.find(
+      (verb) => verb.path.join(" ") === "meal list",
     ) as VerbSpec;
     const { rows } = (await list.run({}, graph.runtime)) as PackPage;
     expect(rows.map((row) => row.name)).toEqual(["Soup", "Stew"]);
@@ -152,8 +150,8 @@ describe("the two recoveries still run with bad stories in the pack", () => {
 });
 
 describe("the shipped entry answers the package's noun (subprocess)", () => {
-  it("pragma recipe list --format json returns the package's rows", () => {
-    const result = runCli(["recipe", "list", "--format", "json"], {
+  it("meal list --format json returns the package's rows", () => {
+    const result = runCli(["meal", "list", "--format", "json"], {
       cwd: graph.cwd,
     });
     expect(result.exitCode).toBe(0);
@@ -166,7 +164,7 @@ describe("the shipped entry answers the package's noun (subprocess)", () => {
     expect(result.stderr).toContain("fixture/stories/invalid.json");
   });
 
-  it("pragma capabilities lists the package's tools — the surface agents read", () => {
+  it("capabilities lists the package's tools — the surface agents read", () => {
     // The MCP server registers its tools from the effective modules, so a
     // catalog built from the STATIC registry would omit exactly the nouns
     // `tools/list` advertises. `config show` points agents here for the verbs a
@@ -178,15 +176,15 @@ describe("the shipped entry answers the package's noun (subprocess)", () => {
     const { data } = JSON.parse(result.stdout) as {
       data: { tools: { name: string }[] };
     };
-    expect(data.tools.map((tool) => tool.name)).toContain("recipe_list");
+    expect(data.tools.map((tool) => tool.name)).toContain("meal_list");
   });
 
-  it("pragma --help does NOT list recipe — the documented fast-path limit", () => {
+  it("--help does NOT list meal — the documented fast-path limit", () => {
     // `--help` reads the STATIC capability set (no config, no pack read), which
     // is what keeps its budget. A package-declared noun is dispatch-only.
     const help = runCli(["--help"], { cwd: graph.cwd });
     expect(help.exitCode).toBe(0);
-    expect(help.stdout).not.toContain("recipe");
+    expect(help.stdout).not.toContain("meal");
     // …and the command it does not advertise still runs (asserted above).
   });
 });

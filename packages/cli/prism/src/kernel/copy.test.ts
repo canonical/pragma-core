@@ -1,18 +1,18 @@
 /**
  * The kernel is generic machinery: it may describe itself, but it may not name
- * the distribution in an authored string. A fork changes `pragma.conf.ts`;
+ * a distribution in an authored string. A distribution changes its own data;
  * anything the kernel hardcodes becomes a lie it cannot fix.
  *
  * What this guard enforces, exactly: no string literal under `src/kernel/**`
- * (plus `constants.ts`, `main.ts` and `run.ts`) contains the distribution's `name` as a
- * word, the domain phrase "design system", or any namespace IRI the
- * distribution declares in `prefixes`. Module specifiers are not copy and are
+ * (plus `constants.ts`, `main.ts` and `run.ts`) contains a distribution's name
+ * as a word ({@link DISTRIBUTION_NAMES}), the domain phrase "design system",
+ * or a domain namespace ({@link DOMAIN_PREFIXES}). Module specifiers are not copy and are
  * skipped; every remaining site that legitimately carries one is listed in
  * {@link EXEMPT} with its reason.
  *
- * `src/capabilities/**` and `pragma.conf.ts` are OUT of the rule above.
- * `pragma.conf.ts` is the file a fork edits, so it is content by definition;
- * `src/capabilities/**` carries the kernel's own nouns — their prompts,
+ * `src/capabilities/**` and a distribution's file are OUT of the rule above.
+ * A distribution's file is the one a fork edits, so it is content by
+ * definition; `src/capabilities/**` carries the kernel's own nouns — their prompts,
  * setup copy, doctor findings and other runtime copy no doc publishes — and a
  * guard needing a 65-entry exemption list is a guard that mostly exempts. (The
  * `ds:` residue the exclusion was originally written for is gone: L-OPEN-9
@@ -26,7 +26,7 @@
  * interpolated one leaves no matching chunk). Neither rule carries an
  * exemption: the last one — the colophon narrative, this distribution's voice
  * in a capability source — became content the config declares
- * (`pragma.conf.ts#colophon`), which is what made removing it checkable.
+ * (`DistributionConfig.colophon`), which is what made removing it checkable.
  *
  * Beside the naming rules, the same scanner enforces the HOUSE VOICE rules for
  * user-facing copy ({@link COPY_RULES}, authored as data in `copy.ts`) over
@@ -44,7 +44,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import conf from "../../../pragma/pragma.conf.js";
 import { BIN_NAME } from "../constants.js";
 import { COPY_RULES } from "./copy.js";
 
@@ -317,6 +316,25 @@ describe("the copy scanner (PROTECTED)", () => {
   });
 });
 
+/**
+ * The distribution names the kernel must never spell: the installed one, the
+ * bare command line's own, and the distribution shipped from this repository.
+ * Data, not a dependency — the guard knows these words, not those packages.
+ */
+const DISTRIBUTION_NAMES = [BIN_NAME, "prism", "pragma"];
+
+/**
+ * The namespaces the kernel must never spell: those of the design-system graph
+ * shipped from this repository. (The test distribution's `ex:` is the
+ * conventional example prefix, which kernel diagnostics use as a placeholder.)
+ */
+const DOMAIN_PREFIXES: Readonly<Record<string, string>> = {
+  ds: "https://ds.canonical.com/",
+  dt: "https://dt.canonical.com/",
+  "w3c-tokens": "https://dt.canonical.com/w3c-tokens/",
+  cs: "http://pragma.canonical.com/codestandards#",
+};
+
 describe("kernel copy (PROTECTED)", () => {
   it("no kernel string names the distribution", () => {
     // DERIVED from the shipped `name`, and ESCAPED: this guard hardcodes no
@@ -324,8 +342,10 @@ describe("kernel copy (PROTECTED)", () => {
     // dies compiling its own name as a pattern. The word boundaries keep
     // identifiers like `PragmaError` out while still catching the forms the
     // name actually leaks in — `pragma.config.ts`, `pragma-pack`, `pragma `.
-    const name = BIN_NAME.replace(/[-.*+?^${}()|[\]\\]/g, "\\$&");
-    expect(findOffenders(new RegExp(`\\b${name}\\b`, "i"))).toEqual([]);
+    for (const distributionName of DISTRIBUTION_NAMES) {
+      const name = distributionName.replace(/[-.*+?^${}()|[\]\\]/g, "\\$&");
+      expect(findOffenders(new RegExp(`\\b${name}\\b`, "i"))).toEqual([]);
+    }
   });
 
   it("no kernel string names a domain", () => {
@@ -340,7 +360,7 @@ describe("kernel copy (PROTECTED)", () => {
     // DERIVED from the declaration, one pattern per namespace rather than one
     // alternation: a distribution that declares none then yields no offenders,
     // instead of an empty alternation that matches every literal.
-    const offenders = Object.values(conf.prefixes ?? {}).flatMap((namespace) =>
+    const offenders = Object.values(DOMAIN_PREFIXES).flatMap((namespace) =>
       findOffenders(
         new RegExp(namespace.replace(/[-.*+?^${}()|[\]\\]/g, "\\$&")),
       ),
@@ -357,7 +377,7 @@ describe("kernel copy (PROTECTED)", () => {
     // A leading non-word character keeps `https://…` and `foo.ds:x` out while
     // still catching a bare term, one inside a query template, and one in
     // user-facing copy.
-    const offenders = Object.keys(conf.prefixes ?? {}).flatMap((prefix) =>
+    const offenders = Object.keys(DOMAIN_PREFIXES).flatMap((prefix) =>
       findOffenders(
         new RegExp(
           `(^|[^A-Za-z0-9_])${prefix.replace(/[-.*+?^${}()|[\]\\]/g, "\\$&")}:[A-Za-z_]`,

@@ -17,17 +17,17 @@ Active filters:
 Valid options: stable, beta",
   },
   "notFound": {
-    "json": "{"ok":false,"error":{"code":"ENTITY_NOT_FOUND","message":"block \\"Buton\\" not found.","suggestions":["Button"],"recovery":{"message":"List available blocks.","cli":"pragma block list","mcp":{"tool":"block_list","params":{}}}}}",
+    "json": "{"ok":false,"error":{"code":"ENTITY_NOT_FOUND","message":"block \\"Buton\\" not found.","suggestions":["Button"],"recovery":{"message":"List available recipes.","cli":"recipes recipe list","mcp":{"tool":"recipe_list","params":{}}}}}",
     "llm": "## Error: ENTITY_NOT_FOUND
 block "Buton" not found.
 Suggestions: Button
-Recovery: List available blocks. \`pragma block list\`",
+Recovery: List available recipes. \`recipes recipe list\`",
     "plain": "Error: block "Buton" not found.
 
 Did you mean?
   - Button
 
-List available blocks. Run \`pragma block list\`",
+List available recipes. Run \`recipes recipe list\`",
   },
 }
 `;
@@ -42,21 +42,21 @@ exports[`render matrix (list/lookup/empty × plain/llm/json × detail) > renders
       "plain": "",
     },
     "list": {
-      "json": "[{"uri":"https://ds.canonical.com/Button","name":"Button","kind":"component","note":"Primary action"},{"uri":"https://ds.canonical.com/Card","name":"Card","kind":"pattern","note":""}]",
+      "json": "[{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"},{"uri":"https://example.com/recipes#Card","name":"Card","kind":"pattern","note":""}]",
       "llm": "## Widgets (2)
 
-- \`ds:Button\` — **Button** component | Primary action
-- \`ds:Card\` — **Card** pattern",
+- \`ex:Button\` — **Button** component | Primary action
+- \`ex:Card\` — **Card** pattern",
       "plain": "URI        NAME    KIND       NOTE
-ds:Button  Button  component  Primary action
-ds:Card    Card    pattern    -",
+ex:Button  Button  component  Primary action
+ex:Card    Card    pattern    -",
     },
     "lookup": {
-      "json": "{"uri":"https://ds.canonical.com/Button","name":"Button","kind":"component","note":"Primary action"}",
+      "json": "{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"}",
       "llm": "## Button
 
 - Kind: component
-- URI: ds:Button
+- URI: ex:Button
 
 ### Note
 Primary action",
@@ -64,7 +64,7 @@ Primary action",
 ════════════════════════
 
   Kind: component
-  URI: ds:Button
+  URI: ex:Button
 
 Note:
   Primary action",
@@ -88,7 +88,7 @@ Button  component
 Card    pattern",
     },
     "lookup": {
-      "json": "{"uri":"https://ds.canonical.com/Button","name":"Button","kind":"component","note":"Primary action"}",
+      "json": "{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"}",
       "llm": "## Button
 
 - Kind: component",
@@ -116,7 +116,7 @@ Button
 Card",
     },
     "lookup": {
-      "json": "{"uri":"https://ds.canonical.com/Button","name":"Button","kind":"component","note":"Primary action"}",
+      "json": "{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"}",
       "llm": "## Button
 
 - Kind: component",

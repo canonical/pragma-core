@@ -12,14 +12,17 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { compilePack } from "../kernel/packs/compile.js";
-import { parsePackDefinition } from "../kernel/packs/schema.js";
-import { storyIssues } from "../kernel/packs/storyRules.js";
-import { DEFAULT_PREFIX_MAP } from "../kernel/render/prefixes.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { VOCABULARY } from "../kernel/vocabulary.js";
-import { declaredStories, storyModules } from "./distribution.js";
-import { capabilities } from "./index.js";
+import {
+  declaredStories,
+  storyModules,
+} from "../../../prism/src/capabilities/distribution.js";
+import { capabilities } from "../../../prism/src/capabilities/index.js";
+import { compilePack } from "../../../prism/src/kernel/packs/compile.js";
+import { parsePackDefinition } from "../../../prism/src/kernel/packs/schema.js";
+import { storyIssues } from "../../../prism/src/kernel/packs/storyRules.js";
+import { DEFAULT_PREFIX_MAP } from "../../../prism/src/kernel/render/prefixes.js";
+import type { VerbSpec } from "../../../prism/src/kernel/spec/types.js";
+import { VOCABULARY } from "../../../prism/src/kernel/vocabulary.js";
 
 /** A verb's DECLARED shape — everything but the closures a compile mints fresh. */
 function declaredShape(verb: VerbSpec): Record<string, unknown> {

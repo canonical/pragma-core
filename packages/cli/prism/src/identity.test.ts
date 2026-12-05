@@ -12,53 +12,53 @@ import type { VerbSpec } from "./kernel/spec/types.js";
 // level, before any module that reads identity at load is imported below.
 installDistribution({
   config: {
-    name: "recipes",
-    help: "Explore the recipe graph",
+    name: "orchard",
+    help: "Explore the orchard graph",
     colophon: {
       markdown: "Made by the kitchen, one dish at a time.",
       summary: "Kitchen-made.",
     },
-    issuesUrl: "https://example.invalid/recipes/issues",
+    issuesUrl: "https://example.invalid/orchard/issues",
     packs: [],
-    prefixes: { rcp: "https://example.invalid/recipes/" },
+    prefixes: { orc: "https://example.invalid/orchard/" },
     channel: "normal",
     detail: "standard",
     // The fork words one kernel verb with its own entities.
     verbs: {
       "graph inspect": {
-        example: { uri: "rcp:soup" },
-        examples: [{ args: "graph inspect rcp:soup", note: "one dish" }],
+        example: { uri: "orc:soup" },
+        examples: [{ args: "graph inspect orc:soup", note: "one dish" }],
       },
     },
   },
-  configFile: "recipes.conf.ts",
+  configFile: "orchard.conf.ts",
   package: {
-    name: "@example/recipes-cli",
+    name: "@example/orchard-cli",
     version: "9.9.9",
     engines: { node: ">=24" },
     url: import.meta.url,
   },
   // The fork's package ships its own skills directory, at a path of its own.
   skillsDir: pathToFileURL(
-    `${mkdtempSync(join(tmpdir(), "recipes-skills-"))}/`,
+    `${mkdtempSync(join(tmpdir(), "orchard-skills-"))}/`,
   ),
   // The fork's domain vocabulary, declared beside its identity. Every read of
   // a domain term must follow from THIS object, which the last case below
   // asserts by capturing the SPARQL the readers actually emit.
   vocabulary: {
-    altName: "rcp:name",
+    altName: "orc:name",
     prompt: {
-      type: "rcp:Prompt",
-      body: "rcp:promptBody",
-      argument: "rcp:promptArgument",
-      argName: "rcp:argName",
-      argRequired: "rcp:argRequired",
+      type: "orc:Prompt",
+      body: "orc:promptBody",
+      argument: "orc:promptArgument",
+      argName: "orc:argName",
+      argRequired: "orc:argRequired",
     },
   },
 });
 
 /** Anything that would betray THIS distribution leaking through the kernel. */
-const THIS_DISTRIBUTION = /pragma|canonical|design[- ]system/i;
+const THIS_DISTRIBUTION = /pragma|canonical|design[- ]system|recipe/i;
 
 /**
  * THIS distribution's name alone. The generated reference legitimately carries
@@ -102,11 +102,11 @@ const dishList: VerbSpec = {
 describe("identity projection — a fork changes values, not code (PROTECTED)", () => {
   it("names the bin, the MCP server, and the recovery prefix from the distribution", async () => {
     const c = await import("./constants.js");
-    expect(c.BIN_NAME).toBe("recipes");
-    expect(c.MCP_SERVER_NAME).toBe("recipes");
-    expect(c.RECOVERY_CLI_PREFIX).toBe("recipes ");
-    expect(c.PROGRAM_DESCRIPTION).toBe("Explore the recipe graph");
-    expect(c.ISSUES_URL).toBe("https://example.invalid/recipes/issues");
+    expect(c.BIN_NAME).toBe("orchard");
+    expect(c.MCP_SERVER_NAME).toBe("orchard");
+    expect(c.RECOVERY_CLI_PREFIX).toBe("orchard ");
+    expect(c.PROGRAM_DESCRIPTION).toBe("Explore the orchard graph");
+    expect(c.ISSUES_URL).toBe("https://example.invalid/orchard/issues");
   });
 
   it("installs its completion script under the fork's name, in all three shells", async () => {
@@ -121,9 +121,9 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     const { completionScriptPath } = await import(
       "./capabilities/setup/shell.js"
     );
-    expect(basename(completionScriptPath("zsh"))).toBe("_recipes");
-    expect(basename(completionScriptPath("bash"))).toBe("recipes");
-    expect(basename(completionScriptPath("fish"))).toBe("recipes.fish");
+    expect(basename(completionScriptPath("zsh"))).toBe("_orchard");
+    expect(basename(completionScriptPath("bash"))).toBe("orchard");
+    expect(basename(completionScriptPath("fish"))).toBe("orchard.fish");
   });
 
   it("renders a front door that names only the fork", async () => {
@@ -143,7 +143,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
         ...colophonModule.verbs,
       ],
       "9.9.9",
-      "https://recipes.test/issues",
+      "https://orchard.test/issues",
       // A human at a terminal: the fork's own art (it declares none) would
       // print here, so the assertions below see the widest page.
       { llm: false, format: "plain", verbose: false },
@@ -154,12 +154,12 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     // The fork's own name and its own version — the header stamps the build
     // exactly as `--version` reports it, and neither half names this
     // distribution.
-    expect(help).toMatch(/^recipes v9\.9\.9 — Explore the recipe graph$/m);
+    expect(help).toMatch(/^orchard v9\.9\.9 — Explore the orchard graph$/m);
     // The pack noun leads the page untitled, and the blurb is not repeated as
     // a heading three lines under the header that already carries it.
-    expect(help).toMatch(/^Usage: recipes .*\n\n {2}dish\b/m);
-    expect(help.match(/Explore the recipe graph/g)).toHaveLength(1);
-    expect(help).toContain("Read and write recipes configuration");
+    expect(help).toMatch(/^Usage: orchard .*\n\n {2}dish\b/m);
+    expect(help.match(/Explore the orchard graph/g)).toHaveLength(1);
+    expect(help).toContain("Read and write orchard configuration");
   });
 
   it("orients an MCP agent with the fork's identity", async () => {
@@ -182,7 +182,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
 
     expect(text).not.toMatch(THIS_DISTRIBUTION);
     // No punctuation is appended to the fork's `help` phrase.
-    expect(text.startsWith("recipes — Explore the recipe graph (")).toBe(true);
+    expect(text.startsWith("orchard — Explore the orchard graph (")).toBe(true);
   });
 
   it("serves resources and orientation under the fork's own name, with no borrowed sentence", async () => {
@@ -192,7 +192,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
       "./capabilities/capabilities/catalog.js"
     );
     expect(emitSurface(capabilities).mcpSurface.resources).toEqual([
-      "recipes:{+uri}",
+      "orchard:{+uri}",
     ]);
     // The fork declares no orientation: the kernel says only what is true of
     // every graph.
@@ -205,9 +205,9 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     const inspect = capabilities
       .flatMap((module) => module.verbs)
       .find((verb) => verb.path.join(" ") === "graph inspect");
-    expect(inspect?.example).toEqual({ uri: "rcp:soup" });
+    expect(inspect?.example).toEqual({ uri: "orc:soup" });
     expect(inspect?.examples).toEqual([
-      { cmd: "recipes graph inspect rcp:soup", note: "one dish" },
+      { cmd: "orchard graph inspect orc:soup", note: "one dish" },
     ]);
   });
 
@@ -234,9 +234,9 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     // The hint names the fork's issues URL and its own setup command; the XDG
     // namespace has to follow the fork's name too or the path assertion fails.
     expect(hint).not.toMatch(THIS_DISTRIBUTION);
-    expect(globalConfigPath()).toContain("/recipes/");
-    expect(hint).toContain("https://example.invalid/recipes/issues");
-    expect(hint).toContain("recipes setup");
+    expect(globalConfigPath()).toContain("/orchard/");
+    expect(hint).toContain("https://example.invalid/orchard/issues");
+    expect(hint).toContain("orchard setup");
   });
 
   it("narrates the colophon the fork declares, titled with the fork's name", async () => {
@@ -263,7 +263,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     expect(sections).toHaveLength(1);
     const own = sections[0];
     expect(own?.kind).toBe("pragma");
-    expect(own?.title).toBe("recipes");
+    expect(own?.title).toBe("orchard");
     expect(own?.markdown).toBe("Made by the kitchen, one dish at a time.");
     expect(own?.summary).toBe("Kitchen-made.");
     expect(own?.source).toBe("built-in");
@@ -281,11 +281,11 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     const { skillRoots, installedSkillsDir, bundledSkillsDir } = await import(
       "./capabilities/skill/discover.js"
     );
-    expect(installedSkillsDir().endsWith(join("recipes", "skills"))).toBe(true);
+    expect(installedSkillsDir().endsWith(join("orchard", "skills"))).toBe(true);
     // The two roots that live on SHARED ground — the user's data home and the
     // user's repository — are the ones a fork must namespace.
     const namespaced = [
-      join("/work", ".recipes", "skills"),
+      join("/work", ".orchard", "skills"),
       installedSkillsDir(),
     ];
     // The bundled snapshot is the third, and it is deliberately NOT namespaced
@@ -337,28 +337,28 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     const wire = mcp.serverInfo();
     await mcp.cleanup();
 
-    expect(wire).toEqual({ name: "recipes", version: VERSION });
+    expect(wire).toEqual({ name: "orchard", version: VERSION });
     expect(wire?.name).not.toMatch(THIS_DISTRIBUTION);
   });
 
   it("registers an MCP server entry the fork's own binary answers to", async () => {
     // The entry `setup mcp` writes is what a harness later EXECUTES. It was
     // hardcoded while the key it is stored under derived from the same
-    // identity, so a fork registered a `recipes` server that ran `pragma` —
+    // identity, so a fork registered a `orchard` server that ran `pragma` —
     // and `doctor`'s `MCP configured` check, which re-derived the key by hand,
     // could never see its own registration.
     const { pragmaMcpEntry } = await import(
       "./capabilities/setup/operations/setupMcp.js"
     );
     expect(pragmaMcpEntry("/work", "project")).toEqual({
-      command: "recipes",
+      command: "orchard",
       args: ["mcp", "serve"],
       cwd: "/work",
     });
     // The global scope omits `cwd` (a per-user server is not project-pinned)
     // but still runs the fork's own binary.
     expect(pragmaMcpEntry("/work", "global")).toEqual({
-      command: "recipes",
+      command: "orchard",
       args: ["mcp", "serve"],
     });
   });
@@ -407,7 +407,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
 
     // The display/expansion map: the fork's namespaces, none of ours, and the
     // W3C half the kernel owns unchanged.
-    expect(DEFAULT_PREFIX_MAP.rcp).toBe("https://example.invalid/recipes/");
+    expect(DEFAULT_PREFIX_MAP.orc).toBe("https://example.invalid/orchard/");
     expect(DEFAULT_PREFIX_MAP.ds).toBeUndefined();
     expect(DEFAULT_PREFIX_MAP.rdfs).toBe(
       "http://www.w3.org/2000/01/rdf-schema#",
@@ -421,7 +421,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     // still reads domain terms with is the vocabulary projection (the index
     // builder interpolates `VOCABULARY.altName`) and the prompts reader —
     // captured below.
-    expect(VOCABULARY.altName).toBe("rcp:name");
+    expect(VOCABULARY.altName).toBe("orc:name");
 
     // The generated prompt read, captured off a stub facade.
     const queries: string[] = [];
@@ -437,8 +437,8 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     await expect(readPrompts(recorder)).resolves.toEqual([]);
 
     const emitted = queries.join("\n");
-    expect(emitted).toContain("rcp:Prompt");
-    expect(emitted).toContain("rcp:promptBody");
+    expect(emitted).toContain("orc:Prompt");
+    expect(emitted).toContain("orc:promptBody");
     expect(emitted).not.toMatch(THIS_DISTRIBUTION);
   });
 });

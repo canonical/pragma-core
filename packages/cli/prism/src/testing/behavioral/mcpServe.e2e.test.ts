@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { BIN_NAME } from "../../constants.js";
 import { runCli } from "../helpers/runCli.js";
 
 describe("mcp serve — stdin close boots and exits cleanly (A7, e2e)", () => {
@@ -31,7 +32,7 @@ describe("mcp — the noun is ordinary grammar (e2e)", () => {
   it("bare `mcp` prints the noun help and exits 0, serving nothing", () => {
     const result = runCli(["mcp"]);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Usage: pragma mcp");
+    expect(result.stdout).toContain(`Usage: ${BIN_NAME} mcp`);
     expect(result.stdout).toContain("serve");
     // A JSON-RPC handshake would have started with `{`; help never does.
     expect(result.stdout.startsWith("{")).toBe(false);
@@ -47,7 +48,7 @@ describe("mcp — the noun is ordinary grammar (e2e)", () => {
     const result = runCli(["mcp", "serve", "--help"]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Start the MCP server over stdio");
-    expect(result.stdout).toContain("Usage: pragma mcp serve");
+    expect(result.stdout).toContain(`Usage: ${BIN_NAME} mcp serve`);
   });
 });
 

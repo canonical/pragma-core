@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { BIN_NAME } from "../../constants.js";
 import { bootRuntime } from "./boot.js";
 import type { GlobalFlags } from "./types.js";
 
@@ -33,8 +34,8 @@ describe("bootRuntime config memo — invalidate() re-reads config from disk (C2
     priorXdgConfig = process.env.XDG_CONFIG_HOME;
     const xdg = mkdtempSync(join(tmpdir(), "pragma-c2-cfg-"));
     process.env.XDG_CONFIG_HOME = xdg;
-    mkdirSync(join(xdg, "pragma"), { recursive: true });
-    configPath = join(xdg, "pragma", "config.json");
+    mkdirSync(join(xdg, BIN_NAME), { recursive: true });
+    configPath = join(xdg, BIN_NAME, "config.json");
   });
 
   afterEach(() => {

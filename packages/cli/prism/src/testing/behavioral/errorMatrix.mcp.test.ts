@@ -24,18 +24,16 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../capabilities/index.js";
 import { RESERVED_STORY_PARAMS } from "../../kernel/packs/types.js";
-import {
-  ALL_VISIBLE_CONFIG,
-  CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
+import { KITCHEN_TTL } from "../fixtures/packs/kitchen.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
 } from "../helpers/fixtureGraph.js";
 import { projectMcp } from "../helpers/projectMcp.js";
-import { listVerbs, lookupVerbs } from "./liveReadSurface.js";
+import { KITCHEN_MODULES, kitchenSurface } from "./liveReadSurface.js";
+
+const { listVerbs, lookupVerbs } = kitchenSurface;
 
 /**
  * List verbs with a STRING or ENUM (narrowable, non-boolean) flag the STORY
@@ -71,10 +69,9 @@ let mcp: Awaited<ReturnType<typeof projectMcp>>;
 
 beforeAll(async () => {
   fixture = await bootFixtureRuntime({
-    ttl: CANONICAL_TTL,
-    config: ALL_VISIBLE_CONFIG,
+    ttl: KITCHEN_TTL,
   });
-  mcp = await projectMcp(capabilities, fixture.cwd);
+  mcp = await projectMcp(KITCHEN_MODULES, fixture.cwd);
 });
 
 afterAll(async () => {
@@ -166,21 +163,21 @@ describe("list — a filter value the graph does not carry is INVALID_INPUT (B3,
     },
   );
 
-  it("standard_list: a declared category with NO standards is a calm empty list", async () => {
+  it("dish_list: a declared cuisine with NO dishes is a calm empty list", async () => {
     // The case that separates "the graph is the vocabulary" from "the returned
     // rows are the vocabulary". `standard_categories` publishes every declared
     // slug with its count, zeros included, and tells the agent to pick one —
     // so rejecting a zero-count slug as INVALID_INPUT tells it the slug the
     // tool just handed it was a typo. Validity read off the rows did exactly
     // that, because a category with no standards appears in no row.
-    const categories = await mcp.callTool("standard_categories");
+    const categories = await mcp.callTool("dish_cuisines");
     const zero = (categories.data as { name: string; count: string }[]).filter(
       (row) => Number(row.count) === 0,
     );
     expect(zero.length).toBeGreaterThan(0);
     for (const row of zero) {
-      const result = await mcp.callTool("standard_list", {
-        category: row.name,
+      const result = await mcp.callTool("dish_list", {
+        cuisine: row.name,
       });
       expect(result.ok).toBe(true);
       expect(result.data).toEqual([]);
@@ -190,18 +187,18 @@ describe("list — a filter value the graph does not carry is INVALID_INPUT (B3,
     }
   });
 
-  it("standard_list: the rejection names the declared slugs, not just the used ones", async () => {
-    const result = await mcp.callTool("standard_list", {
-      category: "zzz-definitely-not-a-slug",
+  it("dish_list: the rejection names the declared slugs, not just the used ones", async () => {
+    const result = await mcp.callTool("dish_list", {
+      cuisine: "zzz-definitely-not-a-slug",
     });
     expect(result.ok).toBe(false);
     const error = result.error as { code: string; validOptions: string[] };
     expect(error.code).toBe("INVALID_INPUT");
-    const categories = await mcp.callTool("standard_categories");
+    const categories = await mcp.callTool("dish_cuisines");
     const declared = (categories.data as { name: string }[]).map((r) => r.name);
-    // Same vocabulary, both surfaces: whatever `standard_categories` lists is
-    // what `--category` accepts. Read from `cs:Category`/`cs:slug` on both
-    // sides, so the two cannot drift.
+    // Same vocabulary, both surfaces: whatever `dish_cuisines` lists is what
+    // `--cuisine` accepts. Read from `ex:Cuisine`/`ex:slug` on both sides, so
+    // the two cannot drift.
     expect([...error.validOptions].sort()).toEqual([...declared].sort());
   });
 });
@@ -218,7 +215,7 @@ describe("empty ≠ silence on the machine surfaces", () => {
     // story's `emptyRecovery` follows it, as it does on an unfiltered empty
     // answer. Leading with the recovery instead was the defect: `sources
     // update` told a reader with a populated store to rebuild it.
-    const result = await mcp.callTool("standard_list", {
+    const result = await mcp.callTool("dish_list", {
       search: "zzz-nothing-matches-this",
     });
     expect(result.ok).toBe(true);
@@ -226,9 +223,9 @@ describe("empty ≠ silence on the machine surfaces", () => {
     const notice = (result.meta as { notice?: string }).notice ?? "";
     expect(notice).toContain(
       // Spelled as the MCP argument, not the CLI flag: this is a tool result.
-      'No standard matches `search: "zzz-nothing-matches-this"`.',
+      'No dish matches `search: "zzz-nothing-matches-this"`.',
     );
-    expect(notice).toContain("Category slugs come from the graph");
+    expect(notice).toContain("Cuisine slugs come from the graph");
   });
 });
 
@@ -238,6 +235,6 @@ describe("ontology_lookup — an unknown prefix is INVALID_INPUT (B3)", () => {
     expect(result.ok).toBe(false);
     const error = result.error as { code: string; validOptions: string[] };
     expect(error.code).toBe("INVALID_INPUT");
-    expect(error.validOptions).toContain("ds");
+    expect(error.validOptions).toContain("ex");
   });
 });

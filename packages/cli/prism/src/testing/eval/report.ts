@@ -8,16 +8,22 @@
  * the vitest gate (`eval.test.ts`) does.
  */
 
+import "../setupDistribution.js";
 import { capabilities } from "../../capabilities/index.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import { TEST_FLAGS } from "../helpers/projectCli.js";
 import { projectMcp } from "../helpers/projectMcp.js";
-import { readNounEvalCases } from "./cases/readNouns.js";
+import { assemblyEvalCases } from "./cases/assembly.js";
+import { effectfulEvalCases } from "./cases/effectful.js";
 import { stableEvalCases } from "./cases/stable.js";
 import type { EvalReport } from "./harness.js";
 import { runEvals } from "./harness.js";
 
-const allSeedCases = [...stableEvalCases, ...readNounEvalCases];
+const allSeedCases = [
+  ...stableEvalCases,
+  ...effectfulEvalCases,
+  ...assemblyEvalCases,
+];
 
 const KINDS = ["tool", "content", "disclosure", "prompt"] as const;
 

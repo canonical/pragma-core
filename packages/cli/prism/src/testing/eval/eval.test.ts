@@ -14,7 +14,6 @@ import { TEST_FLAGS } from "../helpers/projectCli.js";
 import { projectMcp } from "../helpers/projectMcp.js";
 import { assemblyEvalCases } from "./cases/assembly.js";
 import { effectfulEvalCases } from "./cases/effectful.js";
-import { readNounEvalCases } from "./cases/readNouns.js";
 import { stableEvalCases } from "./cases/stable.js";
 import { type EvalCaseResult, type EvalEnv, runEvals } from "./harness.js";
 
@@ -23,7 +22,6 @@ import { type EvalCaseResult, type EvalEnv, runEvals } from "./harness.js";
 // orientation surface (PR7 capabilities/instructions/native prompts).
 const allSeedCases = [
   ...stableEvalCases,
-  ...readNounEvalCases,
   ...effectfulEvalCases,
   ...assemblyEvalCases,
 ];
@@ -54,7 +52,7 @@ describe("eval harness — seed gate", () => {
     await cleanup();
   });
 
-  it("runs the full seed (stable + read-noun) cases clean", async () => {
+  it("runs the full seed (stable, effectful, assembly) cases clean", async () => {
     const report = await runEvals(allSeedCases, env);
     if (report.failed > 0) {
       const failures = report.cases.filter((c) => !c.passed);
@@ -67,7 +65,9 @@ describe("eval harness — seed gate", () => {
     expect(report.failed).toBe(0);
     expect(report.passed).toBe(allSeedCases.length);
     // PR7 grows the seed into the fuller MCP matrix (kinds × PR3/6/7 nouns).
-    expect(report.cases.length).toBeGreaterThanOrEqual(35);
+    // The cases over a distribution's own nouns (`cases/readNouns.ts`) belong
+    // to that distribution's suite; this seed is the machinery's alone.
+    expect(report.cases.length).toBeGreaterThanOrEqual(27);
     expect(report.cases.length).toBeLessThanOrEqual(60);
     expect(normalize(report.cases)).toMatchSnapshot();
     // Explicit timeout, like the other suite-level gates: this drives every

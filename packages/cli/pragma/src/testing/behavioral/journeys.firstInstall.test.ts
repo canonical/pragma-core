@@ -17,17 +17,23 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { storyModules } from "../../capabilities/distribution.js";
-import { checkPackageRefs } from "../../capabilities/doctor/checks/checkPackageRefs.js";
-import { promptListVerb } from "../../capabilities/prompt/verbs.js";
-import { collectStatus } from "../../capabilities/sources/collectStatus.js";
-import { PragmaError } from "../../kernel/error/PragmaError.js";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import { activePackPath, packDir } from "../../kernel/runtime/paths.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../../kernel/spec/types.js";
-import { projectMcp } from "../helpers/projectMcp.js";
+import { storyModules } from "../../../../prism/src/capabilities/distribution.js";
+import { checkPackageRefs } from "../../../../prism/src/capabilities/doctor/checks/checkPackageRefs.js";
+import { promptListVerb } from "../../../../prism/src/capabilities/prompt/verbs.js";
+import { collectStatus } from "../../../../prism/src/capabilities/sources/collectStatus.js";
+import { PragmaError } from "../../../../prism/src/kernel/error/PragmaError.js";
+import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import {
+  activePackPath,
+  packDir,
+} from "../../../../prism/src/kernel/runtime/paths.js";
+import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
+import type {
+  CapabilityModule,
+  VerbSpec,
+} from "../../../../prism/src/kernel/spec/types.js";
+import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
 
 // Every case here boots its own runtime — a fresh install is what is under test —
 // and the first read in the process parses the embedded pack cold: 65,000 triples,

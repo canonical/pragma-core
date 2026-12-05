@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BIN_NAME } from "../../constants.js";
 import { completionFixture } from "../../testing/fixtures/completionFixture.js";
 import { buildCompletionModel } from "./model.js";
 import { parseWords } from "./parse.js";
@@ -32,7 +33,7 @@ describe("parseWords — nouns and verbs (PROTECTED)", () => {
   });
 
   it("strips a leading bin name", () => {
-    expect(parse(["pragma", "blo"])).toEqual({
+    expect(parse([BIN_NAME, "blo"])).toEqual({
       context: { kind: "noun" },
       partial: "blo",
     });

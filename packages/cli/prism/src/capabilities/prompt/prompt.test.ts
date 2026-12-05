@@ -2,11 +2,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { listPromptSummaries } from "../../kernel/project/mcp/prompts/source.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import { resolveSources } from "../../kernel/runtime/resolveSources.js";
 import type { GlobalFlags } from "../../kernel/spec/types.js";
-import { CANONICAL_TTL } from "../../testing/fixtures/graph/canonical.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
@@ -22,20 +22,51 @@ const FLAGS: GlobalFlags = {
   verbose: false,
 };
 
-/** The 5 authored prompt names (rdfs:label), sorted. */
-const EXPECTED = [
-  "audit-standards",
-  "build-a-block",
-  "configure",
-  "explore-design-system",
-  "scaffold-component",
-];
+/**
+ * A recipe graph carrying `ex:Prompt` workflow templates, in the terms the
+ * example distribution's vocabulary declares (`ex:promptBody`,
+ * `ex:promptArgument`, `ex:argName`, `ex:argRequired`).
+ */
+const PROMPT_TTL = `
+@prefix ex: <https://example.com/recipes#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:Prompt a owl:Class .
+ex:promptBody a owl:DatatypeProperty ; rdfs:domain ex:Prompt ; rdfs:range xsd:string .
+ex:promptArgument a owl:ObjectProperty ; rdfs:domain ex:Prompt .
+ex:argName a owl:DatatypeProperty ; rdfs:range xsd:string .
+ex:argRequired a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+
+ex:prompt.cook-a-recipe a ex:Prompt ;
+  rdfs:label "cook-a-recipe" ;
+  rdfs:comment "Cook one recipe step by step." ;
+  ex:promptBody "You are cooking {{recipeName}}. 1) recipe_lookup {{recipeName}} for its instructions. 2) Follow them in order." ;
+  ex:promptArgument [ ex:argName "recipeName" ; rdfs:comment "The recipe to cook (e.g. Pancakes)." ; ex:argRequired false ] .
+
+ex:prompt.plan-a-week a ex:Prompt ;
+  rdfs:label "plan-a-week" ;
+  rdfs:comment "Plan a week of meals." ;
+  ex:promptBody "Plan {{days}} days of meals. 1) recipe_list to browse. 2) Pick one per day, varying the cuisine." ;
+  ex:promptArgument [ ex:argName "days" ; rdfs:comment "How many days." ; ex:argRequired false ] .
+
+ex:prompt.scale-a-recipe a ex:Prompt ;
+  rdfs:label "scale-a-recipe" ;
+  rdfs:comment "Scale a recipe to a number of servings." ;
+  ex:promptBody "Scale {{recipeName}} to {{servings}} servings." ;
+  ex:promptArgument [ ex:argName "recipeName" ; rdfs:comment "The recipe." ; ex:argRequired true ] ;
+  ex:promptArgument [ ex:argName "servings" ; rdfs:comment "Servings wanted." ; ex:argRequired false ] .
+`;
+
+/** The authored prompt names (rdfs:label), sorted. */
+const EXPECTED = ["cook-a-recipe", "plan-a-week", "scale-a-recipe"];
 
 let fixture: FixtureGraph;
 let mcp: McpHarness;
 
 beforeAll(async () => {
-  fixture = await bootFixtureRuntime({ ttl: CANONICAL_TTL });
+  fixture = await bootFixtureRuntime({ ttl: PROMPT_TTL });
   mcp = await projectMcp(capabilities, fixture.cwd);
 });
 
@@ -45,7 +76,7 @@ afterAll(async () => {
 });
 
 describe("prompt content noun — prompt_list / prompt_lookup (PROTECTED)", () => {
-  it("prompt_list resolves the authored ds:Prompt entities", async () => {
+  it("prompt_list resolves the authored ex:Prompt entities", async () => {
     const result = await mcp.callTool("prompt_list");
     const data = result.data as {
       prompts: { name: string; arguments: unknown[] }[];
@@ -55,29 +86,27 @@ describe("prompt content noun — prompt_list / prompt_lookup (PROTECTED)", () =
 
   it("prompt_lookup returns the body + arguments of one prompt", async () => {
     const result = await mcp.callTool("prompt_lookup", {
-      name: "build-a-block",
+      name: "cook-a-recipe",
     });
     const data = result.data as {
       name: string;
       body: string;
       arguments: { name: string; required?: boolean }[];
     };
-    expect(data.name).toBe("build-a-block");
-    expect(data.body).toContain("{{blockName}}");
-    expect(data.arguments.map((a) => a.name)).toContain("blockName");
+    expect(data.name).toBe("cook-a-recipe");
+    expect(data.body).toContain("{{recipeName}}");
+    expect(data.arguments.map((a) => a.name)).toContain("recipeName");
   });
 
   it("prompt_lookup on a required-arg prompt reports the requirement", async () => {
     const result = await mcp.callTool("prompt_lookup", {
-      name: "scaffold-component",
+      name: "scale-a-recipe",
     });
     const data = result.data as {
       arguments: { name: string; required?: boolean }[];
     };
-    const componentName = data.arguments.find(
-      (a) => a.name === "componentName",
-    );
-    expect(componentName?.required).toBe(true);
+    const recipeName = data.arguments.find((a) => a.name === "recipeName");
+    expect(recipeName?.required).toBe(true);
   });
 
   it("prompt_lookup on an unknown name errors with suggestions", async () => {
@@ -98,14 +127,14 @@ describe("prompt — native MCP prompts surface (PROTECTED)", () => {
   });
 
   it("prompts/get returns the body store-backed, with arguments filled", async () => {
-    const result = await mcp.getPrompt("build-a-block", {
-      blockName: "Button",
+    const result = await mcp.getPrompt("cook-a-recipe", {
+      recipeName: "Pancakes",
     });
     const first = result.messages[0] as {
       content: { type: string; text: string };
     };
-    expect(first.content.text).toContain("Button");
-    expect(first.content.text).not.toContain("{{blockName}}");
+    expect(first.content.text).toContain("Pancakes");
+    expect(first.content.text).not.toContain("{{recipeName}}");
   });
 
   it("prompts/get on an unknown name throws", async () => {
@@ -139,7 +168,7 @@ describe("prompt — cold-store convergence, tool + native agree (D1/D4)", () =>
   beforeAll(async () => {
     const cwd = mkdtempSync(join(tmpdir(), "pragma-prompt-cold-"));
     writeFileSync(
-      join(cwd, "pragma.config.ts"),
+      join(cwd, PROJECT_CONFIG_FILENAME),
       `export default { packs: [{ name: "unbuilt", source: "file:///pragma-never-built" }] };\n`,
     );
     cold = await projectMcp(capabilities, cwd);
@@ -175,7 +204,7 @@ describe("prompt — cold-store convergence, tool + native agree (D1/D4)", () =>
   });
 
   it("native prompts/get reports STORE_UNAVAILABLE cold, not a bogus 'not found' (D4)", async () => {
-    const error = await cold.getPrompt("build-a-block").then(
+    const error = await cold.getPrompt("cook-a-recipe").then(
       () => undefined,
       (caught: unknown) => caught as Error,
     );

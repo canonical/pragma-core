@@ -6,7 +6,9 @@ import {
   bundledSkillsDir,
   discoverSkillsFrom,
 } from "../../capabilities/skill/discover.js";
+import { BIN_NAME, PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { readConfig } from "../config/readConfig.js";
+import { DEFAULT_PREFIX_MAP } from "../render/prefixes.js";
 import { embeddedManifest } from "../runtime/graphpack/embedded.js";
 import { activePackPath, packDir } from "../runtime/paths.js";
 import { resolveSources } from "../runtime/resolveSources.js";
@@ -109,7 +111,11 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
     const env = await indexCompletionEnv(projectWithIndex(CRAFTED_INDEX));
     const prefixes = await env.names({ from: "prefixes" });
     expect(prefixes).toContain("ex"); // from the index
-    expect(prefixes).toContain("ds"); // default map
+    // …and every prefix of the compiled-in default map, the distribution's
+    // own namespaces and the W3C half alike.
+    for (const prefix of Object.keys(DEFAULT_PREFIX_MAP)) {
+      expect(prefixes).toContain(prefix);
+    }
     expect(prefixes).toContain("rdfs"); // default map
   });
 
@@ -119,7 +125,7 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
       "XDG_DATA_HOME",
       mkdtempSync(join(tmpdir(), "pragma-idx-data-")),
     );
-    const skillDir = join(cwd, ".pragma", "skills", "docx");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "docx");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -157,7 +163,7 @@ describe("indexCompletionEnv — multi-source names(ref)", () => {
       await env.names({ from: "index", type: "ex:Tier", field: "altNames" }),
     ).toEqual([]);
     // The display map is compiled in, so it answers with no index at all.
-    expect(await env.names({ from: "prefixes" })).toContain("ds");
+    expect(await env.names({ from: "prefixes" })).toContain("ex");
   });
 });
 
@@ -165,37 +171,35 @@ describe("entity source contract (PROTECTED)", () => {
   it("reads the embedded index storelessly, filtering by type + partial", async () => {
     const read = createIndexEntityReader(freshCwd());
 
-    // An abox individual of ds:Component. Membership, not the full 100+ list:
-    // the roster moves whenever the design system does, but a design system
-    // without a button is a change a human should look at.
-    expect(await read("ds:Component", "")).toContain(
-      "ds:global.component.button",
-    );
+    // An abox individual of ex:Recipe — membership, not the full roster.
+    expect(await read("ex:Recipe", "")).toContain("ex:pancakes");
     // Tbox class.
-    expect(await read("owl:Class", "")).toContain("ds:Component");
+    expect(await read("owl:Class", "")).toContain("ex:Recipe");
     // Partial-prefix filter: every candidate starts with what was typed.
-    const partial = await read("ds:Component", "ds:global.component.but");
-    expect(partial).toContain("ds:global.component.button");
+    const partial = await read("ex:Recipe", "ex:panc");
+    expect(partial).toContain("ex:pancakes");
     for (const name of partial) {
-      expect(name.startsWith("ds:global.component.but")).toBe(true);
+      expect(name.startsWith("ex:panc")).toBe(true);
     }
     // Unknown type → no matches (never throws).
-    expect(await read("ds:Nope", "")).toEqual([]);
+    expect(await read("ex:Nope", "")).toEqual([]);
   });
 
   it("relies only on the frozen { name, type } minimum", async () => {
     const read = createIndexEntityReader(freshCwd());
     // Every result is a bare name token (string), usable with no other field.
-    for (const name of await read("ds:Component", "")) {
+    const names = await read("ex:Recipe", "");
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
       expect(typeof name).toBe("string");
-      expect(name.startsWith("ds:")).toBe(true);
+      expect(name.startsWith("ex:")).toBe(true);
     }
   });
 
   it("is fast (well under the 50ms storeless budget)", async () => {
     const read = createIndexEntityReader(freshCwd());
     const start = performance.now();
-    await read("ds:Component", "");
+    await read("ex:Recipe", "");
     expect(performance.now() - start).toBeLessThan(50);
   });
 });
@@ -216,7 +220,7 @@ describe("__complete entity tier wiring", () => {
             required: true,
             complete: {
               kind: "names",
-              source: { from: "index", type: "ds:Component" },
+              source: { from: "index", type: "ex:Recipe" },
             },
           },
         ],
@@ -242,17 +246,14 @@ describe("__complete entity tier wiring", () => {
     // index-backed reader over cwd, adapted to the resolver's EntityNameReader.
     await expect(
       runComplete(
-        ["block", "lookup", "ds:global.component.but"],
+        ["block", "lookup", "ex:panc"],
         [lookupModule],
         await indexCompletionEnv(freshCwd()),
       ),
-    ).resolves.toContain("ds:global.component.button");
+    ).resolves.toContain("ex:pancakes");
     // Without the env, the entity tier yields nothing (grammar-only).
     await expect(
-      runComplete(
-        ["block", "lookup", "ds:global.component.but"],
-        [lookupModule],
-      ),
+      runComplete(["block", "lookup", "ex:panc"], [lookupModule]),
     ).resolves.toEqual([]);
   });
 });
@@ -309,7 +310,7 @@ describe("the storeless fast path implements the pointer half", () => {
     mkdirSync(dirname(pointer), { recursive: true });
     writeFileSync(pointer, CRAFTED_HASH); // …but no pack directory for it.
 
-    expect(await createIndexEntityReader(cwd)("ds:Component", "")).toEqual([]);
+    expect(await createIndexEntityReader(cwd)("ex:Recipe", "")).toEqual([]);
     expect(
       (await indexCompletionEnv(cwd)).names({ from: "index", type: "" }),
     ).toEqual([]);
@@ -318,7 +319,7 @@ describe("the storeless fast path implements the pointer half", () => {
   it("still offers the snapshot's names in a configured-but-unbuilt project (the documented price)", async () => {
     // The bounded exception `entitySource.ts` documents, pinned as it IS and
     // not as it should be. The fast path is deliberately denied the config
-    // layer, so a `pragma.config.ts` declaring packs is invisible to it: with
+    // layer, so a project config declaring packs is invisible to it: with
     // no pointer it cannot tell this project from a fresh install, and it
     // answers from the embedded snapshot.
     //
@@ -339,7 +340,7 @@ describe("the storeless fast path implements the pointer half", () => {
       mkdtempSync(join(tmpdir(), "pragma-unbuilt-")),
     );
     writeFileSync(
-      join(cwd, "pragma.config.ts"),
+      join(cwd, PROJECT_CONFIG_FILENAME),
       'export default { packs: [{ name: "unbuilt", source: "file:///pragma-never-built" }] };\n',
     );
 
@@ -350,8 +351,8 @@ describe("the storeless fast path implements the pointer half", () => {
     });
     expect(await readPackIndex(decision)).toBeUndefined();
 
-    expect(await createIndexEntityReader(cwd)("ds:Component", "")).toContain(
-      "ds:global.component.button",
+    expect(await createIndexEntityReader(cwd)("ex:Recipe", "")).toContain(
+      "ex:pancakes",
     );
   });
 });

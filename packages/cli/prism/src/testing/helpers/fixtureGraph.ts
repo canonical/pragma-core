@@ -31,7 +31,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runTask } from "@canonical/task/node";
 import { buildUpdateTask } from "../../capabilities/sources/runUpdate.js";
-import { VERSION } from "../../constants.js";
+import { PROJECT_CONFIG_FILENAME, VERSION } from "../../constants.js";
 import type {
   ConfigLayers,
   PackDeclaration,
@@ -55,7 +55,7 @@ export interface FixtureGraphOptions {
   /** Inline TTL for the fixture graph (ontology + individuals). */
   readonly ttl: string;
   /**
-   * Config fields to bake into the written `pragma.config.ts`, e.g.
+   * Config fields to bake into the written project config, e.g.
    * `{ tier: "apps/lxd", channel: "prerelease" }`. `packs` is always set by
    * this helper (to the fixture package) — do not override it here.
    */
@@ -72,7 +72,7 @@ export interface FixtureGraphOptions {
 export interface FixtureGraph {
   /** A REAL `bootRuntime` at {@link cwd} — the same one CLI dispatch uses. */
   readonly runtime: PragmaRuntime;
-  /** The project directory whose `pragma.config.ts` + active-pack pointer were written. */
+  /** The project directory whose project config + active-pack pointer were written. */
   readonly cwd: string;
   /** Remove the temp directories and dispose the store session, if booted. */
   dispose(): Promise<void>;
@@ -105,7 +105,7 @@ function builderRuntime(cwd: string, packs: PackDeclaration[]): PragmaRuntime {
   };
 }
 
-/** Serialize a config value as a `pragma.config.ts` field assignment. */
+/** Serialize a config value as a project config field assignment. */
 function configField(key: string, value: unknown): string {
   return `  ${key}: ${JSON.stringify(value)},`;
 }
@@ -142,7 +142,7 @@ export async function bootFixtureRuntime(
     fields.push(configField(key, value));
   }
   writeFileSync(
-    join(cwd, "pragma.config.ts"),
+    join(cwd, PROJECT_CONFIG_FILENAME),
     `export default {\n${fields.join("\n")}\n};\n`,
   );
 

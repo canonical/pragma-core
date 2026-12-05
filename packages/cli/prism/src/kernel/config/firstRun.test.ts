@@ -39,7 +39,7 @@ describe("the setup hint", () => {
     freshConfigHome();
     const lines = setupHintLines();
     expect(lines.some((line) => line.includes("pre-release"))).toBe(true);
-    expect(lines.some((line) => line.includes("pragma setup"))).toBe(true);
+    expect(lines.some((line) => line.includes("recipes setup"))).toBe(true);
   });
 
   it("writes NOTHING — presence of the config is the state, not a marker", () => {

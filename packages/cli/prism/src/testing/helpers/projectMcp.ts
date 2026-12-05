@@ -13,6 +13,7 @@ import type {
   Resource,
   ServerCapabilities,
 } from "@modelcontextprotocol/sdk/types.js";
+import { BIN_NAME } from "../../constants.js";
 import { buildServer } from "../../kernel/project/mcp/buildServer.js";
 import type { CapabilityModule } from "../../kernel/spec/types.js";
 
@@ -132,7 +133,7 @@ export async function projectMcp(
     },
     async completeResource(partial) {
       const result = await client.complete({
-        ref: { type: "ref/resource", uri: "pragma:{+uri}" },
+        ref: { type: "ref/resource", uri: `${BIN_NAME}:{+uri}` },
         argument: { name: "uri", value: partial },
       });
       return {

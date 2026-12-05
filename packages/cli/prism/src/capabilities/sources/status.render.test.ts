@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BIN_NAME } from "../../constants.js";
 import { type RenderStyle, styleFor } from "../../kernel/render/style.js";
 import { renderSourcesStatusPlain, statusFormatters } from "./status.render.js";
 import type { SourcesStatusData } from "./types.js";
@@ -65,7 +66,7 @@ describe("renderSourcesStatusPlain", () => {
       styleFor(false),
     );
     expect(out).toContain("Store: embedded snapshot");
-    expect(out).toContain("pragma sources update");
+    expect(out).toContain(`${BIN_NAME} sources update`);
     expect(out).toContain("  from: @canonical/design-system@git:abc");
   });
 
@@ -81,7 +82,9 @@ describe("renderSourcesStatusPlain", () => {
       },
       styleFor(false),
     );
-    expect(out).toContain("Store: not built (run `pragma sources update`)");
+    expect(out).toContain(
+      `Store: not built (run \`${BIN_NAME} sources update\`)`,
+    );
     expect(out).not.toContain("  pack: ");
   });
 
@@ -104,7 +107,7 @@ describe("renderSourcesStatusPlain", () => {
     );
     expect(out).toContain("Store: embedded snapshot");
     expect(out).toContain(
-      "  0e82d35c6668: a pack built by pragma 0.37.0 on 2026-09-10 is ignored — run `pragma sources update` to rebuild it or `pragma sources reset` to remove it",
+      `  0e82d35c6668: a pack built by ${BIN_NAME} 0.37.0 on 2026-09-10 is ignored — run \`${BIN_NAME} sources update\` to rebuild it or \`${BIN_NAME} sources reset\` to remove it`,
     );
   });
 
@@ -119,9 +122,9 @@ describe("renderSourcesStatusPlain", () => {
       },
     });
     expect(out).toContain(
-      "- Ignored: a pack built by pragma 0.37.0 on 2026-09-10 is ignored",
+      `- Ignored: a pack built by ${BIN_NAME} 0.37.0 on 2026-09-10 is ignored`,
     );
-    expect(out).toContain("`pragma sources reset`");
+    expect(out).toContain(`\`${BIN_NAME} sources reset\``);
   });
 
   it("says so when no packs are configured", () => {
@@ -144,12 +147,12 @@ describe("sources status — the condensed form keeps the next step", () => {
       entityCount: null,
     };
     expect(statusFormatters.llm(unavailable)).toContain(
-      "- Store: not built (run `pragma sources update`)",
+      `- Store: not built (run \`${BIN_NAME} sources update\`)`,
     );
     expect(
       statusFormatters.llm({ ...unavailable, store: "embedded" }),
     ).toContain(
-      "- Store: embedded snapshot (run `pragma sources update` to build from the configured packs)",
+      `- Store: embedded snapshot (run \`${BIN_NAME} sources update\` to build from the configured packs)`,
     );
     expect(statusFormatters.llm(BUILT)).toContain("- Store: ready");
   });

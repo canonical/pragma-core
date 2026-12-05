@@ -7,33 +7,33 @@ import {
 } from "./call.js";
 
 describe("a call is spelled for the surface it is printed on", () => {
-  const call = { verb: "token lookup", params: { name: ["color.text"] } };
+  const call = { verb: "recipe lookup", params: { name: ["Pancakes"] } };
 
   it("ends a dead end with a command on the CLI and a tool call over MCP", () => {
     expect(renderNextStep(call, "cli")).toBe(
-      "Run `pragma token lookup color.text`.",
+      "Run `recipes recipe lookup Pancakes`.",
     );
     expect(renderNextStep(call, "mcp")).toBe(
-      'Call `token_lookup { name: ["color.text"] }`.',
+      'Call `recipe_lookup { name: ["Pancakes"] }`.',
     );
   });
 
   it("a next step to a mutating tool never confirms: the tool is plan-first, and its plan says how to proceed", () => {
     const update = { verb: "sources update" };
     expect(renderNextStep(update, "mcp")).toBe("Call `sources_update {}`.");
-    expect(renderNextStep(update, "cli")).toBe("Run `pragma sources update`.");
+    expect(renderNextStep(update, "cli")).toBe("Run `recipes sources update`.");
     expect(renderCall(update, "mcp")).toBe("sources_update {}");
   });
 
   it("a verb withheld from MCP is spelled as the command it is, on both surfaces", () => {
     expect(renderNextStep({ verb: "setup skills" }, "mcp")).toBe(
-      "Run `pragma setup skills`.",
+      "Run `recipes setup skills`.",
     );
   });
 
   it("carries global CLI flags on the command only", () => {
     const verbose = { verb: "sources update", cliFlags: ["--verbose"] };
-    expect(renderCall(verbose, "cli")).toBe("pragma sources update --verbose");
+    expect(renderCall(verbose, "cli")).toBe("recipes sources update --verbose");
     expect(renderCall(verbose, "mcp")).toBe("sources_update {}");
   });
 
@@ -47,20 +47,20 @@ describe("a call is spelled for the surface it is printed on", () => {
         },
         "cli",
       ),
-    ).toBe("pragma create package --name x --no-run-install");
+    ).toBe("recipes create package --name x --no-run-install");
     // `undefined` is not an argument, on either surface.
     const sparse = {
       verb: "ontology lookup",
       params: { prefix: "ds", class: undefined },
     };
     expect(renderCall(sparse, "mcp")).toBe('ontology_lookup { prefix: "ds" }');
-    expect(renderCall(sparse, "cli")).toBe("pragma ontology lookup ds");
+    expect(renderCall(sparse, "cli")).toBe("recipes ontology lookup ds");
   });
 
   it("fences a flag-like positional, and quotes a call containing a backtick safely", () => {
     expect(
       quoteCall({ verb: "graph inspect", params: { uri: "-x" } }, "cli"),
-    ).toBe("`pragma graph inspect -- -x`");
+    ).toBe("`recipes graph inspect -- -x`");
     expect(
       quoteCall(
         { verb: "graph query", params: { sparql: 'ASK { ?s ?p "`" }' } },
@@ -81,15 +81,15 @@ describe("a call is spelled for the surface it is printed on", () => {
     // is the unchecked, undeclared state a shipped process starts in.
     vi.resetModules();
     const { installDistribution } = await import("../distribution/registry.js");
-    const { distribution } = await import("../../../../pragma/pragma.conf.js");
-    installDistribution(distribution);
+    const { testDistribution } = await import("../../testing/distribution.js");
+    installDistribution(testDistribution);
     const fresh = await import("./call.js");
     expect(
       fresh.renderCall(
         { verb: "widget list", params: { kind: "input" } },
         "cli",
       ),
-    ).toBe("pragma widget list --kind input");
+    ).toBe("recipes widget list --kind input");
     expect(fresh.callTool({ verb: "widget list" })).toEqual({
       tool: "widget_list",
       params: {},

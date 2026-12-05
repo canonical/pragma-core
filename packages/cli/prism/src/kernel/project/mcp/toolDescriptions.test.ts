@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { capabilities } from "../../../capabilities/index.js";
+import { BIN_NAME } from "../../../constants.js";
 import {
   type McpHarness,
   projectMcp,
@@ -55,9 +56,9 @@ describe("MCP tool descriptions — no CLI-syntax leaks (doc→MCP residue)", ()
     );
   });
 
-  it("no tool description embeds a backtick-quoted `pragma …` command", () => {
+  it("no tool description embeds a backtick-quoted `<bin> …` command", () => {
     const leaks = descriptions.filter((tool) =>
-      /`pragma /.test(tool.description),
+      tool.description.includes(`\`${BIN_NAME} `),
     );
     expect(leaks.map((tool) => `${tool.name}: ${tool.description}`)).toEqual(
       [],
@@ -68,16 +69,18 @@ describe("MCP tool descriptions — no CLI-syntax leaks (doc→MCP residue)", ()
     const byName = new Map(
       descriptions.map((tool) => [tool.name, tool.description]),
     );
-    // `block_list` was the original leak site (`--all-tiers`); L-OPEN-9 removed
-    // the flag AND made the description declared content (`toolDescription` in
-    // pragma.conf.ts), so the guard widens to "no CLI flag of any name" — the
-    // failure mode a re-authored story description could reintroduce.
-    expect(byName.get("block_list")).not.toMatch(/--[a-z]/);
-    expect(byName.get("graph_query")).not.toContain("pragma ontology list");
+    // A story's list was the original leak site (`--all-tiers`); its
+    // description is now declared content, so the guard is "no CLI flag of any
+    // name" — the failure mode a re-authored story description could
+    // reintroduce. The test distribution's story stands in for any story.
+    expect(byName.get("recipe_list")).not.toMatch(/--[a-z]/);
+    expect(byName.get("graph_query")).not.toContain(
+      `${BIN_NAME} ontology list`,
+    );
     expect(byName.get("setup")).not.toMatch(/--dry-run|--yes/);
     expect(byName.get("upgrade")).not.toContain("--dry-run");
     // The scrub rephrases; it must not gut the description.
-    for (const tool of ["block_list", "graph_query", "setup", "upgrade"]) {
+    for (const tool of ["graph_query", "setup", "upgrade"]) {
       expect((byName.get(tool) ?? "").length, tool).toBeGreaterThan(20);
     }
   });

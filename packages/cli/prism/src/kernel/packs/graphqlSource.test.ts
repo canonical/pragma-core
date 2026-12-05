@@ -343,7 +343,7 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     ).rejects.toMatchObject({
       code: "STORE_UNAVAILABLE",
       recovery: {
-        cli: "pragma ontology list",
+        cli: "recipes ontology list",
         mcp: { tool: "ontology_list", params: {} },
       },
     });
@@ -353,7 +353,7 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     await expect(fetchWith({ data: { node: null } })).rejects.toMatchObject({
       code: "ENTITY_NOT_FOUND",
       recovery: {
-        cli: "pragma graph inspect https://ds.canonical.com/x",
+        cli: "recipes graph inspect https://ds.canonical.com/x",
         mcp: {
           tool: "graph_inspect",
           params: { uri: "https://ds.canonical.com/x" },

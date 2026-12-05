@@ -276,13 +276,13 @@ describe("resolveSources — a pack an older CLI built (the upgrade row)", () =>
         builtAt: BUILT_AT,
       }),
     ).toBe(
-      "a pack built by pragma 0.37.0 on 2026-09-10 is ignored — run `pragma sources update` to rebuild it or `pragma sources reset` to remove it",
+      "a pack built by recipes 0.37.0 on 2026-09-10 is ignored — run `recipes sources update` to rebuild it or `recipes sources reset` to remove it",
     );
   });
 });
 
 describe("loadStoreSession recovery", () => {
-  it("surfaces the `pragma sources update` recovery for a pack only in the old layout", async () => {
+  it("surfaces the `recipes sources update` recovery for a pack only in the old layout", async () => {
     const cwd = tmp();
     const hash = "8".repeat(64);
     writeCompletePackAt(join(packsCacheDir(), hash), hash);
@@ -293,13 +293,13 @@ describe("loadStoreSession recovery", () => {
       code: "STORE_UNAVAILABLE",
       message: expect.stringContaining("missing from the cache"),
       recovery: {
-        cli: "pragma sources update",
+        cli: "recipes sources update",
         mcp: { tool: "sources_update" },
       },
     });
   });
 
-  it("surfaces the `pragma sources update` recovery (CLI + MCP tool) when cold", async () => {
+  it("surfaces the `recipes sources update` recovery (CLI + MCP tool) when cold", async () => {
     const cwd = tmp();
     const ctx = { cwd, loadConfig: async () => layersWith("project") };
 
@@ -308,7 +308,7 @@ describe("loadStoreSession recovery", () => {
     await expect(loadStoreSession(ctx)).rejects.toMatchObject({
       code: "STORE_UNAVAILABLE",
       recovery: {
-        cli: "pragma sources update",
+        cli: "recipes sources update",
         mcp: { tool: "sources_update" },
       },
     });

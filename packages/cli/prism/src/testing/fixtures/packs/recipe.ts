@@ -48,6 +48,7 @@ ex:gazpacho a ex:Recipe ;
 export const recipePack: PackDefinition = {
   noun: "recipe",
   description: "List recipes.",
+  useWhen: "when asked which recipes the graph holds",
   list: {
     query: [
       "SELECT ?uri ?name ?cuisine WHERE {",
@@ -64,6 +65,8 @@ export const recipePack: PackDefinition = {
     ],
   },
   lookup: {
+    useWhen: "when asked how to cook one recipe",
+    example: { name: ["Pancakes", "Gazpacho"] },
     by: "ex:title",
     type: "ex:Recipe",
     fields: [{ name: "cuisine", property: "ex:cuisine", label: "Cuisine" }],

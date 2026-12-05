@@ -4,11 +4,11 @@ import { callRecovery } from "./recovery.js";
 
 describe("recovery.cli invariant (D5)", () => {
   it("carries the shipped distribution's recovery prefix", () => {
-    // The prefix is DERIVED from the distribution's `name` (pragma.conf.ts), so
+    // The prefix is DERIVED from the installed distribution's `name`, so
     // recovery hints quote a command the installed binary actually answers to.
-    // This pins the value THIS distribution ships; `src/identity.test.ts` proves
-    // the derivation by varying the config.
-    expect(RECOVERY_CLI_PREFIX).toBe("pragma ");
+    // This pins the value the test distribution declares; `src/identity.test.ts`
+    // proves the derivation by varying the config.
+    expect(RECOVERY_CLI_PREFIX).toBe("recipes ");
   });
 
   it("derives both spellings from the one call it is given", () => {
@@ -22,7 +22,7 @@ describe("recovery.cli invariant (D5)", () => {
         "Clear the field.",
       ),
     ).toEqual({
-      cli: "pragma config unset tier",
+      cli: "recipes config unset tier",
       message: "Clear the field.",
       // A mutating tool is plan-first: the recovery never carries `confirm`.
       mcp: { tool: "config_unset", params: { key: "tier" } },
@@ -32,39 +32,42 @@ describe("recovery.cli invariant (D5)", () => {
   it("spells a flag, quotes what a shell would split, and repeats a variadic positional", () => {
     expect(
       callRecovery(
-        { verb: "token consumers", params: { symbol: "color.text" } },
+        {
+          verb: "graph connect",
+          params: { a: "owl:Class", b: "rdfs:Class", hops: 3 },
+        },
         "m",
       ).cli,
-    ).toBe("pragma token consumers --symbol color.text");
+    ).toBe("recipes graph connect --hops 3 owl:Class rdfs:Class");
     expect(
       callRecovery(
         { verb: "graph query", params: { sparql: "ASK { ?s ?p 'x' }" } },
         "m",
       ).cli,
-    ).toBe("pragma graph query 'ASK { ?s ?p '\\''x'\\'' }'");
+    ).toBe("recipes graph query 'ASK { ?s ?p '\\''x'\\'' }'");
     expect(
       callRecovery(
-        { verb: "block lookup", params: { name: ["Button", "Card"] } },
+        { verb: "recipe lookup", params: { name: ["Pancakes", "Gazpacho"] } },
         "m",
       ).cli,
-    ).toBe("pragma block lookup Button Card");
+    ).toBe("recipes recipe lookup Pancakes Gazpacho");
     expect(
       callRecovery(
         { verb: "sources update", params: { skipInvalid: true } },
         "m",
       ).cli,
-    ).toBe("pragma sources update --skip-invalid");
+    ).toBe("recipes sources update --skip-invalid");
     expect(
       callRecovery(
         { verb: "sources update", params: { skipInvalid: false } },
         "m",
       ).cli,
-    ).toBe("pragma sources update");
+    ).toBe("recipes sources update");
   });
 
   it("names no MCP tool for a verb withheld from MCP", () => {
     expect(callRecovery({ verb: "version" }, "See the version.")).toEqual({
-      cli: "pragma version",
+      cli: "recipes version",
       message: "See the version.",
     });
   });

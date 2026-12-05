@@ -424,7 +424,7 @@ describe("a positional the spec cannot hold is refused, not dropped", () => {
     const out = await stderrOf(chain, ["color-text"]);
 
     expect(out).toContain(
-      '`pragma gizmo chain` takes no positional argument, but received "color-text".',
+      '`recipes gizmo chain` takes no positional argument, but received "color-text".',
     );
     expect(out).toContain("Did you mean `--gizmo color-text`?");
     expect(process.exitCode).toBe(2);
@@ -436,14 +436,14 @@ describe("a positional the spec cannot hold is refused, not dropped", () => {
     const out = await stderrOf(bare, ["color-text"]);
 
     expect(out).toContain("takes no positional argument");
-    expect(out).toContain("run `pragma gizmo chain --help`");
+    expect(out).toContain("run `recipes gizmo chain --help`");
   });
 
   it("refuses one MORE than the spec declares", async () => {
     const out = await stderrOf(echo, ["hello", "spare"]);
 
     expect(out).toContain(
-      '`pragma probe echo` takes 1 positional argument, but received an extra "spare".',
+      '`recipes probe echo` takes 1 positional argument, but received an extra "spare".',
     );
   });
 

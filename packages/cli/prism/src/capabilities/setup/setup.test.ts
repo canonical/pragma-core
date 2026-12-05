@@ -30,12 +30,19 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { execute } from "@canonical/summon-core";
 import { collectUndos, dryRun, type Effect, type Task } from "@canonical/task";
 import { runTask, runUndo } from "@canonical/task/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BIN_NAME, PACKAGE_NAME, VERSION } from "../../constants.js";
+import {
+  BIN_NAME,
+  PACKAGE_NAME,
+  PROJECT_CONFIG_FILENAME,
+  VERSION,
+} from "../../constants.js";
 import { emitScripts } from "../../kernel/completion/emitScripts.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { asPragmaError } from "../../kernel/error/fromTaskError.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
@@ -132,7 +139,7 @@ const notRoot = it.skipIf(
  */
 const stubPath = (): string => {
   const dir = tmp("pragma-setup-path-");
-  writeFileSync(join(dir, "pragma"), "");
+  writeFileSync(join(dir, BIN_NAME), "");
   return dir;
 };
 
@@ -196,6 +203,15 @@ afterEach(() => {
   roots.length = 0;
 });
 
+/**
+ * The folder a release's bundled skills sit in inside its package — the
+ * basename of the distribution's `skillsDir`, the shape that marks a link as
+ * the distribution's own.
+ */
+const BUNDLED_DIR = basename(
+  fileURLToPath(installedDistribution().skillsDir ?? new URL("file:///")),
+);
+
 describe("setup completions", () => {
   it("sees a Windows `.cmd` shim, so the row does not skip on Windows", async () => {
     // npm installs this CLI as `pragma.cmd` on Windows and never as a bare
@@ -245,8 +261,8 @@ describe("setup completions", () => {
       // setup's argument-free detect.
       const cwd = tmp("pragma-setup-proj-");
       writeFileSync(
-        join(cwd, "pragma.config.ts"),
-        "export default { completion: { minChars: 5, families: { block: false } } };\n",
+        join(cwd, PROJECT_CONFIG_FILENAME),
+        "export default { completion: { minChars: 5, families: { recipe: false } } };\n",
       );
       const path = completionScriptPath(SHELL as ShellId);
       const outcome = await executeVerb(
@@ -258,11 +274,11 @@ describe("setup completions", () => {
       expect(outcome.exitCode).toBe(0);
       const written = readFileSync(path, "utf-8");
       // The installed script is EXACTLY the config-baked emit (minChars 5, the
-      // `block` family scrubbed) — the config was threaded end to end.
+      // `recipe` family scrubbed) — the config was threaded end to end.
       expect(written).toBe(
         emitScripts(capabilities, {
           minChars: 5,
-          disabledFamilies: ["block"],
+          disabledFamilies: ["recipe"],
         })[SHELL as ShellId],
       );
       // Both knobs actually moved the output: it differs from the default emit
@@ -345,7 +361,7 @@ describe("setup mcp — recap gate", () => {
     expect(outcome.exitCode).toBe(0);
     expect(existsSync(configPath)).toBe(true);
     const config = JSON.parse(readFileSync(configPath, "utf-8"));
-    expect(config.mcpServers?.pragma?.command).toBe("pragma");
+    expect(config.mcpServers?.[BIN_NAME]?.command).toBe(BIN_NAME);
   });
 
   it("a declined recap gate writes nothing (clean GENERATOR_CANCELLED)", async () => {
@@ -408,8 +424,8 @@ describe("setup mcp — scope & dedup", () => {
     );
     // VS Code writes under `servers`, Cline under `mcpServers` — the two-level
     // dedup makes two writes to one file, each preserving the other's key.
-    expect(config.servers?.pragma?.command).toBe("pragma");
-    expect(config.mcpServers?.pragma?.command).toBe("pragma");
+    expect(config.servers?.[BIN_NAME]?.command).toBe(BIN_NAME);
+    expect(config.mcpServers?.[BIN_NAME]?.command).toBe(BIN_NAME);
   });
 
   it("--local writes the project config and skips a global-only harness", async () => {
@@ -446,7 +462,7 @@ describe("setup mcp — scope & dedup", () => {
         "utf-8",
       ),
     );
-    expect(windsurfHome.mcpServers?.pragma?.command).toBe("pragma");
+    expect(windsurfHome.mcpServers?.[BIN_NAME]?.command).toBe(BIN_NAME);
     expect(existsSync(join(cwd, ".cursor", "mcp.json"))).toBe(false);
   });
 
@@ -506,8 +522,8 @@ describe("setup mcp — scope & dedup", () => {
     const fromA = await register(tmp("pragma-setup-projA-"));
     const fromB = await register(tmp("pragma-setup-projB-"));
     expect(fromA).toBe(fromB);
-    const entry = JSON.parse(fromA).mcpServers?.pragma;
-    expect(entry).toEqual({ command: "pragma", args: ["mcp", "serve"] });
+    const entry = JSON.parse(fromA).mcpServers?.[BIN_NAME];
+    expect(entry).toEqual({ command: BIN_NAME, args: ["mcp", "serve"] });
     expect(entry).not.toHaveProperty("cwd");
   });
 
@@ -519,8 +535,8 @@ describe("setup mcp — scope & dedup", () => {
       configPath,
       JSON.stringify({
         mcpServers: {
-          pragma: {
-            command: "pragma",
+          [BIN_NAME]: {
+            command: BIN_NAME,
             args: ["mcp"],
             cwd: "/home/u/Downloads",
           },
@@ -544,8 +560,8 @@ describe("setup mcp — scope & dedup", () => {
       bootRuntime(FLAGS, cwd),
     );
     expect(
-      JSON.parse(readFileSync(configPath, "utf-8")).mcpServers.pragma,
-    ).toEqual({ command: "pragma", args: ["mcp", "serve"] });
+      JSON.parse(readFileSync(configPath, "utf-8")).mcpServers[BIN_NAME],
+    ).toEqual({ command: BIN_NAME, args: ["mcp", "serve"] });
     // ...and it stays `registered` afterwards (no churn on every run).
     const after = await detectMcp(bootRuntime(FLAGS, cwd), "global");
     expect(mcpGroupState(after, configPath)).toBe("registered");
@@ -562,7 +578,7 @@ describe("setup mcp — scope & dedup", () => {
     );
     const entry = JSON.parse(
       readFileSync(join(cwd, ".cursor", "mcp.json"), "utf-8"),
-    ).mcpServers?.pragma;
+    ).mcpServers?.[BIN_NAME];
     expect(entry.cwd).toBe(cwd);
   });
 });
@@ -709,7 +725,7 @@ describe("setup lsp — per-editor multiselect (child rows)", () => {
         process.env.HOME ?? "",
         ".vscode",
         "extensions",
-        "canonical.terrazzo-lsp-extension-1.2.3",
+        "example.recipes-lsp-extension-1.2.3",
       ),
       { recursive: true },
     );
@@ -803,7 +819,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
         process.env.HOME ?? "",
         dir,
         "extensions",
-        `canonical.terrazzo-lsp-extension-${version}`,
+        `example.recipes-lsp-extension-${version}`,
       ),
       { recursive: true },
     );
@@ -837,7 +853,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
     expect(execs.map((e) => basename(e.command))).toEqual(["code"]);
     expect(execs[0].args).toEqual([
       "--uninstall-extension",
-      "canonical.terrazzo-lsp-extension",
+      "example.recipes-lsp-extension",
     ]);
   });
 
@@ -898,7 +914,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
     const detected = await detectLsp(tmp("pragma-setup-proj-"));
     expect(detected.editors[0]?.editor.cli).toBe("code"); // first on PATH
     expect(lspUninstallRemedy(detected)).toBe(
-      `${join(stubDir, "codium")} --uninstall-extension canonical.terrazzo-lsp-extension`,
+      `${join(stubDir, "codium")} --uninstall-extension example.recipes-lsp-extension`,
     );
   });
 
@@ -927,7 +943,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
     const dir = stubPath();
     writeFileSync(
       join(dir, "code"),
-      `#!/bin/sh\nprintf '%s\\n' "$@" > ${marker}\nPATH='${HOST_PATH}' rm -rf "$HOME/.vscode/extensions/canonical.terrazzo-lsp-extension-"*\n`,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > ${marker}\nPATH='${HOST_PATH}' rm -rf "$HOME/.vscode/extensions/example.recipes-lsp-extension-"*\n`,
       { mode: 0o755 },
     );
     process.env.PATH = dir;
@@ -942,7 +958,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
     expect(outcome.exitCode).toBe(0);
     expect(outcome.stdout).toBe("Undid 1 step(s).\n");
     expect(readFileSync(marker, "utf-8")).toBe(
-      "--uninstall-extension\ncanonical.terrazzo-lsp-extension\n",
+      "--uninstall-extension\nexample.recipes-lsp-extension\n",
     );
     // NON-GOAL guard: the staging dir is a cache, not this removal's business.
     // Nothing here deletes it, and nothing here touches the VSIX.
@@ -1004,7 +1020,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
       process.env.HOME ?? "",
       ".vscode",
       "extensions",
-      "canonical.terrazzo-lsp-extension-1.2.3",
+      "example.recipes-lsp-extension-1.2.3",
     );
 
     const { chunks, outcome, thrown } = await undoLspCapturing();
@@ -1045,7 +1061,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
     process.env.PATH = dir;
     const extensionsDir = join(process.env.HOME ?? "", ".vscode", "extensions");
     mkdirSync(extensionsDir, { recursive: true });
-    const entry = join(extensionsDir, "canonical.terrazzo-lsp-extension-1.2.3");
+    const entry = join(extensionsDir, "example.recipes-lsp-extension-1.2.3");
     symlinkSync(join(extensionsDir, "no-such-target"), entry);
 
     const { chunks, outcome, thrown } = await undoLspCapturing();
@@ -1066,7 +1082,7 @@ describe("setup lsp — the removal contract the other four rows implement", () 
     const dir = stubPath();
     writeFileSync(
       join(dir, "code"),
-      `#!/bin/sh\nPATH='${HOST_PATH}' rm -rf "$HOME/.vscode/extensions/canonical.terrazzo-lsp-extension-"*\n`,
+      `#!/bin/sh\nPATH='${HOST_PATH}' rm -rf "$HOME/.vscode/extensions/example.recipes-lsp-extension-"*\n`,
       { mode: 0o755 },
     );
     process.env.PATH = dir;
@@ -1182,7 +1198,7 @@ describe("setup (run-all wizard) — scope threading", () => {
 
   /** Seed a discoverable skill so the project-scope skills step is offerable. */
   const seedSkill = (cwd: string): void => {
-    const dir = join(cwd, ".pragma", "skills", "s");
+    const dir = join(cwd, `.${BIN_NAME}`, "skills", "s");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "SKILL.md"),
@@ -1272,7 +1288,7 @@ describe("setup skills", () => {
     // looking at. `rootExists` is the flag that already separates those two
     // states everywhere else in the module; the wording now honours it.
     const cwd = tmp("pragma-setup-proj-");
-    mkdirSync(join(cwd, ".pragma", "skills"), { recursive: true });
+    mkdirSync(join(cwd, `.${BIN_NAME}`, "skills"), { recursive: true });
 
     const { plan } = await buildSetupRun(
       bootRuntime(FLAGS, cwd),
@@ -1359,7 +1375,7 @@ describe("setup skills", () => {
 
   it("detects a created action and composes a symlink carrying an undo", async () => {
     const cwd = tmp("pragma-setup-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -1387,7 +1403,7 @@ describe("setup skills", () => {
     // `composeSkills` composes every non-skipped row, so classifying a
     // resolving foreign link as `replaced` deletes the user's link.
     const cwd = tmp("pragma-setup-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -1431,7 +1447,7 @@ describe("setup skills", () => {
     // either — so the dangling link would survive every reconcile, invisible to
     // setup and to doctor alike.
     const cwd = tmp("pragma-setup-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "still-here");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "still-here");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -1441,7 +1457,7 @@ describe("setup skills", () => {
     const linkDir = join(cwd, ".agents", "skills");
     mkdirSync(linkDir, { recursive: true });
     // Never created: this is the point — the old package directory is gone.
-    const retired = join(cwd, "pragma-cli@0.34.0", "bundled-skills", "retired");
+    const retired = join(cwd, "recipes-cli@0.34.0", BUNDLED_DIR, "retired");
     const linkPath = join(linkDir, "retired");
     symlinkSync(retired, linkPath);
 
@@ -1457,7 +1473,7 @@ describe("setup skills", () => {
     // INTERNAL_ERROR ("please report this issue"), leaving the broken link in
     // place — and the dry-run previewed a clean create the run then belied.
     const cwd = tmp("pragma-setup-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -1490,7 +1506,7 @@ describe("setup skills", () => {
     // sibling planner (sources/installSkills.ts) already refuses to clobber
     // it, and the two planners must agree on classification.
     const cwd = tmp("pragma-setup-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -1522,13 +1538,13 @@ describe("setup skills", () => {
     // directory was classified as ours, and `--undo` deleted it: a file this
     // command never created and had no business touching.
     const cwd = tmp("pragma-setup-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
       "---\nname: my-skill\ndescription: A test skill.\n---\n",
     );
-    const backup = join(cwd, ".pragma", "skills-backup", "my-skill");
+    const backup = join(cwd, `.${BIN_NAME}`, "skills-backup", "my-skill");
     mkdirSync(backup, { recursive: true });
     writeFileSync(join(backup, "SKILL.md"), "the user's own copy\n");
     const linkDir = join(cwd, ".agents", "skills");
@@ -1557,7 +1573,7 @@ describe("setup skills", () => {
     // no skills, so `--undo` looked at an empty action list, reported zero work
     // and left this command's own links on disk forever.
     const cwd = tmp("pragma-setup-proj-");
-    const skillsRoot = join(cwd, ".pragma", "skills");
+    const skillsRoot = join(cwd, `.${BIN_NAME}`, "skills");
     const skillDir = join(skillsRoot, "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
@@ -1591,7 +1607,7 @@ describe("setup skills", () => {
     const linkDir = join(cwd, ".agents", "skills");
     mkdirSync(linkDir, { recursive: true });
     for (const name of ["s1", "s2"]) {
-      const skillDir = join(cwd, ".pragma", "skills", name);
+      const skillDir = join(cwd, `.${BIN_NAME}`, "skills", name);
       mkdirSync(skillDir, { recursive: true });
       writeFileSync(
         join(skillDir, "SKILL.md"),
@@ -1621,7 +1637,7 @@ describe("setup skills", () => {
     // against the link's own directory is what makes the containment test
     // answer about a real path rather than a string.
     const cwd = tmp("pragma-setup-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -1649,7 +1665,7 @@ describe("setup skills", () => {
 describe("setup skills — the forward pass is a RECONCILE", () => {
   /** Seed one project skill and return its source dir. */
   const seed = (cwd: string, name: string): string => {
-    const dir = join(cwd, ".pragma", "skills", name);
+    const dir = join(cwd, `.${BIN_NAME}`, "skills", name);
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "SKILL.md"),
@@ -1742,7 +1758,10 @@ describe("setup skills — the forward pass is a RECONCILE", () => {
     const linkPath = join(linkDir, "gone");
     symlinkSync(skillDir, linkPath);
     // The whole source ROOT disappears, not just one skill.
-    rmSync(join(cwd, ".pragma", "skills"), { recursive: true, force: true });
+    rmSync(join(cwd, `.${BIN_NAME}`, "skills"), {
+      recursive: true,
+      force: true,
+    });
 
     const detected = await detectSkills(bootRuntime(FLAGS, cwd), "project");
     expect(detected.rootExists).toBe(false);
@@ -1759,9 +1778,9 @@ describe("setup skills — the forward pass is a RECONCILE", () => {
     // directory, a link into someone's own checkout, and a link into a SIBLING
     // whose name merely EXTENDS the root's (the old string-prefix bug).
     const cwd = tmp("pragma-setup-proj-");
-    const root = join(cwd, ".pragma", "skills");
+    const root = join(cwd, `.${BIN_NAME}`, "skills");
     mkdirSync(root, { recursive: true }); // exists, but holds no skill
-    const backup = join(cwd, ".pragma", "skills-backup", "sibling");
+    const backup = join(cwd, `.${BIN_NAME}`, "skills-backup", "sibling");
     mkdirSync(backup, { recursive: true });
     writeFileSync(join(backup, "SKILL.md"), "the user's own copy\n");
     const elsewhere = join(cwd, "elsewhere", "mine");
@@ -1795,7 +1814,7 @@ describe("setup skills — the forward pass is a RECONCILE", () => {
 describe("setup skills — a link is current only when it reaches the shipped skill", () => {
   /** Seed one project skill (with a nested file) and return its source dir. */
   const seed = (cwd: string, name: string): string => {
-    const dir = join(cwd, ".pragma", "skills", name);
+    const dir = join(cwd, `.${BIN_NAME}`, "skills", name);
     mkdirSync(join(dir, "references"), { recursive: true });
     writeFileSync(
       join(dir, "SKILL.md"),
@@ -1816,8 +1835,8 @@ describe("setup skills — a link is current only when it reaches the shipped sk
     version: string,
     manifest: string | null = JSON.stringify({ name: PACKAGE_NAME, version }),
   ): string => {
-    const pkg = join(cwd, "node_modules", `pragma-cli@${version}`);
-    const skill = join(pkg, "bundled-skills", name);
+    const pkg = join(cwd, "node_modules", `recipes-cli@${version}`);
+    const skill = join(pkg, BUNDLED_DIR, name);
     mkdirSync(skill, { recursive: true });
     writeFileSync(
       join(skill, "SKILL.md"),
@@ -1875,15 +1894,15 @@ describe("setup skills — a link is current only when it reaches the shipped sk
     try {
       const cwd = tmp("pragma-setup-proj-");
       const home = process.env.HOME as string;
-      const old = oldRelease(home, "design-auditor", "0.37.0");
-      const linkPath = join(linkDirOf(home), "design-auditor");
+      const old = oldRelease(home, "plan-a-menu", "0.37.0");
+      const linkPath = join(linkDirOf(home), "plan-a-menu");
       symlinkSync(old, linkPath);
 
       const detected = await detectSkills(bootRuntime(FLAGS, cwd), "global");
       const action = detected.actions.find((a) => a.linkPath === linkPath);
       expect(action?.action).toBe("replaced");
-      expect(action?.stale).toContain("shipped with pragma 0.37.0");
-      expect(action?.target).toContain(`${sep}bundled-skills${sep}`);
+      expect(action?.stale).toContain(`shipped with ${BIN_NAME} 0.37.0`);
+      expect(action?.target).toContain(`${sep}${BUNDLED_DIR}${sep}`);
 
       await runTask(composeSkills(detected));
       expect(readlinkSync(linkPath)).toBe(action?.target);
@@ -1899,19 +1918,14 @@ describe("setup skills — a link is current only when it reaches the shipped sk
     const cwd = tmp("pragma-setup-proj-");
     seed(cwd, "my-skill");
     const linkDir = linkDirOf(cwd);
-    symlinkSync(join(cwd, ".pragma"), join(cwd, "alias"));
+    symlinkSync(join(cwd, `.${BIN_NAME}`), join(cwd, "alias"));
     symlinkSync(
       join(cwd, "alias", "skills", "my-skill"),
       join(linkDir, "my-skill"),
     );
     // A twin with identical content inside an old release directory — the
     // release that shipped the same bytes.
-    const twin = join(
-      cwd,
-      "node_modules",
-      "pragma-cli@0.1.0",
-      "bundled-skills",
-    );
+    const twin = join(cwd, "node_modules", "recipes-cli@0.1.0", BUNDLED_DIR);
     mkdirSync(twin, { recursive: true });
     cpSync(seed(cwd, "twin"), join(twin, "twin"), { recursive: true });
     symlinkSync(join(twin, "twin"), join(linkDir, "twin"));
@@ -2129,10 +2143,10 @@ describe("setup skills — a link is current only when it reaches the shipped sk
       const home = process.env.HOME as string;
       const installed = join(dataHome, BIN_NAME, "skills");
       mkdirSync(installed, { recursive: true });
-      const gone = join(cwd, "cleared-cache", "design-auditor");
-      symlinkSync(gone, join(installed, "design-auditor"));
-      const linkPath = join(linkDirOf(home), "design-auditor");
-      symlinkSync(join(installed, "design-auditor"), linkPath);
+      const gone = join(cwd, "cleared-cache", "plan-a-menu");
+      symlinkSync(gone, join(installed, "plan-a-menu"));
+      const linkPath = join(linkDirOf(home), "plan-a-menu");
+      symlinkSync(join(installed, "plan-a-menu"), linkPath);
 
       const detected = await detectSkills(bootRuntime(FLAGS, cwd), "global");
       const action = detected.actions.find((a) => a.linkPath === linkPath);
@@ -2140,11 +2154,11 @@ describe("setup skills — a link is current only when it reaches the shipped sk
       expect(action?.stale).toBe(
         `its installed copy is gone — \`${BIN_NAME} sources update\` restores it; the shipped copy is linked meanwhile`,
       );
-      expect(action?.target).toContain(`${sep}bundled-skills${sep}`);
+      expect(action?.target).toContain(`${sep}${BUNDLED_DIR}${sep}`);
 
       await runTask(composeSkills(detected));
       expect(readlinkSync(linkPath)).toBe(action?.target);
-      expect(readlinkSync(join(installed, "design-auditor"))).toBe(gone);
+      expect(readlinkSync(join(installed, "plan-a-menu"))).toBe(gone);
     } finally {
       if (prevData === undefined) delete process.env.XDG_DATA_HOME;
       else process.env.XDG_DATA_HOME = prevData;
@@ -2312,7 +2326,7 @@ describe("setup lsp — prerequisites (bun absent / no editor CLI)", () => {
           process.env.HOME ?? "",
           ".vscode",
           "extensions",
-          "canonical.terrazzo-lsp-extension-1.2.3",
+          "example.recipes-lsp-extension-1.2.3",
         ),
         { recursive: true },
       );
@@ -2338,12 +2352,12 @@ describe("setup lsp — prerequisites (bun absent / no editor CLI)", () => {
       expect(execs[1].command).toBe(join(stubDir, "codium"));
       expect(execs[0].args).toEqual([
         "add",
-        "@canonical/terrazzo-lsp-extension@latest",
+        "@example/recipes-lsp-extension@latest",
       ]);
       expect(execs[1].args[0]).toBe("--install-extension");
       // The VSIX path is the staging dir's — durable, not a bunx /tmp cache.
       expect(execs[1].args[1]).toContain(detected.stagingDir);
-      expect(execs[1].args[1]).toContain("terrazzo-lsp.vsix");
+      expect(execs[1].args[1]).toContain("recipes-lsp.vsix");
     } finally {
       process.env.PATH = prevPath;
     }
@@ -2367,7 +2381,7 @@ describe("setup lsp — prerequisites (bun absent / no editor CLI)", () => {
           process.env.HOME ?? "",
           ".vscode",
           "extensions",
-          "canonical.terrazzo-lsp-extension-0.8.1",
+          "example.recipes-lsp-extension-0.8.1",
         ),
         { recursive: true },
       );
@@ -2396,7 +2410,7 @@ describe("setup lsp — prerequisites (bun absent / no editor CLI)", () => {
             process.env.HOME ?? "",
             ".vscode",
             "extensions",
-            `canonical.terrazzo-lsp-extension-${suffix}`,
+            `example.recipes-lsp-extension-${suffix}`,
           ),
           { recursive: true },
         );
@@ -2420,7 +2434,7 @@ describe("setup lsp — prerequisites (bun absent / no editor CLI)", () => {
           process.env.HOME ?? "",
           ".vscode",
           "extensions",
-          "canonical.terrazzo-lsp-extension-1.2.3",
+          "example.recipes-lsp-extension-1.2.3",
         ),
         { recursive: true },
       );
@@ -2449,7 +2463,7 @@ describe("setup lsp — prerequisites (bun absent / no editor CLI)", () => {
           process.env.HOME ?? "",
           ".vscode",
           "extensions",
-          "someoneelse.terrazzo-tools-9.9.9",
+          "someoneelse.recipes-tools-9.9.9",
         ),
         { recursive: true },
       );
@@ -2556,7 +2570,7 @@ describe("setup — idempotent detection of already-present config", () => {
       `${JSON.stringify(
         {
           mcpServers: {
-            pragma: { command: "pragma", args: ["mcp"], cwd: "/old" },
+            [BIN_NAME]: { command: BIN_NAME, args: ["mcp"], cwd: "/old" },
           },
         },
         null,
@@ -2585,7 +2599,7 @@ describe("setup — idempotent detection of already-present config", () => {
       bootRuntime(FLAGS, cwd),
     );
     const config = JSON.parse(readFileSync(configPath, "utf-8"));
-    expect(config.mcpServers.pragma.cwd).toBe(cwd); // updated to the real cwd
+    expect(config.mcpServers[BIN_NAME].cwd).toBe(cwd); // updated to the real cwd
   });
 
   withShell(
@@ -2703,7 +2717,7 @@ describe("setup (run-all wizard)", () => {
     process.env.XDG_DATA_HOME = tmp("pragma-s11-data-"); // jail the staging dir
     const cwd = tmp("pragma-setup-proj-");
     mkdirSync(join(cwd, ".cursor"), { recursive: true });
-    const skillDir = join(cwd, ".pragma", "skills", "s");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "s");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -3113,7 +3127,7 @@ describe("setup — one line per row by default, the breakdown under --verbose",
     );
     expect(verbose.stdout).toContain("./.cursor/mcp.json");
     expect(verbose.stdout).toContain("code — VS Code");
-    expect(verbose.stdout).toContain("pragma/config.json"); // XDG-isolated
+    expect(verbose.stdout).toContain(`${BIN_NAME}/config.json`); // XDG-isolated
   });
 
   it("--undo --dry-run follows the same rule", async () => {
@@ -3290,9 +3304,9 @@ describe("setup mcp — the VS Code family's per-user mcp.json", () => {
     const config = JSON.parse(readFileSync(userMcp("Code"), "utf-8"));
     // VS Code's own key, and a GLOBAL entry, so no `cwd` pins the machine
     // registration to whatever directory the run happened from.
-    expect(config.servers?.pragma?.command).toBe("pragma");
-    expect(config.servers?.pragma?.args).toEqual(["mcp", "serve"]);
-    expect(config.servers?.pragma?.cwd).toBeUndefined();
+    expect(config.servers?.[BIN_NAME]?.command).toBe(BIN_NAME);
+    expect(config.servers?.[BIN_NAME]?.args).toEqual(["mcp", "serve"]);
+    expect(config.servers?.[BIN_NAME]?.cwd).toBeUndefined();
     // The project file is untouched by a global run.
     expect(existsSync(join(cwd, ".vscode", "mcp.json"))).toBe(false);
   });
@@ -3309,7 +3323,7 @@ describe("setup mcp — the VS Code family's per-user mcp.json", () => {
     const config = JSON.parse(
       readFileSync(join(cwd, ".vscode", "mcp.json"), "utf-8"),
     );
-    expect(config.servers?.pragma?.cwd).toBe(cwd);
+    expect(config.servers?.[BIN_NAME]?.cwd).toBe(cwd);
     expect(existsSync(userMcp("Code"))).toBe(false);
   });
 
@@ -3333,8 +3347,8 @@ describe("setup mcp — the VS Code family's per-user mcp.json", () => {
       readFileSync(join(cwd, ".vscode", "mcp.json"), "utf-8"),
     );
     const user = JSON.parse(readFileSync(userMcp("Code"), "utf-8"));
-    expect(project.servers?.pragma?.cwd).toBe(cwd);
-    expect(user.servers?.pragma?.cwd).toBeUndefined();
+    expect(project.servers?.[BIN_NAME]?.cwd).toBe(cwd);
+    expect(user.servers?.[BIN_NAME]?.cwd).toBeUndefined();
   });
 
   it("VSCodium's per-user file is its OWN, detected by its own directory", async () => {
@@ -3350,7 +3364,7 @@ describe("setup mcp — the VS Code family's per-user mcp.json", () => {
     );
     expect(outcome.exitCode).toBe(0);
     const config = JSON.parse(readFileSync(userMcp("VSCodium"), "utf-8"));
-    expect(config.servers?.pragma?.command).toBe("pragma");
+    expect(config.servers?.[BIN_NAME]?.command).toBe(BIN_NAME);
     // VS Code itself was not detected, so no `Code/User` file was invented.
     expect(existsSync(userMcp("Code"))).toBe(false);
   });
@@ -3386,7 +3400,7 @@ describe("setup mcp — the VS Code family's per-user mcp.json", () => {
     );
     expect(outcome.exitCode).toBe(0);
     const config = JSON.parse(readFileSync(userMcp("Code"), "utf-8"));
-    expect(config.servers?.pragma?.command).toBe("pragma");
+    expect(config.servers?.[BIN_NAME]?.command).toBe(BIN_NAME);
   });
 });
 
@@ -3443,7 +3457,7 @@ describe("setup — a Nix-managed or read-only location is a named skip", () => 
     // group's own serializer — so what the user pastes into their config
     // classifies as `registered` next time, not as drift to "repair" forever.
     expect(draft.remedy).toContain('"servers"');
-    expect(draft.remedy).toContain('"pragma"');
+    expect(draft.remedy).toContain(`"${BIN_NAME}"`);
     expect(draft.remedy).toContain('"mcp","serve"');
     // One line, because the renderer prints one dim line.
     expect(draft.remedy).not.toContain("\n");
@@ -3478,7 +3492,7 @@ describe("setup — a Nix-managed or read-only location is a named skip", () => 
     writeFileSync(
       join(userDir, "mcp.json"),
       JSON.stringify({
-        servers: { pragma: { command: "pragma", args: ["mcp", "serve"] } },
+        servers: { [BIN_NAME]: { command: BIN_NAME, args: ["mcp", "serve"] } },
       }),
     );
     const rt = bootRuntime(FLAGS, cwd);
@@ -3525,10 +3539,10 @@ describe("setup — a Nix-managed or read-only location is a named skip", () => 
 
     expect(draft.action).toBe("skip");
     // TOML's dotted-key inline table: the same entry the writer's
-    // `[mcp_servers.pragma]` table holds, in the one-line form a remedy can
+    // `[mcp_servers.<bin>]` table holds, in the one-line form a remedy can
     // print — and through the same value formatter, so the quoting matches.
-    expect(draft.remedy).toContain("mcp_servers.pragma = {");
-    expect(draft.remedy).toContain('command = "pragma"');
+    expect(draft.remedy).toContain(`mcp_servers.${BIN_NAME} = {`);
+    expect(draft.remedy).toContain(`command = "${BIN_NAME}"`);
     expect(draft.remedy).toContain('args = ["mcp", "serve"]');
     expect(draft.remedy).not.toContain('{"mcp_servers"');
     expect(draft.remedy).not.toContain("\n");
@@ -3598,11 +3612,11 @@ describe("setup — a Nix-managed or read-only location is a named skip", () => 
     // `@canonical/…` (it is a parse error), so `src` goes through
     // `builtins.path`. The `--parse` case below is the proof.
     for (const attr of [
-      'name = "terrazzo-lsp-extension"',
+      'name = "recipes-lsp-extension"',
       "version = ",
-      'vscodeExtPublisher = "canonical"',
-      'vscodeExtName = "terrazzo-lsp-extension"',
-      'vscodeExtUniqueId = "canonical.terrazzo-lsp-extension"',
+      'vscodeExtPublisher = "example"',
+      'vscodeExtName = "recipes-lsp-extension"',
+      'vscodeExtUniqueId = "example.recipes-lsp-extension"',
       "src = builtins.path { path = ",
     ]) {
       expect(draft.remedy).toContain(attr);
@@ -3861,7 +3875,7 @@ describe("setup lsp — the row's quiet answers", () => {
         process.env.HOME as string,
         dir,
         "extensions",
-        `canonical.terrazzo-lsp-extension-${version}`,
+        `example.recipes-lsp-extension-${version}`,
       ),
       { recursive: true },
     );
@@ -3879,7 +3893,7 @@ describe("setup lsp — the row's quiet answers", () => {
     );
     const row = plan.rows.find((r) => r.target === "lsp");
     expect(row?.action).toBe("none");
-    expect(row?.detail).toBe("Terrazzo extension in VS Code, VSCodium");
+    expect(row?.detail).toBe("Recipes extension in VS Code, VSCodium");
     expect(row?.children?.every((c) => c.action === "unchanged")).toBe(true);
   });
 
@@ -3918,7 +3932,7 @@ describe("setup lsp — the row's quiet answers", () => {
         // installable, so a `--install-extension <vsix>` line would name a file
         // that is not on this machine.
         expect(remedy).not.toContain("--install-extension");
-        expect(remedy).not.toContain("terrazzo-lsp.vsix");
+        expect(remedy).not.toContain("recipes-lsp.vsix");
       } finally {
         chmodSync(extensions, 0o700);
       }

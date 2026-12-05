@@ -96,7 +96,7 @@ describe("info — update-check enrichment", () => {
     const data = await collect(rt);
 
     expect(data.update).toMatchObject({ current: VERSION, latest: "99.0.0" });
-    expect(data.update?.command).toBe("npm i -g @canonical/pragma-cli");
+    expect(data.update?.command).toBe("npm i -g @example/recipes-cli");
     expect(data.installSource).toBe("npm (global)");
     expect(data.installKind).toBe("global");
     expect(data.updateSkipped).toBe(false);

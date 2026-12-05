@@ -210,7 +210,7 @@ describe("a zero-row answer names the filter and keeps the recovery", () => {
     expect(outcome.exitCode).toBe(0);
     expect(outcome.stderr).toContain("No gadget entries found.");
     expect(outcome.stderr).toContain("recorded by the catalogue build");
-    expect(outcome.stderr).toContain("pragma sources update");
+    expect(outcome.stderr).toContain("recipes sources update");
   });
 
   it("a story with no recovery of its own: rebuild unfiltered, never when filtered", async () => {
@@ -221,7 +221,7 @@ describe("a zero-row answer names the filter and keeps the recovery", () => {
     const said = async (params: Record<string, unknown>): Promise<string> =>
       (await executeVerb(listVerb(bare), params, REAL, as(PLAIN))).stderr ?? "";
 
-    expect(await said({})).toContain("pragma sources update");
+    expect(await said({})).toContain("recipes sources update");
     const filtered = await said({ kind: "input" });
     expect(filtered).toContain("drop the argument, or loosen it");
     expect(filtered).not.toContain("sources update");

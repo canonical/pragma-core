@@ -15,9 +15,9 @@ import { buildInstructions, INSTRUCTIONS_MAX_CHARS } from "../instructions.js";
 import { fillTemplate, promptProvider } from "./provider.js";
 import { readPrompts } from "./source.js";
 
-/** The sentence this distribution declares about blocks, in its orientation. */
-const BLOCKS_SENTENCE =
-  installedDistribution().config.orientation?.notes?.[0] ?? "";
+/** The sentences the installed distribution declares in its orientation. */
+const ORIENTATION_NOTES =
+  installedDistribution().config.orientation?.notes ?? [];
 
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-prompts-"));
 
@@ -52,21 +52,37 @@ describe("instructions — handshake orientation (PROTECTED)", () => {
   it("indexes every read tool outside a list/lookup/sample trio by the question it answers", () => {
     const text = buildInstructions(capabilities);
     const standalone = reads.filter((verb) => !isTrio(verb));
-    expect(standalone.length).toBeGreaterThan(10);
+    expect(standalone.length).toBeGreaterThanOrEqual(10);
     for (const verb of standalone) {
       const clause = (verb.useWhen as string).replace(/^when asked /, "");
       expect(text).toContain(`${toolName(verb.path)} — ${clause}`);
     }
-    // The story that failed: asked which components use a token.
-    expect(text).toMatch(/token_consumers — which components use a token/);
+    // A question the trio cannot answer reaches its own tool by its words.
+    expect(text).toMatch(
+      /graph_connect — whether and how two things are related/,
+    );
   });
 
   it("explains the trio once, promising no noun a verb it lacks", () => {
-    const text = buildInstructions(capabilities);
+    // Two nouns of this test's own beside the distribution's: one with a
+    // sample, one with a list alone, so all three markings are exercised.
+    const base = capabilities
+      .flatMap((module) => module.verbs)
+      .find((verb) => verb.path.join(" ") === "recipe list") as VerbSpec;
+    const trioNoun = (noun: string, verbs: readonly string[]) =>
+      ({
+        name: noun,
+        verbs: verbs.map((verb) => ({ ...base, path: [noun, verb] })),
+      }) as CapabilityModule;
+    const text = buildInstructions([
+      ...capabilities,
+      trioNoun("dish", ["list", "lookup", "sample"]),
+      trioNoun("pantry", ["list"]),
+    ]);
     expect(text.match(/<noun>_list/g)).toHaveLength(1);
-    expect(text).toMatch(/block\*/); // has a sample
-    expect(text).toMatch(/\btier,/); // list + lookup, no sample
-    expect(text).toMatch(/implementation†/); // list only
+    expect(text).toMatch(/dish\*/); // has a sample
+    expect(text).toMatch(/\brecipe\b(?![*†])/); // list + lookup, no sample
+    expect(text).toMatch(/pantry†/); // list only
   });
 
   it("is generated: a new read verb adds its own line, a new write joins the plan-first list", () => {
@@ -115,7 +131,7 @@ describe("instructions — handshake orientation (PROTECTED)", () => {
       ?.verbs[0] as VerbSpec;
     const crowd: CapabilityModule = {
       name: "crowd",
-      verbs: Array.from({ length: 12 }, (_, n) => ({
+      verbs: Array.from({ length: 30 }, (_, n) => ({
         ...base,
         path: ["crowd", `probe${n}`] as [string, string],
         category: undefined,
@@ -132,11 +148,11 @@ describe("instructions — handshake orientation (PROTECTED)", () => {
       true,
     );
     // What is one line whatever the registry holds is never what gets cut …
-    expect(text).toContain(BLOCKS_SENTENCE);
+    expect(text.startsWith(CONVENTIONS.system)).toBe(true);
     expect(text).toMatch(/plan-first/);
     expect(text).toMatch(/<noun>_list/);
     // … and the verbs that read the store lead the index, so they survive.
-    expect(text).toMatch(/^token_consumers — /m);
+    expect(text).toMatch(/^graph_connect — /m);
   });
 
   it("emits no heading for an empty group, and skips a verb declaring no useWhen", () => {
@@ -160,15 +176,16 @@ describe("instructions — handshake orientation (PROTECTED)", () => {
     );
   });
 
-  it("says which tools read components, patterns, layouts and subcomponents", () => {
-    // People ask about "components"; the tools are named for blocks. An agent
-    // that went looking for a component tool found none and fell to raw SPARQL.
+  it("carries the distribution's orientation notes, and adds no domain sentence of its own", () => {
+    // The notes are the distribution's (this one declares none); the kernel
+    // says only what is true of every graph, so no design-system word reaches
+    // a graph of recipes — and a note is never repeated in the conventions.
     const text = buildInstructions(capabilities);
-    expect(text).toContain(BLOCKS_SENTENCE);
-    expect(BLOCKS_SENTENCE).toMatch(/components.*block_list/i);
-    // Said in the handshake and in `block_list`'s own description — not a third
-    // time in the catalogue's conventions.
-    expect(Object.values(CONVENTIONS)).not.toContain(BLOCKS_SENTENCE);
+    for (const note of ORIENTATION_NOTES) expect(text).toContain(note);
+    expect(text).not.toMatch(/\bblocks?\b|subcomponents|design[- ]system/i);
+    for (const note of ORIENTATION_NOTES) {
+      expect(Object.values(CONVENTIONS)).not.toContain(note);
+    }
   });
 
   it("quotes the resource templates the MCP surface actually advertises", () => {

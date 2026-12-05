@@ -10,7 +10,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { runTask } from "@canonical/task/node";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BIN_NAME, PROGRAM_DESCRIPTION } from "../../constants.js";
+import {
+  BIN_NAME,
+  PROGRAM_DESCRIPTION,
+  PROJECT_CONFIG_FILENAME,
+} from "../../constants.js";
+import { testConfig } from "../../testing/distribution.js";
 import { evaluateProjectConfig } from "./evaluateProjectConfig.js";
 import { findProjectConfig } from "./findProjectConfig.js";
 import { readGlobalConfig } from "./globalConfig.js";
@@ -34,10 +39,10 @@ function writeGlobal(json: string): void {
   writeFileSync(path, json);
 }
 
-/** Create a temp project directory with the given `pragma.config.ts` body. */
+/** Create a temp project directory with the given project config body. */
 function projectWith(body: string): string {
   const dir = mkdtempSync(join(tmpdir(), "pragma-proj-"));
-  writeFileSync(join(dir, "pragma.config.ts"), body);
+  writeFileSync(join(dir, PROJECT_CONFIG_FILENAME), body);
   return dir;
 }
 
@@ -59,7 +64,7 @@ describe("readConfig — layering + provenance", () => {
     expect(config.tier).toBe("core");
     expect(config.channel).toBe("experimental");
     expect(config.detail).toBe("detailed");
-    expect(config.packs).toHaveLength(6); // from defaults
+    expect(config.packs).toHaveLength(testConfig.packs?.length ?? 0); // from defaults
 
     expect(origins).toMatchObject({
       tier: "project",
@@ -93,7 +98,7 @@ describe("readConfig — layering + provenance", () => {
   });
 
   it("accepts a layer's identity fields and gives them NO effect", async () => {
-    // Identity is read from `pragma.conf.ts` by `src/constants.ts` at module
+    // Identity is read from the installed distribution by `src/constants.ts` at module
     // load, so a layer declaring it can only ever be silent. The validator
     // still accepts the keys (the distribution config shares the schema), and
     // the merged config now carries neither the value nor a provenance for it
@@ -120,7 +125,7 @@ describe("readConfig — layering + provenance", () => {
     expect(config.tier).toBe("core");
     expect(origins.tier).toBe("project");
     // And the projected identity is unmoved by any of it.
-    expect(BIN_NAME).toBe("pragma");
+    expect(BIN_NAME).toBe(testConfig.name);
     expect(PROGRAM_DESCRIPTION).not.toBe("Global help");
   });
 
@@ -145,7 +150,7 @@ describe("`detail` — a closed enum at load", () => {
     // Before the enum, `detail: "banana"` passed validation, was reported as
     // `[project]` by `config show`, and silently rendered at `standard`.
     const dir = projectWith('export default { detail: "banana" };');
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     let caught: unknown;
     try {
@@ -190,7 +195,7 @@ describe("legacy config shapes — loud rename/removal errors", () => {
     // DETECTED — a silent ignore would boot the default packs while the user
     // believes their own list is in force.
     const dir = projectWith('export default { packages: ["@acme/only"] };');
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     let caught: unknown;
     try {
@@ -236,7 +241,7 @@ describe("legacy config shapes — loud rename/removal errors", () => {
     const dir = projectWith(
       'export default { generators: [{ name: "@acme/gen", source: "npm:@acme/gen@^1.0.0" }] };',
     );
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     let caught: unknown;
     try {
@@ -278,7 +283,7 @@ describe("legacy config shapes — loud rename/removal errors", () => {
     const dir = projectWith(
       "export default { completion: { minChars: 3, caseSensitive: true } };",
     );
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     let caught: unknown;
     try {
@@ -321,7 +326,7 @@ describe("legacy config shapes — loud rename/removal errors", () => {
     const dir = projectWith(
       "export default { caseSensitive: true, tier: 'core' };",
     );
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     await expect(evaluateProjectConfig(path)).resolves.toEqual({
       tier: "core",
@@ -337,7 +342,7 @@ describe("legacy config shapes — loud rename/removal errors", () => {
     const dir = projectWith(
       'export default { prefixes: { packages: "https://example.com/packages/" } };',
     );
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     await expect(evaluateProjectConfig(path)).resolves.toEqual({
       prefixes: { packages: "https://example.com/packages/" },
@@ -400,7 +405,7 @@ describe("findProjectConfig — walk-up", () => {
     const root = projectWith("export default {};");
     const nested = join(root, "a", "b");
     mkdirSync(nested, { recursive: true });
-    expect(findProjectConfig(nested)).toBe(join(root, "pragma.config.ts"));
+    expect(findProjectConfig(nested)).toBe(join(root, PROJECT_CONFIG_FILENAME));
   });
 });
 
@@ -408,7 +413,7 @@ describe("evaluateProjectConfig — mtime+VERSION cache", () => {
   it("serves the cached value on a key hit (no re-evaluation)", async () => {
     freshXdg();
     const dir = projectWith('export default { channel: "normal" };');
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     // Prime the cache with a cold evaluation.
     expect(await evaluateProjectConfig(path)).toEqual({ channel: "normal" });
@@ -430,7 +435,7 @@ describe("evaluateProjectConfig — mtime+VERSION cache", () => {
   it("invalidates the cache when the entry file's mtime changes", async () => {
     freshXdg();
     const dir = projectWith('export default { tier: "core" };');
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     // Prime, then poison the primed entry so a stale-key read would be visible.
     await evaluateProjectConfig(path);
@@ -451,7 +456,7 @@ describe("evaluateProjectConfig — mtime+VERSION cache", () => {
   it("evaluates and writes the cache on a miss", async () => {
     freshXdg();
     const dir = projectWith('export default { tier: "core" };');
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     const config = await evaluateProjectConfig(path);
     expect(config).toEqual({ tier: "core" });
@@ -466,7 +471,7 @@ describe("evaluateProjectConfig — mtime+VERSION cache", () => {
     // throws at evaluation. Left unwrapped this collapsed to INTERNAL_ERROR
     // ("report this issue") on EVERY command that reads config.
     const dir = projectWith("export default { tier: definitelyNotDefined };");
-    const path = join(dir, "pragma.config.ts");
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
 
     let caught: unknown;
     try {

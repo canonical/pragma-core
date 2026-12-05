@@ -1,20 +1,30 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { fixtureModule } from "../../testing/fixtures/fixtureCapability.js";
-import { emitSurface } from "./emitSurface.js";
-import {
-  assertConforms,
-  type Covenant,
-  deepEqual,
-} from "./surfaceConformance.js";
+import { distribution } from "../../../prism.conf.js";
+import { installDistribution } from "../distribution/registry.js";
+import type { Covenant } from "./surfaceConformance.js";
+
+// The covenant pins the BARE prism surface, so this file runs as prism's own
+// distribution — installed before any module that reads identity is imported.
+installDistribution(distribution);
+
+const [
+  { fixtureModule },
+  { emitSurface },
+  { assertConforms, deepEqual },
+  { capabilities },
+] = await Promise.all([
+  import("../../testing/fixtures/fixtureCapability.js"),
+  import("./emitSurface.js"),
+  import("./surfaceConformance.js"),
+  import("../../capabilities/index.js"),
+]);
 
 /** The committed covenant, read from disk exactly as a consumer would. */
 const golden = JSON.parse(
   readFileSync(
-    fileURLToPath(
-      new URL("../../../../pragma/surface/surface.v2.json", import.meta.url),
-    ),
+    fileURLToPath(new URL("../../../surface/surface.v2.json", import.meta.url)),
     "utf-8",
   ),
 ) as Covenant;
@@ -86,8 +96,14 @@ describe("surface conformance (PROTECTED)", () => {
     );
   });
 
-  it("freezes exactly 53 designed MCP tools including info, the config family, colophon, create_desk", () => {
-    expect(golden.mcpSurface.tools).toHaveLength(53);
+  it("the bare prism surface conforms to its covenant, every tool blessed", () => {
+    const emitted = emitSurface(capabilities);
+    expect(() => assertConforms(emitted, golden)).not.toThrow();
+    expect(emitted.mcpSurface.tools).toEqual(golden.mcpSurface.tools);
+  });
+
+  it("freezes exactly 28 designed MCP tools including info, the config family, colophon, create_desk", () => {
+    expect(golden.mcpSurface.tools).toHaveLength(28);
     expect(golden.mcpSurface.tools).toContain("info");
     expect(golden.mcpSurface.tools).toContain("config_show");
     expect(golden.mcpSurface.tools).toContain("config_get");

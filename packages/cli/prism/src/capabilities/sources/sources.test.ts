@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runTask } from "@canonical/task/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VERSION } from "../../constants.js";
+import { BIN_NAME, PROJECT_CONFIG_FILENAME, VERSION } from "../../constants.js";
 import type {
   ConfigLayers,
   PackDeclaration,
@@ -472,7 +472,7 @@ describe("sources update — network-free preview (M2)", () => {
   it("MCP sources_update without confirm returns a plan, fetching nothing", async () => {
     const cwd = tmp("pragma-proj-");
     writeFileSync(
-      join(cwd, "pragma.config.ts"),
+      join(cwd, PROJECT_CONFIG_FILENAME),
       `export default { packs: [{ name: "pkg-remote", source: "${UNREACHABLE}" }] };\n`,
     );
 
@@ -573,7 +573,7 @@ describe("sources update — data-failure classification (U6)", () => {
     expect(err.message).not.toContain("Internal error");
     expect(err.recovery?.message ?? "").not.toContain("report this issue");
     // The recovery points the user at a runnable, useful next step.
-    expect(err.recovery?.cli).toBe("pragma sources update --verbose");
+    expect(err.recovery?.cli).toBe(`${BIN_NAME} sources update --verbose`);
     // `--verbose` is a global CLI flag with no MCP counterpart, and a hint
     // never carries `confirm`: the plan the tool returns says how to proceed.
     expect(err.recovery?.mcp).toEqual({ tool: "sources_update", params: {} });
@@ -814,17 +814,17 @@ describe("sources update — installs package skills (U10)", () => {
 
     await runTask(await buildUpdateTask(runtime));
 
-    // Installed as a symlink into $XDG_DATA_HOME/pragma/skills …
-    const linked = join(dataHome, "pragma", "skills", "foo");
+    // Installed as a symlink into $XDG_DATA_HOME/<bin>/skills …
+    const linked = join(dataHome, BIN_NAME, "skills", "foo");
     expect(existsSync(linked)).toBe(true);
     // … and discovery now sees it.
     expect(discoverSkills(cwd).map((s) => s.name)).toContain("foo");
   });
 
-  it("keeps project .pragma/skills precedence over an installed same-name skill", async () => {
+  it("keeps project .<bin>/skills precedence over an installed same-name skill", async () => {
     const pkg = skillPackage("shared");
     const cwd = tmp("pragma-proj-");
-    const projSkill = join(cwd, ".pragma", "skills", "shared");
+    const projSkill = join(cwd, `.${BIN_NAME}`, "skills", "shared");
     mkdirSync(projSkill, { recursive: true });
     writeFileSync(
       join(projSkill, "SKILL.md"),
@@ -850,12 +850,12 @@ describe("sources update — installs package skills (U10)", () => {
     const { runUndo } = await import("@canonical/task/node");
     await runUndo(await buildUpdateTask(runtime));
 
-    expect(existsSync(join(dataHome, "pragma", "skills", "bar"))).toBe(false);
+    expect(existsSync(join(dataHome, BIN_NAME, "skills", "bar"))).toBe(false);
   });
 
   /** The installed-skills root, created so a prior install can be seeded into it. */
   function installedRoot(): string {
-    const root = join(dataHome, "pragma", "skills");
+    const root = join(dataHome, BIN_NAME, "skills");
     mkdirSync(root, { recursive: true });
     return root;
   }
@@ -992,14 +992,14 @@ describe("sources update — installs package skills (U10)", () => {
   });
 
   it("plans no prunes when nothing was ever installed", async () => {
-    const pkg = skillPackage("foo"); // $XDG_DATA_HOME/pragma/skills absent
+    const pkg = skillPackage("foo"); // $XDG_DATA_HOME/<bin>/skills absent
     const cwd = tmp("pragma-proj-");
     const runtime = runtimeFor(cwd, [
       { name: "pkg-a", source: `file://${pkg}` },
     ]);
     await runTask(await buildUpdateTask(runtime));
 
-    expect(readdirSync(join(dataHome, "pragma", "skills"))).toEqual(["foo"]);
+    expect(readdirSync(join(dataHome, BIN_NAME, "skills"))).toEqual(["foo"]);
   });
 
   it("sees a package that ships `skills/<name>` as a SYMLINK", async () => {
@@ -1064,7 +1064,7 @@ describe("sources update — converges the global scope (converge-only)", () => 
   });
 
   /** The installed root (layer 1). */
-  const installedRoot = (): string => join(dataHome, "pragma", "skills");
+  const installedRoot = (): string => join(dataHome, BIN_NAME, "skills");
   /** The cross-client harness dir (layer 2), created so it is convergeable. */
   const harnessDir = (): string => {
     const dir = join(home, ".agents", "skills");
@@ -1307,7 +1307,7 @@ describe("a pack an older CLI built (upgrade healing)", () => {
       builtAt: expect.any(String),
     });
     expect(renderSourcesStatusPlain(status, styleFor(false))).toContain(
-      `a pack built by pragma ${OLDER} on`,
+      `a pack built by ${BIN_NAME} ${OLDER} on`,
     );
   });
 

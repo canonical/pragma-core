@@ -12,6 +12,8 @@ export default defineConfig({
       // Allocates the run-level temp root BEFORE any worker starts and
       // removes it after the last one exits. `setupXdgIsolation.ts` reads it.
       "./src/testing/tempRoot.globalSetup.ts",
+      // Builds the example distribution's graph snapshot into that root.
+      "./src/testing/snapshot.globalSetup.ts",
     ],
     setupFiles: [
       "./src/testing/setupDistribution.ts",

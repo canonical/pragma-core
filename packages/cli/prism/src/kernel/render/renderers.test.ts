@@ -37,13 +37,13 @@ interface Widget {
 
 const widgets: readonly Widget[] = [
   {
-    uri: "https://ds.canonical.com/Button",
+    uri: "https://example.com/recipes#Button",
     name: "Button",
     kind: "component",
     note: "Primary action",
   },
   {
-    uri: "https://ds.canonical.com/Card",
+    uri: "https://example.com/recipes#Card",
     name: "Card",
     kind: "pattern",
     note: "",
@@ -293,7 +293,10 @@ describe("error render matrix (× plain/llm/json)", () => {
   it("renders each error across the three formats", () => {
     const notFound = PragmaError.notFound("block", "Buton", {
       suggestions: ["Button"],
-      recovery: callRecovery({ verb: "block list" }, "List available blocks."),
+      recovery: callRecovery(
+        { verb: "recipe list" },
+        "List available recipes.",
+      ),
     });
     const empty = PragmaError.emptyResults("token", {
       filters: { channel: "stable", tier: "core" },

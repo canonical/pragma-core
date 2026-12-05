@@ -329,30 +329,24 @@ describe("validateStories — package stories NEVER throw (PROTECTED)", () => {
   });
 
   it("leaves a declared noun's shipped verbs intact against a package claim", () => {
-    // The real registry, not a fixture. `token` used to be a COMPOSITE and this
-    // case guarded its hand-written `add-config` mutation; L-OPEN-9 removed that
-    // verb, so the same package-claim mechanics are now asserted against the
-    // story's own verbs — which is the case that still matters, since after the
-    // removal EVERY data noun is story-backed and a wholesale replacement is the
-    // only way one could be lost.
-    const before = capabilities.find((module) => module.name === "token");
+    // The real registry, not a fixture: the installed distribution's own
+    // story-backed noun. Every data noun is story-backed, so a wholesale
+    // replacement by a package is the only way one could be lost.
+    const before = capabilities.find((module) => module.name === "recipe");
     expect(before?.verbs.map((verb) => verb.path.join(" "))).toEqual([
-      "token list",
-      "token values",
-      "token consumers",
-      "token lookup",
-      "token sample",
+      "recipe list",
+      "recipe lookup",
     ]);
     const { entries, problems } = validateStories(
-      [record("pkg/stories/token.json", JSON.stringify(validPack("token")))],
+      [record("pkg/stories/recipe.json", JSON.stringify(validPack("recipe")))],
       capabilities,
     );
     expect(entries).toEqual([]);
-    expect(problems.at(0)?.source).toBe("pkg/stories/token.json");
+    expect(problems.at(0)?.source).toBe("pkg/stories/recipe.json");
     const after = assembleEffectiveModules(capabilities, layers([]), entries);
     expect(
       after
-        .find((module) => module.name === "token")
+        .find((module) => module.name === "recipe")
         ?.verbs.map((verb) => verb.path.join(" ")),
     ).toEqual(before?.verbs.map((verb) => verb.path.join(" ")));
   });

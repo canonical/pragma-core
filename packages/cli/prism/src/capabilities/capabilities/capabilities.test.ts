@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import { renderCall } from "../../kernel/spec/call.js";
@@ -129,7 +130,11 @@ describe("capabilities catalog — grammar-derived, drift-guarded (PROTECTED)", 
 
   it("carries the four orientation conventions", () => {
     expect(data.conventions.system.length).toBeGreaterThan(0);
-    expect(data.conventions.model).toContain("tier");
+    // `model` is the distribution's account of how its graph is scoped:
+    // present exactly when it declares one, and then verbatim.
+    const model = installedDistribution().config.orientation?.model;
+    expect("model" in data.conventions).toBe(model !== undefined);
+    expect(data.conventions.model).toBe(model);
     expect(data.conventions.querying).toContain("RDF");
     expect(data.conventions.mutations.length).toBeGreaterThan(0);
   });

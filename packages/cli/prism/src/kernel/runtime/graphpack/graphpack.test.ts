@@ -441,7 +441,7 @@ describe("graphpack read — incomplete pack recovery (CLI + MCP)", () => {
       expect(caught).toMatchObject({ code: "STORE_UNAVAILABLE" });
       const recovery = (caught as { recovery?: Record<string, unknown> })
         .recovery;
-      expect(recovery?.cli).toBe("pragma sources update");
+      expect(recovery?.cli).toBe("recipes sources update");
       expect(recovery?.mcp).toMatchObject({ tool: "sources_update" });
     } finally {
       rmSync(emptyDir, { recursive: true, force: true });
@@ -586,7 +586,7 @@ describe("graphpack read — index format", () => {
     expect(caught).toMatchObject({ code: "STORE_UNAVAILABLE" });
     expect(caught.message).toContain("newer");
     expect(caught.message).not.toMatch(/expected|received|invalid/i);
-    expect(caught.recovery?.cli).toBe("pragma upgrade");
+    expect(caught.recovery?.cli).toBe("recipes upgrade");
     expect(caught.recovery?.mcp).toMatchObject({ tool: "upgrade" });
     expect(caught.recovery?.message).toContain(dir);
   });
@@ -606,7 +606,7 @@ describe("graphpack read — index format", () => {
       expect(caught).toMatchObject({ code: "STORE_UNAVAILABLE" });
       expect(caught.message).toContain("unreadable");
       expect(caught.message).not.toMatch(/expected|received/i);
-      expect(caught.recovery?.cli).toBe("pragma sources update");
+      expect(caught.recovery?.cli).toBe("recipes sources update");
     },
   );
 });

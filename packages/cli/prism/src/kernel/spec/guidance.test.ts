@@ -10,14 +10,12 @@ const find = (path: string): VerbSpec =>
 
 describe("the one generator of tool guidance", () => {
   it("leads with the question, adds authored prose, ends with the example", () => {
-    const lookup = find("token lookup");
+    const lookup = find("graph inspect");
     const description = describeTool(lookup);
     expect(description.startsWith(`Use ${lookup.useWhen}.`)).toBe(true);
     expect(description).toContain(lookup.doc);
     expect(
-      description.endsWith(
-        'Example: token_lookup { name: ["color.text","color.border"] }.',
-      ),
+      description.endsWith('Example: graph_inspect { uri: "owl:Class" }.'),
     ).toBe(true);
   });
 
@@ -35,8 +33,8 @@ describe("the one generator of tool guidance", () => {
 
   it("does not add a second example to a description that still hand-types one", () => {
     const legacy = {
-      ...find("token lookup"),
-      doc: 'Get a token. Example: token_lookup { name: ["x"] }.',
+      ...find("graph inspect"),
+      doc: 'Inspect a node. Example: graph_inspect { uri: "x" }.',
     } as VerbSpec;
     expect(describeTool(legacy).match(/Example:/g)).toHaveLength(1);
   });
@@ -44,6 +42,6 @@ describe("the one generator of tool guidance", () => {
   it("derives write from mutates, and reads the rest off the verb", () => {
     expect(verbCategory(find("sources update"))).toBe("write");
     expect(verbCategory(find("doctor"))).toBe("diagnostic");
-    expect(verbCategory(find("block list"))).toBe("read");
+    expect(verbCategory(find("recipe list"))).toBe("read");
   });
 });

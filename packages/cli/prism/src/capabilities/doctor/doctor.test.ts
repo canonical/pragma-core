@@ -18,14 +18,22 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runTask } from "@canonical/task/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PACKAGE_NAME, VERSION } from "../../constants.js";
+import {
+  BIN_NAME,
+  PACKAGE_NAME,
+  PROJECT_CONFIG_FILENAME,
+  VERSION,
+} from "../../constants.js";
 import type { ConfigLayers } from "../../kernel/config/types.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import { createQueryFacade } from "../../kernel/runtime/facade.js";
+import { embeddedManifest } from "../../kernel/runtime/graphpack/embedded.js";
 import { activePackPath, packDir } from "../../kernel/runtime/paths.js";
 import type {
   GlobalFlags,
@@ -129,6 +137,15 @@ function throwingStoreRuntime(cwd: string): PragmaRuntime {
 const byName = (data: DoctorData, name: string) =>
   data.checks.find((c) => c.name === name);
 
+/**
+ * The folder a release's bundled skills sit in inside its package — the
+ * basename of the distribution's `skillsDir`, the shape that marks a link as
+ * the distribution's own.
+ */
+const BUNDLED_DIR = basename(
+  fileURLToPath(installedDistribution().skillsDir ?? new URL("file:///")),
+);
+
 describe("doctor — shape & spread", () => {
   it("returns the environment checks plus one row per scoped target", async () => {
     // A fixture pack, not the distribution's own: the shape under test is the
@@ -189,7 +206,7 @@ describe("doctor — shape & spread", () => {
     ).toBe("skip");
     // No global config in the isolated XDG — an opt-in that is not set up yet.
     expect(byName(data, "config")?.status).toBe("available");
-    expect(byName(data, "config")?.remedy).toBe("pragma setup config");
+    expect(byName(data, "config")?.remedy).toBe(`${BIN_NAME} setup config`);
     await fixture.dispose();
   });
 });
@@ -211,8 +228,9 @@ describe("doctor — the pack-refs check", () => {
     // headline: four packs and two forty-character SHAs on one line was
     // unreadable, and every other multi-part check here already uses items.
     // The headline counts them; the items say which revision each one is.
-    expect(pkgRefs.detail).toContain("packs");
-    expect((pkgRefs.items?.length ?? 0) > 1).toBe(true);
+    const packs = embeddedManifest().sourceRef.split(",").length;
+    expect(pkgRefs.detail).toContain(`${packs} pack`);
+    expect(pkgRefs.items?.length).toBe(packs);
     for (const item of pkgRefs.items ?? []) {
       expect(item.label).not.toContain(",");
       // A git hash is cut to seven — the length every other tool in this
@@ -236,7 +254,7 @@ describe("doctor — the pack-refs check", () => {
     writeFileSync(
       join(dir, "manifest.json"),
       JSON.stringify({
-        name: "pragma",
+        name: BIN_NAME,
         version: "0.1.0",
         sourceRef: "t",
         contentHash: hash,
@@ -251,9 +269,9 @@ describe("doctor — the pack-refs check", () => {
     expect(pkgRefs.status).toBe("pass");
     expect(pkgRefs.detail).toContain("shipped with the CLI");
     expect(pkgRefs.detail).toContain(
-      "a pack built by pragma 0.1.0 on 2026-09-10 is ignored",
+      `a pack built by ${BIN_NAME} 0.1.0 on 2026-09-10 is ignored`,
     );
-    expect(pkgRefs.detail).toContain("pragma sources reset");
+    expect(pkgRefs.detail).toContain(`${BIN_NAME} sources reset`);
     expect(pkgRefs.remedy).toBeUndefined();
   });
 
@@ -264,14 +282,14 @@ describe("doctor — the pack-refs check", () => {
     // pass by listing packs it is not actually reading from.
     const cwd = tmp("pragma-unbuilt-");
     writeFileSync(
-      join(cwd, "pragma.config.ts"),
+      join(cwd, PROJECT_CONFIG_FILENAME),
       'export default { packs: [{ name: "unbuilt", source: "file:///pragma-never-built" }] };\n',
     );
     const data = await runChecks(bootRuntime(FLAGS, cwd));
     const pkgRefs = byName(data, "pack refs");
     expect(pkgRefs?.status).toBe("fail");
     expect(pkgRefs?.detail).toContain("the store has not been built");
-    expect(pkgRefs?.remedy).toBe("pragma sources update");
+    expect(pkgRefs?.remedy).toBe(`${BIN_NAME} sources update`);
   });
 
   it("a project pointed at its own built pack passes, naming that pack", async () => {
@@ -360,16 +378,18 @@ describe("doctor — the scoped rows can see the GLOBAL scope", () => {
     writeFileSync(
       join(wsDir, "mcp_config.json"),
       JSON.stringify({
-        mcpServers: { pragma: { command: "pragma", args: ["mcp", "serve"] } },
+        mcpServers: {
+          [BIN_NAME]: { command: BIN_NAME, args: ["mcp", "serve"] },
+        },
       }),
     );
     // The row also verifies the command BOOTS, so put a `pragma` on the
     // isolated PATH — otherwise the row correctly fails for a second reason.
     const binDir = process.env.PATH as string;
-    writeFileSync(join(binDir, "pragma"), "#!/bin/sh\nexit 0\n");
-    chmodSync(join(binDir, "pragma"), 0o755);
+    writeFileSync(join(binDir, BIN_NAME), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(binDir, BIN_NAME), 0o755);
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const global = rows.find((r) => r.name === "mcp" && r.scope === "global");
     expect(global?.status).toBe("pass");
     expect(
@@ -387,7 +407,7 @@ describe("doctor — the scoped rows can see the GLOBAL scope", () => {
     const cwd = tmp("pragma-doctor-proj-");
     mkdirSync(join(cwd, ".cursor"), { recursive: true });
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const project = rows.find((r) => r.name === "mcp" && r.scope === "project");
     expect(project?.status).toBe("skip");
     expect(project?.items?.some((i) => i.label.includes(".cursor"))).toBe(true);
@@ -405,7 +425,7 @@ describe("doctor — the harness inventory", () => {
     const cwd = tmp("pragma-doctor-proj-");
     mkdirSync(join(cwd, ".vscode"), { recursive: true }); // ⇒ VS Code detected
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const { global, project } = inventory(rows);
 
     // The project scope holds the hit — by NAME, with the file it resolves to.
@@ -440,7 +460,7 @@ describe("doctor — the harness inventory", () => {
       recursive: true,
     });
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const { global } = inventory(rows);
 
     expect(global?.status).toBe("pass");
@@ -454,14 +474,14 @@ describe("doctor — the harness inventory", () => {
       (r) => r.name === "mcp" && r.scope === "global",
     );
     expect(globalMcp?.status).toBe("available");
-    expect(globalMcp?.remedy).toBe("pragma setup mcp");
+    expect(globalMcp?.remedy).toBe(`${BIN_NAME} setup mcp`);
   });
 
   it("--verbose lists every registry harness, undetected ones as a NON-failing skip", async () => {
     const cwd = tmp("pragma-doctor-proj-");
     mkdirSync(join(cwd, ".vscode"), { recursive: true });
 
-    const rows = await scopedChecks(bootRuntime(VERBOSE, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(VERBOSE, cwd), BIN_NAME);
     const { global, project } = inventory(rows);
 
     // Every harness the registry knows, in both scopes.
@@ -498,7 +518,7 @@ describe("doctor — the harness inventory", () => {
     // an internal word for the answer instead of giving it.
     const rows = await scopedChecks(
       bootRuntime(VERBOSE, tmp("pragma-doctor-proj-")),
-      "pragma",
+      BIN_NAME,
     );
     const { global, project } = inventory(rows);
 
@@ -515,7 +535,7 @@ describe("doctor — the harness inventory", () => {
     expect(windsurfProject?.status).toBe("skip");
   });
 
-  it("reports a harness whose pragma entry is current as registered", async () => {
+  it("reports a harness whose entry for the binary is current as registered", async () => {
     const cwd = tmp("pragma-doctor-proj-");
     mkdirSync(join(cwd, ".vscode"), { recursive: true });
     // Byte-for-byte what a project-scope `setup mcp` writes for VS Code: its
@@ -523,11 +543,13 @@ describe("doctor — the harness inventory", () => {
     writeFileSync(
       join(cwd, ".vscode", "mcp.json"),
       JSON.stringify({
-        servers: { pragma: { command: "pragma", args: ["mcp", "serve"], cwd } },
+        servers: {
+          [BIN_NAME]: { command: BIN_NAME, args: ["mcp", "serve"], cwd },
+        },
       }),
     );
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const { project } = inventory(rows);
     expect(project?.detail).toBe("1 detected · 1 registered");
     const vscode = project?.items?.find((i) => i.label === "VS Code");
@@ -570,11 +592,13 @@ describe("doctor — the harness inventory", () => {
     writeFileSync(
       join(cwd, ".vscode", "mcp.json"),
       JSON.stringify({
-        servers: { pragma: { command: "pragma", args: ["mcp", "serve"], cwd } },
+        servers: {
+          [BIN_NAME]: { command: BIN_NAME, args: ["mcp", "serve"], cwd },
+        },
       }),
     );
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const { project } = inventory(rows);
     expect(project?.detail).toBe("2 detected · 1 registered");
 
@@ -596,7 +620,7 @@ describe("doctor — a blocked skill link path is never reported as current", ()
     // the row counted the blocked path as healthy and said "links current"
     // where no link exists at all.
     const cwd = tmp("pragma-doctor-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -605,7 +629,7 @@ describe("doctor — a blocked skill link path is never reported as current", ()
     // A hand-placed directory sitting exactly where the link would go.
     mkdirSync(join(cwd, ".agents", "skills", "my-skill"), { recursive: true });
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const row = rows.find((r) => r.name === "skills" && r.scope === "project");
     expect(row?.status).not.toBe("pass");
     expect(row?.detail).toContain("real directory");
@@ -620,7 +644,7 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
     // the row said "links current" over a skill the running CLI no longer
     // ships. It is `available` — setup replaces it — never a `fail`.
     const cwd = tmp("pragma-doctor-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -629,8 +653,8 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
     const old = join(
       cwd,
       "node_modules",
-      "pragma-cli@0.36.0",
-      "bundled-skills",
+      "recipes-cli@0.36.0",
+      BUNDLED_DIR,
       "my-skill",
     );
     mkdirSync(old, { recursive: true });
@@ -646,16 +670,16 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
     mkdirSync(linkDir, { recursive: true });
     symlinkSync(old, join(linkDir, "my-skill"));
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const row = rows.find((r) => r.name === "skills" && r.scope === "project");
     expect(row?.status).toBe("available");
     expect(row?.detail).toBe("1 of 1 links is stale");
-    expect(row?.remedy).toBe("pragma setup skills --local");
+    expect(row?.remedy).toBe(`${BIN_NAME} setup skills --local`);
     expect(row?.items).toEqual([
       {
         label: `.${sep}${join(".agents", "skills", "my-skill")}`,
         status: "available",
-        detail: `links to the copy shipped with pragma 0.36.0; the running CLI is ${VERSION}`,
+        detail: `links to the copy shipped with ${BIN_NAME} 0.36.0; the running CLI is ${VERSION}`,
       },
     ]);
 
@@ -663,7 +687,7 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
     await runTask(
       composeSkills(await detectSkills(bootRuntime(FLAGS, cwd), "project")),
     );
-    const after = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const after = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const fixed = after.find(
       (r) => r.name === "skills" && r.scope === "project",
     );
@@ -673,7 +697,7 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
 
   it("a copied skill that has drifted is named as such beside the real-directory remedy", async () => {
     const cwd = tmp("pragma-doctor-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -683,7 +707,7 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
     mkdirSync(copy, { recursive: true });
     writeFileSync(join(copy, "SKILL.md"), "an older copy\n");
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const row = rows.find((r) => r.name === "skills" && r.scope === "project");
     expect(row?.status).toBe("available");
     expect(row?.detail).toContain("real directory");
@@ -697,7 +721,7 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
     // The user's own link into their own checkout. Identical content is
     // current, whoever made the link; drifted content is theirs to settle.
     const cwd = tmp("pragma-doctor-proj-");
-    const skillDir = join(cwd, ".pragma", "skills", "my-skill");
+    const skillDir = join(cwd, `.${BIN_NAME}`, "skills", "my-skill");
     mkdirSync(skillDir, { recursive: true });
     writeFileSync(
       join(skillDir, "SKILL.md"),
@@ -710,13 +734,13 @@ describe("doctor — a skill link that no longer matches what the CLI ships is s
     mkdirSync(linkDir, { recursive: true });
     symlinkSync(mine, join(linkDir, "my-skill"));
 
-    const same = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const same = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     expect(
       same.find((r) => r.name === "skills" && r.scope === "project")?.status,
     ).toBe("pass");
 
     writeFileSync(join(mine, "SKILL.md"), "my own edits\n");
-    const drifted = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const drifted = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const row = drifted.find(
       (r) => r.name === "skills" && r.scope === "project",
     );
@@ -735,9 +759,9 @@ describe("doctor — an EMPTY skills root is not diagnosed as an ABSENT one", ()
     // they were looking at the directory. Both surfaces read the same
     // `rootExists` the detection already carries.
     const cwd = tmp("pragma-doctor-proj-");
-    mkdirSync(join(cwd, ".pragma", "skills"), { recursive: true });
+    mkdirSync(join(cwd, `.${BIN_NAME}`, "skills"), { recursive: true });
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const row = rows.find((r) => r.name === "skills" && r.scope === "project");
     expect(row?.status).toBe("skip"); // still nothing to reconcile...
     expect(row?.detail).toContain("is empty"); // ...for the true reason
@@ -747,7 +771,7 @@ describe("doctor — an EMPTY skills root is not diagnosed as an ABSENT one", ()
   it("still reports a missing project skills root as absent", async () => {
     const rows = await scopedChecks(
       bootRuntime(FLAGS, tmp("pragma-doctor-proj-")),
-      "pragma",
+      BIN_NAME,
     );
     const row = rows.find((r) => r.name === "skills" && r.scope === "project");
     expect(row?.status).toBe("skip");
@@ -764,12 +788,12 @@ describe("doctor — an unconfigured opt-in integration is available, not a faul
     const cwd = tmp("pragma-doctor-proj-");
     mkdirSync(join(cwd, ".windsurf"), { recursive: true }); // ⇒ Windsurf detected
 
-    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), "pragma");
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
     const check = rows.find((r) => r.name === "mcp" && r.scope === "global");
     expect(check?.status).toBe("available");
     expect(check?.detail).toContain("not registered");
     // The fix is the target's own invocation, derived from the row's id + scope.
-    expect(check?.remedy).toBe("pragma setup mcp");
+    expect(check?.remedy).toBe(`${BIN_NAME} setup mcp`);
   });
 });
 
@@ -792,7 +816,7 @@ describe("doctor — the lsp row's per-editor provenance", () => {
   const lspRow = async (probe?: FsProbe) => {
     const rows = await scopedChecks(
       bootRuntime(FLAGS, tmp("pragma-doctor-proj-")),
-      "pragma",
+      BIN_NAME,
       probe,
     );
     return rows.find((r) => r.name === "lsp");
@@ -807,7 +831,7 @@ describe("doctor — the lsp row's per-editor provenance", () => {
     // Nothing installed yet, so the row is the optional integration it is —
     // and its derived fix keeps the "every available row has a remedy" rule.
     expect(lsp?.status).toBe("available");
-    expect(lsp?.remedy).toBe("pragma setup lsp");
+    expect(lsp?.remedy).toBe(`${BIN_NAME} setup lsp`);
     expect(lsp?.items?.map((i) => i.label)).toEqual(["VSCodium"]);
     expect(lsp?.items?.[0]?.status).toBe("available");
     expect(lsp?.items?.[0]?.detail).toContain("via PATH");
@@ -853,7 +877,7 @@ describe("doctor — the lsp row's per-editor provenance", () => {
     // There is no marketplace listing, so the line gives both halves a
     // home-manager user needs: where the VSIX comes from, and how to declare it.
     expect(lsp?.remedy).toContain("buildVscodeExtension");
-    expect(lsp?.remedy).toContain("terrazzo-lsp.vsix");
+    expect(lsp?.remedy).toContain("recipes-lsp.vsix");
     expect(lsp?.remedy).not.toContain("\n");
   });
 
@@ -881,7 +905,7 @@ describe("doctor — the lsp row's per-editor provenance", () => {
       ["VSCodium", "skip"],
     ]);
     // The derived fix stands, because there is still something to install.
-    expect(lsp?.remedy).toBe("pragma setup lsp");
+    expect(lsp?.remedy).toBe(`${BIN_NAME} setup lsp`);
   });
 
   it("reports an installed editor as a pass, provenance included", async () => {
@@ -893,7 +917,7 @@ describe("doctor — the lsp row's per-editor provenance", () => {
         process.env.HOME as string,
         ".vscode-oss",
         "extensions",
-        "canonical.terrazzo-lsp-extension-1.2.3",
+        "example.recipes-lsp-extension-1.2.3",
       ),
       { recursive: true },
     );
@@ -919,7 +943,7 @@ describe("doctor — the lsp row's per-editor provenance", () => {
       ".vscode-oss",
       "extensions",
     );
-    mkdirSync(join(extensions, "canonical.terrazzo-lsp-extension-1.2.3"), {
+    mkdirSync(join(extensions, "example.recipes-lsp-extension-1.2.3"), {
       recursive: true,
     });
 
@@ -953,7 +977,7 @@ describe("doctor — an unwritable MCP location", () => {
 
     const rows = await scopedChecks(
       bootRuntime(FLAGS, cwd),
-      "pragma",
+      BIN_NAME,
       storeProbe(cwd, "4b5c6d-project"),
     );
     const mcp = rows.find((r) => r.name === "mcp" && r.scope === "project");
@@ -964,7 +988,7 @@ describe("doctor — an unwritable MCP location", () => {
     // The exact entry a write would have emitted, so what the user declares
     // classifies as registered next time rather than as drift.
     expect(mcp?.remedy).toContain('"servers"');
-    expect(mcp?.remedy).toContain('"pragma"');
+    expect(mcp?.remedy).toContain(`"${BIN_NAME}"`);
     expect(mcp?.remedy).not.toContain("\n");
   });
 
@@ -976,7 +1000,7 @@ describe("doctor — an unwritable MCP location", () => {
     // "registered, but `pragma` is not on PATH" — this case is about the
     // DENOMINATOR, and a failing sibling would decide the row instead.
     const binDir = tmp("pragma-doctor-bin-");
-    writeFileSync(join(binDir, "pragma"), "");
+    writeFileSync(join(binDir, BIN_NAME), "");
     process.env.PATH = binDir;
     mkdirSync(join(cwd, ".vscode"), { recursive: true });
     mkdirSync(join(cwd, ".roo"), { recursive: true });
@@ -984,14 +1008,14 @@ describe("doctor — an unwritable MCP location", () => {
       join(cwd, ".roo", "mcp.json"),
       JSON.stringify({
         mcpServers: {
-          pragma: { command: "pragma", args: ["mcp", "serve"], cwd },
+          [BIN_NAME]: { command: BIN_NAME, args: ["mcp", "serve"], cwd },
         },
       }),
     );
 
     const rows = await scopedChecks(
       bootRuntime(FLAGS, cwd),
-      "pragma",
+      BIN_NAME,
       storeProbe(join(cwd, ".vscode"), "7e8f9a-vscode"),
     );
     const mcp = rows.find((r) => r.name === "mcp" && r.scope === "project");

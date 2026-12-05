@@ -5,6 +5,10 @@ import {
   OWL_EXPORT_PREFIXES,
   OWL_EXPORT_TTL,
 } from "../../../testing/fixtures/graph/owlExport.js";
+import {
+  RECIPE_PREFIXES,
+  RECIPE_TTL,
+} from "../../../testing/fixtures/packs/recipe.js";
 import { entityTotal } from "../../completion/entitySource.js";
 import { VOCABULARY } from "../../vocabulary.js";
 import { buildIndex } from "./buildIndex.js";
@@ -141,12 +145,15 @@ describe("buildIndex — real-data counters/classifiers (backlog A)", () => {
  * there and take the whole pack build down with it.
  */
 describe("buildIndex — the declared alternative-name property", () => {
+  // The recipe graph authors the declared property (`ex:title`) on every
+  // recipe, so the bound case has names to project and the unbound case has
+  // the same graph with nothing to project them through.
   let store: Store;
 
   beforeAll(async () => {
     store = await createStore({
-      sources: [{ content: OWL_EXPORT_TTL, path: "owl-export.ttl" }],
-      prefixes: OWL_EXPORT_PREFIXES,
+      sources: [{ content: RECIPE_TTL, path: "recipes.ttl" }],
+      prefixes: RECIPE_PREFIXES,
     });
   });
 
@@ -155,7 +162,7 @@ describe("buildIndex — the declared alternative-name property", () => {
   });
 
   it("projects it into altNames when the pack binds its prefix", async () => {
-    const index = await buildIndex(store, OWL_EXPORT_PREFIXES, "bound");
+    const index = await buildIndex(store, RECIPE_PREFIXES, "bound");
     const named = index.entities.filter((entity) => entity.altNames);
     expect(named.length).toBeGreaterThan(0);
     expect(named.at(0)?.altNames?.length).toBeGreaterThan(0);
@@ -165,11 +172,10 @@ describe("buildIndex — the declared alternative-name property", () => {
     // Unbind the prefix the DECLARATION uses, whatever it is — the subject here
     // is the declared property, so naming a prefix would couple this case to
     // today's values and quietly stop testing anything if they moved.
-    const declared = VOCABULARY.altName.slice(
-      0,
-      VOCABULARY.altName.indexOf(":"),
-    );
-    const { [declared]: _unbound, ...withoutDomain } = OWL_EXPORT_PREFIXES;
+    const altName = VOCABULARY?.altName ?? "";
+    const declared = altName.slice(0, altName.indexOf(":"));
+    expect(declared in RECIPE_PREFIXES).toBe(true);
+    const { [declared]: _unbound, ...withoutDomain } = RECIPE_PREFIXES;
     const index = await buildIndex(store, withoutDomain, "unbound");
     // The graph is unchanged, so every entity is still indexed…
     expect(index.entities.length).toBeGreaterThan(0);

@@ -63,8 +63,8 @@ describe("emitReference", () => {
     });
 
     it("renders a read verb's usage, args, flags, attributes, and examples", () => {
-      expect(commands).toContain("### pragma gizmo scan");
-      expect(commands).toContain("pragma gizmo scan [targets...] [options]");
+      expect(commands).toContain("### recipes gizmo scan");
+      expect(commands).toContain("recipes gizmo scan [targets...] [options]");
       // Optional variadic positional token.
       expect(commands).toContain("| `[targets...]` | no |");
       // Enum flag: escaped pipe token, enum values, and default in the description.
@@ -84,27 +84,27 @@ describe("emitReference", () => {
     });
 
     it("marks a store-backed destructive mutation's CLI attributes", () => {
-      expect(commands).toContain("### pragma gizmo wipe");
-      expect(commands).toContain("pragma gizmo wipe <path>");
+      expect(commands).toContain("### recipes gizmo wipe");
+      expect(commands).toContain("recipes gizmo wipe <path>");
       expect(commands).toContain(
-        "- Store: reads the local store (`pragma sources update` builds it).",
+        "- Store: reads the local store (`recipes sources update` builds it).",
       );
       expect(commands).toContain("- Mutation: plan-first");
     });
 
     it("marks a visible verb withheld from MCP", () => {
-      expect(commands).toContain("### pragma gizmo local");
+      expect(commands).toContain("### recipes gizmo local");
       expect(commands).toContain("- MCP: not exposed (CLI-only).");
     });
 
     it("renders a self-verb with no sub-command in its invocation", () => {
-      expect(commands).toContain("### pragma ping");
-      expect(commands).toContain("```\npragma ping\n```");
+      expect(commands).toContain("### recipes ping");
+      expect(commands).toContain("```\nrecipes ping\n```");
     });
 
     it("falls back to the summary when a verb has no doc", () => {
       // `ping` has no `doc`; its summary is the section body.
-      const pingSection = commands.slice(commands.indexOf("### pragma ping"));
+      const pingSection = commands.slice(commands.indexOf("### recipes ping"));
       expect(pingSection).toContain("Ping the gizmo host.");
     });
   });

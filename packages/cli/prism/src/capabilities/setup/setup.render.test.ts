@@ -236,7 +236,7 @@ describe("the recap is the plan replayed", () => {
         "  ✓ mcp          2 config files — 2 added",
         "  ✓ skills       2 skills linked into 2 folders — linked",
         "",
-        "Check this again any time with `pragma doctor`.",
+        "Check this again any time with `recipes doctor`.",
       ].join("\n"),
     );
   });

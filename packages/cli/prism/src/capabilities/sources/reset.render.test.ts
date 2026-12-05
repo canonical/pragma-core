@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BIN_NAME } from "../../constants.js";
 import { resetFormatters } from "./reset.render.js";
 
 const REMOVED = {
@@ -27,7 +28,7 @@ describe("sources reset formatters", () => {
       "Removed this project's pack pointer (was 0e82d35c6668).",
     );
     expect(out).toContain(
-      "reads need `pragma sources update` before they can answer",
+      `reads need \`${BIN_NAME} sources update\` before they can answer`,
     );
   });
 });

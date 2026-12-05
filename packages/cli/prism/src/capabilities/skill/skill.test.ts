@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { BIN_NAME } from "../../constants.js";
 import { verbKey } from "../../kernel/packs/uniqueness.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import type { PragmaRuntime } from "../../kernel/runtime/types.js";
@@ -19,6 +20,7 @@ import {
   bundledSkillsDir,
   type DiscoveredSkill,
   discoverSkillsFrom,
+  projectSkillsDir,
 } from "./discover.js";
 import { skillModule } from "./index.js";
 import { skillListFormatters } from "./render.js";
@@ -35,7 +37,7 @@ let projectDir: string;
 let rt: PragmaRuntime;
 
 function writeSkill(name: string, body: string): void {
-  const dir = join(projectDir, ".pragma", "skills", name);
+  const dir = join(projectSkillsDir(projectDir), name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "SKILL.md"), body);
 }
@@ -51,7 +53,7 @@ beforeAll(() => {
     "---\nname: pdf\ndescription: Work with PDF files.\nprompt: true\nlicense: MIT\n---\nUse this for PDFs.",
   );
   // A folder with no SKILL.md is skipped gracefully.
-  mkdirSync(join(projectDir, ".pragma", "skills", "empty"), {
+  mkdirSync(join(projectSkillsDir(projectDir), "empty"), {
     recursive: true,
   });
   rt = bootRuntime(TEST_FLAGS, projectDir);
@@ -104,12 +106,12 @@ describe("skill list empty-state (U5)", () => {
     expect(skillListFormatters.plain([])).toBe("");
     const notice = skillListFormatters.notice?.([]);
     expect(notice).toContain("No skills found");
-    expect(notice).toContain("pragma sources update");
+    expect(notice).toContain(`${BIN_NAME} sources update`);
   });
 
   it("llm output announces zero and guides, json stays []", () => {
     expect(skillListFormatters.llm([])).toContain("Skills (0)");
-    expect(skillListFormatters.llm([])).toContain("pragma sources update");
+    expect(skillListFormatters.llm([])).toContain(`${BIN_NAME} sources update`);
     expect(skillListFormatters.json([])).toBe("[]");
   });
 });
@@ -124,13 +126,13 @@ describe("skill precedence (project overrides installed)", () => {
     precedenceDir = mkdtempSync(join(tmpdir(), "pragma-skills-proj-"));
     installedHome = mkdtempSync(join(tmpdir(), "pragma-skills-installed-"));
     // An installed skill and a project skill both claim the name `shared`.
-    const installed = join(installedHome, "pragma", "skills", "shared");
+    const installed = join(installedHome, BIN_NAME, "skills", "shared");
     mkdirSync(installed, { recursive: true });
     writeFileSync(
       join(installed, "SKILL.md"),
       "---\nname: shared\ndescription: INSTALLED copy.\n---\nInstalled body.",
     );
-    const project = join(precedenceDir, ".pragma", "skills", "shared");
+    const project = join(projectSkillsDir(precedenceDir), "shared");
     mkdirSync(project, { recursive: true });
     writeFileSync(
       join(project, "SKILL.md"),

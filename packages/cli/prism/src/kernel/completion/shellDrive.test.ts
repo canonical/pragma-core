@@ -269,21 +269,15 @@ function parses(shell: string, script: string): number | null {
   return spawnSync(shell, ["-n", file], { encoding: "utf-8" }).status;
 }
 
-/** The argv the protocol pins for `pragma block lookup ds:global.component.but`. */
-const PROTOCOL_ARGV = [
-  "__complete",
-  "--",
-  "block",
-  "lookup",
-  "ds:global.component.but",
-];
+/** The argv the protocol pins for `<bin> recipe lookup ex:panc`. */
+const PROTOCOL_ARGV = ["__complete", "--", "recipe", "lookup", "ex:panc"];
 
 describe("generated bash — --flag=value wordbreak (M1)", () => {
   it("routes --format=<TAB> to the format values (not nouns/positionals)", () => {
     // Default COMP_WORDBREAKS split: `--format` `=` `` (empty current word).
     const { reply } = driveBash(
       fixture.bash,
-      ["pragma", "--format", "=", ""],
+      [BIN_NAME, "--format", "=", ""],
       3,
     );
     expect(reply.sort()).toEqual(["json", "llm", "plain"]);
@@ -292,7 +286,7 @@ describe("generated bash — --flag=value wordbreak (M1)", () => {
   it("filters the value by the partial typed after =", () => {
     const { reply } = driveBash(
       fixture.bash,
-      ["pragma", "--format", "=", "j"],
+      [BIN_NAME, "--format", "=", "j"],
       3,
     );
     expect(reply).toEqual(["json"]);
@@ -303,14 +297,14 @@ describe("generated bash — --flag=value wordbreak (M1)", () => {
     // block's positional (which would offer entity/enum candidates instead).
     const { reply } = driveBash(
       fixture.bash,
-      ["pragma", "block", "get", "--format", "=", ""],
+      [BIN_NAME, "block", "get", "--format", "=", ""],
       5,
     );
     expect(reply.sort()).toEqual(["json", "llm", "plain"]);
   });
 
   it("still completes the space form --format <TAB> (unbroken)", () => {
-    const { reply } = driveBash(fixture.bash, ["pragma", "--format", ""], 2);
+    const { reply } = driveBash(fixture.bash, [BIN_NAME, "--format", ""], 2);
     expect(reply.sort()).toEqual(["json", "llm", "plain"]);
   });
 });
@@ -318,26 +312,26 @@ describe("generated bash — --flag=value wordbreak (M1)", () => {
 /** Live structural contexts, in the bash/zsh `words` + cursor-index form. */
 const STRUCTURE = [
   {
-    at: "pragma co",
-    words: ["pragma", "co"],
+    at: "co",
+    words: [BIN_NAME, "co"],
     cword: 1,
-    offers: ["colophon", "concept", "config"],
+    offers: ["colophon", "config"],
   },
   {
-    at: "pragma block <TAB>",
-    words: ["pragma", "block", ""],
+    at: "recipe <TAB>",
+    words: [BIN_NAME, "recipe", ""],
     cword: 2,
-    offers: ["list", "lookup", "sample"],
+    offers: ["list", "lookup"],
   },
   {
-    at: "pragma setup <TAB>",
-    words: ["pragma", "setup", ""],
+    at: "setup <TAB>",
+    words: [BIN_NAME, "setup", ""],
     cword: 2,
     offers: ["completions", "config", "lsp", "mcp", "skills"],
   },
   {
-    at: "pragma create <TAB>",
-    words: ["pragma", "create", ""],
+    at: "create <TAB>",
+    words: [BIN_NAME, "create", ""],
     cword: 2,
     offers: [
       "application",
@@ -349,26 +343,26 @@ const STRUCTURE = [
     ],
   },
   {
-    at: "pragma --format <TAB>",
-    words: ["pragma", "--format", ""],
+    at: "--format <TAB>",
+    words: [BIN_NAME, "--format", ""],
     cword: 2,
     offers: ["json", "llm", "plain"],
   },
   {
-    at: "pragma block lookup --<TAB>",
-    words: ["pragma", "block", "lookup", "--"],
+    at: "graph connect --<TAB>",
+    words: [BIN_NAME, "graph", "connect", "--"],
     cword: 3,
-    // The globals, plus the ONE flag this verb declares: `--tier`, which the
-    // block story earns by declaring a tier hierarchy. A verb's own flags are
-    // in the inlined table like the globals, so offering it still execs
-    // nothing.
+    // The globals, plus the flags this verb declares: `--hops` and `--paths`.
+    // A verb's own flags are in the inlined table like the globals, so
+    // offering them still execs nothing.
     offers: [
       "--detail",
       "--format",
       "--help",
+      "--hops",
       "--no-headers",
+      "--paths",
       "--quiet",
-      "--tier",
       "--verbose",
     ],
   },
@@ -380,28 +374,21 @@ const STRUCTURE = [
  * or leaked into the table fails rather than widening the expectation.
  */
 const NOUNS = [
-  "block",
   "capabilities",
   "colophon",
-  "concept",
   "config",
   "create",
   "doctor",
   "graph",
-  "implementation",
   "info",
   "mcp",
-  "modifier",
   "ontology",
   "prompt",
+  "recipe",
   "setup",
   "skill",
   "sources",
-  "standard",
-  "tier",
-  "token",
   "upgrade",
-  "variable",
   "version",
 ] as const;
 
@@ -432,11 +419,11 @@ describe("generated bash — the live grammar's script", () => {
     // silently dead and was green across 258 tests.
     const { reply, calls } = driveBash(
       live.bash,
-      ["pragma", "block", "lookup", "ds:global.component.but"],
+      [BIN_NAME, "recipe", "lookup", "ex:panc"],
       3,
     );
     expect(calls).toEqual([PROTOCOL_ARGV]);
-    expect(reply).toEqual(answersFor("ds:global.component.but"));
+    expect(reply).toEqual(answersFor("ex:panc"));
   });
 
   it("keeps an interleaved global value flag in the argv it delegates", () => {
@@ -445,22 +432,22 @@ describe("generated bash — the live grammar's script", () => {
     // send the flag AND its value, in place.
     const { calls } = driveBash(
       live.bash,
-      ["pragma", "block", "lookup", "--format", "json", "ds:g"],
+      [BIN_NAME, "recipe", "lookup", "--format", "json", "ex:p"],
       5,
     );
     expect(calls).toEqual([
-      ["__complete", "--", "block", "lookup", "--format", "json", "ds:g"],
+      ["__complete", "--", "recipe", "lookup", "--format", "json", "ex:p"],
     ]);
   });
 
   it("delegates a variadic second positional with both words in place", () => {
     const { calls } = driveBash(
       live.bash,
-      ["pragma", "standard", "lookup", "cs:a", "cs:code.arr"],
+      [BIN_NAME, "recipe", "lookup", "ex:a", "ex:pan"],
       4,
     );
     expect(calls).toEqual([
-      ["__complete", "--", "standard", "lookup", "cs:a", "cs:code.arr"],
+      ["__complete", "--", "recipe", "lookup", "ex:a", "ex:pan"],
     ]);
   });
 
@@ -468,12 +455,12 @@ describe("generated bash — the live grammar's script", () => {
     // `minChars` lives ONLY in the generated scripts — `__complete -- block
     // lookup d` answers with candidates. This is the gate that stops a stray
     // TAB from spawning a process, and nothing else observes it.
-    const one = driveBash(live.bash, ["pragma", "block", "lookup", "d"], 3);
+    const one = driveBash(live.bash, [BIN_NAME, "recipe", "lookup", "e"], 3);
     expect(one.reply).toEqual([]);
     expect(one.calls).toEqual([]);
 
-    const two = driveBash(live.bash, ["pragma", "block", "lookup", "ds"], 3);
-    expect(two.calls).toEqual([["__complete", "--", "block", "lookup", "ds"]]);
+    const two = driveBash(live.bash, [BIN_NAME, "recipe", "lookup", "ex"], 3);
+    expect(two.calls).toEqual([["__complete", "--", "recipe", "lookup", "ex"]]);
   });
 });
 
@@ -492,7 +479,7 @@ describe.skipIf(!hasShell("zsh"))(
     // test below, and the other five are asserted as the exact sets zsh really
     // returns. An `arrayContaining` here would be blind to the regression this
     // file exists to catch — a slot that offers EXTRA, wrong candidates.
-    it.each(STRUCTURE.filter((row) => row.at !== "pragma co"))(
+    it.each(STRUCTURE.filter((row) => row.at !== "co"))(
       "OFFERS exactly the candidates for $at, execing nothing",
       ({ words, cword, offers }) => {
         const { reply, calls } = driveZsh(live.zsh, words, cword);
@@ -502,7 +489,7 @@ describe.skipIf(!hasShell("zsh"))(
     );
 
     it("offers the WHOLE noun table for a partial noun, leaving the filtering to zsh", () => {
-      const { reply, calls } = driveZsh(live.zsh, ["pragma", "co"], 1);
+      const { reply, calls } = driveZsh(live.zsh, [BIN_NAME, "co"], 1);
       // The whole table is the claim, so assert the whole table: nouns that do
       // not start with `co` are offered too (the observable difference from
       // bash, which returns exactly two here), and none that the grammar does
@@ -514,24 +501,24 @@ describe.skipIf(!hasShell("zsh"))(
     it("hands __complete the SAME protocol argv bash does, and OFFERS the answer", () => {
       const { reply, calls } = driveZsh(
         live.zsh,
-        ["pragma", "block", "lookup", "ds:global.component.but"],
+        [BIN_NAME, "recipe", "lookup", "ex:panc"],
         3,
       );
       expect(calls).toEqual([PROTOCOL_ARGV]);
       // `_matches=()` before the `compadd` passes every other assertion here.
-      expect(reply).toEqual(answersFor("ds:global.component.but"));
+      expect(reply).toEqual(answersFor("ex:panc"));
     });
 
     it("gates the exec on minChars: one typed char execs nothing, two execs once", () => {
-      const one = driveZsh(live.zsh, ["pragma", "block", "lookup", "d"], 3);
+      const one = driveZsh(live.zsh, [BIN_NAME, "recipe", "lookup", "e"], 3);
       expect(one.reply).toEqual([]);
       expect(one.calls).toEqual([]);
 
       // The positive half keeps the negative one honest: a driver that failed
       // outright would also record nothing.
-      const two = driveZsh(live.zsh, ["pragma", "block", "lookup", "ds"], 3);
+      const two = driveZsh(live.zsh, [BIN_NAME, "recipe", "lookup", "ex"], 3);
       expect(two.calls).toEqual([
-        ["__complete", "--", "block", "lookup", "ds"],
+        ["__complete", "--", "recipe", "lookup", "ex"],
       ]);
     });
   },
@@ -545,14 +532,14 @@ describe.skipIf(!hasShell("fish"))(
     });
 
     it.each([
-      { line: "pragma co", offers: ["colophon", "concept", "config"] },
-      { line: "pragma block ", offers: ["list", "lookup", "sample"] },
+      { line: `${BIN_NAME} co`, offers: ["colophon", "config"] },
+      { line: `${BIN_NAME} recipe `, offers: ["list", "lookup"] },
       {
-        line: "pragma setup ",
+        line: `${BIN_NAME} setup `,
         offers: ["completions", "config", "lsp", "mcp", "skills"],
       },
       {
-        line: "pragma create ",
+        line: `${BIN_NAME} create `,
         offers: [
           "application",
           "component",
@@ -565,7 +552,7 @@ describe.skipIf(!hasShell("fish"))(
       // fish's own inline convention: it returns the whole `--flag=value` word,
       // not the bare value bash offers. Assert what fish returns.
       {
-        line: "pragma --format=",
+        line: `${BIN_NAME} --format=`,
         offers: ["--format=json", "--format=llm", "--format=plain"],
       },
     ])(
@@ -580,24 +567,27 @@ describe.skipIf(!hasShell("fish"))(
     it("hands __complete the SAME protocol argv bash does, and OFFERS the answer", () => {
       const { reply, calls } = driveFish(
         live.fish,
-        "pragma block lookup ds:global.component.but",
+        `${BIN_NAME} recipe lookup ex:panc`,
       );
       expect(calls).toEqual([PROTOCOL_ARGV]);
-      expect(reply).toEqual(answersFor("ds:global.component.but"));
+      expect(reply).toEqual(answersFor("ex:panc"));
     });
 
     it("answers `--<TAB>` with the flag names, execing nothing (as bash and zsh do)", () => {
       // The sixth `STRUCTURE` row, kept apart because it is where fish USED to
       // differ — measured, not assumed. fish evaluates EVERY `complete` rule
       // matching a position, not one exclusive `case` arm, so the positional's
-      // `-a "(pragma __complete -- …)"` fired alongside the flag-name rules the
+      // `-a "(<bin> __complete -- …)"` fired alongside the flag-name rules the
       // moment the token cleared `minChars` — and `--` is two characters. That
       // cost a process spawn per TAB on a flag name, and put whatever the
       // delegate answered for a `--` partial into the user's candidate list.
-      // The name-source positional rule now ANDs `__pragma_notflag`, so fish
+      // The name-source positional rule now ANDs `__<bin>_notflag`, so fish
       // holds `emitScripts.ts`'s "structure execs nothing" claim like the other
       // two families.
-      const { reply, calls } = driveFish(live.fish, "pragma block lookup --");
+      const { reply, calls } = driveFish(
+        live.fish,
+        `${BIN_NAME} recipe lookup --`,
+      );
       expect(calls).toEqual([]);
       expect(reply.sort()).toEqual(
         [
@@ -612,15 +602,15 @@ describe.skipIf(!hasShell("fish"))(
     });
 
     it("gates the exec on minChars: one typed char execs nothing, two execs once", () => {
-      const one = driveFish(live.fish, "pragma block lookup d");
+      const one = driveFish(live.fish, `${BIN_NAME} recipe lookup e`);
       expect(one.reply).toEqual([]);
       expect(one.calls).toEqual([]);
 
       // The positive half keeps the negative one honest: a driver that failed
       // outright would also record nothing.
-      const two = driveFish(live.fish, "pragma block lookup ds");
+      const two = driveFish(live.fish, `${BIN_NAME} recipe lookup ex`);
       expect(two.calls).toEqual([
-        ["__complete", "--", "block", "lookup", "ds"],
+        ["__complete", "--", "recipe", "lookup", "ex"],
       ]);
     });
   },

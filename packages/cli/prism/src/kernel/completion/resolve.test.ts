@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ENV_PREFIX } from "../../constants.js";
 import {
   completionFixture,
   fixtureNameEnv,
@@ -151,7 +152,7 @@ describe("resolveRequest — source table (PROTECTED)", () => {
   });
 
   it("reserved/unknown source kinds resolve to nothing with a reason", async () => {
-    vi.stubEnv("PRAGMA_COMPLETE_DEBUG", "1");
+    vi.stubEnv(`${ENV_PREFIX}_COMPLETE_DEBUG`, "1");
     const write = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);
@@ -191,7 +192,7 @@ describe("resolveRequest — nothing contexts (PROTECTED)", () => {
   });
 
   it("logs the nothing reason on the debug channel", async () => {
-    vi.stubEnv("PRAGMA_COMPLETE_DEBUG", "1");
+    vi.stubEnv(`${ENV_PREFIX}_COMPLETE_DEBUG`, "1");
     const write = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);

@@ -19,6 +19,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { BIN_NAME, PROJECT_CONFIG_FILENAME } from "../../../constants.js";
 import { emitScripts } from "../../../kernel/completion/emitScripts.js";
 import { capabilities } from "../../index.js";
 import { detectCompletions } from "../../setup/operations/setupCompletions.js";
@@ -47,7 +48,7 @@ beforeEach(() => {
   // now verifies that it can. Put one on an isolated PATH so these cases are
   // about the SCRIPT rather than about the host's install.
   const bin = tmp();
-  writeFileSync(join(bin, "pragma"), "");
+  writeFileSync(join(bin, BIN_NAME), "");
   process.env.PATH = bin;
 });
 afterEach(() => {
@@ -92,7 +93,7 @@ function wireZfunc(): void {
 }
 
 describe("checkShellCompletions — effect test (gate 1)", () => {
-  it("passes the resolver gate: `pragma <TAB>` resolves nouns", async () => {
+  it("passes the resolver gate: `<bin> <TAB>` resolves nouns", async () => {
     // No shell → skip, but only AFTER the resolver answered — the detail proves
     // the effect test ran and succeeded. The proof is the same fact worded for
     // a reader ("pragma answers `<TAB>`") rather than as "resolver OK": the
@@ -108,7 +109,7 @@ describe("checkShellCompletions — install probe (gate 2)", () => {
     const result = await check(tmp(), "bash");
     expect(result.status).toBe("available");
     expect(result.detail).toMatch(/not installed/);
-    expect(result.remedy).toBe("pragma setup completions");
+    expect(result.remedy).toBe(`${BIN_NAME} setup completions`);
   });
 
   it("does not claim a script is installed when the binary is off PATH", async () => {
@@ -161,7 +162,7 @@ describe("checkShellCompletions — install probe (gate 2)", () => {
     const result = await check(tmp(), "bash");
     expect(result.status).toBe("fail");
     expect(result.detail).toMatch(/out of date/);
-    expect(result.remedy).toBe("pragma setup completions");
+    expect(result.remedy).toBe(`${BIN_NAME} setup completions`);
   });
 
   it("does NOT condemn the global script for one project's `completion` config", async () => {
@@ -176,7 +177,7 @@ describe("checkShellCompletions — install probe (gate 2)", () => {
     installScript("bash");
     const cwd = tmp();
     writeFileSync(
-      join(cwd, "pragma.config.ts"),
+      join(cwd, PROJECT_CONFIG_FILENAME),
       "export default { completion: { minChars: 5 } };\n",
     );
     expect(

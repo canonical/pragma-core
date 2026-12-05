@@ -20,135 +20,89 @@ import type { PackDefinition } from "../kernel/packs/types.js";
 import { distributionSource } from "../kernel/packs/types.js";
 import { verbKey } from "../kernel/packs/uniqueness.js";
 import { executeVerb } from "../kernel/project/cli/dispatch.js";
-import { DEFAULT_PREFIX_MAP } from "../kernel/render/prefixes.js";
 import type { PragmaRuntime } from "../kernel/runtime/types.js";
+import { declareVerbs } from "../kernel/spec/call.js";
 import type { VerbSpec } from "../kernel/spec/types.js";
+import { recipePack } from "../testing/fixtures/packs/recipe.js";
+import { dishStory } from "../testing/fixtures/stories/kernelStories.js";
 import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { declaredStories } from "./distribution.js";
 
-/** A story `pragma.conf.ts` declares — absent means it was renamed or dropped. */
-function storyFor(noun: string): PackDefinition {
-  const story = declaredStories.get(noun);
-  if (!story) throw new Error(`pragma.conf.ts declares no story for "${noun}"`);
-  return story;
-}
+/** The example stories, each with a different empty-state recovery. */
+const recovering: PackDefinition = {
+  ...recipePack,
+  noun: "menu",
+  list: {
+    ...(recipePack.list as NonNullable<PackDefinition["list"]>),
+    emptyRecovery: {
+      message: "The menu is built from the recipe packs.",
+      call: { verb: "sources update" },
+    },
+  },
+};
+const pointing: PackDefinition = {
+  ...dishStory,
+  list: {
+    ...(dishStory.list as NonNullable<PackDefinition["list"]>),
+    // A noun whose empty answer is never staleness: it points at the verb that
+    // reads the vocabulary its filter is drawn from.
+    emptyRecovery: {
+      message: "Cuisines come from the graph — read them out.",
+      call: { verb: "dish cuisines" },
+    },
+  },
+};
 
 const PREFIXES = {
-  ds: "https://ds.canonical.com/",
-  cs: "https://ds.canonical.com/code-standards/",
-  // The `standard` list query names `skos:broader` for its category roll-up —
-  // a CORE prefix on the real build path, which this in-memory helper bypasses.
-  skos: "http://www.w3.org/2004/02/skos/core#",
+  ex: "https://example.com/recipes#",
   owl: "http://www.w3.org/2002/07/owl#",
   rdfs: "http://www.w3.org/2000/01/rdf-schema#",
   xsd: "http://www.w3.org/2001/XMLSchema#",
-  dt: "https://dt.canonical.com/",
-  "dt-web": "https://dt.canonical.com/platform/web/",
-  "w3c-tokens": "https://dt.canonical.com/w3c-tokens/",
-  anatomy: "https://anatomy.canonical.com/",
-  sh: "http://www.w3.org/ns/shacl#",
-  rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
 };
 
-// The ontology (TBox) with NO individuals — a booted-but-empty store.
+// The recipe ontology (TBox) with NO individuals — a booted-but-empty store.
+// It binds every term the reads name, so they answer the empty list this suite
+// is about instead of failing as an unbuilt store.
 const TTL = `
-@prefix ds: <https://ds.canonical.com/> .
-@prefix cs: <https://ds.canonical.com/code-standards/> .
-@prefix dt: <https://dt.canonical.com/> .
-@prefix dt-web: <https://dt.canonical.com/platform/web/> .
-@prefix w3c-tokens: <https://dt.canonical.com/w3c-tokens/> .
-@prefix anatomy: <https://anatomy.canonical.com/> .
-@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ex: <https://example.com/recipes#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-ds:ModifierFamily a owl:Class .
-ds:Modifier a owl:Class .
-cs:CodeStandard a owl:Class .
-cs:Category a owl:Class .
-ds:name a owl:DatatypeProperty ; rdfs:domain ds:ModifierFamily ; rdfs:range xsd:string .
-ds:hasModifier a owl:ObjectProperty ; rdfs:domain ds:ModifierFamily ; rdfs:range ds:Modifier .
-ds:modifierFamily a owl:ObjectProperty ; rdfs:domain ds:Modifier ; rdfs:range ds:ModifierFamily .
-cs:description a owl:DatatypeProperty ; rdfs:domain cs:CodeStandard ; rdfs:range xsd:string .
-cs:slug a owl:DatatypeProperty ; rdfs:domain cs:Category ; rdfs:range xsd:string .
-# The token strata's TBox, which replaces the retired ds:Token declarations: the
-# story reads dt: and w3c-tokens: now, and a booted-but-empty store has to BIND
-# the terms a declared read names or the read fails as an unbuilt store instead
-# of answering the empty list this suite is about. Declarations only — no
-# individuals — which is the whole point of the fixture.
-dt:TokenSymbol a owl:Class .
-dt:ResolvedValue a owl:Class .
-dt:Variable a owl:Class .
-dt:Declaration a owl:Class .
-dt:Coordinate a owl:Class .
-dt:Tier a owl:Class .
-dt:Visibility a owl:Class .
-w3c-tokens:Token a owl:Class .
-w3c-tokens:TokenType a owl:Class .
-dt:channelOf a owl:ObjectProperty ; rdfs:range dt:TokenSymbol .
-dt:symbol a owl:ObjectProperty ; rdfs:range dt:TokenSymbol .
-dt:tokenType a owl:ObjectProperty ; rdfs:range w3c-tokens:TokenType .
-dt:covers a owl:ObjectProperty ; rdfs:range dt:TokenSymbol .
-dt:forSymbol a owl:ObjectProperty ; rdfs:range dt:TokenSymbol .
-dt:coordinate a owl:ObjectProperty ; rdfs:range dt:Coordinate .
-dt:derivedFrom a owl:ObjectProperty ; rdfs:range dt:TokenSymbol .
-dt:resolutionChain a owl:ObjectProperty .
-dt:resolvesTo a owl:DatatypeProperty ; rdfs:range xsd:string .
-dt:ofSymbol a owl:ObjectProperty ; rdfs:range dt:TokenSymbol .
-dt:tier a owl:ObjectProperty ; rdfs:range dt:Tier .
-dt:visibility a owl:ObjectProperty ; rdfs:range dt:Visibility .
-dt:declaredAt a owl:ObjectProperty ; rdfs:range dt:Declaration .
-dt:under a owl:ObjectProperty .
-dt:emits a owl:DatatypeProperty ; rdfs:range xsd:string .
-dt:at a owl:DatatypeProperty ; rdfs:range xsd:string .
-dt:alsoAt a owl:ObjectProperty ; rdfs:range dt:Coordinate .
-dt:derives a owl:ObjectProperty .
-dt:references a owl:ObjectProperty .
-dt:selectsCoordinate a owl:ObjectProperty ; rdfs:range dt:Coordinate .
-dt-web:selector a owl:DatatypeProperty ; rdfs:range xsd:string .
-dt-web:inAtRule a owl:ObjectProperty .
-w3c-tokens:description a owl:DatatypeProperty ; rdfs:range xsd:string .
-w3c-tokens:inFile a owl:ObjectProperty .
-w3c-tokens:path a owl:DatatypeProperty ; rdfs:range xsd:string .
-anatomy:StyleKey a owl:Class .
-anatomy:styleKey a owl:DatatypeProperty ; rdfs:range xsd:string .
-anatomy:styleState a owl:DatatypeProperty ; rdfs:range xsd:string .
-ds:hasTokenBinding a owl:ObjectProperty .
-ds:consumesSymbol a owl:ObjectProperty ; rdfs:range dt:TokenSymbol .
-ds:rank a owl:DatatypeProperty .
-ds:node a owl:DatatypeProperty .
-ds:viaBlock a owl:ObjectProperty .
+ex:Recipe a owl:Class .
+ex:title a owl:DatatypeProperty ; rdfs:domain ex:Recipe ; rdfs:range xsd:string .
+ex:cuisine a owl:DatatypeProperty ; rdfs:domain ex:Recipe ; rdfs:range xsd:string .
+ex:instructions a owl:DatatypeProperty ; rdfs:domain ex:Recipe ; rdfs:range xsd:string .
 `;
 
 let rt: PragmaRuntime;
 beforeAll(async () => {
   ({ rt } = await buildFixtureRuntime({ ttl: TTL, prefixes: PREFIXES }));
+  // The recoveries name these stories' own verbs; the suite checks every call
+  // it renders against the declared verbs.
+  for (const pack of [recovering, pointing]) {
+    declareVerbs(
+      compilePack(pack, distributionSource("recipes.conf.ts"), PREFIXES),
+    );
+  }
 });
 afterAll(async () => {
   (await rt.store.get()).store.dispose();
 });
 
 const listVerb = (pack: PackDefinition): VerbSpec =>
-  compilePack(
-    pack,
-    distributionSource("pragma.conf.ts"),
-    DEFAULT_PREFIX_MAP,
-  ).find((v) => verbKey(v.path) === `${pack.noun} list`) as VerbSpec;
+  compilePack(pack, distributionSource("recipes.conf.ts"), PREFIXES).find(
+    (v) => verbKey(v.path) === `${pack.noun} list`,
+  ) as VerbSpec;
 
 /**
- * Every declared story's list verb, with the hint expected in its empty message:
- * an authored `emptyRecovery` surfaces `pragma sources update`; the others fall
- * back to the generic build/broaden hint.
+ * Each example story's list verb, with the hint expected in its empty message:
+ * an authored `emptyRecovery` surfaces the call it names (a rebuild, or the
+ * verb that reads a filter's vocabulary); a story with none falls back to the
+ * generic build/broaden hint.
  */
 const PACK_LISTS: readonly { pack: PackDefinition; hint: RegExp }[] = [
-  { pack: storyFor("modifier"), hint: /pragma sources update/ },
-  { pack: storyFor("token"), hint: /pragma sources update/ },
-  // CHANGED DELIBERATELY. `standard` used to fall through to the generic
-  // build/broaden hint, and the build half of it is actively WRONG for this
-  // noun: the code standards ride the embedded snapshot and answer with no
-  // `sources update` at all. It now authors its own, pointing at the one
-  // surface that reads the category vocabulary out of the graph.
-  { pack: storyFor("standard"), hint: /pragma standard categories/ },
+  { pack: recovering, hint: /recipes sources update/ },
+  { pack: recipePack, hint: /recipes sources update/ },
+  { pack: pointing, hint: /recipes dish cuisines/ },
 ];
 
 const REAL = { dryRun: false, undo: false, yes: false };
@@ -187,17 +141,12 @@ describe("pack list empty-state (U5, PROTECTED)", () => {
   );
 
   it("dispatch routes the empty message to stderr and exits 0 (end-to-end)", async () => {
-    const outcome = await executeVerb(
-      listVerb(storyFor("modifier")),
-      {},
-      REAL,
-      rt,
-    );
+    const outcome = await executeVerb(listVerb(recovering), {}, REAL, rt);
     expect(outcome.exitCode).toBe(0);
     // stdout carries no prose a pipe would read as a record; the calm notice
     // and its hint reach the human on stderr.
-    expect(outcome.stdout ?? "").not.toContain("No modifier entries found.");
-    expect(outcome.stderr).toContain("No modifier entries found.");
-    expect(outcome.stderr).toContain("pragma sources update");
+    expect(outcome.stdout ?? "").not.toContain("No menu entries found.");
+    expect(outcome.stderr).toContain("No menu entries found.");
+    expect(outcome.stderr).toContain("recipes sources update");
   });
 });

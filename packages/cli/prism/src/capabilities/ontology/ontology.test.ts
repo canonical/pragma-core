@@ -129,7 +129,7 @@ describe("ontology lookup (primary by-name read)", () => {
 
   // Each refusal ends in the same next call, in both spellings.
   const LIST_RECOVERY = {
-    cli: "pragma ontology list",
+    cli: "recipes ontology list",
     mcp: { tool: "ontology_list", params: {} },
   };
 

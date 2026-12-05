@@ -29,6 +29,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { BIN_NAME } from "../../constants.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import type { GlobalFlags } from "../../kernel/runtime/types.js";
@@ -108,14 +109,14 @@ describe("installing twice never produces a second entry", () => {
     expect(statSync(config).mtimeMs).toBe(firstMtime);
   });
 
-  it("holds exactly one pragma entry after three runs", async () => {
+  it("holds exactly one entry for the binary after three runs", async () => {
     const { cwd, config } = cursorProject();
     await install(cwd);
     await install(cwd);
     await install(cwd);
     const servers = JSON.parse(readFileSync(config, "utf-8")).mcpServers;
-    expect(Object.keys(servers).filter((k) => k === "pragma")).toHaveLength(1);
-    expect(Object.keys(servers)).toEqual(["pragma"]);
+    expect(Object.keys(servers).filter((k) => k === BIN_NAME)).toHaveLength(1);
+    expect(Object.keys(servers)).toEqual([BIN_NAME]);
   });
 
   it("reports the second run as already configured, not as work done", async () => {
@@ -147,7 +148,7 @@ describe("undo removes our key and nothing else", () => {
 
     await install(cwd);
     expect(
-      JSON.parse(readFileSync(config, "utf-8")).mcpServers.pragma,
+      JSON.parse(readFileSync(config, "utf-8")).mcpServers[BIN_NAME],
     ).toBeDefined();
 
     await undo(cwd);
@@ -158,7 +159,7 @@ describe("undo removes our key and nothing else", () => {
       command: "other-server",
       args: ["run"],
     });
-    expect(after.mcpServers.pragma).toBeUndefined();
+    expect(after.mcpServers[BIN_NAME]).toBeUndefined();
   });
 
   it("preserves unrelated top-level keys another tool added", async () => {
@@ -263,12 +264,12 @@ describe("a config we cannot understand is refused, never overwritten", () => {
 // =============================================================================
 
 describe("every drift shape converges in one write, then stays converged", () => {
-  /** Seed a pragma entry of some shape, then assert drift → repair → converge. */
+  /** Seed an entry for the binary of some shape, then assert drift → repair → converge. */
   const convergesFrom = async (seeded: Record<string, unknown>) => {
     const { cwd, config } = cursorProject();
     writeFileSync(
       config,
-      `${JSON.stringify({ mcpServers: { pragma: seeded } }, null, 2)}\n`,
+      `${JSON.stringify({ mcpServers: { [BIN_NAME]: seeded } }, null, 2)}\n`,
     );
 
     const before = await detectMcp(bootRuntime(FLAGS, cwd), "project");
@@ -295,11 +296,11 @@ describe("every drift shape converges in one write, then stays converged", () =>
     // at a spelling that no longer serves. It has to repair itself on the next
     // ordinary run, with no flag and no prompt.
     const { config } = await convergesFrom({
-      command: "pragma",
+      command: BIN_NAME,
       args: ["mcp"],
     });
     expect(
-      JSON.parse(readFileSync(config, "utf-8")).mcpServers.pragma.args,
+      JSON.parse(readFileSync(config, "utf-8")).mcpServers[BIN_NAME].args,
     ).toEqual(["mcp", "serve"]);
   });
 
@@ -320,8 +321,8 @@ describe("every drift shape converges in one write, then stays converged", () =>
       `${JSON.stringify(
         {
           mcpServers: {
-            pragma: {
-              command: "pragma",
+            [BIN_NAME]: {
+              command: BIN_NAME,
               args: ["mcp", "serve"],
               cwd: "/home/u/Downloads",
             },
@@ -337,8 +338,10 @@ describe("every drift shape converges in one write, then stays converged", () =>
 
     await install(cwd, GLOBAL);
 
-    const entry = JSON.parse(readFileSync(config, "utf-8")).mcpServers.pragma;
-    expect(entry).toEqual({ command: "pragma", args: ["mcp", "serve"] });
+    const entry = JSON.parse(readFileSync(config, "utf-8")).mcpServers[
+      BIN_NAME
+    ];
+    expect(entry).toEqual({ command: BIN_NAME, args: ["mcp", "serve"] });
     expect(entry).not.toHaveProperty("cwd");
     const after = await detectMcp(bootRuntime(FLAGS, cwd), "global");
     expect(mcpGroupState(after, config)).toBe("registered");
@@ -351,7 +354,7 @@ describe("every drift shape converges in one write, then stays converged", () =>
     const { cwd, config } = cursorProject();
     await install(cwd);
     const parsed = JSON.parse(readFileSync(config, "utf-8"));
-    parsed.mcpServers.pragma.timeout = 5000;
+    parsed.mcpServers[BIN_NAME].timeout = 5000;
     writeFileSync(config, `${JSON.stringify(parsed, null, 2)}\n`);
 
     const detection = await detectMcp(bootRuntime(FLAGS, cwd), "project");
@@ -359,7 +362,7 @@ describe("every drift shape converges in one write, then stays converged", () =>
 
     await install(cwd);
     expect(
-      JSON.parse(readFileSync(config, "utf-8")).mcpServers.pragma.timeout,
+      JSON.parse(readFileSync(config, "utf-8")).mcpServers[BIN_NAME].timeout,
     ).toBe(5000);
   });
 
@@ -381,9 +384,9 @@ describe("every drift shape converges in one write, then stays converged", () =>
     expect(existsSync(globalConfig)).toBe(true);
 
     // Each scope carries its own shape.
-    expect(JSON.parse(projectBytes).mcpServers.pragma.cwd).toBe(cwd);
+    expect(JSON.parse(projectBytes).mcpServers[BIN_NAME].cwd).toBe(cwd);
     expect(
-      JSON.parse(readFileSync(globalConfig, "utf-8")).mcpServers.pragma,
+      JSON.parse(readFileSync(globalConfig, "utf-8")).mcpServers[BIN_NAME],
     ).not.toHaveProperty("cwd");
 
     // Undoing one scope leaves the other intact.
@@ -426,7 +429,7 @@ describe("forward and reverse agree about what is ours", () => {
 
     expect(readFileSync(config, "utf-8")).toBe(before);
     expect(
-      JSON.parse(readFileSync(config, "utf-8")).mcpServers.pragma,
+      JSON.parse(readFileSync(config, "utf-8")).mcpServers[BIN_NAME],
     ).toBeUndefined();
   });
 });

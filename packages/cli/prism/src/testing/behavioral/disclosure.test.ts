@@ -21,18 +21,17 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../capabilities/index.js";
 import { DETAIL_LEVELS } from "../../constants.js";
-import {
-  ALL_VISIBLE_CONFIG,
-  CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
+import { storyOf } from "../../kernel/packs/compile.js";
+import { KITCHEN_TTL } from "../fixtures/packs/kitchen.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
 } from "../helpers/fixtureGraph.js";
 import { projectMcp } from "../helpers/projectMcp.js";
-import { lookupVerbs } from "./liveReadSurface.js";
+import { KITCHEN_MODULES, kitchenSurface } from "./liveReadSurface.js";
+
+const { lookupVerbs } = kitchenSurface;
 
 const disclosureLookupVerbs = lookupVerbs.filter(
   (v) => v.spec.disclosure !== undefined,
@@ -43,10 +42,9 @@ let mcp: Awaited<ReturnType<typeof projectMcp>>;
 
 beforeAll(async () => {
   fixture = await bootFixtureRuntime({
-    ttl: CANONICAL_TTL,
-    config: ALL_VISIBLE_CONFIG,
+    ttl: KITCHEN_TTL,
   });
-  mcp = await projectMcp(capabilities, fixture.cwd);
+  mcp = await projectMcp(KITCHEN_MODULES, fixture.cwd);
 });
 
 afterAll(async () => {
@@ -77,8 +75,24 @@ describe("disclosure lookups declare the aligned canonical level set (B4)", () =
   );
 });
 
+/**
+ * The lookups with something to disclose: their story expands a relation, so a
+ * level decides whether it is shown. A story with no expand has nothing a
+ * level could add — its imputed ladder answers every level with the same
+ * fields — so it has no growth to assert.
+ */
+const gatedLookupVerbs = disclosureLookupVerbs.filter((v) => {
+  const module = KITCHEN_MODULES.find((m) => m.name === v.noun);
+  const expand = module ? storyOf(module)?.definition.lookup?.expand : [];
+  return (expand ?? []).length > 0;
+});
+
 describe("detail:summary vs detail:detailed — key-set growth (B6)", () => {
-  it.each(disclosureLookupVerbs)(
+  it("has at least one lookup with gated content to sweep", () => {
+    expect(gatedLookupVerbs.length).toBeGreaterThan(0);
+  });
+
+  it.each(gatedLookupVerbs)(
     "%s_lookup: detailed carries every summary key plus at least one more",
     async (v) => {
       const noun = v.noun;

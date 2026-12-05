@@ -19,6 +19,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BIN_NAME, ENV_PREFIX } from "../../constants.js";
 import { PragmaError } from "../../kernel/error/PragmaError.js";
 import {
   renderErrorJson,
@@ -33,8 +34,8 @@ const MATRIX: readonly {
 }[] = [
   {
     label: "suggestions",
-    error: PragmaError.notFound("block", "Buton", {
-      suggestions: ["Button"],
+    error: PragmaError.notFound("recipe", "Pancaks", {
+      suggestions: ["Pancakes"],
     }),
   },
   {
@@ -55,7 +56,7 @@ const MATRIX: readonly {
     error: PragmaError.notFound("skill", "docs", {
       recovery: {
         message: "List discovered skills.",
-        cli: "pragma skill list",
+        cli: `${BIN_NAME} skill list`,
       },
     }),
   },
@@ -116,10 +117,14 @@ describe("error/recovery matrix — grounded in a real spawn (A8, e2e)", () => {
       cwd,
       // Force plain (not the piped-stdout auto-llm default) — this test grounds
       // the PLAIN render shape; llm/json are already covered above.
-      env: { ...freshXdgEnv(), XDG_DATA_HOME: cwd, PRAGMA_NO_AUTO_LLM: "1" },
+      env: {
+        ...freshXdgEnv(),
+        XDG_DATA_HOME: cwd,
+        [`${ENV_PREFIX}_NO_AUTO_LLM`]: "1",
+      },
     });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("Error:");
-    expect(result.stderr).toContain("Run `pragma skill list`");
+    expect(result.stderr).toContain(`Run \`${BIN_NAME} skill list\``);
   });
 });

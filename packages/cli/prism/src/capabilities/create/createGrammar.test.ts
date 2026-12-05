@@ -16,7 +16,7 @@ import {
   missingExplicitFlags,
 } from "@canonical/summon-core/projection";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RECOVERY_CLI_PREFIX, VERSION } from "../../constants.js";
+import { BIN_NAME, RECOVERY_CLI_PREFIX, VERSION } from "../../constants.js";
 import type { GlobalFlags } from "../../kernel/runtime/types.js";
 import { CREATE_SURFACE } from "./createSurface.generated.js";
 import {
@@ -143,7 +143,7 @@ describe("the mounted create grammar (subprocess)", () => {
     expect(status).toBe(2);
     expect(stderr).toContain(
       "error: unknown option '--framework' — the framework is now a path segment: " +
-        "`pragma create component <react|svelte|lit> [component-path]` (create mirrors summon).",
+        `\`${BIN_NAME} create component <react|svelte|lit> [component-path]\` (create mirrors summon).`,
     );
     expect(readdirSync(cwd)).toEqual([]);
   }, 60_000);
@@ -211,7 +211,9 @@ describe("the mounted create grammar (subprocess)", () => {
     ]);
     expect(status).toBe(2);
     expect(stderr).toContain('error: unexpected argument "X"');
-    expect(stderr).toContain("Did you mean 'pragma create component svelte'?");
+    expect(stderr).toContain(
+      `Did you mean '${BIN_NAME} create component svelte'?`,
+    );
   }, 60_000);
 
   it("an unknown segment beneath a namespace names itself, exit 2", () => {
@@ -376,7 +378,7 @@ describe("the mounted create grammar (subprocess)", () => {
     // renderErrorLlm's existing recovery framing — no Suggestions row for
     // this kind, and no bespoke framing invented for it.
     expect(stderr).toContain(
-      "Recovery: Run the corrected invocation. `pragma create component svelte`",
+      `Recovery: Run the corrected invocation. \`${BIN_NAME} create component svelte\``,
     );
     expect(stderr).not.toContain("Suggestions:");
     expect(stderr).not.toContain("Did you mean");
@@ -426,7 +428,9 @@ describe("the mounted create grammar (subprocess)", () => {
     const prose = run(["create", "package", "component"]);
     expect(prose.status).toBe(2);
     expect(prose.stderr).toContain('error: unexpected argument "component"');
-    expect(prose.stderr).toContain("Did you mean 'pragma create component'?");
+    expect(prose.stderr).toContain(
+      `Did you mean '${BIN_NAME} create component'?`,
+    );
     expect(readdirSync(prose.cwd)).toEqual([]);
   }, 60_000);
 
@@ -480,16 +484,16 @@ describe("the mounted create grammar (subprocess)", () => {
     // renderErrorForFormat: under an explicit --format llm a typo'd verb
     // (`pragma blok`) rendered the plain prose while its create-tier
     // sibling (`create component reakt`) enveloped — one code, two gates.
-    const { status, stderr } = run(["blok", "--format", "llm"]);
+    const { status, stderr } = run(["recipy", "--format", "llm"]);
     expect(status).toBe(2);
     expect(stderr).toContain("## Error: UNKNOWN_VERB");
-    expect(stderr).toContain('Unknown command "blok".');
-    expect(stderr).toContain("Suggestions: block");
+    expect(stderr).toContain('Unknown command "recipy".');
+    expect(stderr).toContain("Suggestions: recipe");
     expect(stderr).not.toContain("Did you mean");
   }, 60_000);
 
   it("the bin-tier unknown command envelopes under --format json — bare-token suggestions, byte-stable", () => {
-    const { status, stderr } = run(["blok", "--format", "json"]);
+    const { status, stderr } = run(["recipy", "--format", "json"]);
     expect(status).toBe(2);
     const line = stderr
       .split("\n")
@@ -501,18 +505,18 @@ describe("the mounted create grammar (subprocess)", () => {
     };
     expect(envelope.ok).toBe(false);
     expect(envelope.error.code).toBe("UNKNOWN_VERB");
-    expect(envelope.error.message).toBe('Unknown command "blok".');
+    expect(envelope.error.message).toBe('Unknown command "recipy".');
     // The bare candidate token — the same convention the create tier's
     // envelope carries, so one code has one `suggestions` shape.
-    expect(envelope.error.suggestions).toEqual(["block"]);
+    expect(envelope.error.suggestions).toEqual(["recipe"]);
   }, 60_000);
 
   it("DEFAULT piped output for both projection usage errors stays the raw prose — full stderr, no envelope", () => {
     // Full-stderr byte-equality needs a quiet stream: seed the global config
     // so the one-time first-run note (stderr by design) does not fire.
     const configHome = mkdtempSync(join(tmpdir(), "pragma-grammar-cfg-"));
-    mkdirSync(join(configHome, "pragma"));
-    writeFileSync(join(configHome, "pragma", "config.json"), "{}\n");
+    mkdirSync(join(configHome, BIN_NAME));
+    writeFileSync(join(configHome, BIN_NAME, "config.json"), "{}\n");
     const spawn = (args: readonly string[]) =>
       spawnSync("bun", [pragmaBin, ...args], {
         cwd: freshCwd(),
@@ -529,7 +533,7 @@ describe("the mounted create grammar (subprocess)", () => {
     expect(segment.status).toBe(2);
     expect(segment.stderr).toBe(
       "error: unknown command 'reakt'\n" +
-        "Did you mean 'pragma create component react'?\n",
+        `Did you mean '${BIN_NAME} create component react'?\n`,
     );
     const excess = spawn(["create", "component", "react", "MyComponent", "X"]);
     expect(excess.status).toBe(2);
@@ -643,8 +647,8 @@ describe("the mounted create grammar (subprocess)", () => {
     // Full-stderr byte-equality needs a quiet stream: seed the global config
     // so the one-time first-run note (stderr by design) does not fire.
     const configHome = mkdtempSync(join(tmpdir(), "pragma-grammar-cfg-"));
-    mkdirSync(join(configHome, "pragma"));
-    writeFileSync(join(configHome, "pragma", "config.json"), "{}\n");
+    mkdirSync(join(configHome, BIN_NAME));
+    writeFileSync(join(configHome, BIN_NAME, "config.json"), "{}\n");
     const cwd = freshCwd();
     const result = spawnSync(
       "bun",

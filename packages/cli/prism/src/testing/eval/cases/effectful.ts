@@ -11,14 +11,33 @@
 
 import assert from "node:assert/strict";
 import { capabilities } from "../../../capabilities/index.js";
+import { KITCHEN_MODULES } from "../../behavioral/liveReadSurface.js";
 import {
   ALL_VISIBLE_CONFIG,
-  CANONICAL_CONFIG,
+  type CANONICAL_CONFIG,
   CANONICAL_TTL,
 } from "../../fixtures/graph/canonical.js";
+import { KITCHEN_TTL } from "../../fixtures/packs/kitchen.js";
 import { bootFixtureRuntime } from "../../helpers/fixtureGraph.js";
 import { projectMcp } from "../../helpers/projectMcp.js";
 import type { EvalCase } from "../harness.js";
+
+/** Run one case's body against a fresh kitchen fixture, always disposing. */
+async function withKitchenFixture(
+  body: (mcp: Awaited<ReturnType<typeof projectMcp>>) => Promise<void>,
+): Promise<void> {
+  const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
+  try {
+    const mcp = await projectMcp(KITCHEN_MODULES, fixture.cwd);
+    try {
+      await body(mcp);
+    } finally {
+      await mcp.cleanup();
+    }
+  } finally {
+    await fixture.dispose();
+  }
+}
 
 /** Run one case's body against a fresh canonical fixture, always disposing. */
 async function withCanonicalFixture(
@@ -122,15 +141,16 @@ export const effectfulEvalCases: readonly EvalCase[] = [
     id: "tool-prompt-list-resolves-authored-prompts",
     kind: "tool",
     input:
-      "prompt_list (needsStore) resolves the authored ds:Prompt entities, each carrying its arguments.",
+      "prompt_list (needsStore) resolves the prompt entities the graph declares in the distribution's vocabulary, each carrying its arguments.",
     async expect() {
-      await withCanonicalFixture(CANONICAL_CONFIG, async (mcp) => {
+      await withKitchenFixture(async (mcp) => {
         const result = await mcp.callTool("prompt_list");
-        const data = result.data as { prompts: { name: string }[] };
-        assert.ok(
-          data.prompts.some((p) => p.name === "build-a-block"),
-          "expected the build-a-block prompt",
-        );
+        const data = result.data as {
+          prompts: { name: string; arguments: unknown[] }[];
+        };
+        const prompt = data.prompts.find((p) => p.name === "cook-a-dish");
+        assert.ok(prompt, "expected the cook-a-dish prompt");
+        assert.ok(prompt.arguments.length > 0, "expected its arguments");
       });
     },
   },
@@ -138,9 +158,9 @@ export const effectfulEvalCases: readonly EvalCase[] = [
     id: "content-native-prompts-list-nonempty",
     kind: "content",
     input:
-      "the native MCP prompts/list is non-empty over a graph with ds:Prompt entities, each with a description.",
+      "the native MCP prompts/list is non-empty over a graph with prompt entities, each with a description.",
     async expect() {
-      await withCanonicalFixture(CANONICAL_CONFIG, async (mcp) => {
+      await withKitchenFixture(async (mcp) => {
         const prompts = await mcp.listPrompts();
         assert.ok(prompts.length > 0, "expected native prompts");
         for (const prompt of prompts) {
@@ -158,105 +178,52 @@ export const effectfulEvalCases: readonly EvalCase[] = [
     input:
       "prompts/get materializes the body store-backed and substitutes {{arg}} placeholders.",
     async expect() {
-      await withCanonicalFixture(CANONICAL_CONFIG, async (mcp) => {
-        const result = await mcp.getPrompt("build-a-block", {
-          blockName: "Button",
+      await withKitchenFixture(async (mcp) => {
+        const result = await mcp.getPrompt("cook-a-dish", {
+          dishName: "Paella",
         });
         const first = result.messages[0] as {
           content: { text: string };
         };
-        assert.match(first.content.text, /Button/);
-        assert.ok(!first.content.text.includes("{{blockName}}"));
+        assert.match(first.content.text, /Paella/);
+        assert.ok(!first.content.text.includes("{{dishName}}"));
       });
     },
   },
   {
-    id: "tool-token-noun-is-read-only",
+    id: "tool-declared-nouns-are-read-only",
     kind: "tool",
     input:
-      "the `token` noun exposes only reads — `token_add-config` (the tokens.config.mjs writer) was REMOVED in L-OPEN-9, not ported.",
+      "every noun a story declares exposes only reads — the content grammar has no mutation verb, so no declared tool is plan-first.",
     async expect() {
-      await withCanonicalFixture(CANONICAL_CONFIG, async (mcp) => {
-        // This case used to pin `token_add-config`'s plan-first contract. The
-        // verb is gone, so it pins the ruling instead: the read surface is
-        // declared content and carries no mutation. (The plan-first MECHANIC is
-        // still covered by `tool-config-set-is-plan-first` and
-        // `tool-upgrade-is-plan-first`.)
+      await withKitchenFixture(async (mcp) => {
+        const declared = KITCHEN_MODULES.filter((module) => module.story);
+        assert.ok(declared.length > 0, "expected declared nouns");
+        for (const module of declared) {
+          for (const verb of module.verbs) {
+            assert.equal(
+              verb.capability.mutates,
+              false,
+              `${verb.path.join(" ")} mutates`,
+            );
+          }
+        }
         const tools = (await mcp.listTools()).map((tool) => tool.name);
-        assert.ok(!tools.includes("token_add-config"));
         assert.deepEqual(
-          tools.filter((name) => name.startsWith("token")).sort(),
-          [
-            "token_consumers",
-            "token_list",
-            "token_lookup",
-            "token_sample",
-            "token_values",
-          ],
+          tools.filter((name) => name.startsWith("dish_")).sort(),
+          ["dish_cuisines", "dish_list", "dish_lookup", "dish_sample"],
         );
       });
     },
   },
   {
-    id: "tool-tier-lookup-lists-scoped-blocks",
+    id: "tool-declared-sample-returns-exemplars",
     kind: "tool",
     input:
-      "tier_lookup {name:[apps/lxd]} resolves the tier and expands the blocks scoped to it (LXD Panel).",
+      "a declared `<noun>_sample` (no arguments) returns complete exemplars for shape discovery.",
     async expect() {
-      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
-        // The declared pack lookup (L-OPEN-9): variadic names in, the uniform
-        // `{ results, errors }` lookup envelope out, blocks as an expand.
-        const result = await mcp.callTool("tier_lookup", {
-          name: ["apps/lxd"],
-        });
-        assert.equal(result.ok, true);
-        const data = result.data as {
-          results: { name: string; blocks: { name: string }[] }[];
-        };
-        const tier = data.results[0];
-        assert.equal(tier?.name, "apps/lxd");
-        assert.ok(tier?.blocks.some((block) => block.name === "LXD Panel"));
-      });
-    },
-  },
-  {
-    id: "tool-block-sample-returns-exemplars",
-    kind: "tool",
-    input:
-      "block_sample (the no-argument PR7 sample) returns complete block exemplars for shape discovery.",
-    async expect() {
-      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
-        const result = await mcp.callTool("block_sample");
-        assert.equal(result.ok, true);
-        const data = result.data as { samples: unknown[]; totalCount: number };
-        assert.ok(data.samples.length > 0, "expected at least one exemplar");
-        assert.ok(data.totalCount >= data.samples.length);
-      });
-    },
-  },
-  {
-    id: "tool-modifier-sample-returns-exemplars",
-    kind: "tool",
-    input:
-      "modifier_sample (the no-argument PR7 sample) returns complete modifier exemplars for shape discovery.",
-    async expect() {
-      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
-        const result = await mcp.callTool("modifier_sample");
-        assert.equal(result.ok, true);
-        const data = result.data as { samples: unknown[]; totalCount: number };
-        assert.ok(data.samples.length > 0, "expected at least one exemplar");
-        assert.ok(data.totalCount >= data.samples.length);
-      });
-    },
-  },
-  {
-    id: "tool-token-sample-returns-exemplars",
-    kind: "tool",
-    input:
-      "token_sample (the no-argument PR7 sample) returns complete token exemplars for shape discovery.",
-    async expect() {
-      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
-        const result = await mcp.callTool("token_sample");
+      await withKitchenFixture(async (mcp) => {
+        const result = await mcp.callTool("dish_sample");
         assert.equal(result.ok, true);
         const data = result.data as { samples: unknown[]; totalCount: number };
         assert.ok(data.samples.length > 0, "expected at least one exemplar");

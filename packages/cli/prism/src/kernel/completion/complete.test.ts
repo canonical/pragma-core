@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { capabilities } from "../../capabilities/index.js";
+import { BIN_NAME, ENV_PREFIX } from "../../constants.js";
 import {
   completionFixture,
   fixtureNameEnv,
@@ -16,8 +17,11 @@ describe("runComplete — the __complete pipeline", () => {
   it("resolves against the live capabilities (storeless static matches)", async () => {
     await expect(runComplete(["co"], capabilities)).resolves.toEqual([
       "colophon",
-      "concept",
       "config",
+    ]);
+    // A noun the distribution's pack declares completes beside the kernel's.
+    await expect(runComplete(["re"], capabilities)).resolves.toEqual([
+      "recipe",
     ]);
     // The live `config` sub-verbs, prefix-filtered and sorted by the resolver.
     // AV-228 B3 retired the per-field tier/channel/detail verbs; the family is
@@ -45,9 +49,8 @@ describe("runComplete — the __complete pipeline", () => {
   });
 
   it("strips a leading bin name", async () => {
-    await expect(runComplete(["pragma", "co"], capabilities)).resolves.toEqual([
+    await expect(runComplete([BIN_NAME, "co"], capabilities)).resolves.toEqual([
       "colophon",
-      "concept",
       "config",
     ]);
   });
@@ -75,7 +78,7 @@ describe("runComplete — never-throw guard (PROTECTED)", () => {
   });
 
   it("stays silent on stderr without the debug flag", async () => {
-    vi.stubEnv("PRAGMA_COMPLETE_DEBUG", "");
+    vi.stubEnv(`${ENV_PREFIX}_COMPLETE_DEBUG`, "");
     const write = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);
@@ -85,7 +88,7 @@ describe("runComplete — never-throw guard (PROTECTED)", () => {
   });
 
   it("reports the error on the debug channel when enabled", async () => {
-    vi.stubEnv("PRAGMA_COMPLETE_DEBUG", "1");
+    vi.stubEnv(`${ENV_PREFIX}_COMPLETE_DEBUG`, "1");
     const write = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);
@@ -96,14 +99,14 @@ describe("runComplete — never-throw guard (PROTECTED)", () => {
   });
 
   it("logs context, candidate count, and timing under debug", async () => {
-    vi.stubEnv("PRAGMA_COMPLETE_DEBUG", "1");
+    vi.stubEnv(`${ENV_PREFIX}_COMPLETE_DEBUG`, "1");
     const write = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);
     await runComplete(["co"], capabilities);
     const lines = write.mock.calls.map((call) => String(call[0]));
     expect(lines.join("")).toMatch(
-      /\[complete\] context=noun partial="co" candidates=3 in \d+(\.\d+)?ms/,
+      /\[complete\] context=noun partial="co" candidates=2 in \d+(\.\d+)?ms/,
     );
   });
 });
