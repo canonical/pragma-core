@@ -1,7 +1,6 @@
 import type {
   ShaclPath,
   ShaclProfileName,
-  ShapeTarget,
   Term,
   TermBinding,
 } from "../types.js";
@@ -90,8 +89,14 @@ export interface ConstraintModel {
   compile(scope: CompileScope): Violation;
 }
 
-/** How a shape selects its focus nodes. */
-export type TargetModel = ShapeTarget;
+/** How a shape selects its focus nodes; shape references are shape keys. */
+export type TargetModel =
+  | { kind: "node"; node: Term }
+  | { kind: "class"; class: string }
+  | { kind: "subjectsOf"; predicate: string }
+  | { kind: "objectsOf"; predicate: string }
+  | { kind: "where"; shape: string }
+  | { kind: "explicit"; shape: string };
 
 /** A shape read from the shapes graph. */
 export interface ShapeModel {

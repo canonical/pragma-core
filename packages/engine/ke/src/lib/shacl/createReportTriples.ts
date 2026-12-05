@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { Quad, ShaclPath, Term, ValidationReport } from "../types.js";
 import {
   RDF_FIRST,
@@ -6,14 +5,12 @@ import {
   RDF_REST,
   RDF_TYPE,
   SH,
+  VALIDATION_ERROR,
   VALIDATION_REPORT,
   VALIDATION_RESULT,
+  VALIDATION_SHAPE,
   XSD_BOOLEAN,
 } from "./constants.js";
-import readResultKey from "./readResultKey.js";
-
-/** A blank-node label in N-Triples form, as the result key spells it. */
-const BLANK_LABEL = /_:[^\s>"]+/g;
 
 const iri = (value: string): Term => ({ termType: "NamedNode", value });
 const sh = (name: string): Term => iri(`${SH}${name}`);
@@ -68,18 +65,15 @@ function writePath(path: ShaclPath, stem: string, triples: Quad[]): Term {
 }
 
 /**
- * The triples of a validation report in the SHACL results vocabulary: one
- * `sh:ValidationReport` with `sh:conforms`, and per result a
- * `sh:ValidationResult` with its focus node, path, value, source shape,
- * source constraint, component, severity and messages.
- *
- * Results are IRIs minted from a digest of the fields that tell them apart,
- * with every blank node left out of the digest: a reload gives blank nodes
- * new labels, and a result keeps its IRI across reloads and while other
- * results come and go. Results that differ only in blank nodes are numbered
- * in report order. The triples refer to the store's own blank nodes (a
- * property shape, a blank focus node) by their labels, which are stable
- * within one load only.
+ * The triples of a recorded run in the SHACL results vocabulary: one
+ * `sh:ValidationReport` with `sh:conforms` (and `urn:ke:validation#error`
+ * when the run could not complete), and per result a `sh:ValidationResult`
+ * under its minted IRI (`mintResultIds`) with its focus node, path, value,
+ * source shape, source constraint, component, severity and messages, plus
+ * `urn:ke:validation#shape`: the source shape's stable identity, which a
+ * query can group by across loads where `sh:sourceShape` is a blank node.
+ * A complex path is made of blank nodes, as SHACL requires, with labels
+ * derived from the result's IRI.
  */
 export default function createReportTriples(report: ValidationReport): Quad[] {
   const reportNode = iri(VALIDATION_REPORT);
@@ -99,16 +93,17 @@ export default function createReportTriples(report: ValidationReport): Quad[] {
       },
     },
   ];
-  const seen = new Map<string, number>();
+  if (report.error !== undefined) {
+    triples.push({
+      subject: reportNode,
+      predicate: iri(VALIDATION_ERROR),
+      object: { termType: "Literal", value: report.error },
+    });
+  }
   for (const result of report.results) {
-    const digest = createHash("sha256")
-      .update(readResultKey(result).join("\u0000").replace(BLANK_LABEL, "_:"))
-      .digest("hex")
-      .slice(0, 32);
-    const repeat = seen.get(digest) ?? 0;
-    seen.set(digest, repeat + 1);
-    const id = repeat === 0 ? digest : `${digest}-${repeat}`;
-    const node = iri(`${VALIDATION_RESULT}${id}`);
+    // A recorded run's results carry their IRIs (mintResultIds).
+    const node = iri(result.id as string);
+    const id = (result.id as string).slice(VALIDATION_RESULT.length);
     const add = (predicate: string, object: Term) =>
       triples.push({ subject: node, predicate: sh(predicate), object });
     triples.push(
@@ -125,6 +120,11 @@ export default function createReportTriples(report: ValidationReport): Quad[] {
     if (result.value) add("value", result.value);
     add("sourceConstraintComponent", iri(result.component));
     add("sourceShape", result.sourceShape);
+    triples.push({
+      subject: node,
+      predicate: iri(VALIDATION_SHAPE),
+      object: iri(result.sourceShapeId),
+    });
     if (result.sourceConstraint)
       add("sourceConstraint", result.sourceConstraint);
     add("resultSeverity", iri(result.severity));

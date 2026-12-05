@@ -677,6 +677,18 @@ export interface ValidationResult {
   severity: string;
   /** The shape that declares the constraint. */
   sourceShape: Term;
+  /**
+   * The shape's stable identity: its IRI, or for a blank-node shape an IRI
+   * `urn:ke:shape:<digest>` minted from where it sits and what it says (see
+   * `ShapeDescription.id`). Unlike a blank-node label, it survives a reload.
+   */
+  sourceShapeId: string;
+  /**
+   * The result's IRI in the validation graph, on a recorded run
+   * (`store.validation`): one identity for the result as data, as RDF and
+   * in GraphQL.
+   */
+  id?: string;
   /** The `sh:sparql` constraint that produced the result, if any. */
   sourceConstraint?: Term;
   /** Messages copied from the shapes graph (literals). */
@@ -693,6 +705,11 @@ export interface ValidationReport {
   profile: ShaclProfileName;
   /** The disallowed severities, present only when they differ from the default. */
   conformanceDisallows?: string[];
+  /**
+   * Why the run could not complete, on a recorded run only (an ill-formed
+   * or recursive shape). A failed run has no results and does not conform.
+   */
+  error?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -711,7 +728,7 @@ export interface DescribeShapesOptions {
   profile?: ShaclProfileName;
 }
 
-/** How a shape selects its focus nodes. Shape references are shape keys. */
+/** How a shape selects its focus nodes. A shape it refers to is named by its stable `id`. */
 export type ShapeTarget =
   | { kind: "node"; node: Term }
   | { kind: "class"; class: string }
@@ -743,6 +760,15 @@ export interface ShapeDescription {
    */
   key: string;
   term: Term;
+  /**
+   * The shape's stable identity. A named shape's is its IRI. A blank-node
+   * shape's is `urn:ke:shape:<digest>`, a digest of its parents' identities,
+   * its path, its targets and its constraints, each sorted, so it is the
+   * same on every load of the same shapes whatever the order of their
+   * triples. Two blank shapes that say the same thing in the same place
+   * share a digest and are numbered (`-1`, `-2`, …).
+   */
+  id: string;
   /** The path, for a property shape. */
   path?: ShaclPath;
   targets: ShapeTarget[];

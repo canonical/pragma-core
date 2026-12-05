@@ -9,6 +9,7 @@ import type {
 import { RDFS_LABEL, SH, SH_VIOLATION } from "./constants.js";
 import formatTerm from "./formatTerm.js";
 import readList from "./readList.js";
+import readShapeIds from "./readShapeIds.js";
 import readShapes from "./readShapes.js";
 import readShapesGraph from "./readShapesGraph.js";
 import resolveProfile from "./resolveProfile.js";
@@ -21,7 +22,7 @@ import type {
 
 /** Orders by key; keys are unique, so no two compare equal. */
 const byKey = (a: { key: string }, b: { key: string }) =>
-  a.key < b.key ? -1 : 1;
+  Number(a.key > b.key) - Number(a.key < b.key);
 
 /** Terms in a stable order, since the store returns them in none. */
 const sortTerms = (terms: Term[]): Term[] =>
@@ -68,7 +69,11 @@ function describeConstraint(
 }
 
 /** One shape as data: the model the validator runs, plus the shape's hints. */
-function describeShape(graph: GraphIndex, shape: ShapeModel): ShapeDescription {
+function describeShape(
+  graph: GraphIndex,
+  shape: ShapeModel,
+  ids: Map<string, string>,
+): ShapeDescription {
   const values = (name: string) =>
     graph.findObjects(shape.term, `${SH}${name}`);
   const order = readNumber(values("order").at(0));
@@ -76,8 +81,13 @@ function describeShape(graph: GraphIndex, shape: ShapeModel): ShapeDescription {
   return {
     key: shape.key,
     term: shape.term,
+    id: ids.get(shape.key) as string,
     ...(shape.path ? { path: shape.path } : {}),
-    targets: shape.targets,
+    targets: shape.targets.map((target) =>
+      target.kind === "where" || target.kind === "explicit"
+        ? { kind: target.kind, shape: ids.get(target.shape) as string }
+        : target,
+    ),
     properties: shape.properties,
     conditions: shape.conditions,
     deactivated: shape.deactivated,
@@ -124,8 +134,9 @@ export default function describeShapes(
   const profile = resolveProfile(options.profile);
   const graph = readShapesGraph(shapes);
   const model = readShapes(graph, profile);
+  const ids = readShapeIds(graph, model);
   const described = [...model.values()]
-    .map((shape) => describeShape(graph, shape))
+    .map((shape) => describeShape(graph, shape, ids))
     .sort(byKey);
   const groups = new Map<string, Term>();
   for (const shape of model.values()) {

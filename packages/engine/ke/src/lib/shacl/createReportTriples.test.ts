@@ -7,6 +7,7 @@ import type {
 } from "../types.js";
 import createReportTriples from "./createReportTriples.js";
 import formatTerm from "./formatTerm.js";
+import mintResultIds from "./mintResultIds.js";
 
 const EX = "http://example.org/";
 const SH = "http://www.w3.org/ns/shacl#";
@@ -17,15 +18,17 @@ const result = (fields: Partial<ValidationResult> = {}): ValidationResult => ({
   component: `${SH}MinCountConstraintComponent`,
   severity: `${SH}Violation`,
   sourceShape: { termType: "BlankNode", value: "s0" },
+  sourceShapeId: "urn:ke:shape:0",
   messages: [],
   ...fields,
 });
 
-const report = (results: ValidationResult[]): ValidationReport => ({
-  conforms: results.length === 0,
-  results,
-  profile: "shacl-1.2",
-});
+const report = (results: ValidationResult[]): ValidationReport =>
+  mintResultIds({
+    conforms: results.length === 0,
+    results,
+    profile: "shacl-1.2",
+  });
 
 const lines = (triples: Quad[]) =>
   triples.map(
@@ -72,6 +75,7 @@ describe("createReportTriples", () => {
       "sh:value": '"x"',
       "sh:sourceConstraintComponent": `<${SH}MinCountConstraintComponent>`,
       "sh:sourceShape": "_:s0",
+      "urn:ke:validation#shape": "<urn:ke:shape:0>",
       "sh:sourceConstraint": `<${EX}c>`,
       "sh:resultSeverity": `<${SH}Violation>`,
       "sh:resultMessage": '"m"@en',
@@ -139,6 +143,31 @@ describe("createReportTriples", () => {
     }
     expect(pathOf({ kind: "inverse", path: p }).triples).toEqual(
       inverse.triples,
+    );
+  });
+
+  it("says why a run could not complete", () => {
+    const failed = createReportTriples({
+      conforms: false,
+      results: [],
+      profile: "shacl-1.2",
+      error: "SHACL: broken",
+    });
+    expect(lines(failed)).toContain(
+      '<urn:ke:validation#report> <urn:ke:validation#error> "SHACL: broken"',
+    );
+  });
+
+  it("mints result IRIs that ignore blank-node labels", () => {
+    const a = report([
+      result({ focus: { termType: "BlankNode", value: "x1" } }),
+    ]);
+    const b = report([
+      result({ focus: { termType: "BlankNode", value: "x2" } }),
+    ]);
+    expect(a.results[0]?.id).toBe(b.results[0]?.id);
+    expect(report([result({ path: undefined })]).results[0]?.id).toMatch(
+      /^urn:ke:validation#result-[0-9a-f]{32}$/,
     );
   });
 

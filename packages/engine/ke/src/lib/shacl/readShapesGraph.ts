@@ -11,12 +11,14 @@ import {
   RDFS_LABEL,
   RDFS_SUBCLASS_OF,
   SH,
+  VALIDATION_GRAPH,
 } from "./constants.js";
 import createGraphIndex from "./createGraphIndex.js";
 import type { GraphIndex, Reification, SelectRunner } from "./types.js";
 
 const TRIPLES = `SELECT ?s ?p ?o WHERE {
   ?s ?p ?o
+  FILTER(!isIRI(?s) || !STRSTARTS(STR(?s), "${VALIDATION_GRAPH}#"))
   FILTER(STRSTARTS(STR(?p), "${SH}")
     || ?p IN (<${RDF_FIRST}>, <${RDF_REST}>, <${RDFS_SUBCLASS_OF}>, <${OWL_IMPORTS}>, <${OWL_VERSION_IRI}>)
     || (sameTerm(?p, <${RDF_TYPE}>) && isIRI(?o) && (STRSTARTS(STR(?o), "${SH}") || STRSTARTS(STR(?o), "${OWL}")
@@ -33,7 +35,8 @@ const REIFICATIONS = `SELECT ?r ?s ?p ?o WHERE {
  * Read the part of a graph SHACL needs as its shapes graph: every triple
  * with a SHACL predicate, the list, subclass and import triples, the type
  * triples that name a class, the labels of property groups, and the
- * reifiers of SHACL triples.
+ * reifiers of SHACL triples; never the nodes of the store's validation
+ * report.
  *
  * @note Impure — runs queries against the store behind `select`.
  */

@@ -47,7 +47,7 @@ describe("describeShapes", () => {
     // every shape also targets the nodes that name it with sh:shape.
     expect(shapeOf(description, "C").targets).toEqual([
       { kind: "class", class: `${EX}C` },
-      { kind: "explicit", shape: `<${EX}C>` },
+      { kind: "explicit", shape: `${EX}C` },
     ]);
     expect(shapeOf(description, "S")).toMatchObject({
       targets: [
@@ -55,7 +55,7 @@ describe("describeShapes", () => {
         { kind: "class", class: `${EX}D` },
         { kind: "subjectsOf", predicate: `${EX}p` },
         { kind: "objectsOf", predicate: `${EX}q` },
-        { kind: "explicit", shape: `<${EX}S>` },
+        { kind: "explicit", shape: `${EX}S` },
       ],
       properties: [`<${EX}mode>`],
       deactivated: false,
@@ -242,6 +242,44 @@ describe("describeShapes", () => {
         expect(reported).toContainEqual(["p4", "Violation"]);
       }
     }
+  });
+
+  it("gives each shape an id: a named shape its IRI, a blank one a stable digest", async () => {
+    const description = await describeTurtle(`
+      ex:S sh:targetClass ex:C ; sh:property [ sh:path ex:p ; sh:minCount 1 ] .`);
+    expect(shapeOf(description, "S").id).toBe(`${EX}S`);
+    const blank = description.shapes.find((shape) =>
+      shape.key.startsWith("_:"),
+    );
+    expect(blank?.id).toMatch(/^urn:ke:shape:[0-9a-f]{32}$/);
+    const again = await describeTurtle(`
+      ex:S sh:property [ sh:minCount 1 ; sh:path ex:p ] ; sh:targetClass ex:C .`);
+    expect(again.shapes.find((shape) => shape.key.startsWith("_:"))?.id).toBe(
+      blank?.id,
+    );
+  });
+
+  it("keeps a property shape at its own severity, whatever its node shape's", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `${SHACL_PREFIXES}
+            ex:a a ex:C .
+            ex:S sh:targetClass ex:C ; sh:severity sh:Warning ;
+              sh:property [ sh:path ex:p ; sh:minCount 1 ] .`,
+        },
+      ],
+    });
+    const description = await store.describeShapes();
+    const report = await store.validate();
+    store.dispose();
+    expect(shapeOf(description, "S").severity).toBe(`${SH}Warning`);
+    const property = description.shapes.find((shape) =>
+      shape.key.startsWith("_:"),
+    );
+    // SHACL: severity is not inherited through sh:property.
+    expect(property?.constraints[0]?.severity).toBe(`${SH}Violation`);
+    expect(report.results.map((r) => r.severity)).toEqual([`${SH}Violation`]);
   });
 
   it("refuses what the validator refuses", async () => {

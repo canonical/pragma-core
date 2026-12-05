@@ -238,7 +238,6 @@ const store = await createStore({
 });
 
 // All graphs are queryable by default: the default graph is their union
-// (except the validation graph, see "Validation modes" below)
 const all = await store.query(sparql`SELECT ?s WHERE { ?s a ds:UIBlock }`);
 
 // Scope to a specific graph with GRAPH clause
@@ -305,6 +304,8 @@ The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 9
 
 `store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity. Plugins reach it as `ctx.describeShapes()`.
 
+A shape's severity is its own: a property shape under a node shape with `sh:severity sh:Warning` is still at `sh:Violation` unless it says otherwise, as SHACL defines. Put `sh:severity` on each property shape you mean to soften.
+
 `describeValidationResult(result, { prefixes, lang })` puts one result into words: `{ thing, property, message }`, where `message` is the shape's `sh:message` (in `lang`, else untagged), else a sentence for the constraint component that names the thing and the property.
 
 ## Validation modes
@@ -314,15 +315,16 @@ The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 9
 | Mode | What the store does |
 |------|---------------------|
 | `"off"` (default) | Nothing. `store.validation` is undefined and the validation graph is empty. |
-| `"report"` | After every load and reload, once the plugins ran, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says. A shape the validator cannot read fails the load. |
+| `"report"` | After every load and reload, once the plugins ran, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
 
 A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. Only results at `sh:Violation` make data invalid, so read the severities to tell a broken graph from one that only has warnings.
 
-The validation graph holds the run in the SHACL results vocabulary: one `sh:ValidationReport` (`urn:ke:validation#report`) with `sh:conforms` and one `sh:result` per result, each a `sh:ValidationResult` with `sh:focusNode`, `sh:resultPath`, `sh:value`, `sh:sourceShape`, `sh:sourceConstraint`, `sh:sourceConstraintComponent`, `sh:resultSeverity` and `sh:resultMessage`. About nine triples per result.
+The validation graph holds the run in the SHACL results vocabulary: one `sh:ValidationReport` (`urn:ke:validation#report`) with `sh:conforms` and one `sh:result` per result, each a `sh:ValidationResult` with `sh:focusNode`, `sh:resultPath`, `sh:value`, `sh:sourceShape`, `sh:sourceConstraint`, `sh:sourceConstraintComponent`, `sh:resultSeverity` and `sh:resultMessage`, plus `urn:ke:validation#shape`, the source shape's stable identity. A failed run carries `urn:ke:validation#error` on the report node instead of results. About nine triples per result.
 
-- **Where it lives.** The validation graph is left out of the default graph, so a query that reads "everything" (a class count, a schema compiler, the validator itself reading shapes) never reads the report as data, and a run never validates the previous one. Read it with a `GRAPH` clause and join it with the data.
-- **When it changes.** Each run replaces the graph in one synchronous step, so a query sees the old report or the new one, never a mix. With validation off, the graph is dropped. The cache file never holds a report.
-- **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI across reloads and while other results come and go. A complex result path is written with blank nodes, as SHACL requires. A result about a blank node (a blank focus, a blank property shape) refers to it by its store label, which is stable within one load.
+- **Where it lives.** The validation graph is part of the default graph, like every graph of the store, so a query reads results beside the data with or without `GRAPH <urn:ke:validation>`, and no other query pays for it. The validator never reads the report: report nodes are left out of the shapes graph and are never focus nodes, so a run never validates the previous one. `store.size` does not count the report. A source may not load into the validation graph, and the engine only ever removes triples it wrote there.
+- **When it changes.** Each run replaces the report in one synchronous step, so a query sees the old report or the new one, never a mix. A reload drops the report with the data: until it completes, `store.validation` is undefined and the graph is empty, so the two never disagree, even when the reload fails. With validation off, the engine writes nothing. The cache file never holds a report.
+- **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI across reloads and while other results come and go; `ValidationResult.id` carries it. A shape's identity is its IRI, or for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents' identities, path, targets and constraints, each sorted: the same on every load whatever the order of the triples. `sh:sourceShape` still points at the real node (a blank-node label is stable within one load only); group by `urn:ke:validation#shape` across loads.
+- **Messages.** `{$this}`, `{$value}`, `{$path}` and `{$<parameter>}` (as `{$minCount}`) in a `sh:message` are filled; a placeholder with no value is removed.
 - **Size.** There is no cap: the triples grow with the results, about nine each, and SPARQL pages them with `LIMIT` and `OFFSET`.
 
 Which components break which shape, violations only:
@@ -333,7 +335,7 @@ PREFIX ds: <https://ds.canonical.com/>
 SELECT ?component ?shape ?path ?message WHERE {
   GRAPH <urn:ke:validation> {
     ?result sh:focusNode ?component ;
-            sh:sourceShape ?shape ;
+            <urn:ke:validation#shape> ?shape ;
             sh:resultSeverity sh:Violation .
     OPTIONAL { ?result sh:resultPath ?path }
     OPTIONAL { ?result sh:resultMessage ?message }

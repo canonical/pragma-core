@@ -93,3 +93,9 @@ export const VALIDATION_REPORT = `${VALIDATION_GRAPH}#report`;
 
 /** The stem of a result's IRI in the validation graph; a digest of the result follows. */
 export const VALIDATION_RESULT = `${VALIDATION_GRAPH}#result-`;
+
+/** Links a result to its source shape's stable identity. */
+export const VALIDATION_SHAPE = `${VALIDATION_GRAPH}#shape`;
+
+/** Says why a run could not complete. */
+export const VALIDATION_ERROR = `${VALIDATION_GRAPH}#error`;

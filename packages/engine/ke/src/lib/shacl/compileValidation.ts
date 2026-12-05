@@ -4,6 +4,7 @@ import {
   RDF_TYPE,
   RDFS_SUBCLASS_OF,
   SH,
+  VALIDATION_GRAPH,
   VARIABLE_PREFIX,
 } from "./constants.js";
 import formatTerm from "./formatTerm.js";
@@ -244,10 +245,13 @@ function compileFocusBlock(
       ? `VALUES ${focus} { ${context.options.focus.map((iri) => `<${iri}>`).join(" ")} }`
       : "";
   const own = compileOwnTargets(context, shape, focus);
+  // The store's validation report lives in its default graph; its nodes are
+  // never focus nodes, so a run never validates a report.
+  const notReport = `FILTER(!isIRI(${focus}) || !STRSTARTS(STR(${focus}), "${VALIDATION_GRAPH}#"))`;
   const branches: FocusBlock[] = own
     ? [
         {
-          pattern: `{ SELECT DISTINCT ${focus} WHERE { ${own} ${subset} } }`,
+          pattern: `{ SELECT DISTINCT ${focus} WHERE { ${own} ${subset} ${notReport} } }`,
           keys: [],
         },
       ]

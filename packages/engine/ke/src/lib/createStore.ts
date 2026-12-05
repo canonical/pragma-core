@@ -32,6 +32,7 @@ import { dirname, extname, resolve } from "node:path";
 import {
   createReportTriples,
   describeShapes,
+  mintResultIds,
   VALIDATION_GRAPH,
   validateGraph,
 } from "./shacl/index.js";
@@ -76,7 +77,6 @@ type OxQuad = import("oxigraph").Quad;
 type OxNamedNode = import("oxigraph").NamedNode;
 type OxStore = import("oxigraph").Store;
 type Oxigraph = typeof import("oxigraph");
-type OxQueryOptions = NonNullable<Parameters<OxStore["query"]>[1]>;
 
 // ---------------------------------------------------------------------------
 // Format mapping
@@ -182,6 +182,10 @@ function resolveSources(specs: SourceSpec[], cwd: string): ResolvedSource[] {
   let inlineIndex = 0;
 
   for (const spec of specs) {
+    assertNotValidationGraph(
+      typeof spec === "string" ? undefined : spec.graph,
+      `the source ${isInlineSource(spec) ? (spec.path ?? "inline") : normalizeSource(spec).patterns.join(", ")}`,
+    );
     if (isInlineSource(spec)) {
       resolved.push({
         path: spec.path ?? `inline:${inlineIndex++}`,
@@ -395,27 +399,25 @@ function toTerm(term: OxTerm): Term {
 }
 
 // ---------------------------------------------------------------------------
-// Dataset
+// Validation graph
 //
-// Every query sees the union of the store's graphs as its default graph,
-// except the validation graph: a validation report is data about the data,
-// and a consumer that reads "everything" (a schema compiler counting
-// classes, the validator reading shapes) must not read it as more data.
-// While the validation graph exists, queries name their default graph
-// explicitly: every other graph. The graph list is read once and forgotten
-// after any write.
+// The store's default graph is always the union of its graphs, the
+// validation graph included, so a query reads results beside the data
+// whether or not it names the graph, at no cost to any other query. The
+// validator never reads the report as data: the shapes graph leaves its
+// nodes out, and no report node is ever a focus node. A run replaces the
+// graph in one synchronous step. The engine only ever drops a validation
+// graph it wrote, and a source may not load into it.
 // ---------------------------------------------------------------------------
 
-/** The store's dataset: what a query's default graph is, and the validation graph. */
-interface Dataset {
-  /** Oxigraph query options whose default graph is every graph but the validation graph. */
-  options(): OxQueryOptions;
-  /** Forget the graph list after a write. */
-  invalidate(): void;
+/** The validation graph of a store, as the engine wrote it. */
+interface ReportGraph {
+  /** Replace the graph with a run's triples, or drop it (only if the engine wrote it). */
+  write(run: ValidationReport | undefined): void;
   /** Note that a write removed every graph. */
   cleared(): void;
-  /** Replace the validation graph with a report's triples, or drop it. */
-  writeReport(report: ValidationReport | undefined): void;
+  /** The number of quads the report holds. */
+  readonly size: number;
 }
 
 /** Convert ke's term form to an Oxigraph term. */
@@ -435,55 +437,48 @@ function toOxTerm(oxigraph: Oxigraph, term: Term) {
 }
 
 /**
- * Create the dataset of an Oxigraph store.
+ * Create the validation graph of an Oxigraph store.
  *
- * @note Impure — reads the store's graph names and writes the validation graph.
+ * @note Impure — writes the validation graph of the store.
  */
-function createDataset(oxStore: OxStore, oxigraph: Oxigraph): Dataset {
-  let hasReport = false;
-  let defaultGraph: OxQueryOptions["default_graph"];
+function createReportGraph(oxStore: OxStore, oxigraph: Oxigraph): ReportGraph {
+  let quads: OxQuad[] = [];
+  const graph = oxigraph.namedNode(VALIDATION_GRAPH);
   return {
-    options() {
-      if (!hasReport) return { use_default_graph_as_union: true };
-      defaultGraph ??= [
-        oxigraph.defaultGraph(),
-        ...(
-          oxStore.query("SELECT DISTINCT ?g WHERE { GRAPH ?g { } }") as Map<
-            string,
-            OxNamedNode
-          >[]
-        )
-          .map((row) => row.get("g") as OxNamedNode)
-          .filter((graph) => graph.value !== VALIDATION_GRAPH),
-      ];
-      return { default_graph: defaultGraph };
-    },
-    invalidate() {
-      defaultGraph = undefined;
+    write(run) {
+      // One synchronous step: no query runs between the old report and the new.
+      for (const quad of quads) oxStore.delete(quad);
+      quads = (run ? createReportTriples(run) : []).map((triple) =>
+        oxigraph.quad(
+          toOxTerm(oxigraph, triple.subject) as OxNamedNode,
+          toOxTerm(oxigraph, triple.predicate) as OxNamedNode,
+          toOxTerm(oxigraph, triple.object),
+          graph,
+        ),
+      );
+      for (const quad of quads) oxStore.add(quad);
     },
     cleared() {
-      hasReport = false;
-      defaultGraph = undefined;
+      quads = [];
     },
-    writeReport(report) {
-      // One synchronous step: no query can run between the drop and the
-      // last add, so a reader sees the old report or the new one.
-      oxStore.update(`DROP SILENT GRAPH <${VALIDATION_GRAPH}>`);
-      const graph = oxigraph.namedNode(VALIDATION_GRAPH);
-      for (const triple of report ? createReportTriples(report) : []) {
-        oxStore.add(
-          oxigraph.quad(
-            toOxTerm(oxigraph, triple.subject) as OxNamedNode,
-            toOxTerm(oxigraph, triple.predicate) as OxNamedNode,
-            toOxTerm(oxigraph, triple.object),
-            graph,
-          ),
-        );
-      }
-      hasReport = report !== undefined;
-      defaultGraph = undefined;
+    get size() {
+      return quads.length;
     },
   };
+}
+
+/**
+ * Refuse a source that would load into the validation graph, which belongs
+ * to the engine.
+ *
+ * @throws When the graph is the validation graph.
+ */
+function assertNotValidationGraph(graph: string | undefined, label: string) {
+  if (graph === VALIDATION_GRAPH) {
+    throw new Error(
+      `ke: ${label} cannot load into ${VALIDATION_GRAPH}: that graph holds the store's validation report`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -505,7 +500,6 @@ function createPluginContext(
   oxStore: OxStore,
   oxNamedNode: (value: string) => OxNamedNode,
   prefixes: PrefixMap,
-  dataset: Dataset,
 ): PluginContext {
   return {
     async query<Q extends string>(
@@ -514,14 +508,15 @@ function createPluginContext(
       let queryStr = sparqlQuery as string;
       queryStr = expandPrefixes(queryStr, prefixes);
 
-      const rawResult = oxStore.query(queryStr, dataset.options());
+      const rawResult = oxStore.query(queryStr, {
+        use_default_graph_as_union: true,
+      });
 
       return parseRawResult(rawResult) as InferQueryResult<Q>;
     },
 
     update(sparql: string): void {
       oxStore.update(sparql);
-      dataset.invalidate();
     },
 
     load(
@@ -531,6 +526,7 @@ function createPluginContext(
         graph?: string;
       },
     ): void {
+      assertNotValidationGraph(options?.graph, "ctx.load()");
       const mimeType = toMimeType(options?.format ?? "turtle");
       if (options?.graph) {
         oxStore.load(content, {
@@ -540,13 +536,12 @@ function createPluginContext(
       } else {
         oxStore.load(content, { format: mimeType });
       }
-      dataset.invalidate();
     },
 
     prefixes,
 
     async describeShapes(options?: DescribeShapesOptions) {
-      return describeShapes(createSelectRunner(oxStore, dataset), options);
+      return describeShapes(createSelectRunner(oxStore), options);
     },
   };
 }
@@ -569,7 +564,7 @@ class KeStore implements Store {
   private oxNamedNode: (value: string) => OxNamedNode;
   private oxigraph: Oxigraph;
   private pluginApis: Map<string, unknown>;
-  private dataset: Dataset;
+  private report: ReportGraph;
   private run: ValidationReport | undefined;
 
   constructor(
@@ -578,9 +573,9 @@ class KeStore implements Store {
     prefixes: PrefixMap,
     plugins: Plugin[],
     oxigraph: Oxigraph,
-    dataset: Dataset,
+    report: ReportGraph,
   ) {
-    this.dataset = dataset;
+    this.report = report;
     this.oxStore = oxStore;
     this.config = config;
     this._prefixes = { ...prefixes }; // Shallow copy — consumer can't mutate
@@ -592,7 +587,7 @@ class KeStore implements Store {
 
   /** @see Store.size */
   get size(): number {
-    return this.oxStore.size;
+    return this.oxStore.size - this.report.size;
   }
 
   get prefixes(): Readonly<PrefixMap> {
@@ -606,19 +601,32 @@ class KeStore implements Store {
   /**
    * Validate the store as its validation mode says, keep the run, and
    * replace the validation graph with it; with validation off, drop both.
+   * A run that cannot complete (an ill-formed or recursive shape) is kept
+   * as a failed run, never thrown: the store serves its data whatever the
+   * validation says.
    *
    * @internal — used by createStore() and reload() once the plugins ran.
-   * @throws When a shape is ill-formed or recursive.
    */
   recordValidation(): void {
-    this.run =
-      (this.config.validation ?? "off") === "report"
-        ? validateGraph(
-            createSelectRunner(this.oxStore, this.dataset),
-            createSelectRunner(this.oxStore, this.dataset),
-          )
-        : undefined;
-    this.dataset.writeReport(this.run);
+    this.run = undefined;
+    if ((this.config.validation ?? "off") !== "report") {
+      this.report.write(undefined);
+      return;
+    }
+    const select = createSelectRunner(this.oxStore);
+    let run: ValidationReport;
+    try {
+      run = validateGraph(select, select);
+    } catch (error) {
+      run = {
+        conforms: false,
+        results: [],
+        profile: "shacl-1.2",
+        error: (error as Error).message,
+      };
+    }
+    this.run = mintResultIds(run);
+    this.report.write(this.run);
   }
 
   api<T = unknown>(pluginName: string): T | undefined {
@@ -643,7 +651,6 @@ class KeStore implements Store {
       this.oxStore,
       this.oxNamedNode,
       this._prefixes,
-      this.dataset,
     );
 
     // Step 3: Run onQuery plugin hooks (in array order)
@@ -658,9 +665,11 @@ class KeStore implements Store {
     }
 
     // Step 4: Execute via Oxigraph
-    // The default graph is the union of every graph but the validation graph,
-    // so you don't need explicit GRAPH clauses to query across graphs
-    const rawResult = this.oxStore.query(queryStr, this.dataset.options());
+    // The default graph is the union of every graph, so you don't need
+    // explicit GRAPH clauses to query across graphs
+    const rawResult = this.oxStore.query(queryStr, {
+      use_default_graph_as_union: true,
+    });
 
     // Step 5: Parse into discriminated union
     let result = parseRawResult(rawResult);
@@ -686,22 +695,23 @@ class KeStore implements Store {
     if (!force && this.config.cache) {
       const loaded = tryLoadCache(this.oxStore, this.config.cache);
       if (loaded) {
-        this.dataset.invalidate();
         this.recordValidation();
         return;
       }
     }
 
     // Clear all triples from the store before reloading
+    // The report goes with the data: until the reload completes, the store
+    // holds no run and no validation graph, so the two never disagree.
     this.oxStore.update("CLEAR ALL");
-    this.dataset.cleared();
+    this.report.cleared();
+    this.run = undefined;
 
     // Create plugin context for hooks
     const ctx = createPluginContext(
       this.oxStore,
       this.oxNamedNode,
       this._prefixes,
-      this.dataset,
     );
 
     // Re-resolve sources from disk (files may have changed)
@@ -743,7 +753,7 @@ class KeStore implements Store {
   async validate(options: ValidateOptions = {}): Promise<ValidationReport> {
     // Shapes run their queries straight on Oxigraph: plugin query hooks and
     // registered prefixes apply to consumer queries, not to compiled shapes.
-    const data = createSelectRunner(this.oxStore, this.dataset);
+    const data = createSelectRunner(this.oxStore);
     let shapes = data;
     if (options.shapes) {
       const shapesStore = new this.oxigraph.Store();
@@ -762,10 +772,7 @@ class KeStore implements Store {
   async describeShapes(
     options?: DescribeShapesOptions,
   ): Promise<ShapesDescription> {
-    return describeShapes(
-      createSelectRunner(this.oxStore, this.dataset),
-      options,
-    );
+    return describeShapes(createSelectRunner(this.oxStore), options);
   }
 
   dispose(): void {
@@ -785,18 +792,15 @@ class KeStore implements Store {
 }
 
 /**
- * Wrap an Oxigraph store as a SELECT runner over its default graph (the
- * dataset's, else the union of its graphs), returning term-preserving rows.
+ * Wrap an Oxigraph store as a SELECT runner over the union of its graphs,
+ * returning term-preserving rows.
  */
-function createSelectRunner(oxStore: OxStore, dataset?: Dataset): SelectRunner {
+function createSelectRunner(oxStore: OxStore): SelectRunner {
   // Compiled shapes are SELECT queries, so the result is always a SelectResult.
   return (query) =>
     (
       parseRawResult(
-        oxStore.query(
-          query,
-          dataset?.options() ?? { use_default_graph_as_union: true },
-        ),
+        oxStore.query(query, { use_default_graph_as_union: true }),
       ) as SelectResult
     ).termBindings;
 }
@@ -987,13 +991,8 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   }
 
   // Create plugin context for lifecycle hooks
-  const dataset = createDataset(oxStore, oxigraph);
-  const ctx = createPluginContext(
-    oxStore,
-    oxigraph.namedNode,
-    prefixes,
-    dataset,
-  );
+  const report = createReportGraph(oxStore, oxigraph);
+  const ctx = createPluginContext(oxStore, oxigraph.namedNode, prefixes);
 
   // No cache hit — resolve sources, run plugins, load into Oxigraph
   if (!loadedFromCache) {
@@ -1018,7 +1017,7 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
     prefixes,
     plugins,
     oxigraph,
-    dataset,
+    report,
   );
 
   // Run onReady plugins — store is fully populated and queryable.
