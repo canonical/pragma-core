@@ -147,6 +147,22 @@ const applicationParams: ParamSpec[] = [
 const pageParams: ParamSpec[] = generatorToParams(surfaceFor("page").prompts);
 
 /**
+ * The literal CLI tree segments a binding's single-leaf mount inserts between
+ * the noun verb and its params. A multi-leaf binding (`component`,
+ * `application`) carries the segment as the required `framework` positional,
+ * so it needs no extra segment here. Every declared binding today is multi-leaf
+ * or a single segment, so this returns nothing; the seam stays for a single
+ * leaf whose path is more than one segment, which the CLI reaches through that
+ * extra segment even though the binding params do not carry it.
+ */
+function cliSegmentsOf(kind: CreateKind): readonly string[] {
+  const [only, ...rest] = CREATE_GENERATORS[kind].paths as readonly string[];
+  if (only === undefined || rest.length > 0) return [];
+  const [, segment] = only.split("/");
+  return segment === undefined ? [] : [segment];
+}
+
+/**
  * The path param each noun jails. `package` writes into a name-derived subdir;
  * `page`'s answer is two name segments (letters, digits, hyphens), never a
  * filesystem path, so neither has one to jail.
@@ -499,6 +515,8 @@ function createVerb(
     summary,
     ...guidance,
     params,
+    cliSegments: cliSegmentsOf(kind),
+    cliListStyle: "comma",
     output: CREATE_OUTPUT,
     examples,
     capability: CREATE_CAPABILITY,
@@ -544,11 +562,21 @@ export const createVerbs: Record<
     componentParams,
     [
       {
-        cmd: `${BIN_NAME} create component react src/components/Button`,
+        call: {
+          verb: "create component",
+          params: {
+            framework: "react",
+            componentPath: "src/components/Button",
+          },
+        },
         note: "React component with tests, stories, and styles",
       },
       {
-        cmd: `${BIN_NAME} create component svelte src/lib/Card --dry-run`,
+        call: {
+          verb: "create component",
+          params: { framework: "svelte", componentPath: "src/lib/Card" },
+          cliFlags: ["--dry-run"],
+        },
         note: "preview the files without writing",
       },
     ],
@@ -564,10 +592,16 @@ export const createVerbs: Record<
     packageParams,
     [
       {
-        cmd: `${BIN_NAME} create package --name @canonical/my-lib --type library`,
+        call: {
+          verb: "create package",
+          params: { name: "@canonical/my-lib", type: "library" },
+        },
       },
       {
-        cmd: `${BIN_NAME} create package --name @canonical/my-tool --no-run-install`,
+        call: {
+          verb: "create package",
+          params: { name: "@canonical/my-tool", runInstall: false },
+        },
       },
     ],
     {
@@ -581,11 +615,21 @@ export const createVerbs: Record<
     playgroundParams,
     [
       {
-        cmd: `${BIN_NAME} create playground my-prototype`,
+        call: {
+          verb: "create playground",
+          params: { playgroundPath: "my-prototype" },
+        },
         note: "React, with ds-global and ds-global-form",
       },
       {
-        cmd: `${BIN_NAME} create playground my-prototype --framework svelte --packages ds-global,ds-app`,
+        call: {
+          verb: "create playground",
+          params: {
+            playgroundPath: "my-prototype",
+            framework: "svelte",
+            packages: ["ds-global", "ds-app"],
+          },
+        },
       },
     ],
     {
@@ -618,11 +662,36 @@ export const createVerbs: Record<
     "Scaffold a React or Svelte application with server rendering or a client-only SPA.",
     applicationParams,
     [
-      { cmd: `${BIN_NAME} create application react my-app` },
-      { cmd: `${BIN_NAME} create application react my-app --relay` },
-      { cmd: `${BIN_NAME} create application react my-app --rendering spa` },
-      { cmd: `${BIN_NAME} create application react my-app --no-app-shell` },
-      { cmd: `${BIN_NAME} create application svelte my-app` },
+      {
+        call: {
+          verb: "create application",
+          params: { framework: "react", appPath: "my-app" },
+        },
+      },
+      {
+        call: {
+          verb: "create application",
+          params: { framework: "react", appPath: "my-app", relay: true },
+        },
+      },
+      {
+        call: {
+          verb: "create application",
+          params: { framework: "react", appPath: "my-app", rendering: "spa" },
+        },
+      },
+      {
+        call: {
+          verb: "create application",
+          params: { framework: "react", appPath: "my-app", appShell: false },
+        },
+      },
+      {
+        call: {
+          verb: "create application",
+          params: { framework: "svelte", appPath: "my-app" },
+        },
+      },
     ],
     {
       useWhen:
@@ -636,15 +705,25 @@ export const createVerbs: Record<
     pageParams,
     [
       {
-        cmd: `${BIN_NAME} create page invoices/detail`,
+        call: {
+          verb: "create page",
+          params: { pagePath: "invoices/detail" },
+        },
         note: "writes src/domains/invoices/DetailPage.tsx and prints route examples",
       },
       {
-        cmd: `${BIN_NAME} create page invoices/detail --undo`,
+        call: {
+          verb: "create page",
+          params: { pagePath: "invoices/detail" },
+          cliFlags: ["--undo"],
+        },
         note: "delete the page again",
       },
       {
-        cmd: `${BIN_NAME} create page invoices/detail --framework svelte`,
+        call: {
+          verb: "create page",
+          params: { pagePath: "invoices/detail", framework: "svelte" },
+        },
         note: "creates src/routes/invoices/detail/+page.svelte",
       },
     ],
