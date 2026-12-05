@@ -1,5 +1,5 @@
 /**
- * Build helper for modifiers.theme.css — light-dark colour tokens and deltas.
+ * Build helper for modifiers.color.css — light-dark colour tokens and deltas.
  */
 import { makeArtifactToken } from "../../artifact/index.js";
 import type { Artifact, PrimitiveArtifactToken } from "../../artifact/types.js";
@@ -13,7 +13,11 @@ import { wrapInLayer } from "../../layers/index.js";
 import type { ResolvedLayerConfig } from "../../layers/types.js";
 import { buildLightDarkDeclarations } from "../../light-dark/index.js";
 import type { LightDarkPair } from "../../light-dark/types.js";
-import { convertTokenIdToCssVar, legacyCssVarForToken } from "../../naming.js";
+import {
+  convertTokenIdToCssVar,
+  formatModifierFile,
+  legacyCssVarForToken,
+} from "../../naming.js";
 import { isSemanticColor } from "../classification.js";
 import { computeDeltas } from "../computeDeltas.js";
 import { FORMAT } from "../constants/format.js";
@@ -46,7 +50,7 @@ export default function buildTheme(
   const baseTransforms = getTransforms({ format: FORMAT });
   const darkTransforms = getTransforms({
     format: FORMAT,
-    input: { theme: "dark" },
+    input: { color: "dark" },
   });
 
   // Index dark transforms by token ID
@@ -100,7 +104,7 @@ export default function buildTheme(
       type: "color",
       tier: "semantic",
       visibility: "public",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: formatModifierFile("color"),
       description: t.token.$description,
       extensions: t.token.$extensions,
       valueLight: lightVal,
@@ -164,5 +168,8 @@ export default function buildTheme(
     darkOverride,
     mediaQuery,
   ]);
-  outputFile("modifiers.theme.css", `${HEADER}\n${printRules(wrapped)}\n`);
+  outputFile(
+    formatModifierFile("color"),
+    `${HEADER}\n${printRules(wrapped)}\n`,
+  );
 }

@@ -14678,6 +14678,7 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:set dt:set.primitive ;
     w3c-tokens:modifier dt:axis.anticipation ;
     w3c-tokens:modifier dt:axis.breakpoint ;
+    w3c-tokens:modifier dt:axis.color ;
     w3c-tokens:modifier dt:axis.emphasis ;
     w3c-tokens:modifier dt:axis.importance ;
     w3c-tokens:modifier dt:axis.lifecycle ;
@@ -14685,8 +14686,7 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:modifier dt:axis.release ;
     w3c-tokens:modifier dt:axis.severity ;
     w3c-tokens:modifier dt:axis.surface ;
-    w3c-tokens:modifier dt:axis.theme ;
-    w3c-tokens:resolutionOrder ( dt:set.primitive dt:axis.breakpoint dt:axis.theme dt:axis.product dt:axis.anticipation dt:axis.severity dt:axis.emphasis dt:axis.importance dt:axis.lifecycle dt:axis.release dt:axis.surface ) .
+    w3c-tokens:resolutionOrder ( dt:set.primitive dt:axis.breakpoint dt:axis.color dt:axis.product dt:axis.anticipation dt:axis.severity dt:axis.emphasis dt:axis.importance dt:axis.lifecycle dt:axis.release dt:axis.surface ) .
 
 dt:set.primitive
     a w3c-tokens:TokenSet ;
@@ -14753,6 +14753,24 @@ dt:context.breakpoint.xLarge
     a w3c-tokens:ResolverContext ;
     w3c-tokens:name "xLarge" ;
     w3c-tokens:includes ( <global/semantic/dimension/xLarge.tokens.json> ) .
+
+dt:axis.color
+    a w3c-tokens:ResolverModifier ;
+    w3c-tokens:name "color" ;
+    w3c-tokens:description "Color modifier for light and dark color tokens. Output uses light-dark()." ;
+    w3c-tokens:context dt:context.color.dark ;
+    w3c-tokens:context dt:context.color.light ;
+    w3c-tokens:default dt:context.color.light .
+
+dt:context.color.dark
+    a w3c-tokens:ResolverContext ;
+    w3c-tokens:name "dark" ;
+    w3c-tokens:includes ( <global/semantic/color/dark.tokens.json> ) .
+
+dt:context.color.light
+    a w3c-tokens:ResolverContext ;
+    w3c-tokens:name "light" ;
+    w3c-tokens:includes ( <global/semantic/color/light.tokens.json> ) .
 
 dt:axis.emphasis
     a w3c-tokens:ResolverModifier ;
@@ -14993,22 +15011,4 @@ dt:context.surface.none
     a w3c-tokens:ResolverContext ;
     w3c-tokens:name "none" ;
     w3c-tokens:includes () .
-
-dt:axis.theme
-    a w3c-tokens:ResolverModifier ;
-    w3c-tokens:name "theme" ;
-    w3c-tokens:description "Theme modifier for light/dark color tokens. Output uses light-dark() per DE015B section 2.E.a." ;
-    w3c-tokens:context dt:context.theme.dark ;
-    w3c-tokens:context dt:context.theme.light ;
-    w3c-tokens:default dt:context.theme.light .
-
-dt:context.theme.dark
-    a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "dark" ;
-    w3c-tokens:includes ( <global/semantic/color/dark.tokens.json> ) .
-
-dt:context.theme.light
-    a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "light" ;
-    w3c-tokens:includes ( <global/semantic/color/light.tokens.json> ) .
 

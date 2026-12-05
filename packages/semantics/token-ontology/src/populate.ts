@@ -657,7 +657,7 @@ function emitS1(src: Source, resolver: Obj): string {
 
 /** Design-system counterparts, by the names the two vocabularies actually use. */
 const FAMILY_ENCODING: Record<string, string> = {
-  theme: "color",
+  color: "color",
   surface: "surface",
   anticipation: "anticipation",
   severity: "severity",
@@ -680,7 +680,7 @@ const UNENCODED_CONTEXTS = new Set(["surface.modal"]);
 const UNENCODED_AXES = new Set(["typography", "breakpoint"]);
 
 const LEVEL: Record<string, string> = {
-  theme: "dt:level.shell",
+  color: "dt:level.shell",
   typography: "dt:level.shell",
   surface: "dt:level.layout",
   anticipation: "dt:level.local",
@@ -703,7 +703,7 @@ const familyName = (axis: string): string => FAMILY_ENCODING[axis] ?? axis;
  */
 const INDETERMINATE: Record<string, { preference: string; otherwise: string }> =
   {
-    theme: {
+    color: {
       preference: "dt:preference.colorScheme",
       otherwise: "dt:coordinate.color.light",
     },
@@ -1146,10 +1146,10 @@ function channelBlock(r: ChannelRouting): string {
 
 function emitS3(src: Source, resolver: Obj): S3Result {
   const base = mergeFor(src, resolver, {});
-  const dark = mergeFor(src, resolver, { theme: "dark" });
+  const dark = mergeFor(src, resolver, { color: "dark" });
 
   const themeFiles = new Set<string>();
-  const themeContexts = ((resolver.modifiers as Obj).theme as Obj)
+  const themeContexts = ((resolver.modifiers as Obj).color as Obj)
     .contexts as Obj;
   for (const ctx of Object.keys(themeContexts)) {
     for (const s of (themeContexts[ctx] ?? []) as Json[]) {
@@ -1190,7 +1190,7 @@ function emitS3(src: Source, resolver: Obj): S3Result {
             symbol,
             d,
             dark,
-            coordinateIri(familyName("theme"), "dark"),
+            coordinateIri(familyName("color"), "dark"),
           ),
         );
         darkCount += 1;

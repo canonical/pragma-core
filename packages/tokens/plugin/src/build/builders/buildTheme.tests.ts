@@ -43,10 +43,10 @@ describe("buildTheme", () => {
       },
     };
     const getTransforms: GetTransformsFn = ({ input }) => {
-      if (input?.theme === "dark") {
+      if (input?.color === "dark") {
         return [
           makeTransform("color.foreground.primary", "oklch(0.75 0.2 145)", {
-            theme: "dark",
+            color: "dark",
           }),
         ];
       }
@@ -58,7 +58,7 @@ describe("buildTheme", () => {
     };
     const resolver: ResolverLike = {
       apply(input) {
-        if (input.theme === "light" || input.theme === "dark") {
+        if (input.color === "light" || input.color === "dark") {
           return {};
         }
         return {};
@@ -85,12 +85,12 @@ describe("buildTheme", () => {
     expect(artifact["--color-foreground-primary"]).toMatchObject({
       id: "color.foreground.primary",
       tier: "semantic",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       valueLight: "var(--color-palette-green-520)",
       valueDark: "oklch(0.75 0.2 145)",
     });
     expect(outputFile).toHaveBeenCalledWith(
-      "modifiers.theme.css",
+      "modifiers.color.css",
       expect.stringContaining("@layer ds.modifiers"),
     );
     const css = outputFile.mock.calls[0][1] as string;

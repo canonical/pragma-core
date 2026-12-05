@@ -9,7 +9,7 @@ describe("makeArtifactToken", () => {
       type: "color",
       tier: "semantic",
       visibility: "public",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       valueLight: "oklch(0.2 0 0)",
       valueDark: "oklch(0.9 0 0)",
     });
@@ -19,7 +19,7 @@ describe("makeArtifactToken", () => {
     expect(token.type).toBe("color");
     expect(token.tier).toBe("semantic");
     expect(token.isPaired).toBe(true);
-    expect(token.cssOutputFile).toBe("modifiers.theme.css");
+    expect(token.cssOutputFile).toBe("modifiers.color.css");
   });
 
   it("sets isPaired to false when light === dark", () => {
@@ -29,7 +29,7 @@ describe("makeArtifactToken", () => {
       type: "color",
       tier: "semantic",
       visibility: "public",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       valueLight: "#e95420",
       valueDark: "#e95420",
     });
@@ -59,7 +59,7 @@ describe("makeArtifactToken", () => {
       type: "color",
       tier: "semantic",
       visibility: "public",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       description: "Background color",
       aliasChain: ["color.palette.white"],
       sourceFile: "semantic/color/light.tokens.json",
