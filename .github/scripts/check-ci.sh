@@ -5,7 +5,8 @@
 # Runs the same way in CI and on a contributor's machine, from any directory of
 # the repository. actionlint and zizmor are release binaries pinned by version
 # and SHA-256 and cached under $CHECK_CI_CACHE; shellcheck is the root
-# devDependency, whose binary release is pinned below.
+# devDependency, a wrapper that downloads the latest shellcheck release on
+# first use (it ignores a requested release).
 #
 # Renovate reads the `# renovate:` comments and bumps the versions; a bump
 # fails here until its checksums are updated beside it.
@@ -15,11 +16,6 @@ set -euo pipefail
 ACTIONLINT_VERSION="1.7.12"
 # renovate: datasource=github-releases depName=zizmorcore/zizmor
 ZIZMOR_VERSION="1.32.0"
-
-# The binary the shellcheck devDependency downloads; it fetches the latest
-# release when this is unset.
-# renovate: datasource=github-releases depName=koalaman/shellcheck
-SHELLCHECK_VERSION="0.11.0"
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
@@ -94,7 +90,6 @@ zizmor_dir="$(fetch "zizmor-$ZIZMOR_VERSION" \
   "https://github.com/zizmorcore/zizmor/releases/download/v$ZIZMOR_VERSION/zizmor-${zizmor_target}.tar.gz" \
   "$zizmor_sha")"
 
-export SHELLCHECKJS_RELEASE="v$SHELLCHECK_VERSION"
 shellcheck="$root/node_modules/.bin/shellcheck"
 if [ ! -x "$shellcheck" ]; then
   echo "check-ci: $shellcheck not found; run bun install" >&2
@@ -112,7 +107,7 @@ echo "::group::actionlint $ACTIONLINT_VERSION (blocking)"
 "$actionlint_dir/actionlint" -shellcheck="$shellcheck" || status=1
 echo "::endgroup::"
 
-echo "::group::shellcheck $SHELLCHECK_VERSION (blocking), ${#scripts[@]} scripts"
+echo "::group::$("$shellcheck" --version | sed -n 's/^version: /shellcheck /p') (blocking), ${#scripts[@]} scripts"
 "$shellcheck" "${scripts[@]}" || status=1
 echo "::endgroup::"
 
