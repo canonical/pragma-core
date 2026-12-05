@@ -24,9 +24,10 @@
       "groupName": "vitest"
     },
     {
-      "description": "Group Lerna + Nx orchestration",
+      "description": "Group Lerna + Nx orchestration, pinned exactly: Lerna drives Nx, so both resolve to one Nx version only when nx and @nx/* are pinned to the same release and move together",
       "matchPackageNames": ["lerna", "nx", "@nx/{/,}**"],
-      "groupName": "lerna-nx"
+      "groupName": "lerna-nx",
+      "rangeStrategy": "pin"
     },
     {
       "description": "Group Canonical internal packages",
