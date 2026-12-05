@@ -708,7 +708,8 @@ dt:context.criticality.warning dt:encodes dt:coordinate.criticality.warning .
 
 dt:coordinate.emphasis.branded
     a dt:Coordinate ;
-    dt:family ds:global.modifier_family._emphasis .
+    dt:family ds:global.modifier_family._emphasis ;
+    dt:concept ds:global.modifier.branded .
 dt:context.emphasis.branded dt:encodes dt:coordinate.emphasis.branded .
 
 dt:coordinate.emphasis.highlighted
