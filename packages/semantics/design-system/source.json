@@ -11,6 +11,7 @@
       "modifierFamilies": "grid-2diO06C-8N",
       "modifierSubclasses": "TODO-modifier-subclasses-grid-id",
       "modifiers": "grid-aygAVqOfFj",
+      "states": "TODO-states-grid-id",
       "properties": "grid-20chnVyhaz",
       "tags": "grid-lWjILO8uln",
       "tagCategories": "grid-FhqOiepLOs",
@@ -158,6 +159,26 @@
         },
         "class": "{subclass}",
         "classFallback": "ds:Modifier",
+        "uriTemplate": "{uri}",
+        "rowFilter": {
+          "nonEmpty": [
+            {
+              "column": "name"
+            }
+          ]
+        }
+      },
+      "states": {
+        "@context": {
+          "ds": "https://ds.canonical.com/",
+          "name": "ds:name",
+          "summary": "ds:summary",
+          "tier": {
+            "@id": "ds:tier",
+            "@type": "@id"
+          }
+        },
+        "class": "ds:State",
         "uriTemplate": "{uri}",
         "rowFilter": {
           "nonEmpty": [

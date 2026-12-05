@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier.focused a ds:State;
-    ds:name "Focused";
+ds:global.state.editable a ds:State;
+    ds:name "Editable";
     ds:summary "";
     ds:tier ds:global.
