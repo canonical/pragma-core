@@ -218,13 +218,18 @@ ds:UIBlockShape a sh:NodeShape ;
         sh:message "A block can only be a variant of another block." ;
     ] ;
 
+    # The range of hasVariant is ds:UIBlock. Every variant meets it today, but
+    # the source table can type a block with a kind the ontology does not
+    # declare (it already types two as ds:View), so this is a warning until
+    # every kind it uses is declared.
     sh:property [
         sh:path ds:hasVariant ;
         sh:name "Variants"@en ;
         sh:group ds:property_group.structure ;
         sh:order 11.5 ;
         sh:class ds:UIBlock ;
-        sh:message "A block's variants must each be a block." ;
+        sh:severity sh:Warning ;
+        sh:message "A block's variants should each be a block." ;
     ] ;
 
     sh:property [
@@ -995,8 +1000,19 @@ ds:TokenBindingShape a sh:NodeShape ;
         sh:path ds:viaBlock ;
         sh:minCount 1 ;
         sh:maxCount 1 ;
+        sh:nodeKind sh:IRI ;
+        sh:message "A token binding needs exactly one via block." ;
+    ] ;
+
+    # The range of viaBlock is ds:UIBlock. Every binding meets it today, but a
+    # block typed with a kind the ontology does not declare (two are typed
+    # ds:View) would fail it as soon as its anatomy yields bindings, so this
+    # is a warning until every kind the source table uses is declared.
+    sh:property [
+        sh:path ds:viaBlock ;
         sh:class ds:UIBlock ;
-        sh:message "A token binding needs exactly one via block, and it must be a block." ;
+        sh:severity sh:Warning ;
+        sh:message "A token binding's via block should be a block." ;
     ] ;
 
     sh:property [
