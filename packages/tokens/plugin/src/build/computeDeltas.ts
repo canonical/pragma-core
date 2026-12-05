@@ -30,8 +30,8 @@ export function computeDeltas(
   emittedProperties: EmittedPropertyRegistry,
   roles: InteractiveRole[] = interactiveRoles,
 ): DeltaDeclarations {
-  const lightSet = resolver.apply({ theme: "light" });
-  const darkSet = resolver.apply({ theme: "dark" });
+  const lightSet = resolver.apply({ color: "light" });
+  const darkSet = resolver.apply({ color: "dark" });
   const lightDeltaDecls: DeltaDeclarations["lightDeltaDecls"] = [];
   const darkDeltaDecls: DeltaDeclarations["darkDeltaDecls"] = [];
 

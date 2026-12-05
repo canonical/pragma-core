@@ -46,7 +46,7 @@ export default function buildTheme(
   const baseTransforms = getTransforms({ format: FORMAT });
   const darkTransforms = getTransforms({
     format: FORMAT,
-    input: { theme: "dark" },
+    input: { color: "dark" },
   });
 
   // Index dark transforms by token ID

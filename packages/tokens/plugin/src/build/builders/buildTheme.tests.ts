@@ -43,10 +43,10 @@ describe("buildTheme", () => {
       },
     };
     const getTransforms: GetTransformsFn = ({ input }) => {
-      if (input?.theme === "dark") {
+      if (input?.color === "dark") {
         return [
           makeTransform("color.foreground.primary", "oklch(0.75 0.2 145)", {
-            theme: "dark",
+            color: "dark",
           }),
         ];
       }
@@ -58,7 +58,7 @@ describe("buildTheme", () => {
     };
     const resolver: ResolverLike = {
       apply(input) {
-        if (input.theme === "light" || input.theme === "dark") {
+        if (input.color === "light" || input.color === "dark") {
           return {};
         }
         return {};

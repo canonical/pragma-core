@@ -26,18 +26,18 @@ per-permutation ground truth for everything the build produces.
 // tokens file:
 "brand": { "primary": { "$value": "{color.palette.orange.398}" } }
 // resolver:
-"theme": { "contexts": {
+"color": { "contexts": {
     "light": [{ "$ref": "global/semantic/color/light.tokens.json" }],
     "dark":  [{ "$ref": "global/semantic/color/dark.tokens.json" }] } }
 ```
 
 ### A factorized, runtime-permutable delivery
 
-A resolver describes how token values vary: a *theme* modifier gives every
+A resolver describes how token values vary: a *color* modifier gives every
 colour a light and a dark value, an *anticipation* modifier turns interactive
 colours green during constructive actions, and so on. The specification's
 default way of consuming this is to **flatten**: you pick one context per
-modifier (say `theme: dark`), the tool merges the files in order, and out comes
+modifier (say `color: dark`), the tool merges the files in order, and out comes
 one finished list of values — a `dark.css`. Want light too? Run it again. Want
 dark *while compact* *while in an error state*? Each combination you need is
 another build output.
@@ -83,7 +83,7 @@ point is what makes the representation faithful — and it is mechanically
 verifiable against any conformant resolver.
 
 ```text
-input { theme: dark }
+input { color: dark }
   spec pipeline:  flatten dark.tokens.json over the base   →  --color-text: #fff
   this output:    light-dark(#000, #fff) under a dark OS    →  #fff   ✓ same point
 ```

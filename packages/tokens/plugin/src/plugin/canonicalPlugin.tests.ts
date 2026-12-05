@@ -46,7 +46,7 @@ describe("canonicalPlugin", () => {
     });
     const resolver: ResolverLike = {
       apply(input): TokenMap {
-        if (input.theme === "dark") {
+        if (input.color === "dark") {
           return {
             "color.foreground.primary": {
               $value: { colorSpace: "oklch", components: [0.8, 0.2, 145] },
@@ -54,7 +54,7 @@ describe("canonicalPlugin", () => {
             },
           };
         }
-        if (input.theme === "light") {
+        if (input.color === "light") {
           return {
             "color.foreground.primary": {
               $value: { colorSpace: "oklch", components: [0.5, 0.2, 145] },
@@ -72,10 +72,10 @@ describe("canonicalPlugin", () => {
       source: {},
     };
     const getTransforms: GetTransformsFn = ({ input }) => {
-      if (input?.theme === "dark") {
+      if (input?.color === "dark") {
         return [
           makeTransform("color.foreground.primary", "oklch(0.8 0.2 145)", {
-            theme: "dark",
+            color: "dark",
           }),
         ];
       }
@@ -123,7 +123,7 @@ describe("canonicalPlugin", () => {
     };
     const resolver: ResolverLike = {
       apply(input): TokenMap {
-        if (input.theme === "dark") {
+        if (input.color === "dark") {
           return {
             "color.foreground.primary": {
               $type: "color",
@@ -181,7 +181,7 @@ describe("canonicalPlugin", () => {
     expect(
       setCalls.some((call) => call.id === "color.foreground.primary"),
     ).toBe(true);
-    expect(setCalls.some((call) => call.input?.theme === "dark")).toBe(true);
+    expect(setCalls.some((call) => call.input?.color === "dark")).toBe(true);
     expect(setCalls.some((call) => call.input?.product === "app")).toBe(true);
   });
 
