@@ -9,4 +9,6 @@ runs:
   steps:
     - name: List and delete the caches
       shell: bash
-      run: ${{ github.action_path }}/prune-caches.sh "${{ inputs.dry-run }}"
+      env:
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: '"$GITHUB_ACTION_PATH/prune-caches.sh" "$DRY_RUN"'

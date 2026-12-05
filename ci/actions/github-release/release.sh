@@ -6,7 +6,7 @@ set -euo pipefail
 #
 # INPUTS:
 # $1: version (required) - The released version number, without tag prefix.
-# $2: tag_prefix (optional) - Prefix for the git tag. Default is "v".
+# $2: tag_prefix (required, may be empty) - Prefix for the git tag.
 # $3: files (required, may be empty) - The files to attach, separated by spaces
 #     or new lines. Empty attaches nothing.
 #
@@ -23,7 +23,7 @@ if [ "$#" -lt 3 ]; then
 fi
 
 version="$1"
-tag_prefix="${2:-v}"
+tag_prefix="$2"
 tag="${tag_prefix}${version}"
 
 # Word splitting is the list format: names are separated by spaces or new lines.

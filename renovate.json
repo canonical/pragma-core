@@ -25,6 +25,15 @@
       ],
       "depNameTemplate": "@canonical/react-ds-global",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The linter releases check-ci.sh pins; a bump fails the ci package's check until the checksums beside it are updated",
+      "managerFilePatterns": ["/^ci/scripts/check-ci\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[A-Z_]+_VERSION=\"(?<currentValue>[^\"]+)\""
+      ],
+      "extractVersionTemplate": "^v?(?<version>.+)$"
     }
   ],
   "packageRules": [
@@ -32,6 +41,15 @@
       "description": "@types/vscode tracks the oldest VS Code the extension supports (engines.vscode), not the newest; raising it is a decision to drop older editors, made in engines.vscode first",
       "matchPackageNames": ["@types/vscode"],
       "enabled": false
+    },
+    {
+      "description": "The linters check-ci.sh pins by checksum: Renovate bumps the version, a person adds the new release's SHA-256 values",
+      "matchFileNames": ["ci/scripts/check-ci.sh"],
+      "automerge": false,
+      "prBodyNotes": [
+        "### Checksums required",
+        "Update the SHA-256 values in `ci/scripts/check-ci.sh` for every platform from the new release's assets; the ci package's check fails until they match."
+      ]
     }
   ]
 }

@@ -12,7 +12,9 @@ runs:
   steps:
     - name: Drop the entries unused for too long
       shell: bash
-      run: ${{ github.action_path }}/prune-unused.sh /tmp/nx-remote-cache "${{ inputs.max-age-days }}"
+      env:
+        MAX_AGE_DAYS: ${{ inputs.max-age-days }}
+      run: '"$GITHUB_ACTION_PATH/prune-unused.sh" /tmp/nx-remote-cache "$MAX_AGE_DAYS"'
 
     - name: Save the cache
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

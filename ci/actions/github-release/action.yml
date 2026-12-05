@@ -4,10 +4,9 @@ inputs:
   version:
     description: "The released version number (without tag prefix)."
     required: true
-  tag_prefix:
-    description: "Prefix for the git tag. Default is 'v'."
-    required: false
-    default: "v"
+  tag-prefix:
+    description: "Prefix for the git tag, such as 'v'."
+    required: true
   files:
     description: "The files to attach to the release, separated by spaces or new lines, relative to the repository root; an empty value attaches nothing. Required: each repository writes its own list, or an empty one, in its tag.yml. Every listed file must exist and be non-empty."
     required: true
@@ -16,8 +15,10 @@ runs:
   steps:
     - name: Create the release
       shell: bash
-      # The list goes through the environment, not the command line, so file
+      # The inputs go through the environment, not the command line, so file
       # names reach the script unchanged.
       env:
+        VERSION: ${{ inputs.version }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
         RELEASE_FILES: ${{ inputs.files }}
-      run: ${{ github.action_path }}/release.sh "${{ inputs.version }}" "${{ inputs.tag_prefix }}" "$RELEASE_FILES"
+      run: '"$GITHUB_ACTION_PATH/release.sh" "$VERSION" "$TAG_PREFIX" "$RELEASE_FILES"'

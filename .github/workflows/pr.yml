@@ -25,7 +25,7 @@ jobs:
 
       - name: Setup environment
         id: setup
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
         with:
           node-version: ${{ matrix.node-version }}
           build-command: bunx nx affected -t build:all --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
@@ -40,7 +40,7 @@ jobs:
         # cancels the run of the commit before it (see concurrency above).
       - name: Save the Nx cache
         if: ${{ steps.setup.outputs.nx-cache-hit != 'true' }}
-        uses: ./.github/actions/nx-cache-save
+        uses: ./ci/actions/nx-cache-save
         with:
           key: ${{ steps.setup.outputs.nx-cache-key }}
           max-age-days: 7
