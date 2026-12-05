@@ -5,6 +5,8 @@ The composite actions pragma-core offers to other repositories. Core's own workf
 | Action | Does |
 |---|---|
 | [`setup-env`](actions/setup-env/README.md) | Installs Node and Bun, restores caches, installs dependencies, starts the Nx cache server and builds. |
+| [`nx-cache-save`](actions/nx-cache-save/README.md) | Drops the Nx cache entries unused for too long and saves the rest under setup-env's key. |
+| [`prune-caches`](actions/prune-caches/README.md) | Deletes the Actions caches of closed pull requests and the caches superseded on their ref. |
 | [`install-playwright`](actions/install-playwright/README.md) | Installs and verifies the Playwright browsers a suite launches. |
 | [`setup-git`](actions/setup-git/README.md) | Sets the committer identity. |
 | [`lerna-version`](actions/lerna-version/README.md) | Bumps, regenerates, commits, tags and pushes a release atomically, retrying when `main` moves. |
