@@ -11,11 +11,11 @@ Exhaustive types ship in the `.d.ts`; this document is the callable surface grou
 
 ## Compiler
 
-### `compile(query, prefixes, options?)`
+### `compile(source, options?)`
 ```ts
-compile(query: QueryFn, prefixes: Readonly<Record<string,string>>, options?: SchemaPluginOptions): Promise<CompilerResult>
+compile(source: CompileSource, options?: SchemaPluginOptions): Promise<CompilerResult>
 ```
-Run the full pipeline (Pass 1 executes SPARQL through `query`). Throws `CompilationError` whenever the compile produces any error-severity diagnostic; warnings and infos surface in `result.diagnostics`. Most consumers use `createSchemaPlugin` instead and never call this directly.
+Run the full pipeline against a store. `CompileSource` is `Pick<PluginContext, "query" | "describeShapes" | "prefixes">`: a ke `Store` and a plugin context both satisfy it. Pass 1 executes SPARQL through `source.query` and reads the SHACL shapes through `source.describeShapes()` — the knowledge engine is the one reader of SHACL. Throws `CompilationError` whenever the compile produces any error-severity diagnostic; warnings and infos surface in `result.diagnostics`. Most consumers use `createSchemaPlugin` instead and never call this directly.
 
 ### `compileFromExtraction(artifact, options?, { assumeValid? }?)`
 ```ts
@@ -35,12 +35,6 @@ const store = await createStore({ sources, prefixes, plugins: [graphql] });
 const { schema, createContext } = store.api<SchemaPluginApi>("ke-graphql")!;
 ```
 
-### `createStoreQueryFn(store)`
-```ts
-createStoreQueryFn(store: Store): QueryFn
-```
-Adapt a ke `Store` to the `QueryFn` the compiler expects.
-
 ### `createContextFactory(mapped, options)`
 ```ts
 createContextFactory(mapped: MappedIR, options: SchemaPluginOptions): ContextFactory
@@ -50,7 +44,13 @@ Build the per-request `CompilerContext` factory (fresh DataLoaders, or shared `"
 ### `CompilationError`
 Thrown by `compile` when the compile produces any error-severity diagnostic (or composition yields no schema). Carries `.diagnostics: Diagnostic[]` — the full list, not only the fatal ones.
 
-Any error-severity diagnostic refuses the compile: a schema minus silently dropped fields must never be served, so a boot dies loudly instead. Warnings and infos surface in `result.diagnostics` while the schema builds, and the consumer picks its policy for those. `DiagnosticCode` is stable and append-only: `E001`, `A001–A008`, `B001–B005`, `V001–V016`, **`M001–M006`**, `X002–X003`, `W001`, `C001–C003`. The annotation band is the `graphql:` vocabulary's: `A001` conflicting values, never tiebroken (error), `A002` a foreign or unknown target (error), `A003` a malformed value (error), `A004` an unrecognized term or inapplicable target, ignored, `A005` a consumer config key shadowing an annotation — config wins, `A006` `mode: "auto"` noting present-but-unconsulted assertions (info), `A007` the `mode: "explicit"` dropped-class aggregate (info), `A008` a field omitted because its range class is unexposed. `B005` closes the build band: two namespaces resolving to one prefix with no declaration in play — an **error** naming the registration remedy, because that collision needs no annotation to construct and an `A001` there would send an operator hunting for assertions that do not exist. It was a warning until the 2026-08-30 ruling escalated it, and the escalation is load-bearing: `NamespaceInfo` is keyed by prefix, so a surviving warning meant one claimant silently overwrote the other, `ontologies` omitted it, and `toFull()` resolved the shared prefix to whichever won. Treat it as fatal — the compile refuses, and the remedy is one line of `StoreConfig.prefixes`. The naming band reads: `M001` duplicate type or field name (the later claimant is dropped, error), `M002` illegal class local name sanitized, `M003` mapping references nothing, `M004` type-name collision auto-resolved by namespace prefixing, `M005` property claims a structural field name — `uri` or `_meta` — and is dropped (error), `M006` one union name minted with two different member sets (the later definition is dropped, error). `W001` is the Relay-wiring band: two root query fields claiming one name (the later field is dropped, error). `M001`/`M005` name the offending IRIs and the remedies; none of them ever renames anything silently. See the README's diagnostics table for the full list.
+Any error-severity diagnostic refuses the compile: a schema minus silently dropped fields must never be served, so a boot dies loudly instead. Warnings and infos surface in `result.diagnostics` while the schema builds, and the consumer picks its policy for those. `DiagnosticCode` is stable and append-only: `E001`, `A001–A008`, `B001–B005`, `V001–V020`, **`M001–M006`**, `X002–X003`, `W001`, `C001–C003`. The annotation band is the `graphql:` vocabulary's: `A001` conflicting values, never tiebroken (error), `A002` a foreign or unknown target (error), `A003` a malformed value (error), `A004` an unrecognized term or inapplicable target, ignored, `A005` a consumer config key shadowing an annotation — config wins, `A006` `mode: "auto"` noting present-but-unconsulted assertions (info), `A007` the `mode: "explicit"` dropped-class aggregate (info), `A008` a field omitted because its range class is unexposed. `B005` closes the build band: two namespaces resolving to one prefix with no declaration in play — an **error** naming the registration remedy, because that collision needs no annotation to construct and an `A001` there would send an operator hunting for assertions that do not exist. It was a warning until the 2026-08-30 ruling escalated it, and the escalation is load-bearing: `NamespaceInfo` is keyed by prefix, so a surviving warning meant one claimant silently overwrote the other, `ontologies` omitted it, and `toFull()` resolved the shared prefix to whichever won. Treat it as fatal — the compile refuses, and the remedy is one line of `StoreConfig.prefixes`. The naming band reads: `M001` duplicate type or field name (the later claimant is dropped, error), `M002` illegal class local name sanitized, `M003` mapping references nothing, `M004` type-name collision auto-resolved by namespace prefixing, `M005` property claims a structural field name — `uri` or `_meta` — and is dropped (error), `M006` one union name minted with two different member sets (the later definition is dropped, error). `W001` is the Relay-wiring band: two root query fields claiming one name (the later field is dropped, error). `M001`/`M005` name the offending IRIs and the remedies; none of them ever renames anything silently. See the README's diagnostics table for the full list.
+
+### Shapes and the validation report
+
+The shapes band of `DiagnosticCode`: `V010` a field omitted by `sh:maxCount 0`, `V011` an `sh:or` read most permissively, `V012` `sh:in` values served as `ClassProperty.oneOf`, `V017` a minimum above a maximum over a class and its ancestors (error), `V018` an `sh:datatype` that contradicts the range (error), `V019` an `sh:class` outside the range (error), `V020` an `sh:class` narrowing the field's type cannot express (info). Only active, unconditional constraints at `sh:Violation` severity decide a type, a cardinality or `ClassProperty.required`; a warning or an info contributes hints only.
+
+Every schema carries `Query.validation: ValidationReport` and `EntityMeta.violations(severity:): [ValidationResult!]`. Both read the store's own recorded run (`store.validation`, written by ke when the store is created with `validation: "report"`) and are null when the store does not validate itself. `ValidationReport` has `violationFree` (no result at `sh:Violation`), `conforms` (SHACL's verdict, false on any warning under SHACL 1.2), `profile`, `resultCount(severity:)`, `results(first, after, last, before, severity, shape, focus)` as a Relay connection, `shapes(severity:)` (the broken shapes, most results first, each with `nodeShape`, `targets`, `severity`, `resultCount` and its own `results`) and `shape(id:)`. Under `mode: "explicit"` a result whose focus is not a served entity is counted and not listed.
 
 ### Result & key option shapes
 - **`CompilerResult`** — `{ schema, sdl, diagnostics, nameMap, mapped, extraction, createContext, clearLoaderCache }`. `extraction` is the Pass 1 output (`RawExtraction`) — the value `serializeExtraction` turns into a boot artifact.
@@ -167,7 +167,7 @@ The `node(id:)` admission gate — prefix-map-free, so the same id resolves iden
 
 ## Types
 
-The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `CardinalitySpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `QueryFn`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `SchemaPluginApi`, `SchemaPluginOptions`, `SchemaPluginExtra`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
+The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `SchemaPluginApi`, `SchemaPluginOptions`, `SchemaPluginExtra`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
 
 ---
 
