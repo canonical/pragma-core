@@ -64,6 +64,19 @@ export function assertUniqueCssVarNames(ids: Iterable<string>): void {
   }
 }
 
+/**
+ * Convert a resolver context name to the class selector that applies it.
+ *
+ * Class names are lowercase kebab-case, like custom properties; the context
+ * name keeps its camelCase spelling everywhere else.
+ *
+ * @example convertContextToClassSelector("inProgress") => ".in-progress"
+ * @example convertContextToClassSelector("warning") => ".warning"
+ */
+export function convertContextToClassSelector(context: string): string {
+  return `.${toKebabSegment(context)}`;
+}
+
 function toKebabSegment(segment: string): string {
   return segment
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")

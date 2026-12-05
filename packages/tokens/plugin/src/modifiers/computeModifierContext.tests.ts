@@ -150,6 +150,12 @@ describe("computeModifierContext", () => {
     expect(result.declarations).toHaveLength(0);
   });
 
+  it("emits a kebab-case class for a camelCase context", () => {
+    const result = computeModifierContext("lifecycle", "inProgress", {}, {});
+    expect(result.context).toBe("inProgress");
+    expect(result.selector).toBe(".in-progress");
+  });
+
   it("honours a selector override", () => {
     const result = computeModifierContext(
       "surface",
