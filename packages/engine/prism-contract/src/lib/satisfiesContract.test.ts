@@ -158,8 +158,8 @@ describe("the real contract", () => {
         "OntologyProperty",
         "PropertyKind",
         "EntityMeta",
-        "Slots",
-        "Fact",
+        "EntitySlots",
+        "EntityFact",
       ]),
     );
   });
@@ -291,7 +291,7 @@ describe("satisfiesContract: the rulings the contract argues for", () => {
     // removed types drag along with it.
     const result = satisfiesContract(
       mutateContract(
-        '  "The same eight questions answered for every node."\n  slots: Slots!\n',
+        '  "The same eight questions answered for every node."\n  slots: EntitySlots!\n',
         "",
       ),
     );
@@ -303,12 +303,12 @@ describe("satisfiesContract: the rulings the contract argues for", () => {
   it("rejects a provider that drops one slot", () => {
     const result = satisfiesContract(
       mutateContract(
-        '  "Its state: the class\'s `statusFrom` property. Null with no rule."\n  status: Fact\n',
+        '  "Its state: the class\'s `statusFrom` property. Null with no rule."\n  status: EntityFact\n',
         "",
       ),
     );
     expect(result.violations.map((v) => v.code)).toEqual(["FIELD_REMOVED"]);
-    expect(joinMessages(result)).toContain("Slots.status");
+    expect(joinMessages(result)).toContain("EntitySlots.status");
   });
 
   it("rejects a provider whose label slot may be null", () => {
@@ -322,7 +322,7 @@ describe("satisfiesContract: the rulings the contract argues for", () => {
     expect(result.violations.map((v) => v.code)).toEqual([
       "FIELD_CHANGED_KIND",
     ]);
-    expect(joinMessages(result)).toContain("Slots.label");
+    expect(joinMessages(result)).toContain("EntitySlots.label");
   });
 
   it("rejects a provider that changed a contract type's kind", () => {

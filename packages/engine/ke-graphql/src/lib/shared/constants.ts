@@ -202,8 +202,8 @@ export const RESERVED_TYPE_NAMES = new Set([
   "OntologyClass",
   "OntologyProperty",
   "PropertyKind",
-  "Slots",
-  "Fact",
+  "EntitySlots",
+  "EntityFact",
   // built-in scalars — a class named String would otherwise hit an
   // uncontrolled duplicate-type failure instead of an M004 rename
   "String",
@@ -246,5 +246,5 @@ export const LANG_ARGS: GraphQLFieldConfigArgumentMap = {
   lang: { type: GraphQLString, default: { value: DEFAULT_LANG } },
 };
 
-/** How many facts `Slots.facts` answers when the caller does not say. */
+/** How many facts `EntitySlots.facts` answers when the caller does not say. */
 export const DEFAULT_FACT_COUNT = 3;

@@ -83,7 +83,7 @@ export const DCTERMS_DESCRIPTION = "http://purl.org/dc/terms/description";
 /** owl:versionInfo: the default of the `version` slot. */
 export const OWL_VERSION_INFO = "http://www.w3.org/2002/07/owl#versionInfo";
 
-/** How many facts `Slots.facts` answers when the caller does not say. */
+/** How many facts `EntitySlots.facts` answers when the caller does not say. */
 export const DEFAULT_FACT_COUNT = 3;
 
 /** Language `EntityMeta`'s arguments default to, per the contract SDL. */

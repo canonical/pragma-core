@@ -80,7 +80,7 @@ interface LangArgs {
   readonly lang: string;
 }
 
-/** Arguments of `Slots.facts`. */
+/** Arguments of `EntitySlots.facts`. */
 interface FactArgs {
   readonly first: number | null;
 }

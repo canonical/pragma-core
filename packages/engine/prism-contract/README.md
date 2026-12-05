@@ -23,7 +23,7 @@ both schemas with your copy. See [SDL in, never a schema object](#sdl-in-never-a
 | --- | --- |
 | Relay structure | `Node`, `PageInfo`, `NodeConnection`, `NodeEdge` |
 | TBox | `Ontology`, `OntologyClass`, `ClassProperty`, `OntologyProperty`, `PropertyKind`, `EntityMeta` |
-| Slots | `Slots`, `Fact` |
+| Slots | `EntitySlots`, `EntityFact` |
 | Root fields | `ontologies`, `ontology`, `ontologyClass`, `ontologyProperty`, `node(id:)` |
 
 `Node` is identity plus self-description and nothing else: the absolute IRI and the `_meta` hatch
@@ -54,21 +54,21 @@ components and no switch on its type. They sit behind `_meta`, with the other de
 ```graphql
 type EntityMeta {
   # …
-  slots: Slots!
+  slots: EntitySlots!
 }
 
-type Slots {
+type EntitySlots {
   label(lang: String = "en"): String!
   category(lang: String = "en"): String!
   description(lang: String = "en"): String
-  facts(first: Int = 3): [Fact!]!
-  location: Fact
-  parent: Fact
-  status: Fact
-  version: Fact
+  facts(first: Int = 3): [EntityFact!]!
+  location: EntityFact
+  parent: EntityFact
+  status: EntityFact
+  version: EntityFact
 }
 
-type Fact {
+type EntityFact {
   name: String!
   value(lang: String = "en"): String!
   node: Node
@@ -91,8 +91,8 @@ ancestor. Where no rule is stated, a standard-vocabulary default answers.
 | `version` | `graphql:versionFrom` | `owl:versionInfo`, else null |
 
 A slot's rule heads its chain and its default follows, so an instance that lacks the named property
-still answers from the default. `Fact.name` is the name the property answers to on the node's class,
-as `ClassProperty.name` gives it; `Fact.value` is total; `Fact.node` is the node the value names.
+still answers from the default. `EntityFact.name` is the name the property answers to on the node's class,
+as `ClassProperty.name` gives it; `EntityFact.value` is total; `EntityFact.node` is the node the value names.
 A pointer slot answers with a literal, or with the first IRI, in code-point order, that names a
 node; an IRI that names nothing is skipped, so a single- and a multi-valued property read the same
 way and a slot never points at nothing.

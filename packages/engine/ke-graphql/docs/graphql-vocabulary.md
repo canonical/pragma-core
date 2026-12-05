@@ -141,7 +141,9 @@ default.
 
 ### Slots
 
-Every `EntityMeta` carries `slots: Slots!`: the same eight questions answered for every node, so a
+Every `EntityMeta` carries `slots: EntitySlots!` (the slot types are `EntitySlots` and
+`EntityFact`, names the compiler owns like `EntityMeta`: a class whose local name is one of them is
+prefixed, `M004`; a `graphql:name` or a mapping that asks for one is refused, `M001`): the same eight questions answered for every node, so a
 consumer can show any kind of thing without knowing its type. Each slot reads a chain fixed once per
 type, at compile time.
 
@@ -157,7 +159,7 @@ type, at compile time.
 | `version` | `versionFrom` | `owl:versionInfo`, else null |
 
 `description` reads like `title`: the first predicate in its chain that has a literal answers, with
-its best literal for the language. The four pointer slots and each fact answer a `Fact`: the field
+its best literal for the language. The four pointer slots and each fact answer a `EntityFact`: the field
 name of the property on the node's class (as `ClassProperty.name` gives it), a total display
 `value(lang)`, and the `node` the value names. A pointer slot walks its chain in order: a predicate
 with a literal answers with its literals; otherwise its IRIs are tried in code-point order and the

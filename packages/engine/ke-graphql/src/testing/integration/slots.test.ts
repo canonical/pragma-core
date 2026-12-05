@@ -299,25 +299,73 @@ describe("slots beside the graph's own classes", () => {
     return { result, context: result.createContext(test.store), test };
   };
 
-  it("prefixes a class named like a slot type rather than colliding with it", async () => {
+  it("leaves a class named Fact or Slots alone: the slot types own other names", async () => {
     const { result, test } = await compileTtl(`
 @prefix ex: <${EX}> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 ex:Fact a owl:Class .
 ex:f a ex:Fact .
+ex:Slot a owl:Class .
+ex:s a ex:Slot .
 `);
     try {
-      expect(result.schema.getType("ExFact")).toBeDefined();
+      expect(result.schema.getType("Fact")).toBeDefined();
+      expect(result.schema.getType("Slot")).toBeDefined();
       expect(
         Object.keys(
-          (result.schema.getType("Slots") as GraphQLObjectType).getFields(),
+          (
+            result.schema.getType("EntitySlots") as GraphQLObjectType
+          ).getFields(),
         ),
       ).toContain("facts");
-      expect(result.diagnostics.filter((d) => d.code === "M004").length).toBe(
-        1,
-      );
+      expect(result.diagnostics.filter((d) => d.code === "M004")).toEqual([]);
     } finally {
       test.cleanup();
+    }
+  });
+
+  it("prefixes a class whose local name is a slot type's name", async () => {
+    const { result, test } = await compileTtl(`
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+ex:EntityFact a owl:Class .
+ex:f a ex:EntityFact .
+`);
+    try {
+      expect(result.schema.getType("ExEntityFact")).toBeDefined();
+      expect(
+        result.diagnostics
+          .filter((d) => d.code === "M004")
+          .map((d) => d.message),
+      ).toEqual([expect.stringContaining("collides with a reserved name")]);
+    } finally {
+      test.cleanup();
+    }
+  });
+
+  it("refuses to compile a graphql:name or a mapping that takes a slot type's name", async () => {
+    const ttl = `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix graphql: <${GRAPHQL}> .
+ex:Thing a owl:Class .
+ex:t a ex:Thing .
+`;
+    const named = `${ttl}ex:Thing graphql:name "EntitySlots" .\n`;
+    const first = await createTestStore({ ttl: named, prefixes: PREFIXES });
+    const second = await createTestStore({ ttl, prefixes: PREFIXES });
+    try {
+      await expect(
+        compile(createStoreQueryFn(first.store), PREFIXES, {}),
+      ).rejects.toThrow(/M001/);
+      await expect(
+        compile(createStoreQueryFn(second.store), PREFIXES, {
+          mappings: { "ex:Thing": { graphqlName: "EntityFact" } },
+        }),
+      ).rejects.toThrow(/M001/);
+    } finally {
+      first.cleanup();
+      second.cleanup();
     }
   });
 

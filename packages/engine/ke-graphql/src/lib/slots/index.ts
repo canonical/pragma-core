@@ -1,5 +1,5 @@
 /**
- * The slots domain: the `Slots` and `Fact` types every `EntityMeta` answers
+ * The slots domain: the `EntitySlots` and `EntityFact` types every `EntityMeta` answers
  * with, and the one choice of which fields a node shows as facts.
  *
  * @module slots

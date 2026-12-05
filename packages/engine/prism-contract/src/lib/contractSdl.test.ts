@@ -81,8 +81,8 @@ describe("the shipped contract SDL", () => {
       "OntologyProperty",
       "PropertyKind",
       "EntityMeta",
-      "Slots",
-      "Fact",
+      "EntitySlots",
+      "EntityFact",
     ]) {
       expect(
         schema.getType(name) ?? null,
@@ -144,8 +144,8 @@ describe("the shipped contract SDL", () => {
   it("asks every node the same eight questions, behind _meta", () => {
     const schema = buildSchema(readContractSdl());
     const meta = assertObjectType(schema.getType("EntityMeta"));
-    expect(String(meta.getFields().slots?.type)).toBe("Slots!");
-    const slots = assertObjectType(schema.getType("Slots"));
+    expect(String(meta.getFields().slots?.type)).toBe("EntitySlots!");
+    const slots = assertObjectType(schema.getType("EntitySlots"));
     const fields = slots.getFields();
     expect(
       Object.fromEntries(
@@ -158,11 +158,11 @@ describe("the shipped contract SDL", () => {
       label: "String!",
       category: "String!",
       description: "String",
-      facts: "[Fact!]!",
-      location: "Fact",
-      parent: "Fact",
-      status: "Fact",
-      version: "Fact",
+      facts: "[EntityFact!]!",
+      location: "EntityFact",
+      parent: "EntityFact",
+      status: "EntityFact",
+      version: "EntityFact",
     });
     // The three prose slots take a language like the descriptive fields do;
     // facts take a count, three unless the caller says otherwise.
@@ -182,7 +182,7 @@ describe("the shipped contract SDL", () => {
 
   it("gives a fact a total value and, for an IRI, the node it names", () => {
     const schema = buildSchema(readContractSdl());
-    const fact = assertObjectType(schema.getType("Fact"));
+    const fact = assertObjectType(schema.getType("EntityFact"));
     const fields = fact.getFields();
     expect(Object.keys(fields)).toEqual(["name", "value", "node"]);
     expect(String(fields.name?.type)).toBe("String!");

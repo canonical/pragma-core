@@ -86,7 +86,7 @@ type EntityMeta {
   """
   The same eight questions answered for every node: label, category, description, facts, location, parent, status, version.
   """
-  slots: Slots!
+  slots: EntitySlots!
 }
 
 type OntologyClass implements Node {
@@ -166,7 +166,7 @@ type PageInfo {
 """
 The same eight questions answered for every node, from rules in the graph: `graphql:titleFrom`, `commentFrom` and `definitionFrom` for label and description, `graphql:locationFrom`, `parentFrom`, `statusFrom` and `versionFrom` for the pointer slots, each with a standard-vocabulary default.
 """
-type Slots {
+type EntitySlots {
   """What it is called: exactly `_meta.title(lang)`. TOTAL."""
   label(lang: String = "en"): String!
 
@@ -183,33 +183,33 @@ type Slots {
   """
   The few properties worth showing: the node's single-valued literal fields, by field name, without the ones that answered label and description, cut to `first`.
   """
-  facts(first: Int = 3): [Fact!]!
+  facts(first: Int = 3): [EntityFact!]!
 
   """
   Where it lives: the value of the class's `graphql:locationFrom` property. Null with no rule.
   """
-  location: Fact
+  location: EntityFact
 
   """
   What it belongs to: the class's `graphql:parentFrom` property, else skos:broader, else dcterms:isPartOf.
   """
-  parent: Fact
+  parent: EntityFact
 
   """
   Its state: the value of the class's `graphql:statusFrom` property. Null with no rule.
   """
-  status: Fact
+  status: EntityFact
 
   """
   Its version: the class's `graphql:versionFrom` property, else owl:versionInfo.
   """
-  version: Fact
+  version: EntityFact
 }
 
 """
 One property value a node shows: the name it answers to, its display value, and the node it names when the value is an IRI.
 """
-type Fact {
+type EntityFact {
   """
   The field name of the property on this node's class, exactly as `ClassProperty.name` gives it.
   """

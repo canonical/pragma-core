@@ -2,7 +2,7 @@
 // Slots: the eight questions every node answers the same way — label,
 // category, description, facts, location, parent, status, version — so a
 // consumer can show any kind of thing without knowing its type. `EntityMeta`
-// carries them as `slots: Slots!`; its value is the EntityMeta parent itself.
+// carries them as `slots: EntitySlots!`; its value is the EntityMeta parent itself.
 //
 // Each slot reads a predicate chain fixed once per GraphQL type, here at build
 // time. The class's annotated source (graphql:titleFrom, commentFrom,
@@ -63,12 +63,12 @@ interface LangArgs {
   lang?: string | null;
 }
 
-/** Arguments of `Slots.facts`. */
+/** Arguments of `EntitySlots.facts`. */
 interface FactArgs {
   first?: number | null;
 }
 
-/** A `Fact` value: its name, its literals or the one IRI, and its node. */
+/** A `EntityFact` value: its name, its literals or the one IRI, and its node. */
 interface FactValue {
   name: string;
   values: readonly TripleValue[];
@@ -107,7 +107,7 @@ const resolveFactValue = (
   (values[0] as Extract<TripleValue, { kind: "uri" }>).value;
 
 /**
- * Build the `Slots` type (and the `Fact` type it answers with) over a compiled
+ * Build the `EntitySlots` type (and the `EntityFact` type it answers with) over a compiled
  * IR. Resolvers read the frozen IR and the node's own triples; a pointer slot
  * that holds IRIs resolves them through the context's entity loader.
  */
@@ -235,7 +235,7 @@ export default function buildSlotsSchema(
   };
 
   const fact = new GraphQLObjectType<FactValue, CompilerContext>({
-    name: "Fact",
+    name: "EntityFact",
     description:
       "One property value a node shows: the name it answers to, its display value, and the node it names when the value is an IRI.",
     fields: () => ({
@@ -273,7 +273,7 @@ export default function buildSlotsSchema(
   });
 
   return new GraphQLObjectType<EntityValue, CompilerContext>({
-    name: "Slots",
+    name: "EntitySlots",
     description:
       "The same eight questions answered for every node, from rules in the graph: `graphql:titleFrom`, `commentFrom` and `definitionFrom` for label and description, `graphql:locationFrom`, `parentFrom`, `statusFrom` and `versionFrom` for the pointer slots, each with a standard-vocabulary default.",
     fields: () => ({
