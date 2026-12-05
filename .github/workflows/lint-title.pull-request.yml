@@ -33,6 +33,8 @@ jobs:
       - name: Check out the workspace manifests
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
 
       # Every `package.json` that the root `workspaces` globs match contributes
@@ -104,6 +106,8 @@ jobs:
       - name: Check out the label action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
           sparse-checkout: ci/actions
 
