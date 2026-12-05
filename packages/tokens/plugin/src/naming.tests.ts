@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assertUniqueCssVarNames,
+  convertContextToClassSelector,
   convertLegacyTokenIdToCssVar,
   convertTokenIdToCssVar,
   formatModifierFile,
@@ -140,5 +141,19 @@ describe("prefixVar", () => {
     expect(prefixVar("--hover-color-foreground-primary", "delta")).toBe(
       "--delta-hover-color-foreground-primary",
     );
+  });
+});
+
+describe("convertContextToClassSelector", () => {
+  it("keeps a single-word context as is", () => {
+    expect(convertContextToClassSelector("warning")).toBe(".warning");
+  });
+
+  it("converts a camelCase context to a kebab-case class", () => {
+    expect(convertContextToClassSelector("inProgress")).toBe(".in-progress");
+  });
+
+  it("keeps digits attached to their word", () => {
+    expect(convertContextToClassSelector("layer2")).toBe(".layer2");
   });
 });
