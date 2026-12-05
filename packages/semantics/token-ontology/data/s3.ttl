@@ -6949,30 +6949,6 @@
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.border ;
-    dt:coordinate dt:coordinate.criticality.error ;
-    dt:derivedFrom dt:color.border.error .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.border ;
-    dt:coordinate dt:coordinate.criticality.information ;
-    dt:derivedFrom dt:color.border.information .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.border ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.border.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.border ;
-    dt:coordinate dt:coordinate.criticality.warning ;
-    dt:derivedFrom dt:color.border.warning .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.border ;
     dt:coordinate dt:coordinate.emphasis.branded ;
     dt:derivedFrom dt:color.border.branded .
 
@@ -7032,6 +7008,24 @@
 
 []
     a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.border ;
+    dt:coordinate dt:coordinate.severity.error ;
+    dt:derivedFrom dt:color.border.error .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.border ;
+    dt:coordinate dt:coordinate.severity.information ;
+    dt:derivedFrom dt:color.border.information .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.border ;
+    dt:coordinate dt:coordinate.severity.warning ;
+    dt:derivedFrom dt:color.border.warning .
+
+[]
+    a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.focusRing ;
     dt:coordinate dt:coordinate.anticipation.caution ;
     dt:derivedFrom dt:color.focusRing.warning .
@@ -7051,19 +7045,13 @@
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.focusRing ;
-    dt:coordinate dt:coordinate.criticality.error ;
+    dt:coordinate dt:coordinate.severity.error ;
     dt:derivedFrom dt:color.focusRing.error .
 
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.focusRing ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.focusRing.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.focusRing ;
-    dt:coordinate dt:coordinate.criticality.warning ;
+    dt:coordinate dt:coordinate.severity.warning ;
     dt:derivedFrom dt:color.focusRing.warning .
 
 []
@@ -7087,19 +7075,13 @@
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.foreground.input ;
-    dt:coordinate dt:coordinate.criticality.error ;
+    dt:coordinate dt:coordinate.severity.error ;
     dt:derivedFrom dt:color.foreground.input.error .
 
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.foreground.input ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.foreground.input.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.input ;
-    dt:coordinate dt:coordinate.criticality.warning ;
+    dt:coordinate dt:coordinate.severity.warning ;
     dt:derivedFrom dt:color.foreground.input.warning .
 
 []
@@ -7123,61 +7105,31 @@
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.foreground.primary ;
-    dt:coordinate dt:coordinate.criticality.error ;
-    dt:derivedFrom dt:color.foreground.primary.error .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.primary ;
-    dt:coordinate dt:coordinate.criticality.information ;
-    dt:derivedFrom dt:color.foreground.primary.information .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.primary ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.foreground.primary.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.primary ;
-    dt:coordinate dt:coordinate.criticality.warning ;
-    dt:derivedFrom dt:color.foreground.primary.warning .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.primary ;
     dt:coordinate dt:coordinate.emphasis.branded ;
     dt:derivedFrom dt:color.foreground.primary.branded .
 
 []
     a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.foreground.primary ;
+    dt:coordinate dt:coordinate.severity.error ;
+    dt:derivedFrom dt:color.foreground.primary.error .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.foreground.primary ;
+    dt:coordinate dt:coordinate.severity.information ;
+    dt:derivedFrom dt:color.foreground.primary.information .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.foreground.primary ;
+    dt:coordinate dt:coordinate.severity.warning ;
+    dt:derivedFrom dt:color.foreground.primary.warning .
+
+[]
+    a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.foreground.secondary ;
     dt:coordinate dt:coordinate.anticipation.caution ;
-    dt:derivedFrom dt:color.foreground.secondary.warning .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.secondary ;
-    dt:coordinate dt:coordinate.criticality.error ;
-    dt:derivedFrom dt:color.foreground.secondary.error .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.secondary ;
-    dt:coordinate dt:coordinate.criticality.information ;
-    dt:derivedFrom dt:color.foreground.secondary.information .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.secondary ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.foreground.secondary.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.foreground.secondary ;
-    dt:coordinate dt:coordinate.criticality.warning ;
     dt:derivedFrom dt:color.foreground.secondary.warning .
 
 []
@@ -7236,6 +7188,24 @@
 
 []
     a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.foreground.secondary ;
+    dt:coordinate dt:coordinate.severity.error ;
+    dt:derivedFrom dt:color.foreground.secondary.error .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.foreground.secondary ;
+    dt:coordinate dt:coordinate.severity.information ;
+    dt:derivedFrom dt:color.foreground.secondary.information .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.foreground.secondary ;
+    dt:coordinate dt:coordinate.severity.warning ;
+    dt:derivedFrom dt:color.foreground.secondary.warning .
+
+[]
+    a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.icon ;
     dt:coordinate dt:coordinate.anticipation.caution ;
     dt:derivedFrom dt:color.icon.warning .
@@ -7251,30 +7221,6 @@
     dt:forSymbol dt:modifier.color.icon ;
     dt:coordinate dt:coordinate.anticipation.destructive ;
     dt:derivedFrom dt:color.icon.destructive .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.icon ;
-    dt:coordinate dt:coordinate.criticality.error ;
-    dt:derivedFrom dt:color.icon.error .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.icon ;
-    dt:coordinate dt:coordinate.criticality.information ;
-    dt:derivedFrom dt:color.icon.information .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.icon ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.icon.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.icon ;
-    dt:coordinate dt:coordinate.criticality.warning ;
-    dt:derivedFrom dt:color.icon.warning .
 
 []
     a dt:ResolvedValue ;
@@ -7338,6 +7284,24 @@
 
 []
     a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.icon ;
+    dt:coordinate dt:coordinate.severity.error ;
+    dt:derivedFrom dt:color.icon.error .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.icon ;
+    dt:coordinate dt:coordinate.severity.information ;
+    dt:derivedFrom dt:color.icon.information .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.icon ;
+    dt:coordinate dt:coordinate.severity.warning ;
+    dt:derivedFrom dt:color.icon.warning .
+
+[]
+    a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.text ;
     dt:coordinate dt:coordinate.anticipation.caution ;
     dt:derivedFrom dt:color.text.warning .
@@ -7353,30 +7317,6 @@
     dt:forSymbol dt:modifier.color.text ;
     dt:coordinate dt:coordinate.anticipation.destructive ;
     dt:derivedFrom dt:color.text.destructive .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.text ;
-    dt:coordinate dt:coordinate.criticality.error ;
-    dt:derivedFrom dt:color.text.error .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.text ;
-    dt:coordinate dt:coordinate.criticality.information ;
-    dt:derivedFrom dt:color.text.information .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.text ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.text.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.text ;
-    dt:coordinate dt:coordinate.criticality.warning ;
-    dt:derivedFrom dt:color.text.warning .
 
 []
     a dt:ResolvedValue ;
@@ -7440,26 +7380,38 @@
 
 []
     a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.text ;
+    dt:coordinate dt:coordinate.severity.error ;
+    dt:derivedFrom dt:color.text.error .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.text ;
+    dt:coordinate dt:coordinate.severity.information ;
+    dt:derivedFrom dt:color.text.information .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:modifier.color.text ;
+    dt:coordinate dt:coordinate.severity.warning ;
+    dt:derivedFrom dt:color.text.warning .
+
+[]
+    a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.text.onForegroundSecondary ;
-    dt:coordinate dt:coordinate.criticality.error ;
+    dt:coordinate dt:coordinate.severity.error ;
     dt:derivedFrom dt:color.text.onForegroundSecondary.error .
 
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.text.onForegroundSecondary ;
-    dt:coordinate dt:coordinate.criticality.information ;
+    dt:coordinate dt:coordinate.severity.information ;
     dt:derivedFrom dt:color.text.onForegroundSecondary.information .
 
 []
     a dt:ResolvedValue ;
     dt:forSymbol dt:modifier.color.text.onForegroundSecondary ;
-    dt:coordinate dt:coordinate.criticality.success ;
-    dt:derivedFrom dt:color.text.onForegroundSecondary.success .
-
-[]
-    a dt:ResolvedValue ;
-    dt:forSymbol dt:modifier.color.text.onForegroundSecondary ;
-    dt:coordinate dt:coordinate.criticality.warning ;
+    dt:coordinate dt:coordinate.severity.warning ;
     dt:derivedFrom dt:color.text.onForegroundSecondary.warning .
 
 []

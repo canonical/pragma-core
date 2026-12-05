@@ -84,7 +84,7 @@
     a dt:Condition ;
     dt-web:inAtRule ( "@layer ds.modifiers" ) ;
     dt-web:selector ".error" ;
-    dt:selectsCoordinate dt:coordinate.criticality.error .
+    dt:selectsCoordinate dt:coordinate.severity.error .
 
 <cond/layer-ds-modifiers/experimental>
     a dt:Condition ;
@@ -102,7 +102,7 @@
     a dt:Condition ;
     dt-web:inAtRule ( "@layer ds.modifiers" ) ;
     dt-web:selector ".information" ;
-    dt:selectsCoordinate dt:coordinate.criticality.information .
+    dt:selectsCoordinate dt:coordinate.severity.information .
 
 <cond/layer-ds-modifiers/inprogress>
     a dt:Condition ;
@@ -148,17 +148,11 @@
     dt-web:selector ".stable" ;
     dt:selectsCoordinate dt:coordinate.release.stable .
 
-<cond/layer-ds-modifiers/success>
-    a dt:Condition ;
-    dt-web:inAtRule ( "@layer ds.modifiers" ) ;
-    dt-web:selector ".success" ;
-    dt:selectsCoordinate dt:coordinate.criticality.success .
-
 <cond/layer-ds-modifiers/warning>
     a dt:Condition ;
     dt-web:inAtRule ( "@layer ds.modifiers" ) ;
     dt-web:selector ".warning" ;
-    dt:selectsCoordinate dt:coordinate.criticality.warning .
+    dt:selectsCoordinate dt:coordinate.severity.warning .
 
 <cond/layer-ds-states/universal>
     a dt:Condition ;
@@ -9326,38 +9320,6 @@
         dt:computedFrom <--color-border-warning> ] ,
     [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-border-success)" ;
-        dt:at "modifiers.criticality.css:4" ;
-        dt:references ( <--color-border-success> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-border-success> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/error> ;
-        dt:emits "var(--color-border-error)" ;
-        dt:at "modifiers.criticality.css:17" ;
-        dt:references ( <--color-border-error> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-border-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-border-warning)" ;
-        dt:at "modifiers.criticality.css:30" ;
-        dt:references ( <--color-border-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-border-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/information> ;
-        dt:emits "var(--color-border-information)" ;
-        dt:at "modifiers.criticality.css:43" ;
-        dt:references ( <--color-border-information> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-border-information> ] ,
-    [
-        a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/muted> ;
         dt:emits "var(--color-border-muted)" ;
         dt:at "modifiers.emphasis.css:4" ;
@@ -9435,7 +9397,31 @@
         dt:at "modifiers.release.css:22" ;
         dt:references ( <--color-border-success> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-border-success> ] .
+        dt:computedFrom <--color-border-success> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/information> ;
+        dt:emits "var(--color-border-information)" ;
+        dt:at "modifiers.severity.css:4" ;
+        dt:references ( <--color-border-information> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-border-information> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-border-warning)" ;
+        dt:at "modifiers.severity.css:13" ;
+        dt:references ( <--color-border-warning> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-border-warning> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/error> ;
+        dt:emits "var(--color-border-error)" ;
+        dt:at "modifiers.severity.css:26" ;
+        dt:references ( <--color-border-error> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-border-error> ] .
 
 <--modifier-color-focus-ring>
     a dt:Variable ;
@@ -9469,28 +9455,20 @@
         dt:computedFrom <--color-focus-ring-warning> ] ,
     [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-focus-ring-success)" ;
-        dt:at "modifiers.criticality.css:5" ;
-        dt:references ( <--color-focus-ring-success> ) ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-focus-ring-warning)" ;
+        dt:at "modifiers.severity.css:14" ;
+        dt:references ( <--color-focus-ring-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-focus-ring-success> ] ,
+        dt:computedFrom <--color-focus-ring-warning> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/error> ;
         dt:emits "var(--color-focus-ring-error)" ;
-        dt:at "modifiers.criticality.css:18" ;
+        dt:at "modifiers.severity.css:27" ;
         dt:references ( <--color-focus-ring-error> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-focus-ring-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-focus-ring-warning)" ;
-        dt:at "modifiers.criticality.css:31" ;
-        dt:references ( <--color-focus-ring-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-focus-ring-warning> ] .
+        dt:computedFrom <--color-focus-ring-error> ] .
 
 <--modifier-color-foreground-checkbox-unselected>
     a dt:Variable ;
@@ -9499,28 +9477,20 @@
     dt:visibility dt:visibility.internal ;
     dt:declaredAt [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-foreground-input-success)" ;
-        dt:at "modifiers.criticality.css:6" ;
-        dt:references ( <--color-foreground-input-success> ) ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-foreground-input-warning)" ;
+        dt:at "modifiers.severity.css:15" ;
+        dt:references ( <--color-foreground-input-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-success> ] ,
+        dt:computedFrom <--color-foreground-input-warning> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/error> ;
         dt:emits "var(--color-foreground-input-error)" ;
-        dt:at "modifiers.criticality.css:19" ;
+        dt:at "modifiers.severity.css:28" ;
         dt:references ( <--color-foreground-input-error> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-foreground-input-warning)" ;
-        dt:at "modifiers.criticality.css:32" ;
-        dt:references ( <--color-foreground-input-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-warning> ] .
+        dt:computedFrom <--color-foreground-input-error> ] .
 
 <--modifier-color-foreground-ghost>
     a dt:Variable ;
@@ -9561,28 +9531,20 @@
     dt:visibility dt:visibility.internal ;
     dt:declaredAt [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-foreground-input-success)" ;
-        dt:at "modifiers.criticality.css:7" ;
-        dt:references ( <--color-foreground-input-success> ) ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-foreground-input-warning)" ;
+        dt:at "modifiers.severity.css:16" ;
+        dt:references ( <--color-foreground-input-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-success> ] ,
+        dt:computedFrom <--color-foreground-input-warning> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/error> ;
         dt:emits "var(--color-foreground-input-error)" ;
-        dt:at "modifiers.criticality.css:20" ;
+        dt:at "modifiers.severity.css:29" ;
         dt:references ( <--color-foreground-input-error> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-foreground-input-warning)" ;
-        dt:at "modifiers.criticality.css:33" ;
-        dt:references ( <--color-foreground-input-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-warning> ] .
+        dt:computedFrom <--color-foreground-input-error> ] .
 
 <--modifier-color-foreground-primary>
     a dt:Variable ;
@@ -9616,44 +9578,36 @@
         dt:computedFrom <--color-foreground-primary-warning> ] ,
     [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-foreground-primary-success)" ;
-        dt:at "modifiers.criticality.css:8" ;
-        dt:references ( <--color-foreground-primary-success> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-primary-success> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/error> ;
-        dt:emits "var(--color-foreground-primary-error)" ;
-        dt:at "modifiers.criticality.css:21" ;
-        dt:references ( <--color-foreground-primary-error> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-primary-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-foreground-primary-warning)" ;
-        dt:at "modifiers.criticality.css:34" ;
-        dt:references ( <--color-foreground-primary-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-primary-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/information> ;
-        dt:emits "var(--color-foreground-primary-information)" ;
-        dt:at "modifiers.criticality.css:44" ;
-        dt:references ( <--color-foreground-primary-information> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-primary-information> ] ,
-    [
-        a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/branded> ;
         dt:emits "var(--color-foreground-primary-branded)" ;
         dt:at "modifiers.emphasis.css:11" ;
         dt:references ( <--color-foreground-primary-branded> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-primary-branded> ] .
+        dt:computedFrom <--color-foreground-primary-branded> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/information> ;
+        dt:emits "var(--color-foreground-primary-information)" ;
+        dt:at "modifiers.severity.css:5" ;
+        dt:references ( <--color-foreground-primary-information> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-foreground-primary-information> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-foreground-primary-warning)" ;
+        dt:at "modifiers.severity.css:17" ;
+        dt:references ( <--color-foreground-primary-warning> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-foreground-primary-warning> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/error> ;
+        dt:emits "var(--color-foreground-primary-error)" ;
+        dt:at "modifiers.severity.css:30" ;
+        dt:references ( <--color-foreground-primary-error> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-foreground-primary-error> ] .
 
 <--modifier-color-foreground-radio-unselected>
     a dt:Variable ;
@@ -9662,28 +9616,20 @@
     dt:visibility dt:visibility.internal ;
     dt:declaredAt [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-foreground-input-success)" ;
-        dt:at "modifiers.criticality.css:9" ;
-        dt:references ( <--color-foreground-input-success> ) ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-foreground-input-warning)" ;
+        dt:at "modifiers.severity.css:18" ;
+        dt:references ( <--color-foreground-input-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-success> ] ,
+        dt:computedFrom <--color-foreground-input-warning> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/error> ;
         dt:emits "var(--color-foreground-input-error)" ;
-        dt:at "modifiers.criticality.css:22" ;
+        dt:at "modifiers.severity.css:31" ;
         dt:references ( <--color-foreground-input-error> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-foreground-input-warning)" ;
-        dt:at "modifiers.criticality.css:35" ;
-        dt:references ( <--color-foreground-input-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-input-warning> ] .
+        dt:computedFrom <--color-foreground-input-error> ] .
 
 <--modifier-color-foreground-secondary>
     a dt:Variable ;
@@ -9699,38 +9645,6 @@
         dt:references ( <--color-foreground-secondary-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
         dt:computedFrom <--color-foreground-secondary-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-foreground-secondary-success)" ;
-        dt:at "modifiers.criticality.css:10" ;
-        dt:references ( <--color-foreground-secondary-success> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-secondary-success> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/error> ;
-        dt:emits "var(--color-foreground-secondary-error)" ;
-        dt:at "modifiers.criticality.css:23" ;
-        dt:references ( <--color-foreground-secondary-error> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-secondary-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-foreground-secondary-warning)" ;
-        dt:at "modifiers.criticality.css:36" ;
-        dt:references ( <--color-foreground-secondary-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-secondary-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/information> ;
-        dt:emits "var(--color-foreground-secondary-information)" ;
-        dt:at "modifiers.criticality.css:45" ;
-        dt:references ( <--color-foreground-secondary-information> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-secondary-information> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/branded> ;
@@ -9802,7 +9716,31 @@
         dt:at "modifiers.release.css:23" ;
         dt:references ( <--color-foreground-secondary-success> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-foreground-secondary-success> ] .
+        dt:computedFrom <--color-foreground-secondary-success> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/information> ;
+        dt:emits "var(--color-foreground-secondary-information)" ;
+        dt:at "modifiers.severity.css:6" ;
+        dt:references ( <--color-foreground-secondary-information> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-foreground-secondary-information> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-foreground-secondary-warning)" ;
+        dt:at "modifiers.severity.css:19" ;
+        dt:references ( <--color-foreground-secondary-warning> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-foreground-secondary-warning> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/error> ;
+        dt:emits "var(--color-foreground-secondary-error)" ;
+        dt:at "modifiers.severity.css:32" ;
+        dt:references ( <--color-foreground-secondary-error> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-foreground-secondary-error> ] .
 
 <--modifier-color-icon>
     a dt:Variable ;
@@ -9834,38 +9772,6 @@
         dt:references ( <--color-icon-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
         dt:computedFrom <--color-icon-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-icon-success)" ;
-        dt:at "modifiers.criticality.css:11" ;
-        dt:references ( <--color-icon-success> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-icon-success> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/error> ;
-        dt:emits "var(--color-icon-error)" ;
-        dt:at "modifiers.criticality.css:24" ;
-        dt:references ( <--color-icon-error> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-icon-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-icon-warning)" ;
-        dt:at "modifiers.criticality.css:37" ;
-        dt:references ( <--color-icon-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-icon-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/information> ;
-        dt:emits "var(--color-icon-information)" ;
-        dt:at "modifiers.criticality.css:46" ;
-        dt:references ( <--color-icon-information> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-icon-information> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/muted> ;
@@ -9945,7 +9851,31 @@
         dt:at "modifiers.release.css:24" ;
         dt:references ( <--color-icon-success> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-icon-success> ] .
+        dt:computedFrom <--color-icon-success> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/information> ;
+        dt:emits "var(--color-icon-information)" ;
+        dt:at "modifiers.severity.css:7" ;
+        dt:references ( <--color-icon-information> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-icon-information> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-icon-warning)" ;
+        dt:at "modifiers.severity.css:20" ;
+        dt:references ( <--color-icon-warning> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-icon-warning> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/error> ;
+        dt:emits "var(--color-icon-error)" ;
+        dt:at "modifiers.severity.css:33" ;
+        dt:references ( <--color-icon-error> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-icon-error> ] .
 
 <--modifier-color-icon-on-foreground-secondary>
     a dt:Variable ;
@@ -9954,36 +9884,28 @@
     dt:visibility dt:visibility.internal ;
     dt:declaredAt [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-text-on-foreground-secondary-success)" ;
-        dt:at "modifiers.criticality.css:12" ;
-        dt:references ( <--color-text-on-foreground-secondary-success> ) ;
+        dt:under <cond/layer-ds-modifiers/information> ;
+        dt:emits "var(--color-text-on-foreground-secondary-information)" ;
+        dt:at "modifiers.severity.css:8" ;
+        dt:references ( <--color-text-on-foreground-secondary-information> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-on-foreground-secondary-success> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/error> ;
-        dt:emits "var(--color-text-on-foreground-secondary-error)" ;
-        dt:at "modifiers.criticality.css:25" ;
-        dt:references ( <--color-text-on-foreground-secondary-error> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-on-foreground-secondary-error> ] ,
+        dt:computedFrom <--color-text-on-foreground-secondary-information> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/warning> ;
         dt:emits "var(--color-text-on-foreground-secondary-warning)" ;
-        dt:at "modifiers.criticality.css:38" ;
+        dt:at "modifiers.severity.css:21" ;
         dt:references ( <--color-text-on-foreground-secondary-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
         dt:computedFrom <--color-text-on-foreground-secondary-warning> ] ,
     [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/information> ;
-        dt:emits "var(--color-text-on-foreground-secondary-information)" ;
-        dt:at "modifiers.criticality.css:47" ;
-        dt:references ( <--color-text-on-foreground-secondary-information> ) ;
+        dt:under <cond/layer-ds-modifiers/error> ;
+        dt:emits "var(--color-text-on-foreground-secondary-error)" ;
+        dt:at "modifiers.severity.css:34" ;
+        dt:references ( <--color-text-on-foreground-secondary-error> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-on-foreground-secondary-information> ] .
+        dt:computedFrom <--color-text-on-foreground-secondary-error> ] .
 
 <--modifier-color-text>
     a dt:Variable ;
@@ -10015,38 +9937,6 @@
         dt:references ( <--color-text-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
         dt:computedFrom <--color-text-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-text-success)" ;
-        dt:at "modifiers.criticality.css:13" ;
-        dt:references ( <--color-text-success> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-success> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/error> ;
-        dt:emits "var(--color-text-error)" ;
-        dt:at "modifiers.criticality.css:26" ;
-        dt:references ( <--color-text-error> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-error> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/warning> ;
-        dt:emits "var(--color-text-warning)" ;
-        dt:at "modifiers.criticality.css:39" ;
-        dt:references ( <--color-text-warning> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-warning> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/information> ;
-        dt:emits "var(--color-text-information)" ;
-        dt:at "modifiers.criticality.css:48" ;
-        dt:references ( <--color-text-information> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-information> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/muted> ;
@@ -10126,7 +10016,31 @@
         dt:at "modifiers.release.css:25" ;
         dt:references ( <--color-text-success> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-success> ] .
+        dt:computedFrom <--color-text-success> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/information> ;
+        dt:emits "var(--color-text-information)" ;
+        dt:at "modifiers.severity.css:9" ;
+        dt:references ( <--color-text-information> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-text-information> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/warning> ;
+        dt:emits "var(--color-text-warning)" ;
+        dt:at "modifiers.severity.css:22" ;
+        dt:references ( <--color-text-warning> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-text-warning> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-modifiers/error> ;
+        dt:emits "var(--color-text-error)" ;
+        dt:at "modifiers.severity.css:35" ;
+        dt:references ( <--color-text-error> ) ;
+        dt:derives dt:derivation.channel-modifier ;
+        dt:computedFrom <--color-text-error> ] .
 
 <--modifier-color-text-on-foreground-secondary>
     a dt:Variable ;
@@ -10136,36 +10050,28 @@
     dt:visibility dt:visibility.internal ;
     dt:declaredAt [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/success> ;
-        dt:emits "var(--color-text-on-foreground-secondary-success)" ;
-        dt:at "modifiers.criticality.css:14" ;
-        dt:references ( <--color-text-on-foreground-secondary-success> ) ;
+        dt:under <cond/layer-ds-modifiers/information> ;
+        dt:emits "var(--color-text-on-foreground-secondary-information)" ;
+        dt:at "modifiers.severity.css:10" ;
+        dt:references ( <--color-text-on-foreground-secondary-information> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-on-foreground-secondary-success> ] ,
-    [
-        a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/error> ;
-        dt:emits "var(--color-text-on-foreground-secondary-error)" ;
-        dt:at "modifiers.criticality.css:27" ;
-        dt:references ( <--color-text-on-foreground-secondary-error> ) ;
-        dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-on-foreground-secondary-error> ] ,
+        dt:computedFrom <--color-text-on-foreground-secondary-information> ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/warning> ;
         dt:emits "var(--color-text-on-foreground-secondary-warning)" ;
-        dt:at "modifiers.criticality.css:40" ;
+        dt:at "modifiers.severity.css:23" ;
         dt:references ( <--color-text-on-foreground-secondary-warning> ) ;
         dt:derives dt:derivation.channel-modifier ;
         dt:computedFrom <--color-text-on-foreground-secondary-warning> ] ,
     [
         a dt:Declaration ;
-        dt:under <cond/layer-ds-modifiers/information> ;
-        dt:emits "var(--color-text-on-foreground-secondary-information)" ;
-        dt:at "modifiers.criticality.css:49" ;
-        dt:references ( <--color-text-on-foreground-secondary-information> ) ;
+        dt:under <cond/layer-ds-modifiers/error> ;
+        dt:emits "var(--color-text-on-foreground-secondary-error)" ;
+        dt:at "modifiers.severity.css:36" ;
+        dt:references ( <--color-text-on-foreground-secondary-error> ) ;
         dt:derives dt:derivation.channel-modifier ;
-        dt:computedFrom <--color-text-on-foreground-secondary-information> ] .
+        dt:computedFrom <--color-text-on-foreground-secondary-error> ] .
 
 <--motion-duration-fast>
     a dt:Variable ;

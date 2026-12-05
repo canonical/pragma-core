@@ -96,15 +96,15 @@ describe("the channels minted from coverage", () => {
 });
 
 describe("the routings the channels carry", () => {
-  it("holds one node per (channel x coordinate) pair — 165, not 330", () => {
-    expect(resolution.routings).toHaveLength(165);
-    // S3's total: 733 at the all-defaults position, 354 at color.dark, 165 on
+  it("holds one node per (channel x coordinate) pair — 157, not 314", () => {
+    expect(resolution.routings).toHaveLength(157);
+    // S3's total: 733 at the all-defaults position, 354 at color.dark, 157 on
     // the channels. It was 1,402 while every channel row also carried a copy
     // of its target's value and so needed a second row per mode; a routing
     // holds no value, so the mode row has nothing to say and is gone.
     expect(
       built.s3.counts.base + built.s3.counts.dark + resolution.routings.length,
-    ).toBe(1252);
+    ).toBe(1244);
   });
 
   it("invents nothing where the platform routes nowhere", () => {
@@ -151,14 +151,10 @@ describe("the routings the channels carry", () => {
     // One case per covering family, each a routing the naming rule this model
     // first proposed gets wrong — which is why the routing is read out of the
     // catalogue. `lifecycle.planned` is the plainest: it routes to the
-    // criticality ramp's `information`, and no `color.text.planned` exists.
+    // severity ramp's `information`, and no `color.text.planned` exists.
     const routes: [string, string, string][] = [
       ["modifier.color.text", "anticipation.caution", "color.text.warning"],
-      [
-        "modifier.color.text",
-        "criticality.information",
-        "color.text.information",
-      ],
+      ["modifier.color.text", "severity.information", "color.text.information"],
       ["modifier.color.text", "emphasis.muted", "color.text.muted"],
       ["modifier.color.text", "lifecycle.planned", "color.text.information"],
       ["modifier.color.text", "release.stable", "color.text.success"],
@@ -181,10 +177,10 @@ describe("the routings the channels carry", () => {
     }
     expect(Object.fromEntries([...byFamily].sort())).toEqual({
       anticipation: 18,
-      criticality: 30,
       emphasis: 9,
       lifecycle: 16,
       release: 16,
+      severity: 22,
       surface: 76,
     });
   });

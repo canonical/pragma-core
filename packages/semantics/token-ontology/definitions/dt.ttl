@@ -224,7 +224,7 @@ dt:level.local
     a dt:Level ;
     rdfs:label "local" ;
     skos:definition "Individual components." ;
-    skos:example "anticipation" , "criticality" .
+    skos:example "anticipation" , "severity" .
 
 dt:level.element
     a dt:Level ;
