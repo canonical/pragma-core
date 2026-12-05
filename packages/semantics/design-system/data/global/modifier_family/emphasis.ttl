@@ -2,8 +2,8 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier_family._emphasis a ds:ModifierFamily;
-    ds:name "(Emphasis)";
+ds:global.modifier_family.emphasis a ds:ModifierFamily;
+    ds:name "Emphasis";
     ds:summary "";
     ds:tier ds:global;
     ds:modifierType ds:SemanticModifier;

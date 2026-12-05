@@ -661,7 +661,7 @@ const FAMILY_ENCODING: Record<string, string> = {
   surface: "surface",
   anticipation: "anticipation",
   criticality: "criticality",
-  emphasis: "_emphasis",
+  emphasis: "emphasis",
   importance: "importance",
   lifecycle: "lifecycle",
   release: "release",
@@ -692,13 +692,8 @@ const LEVEL: Record<string, string> = {
   release: "dt:level.local",
 };
 
-/**
- * The family's own name, which scopes its coordinates. Distinct from the IRI
- * local name: `_emphasis` carries a leading underscore the design-system data
- * uses to escape the term, and that spelling has no place in a coordinate.
- */
-const familyName = (axis: string): string =>
-  (FAMILY_ENCODING[axis] ?? axis).replace(/^_/, "");
+/** The family's own name, which scopes its coordinates. */
+const familyName = (axis: string): string => FAMILY_ENCODING[axis] ?? axis;
 
 /**
  * A family whose default is not one of its own contexts. The resolver names
