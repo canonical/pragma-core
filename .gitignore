@@ -25,6 +25,8 @@ pragma.code-workspace
 *.bak
 *.pyc
 *-cache/
+# The shared action that saves the Nx cache is source, not a cache folder.
+!/ci/actions/save-nx-cache/
 .yo-rc.json
 
 # [data] Local data

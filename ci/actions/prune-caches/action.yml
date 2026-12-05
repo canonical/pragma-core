@@ -1,4 +1,4 @@
-name: Prune caches
+name: Prune the unused caches
 description: Deletes the Actions caches of closed pull requests, and every cache superseded by a newer one of the same family on the same ref, so the repository's cache stays under its limit.
 inputs:
   dry-run:

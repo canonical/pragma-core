@@ -1,4 +1,4 @@
-name: Setup environment
+name: Set up the environment
 description: Installs build tools, restores caches, starts Nx cache server, and installs dependencies
 inputs:
   node-version:
@@ -10,7 +10,7 @@ inputs:
     description: "The command that builds the packages, run in bash from the repository root, such as `bunx lerna run build:all` or an `nx affected` command for pull requests. Required: each job writes its own."
 outputs:
   nx-cache-key:
-    description: "The key this job's Nx remote cache is saved under, for nx-cache-save."
+    description: "The key this job's Nx remote cache is saved under, for save-nx-cache."
     value: ${{ steps.nx-cache.outputs.cache-primary-key }}
   nx-cache-hit:
     description: "'true' when the Nx remote cache of this very key was restored, so saving it again would only fail."
@@ -23,15 +23,16 @@ runs:
       # would otherwise be restored onto the new one, and its binaries can need
       # system libraries the new release no longer ships. Exported to the job
       # environment so the workflows' own cache keys use the same value.
-    - name: Detect OS version
+    - name: Detect the operating system release
       shell: bash
       run: echo "OS_VERSION=$(. /etc/os-release && echo "$VERSION_ID")" >> "$GITHUB_ENV"
 
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+    - name: Set up Node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:
         node-version: ${{ inputs.node-version }}
 
-    - name: Setup Bun
+    - name: Set up Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
       with:
         # The repo pins Bun once, in .bun-version at the root. Renovate reads that
@@ -39,7 +40,7 @@ runs:
         # a `bun-version:` literal happens to be visible in.
         bun-version-file: .bun-version
 
-    - name: Cache node_modules
+    - name: Restore the installed dependencies
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: node_modules
@@ -48,19 +49,19 @@ runs:
         # node_modules and the new version would never install anything.
         key: node-modules-${{ runner.os }}-${{ env.OS_VERSION }}-${{ inputs.node-version }}-${{ hashFiles('bun.lock', '.bun-version') }}
 
-    - name: Cache Bun global cache
+    - name: Restore the package download cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.bun/install/cache
         key: bun-cache-${{ runner.os }}-${{ env.OS_VERSION }}-${{ hashFiles('bun.lock', '.bun-version') }}
 
       # Restored only: a job that should keep its results saves them with
-      # nx-cache-save as its last step. The key ends with the commit, and the
+      # save-nx-cache as its last step. The key ends with the commit, and the
       # prefix restores the newest entry of this branch, then of the base
       # branch and main, which GitHub's cache scoping searches in that order.
       # Nx hashes every task's inputs, so a restored result is used only when
       # its inputs match: reuse cannot change an outcome.
-    - name: Restore Nx remote cache
+    - name: Restore the task cache
       id: nx-cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
@@ -69,7 +70,7 @@ runs:
         restore-keys: |
           nx-remote-cache-${{ runner.os }}-${{ env.OS_VERSION }}-${{ inputs.node-version }}-
 
-    - name: Install dependencies
+    - name: Install the dependencies
       shell: bash
       # NOTE: --frozen-lockfile disabled for now due to a known Bun bug where bun install
       # always writes the lockfile internally, causing false positives with --frozen-lockfile
@@ -84,7 +85,7 @@ runs:
 
       # Workaround for https://github.com/oven-sh/bun/issues/19782
       # Workspace bin symlinks aren't created on first install. Remove after fix is merged.
-    - name: Re-link workspace binaries
+    - name: Re-link the workspace binaries
       shell: bash
       run: bun install --ignore-scripts
 
@@ -95,13 +96,13 @@ runs:
       # the browser suites (#901 — three days of red with empty logs).
       # A repository with browser suites installs them in its own workflows,
       # as named steps AFTER this composite.
-    - name: Start Nx cache server
+    - name: Start the task cache server
       shell: bash
       run: '"$GITHUB_ACTION_PATH/start-nx-cache-server.sh"'
 
       # The command goes through the environment, not the command line, so its
       # own quotes and expansions reach bash unchanged.
-    - name: Build packages
+    - name: Build the packages
       shell: bash
       env:
         BUILD_COMMAND: ${{ inputs.build-command }}
