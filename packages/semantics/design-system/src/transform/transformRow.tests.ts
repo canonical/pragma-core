@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NAMESPACES, PREDICATES } from "../constants.js";
 import { GraphStore, PrefixMap } from "../graph/index.js";
 import transformRow from "./transformRow.js";
@@ -157,6 +157,62 @@ describe("transformRow", () => {
     const quads = store.getQuads();
     const typeQuad = quads.find((q) => q.predicate.value === PREDICATES.type);
     expect(typeQuad?.object.value).toBe(componentType);
+  });
+
+  describe("classFallback", () => {
+    const modifierUri = `${NAMESPACES.ds}global.modifier.modal`;
+    const config = {
+      "@context": { ds: NAMESPACES.ds, name: "ds:name" },
+      class: "{subclass}",
+      classFallback: "ds:Modifier",
+      uriTemplate: "{uri}",
+    };
+
+    it("types a row with an empty class column with the fallback", () => {
+      const store = new GraphStore();
+      const prefixes = new PrefixMap();
+      prefixes.add("ds", NAMESPACES.ds);
+      const onUnclassifiable = vi.fn();
+
+      const row = { name: "Modal", uri: modifierUri, subclass: "" };
+      const subject = transformRow(
+        row,
+        config,
+        store,
+        prefixes,
+        new Map(),
+        {},
+        undefined,
+        onUnclassifiable,
+      );
+
+      expect(subject).toBe(modifierUri);
+      expect(onUnclassifiable).not.toHaveBeenCalled();
+      const typeQuad = store
+        .getQuads()
+        .find((q) => q.predicate.value === PREDICATES.type);
+      expect(typeQuad?.object.value).toBe(`${NAMESPACES.ds}Modifier`);
+    });
+
+    it("prefers the class the template resolves to", () => {
+      const store = new GraphStore();
+      const prefixes = new PrefixMap();
+      prefixes.add("ds", NAMESPACES.ds);
+      const modeType = `${NAMESPACES.ds}ModeModifier`;
+      const refMap: ReferenceMap = new Map([["i-sub-1", modeType]]);
+
+      const row = {
+        name: "Dark",
+        uri: modifierUri,
+        subclass: { id: "i-sub-1", name: "Mode" },
+      };
+      transformRow(row, config, store, prefixes, refMap);
+
+      const typeQuads = store
+        .getQuads()
+        .filter((q) => q.predicate.value === PREDICATES.type);
+      expect(typeQuads.map((q) => q.object.value)).toEqual([modeType]);
+    });
   });
 
   it("should return the subject URI", () => {

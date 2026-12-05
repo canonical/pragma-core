@@ -295,7 +295,9 @@ export default function transformRow(
     return null;
   }
   const subjectUri = prefixes.expand(rawSubjectUri);
-  const classUri = resolveClass(config.class, row, refMap, prefixes);
+  const classUri =
+    resolveClass(config.class, row, refMap, prefixes) ??
+    (config.classFallback ? prefixes.expand(config.classFallback) : null);
   if (!classUri) {
     // The row identifies itself but has no resolvable class, so it cannot be
     // typed and is dropped. Warn and report: a row that got this far is

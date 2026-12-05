@@ -91,6 +91,10 @@
           "type": "string",
           "description": "RDF class URI"
         },
+        "classFallback": {
+          "type": "string",
+          "description": "RDF class URI for a row whose class template resolves to nothing. Absent → the row is skipped and reported as unclassifiable."
+        },
         "uriTemplate": {
           "type": "string",
           "description": "URI template with {ColumnName} placeholders"
