@@ -19,7 +19,7 @@
  * ---------------
  * The CLI answers store-backed reads offline from a committed snapshot. That
  * snapshot is refreshed at release time by
- * `.github/actions/lerna-version/refresh-pack.sh`, which is token-gated and
+ * `.github/actions/lerna-version/regenerate.sh`, which is token-gated and
  * skips loudly when no token is supplied (#1042). An honest skip is not a
  * gate: v0.36.0 shipped a snapshot whose manifest still said `0.34.0`, with
  * `@canonical/code-standards` built from commit `ab7ae14` while the config
@@ -68,7 +68,7 @@
  * release pipeline (`.github/actions/lerna-version`, where the pack refresh
  * runs) was considered and deliberately left out — CI workflow changes are
  * global infrastructure with their own bar (see AGENTS.md). What that leaves
- * OPEN, stated plainly: `refresh-pack.sh` still skips loudly without a token,
+ * OPEN, stated plainly: `regenerate.sh` still skips loudly without a token,
  * and a release can still ship a snapshot that does not match its declared
  * sources with no bar turning red. Until that wiring exists, the release-mode
  * flags are the MANUAL check: run

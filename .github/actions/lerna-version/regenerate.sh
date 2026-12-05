@@ -1,7 +1,13 @@
 #!/bin/bash
 
-# Refreshes the CLI's embedded pack so a release ships a graph snapshot current
-# with its own tag.
+# Regenerates this repository's release data for a new version, before the
+# version commit is made. Called by bump.sh; the one script of this action that
+# differs between repositories. The version argument bump.sh passes is unused.
+#
+# Here: refreshes the CLI's embedded pack so a release ships a graph snapshot
+# current with its own tag — a fresh install answers store-backed reads offline,
+# and that answer should not lag the release by weeks. Writes nothing when the
+# resolved upstream inputs are unchanged.
 #
 # In `pragma` this was BEST EFFORT and token-gated: the declared pack sources
 # were internal repositories cloned over HTTPS, the version job's SSH deploy key
