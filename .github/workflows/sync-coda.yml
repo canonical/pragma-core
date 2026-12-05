@@ -31,11 +31,9 @@ jobs:
     # contents: write — push the regenerated data/ back to the branch.
     # Without this the default GITHUB_TOKEN is read-only and `git push` fails
     # with "Write access to repository not granted" (HTTP 403).
-    # issues: write — open an issue when the anatomy census moves (see "Open an
-    # issue on a census diff"). A blocked sync is reported in the run summary.
+    # A census that moved and a blocked sync are both reported in the run summary.
     permissions:
       contents: write
-      issues: write
     env:
       # Escape hatch consumed by the transform delta guards
       # (src/transform/deltaGuards.ts) and the content-loss script
@@ -130,22 +128,18 @@ jobs:
           title: "chore(design-system): sync data from Coda [${{ inputs.trigger }}]"
           run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-      # The daily commit is unreviewed, so a census that moved is announced rather
-      # than gated. Its own step and not the failure step's: that one is guarded
-      # `if: failure()`, and this is a success path — the validation exits 0, the
-      # widened `git add` stages the census, and the commit lands. Reusing it would
-      # file a routine census diff as a blocked sync, or append it to a real one.
-      # `continue-on-error` so it can never gate.
-      - name: Open an issue on a census diff
+      # The daily commit is unreviewed, so a census that moved is announced in the
+      # run's summary, with a notice on the run page, rather than gated. Its own
+      # step and not the failure step's: that one is guarded `if: failure()`, and
+      # this is a success path — the validation exits 0, the widened `git add`
+      # stages the census, and the commit lands. `continue-on-error` so it can
+      # never gate.
+      - name: Summarize the census diff
         if: steps.census-diff.outputs.diff == 'true'
         continue-on-error: true
-        uses: ./.github/actions/coda-sync/open-census-issue
-        env:
-          GH_TOKEN: ${{ github.token }}
+        uses: ./.github/actions/coda-sync/summarize-census-diff
         with:
           working-directory: packages/semantics/design-system
-          run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          run-id: ${{ github.run_id }}
           trigger: ${{ inputs.trigger }}
 
       # Name WHICH guard tripped, in the job summary rather than only in the
