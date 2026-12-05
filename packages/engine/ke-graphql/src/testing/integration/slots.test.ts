@@ -409,3 +409,49 @@ ex:near1 a ex:Near ; ex:far "far" ; ex:zeta "zeta" ; ex:alpha "alpha" ; ex:near 
     }
   });
 });
+
+describe("the category of a class labelled in several languages", () => {
+  it("answers the class's label in the requested language, whatever order the labels were read in", async () => {
+    for (const order of [
+      `rdfs:label "Station" , "Gare"@fr , "Bahnhof"@de`,
+      // An IRI is no label, and is not read as one.
+      `rdfs:label ex:notALabel , "Bahnhof"@de , "Gare"@fr , "Station"`,
+    ]) {
+      const test = await createTestStore({
+        ttl: `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:Station a owl:Class ; ${order} .
+ex:north a ex:Station .
+`,
+        prefixes: PREFIXES,
+      });
+      try {
+        const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+        const answer = await graphql({
+          schema: result.schema,
+          contextValue: result.createContext(test.store),
+          source: `{ node(id: "${EX}north") { _meta { slots {
+            en: category fr: category(lang: "fr") de: category(lang: "de")
+            it: category(lang: "it") nl: category(lang: null)
+          } } } }`,
+        });
+        expect(answer.errors).toBeUndefined();
+        expect(answer.data?.node).toEqual({
+          _meta: {
+            slots: {
+              en: "Station",
+              fr: "Gare",
+              de: "Bahnhof",
+              it: "Station",
+              nl: "Station",
+            },
+          },
+        });
+      } finally {
+        test.cleanup();
+      }
+    }
+  });
+});

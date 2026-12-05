@@ -171,7 +171,7 @@ type EntitySlots {
   label(lang: String = "en"): String!
 
   """
-  What kind of thing it is: the title of its most specific class, `_meta.type._meta.title(lang)`. TOTAL.
+  What kind of thing it is: the rdfs:label of its most specific class in the requested language (exact tag, else untagged, else any tag), else the class's local name. TOTAL.
   """
   category(lang: String = "en"): String!
 

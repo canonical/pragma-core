@@ -82,7 +82,7 @@ ancestor. Where no rule is stated, a standard-vocabulary default answers.
 | Slot | Rule | Default with no rule |
 | --- | --- | --- |
 | `label` | `graphql:titleFrom` | the total `_meta.title` chain |
-| `category` | none | the title of the node's most specific class |
+| `category` | none | the `rdfs:label` of the node's most specific class in the requested language, else its local name |
 | `description` | `graphql:commentFrom`, `graphql:definitionFrom` | `rdfs:comment`, then `skos:definition`, then `dcterms:description`, else null |
 | `facts` | presentation hints, once providers read them | the single-valued literal properties, by field name, without the ones that answered `label` and `description`, cut to `first` |
 | `location` | `graphql:locationFrom` | null |
