@@ -212,7 +212,7 @@ dt:level.shell
     a dt:Level ;
     rdfs:label "shell" ;
     skos:definition "The application frame: set once per product or user preference." ;
-    skos:example "mode" .
+    skos:example "color" .
 
 dt:level.layout
     a dt:Level ;
