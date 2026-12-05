@@ -5,7 +5,7 @@ import { produceReference } from "@canonical/summon-core/testing";
 import { dryRun } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import { pickPackageManager } from "../../shared/packageManager.js";
-import { PRAGMA_WEB_SVELTE_VERSION } from "../../shared/versions.js";
+import { PRAGMA_WEB_VERSION } from "../../shared/versions.js";
 import { formatWithBiome } from "../../testing/formatWithBiome.js";
 import { generator } from "./index.js";
 
@@ -68,7 +68,7 @@ describe("Svelte application generator", () => {
     expect(route).toContain("<ContactPage {form} {post} />");
     const manifest = JSON.parse(tree.get("my-app/package.json") ?? "");
     expect(manifest.dependencies["@canonical/svelte-ds-global-form"]).toBe(
-      `^${PRAGMA_WEB_SVELTE_VERSION}`,
+      `^${PRAGMA_WEB_VERSION}`,
     );
   });
 
@@ -139,6 +139,7 @@ describe("Svelte application generator", () => {
     );
   });
 
+  // Sixteen full renders run past the 5 s default on a loaded CI runner.
   it("scaffolds every file present in the templates directory", async () => {
     const templatesDir = fileURLToPath(new URL("./templates", import.meta.url));
     const expected = readdirSync(templatesDir, { recursive: true })
@@ -160,7 +161,7 @@ describe("Svelte application generator", () => {
       }
     }
     expect(expected.filter((file) => !written.has(file))).toEqual([]);
-  });
+  }, 60_000);
 
   for (const rendering of ["ssr", "spa"] as const) {
     for (const forms of [false, true]) {
