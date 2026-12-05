@@ -9,7 +9,7 @@ bun add --global @canonical/pragma-cli
 # or: npm install -g @canonical/pragma-cli
 ```
 
-The package ships compiled JavaScript and runs on **Node.js 22.18+ or 23.6+** (any 24 or later). Then check the environment:
+The package ships compiled JavaScript and runs on **Node.js 24 or later**. Then check the environment:
 
 ```bash
 pragma doctor
