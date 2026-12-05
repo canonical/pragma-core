@@ -33,7 +33,6 @@
           "summary": "ds:summary",
           "anatomy_dsl": "ds:anatomyDsl",
           "anatomy_classic": "ds:anatomyClassic",
-          "figma_link": "ds:figmaLink",
           "usage": "ds:usage",
           "guidelines": "ds:guidelines",
           "tier": {
@@ -80,7 +79,8 @@
               "class": "ds:ChangeLogEntry",
               "properties": {
                 "timestamp": "ds:timestamp",
-                "change": "ds:change",
+                "description": "ds:change",
+                "owner": "ds:owner",
                 "github_link": "ds:githubLink",
                 "type": "ds:changeType"
               }
