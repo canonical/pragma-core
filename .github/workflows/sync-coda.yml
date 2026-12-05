@@ -31,11 +31,9 @@ jobs:
     # contents: write — push the regenerated data/ back to the branch.
     # Without this the default GITHUB_TOKEN is read-only and `git push` fails
     # with "Write access to repository not granted" (HTTP 403).
-    # issues: write — open an issue when the anatomy census moves (see "Open an
-    # issue on a census diff"). A blocked sync is reported in the run summary.
+    # A census that moved and a blocked sync are both reported in the run summary.
     permissions:
       contents: write
-      issues: write
     env:
       # Escape hatch consumed by the transform delta guards
       # (src/transform/deltaGuards.ts) and the content-loss script
@@ -75,11 +73,11 @@ jobs:
       # subjects, an upstream row whose uri is present but malformed, or a
       # large shrink vs the committed dataset.
       - name: Regenerate data from Coda
-        run: |
-          set -o pipefail
-          bun run sync:coda 2>&1 | tee /tmp/sync-build.log
+        uses: ./.github/actions/coda-sync/regenerate
         env:
           CODA_API_KEY: ${{ secrets.SUPERHUMAN_DOCS_API_KEY }}
+        with:
+          working-directory: packages/semantics/design-system
 
       # Fail-closed on a finding, as the deletion guard is: an unregistered symbol
       # stops the sync; an anatomy that does not parse does not, as the transform
@@ -96,9 +94,9 @@ jobs:
       # a diff here is a success path, not a failure.
       - name: Detect a census diff
         id: census-diff
-        run: |
-          git diff --quiet -- anatomies/census.json \
-            || echo "diff=true" >> $GITHUB_OUTPUT
+        uses: ./.github/actions/coda-sync/detect-census-diff
+        with:
+          working-directory: packages/semantics/design-system
 
       # Fail-closed layer 3: final safety net on the actual git diff. Refuses
       # to commit when the regeneration LOSES committed content — deletions
@@ -106,87 +104,43 @@ jobs:
       # src/scripts/evaluateDataDeletion.ts. Content rewritten in place
       # (large deletions with comparable additions) is allowed through.
       - name: Check deletion threshold
-        run: |
-          set -o pipefail
-          git add data/ anatomies/census.json
-          bun src/scripts/checkDataDeletion.ts data/ 2>&1 | tee /tmp/deletion-guard.log
+        uses: ./.github/actions/coda-sync/check-deletion
+        with:
+          working-directory: packages/semantics/design-system
 
       # A run that passed can still have left rows or references out: either an escape
       # hatch let a guard through, or a dangling reference was skipped as a warning.
       # Both are written to the run's summary and carried into the pull request body,
       # so a sync that dropped something never reads as a clean one.
       - name: Report what the sync left out
-        run: |
-          {
-            if [ "$SYNC_ALLOW_SHRINK" = 1 ]; then
-              echo "### Synced with the content-loss guards bypassed (\`allow_shrink\`)"
-              echo
-            fi
-            if grep -q '^Skipping' /tmp/sync-build.log; then
-              echo "### Left out of \`data/\`"
-              echo '```'
-              grep '^Skipping' /tmp/sync-build.log
-              echo '```'
-              echo "Fix each row or reference named above in the source document."
-            fi
-          } > /tmp/sync-report.md
-          cat /tmp/sync-report.md >> "$GITHUB_STEP_SUMMARY"
+        uses: ./.github/actions/coda-sync/report-left-out
+        with:
+          allow-shrink: ${{ env.SYNC_ALLOW_SHRINK }}
 
       # A pull request, not a push to main: main requires one, and pr.yml tests the sync before
       # it lands. It merges itself (squash) once the required checks are green.
       - name: Open the sync pull request and let it merge itself
+        uses: ./.github/actions/coda-sync/open-pull-request
         env:
           GH_TOKEN: ${{ secrets.SUPERHUMAN_DOCS_SYNC_TOKEN }}
-          TITLE: "chore(design-system): sync data from Coda [${{ inputs.trigger }}]"
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/ anatomies/census.json
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            branch="chore/sync-coda-$(date -u +%Y%m%d-%H%M%S)"
-            git switch -c "$branch"
-            git commit -m "$TITLE"
-            git push origin "$branch"
-            {
-              echo "Regenerated \`packages/semantics/design-system/data/\` and \`anatomies/census.json\` from Coda. This pull request merges itself when the required checks are green. Run: $RUN_URL"
-              echo
-              if [ -s /tmp/sync-report.md ]; then cat /tmp/sync-report.md; else echo "The fail-closed guards passed and nothing was left out."; fi
-            } > /tmp/sync-pr-body.md
-            gh pr create --base main --head "$branch" --title "$TITLE" --body-file /tmp/sync-pr-body.md
-            gh pr merge "$branch" --auto --squash
-          fi
+        with:
+          working-directory: packages/semantics/design-system
+          title: "chore(design-system): sync data from Coda [${{ inputs.trigger }}]"
+          run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-      # The daily commit is unreviewed, so a census that moved is announced rather
-      # than gated. Its own step and not the failure step's: that one is guarded
-      # `if: failure()`, and this is a success path — the validation exits 0, the
-      # widened `git add` stages the census, and the commit lands. Reusing it would
-      # file a routine census diff as a blocked sync, or append it to a real one.
-      # `continue-on-error` so it can never gate.
-      - name: Open an issue on a census diff
+      # The daily commit is unreviewed, so a census that moved is announced in the
+      # run's summary, with a notice on the run page, rather than gated. Its own
+      # step and not the failure step's: that one is guarded `if: failure()`, and
+      # this is a success path — the validation exits 0, the widened `git add`
+      # stages the census, and the commit lands. `continue-on-error` so it can
+      # never gate.
+      - name: Summarize the census diff
         if: steps.census-diff.outputs.diff == 'true'
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            echo "The daily pull sync regenerated \`anatomies/census.json\`, in a pull request that merges itself without review."
-            echo
-            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo "- Trigger: ${{ inputs.trigger }}"
-            echo
-            echo "### What moved"
-            echo '```'
-            git show --stat --format= HEAD -- anatomies/census.json
-            echo '```'
-            echo
-            echo "This is the ordinary case: the Coda document is the editing surface for anatomies, so an edit there moves the counts and the register categories. It is announced because nobody reviewed it — check that each new exception is one you would have accepted, and write its rationale."
-          } > /tmp/census-issue.md
-          gh issue create \
-            --title "Anatomy census changed in the daily sync (run ${{ github.run_id }})" \
-            --body-file /tmp/census-issue.md
+        uses: ./.github/actions/coda-sync/summarize-census-diff
+        with:
+          working-directory: packages/semantics/design-system
+          trigger: ${{ inputs.trigger }}
 
       # Name WHICH guard tripped, in the job summary rather than only in the
       # log. Diagnosing a blocked sync means knowing the cause, and reading it
@@ -195,63 +149,7 @@ jobs:
       # so an ordinary sync stays as quiet as before.
       - name: Name the failing guard
         if: failure()
-        run: |
-          logs=$(cat /tmp/sync-build.log /tmp/deletion-guard.log 2>/dev/null || true)
-          match() { grep -qF "$1" <<< "$logs"; }
-          excerpt() { grep -F "$1" -m 1 -A "$2" <<< "$logs" || true; }
-
-          # Most specific cause first: a malformed row is the *reason* a later
-          # guard might also complain, so it must win the label.
-          if match "Malformed upstream row"; then
-            icon="🧩"
-            cause="Malformed upstream rows"
-            advice="One or more rows have a \`uri\` that is present but malformed (a blank or dangling reference leaves empty dot-separated segments, e.g. \`ds:global..\`). Those rows cannot be emitted as valid Turtle, so their subjects are missing from \`data/\`. Fix the \`uri\` of each row named below in the source document. This is a defect at the source, not a threshold to raise."
-            detail=$(excerpt "Malformed upstream row" 6)
-          elif match "Untypable upstream row"; then
-            icon="🏷️"
-            cause="Untypable upstream rows"
-            advice="One or more rows have a name but no resolvable \`type\`, so they cannot be emitted and their subjects are missing from \`data/\`. A row with a name is a thing the document says exists — fill in the type of each row named below in the source document. Rows with no name at all are not affected: they are excluded by the table's row filter and are never a failure."
-            detail=$(excerpt "Untypable upstream row" 6)
-          elif match "missing expected table"; then
-            icon="📥"
-            cause="A configured table is missing from the extract"
-            advice="The extract did not return a table that \`source.json\` configures. Check the Coda API token and the table ids in \`source.json\`."
-            detail=$(excerpt "missing expected table" 2)
-          elif match "produced rows but zero subjects"; then
-            icon="📥"
-            cause="A table produced rows but no subjects"
-            advice="Every row of the named table failed URI or class resolution, which points at a broken mapping or a malformed extract payload."
-            detail=$(excerpt "produced rows but zero subjects" 2)
-          elif match "Refusing to overwrite committed data"; then
-            icon="📉"
-            cause="The regenerated dataset would shrink"
-            advice="The staged dataset is materially smaller than the committed one. If the shrink is intentional (e.g. a planned cleanup in Coda), re-run the manual sync workflow with \`allow_shrink\` enabled; otherwise investigate the extract before re-running."
-            detail=$(excerpt "Refusing to overwrite committed data" 8)
-          elif match "Deletion guard FAILED"; then
-            icon="📉"
-            cause="The commit would lose committed content"
-            advice="The staged diff deletes more of \`data/\` than it adds back, beyond the net-loss allowance. Content rewritten in place is allowed through, so this is a genuine loss. If it is intentional, re-run the manual sync workflow with \`allow_shrink\` enabled."
-            detail=$(excerpt "Deletion guard FAILED" 6)
-          else
-            icon="❓"
-            cause="Unrecognised failure"
-            advice="No fail-closed guard message was found in the logs, so the run failed somewhere else (install, network, git push). Read the step logs."
-            detail=$(tail -n 20 <<< "$logs")
-          fi
-
-          {
-            echo "## ${icon} Coda sync blocked: ${cause}"
-            echo
-            echo "\`data/\` on the default branch was left untouched."
-            echo
-            echo "${advice}"
-            echo
-            echo '```'
-            echo "${detail}"
-            echo '```'
-          } > /tmp/guard-summary.md
-          cat /tmp/guard-summary.md >> "$GITHUB_STEP_SUMMARY"
-          echo "SYNC_FAILURE_CAUSE=${cause}" >> "$GITHUB_ENV"
+        uses: ./.github/actions/coda-sync/name-failing-guard
 
       # Blank rows are routine — Coda creates one whenever someone clicks into
       # the last row of a grid — so they must never fail the sync. But they
@@ -260,14 +158,4 @@ jobs:
       # Success-only, and silent when the document is clean.
       - name: Note blank rows in the summary
         if: success()
-        run: |
-          line=$(grep -F "Rows excluded by a row filter" -m 1 /tmp/sync-build.log 2>/dev/null || true)
-          if [ -n "$line" ]; then
-            {
-              echo "## 🧹 Blank rows in the source document"
-              echo
-              echo "$line"
-              echo
-              echo "Nothing is wrong and nothing was lost. Deleting these rows in the source document is optional tidying."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
+        uses: ./.github/actions/coda-sync/note-blank-rows

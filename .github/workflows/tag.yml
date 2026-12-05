@@ -45,11 +45,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Validate input
-        run: |
-          if [[ "${{ github.ref }}" != "${{ env.MAIN_BRANCH }}" ]]; then
-            echo "This action can only be run on the main branch"
-            exit 1
-          fi
+        uses: ./.github/actions/require-branch
+        with:
+          ref: ${{ github.ref }}
+          expected: ${{ env.MAIN_BRANCH }}
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -115,6 +114,10 @@ jobs:
         with:
           release_type: ${{ github.event.inputs.release_type }}
           force_publish: ${{ github.event.inputs.force_publish }}
+          # Refreshes the CLI's embedded pack, so a release ships a graph snapshot
+          # current with its own tag. The manifest's contentHash is the verdict on
+          # upstream movement: the generated files churn on every run.
+          regenerate-command: bun run --cwd packages/cli/pragma bundle
 
   publish:
     name: Publish packages
@@ -160,3 +163,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           version: ${{ env.VERSION }}
+          # Core attaches no file to its releases.
+          files: ""
