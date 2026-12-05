@@ -1,0 +1,48 @@
+# lerna-version
+
+Bumps package versions and changelogs, regenerates the caller's release data, commits, tags and pushes the release atomically, and re-bumps on the new `main` when `main` moves during the run.
+
+## Inputs
+
+| Input | Required | Meaning |
+|---|---|---|
+| `release_type` | yes | `stable`, or a pre-release identifier such as `experimental`. |
+| `tag_prefix` | yes | Prefix of the release tag, such as `v`. |
+| `force_publish` | yes | `true` bumps every package; `false` bumps the changed ones. |
+| `regenerate-command` | yes | The caller's command that regenerates its release data, run in bash from the repository root on every attempt, with the new version in `RELEASE_VERSION`. |
+| `attempts` | yes | How many times to bump and push before giving up when `main` keeps moving, such as `3`. |
+
+## Outputs
+
+| Output | Meaning |
+|---|---|
+| `VERSION` | The released version, without prefix, set only once its commit and tag are on `origin`. |
+
+## What it changes
+
+- Runs `lerna version` with conventional commits, then `bun install`, then the caller's `check:ranges --fix`, `check:fix`, `regenerate-command` and `check:ranges` package scripts.
+- Commits every change as `chore: version bump to <tag>`, creates an annotated tag and pushes both in one atomic push to `origin main`.
+- On a rejected push when `main` moved: resets to the new `main` and starts again, up to `attempts` times.
+
+## What it never does
+
+- Set a committer identity: the caller runs `setup-git` first.
+- Publish to npm or create a GitHub Release: see `npm-publish` and `github-release`.
+- Read a file of the caller by path: what differs between repositories is `regenerate-command`.
+
+## Requires
+
+- A checkout with full history (`fetch-depth: 0`) and push access to `main`, such as a deploy key.
+- Root package scripts `check:ranges` and `check:fix`.
+
+## Use
+
+```yaml
+- uses: canonical/pragma-core/ci/actions/lerna-version@<full sha> # <core tag>
+  with:
+    release_type: ${{ inputs.release_type }}
+    tag_prefix: v
+    force_publish: ${{ inputs.force_publish }}
+    regenerate-command: bun run --cwd packages/cli/pragma bundle
+    attempts: "3"
+```
