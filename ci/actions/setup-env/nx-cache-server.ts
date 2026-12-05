@@ -33,7 +33,7 @@
  *   GET /v1/cache/{hash}  — retrieve a gzip tar
  *
  * Every tar served is touched, and every tar stored is new, so a file's
- * modification time is the last time a job used it. nx-cache-save drops the
+ * modification time is the last time a job used it. save-nx-cache drops the
  * entries unused for too long, so a cache restored from commit to commit does
  * not grow forever.
  *

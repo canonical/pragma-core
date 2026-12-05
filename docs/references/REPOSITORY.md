@@ -38,7 +38,7 @@ their secrets.
 | Environment | Secret | Used by |
 |---|---|---|
 | `release` | `DEPLOY_KEY` | `tag.yml`'s version job, which checks out with it and pushes the version commit and tag |
-| `sync` | `SUPERHUMAN_DOCS_API_KEY` | the Coda sync (`sync-coda.yml`), to read the Coda document |
+| `sync` | `SUPERHUMAN_DOCS_API_KEY` | the Coda sync (`_sync-coda.yml`), to read the Coda document |
 | `sync` | `SUPERHUMAN_DOCS_SYNC_TOKEN` | the Coda sync, to push its branch and open its pull request. It is a fine-grained personal access token limited to this repository, with Contents and Pull requests read and write; an organisation-owned GitHub App replaces it when one is available. A push or pull request made with the workflow's own token starts no workflows, so CI would never run on the sync pull request and auto-merge would never complete |
 
 The publish job needs no secret: npm trusted publishing gives it a short-lived token through OIDC.

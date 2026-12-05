@@ -220,8 +220,8 @@ Place a PR template at `.github/PULL_REQUEST_TEMPLATE.md` covering summary, QA s
 
 Enforce PR title format with CI — for example using `amannn/action-semantic-pull-request`.
 ```yaml
-# .github/workflows/pr-lint.yml
-name: PR Lint
+# .github/workflows/lint-title.pull-request.yml
+name: Pull request title
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
