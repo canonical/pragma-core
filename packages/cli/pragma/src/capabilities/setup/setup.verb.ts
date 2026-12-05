@@ -33,6 +33,7 @@
 import type { GeneratorResult } from "@canonical/summon-core";
 import { $, gen, pure, type Task } from "@canonical/task";
 import { BIN_NAME } from "../../constants.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import { asVerb } from "../../kernel/spec/asVerb.js";
@@ -47,7 +48,6 @@ import {
   planExitFailed,
   planTally,
   type SetupPlan,
-  TARGET_IDS,
 } from "./plan.js";
 import {
   renderDetectionSummary,
@@ -453,14 +453,20 @@ function setupVerb(
   };
 }
 
+/** The editor extension this distribution declares, if any. */
+const declaredExtension = installedDistribution().config.editorExtension;
+
 const setupAllVerb = setupVerb(
   ["setup"],
-  "Set up your config file, TAB completion, the editor extension, MCP, and skills.",
+  declaredExtension === undefined
+    ? "Set up your config file, TAB completion, MCP, and skills."
+    : "Set up your config file, TAB completion, the editor extension, MCP, and skills.",
   "all",
   SELF_CAPABILITY,
   {
-    useWhen:
-      "when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension",
+    useWhen: `when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills${
+      declaredExtension === undefined ? "" : " and the editor extension"
+    }`,
     example: { scope: "project" },
     doc: "Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed.",
     examples: [
@@ -519,15 +525,21 @@ const skillsVerb = setupVerb(
   },
 );
 
-const lspVerb = setupVerb(
-  ["setup", "lsp"],
-  "Install the Terrazzo design-token extension into the VS Code-family editors on this machine (on PATH, under /Applications or ~/Applications, or by its user directory).",
-  "lsp",
-  SUB_CAPABILITY,
-  {
-    useWhen: "when asked to install only the design-token editor extension",
-  },
-);
+/** `setup lsp`, offered only when the distribution declares an extension. */
+const lspVerbs =
+  declaredExtension === undefined
+    ? []
+    : [
+        asVerb(
+          setupVerb(
+            ["setup", "lsp"],
+            declaredExtension.summary,
+            "lsp",
+            SUB_CAPABILITY,
+            { useWhen: declaredExtension.useWhen },
+          ),
+        ),
+      ];
 
 /** The `setup` capability module (run-all self-verb + five CLI-only sub-verbs). */
 export const setupModule: CapabilityModule = {
@@ -536,11 +548,8 @@ export const setupModule: CapabilityModule = {
     asVerb(setupAllVerb),
     asVerb(configVerb),
     asVerb(completionsVerb),
-    asVerb(lspVerb),
+    ...lspVerbs,
     asVerb(mcpVerb),
     asVerb(skillsVerb),
   ],
 };
-
-/** Re-exported so the covenant emitter and tests can name the target set. */
-export { TARGET_IDS };

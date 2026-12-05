@@ -87,6 +87,32 @@ export interface VerbWording {
 }
 
 /**
+ * A VS Code-family editor extension the distribution's `setup lsp` installs,
+ * sideloaded from the VSIX an npm package bundles. Absent, the distribution
+ * has no `lsp` setup target, no `setup lsp` verb and no doctor row for it.
+ */
+export interface EditorExtension {
+  /** What setup and doctor call the row (`setup` plan titles). */
+  readonly title: string;
+  /** What a plan row says it places (`<label> → VS Code`). */
+  readonly label: string;
+  /** The `setup lsp` verb's summary. */
+  readonly summary: string;
+  /** When an agent should reach for `setup lsp`. */
+  readonly useWhen: string;
+  /** The marketplace publisher (`<publisher>.<name>` is the extension id). */
+  readonly publisher: string;
+  /** The extension name. */
+  readonly name: string;
+  /** The oldest version that works; an older copy counts as not installed. */
+  readonly minVersion: string;
+  /** The npm package whose tarball bundles the VSIX. */
+  readonly package: string;
+  /** The VSIX file's name inside that package. */
+  readonly vsix: string;
+}
+
+/**
  * A distribution's configuration: its identity, its packs and the nouns they
  * declare, and the lowest config layer every read starts from. It is validated
  * by the same `parseRawConfig` as a global or project layer, so `name`,
@@ -105,6 +131,8 @@ export interface DistributionConfig extends RawConfig {
   readonly orientation?: Orientation;
   /** Wording for the kernel's own verbs, by verb path (`"graph inspect"`). */
   readonly verbs?: Readonly<Record<string, VerbWording>>;
+  /** The editor extension `setup lsp` installs. */
+  readonly editorExtension?: EditorExtension;
 }
 
 /**

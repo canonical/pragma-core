@@ -56,6 +56,7 @@ export {
   composeLspRemoval,
   describeEditorSource,
   detectLsp,
+  editorExtension,
   firstLspBlock,
   installableEditors,
   LSP_SKIP_REMEDY,

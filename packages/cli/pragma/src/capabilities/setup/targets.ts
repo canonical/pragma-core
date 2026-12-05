@@ -27,6 +27,7 @@
 import { dirname } from "node:path";
 import type { Task } from "@canonical/task";
 import { BIN_NAME } from "../../constants.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import {
   type CompletionsDetection,
@@ -45,6 +46,7 @@ import {
   composeLspRemoval,
   describeEditorSource,
   detectLsp,
+  editorExtension,
   firstLspBlock,
   installableEditors,
   LSP_SKIP_REMEDY,
@@ -79,6 +81,7 @@ import {
 import type { FsProbe } from "./operations/writability.js";
 import {
   type ChildNoun,
+  OFFERED_TARGET_IDS,
   type PlanAction,
   type PlanChildRow,
   type Roots,
@@ -343,7 +346,10 @@ const draftLspRowBlock = (
 
 const lspTarget = defineTarget<LspDetection>({
   id: "lsp",
-  title: "Terrazzo LSP extension",
+  // Read where a sentence needs it; the row exists only when the extension is
+  // declared (`OFFERED_TARGET_IDS`).
+  title:
+    installedDistribution().config.editorExtension?.title ?? "Editor extension",
   noun: ["editor", "editors"],
   scopes: ["global"],
   detect: (rt, _scope, probe) => detectLsp(rt.cwd, undefined, probe),
@@ -363,13 +369,13 @@ const lspTarget = defineTarget<LspDetection>({
     if (installable.length === 0) {
       return {
         action: "none",
-        detail: `Terrazzo extension in ${lspEditorNames(d).join(", ")}`,
+        detail: `${editorExtension().label} in ${lspEditorNames(d).join(", ")}`,
         children,
       };
     }
     return {
       action: "install",
-      detail: `Terrazzo extension → ${installable
+      detail: `${editorExtension().label} → ${installable
         .map((e) => e.editor.name)
         .join(", ")}`,
       children,
@@ -395,7 +401,7 @@ const lspTarget = defineTarget<LspDetection>({
     }
     return {
       action: "remove",
-      detail: `Terrazzo extension from ${owned
+      detail: `${editorExtension().label} from ${owned
         .map((e) => e.editor.name)
         .join(", ")}`,
       children: owned.map((e) => ({
@@ -607,14 +613,14 @@ const skillsTarget = defineTarget<SkillsDetection>({
   composeRemoval: (d, undoKey) => composeSkillsRemoval(d, undoKey),
 });
 
-/** THE table, in display order. */
+/** THE table, in display order: the targets this distribution offers. */
 export const TARGETS: readonly AnyTarget[] = [
   configTarget,
   completionsTarget,
   lspTarget,
   mcpTarget,
   skillsTarget,
-];
+].filter((target) => OFFERED_TARGET_IDS.includes(target.id));
 
 /** Look a row up by id. */
 export const findTarget = (id: string): AnyTarget | undefined =>

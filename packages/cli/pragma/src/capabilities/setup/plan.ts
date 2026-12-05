@@ -18,6 +18,7 @@
  */
 
 import { isAbsolute, relative, sep } from "node:path";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import type { OutcomeStatus } from "../../kernel/render/vocabulary.js";
 import type { Scope, ScopeSelection } from "./types.js";
 
@@ -32,6 +33,16 @@ export const TARGET_IDS = [
 
 /** One target id — the `setup <target>` argument AND the doctor row name. */
 export type TargetId = (typeof TARGET_IDS)[number];
+
+/**
+ * The targets this distribution offers, in table order: `lsp` only when it
+ * declares an editor extension (`DistributionConfig.editorExtension`).
+ */
+export const OFFERED_TARGET_IDS: readonly TargetId[] = TARGET_IDS.filter(
+  (id) =>
+    id !== "lsp" ||
+    installedDistribution().config.editorExtension !== undefined,
+);
 
 /**
  * What a run would do to one row. `none` is "already current" (a converged

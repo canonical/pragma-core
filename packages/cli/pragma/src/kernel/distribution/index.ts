@@ -10,6 +10,7 @@ export type {
   DistributionConfig,
   DistributionPack,
   DistributionPackage,
+  EditorExtension,
   EmbeddedSnapshot,
   ExampleDeclaration,
   Orientation,

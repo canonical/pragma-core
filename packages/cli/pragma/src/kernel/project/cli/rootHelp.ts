@@ -11,6 +11,7 @@
  */
 
 import { PROGRAM_LOGO } from "../../../constants.js";
+import { installedDistribution } from "../../distribution/registry.js";
 import type { GlobalFlags } from "../../runtime/index.js";
 import type {
   CapabilityModule,
@@ -69,7 +70,10 @@ function buildKernelGroups(programName: string): readonly HelpGroup[] {
         { noun: "doctor", summary: "Check environment health" },
         {
           noun: "setup",
-          summary: "Configure MCP, skills, completions, and the LSP",
+          summary:
+            installedDistribution().config.editorExtension === undefined
+              ? "Configure MCP, skills, and completions"
+              : "Configure MCP, skills, completions, and the LSP",
         },
         {
           noun: "sources",

@@ -48,11 +48,11 @@ import {
 } from "../buildPlan.js";
 import {
   isActionable,
+  OFFERED_TARGET_IDS,
   type PlanChildRow,
   type PlanOutcome,
   type PlanRow,
   type SetupPlan,
-  TARGET_IDS,
   type TargetId,
   withRows,
 } from "../plan.js";
@@ -419,7 +419,8 @@ export async function buildSetupRun(
   scope: ScopeSelection,
   removal = false,
 ): Promise<SetupRun> {
-  const ids: TargetId[] = mode === "all" ? [...TARGET_IDS] : [mode as TargetId];
+  const ids: TargetId[] =
+    mode === "all" ? [...OFFERED_TARGET_IDS] : [mode as TargetId];
   const roots = await resolveRoots(rt);
   const detected = await detectTargets(rt, ids, scope);
   const plan = buildPlan(scope, roots, detected, ids, removal);

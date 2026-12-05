@@ -1,6 +1,7 @@
 /**
- * `setup lsp` — ensure the Terrazzo LSP extension is installed in every
- * VS Code-family editor present on this machine.
+ * `setup lsp` — ensure the editor extension the distribution declares
+ * (`DistributionConfig.editorExtension`) is installed in every VS Code-family
+ * editor present on this machine.
  *
  * There is no marketplace listing yet: the install is a VSIX SIDELOAD. The
  * published npm package bundles the VSIX, so the install is two exec steps —
@@ -66,6 +67,8 @@ import {
   type Task,
 } from "@canonical/task";
 import { BIN_NAME } from "../../../constants.js";
+import { installedDistribution } from "../../../kernel/distribution/registry.js";
+import type { EditorExtension } from "../../../kernel/distribution/types.js";
 import { PragmaError } from "../../../kernel/error/index.js";
 import {
   checkExecOk,
@@ -77,19 +80,28 @@ import type { LspState, WriteBlock } from "../types.js";
 import { type FsProbe, probeWritable } from "./writability.js";
 
 /**
- * The extension's publisher and name. Separate constants because the Nix
- * declaration names all three parts (`vscodeExtPublisher`, `vscodeExtName`,
- * `vscodeExtUniqueId`), and composing the id from them is what keeps the three
- * from drifting apart in one string.
+ * The declared extension, with its id composed from publisher and name — the
+ * Nix declaration names all three parts (`vscodeExtPublisher`,
+ * `vscodeExtName`, `vscodeExtUniqueId`), and composing the id is what keeps
+ * them from drifting apart in one string.
+ *
+ * @throws Error when the distribution declares none — the `lsp` target is only
+ *   offered when it does (`OFFERED_TARGET_IDS`).
  */
-const EXTENSION_PUBLISHER = "canonical";
-const EXTENSION_NAME = "terrazzo-lsp-extension";
-
-/** The full extension id, as the editor's extensions dir spells it. */
-const EXTENSION_ID = `${EXTENSION_PUBLISHER}.${EXTENSION_NAME}`;
-
-/** The npm package whose tarball bundles the VSIX. */
-const LSP_PACKAGE = "@canonical/terrazzo-lsp-extension";
+export const editorExtension = (): EditorExtension & {
+  readonly id: string;
+  readonly minimum: number[];
+} => {
+  const declared = installedDistribution().config.editorExtension;
+  if (declared === undefined) {
+    throw new Error("This distribution declares no editor extension.");
+  }
+  return {
+    ...declared,
+    id: `${declared.publisher}.${declared.name}`,
+    minimum: declared.minVersion.split(".").map(Number),
+  };
+};
 
 /**
  * What a probe found, and the evidence that travels with it — a UNION, because
@@ -135,7 +147,7 @@ type EditorSource =
  *
  * `present` and `installed` are deliberately separate, and collapsing them is a
  * silent wrong-removal. `installed` is version-gated — an entry older than
- * {@link MIN_EXTENSION_VERSION} reports false, because the forward plan and
+ * `minVersion` reports false, because the forward plan and
  * doctor must treat a copy that cannot start as not installed. But a REMOVAL
  * keyed on that same boolean would walk past a dead pre-0.8.3 copy that pragma
  * itself put there, report "nothing to remove", and leave it behind forever.
@@ -146,7 +158,7 @@ interface EditorFacts {
   readonly editor: EditorCliDefinition;
   /** Any `canonical.terrazzo-lsp-extension-*` entry, whatever its version. */
   readonly present: boolean;
-  /** Present AND at least {@link MIN_EXTENSION_VERSION} — i.e. it works. */
+  /** Present AND at least `minVersion` — i.e. it works. */
   readonly installed: boolean;
   /**
    * The editor's extensions directory. Kept because the removal's forward
@@ -260,24 +272,6 @@ const resolveCli = (candidates: readonly string[]): string | undefined =>
   candidates.find((candidate) => existsSync(candidate));
 
 /**
- * The oldest extension release whose bundled language server actually starts.
- *
- * Every VSIX before this one ships the server as ~166 loose modules importing
- * `colorjs.io`, `@lezer/common` and `@lezer/css` by BARE SPECIFIER, with no
- * `node_modules` beside them — so the server dies on load under `node` and
- * under `bun --no-install`. It appeared to work only because the extension
- * prefers Bun, and Bun silently fetches missing packages from the network at
- * spawn time; a machine without that behaviour got a language server that
- * never started, and one with it got a server resolving unpinned dependencies
- * over the wire. Fixed in 0.8.3, which bundles the server into one file
- * (canonical/design-tokens#110).
- */
-const MIN_EXTENSION_VERSION = "0.8.3";
-
-/** {@link MIN_EXTENSION_VERSION}, parsed once. */
-const MINIMUM: number[] = MIN_EXTENSION_VERSION.split(".").map(Number);
-
-/**
  * A version this check can actually read: dot-separated digit runs, nothing
  * else. Deliberately strict — see {@link parseVersion}.
  */
@@ -318,7 +312,7 @@ const compareVersions = (left: number[], right: number[]): number => {
  * whose server cannot start reported `installed`, so `setup lsp` skipped it and
  * `doctor` called it healthy — a wrong skip that reads as correct, which is
  * worse than a wrong failure. Everyone who ran `setup lsp` before
- * {@link MIN_EXTENSION_VERSION} would have kept a dead language server forever,
+ * `minVersion` would have kept a dead language server forever,
  * with nothing telling them why. An unparseable suffix counts as too old: a
  * directory this function cannot read the version of is one it cannot vouch for.
  *
@@ -339,14 +333,14 @@ const extensionState = (
     // No dir — nothing installed.
     return { present: false, current: false, entries: [] };
   }
-  const prefix = `${EXTENSION_ID}-`;
+  const prefix = `${editorExtension().id}-`;
   const matching = entries.filter((entry) =>
     entry.toLowerCase().startsWith(prefix),
   );
   const current = matching.some((entry) => {
     const version = parseVersion(entry.toLowerCase().slice(prefix.length));
     if (version === undefined) return false; // Unreadable: cannot vouch for it.
-    return compareVersions(version, MINIMUM) >= 0;
+    return compareVersions(version, editorExtension().minimum) >= 0;
   });
   return { present: matching.length > 0, current, entries: matching };
 };
@@ -592,8 +586,10 @@ export const describeEditorSource = (
  * a user must fill in, so the line says so rather than guessing a number that
  * would be wrong the next release.
  */
-const nixDeclarationRemedy = (d: LspDetection): string =>
-  `fetch the VSIX with \`bun add ${LSP_PACKAGE}@latest\` in ${d.stagingDir}, then declare it yourself, filling in the version from the fetched package.json: programs.vscode.profiles.default.extensions = [ (pkgs.vscode-utils.buildVscodeExtension { name = "${EXTENSION_NAME}"; version = "<version>"; vscodeExtPublisher = "${EXTENSION_PUBLISHER}"; vscodeExtName = "${EXTENSION_NAME}"; vscodeExtUniqueId = "${EXTENSION_ID}"; src = builtins.path { path = "${lspVsixPath(d)}"; }; }) ];`;
+const nixDeclarationRemedy = (d: LspDetection): string => {
+  const ext = editorExtension();
+  return `fetch the VSIX with \`bun add ${ext.package}@latest\` in ${d.stagingDir}, then declare it yourself, filling in the version from the fetched package.json: programs.vscode.profiles.default.extensions = [ (pkgs.vscode-utils.buildVscodeExtension { name = "${ext.name}"; version = "<version>"; vscodeExtPublisher = "${ext.publisher}"; vscodeExtName = "${ext.name}"; vscodeExtUniqueId = "${ext.id}"; src = builtins.path { path = "${lspVsixPath(d)}"; }; }) ];`;
+};
 
 /**
  * Why nothing can be installed into a blocked editor, and the ONE action that
@@ -716,7 +712,7 @@ export function composeLsp(
   // Fetch the VSIX-bundling package into the pragma-owned staging dir. `bun`
   // (not bunx) so the unpacked package — and its VSIX — survives at a stable
   // path the recovery lines below can honestly point at.
-  const fetchCommand = `bun add ${LSP_PACKAGE}@latest`;
+  const fetchCommand = `bun add ${editorExtension().package}@latest`;
   const fetchVsix = guardMissingBinary(
     "bun",
     {
@@ -725,7 +721,11 @@ export function composeLsp(
     sequence_([
       mkdir(d.stagingDir, true),
       flatMap(
-        exec("bun", ["add", `${LSP_PACKAGE}@latest`], d.stagingDir),
+        exec(
+          "bun",
+          ["add", `${editorExtension().package}@latest`],
+          d.stagingDir,
+        ),
         (result) =>
           checkExecOk(fetchCommand, result as ExecResult, {
             message:
@@ -829,12 +829,16 @@ export function composeLspRemoval(
     owned.map(({ editor, cliPath, extensionsDir, presentEntries }) => {
       // The resolved CLI file, for the reason `composeLsp` spells out.
       const bin = cliPath;
-      const command = `${bin} --uninstall-extension ${EXTENSION_ID}`;
+      const command = `${bin} --uninstall-extension ${editorExtension().id}`;
       const ownedPaths = presentEntries.map((entry) =>
         join(extensionsDir, entry),
       );
       const uninstall = flatMap(
-        exec(bin, ["--uninstall-extension", EXTENSION_ID], extensionsDir),
+        exec(
+          bin,
+          ["--uninstall-extension", editorExtension().id],
+          extensionsDir,
+        ),
         (result) =>
           checkExecOk(command, result as ExecResult, {
             message:
@@ -903,7 +907,7 @@ export function lspUninstallRemedy(d: LspDetection): string | undefined {
   const owner = ownedLspEditors(d).at(0);
   return owner === undefined
     ? undefined
-    : `${owner.cliPath} --uninstall-extension ${EXTENSION_ID}`;
+    : `${owner.cliPath} --uninstall-extension ${editorExtension().id}`;
 }
 
 /** The VSIX path a failed sideload leaves behind for a manual retry. */
@@ -911,7 +915,7 @@ export function lspVsixPath(d: LspDetection): string {
   return join(
     d.stagingDir,
     "node_modules",
-    ...LSP_PACKAGE.split("/"),
-    "terrazzo-lsp.vsix",
+    ...editorExtension().package.split("/"),
+    editorExtension().vsix,
   );
 }

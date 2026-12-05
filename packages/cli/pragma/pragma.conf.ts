@@ -2202,6 +2202,29 @@ Made by the Canonical Webteam — https://canonical.com.`,
         "when asked to fetch or rebuild the design-system data, or when a read reports that the store is unavailable",
     },
   },
+  // The design-token language server's VS Code extension, which `setup lsp`
+  // sideloads from the VSIX its npm package bundles (there is no marketplace
+  // listing yet).
+  editorExtension: {
+    title: "Terrazzo LSP extension",
+    label: "Terrazzo extension",
+    summary:
+      "Install the Terrazzo design-token extension into the VS Code-family editors on this machine (on PATH, under /Applications or ~/Applications, or by its user directory).",
+    useWhen: "when asked to install only the design-token editor extension",
+    publisher: "canonical",
+    name: "terrazzo-lsp-extension",
+    // The oldest release whose bundled language server actually starts. Every
+    // VSIX before it ships the server as ~166 loose modules importing
+    // `colorjs.io`, `@lezer/common` and `@lezer/css` by bare specifier, with no
+    // `node_modules` beside them, so the server dies on load under `node` and
+    // under `bun --no-install`. It appeared to work only because the extension
+    // prefers Bun, and Bun silently fetches missing packages at spawn time.
+    // Fixed in 0.8.3, which bundles the server into one file
+    // (canonical/design-tokens#110).
+    minVersion: "0.8.3",
+    package: "@canonical/terrazzo-lsp-extension",
+    vsix: "terrazzo-lsp.vsix",
+  },
 } satisfies DistributionConfig;
 
 export default config;

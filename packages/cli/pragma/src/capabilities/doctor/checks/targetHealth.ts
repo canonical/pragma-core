@@ -58,7 +58,11 @@ import {
   skillsSkipReason,
   skillsSkipRemedy,
 } from "../../setup/operations/index.js";
-import { type Roots, shortenPath, TARGET_IDS } from "../../setup/plan.js";
+import {
+  OFFERED_TARGET_IDS,
+  type Roots,
+  shortenPath,
+} from "../../setup/plan.js";
 import { MCP_NO_LOCATION } from "../../setup/targets.js";
 import type { CheckItem, CheckResult, Scope } from "../types.js";
 import { checkShellCompletions } from "./checkShellCompletions.js";
@@ -536,7 +540,12 @@ export async function scopedChecks(
   probe?: FsProbe,
 ): Promise<CheckResult[]> {
   const roots = await resolveRoots(rt);
-  const detected = await detectTargets(rt, [...TARGET_IDS], "both", probe);
+  const detected = await detectTargets(
+    rt,
+    [...OFFERED_TARGET_IDS],
+    "both",
+    probe,
+  );
   const [targetRows, inventoryRows] = await Promise.all([
     Promise.all(
       detected.map(async (row): Promise<CheckResult> => {

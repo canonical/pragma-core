@@ -210,6 +210,19 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     ]);
   });
 
+  it("offers no editor extension it does not declare", async () => {
+    const { capabilities } = await import("./capabilities/index.js");
+    const { OFFERED_TARGET_IDS } = await import("./capabilities/setup/plan.js");
+    const { TARGETS } = await import("./capabilities/setup/targets.js");
+    const paths = capabilities
+      .flatMap((module) => module.verbs)
+      .map((verb) => verb.path.join(" "));
+    expect(paths).toContain("setup mcp");
+    expect(paths).not.toContain("setup lsp");
+    expect(OFFERED_TARGET_IDS).not.toContain("lsp");
+    expect(TARGETS.map((target) => target.id)).not.toContain("lsp");
+  });
+
   it("hints at a first-time user in the fork's own name", async () => {
     process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), "identity-"));
     const { setupHintLines } = await import("./kernel/config/firstRun.js");
