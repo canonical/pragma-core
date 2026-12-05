@@ -1259,7 +1259,7 @@ const designSystemStories: readonly PackDefinition[] = [
               property: "dt:under/dt-web:inAtRule/rdf:rest*/rdf:first",
             },
             { name: "emits", property: "dt:emits" },
-            // `dt:at` is the SOURCE LOCATION (`modifiers.theme.css:322`), not a
+            // `dt:at` is the SOURCE LOCATION (`modifiers.color.css:322`), not a
             // coordinate; `dt:alsoAt` is the coordinate. The two read alike and
             // mean different things, which is why both are labelled.
             { name: "at", property: "dt:at", label: "source" },
