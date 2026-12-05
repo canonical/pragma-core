@@ -70,30 +70,35 @@ ds:Component
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Component" ;
+    ds:sort 2.0 ;
     skos:definition "An implementable piece of user interface defined by its appearance and behaviour" .
 
 ds:Pattern
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Pattern" ;
+    ds:sort 3.0 ;
     skos:definition "A reusable solution to a recurring user problem in a specific context" .
 
 ds:Layout
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Layout" ;
+    ds:sort 4.0 ;
     skos:definition "Layouts are an opinionated division of space to navigate a domain of information." .
 
 ds:Subcomponent
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Subcomponent" ;
+    ds:sort 1.0 ;
     skos:definition "A named part of a Component that has design-system identity but is typically not used independently outside its parent" .
 
 ds:Group
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Group" ;
+    ds:sort 2.5 ;
     skos:definition "A set of sibling UIBlocks documented and used together as a collective unit, where the collection itself carries design-system identity distinct from its members (e.g. a coherent icon set, a family of related chips). Distinct from a Layout (which arranges space) and a Pattern (a single situated solution): a Group's identity is the collection." .
 
 ###############################################################################
@@ -122,25 +127,56 @@ ds:ThemeModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Theme Modifier" ;
+    ds:sort 1.0 ;
     skos:definition "A modifier that expresses a brand. It is set at shell level, changes how blocks are perceived, and cascades to every child." .
 
 ds:ModeModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Mode Modifier" ;
+    ds:sort 2.0 ;
     skos:definition "A modifier that adapts the interface to its user and their environment, such as color, contrast, color vision or density. It is set at shell level, changes how blocks are perceived, and cascades to every child." .
 
 ds:SurfaceModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Surface Modifier" ;
+    ds:sort 3.0 ;
     skos:definition "A modifier that places a block on a layer of its surface stack. It is set at layout or local level, changes how blocks are perceived, and resets with each elevated layer, which starts a new stack." .
 
 ds:SemanticModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Semantic Modifier" ;
+    ds:sort 4.0 ;
     skos:definition "A modifier that says what a block means, such as its importance, criticality or release stage. It is set on the block itself, changes how the block is understood and sometimes how it is perceived, and does not cascade." .
+
+ds:StateFamily
+    a owl:Class ;
+    rdfs:subClassOf ds:UIElement ;
+    rdfs:label "State Family" ;
+    skos:definition "A state family is the aspect of a UI block whose conditions are partitioned by its state values, such as its validity or its focus." .
+
+ds:AvailabilityState
+    a owl:Class ;
+    rdfs:subClassOf ds:State ;
+    rdfs:label "Availability State" ;
+    ds:sort 1.0 ;
+    skos:definition "A state that changes what users can do with a block's content and actions, such as whether it can be operated, edited or submitted." .
+
+ds:ProgressState
+    a owl:Class ;
+    rdfs:subClassOf ds:State ;
+    rdfs:label "Progress State" ;
+    ds:sort 2.0 ;
+    skos:definition "A state that signals an interaction under way on a block, such as a pointer over it, focus on it or a drag." .
+
+ds:HistoryState
+    a owl:Class ;
+    rdfs:subClassOf ds:State ;
+    rdfs:label "History State" ;
+    ds:sort 3.0 ;
+    skos:definition "A state that signals what has already happened to a block, such as a visit or a selection." .
 
 ds:Property
     a owl:Class ;
@@ -220,10 +256,9 @@ ds:summary
 
 ds:sort
     a owl:DatatypeProperty, owl:FunctionalProperty ;
-    rdfs:domain ds:Entity ;
     rdfs:range xsd:decimal ;
     rdfs:label "sort" ;
-    skos:definition "The entity's position among the members of its set, such as a tier among tiers or a modifier among the values of its family. Lower values come first; equal values have no order between them." .
+    skos:definition "The position of an entity among the members of its set, such as a tier among tiers or a modifier among the values of its family, or of a type class among its sibling classes, such as ds:ModeModifier among the modifier types. Lower values come first; equal values have no order between them. It has no rdfs:domain, because it describes classes as well as entities." .
 
 ds:version
     a owl:DatatypeProperty, owl:FunctionalProperty ;
@@ -400,6 +435,28 @@ ds:modifierType
     rdfs:range owl:Class ;
     rdfs:label "modifierType" ;
     skos:definition "The type every value of this family belongs to: ds:ThemeModifier, ds:ModeModifier, ds:SurfaceModifier or ds:SemanticModifier, each a subclass of ds:Modifier. Each value of the family is typed with it." .
+
+ds:stateFamily
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ds:State ;
+    rdfs:range ds:StateFamily ;
+    rdfs:label "stateFamily" ;
+    skos:definition "The state family to which this state belongs" .
+
+ds:hasState
+    a owl:ObjectProperty ;
+    rdfs:domain ds:StateFamily ;
+    rdfs:range ds:State ;
+    owl:inverseOf ds:stateFamily ;
+    rdfs:label "hasState" ;
+    skos:definition "States belonging to this state family" .
+
+ds:stateType
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ds:StateFamily ;
+    rdfs:range owl:Class ;
+    rdfs:label "stateType" ;
+    skos:definition "The type every state of this family belongs to: ds:AvailabilityState, ds:ProgressState or ds:HistoryState, each a subclass of ds:State. Each state of the family is typed with it." .
 
 ###############################################################################
 # 7. PROPERTIES - Class-Specific

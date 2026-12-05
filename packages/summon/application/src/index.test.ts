@@ -10,9 +10,25 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { produceReference } from "@canonical/summon-core/testing";
 import { dryRun, dryRunWith, type Effect } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import { generators } from "./index.js";
+import { PRAGMA_WEB_VERSION } from "./shared/versions.js";
+
+const produceReact = () =>
+  produceReference({
+    generator: generators["application/react"],
+    answers: {
+      appPath: "my-app",
+      forms: true,
+      appShell: true,
+      intl: true,
+      rendering: "ssr",
+      relay: false,
+      runInstall: false,
+    },
+  });
 
 describe("application/react generator", () => {
   it("produces effects for all expected files", () => {
@@ -102,6 +118,34 @@ describe("application/react generator", () => {
    * before anything that pulls these files in — is asserted by the change that
    * fixes that import order (canonical/pragma-web#1122).
    */
+  it("pins the pragma-web packages to the release the templates are written against", async () => {
+    const tree = await produceReact();
+    const { dependencies } = JSON.parse(
+      tree.get("my-app/package.json") ?? "{}",
+    ) as { dependencies: Record<string, string> };
+
+    for (const name of [
+      "@canonical/react-ds-app",
+      "@canonical/react-ds-global-form",
+      "@canonical/router-react",
+      "@canonical/i18n-react",
+    ]) {
+      expect(dependencies[name], name).toBe(`^${PRAGMA_WEB_VERSION}`);
+    }
+  });
+
+  it("checks the selects' input chrome on their wrapping element", async () => {
+    const tree = await produceReact();
+    const test = tree.get("my-app/src/lib/TopBar/TopBar.test.tsx") ?? "";
+
+    // The `<select>` sits inside a `ds input select` wrapper, which carries
+    // the chrome.
+    expect(test.match(/\.parentElement,/g)).toHaveLength(2);
+    expect(test).not.toMatch(
+      /name: "(Color theme|Language)" \}\)\)\.toHaveClass/,
+    );
+  });
+
   it("emits the application's own CSS in @layer app", () => {
     const result = dryRun(
       generators["application/react"].generate({
