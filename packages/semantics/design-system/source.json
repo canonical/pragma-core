@@ -11,8 +11,6 @@
       "modifierFamilies": "grid-2diO06C-8N",
       "modifierTypes": "TODO-modifier-types-grid-id",
       "modifiers": "grid-aygAVqOfFj",
-      "stateTypes": "TODO-state-types-grid-id",
-      "stateFamilies": "TODO-state-families-grid-id",
       "states": "TODO-states-grid-id",
       "properties": "grid-20chnVyhaz",
       "tags": "grid-lWjILO8uln",
@@ -182,43 +180,11 @@
           ]
         }
       },
-      "stateFamilies": {
-        "@context": {
-          "ds": "https://ds.canonical.com/",
-          "name": "ds:name",
-          "summary": "ds:summary",
-          "tier": {
-            "@id": "ds:tier",
-            "@type": "@id"
-          },
-          "state_type": {
-            "@id": "ds:stateType",
-            "@type": "@id"
-          },
-          "sort": {
-            "@id": "ds:sort",
-            "@type": "http://www.w3.org/2001/XMLSchema#decimal"
-          }
-        },
-        "class": "ds:StateFamily",
-        "uriTemplate": "{uri}",
-        "rowFilter": {
-          "nonEmpty": [
-            {
-              "column": "name"
-            }
-          ]
-        }
-      },
       "states": {
         "@context": {
           "ds": "https://ds.canonical.com/",
           "name": "ds:name",
           "summary": "ds:summary",
-          "family": {
-            "@id": "ds:stateFamily",
-            "@type": "@id"
-          },
           "tier": {
             "@id": "ds:tier",
             "@type": "@id"
@@ -228,8 +194,7 @@
             "@type": "http://www.w3.org/2001/XMLSchema#decimal"
           }
         },
-        "class": "{state_type}",
-        "classFallback": "ds:State",
+        "class": "ds:State",
         "uriTemplate": "{uri}",
         "rowFilter": {
           "nonEmpty": [
@@ -351,18 +316,6 @@
         "keyColumn": "id"
       },
       "modifiers": {
-        "uriTemplate": "{uri}",
-        "keyColumn": "name"
-      },
-      "stateTypes": {
-        "uriTemplate": "ds:{id}",
-        "keyColumn": "id"
-      },
-      "stateFamilies": {
-        "uriTemplate": "{uri}",
-        "keyColumn": "name"
-      },
-      "states": {
         "uriTemplate": "{uri}",
         "keyColumn": "name"
       },
