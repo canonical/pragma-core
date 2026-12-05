@@ -387,12 +387,12 @@ ds:hasModifier
     rdfs:label "hasModifier" ;
     skos:definition "Modifiers belonging to this modifier family" .
 
-ds:modifierSubclass
+ds:modifierType
     a owl:ObjectProperty, owl:FunctionalProperty ;
     rdfs:domain ds:ModifierFamily ;
     rdfs:range owl:Class ;
-    rdfs:label "modifierSubclass" ;
-    skos:definition "The modifier subclass every value of this family belongs to: ds:ThemeModifier, ds:ModeModifier, ds:SurfaceModifier or ds:SemanticModifier. Each value of the family is typed with that subclass." .
+    rdfs:label "modifierType" ;
+    skos:definition "The type every value of this family belongs to: ds:ThemeModifier, ds:ModeModifier, ds:SurfaceModifier or ds:SemanticModifier, each a subclass of ds:Modifier. Each value of the family is typed with it." .
 
 ###############################################################################
 # 7. PROPERTIES - Class-Specific
