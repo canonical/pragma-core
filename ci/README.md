@@ -34,4 +34,4 @@ Each action's README states its inputs, outputs, what it changes and what it nev
 
 ## Lint
 
-This folder is the private workspace package `@canonical/ci`. Its `check` runs `scripts/check-ci.sh` over `ci/` and `.github/`: actionlint and shellcheck block, zizmor reports. The three are release binaries pinned by version and SHA-256. A change under either folder makes the package affected, so `nx affected -t check` runs it in pull requests; `bun run check:ci` runs it alone.
+This folder is the private workspace package `@canonical/ci`. Its `check` runs `scripts/check-ci.sh` over `ci/` and `.github/`: actionlint, shellcheck and zizmor, all blocking; zizmor's rules are in `.github/zizmor.yml`, and a finding kept on purpose carries a `# zizmor: ignore[<rule>]` comment saying why. The three are release binaries pinned by version and SHA-256. A change under either folder makes the package affected, so `nx affected -t check` runs it in pull requests; `bun run check:ci` runs it alone.

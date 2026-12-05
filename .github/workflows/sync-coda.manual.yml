@@ -24,8 +24,11 @@ jobs:
     name: Coda sync
     uses: ./.github/workflows/_sync-coda.yml
     # The sync job runs in the `sync` environment; a called workflow only receives
-    # that environment's secrets when its caller passes secrets on.
-    secrets: inherit
+    # that environment's secrets when its caller passes secrets on: without this
+    # line the first sync failed at checkout with no token. A named secret cannot
+    # replace it, as this caller has no environment to read one from, and the
+    # environment still releases them to a job on main only.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
     with:
       trigger: Manual
       allow_shrink: ${{ inputs.allow_shrink }}
