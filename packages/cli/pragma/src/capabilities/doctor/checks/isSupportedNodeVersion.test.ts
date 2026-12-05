@@ -16,7 +16,8 @@ import { SUPPORTED_NODE_RANGE } from "../../../constants.js";
 import { isSupportedNodeVersion } from "./isSupportedNodeVersion.js";
 
 /**
- * Evaluate a version against a range of the form `>=22.18 <23 || >=23.6`.
+ * Evaluate a version against a range of the form `>=24`, or of comparators
+ * joined by spaces and `||` such as `>=22.18 <23 || >=23.6`.
  *
  * Deliberately naive and deliberately separate from the implementation: it is
  * an oracle, not a utility, and it throws on any comparator shape it was not
@@ -98,7 +99,7 @@ describe("isSupportedNodeVersion — agrees with the declared engines range", ()
     }
     // The same versions without the suffix are supported, so it is the suffix
     // doing the work and not the numbers.
-    for (const stable of ["22.18.0", "23.6.0", "24.0.0"]) {
+    for (const stable of ["24.0.0", "24.18.1", "26.0.0"]) {
       expect(isSupportedNodeVersion(stable)).toBe(true);
     }
   });
