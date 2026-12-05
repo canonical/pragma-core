@@ -37,25 +37,25 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
       {
         "name": "appShell",
         "type": "confirm",
-        "message": "Include the application shell and its dashboard?",
+        "message": "Include the application shell?",
         "default": true,
         "group": "Application"
       },
       {
         "name": "intl",
         "type": "confirm",
-        "message": "Include internationalisation (locale negotiation, translated UI, locale switcher)?",
+        "message": "Include internationalisation?",
         "default": false,
         "group": "Application"
       },
       {
         "name": "rendering",
         "type": "select",
-        "message": "Rendering — ssr keeps the server layer (SSR servers and sitemap), spa is client-only",
+        "message": "Rendering: ssr (on a server) or spa (client-only)",
         "default": "ssr",
         "choices": [
           {
-            "label": "ssr - server-side rendering (Express + Bun servers, sitemap)",
+            "label": "ssr - server-side rendering (a Bun or Express server, sitemap)",
             "value": "ssr"
           },
           {
@@ -66,10 +66,35 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
         "group": "Application"
       },
       {
+        "name": "server",
+        "type": "select",
+        "message": "Server stack",
+        "default": "bun",
+        "choices": [
+          {
+            "label": "bun - Bun.serve (the default)",
+            "value": "bun"
+          },
+          {
+            "label": "express - Node and Express",
+            "value": "express"
+          }
+        ],
+        "group": "Application",
+        "conditional": true
+      },
+      {
         "name": "relay",
         "type": "confirm",
-        "message": "Include a Relay (GraphQL) data layer with a local mock schema?",
+        "message": "Include a Relay (GraphQL) data layer?",
         "default": false,
+        "group": "Application"
+      },
+      {
+        "name": "demo",
+        "type": "confirm",
+        "message": "Include the demo pages?",
+        "default": true,
         "group": "Application"
       },
       {
@@ -571,10 +596,20 @@ export const CREATE_CLI_SYNTAX: Readonly<
       "takesValue": true,
       "kebabName": "rendering"
     },
+    "server": {
+      "flag": "--server",
+      "takesValue": true,
+      "kebabName": "server"
+    },
     "relay": {
       "flag": "--relay",
       "takesValue": false,
       "kebabName": "relay"
+    },
+    "demo": {
+      "flag": "--no-demo",
+      "takesValue": false,
+      "kebabName": "demo"
     },
     "runInstall": {
       "flag": "--no-run-install",

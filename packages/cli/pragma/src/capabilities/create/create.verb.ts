@@ -625,8 +625,7 @@ export const createVerbs: Record<
       { cmd: `${BIN_NAME} create application svelte my-app` },
     ],
     {
-      useWhen:
-        "when asked to start a new React or Svelte application, server-rendered or client-only, with or without an application shell",
+      useWhen: "when asked to start a new React or Svelte application",
       example: { appPath: "my-app" },
     },
   ),
