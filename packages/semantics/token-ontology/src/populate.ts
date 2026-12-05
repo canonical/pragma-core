@@ -674,7 +674,7 @@ const CONTEXT_ENCODING: Record<string, string> = {
  * layer, not a property of the encoding: the context is real and the value it
  * produces is real; only the concept view is incomplete.
  */
-const UNENCODED_CONTEXTS = new Set(["surface.contrasted", "surface.modal"]);
+const UNENCODED_CONTEXTS = new Set(["surface.modal"]);
 
 /** Axes with no design-system family, and axes outside the contextual model. */
 const UNENCODED_AXES = new Set(["typography", "breakpoint"]);

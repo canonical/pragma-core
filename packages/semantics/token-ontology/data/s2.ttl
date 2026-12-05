@@ -806,7 +806,8 @@ dt:context.severity.warning dt:encodes dt:coordinate.severity.warning .
 
 dt:coordinate.surface.contrasted
     a dt:Coordinate ;
-    dt:family ds:global.modifier_family.surface .
+    dt:family ds:global.modifier_family.surface ;
+    dt:concept ds:global.modifier.contrasted .
 dt:context.surface.contrasted dt:encodes dt:coordinate.surface.contrasted .
 
 dt:coordinate.surface.layer1
