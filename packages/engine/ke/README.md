@@ -237,7 +237,8 @@ const store = await createStore({
   ],
 });
 
-// All graphs are queryable by default (use_default_graph_as_union: true)
+// All graphs are queryable by default: the default graph is their union
+// (except the validation graph, see "Validation modes" below)
 const all = await store.query(sparql`SELECT ?s WHERE { ?s a ds:UIBlock }`);
 
 // Scope to a specific graph with GRAPH clause
@@ -273,7 +274,7 @@ The options:
 |--------|---------|---------|
 | `shapes` | the store itself | Sources of the shapes graph, in the forms `sources` takes. They are loaded apart from the data. |
 | `profile` | `"shacl-1.2"` | The SHACL version: `"shacl-1.2"` (SHACL 1.2 Core) or `"shacl-1.0"` (the SHACL 1.0 Recommendation). |
-| `focus` | every focus node | IRIs of the focus nodes to validate. Only their results are computed. |
+| `focus` | every focus node | IRIs of the focus nodes to validate. Only their results are computed. A focused run is not cheaper than a full one: the targets are still found over the whole graph. |
 | `conformanceDisallows` | `sh:Violation`, `sh:Warning`, `sh:Info` | SHACL 1.2 only: the severities that make the graph non-conforming. |
 
 The profile is chosen once per call. Under `"shacl-1.0"`, every result makes the graph non-conforming, severities and messages come from shapes only, and the SHACL 1.2 additions are not read. Under `"shacl-1.2"`, constraints can also carry their own `sh:severity`, `sh:message` and `sh:deactivated` on reifiers of their triples, shapes can have conditions (`sh:condition`), and the 1.2 components and targets apply.
@@ -282,7 +283,7 @@ What is supported:
 
 - Every SHACL Core constraint component of both versions, including the SHACL 1.2 list, pair and class-hierarchy components, `sh:closed sh:ByTypes`, `sh:reifierShape` and `sh:uniqueValuesFor`.
 - Node, class, implicit class, subjects-of and objects-of targets; in 1.2 also `sh:targetWhere` and `sh:shape`.
-- Property paths of every kind, constant `sh:values` and `sh:defaultValue`.
+- Property paths of every kind, constant `sh:values` and `sh:defaultValue`. A non-constant node expression in either is refused with an error that names the shape.
 - `sh:sparql` constraints written as SELECT queries: one result per solution, with `?value` defaulting to the focus node, `?path`, `?message` and `?failure` read. The query is read as tokens, so strings, IRIs and comments are never rewritten. `$this` is bound to the focus node in the query and in every subquery that uses it: SHACL 1.2 adds it to such a subquery's projection (and `GROUP BY`), and SHACL 1.0 refuses a subquery that does not project it. A SELECT that aggregates without `GROUP BY` and does not project `$this` is refused. `$PATH` becomes the path of a property shape. Under SHACL 1.0, `$currentShape` is the shape (refused for a blank shape) and `$shapesGraph` is refused; under 1.2 neither is pre-bound. Prefixed names are written out with the constraint's own prefixes (`sh:prefixes`, then the query's `PREFIX` lines) and relative IRIs resolved against its own `BASE`, so constraints never share declarations. `MINUS` and `SERVICE` are refused, `VALUES` is refused under 1.0 and, under 1.2, only when it binds `$this`; `AS $this` is refused under both. Results take the constraint node's `sh:severity` under 1.2 and the shape's under 1.0. A `?failure` from a constraint inside a referenced shape also fails the validation.
 
 What is not:
@@ -299,6 +300,48 @@ What is not:
 - **Zero-length paths need care.** Oxigraph gives no zero-length match from a term that is the subject or object of no triple, such as a literal focus node or an IRI absent from the data, wherever the zero-length step sits in the path. The compiler adds that match itself for every path that can match with no step.
 
 The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 96 of 98 cases and SHACL 1.2 Core 170 of 173; those failures all come from the literal rewriting above. The SPARQL pre-binding suites pass 12 of 14 cases (1.0) and 12 of 13 (1.2); their failures need `$shapesGraph` or SPARQL-based constraint components. Every expected failure is listed by name and reason in `src/testing/integration/shaclConformance.test.ts`. The suites are vendored under `src/testing/fixtures/w3c-shacl` from [w3c/data-shapes](https://github.com/w3c/data-shapes) at commit `0d4b2d0bb12fffa152a47f3a052dbef683768038` (the `tests/core`, `tests/sparql/node`, `tests/sparql/property` and `tests/sparql/pre-binding` folders of `data-shapes-test-suite` and `shacl12-test-suite`), under the W3C licence copied beside them.
+
+## Describing shapes
+
+`store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity. Plugins reach it as `ctx.describeShapes()`.
+
+`describeValidationResult(result, { prefixes, lang })` puts one result into words: `{ thing, property, message }`, where `message` is the shape's `sh:message` (in `lang`, else untagged), else a sentence for the constraint component that names the thing and the property.
+
+## Validation modes
+
+`createStore({ validation })` decides whether the store validates itself:
+
+| Mode | What the store does |
+|------|---------------------|
+| `"off"` (default) | Nothing. `store.validation` is undefined and the validation graph is empty. |
+| `"report"` | After every load and reload, once the plugins ran, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says. A shape the validator cannot read fails the load. |
+
+A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. Only results at `sh:Violation` make data invalid, so read the severities to tell a broken graph from one that only has warnings.
+
+The validation graph holds the run in the SHACL results vocabulary: one `sh:ValidationReport` (`urn:ke:validation#report`) with `sh:conforms` and one `sh:result` per result, each a `sh:ValidationResult` with `sh:focusNode`, `sh:resultPath`, `sh:value`, `sh:sourceShape`, `sh:sourceConstraint`, `sh:sourceConstraintComponent`, `sh:resultSeverity` and `sh:resultMessage`. About nine triples per result.
+
+- **Where it lives.** The validation graph is left out of the default graph, so a query that reads "everything" (a class count, a schema compiler, the validator itself reading shapes) never reads the report as data, and a run never validates the previous one. Read it with a `GRAPH` clause and join it with the data.
+- **When it changes.** Each run replaces the graph in one synchronous step, so a query sees the old report or the new one, never a mix. With validation off, the graph is dropped. The cache file never holds a report.
+- **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI across reloads and while other results come and go. A complex result path is written with blank nodes, as SHACL requires. A result about a blank node (a blank focus, a blank property shape) refers to it by its store label, which is stable within one load.
+- **Size.** There is no cap: the triples grow with the results, about nine each, and SPARQL pages them with `LIMIT` and `OFFSET`.
+
+Which components break which shape, violations only:
+
+```sparql
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX ds: <https://ds.canonical.com/>
+SELECT ?component ?shape ?path ?message WHERE {
+  GRAPH <urn:ke:validation> {
+    ?result sh:focusNode ?component ;
+            sh:sourceShape ?shape ;
+            sh:resultSeverity sh:Violation .
+    OPTIONAL { ?result sh:resultPath ?path }
+    OPTIONAL { ?result sh:resultMessage ?message }
+  }
+  ?component a ds:Component .
+}
+ORDER BY ?shape ?component
+```
 
 ## Testing
 
@@ -348,6 +391,10 @@ test("finds components", async () => {
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
 | `markAsURI(str)` | Mark a string as a URI at runtime |
 | `store.validate(options)` | Validate the store against SHACL shapes |
+| `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
+| `store.validation` | The latest recorded run, under `validation: "report"` |
+| `describeValidationResult(result, options)` | Put a validation result into words |
+| `VALIDATION_GRAPH` | The named graph that holds the recorded run |
 
 ### Sub-path exports
 

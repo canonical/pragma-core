@@ -188,6 +188,11 @@ export interface StoreConfig {
  *   into the named graph `VALIDATION_GRAPH`. The store serves its data
  *   whatever the report says. A shape the validator cannot read fails the
  *   load.
+ *
+ * Under SHACL 1.2 a run's `conforms` is false as soon as there is any
+ * result, a warning or an info included. Only results at `sh:Violation`
+ * severity make data invalid; read the severities, not `conforms`, to tell
+ * a broken graph from one that only has warnings.
  */
 export type ValidationMode = "off" | "report";
 
