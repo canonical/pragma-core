@@ -1,0 +1,39 @@
+{
+  "name": "@canonical/ci",
+  "version": "0.48.0",
+  "private": true,
+  "description": "The composite actions pragma-core shares with other repositories, and the lint of every workflow, action and script under ci/ and .github/",
+  "license": "LGPL-3.0",
+  "author": {
+    "email": "webteam@canonical.com",
+    "name": "Canonical Webteam"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/canonical/pragma-core"
+  },
+  "bugs": {
+    "url": "https://github.com/canonical/pragma-core/issues"
+  },
+  "homepage": "https://github.com/canonical/pragma-core/tree/main/ci#readme",
+  "scripts": {
+    "check": "bun run check:ci && bun run check:webarchitect",
+    "check:fix": "bun run check",
+    "check:ci": "bash scripts/check-ci.sh",
+    "check:webarchitect": "webarchitect base",
+    "test": "bun run check:ci"
+  },
+  "devDependencies": {
+    "@canonical/webarchitect": "^0.48.0"
+  },
+  "nx": {
+    "targets": {
+      "check": {
+        "inputs": ["default", "{workspaceRoot}/.github/**/*"]
+      },
+      "test": {
+        "inputs": ["default", "{workspaceRoot}/.github/**/*"]
+      }
+    }
+  }
+}

@@ -10,6 +10,13 @@
         "nx": "^24.0.0",
       },
     },
+    "ci": {
+      "name": "@canonical/ci",
+      "version": "0.48.0",
+      "devDependencies": {
+        "@canonical/webarchitect": "^0.48.0",
+      },
+    },
     "configs/biome": {
       "name": "@canonical/biome-config",
       "version": "0.48.0",
@@ -635,6 +642,8 @@
     "@canonical/anatomy-dsl": ["@canonical/anatomy-dsl@workspace:packages/semantics/anatomy-dsl"],
 
     "@canonical/biome-config": ["@canonical/biome-config@workspace:configs/biome"],
+
+    "@canonical/ci": ["@canonical/ci@workspace:ci"],
 
     "@canonical/code-standards": ["@canonical/code-standards@workspace:packages/semantics/code-standards"],
 

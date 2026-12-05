@@ -17,8 +17,8 @@ bun run test         # every package's tests
 bun run build        # the dev/link build
 ```
 
-Node `^22.13.0 || ^24.0.0 || ^26.0.0` must also be present — the range Lerna requires and the range
-the gate runs under. Use the command-line tool without cloning anything:
+Node `^24.0.0 || ^26.0.0` must also be present — the Node lines the CI tests and the range the
+gate runs under. Use the command-line tool without cloning anything:
 
 ```bash
 bunx @canonical/pragma-cli --help
