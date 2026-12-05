@@ -250,7 +250,6 @@
           "name": "ds:name",
           "summary": "ds:summary",
           "content": "ds:content",
-          "known_edge_cases": "ds:knownEdgeCases",
           "type": {
             "@id": "ds:conceptType",
             "@type": "@id"
