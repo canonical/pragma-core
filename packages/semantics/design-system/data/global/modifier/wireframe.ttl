@@ -1,0 +1,8 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.modifier.wireframe a ds:State;
+    ds:name "Wireframe";
+    ds:summary "";
+    ds:tier ds:global.

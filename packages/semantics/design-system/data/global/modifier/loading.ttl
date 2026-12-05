@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier_family._other a ds:ModifierFamily;
-    ds:name "(Other)";
+ds:global.modifier.loading a ds:State;
+    ds:name "Loading";
     ds:summary "";
     ds:tier ds:global.
