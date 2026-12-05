@@ -4,7 +4,7 @@ inputs:
   version:
     description: "The released version number (without tag prefix)."
     required: true
-  tag_prefix:
+  tag-prefix:
     description: "Prefix for the git tag, such as 'v'."
     required: true
   files:
@@ -19,6 +19,6 @@ runs:
       # names reach the script unchanged.
       env:
         VERSION: ${{ inputs.version }}
-        TAG_PREFIX: ${{ inputs.tag_prefix }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
         RELEASE_FILES: ${{ inputs.files }}
       run: '"$GITHUB_ACTION_PATH/release.sh" "$VERSION" "$TAG_PREFIX" "$RELEASE_FILES"'

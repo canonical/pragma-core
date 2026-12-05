@@ -106,7 +106,7 @@ jobs:
     environment: release
     needs: [check, test]
     outputs:
-      VERSION: ${{ steps.lerna_version.outputs.VERSION }}
+      VERSION: ${{ steps.lerna_version.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -131,9 +131,9 @@ jobs:
         id: lerna_version
         uses: ./ci/actions/lerna-version
         with:
-          release_type: ${{ github.event.inputs.release_type }}
-          tag_prefix: v
-          force_publish: ${{ github.event.inputs.force_publish }}
+          release-type: ${{ github.event.inputs.release_type }}
+          tag-prefix: v
+          force-publish: ${{ github.event.inputs.force_publish }}
           attempts: "3"
           # Refreshes the CLI's embedded pack, so a release ships a graph snapshot
           # current with its own tag. The manifest's contentHash is the verdict on
@@ -187,6 +187,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           version: ${{ env.VERSION }}
-          tag_prefix: v
+          tag-prefix: v
           # Core attaches no file to its releases.
           files: ""

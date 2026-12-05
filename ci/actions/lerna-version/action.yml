@@ -1,13 +1,13 @@
 name: Version packages
 description: Bumps package versions and changelogs, commits, tags and pushes the release, re-bumping on the new main when main moves during the run.
 inputs:
-  release_type:
+  release-type:
     description: "Release type. If not 'stable', the current version will be bumped as a pre-release instead of a stable release."
     required: true
-  tag_prefix:
+  tag-prefix:
     description: "Prefix for the git tag, such as 'v'."
     required: true
-  force_publish:
+  force-publish:
     description: "'true' bumps every package, changed or not; 'false' bumps the changed ones."
     required: true
   regenerate-command:
@@ -17,7 +17,7 @@ inputs:
     description: "How many times to bump and push before giving up when main keeps moving, such as '3'."
     required: true
 outputs:
-  VERSION:
+  version:
     description: "The released version number, set only once its commit and tag are on origin."
     value: ${{ steps.release.outputs.VERSION }}
 runs:
@@ -34,9 +34,9 @@ runs:
       # The inputs go through the environment, not the command line, so their
       # own quotes and expansions reach the script unchanged.
       env:
-        RELEASE_TYPE: ${{ inputs.release_type }}
-        TAG_PREFIX: ${{ inputs.tag_prefix }}
-        FORCE_PUBLISH: ${{ inputs.force_publish }}
+        RELEASE_TYPE: ${{ inputs.release-type }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
+        FORCE_PUBLISH: ${{ inputs.force-publish }}
         ATTEMPTS: ${{ inputs.attempts }}
         REGENERATE_COMMAND: ${{ inputs.regenerate-command }}
       run: '"$GITHUB_ACTION_PATH/release.sh" "$RELEASE_TYPE" "$TAG_PREFIX" "$FORCE_PUBLISH" "$ATTEMPTS" "$REGENERATE_COMMAND"'

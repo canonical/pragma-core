@@ -6,9 +6,9 @@ Bumps package versions and changelogs, regenerates the caller's release data, co
 
 | Input | Required | Meaning |
 |---|---|---|
-| `release_type` | yes | `stable`, or a pre-release identifier such as `experimental`. |
-| `tag_prefix` | yes | Prefix of the release tag, such as `v`. |
-| `force_publish` | yes | `true` bumps every package; `false` bumps the changed ones. |
+| `release-type` | yes | `stable`, or a pre-release identifier such as `experimental`. |
+| `tag-prefix` | yes | Prefix of the release tag, such as `v`. |
+| `force-publish` | yes | `true` bumps every package; `false` bumps the changed ones. |
 | `regenerate-command` | yes | The caller's command that regenerates its release data, run in bash from the repository root on every attempt, with the new version in `RELEASE_VERSION`. |
 | `attempts` | yes | How many times to bump and push before giving up when `main` keeps moving, such as `3`. |
 
@@ -16,7 +16,7 @@ Bumps package versions and changelogs, regenerates the caller's release data, co
 
 | Output | Meaning |
 |---|---|
-| `VERSION` | The released version, without prefix, set only once its commit and tag are on `origin`. |
+| `version` | The released version, without prefix, set only once its commit and tag are on `origin`. |
 
 ## What it changes
 
@@ -40,9 +40,9 @@ Bumps package versions and changelogs, regenerates the caller's release data, co
 ```yaml
 - uses: canonical/pragma-core/ci/actions/lerna-version@<full sha> # <core tag>
   with:
-    release_type: ${{ inputs.release_type }}
-    tag_prefix: v
-    force_publish: ${{ inputs.force_publish }}
+    release-type: ${{ inputs.release_type }}
+    tag-prefix: v
+    force-publish: ${{ inputs.force_publish }}
     regenerate-command: bun run --cwd packages/cli/pragma bundle
     attempts: "3"
 ```
