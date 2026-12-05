@@ -76,8 +76,8 @@ function readStrata(): { base: Set<string>; dark: Set<string> } {
     const coordinates = [
       ...block.matchAll(/dt:coordinate dt:coordinate\.([^\s;.]+)\.[^\s;]+/g),
     ].map((m) => m[1]);
-    if (coordinates.some((family) => family !== "mode")) continue;
-    const isDark = block.includes("dt:coordinate dt:coordinate.mode.dark");
+    if (coordinates.some((family) => family !== "color")) continue;
+    const isDark = block.includes("dt:coordinate dt:coordinate.color.dark");
     (isDark ? dark : base).add(symbol);
   }
   return { base, dark };
@@ -254,12 +254,12 @@ function readValues(): {
     const coordinates = [
       ...block.matchAll(/dt:coordinate dt:coordinate\.([^\s;.]+)\.[^\s;]+/g),
     ].map((m) => m[1]);
-    if (coordinates.some((family) => family !== "mode")) continue;
+    if (coordinates.some((family) => family !== "color")) continue;
     const value: unknown = JSON.parse(JSON.parse(`"${raw}"`) as string);
-    (block.includes("dt:coordinate dt:coordinate.mode.dark") ? dark : base).set(
-      symbol,
-      value,
-    );
+    (block.includes("dt:coordinate dt:coordinate.color.dark")
+      ? dark
+      : base
+    ).set(symbol, value);
   }
   return { base, dark };
 }

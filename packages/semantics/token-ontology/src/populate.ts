@@ -657,7 +657,7 @@ function emitS1(src: Source, resolver: Obj): string {
 
 /** Design-system counterparts, by the names the two vocabularies actually use. */
 const FAMILY_ENCODING: Record<string, string> = {
-  theme: "mode",
+  theme: "color",
   surface: "surface",
   anticipation: "anticipation",
   criticality: "criticality",
@@ -711,7 +711,7 @@ const INDETERMINATE: Record<string, { preference: string; otherwise: string }> =
   {
     theme: {
       preference: "dt:preference.colorScheme",
-      otherwise: "dt:coordinate.mode.light",
+      otherwise: "dt:coordinate.color.light",
     },
   };
 const PROVIDES_TYPE: Record<string, string> = {

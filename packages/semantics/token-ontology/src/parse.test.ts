@@ -77,7 +77,7 @@ describe("the strata hold what the populator reported", () => {
     // 1,252 = 1,087 along mode, plus one channel routing per (channel x
     // coordinate) pair the platform provisions — 165. Not 330: a routing
     // carries no value of its own, so there is nothing for a second row at
-    // mode.dark to hold, and the mode coordinate is off the node.
+    // color.dark to hold, and the mode coordinate is off the node.
     [`${DT}ResolvedValue`, 1252],
   ])("%s → %i", (cls, expected) => {
     expect(countOf(cls)).toBe(expected);
