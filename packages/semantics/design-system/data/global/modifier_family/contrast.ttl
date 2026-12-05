@@ -6,5 +6,5 @@ ds:global.modifier_family.contrast a ds:ModifierFamily;
     ds:name "Contrast";
     ds:summary "Lightness separation between foreground and background (prefers-contrast).";
     ds:tier ds:global;
-    ds:modifierSubclass ds:ModeModifier;
+    ds:modifierType ds:ModeModifier;
     ds:hasModifier ds:global.modifier.standard, ds:global.modifier.more, ds:global.modifier.less.

@@ -6,5 +6,5 @@ ds:global.modifier_family._emphasis a ds:ModifierFamily;
     ds:name "(Emphasis)";
     ds:summary "";
     ds:tier ds:global;
-    ds:modifierSubclass ds:SemanticModifier;
-    ds:hasModifier ds:global.modifier.muted, ds:global.modifier.highlighted.
+    ds:modifierType ds:SemanticModifier;
+    ds:hasModifier ds:global.modifier.muted, ds:global.modifier.highlighted, ds:global.modifier.branded.

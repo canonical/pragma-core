@@ -6,5 +6,5 @@ ds:global.modifier_family.support a ds:ModifierFamily;
     ds:name "Support";
     ds:summary "Support phase of the referenced feature or release, separate from its maturity (Release).";
     ds:tier ds:global;
-    ds:modifierSubclass ds:SemanticModifier;
+    ds:modifierType ds:SemanticModifier;
     ds:hasModifier ds:global.modifier.deprecated, ds:global.modifier.end_of_life, ds:global.modifier.lts.

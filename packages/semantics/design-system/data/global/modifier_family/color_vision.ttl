@@ -6,5 +6,5 @@ ds:global.modifier_family.color_vision a ds:ModifierFamily;
     ds:name "Color vision";
     ds:summary "Hue and chroma remapping for color vision deficiencies.";
     ds:tier ds:global;
-    ds:modifierSubclass ds:ModeModifier;
+    ds:modifierType ds:ModeModifier;
     ds:hasModifier ds:global.modifier.typical, ds:global.modifier.protan, ds:global.modifier.deutan, ds:global.modifier.tritan, ds:global.modifier.achromat.

@@ -6,5 +6,5 @@ ds:global.modifier_family.density a ds:ModifierFamily;
     ds:name "Density";
     ds:summary "";
     ds:tier ds:global;
-    ds:modifierSubclass ds:ModeModifier;
+    ds:modifierType ds:ModeModifier;
     ds:hasModifier ds:global.modifier.comfortable, ds:global.modifier.dense.
