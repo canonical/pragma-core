@@ -43,6 +43,7 @@ jobs:
         uses: ./.github/actions/nx-cache-save
         with:
           key: ${{ steps.setup.outputs.nx-cache-key }}
+          max-age-days: 7
 
     # A workspace package must never declare a range on a workspace sibling
     # that the sibling's current version cannot satisfy: Bun then declines to
