@@ -6,4 +6,5 @@ ds:global.modifier_family.color a ds:ModifierFamily;
     ds:name "Color";
     ds:summary "";
     ds:tier ds:global;
+    ds:modifierType ds:ModeModifier;
     ds:hasModifier ds:global.modifier.dark, ds:global.modifier.light.

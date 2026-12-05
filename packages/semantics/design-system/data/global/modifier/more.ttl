@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier.more a ds:Modifier;
+ds:global.modifier.more a ds:ModeModifier;
     ds:name "More";
     ds:summary "";
     ds:modifierFamily ds:global.modifier_family.contrast.

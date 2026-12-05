@@ -6,4 +6,5 @@ ds:global.modifier_family.importance a ds:ModifierFamily;
     ds:name "Importance";
     ds:summary "";
     ds:tier ds:global;
+    ds:modifierType ds:SemanticModifier;
     ds:hasModifier ds:global.modifier.tertiary, ds:global.modifier.secondary, ds:global.modifier.primary.

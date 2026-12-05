@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier_family._other a ds:ModifierFamily;
-    ds:name "(Other)";
+ds:global.modifier.layer2 a ds:SurfaceModifier;
+    ds:name "Layer2";
     ds:summary "";
-    ds:tier ds:global.
+    ds:modifierFamily ds:global.modifier_family.surface.

@@ -3,4 +3,5 @@
 @prefix dt: <https://dt.canonical.com/>.
 
 ds:global a ds:Tier;
-    ds:name "Global".
+    ds:name "Global";
+    ds:sort 1.0.

@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier_family._emphasis a ds:ModifierFamily;
-    ds:name "(Emphasis)";
+ds:global.modifier.contrasted a ds:SurfaceModifier;
+    ds:name "Contrasted";
     ds:summary "";
-    ds:tier ds:global.
+    ds:modifierFamily ds:global.modifier_family.surface.

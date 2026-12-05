@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier.elevated a ds:Modifier;
-    ds:name "Elevated (?)";
+ds:global.state.invalid a ds:State;
+    ds:name "Invalid";
     ds:summary "";
-    ds:modifierFamily ds:global.modifier_family.elevation.
+    ds:tier ds:global.

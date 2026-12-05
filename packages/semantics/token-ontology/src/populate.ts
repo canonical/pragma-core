@@ -657,28 +657,24 @@ function emitS1(src: Source, resolver: Obj): string {
 
 /** Design-system counterparts, by the names the two vocabularies actually use. */
 const FAMILY_ENCODING: Record<string, string> = {
-  theme: "mode",
+  theme: "color",
   surface: "surface",
   anticipation: "anticipation",
   criticality: "criticality",
-  emphasis: "_emphasis",
+  emphasis: "emphasis",
   importance: "importance",
   lifecycle: "lifecycle",
   release: "release",
 };
 const CONTEXT_ENCODING: Record<string, string> = {
   "lifecycle.inProgress": "in_progress",
-  "surface.layer1": "surface1",
-  "surface.layer2": "surface2",
-  "surface.layer3": "surface3",
-  "surface.modal": "modal",
 };
 /**
  * Contexts with no design-system counterpart. Each is a gap in the concept
  * layer, not a property of the encoding: the context is real and the value it
  * produces is real; only the concept view is incomplete.
  */
-const UNENCODED_CONTEXTS = new Set(["surface.contrasted", "emphasis.branded"]);
+const UNENCODED_CONTEXTS = new Set(["surface.modal"]);
 
 /** Axes with no design-system family, and axes outside the contextual model. */
 const UNENCODED_AXES = new Set(["typography", "breakpoint"]);
@@ -695,13 +691,8 @@ const LEVEL: Record<string, string> = {
   release: "dt:level.local",
 };
 
-/**
- * The family's own name, which scopes its coordinates. Distinct from the IRI
- * local name: `_emphasis` carries a leading underscore the design-system data
- * uses to escape the term, and that spelling has no place in a coordinate.
- */
-const familyName = (axis: string): string =>
-  (FAMILY_ENCODING[axis] ?? axis).replace(/^_/, "");
+/** The family's own name, which scopes its coordinates. */
+const familyName = (axis: string): string => FAMILY_ENCODING[axis] ?? axis;
 
 /**
  * A family whose default is not one of its own contexts. The resolver names
@@ -714,7 +705,7 @@ const INDETERMINATE: Record<string, { preference: string; otherwise: string }> =
   {
     theme: {
       preference: "dt:preference.colorScheme",
-      otherwise: "dt:coordinate.mode.light",
+      otherwise: "dt:coordinate.color.light",
     },
   };
 const PROVIDES_TYPE: Record<string, string> = {
