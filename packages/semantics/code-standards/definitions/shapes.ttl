@@ -19,7 +19,14 @@
 # (sh:Violation) once the backfill has settled and `[gates]` in sem.toml is
 # ready to block on it — adding a required property is a disruptive change, so
 # it is measured before it is enforced.
+#
+# Presentation: sh:name, sh:order and sh:group say how a property is shown on
+# a page, a card or a table. They do not validate anything.
 # ═══════════════════════════════════════════════════════════════
+
+cs:property_group.identity a sh:PropertyGroup ;
+    rdfs:label "Identity"@en ;
+    sh:order 1 .
 
 cs:CodeStandardShape a sh:NodeShape ;
     sh:targetClass cs:CodeStandard ;
@@ -28,6 +35,9 @@ cs:CodeStandardShape a sh:NodeShape ;
 
     sh:property [
         sh:path rdfs:label ;
+        sh:name "Title"@en ;
+        sh:group cs:property_group.identity ;
+        sh:order 1 ;
         sh:minCount 1 ;
         sh:datatype rdf:langString ;
         sh:uniqueLang true ;
