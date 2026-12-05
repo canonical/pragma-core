@@ -1370,7 +1370,7 @@ const designSystemStories: readonly PackDefinition[] = [
           select: [{ name: "name", property: "ds:name" }],
         },
         // The token side of the family, joined on the family's own IRI — an
-        // axis is not named after its family (`theme` encodes Mode). SPARQL
+        // axis need not be named after its family. SPARQL
         // lane: three of the four start on an inverse edge, which a generated
         // document cannot walk.
         {
