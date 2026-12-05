@@ -668,14 +668,13 @@ const FAMILY_ENCODING: Record<string, string> = {
 };
 const CONTEXT_ENCODING: Record<string, string> = {
   "lifecycle.inProgress": "in_progress",
-  "surface.modal": "modal",
 };
 /**
  * Contexts with no design-system counterpart. Each is a gap in the concept
  * layer, not a property of the encoding: the context is real and the value it
  * produces is real; only the concept view is incomplete.
  */
-const UNENCODED_CONTEXTS = new Set(["surface.contrasted"]);
+const UNENCODED_CONTEXTS = new Set(["surface.contrasted", "surface.modal"]);
 
 /** Axes with no design-system family, and axes outside the contextual model. */
 const UNENCODED_AXES = new Set(["typography", "breakpoint"]);

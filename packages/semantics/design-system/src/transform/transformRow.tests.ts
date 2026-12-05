@@ -160,7 +160,7 @@ describe("transformRow", () => {
   });
 
   describe("classFallback", () => {
-    const modifierUri = `${NAMESPACES.ds}global.modifier.modal`;
+    const modifierUri = `${NAMESPACES.ds}global.modifier.example`;
     const config = {
       "@context": { ds: NAMESPACES.ds, name: "ds:name" },
       class: "{subclass}",
@@ -174,7 +174,7 @@ describe("transformRow", () => {
       prefixes.add("ds", NAMESPACES.ds);
       const onUnclassifiable = vi.fn();
 
-      const row = { name: "Modal", uri: modifierUri, subclass: "" };
+      const row = { name: "Example", uri: modifierUri, subclass: "" };
       const subject = transformRow(
         row,
         config,

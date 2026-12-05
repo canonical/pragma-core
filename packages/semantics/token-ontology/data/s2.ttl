@@ -835,8 +835,7 @@ dt:context.surface.layer3 dt:encodes dt:coordinate.surface.layer3 .
 
 dt:coordinate.surface.modal
     a dt:Coordinate ;
-    dt:family ds:global.modifier_family.surface ;
-    dt:concept ds:global.modifier.modal .
+    dt:family ds:global.modifier_family.surface .
 dt:context.surface.modal dt:encodes dt:coordinate.surface.modal .
 
 dt:coordinate.surface.none
