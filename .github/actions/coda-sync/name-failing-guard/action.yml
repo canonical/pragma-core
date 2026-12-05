@@ -1,0 +1,12 @@
+name: Name the failing guard
+description: Names in the run summary which fail-closed guard stopped the sync, with its advice and log excerpt, and exports the cause as SYNC_FAILURE_CAUSE.
+runs:
+  using: composite
+  steps:
+    - name: Write the cause to the summary
+      # The caller runs this action only when the job has failed (`if:
+      # failure()`); always() keeps this step from being skipped for that
+      # same failure.
+      if: always()
+      shell: bash
+      run: ${{ github.action_path }}/name-failing-guard.sh

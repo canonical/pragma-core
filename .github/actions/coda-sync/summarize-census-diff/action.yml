@@ -1,0 +1,18 @@
+name: Summarize a census diff
+description: Writes what the sync changed in the anatomy census to the run's job summary, with a notice annotation on the run page.
+inputs:
+  working-directory:
+    description: "The design-system package folder, where the sync runs."
+    required: true
+  trigger:
+    description: "What started the sync, such as Scheduled or Manual."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Write the census diff to the summary
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TRIGGER: ${{ inputs.trigger }}
+      run: ${{ github.action_path }}/summarize-census-diff.sh "$TRIGGER"

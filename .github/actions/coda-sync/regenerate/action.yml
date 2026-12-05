@@ -1,0 +1,13 @@
+name: Regenerate data from Coda
+description: Runs the Coda sync, which regenerates data/ or aborts on a fail-closed guard, and keeps its log for the later report steps.
+inputs:
+  working-directory:
+    description: "The design-system package folder, where the sync runs."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Run the sync and keep its log
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: ${{ github.action_path }}/regenerate.sh

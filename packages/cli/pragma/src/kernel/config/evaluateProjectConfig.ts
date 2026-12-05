@@ -26,9 +26,9 @@
  * annotations and refuses syntax that would need real emit (`enum`, `namespace`,
  * parameter properties). Those are rejected with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`,
  * which {@link evaluateProjectConfig} names specifically rather than letting it
- * arrive as an anonymous load failure. The `engines` floor (node >= 22.18) is what
- * makes stripping default-on — and the range excludes 23.0-23.5, which satisfy
- * a bare `>=22.18` but predate the 23.x line's own default-on release (23.6).
+ * arrive as an anonymous load failure. The `engines` floor (node >= 24) is what
+ * makes stripping default-on: every Node 24 and later release strips types by
+ * default.
  */
 
 import { createHash } from "node:crypto";
