@@ -159,6 +159,43 @@ describe("transformRow", () => {
     expect(typeQuad?.object.value).toBe(componentType);
   });
 
+  describe("typed literals", () => {
+    const tierUri = `${NAMESPACES.ds}global`;
+    const decimal = `${NAMESPACES.xsd}decimal`;
+    const config = {
+      "@context": {
+        ds: NAMESPACES.ds,
+        sort: { "@id": "ds:sort", "@type": decimal },
+      },
+      class: "ds:Tier",
+      uriTemplate: "{uri}",
+    };
+    const sortOf = (sort: unknown) => {
+      const store = new GraphStore();
+      const prefixes = new PrefixMap();
+      prefixes.add("ds", NAMESPACES.ds);
+      transformRow({ uri: tierUri, sort }, config, store, prefixes, new Map());
+      return store
+        .getQuads()
+        .filter((q) => q.predicate.value === `${NAMESPACES.ds}sort`)
+        .map((q) => q.object);
+    };
+
+    it("writes a decimal with a fractional part", () => {
+      const [whole] = sortOf(1);
+      expect(whole?.value).toBe("1.0");
+      expect(whole?.termType === "Literal" && whole.datatype.value).toBe(
+        decimal,
+      );
+      expect(sortOf("2.5")[0]?.value).toBe("2.5");
+    });
+
+    it("writes nothing for an empty or non-numeric cell", () => {
+      expect(sortOf("")).toEqual([]);
+      expect(sortOf("first")).toEqual([]);
+    });
+  });
+
   describe("classFallback", () => {
     const modifierUri = `${NAMESPACES.ds}global.modifier.example`;
     const config = {

@@ -92,6 +92,36 @@ function isObjectProperty(contextValue: ContextValue): boolean {
   );
 }
 
+const XSD_DECIMAL = `${NAMESPACES.xsd}decimal`;
+
+/**
+ * The datatype a context value declares for its literal (`"@type"` other than
+ * `"@id"`), expanded, or null for a plain string literal.
+ */
+function literalDatatype(
+  contextValue: ContextValue,
+  prefixes: PrefixMap,
+): string | null {
+  if (typeof contextValue !== "object" || contextValue === null) return null;
+  const type = contextValue["@type"];
+  if (!type || type === "@id") return null;
+  return prefixes.expand(type);
+}
+
+/**
+ * The lexical form of a typed literal, or null when the cell holds no value of
+ * that type. A decimal is written with a fractional part (`1.0`, `2.5`), so
+ * Turtle prints it as a decimal and not as an integer.
+ */
+function typedLexical(value: unknown, datatype: string): string | null {
+  const text = toLiteralString(value).trim();
+  if (text === "") return null;
+  if (datatype !== XSD_DECIMAL) return text;
+  const number = Number(text);
+  if (!Number.isFinite(number)) return null;
+  return Number.isInteger(number) ? `${number}.0` : String(number);
+}
+
 /**
  * Check if a context value has inline configuration
  */
@@ -353,6 +383,19 @@ export default function transformRow(
     }
 
     const isReference = isObjectProperty(contextValue);
+    const datatype = isReference
+      ? null
+      : literalDatatype(contextValue, prefixes);
+    if (datatype) {
+      const values = Array.isArray(rawValue) ? rawValue : [rawValue];
+      for (const val of values) {
+        const lexical = typedLexical(val, datatype);
+        if (lexical !== null) {
+          store.addLiteral(subjectUri, predicateUri, lexical, datatype);
+        }
+      }
+      continue;
+    }
 
     // Resolve value - only references need to go through refMap
     const resolvedValue = isReference
