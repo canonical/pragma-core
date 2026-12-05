@@ -36,6 +36,8 @@ export default mergeConfig(
           "src/transform/modifierAxes.ts",
           "src/anatomies/**/*.ts",
           "src/commands/anatomies.ts",
+          // The check of the graph against its own shapes is new work.
+          "src/shapes/**/*.ts",
         ],
         exclude: [
           "**/index.ts",
