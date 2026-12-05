@@ -100,6 +100,9 @@ if [ ! -x "$shellcheck" ]; then
   echo "check-ci: $shellcheck not found; run bun install" >&2
   exit 1
 fi
+# The wrapper downloads its binary on first use and logs that to stdout, which
+# actionlint would read as shellcheck's JSON output; fetch it before linting.
+"$shellcheck" --version > /dev/null
 
 mapfile -t scripts < <(find ci .github -type f -name '*.sh' | sort)
 mapfile -t actions < <(find ci .github -type f -name 'action.yml' | sort)
