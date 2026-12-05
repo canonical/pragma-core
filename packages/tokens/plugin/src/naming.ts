@@ -20,6 +20,19 @@ export function convertTokenIdToCssVar(id: string): string {
 }
 
 /**
+ * Name the CSS file a resolver modifier's rules are generated into.
+ *
+ * Every file that holds one resolver modifier's contexts is named after that
+ * modifier's key, so a consumer can find the file from the resolver alone.
+ *
+ * @example formatModifierFile("color") => "modifiers.color.css"
+ * @example formatModifierFile("surface") => "modifiers.surface.css"
+ */
+export function formatModifierFile(modifier: string): string {
+  return `modifiers.${modifier}.css`;
+}
+
+/**
  * The pre-1.0 transform only replaced dots, leaving camelCase inside segments.
  * Builders use this solely to emit bounded CSS aliases while consumers move to
  * the canonical lowercase-kebab names.

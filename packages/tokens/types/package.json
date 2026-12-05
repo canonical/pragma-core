@@ -1,6 +1,6 @@
 {
   "name": "@canonical/token-types",
-  "version": "0.48.0",
+  "version": "0.49.0-experimental.0",
   "description": "Shared types for Canonical design token tooling.",
   "type": "module",
   "license": "LGPL-3.0",

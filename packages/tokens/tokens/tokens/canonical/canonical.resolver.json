@@ -24,8 +24,8 @@
         "xLarge": [{ "$ref": "global/semantic/dimension/xLarge.tokens.json" }]
       }
     },
-    "theme": {
-      "description": "Theme modifier for light/dark color tokens. Output uses light-dark() per DE015B section 2.E.a.",
+    "color": {
+      "description": "Color modifier for light and dark color tokens. Output uses light-dark().",
       "default": "light",
       "contexts": {
         "light": [{ "$ref": "global/semantic/color/light.tokens.json" }],
@@ -221,7 +221,7 @@
   "resolutionOrder": [
     { "$ref": "#/sets/primitive" },
     { "$ref": "#/modifiers/breakpoint" },
-    { "$ref": "#/modifiers/theme" },
+    { "$ref": "#/modifiers/color" },
     { "$ref": "#/modifiers/product" },
     { "$ref": "#/modifiers/anticipation" },
     { "$ref": "#/modifiers/severity" },

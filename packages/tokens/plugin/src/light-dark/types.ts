@@ -1,4 +1,4 @@
-/** Color-scheme mapping for the theme modifier. */
+/** Color-scheme mapping for the color modifier. */
 export interface ThemeColorScheme {
   /** Resolver context name that maps to CSS `color-scheme: light`. */
   light: string;

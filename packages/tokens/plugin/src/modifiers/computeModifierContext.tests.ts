@@ -130,7 +130,7 @@ describe("computeModifierContext", () => {
     const base = { "color.bg": token(undefined, "#fff") };
     const overlay = { "color.bg": token(undefined, "#000") };
 
-    const result = computeModifierContext("theme", "dark", base, overlay);
+    const result = computeModifierContext("color", "dark", base, overlay);
     expect(result.declarations).toEqual([
       {
         type: "Declaration",

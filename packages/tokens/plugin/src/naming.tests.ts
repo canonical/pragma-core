@@ -3,9 +3,17 @@ import {
   assertUniqueCssVarNames,
   convertLegacyTokenIdToCssVar,
   convertTokenIdToCssVar,
+  formatModifierFile,
   legacyCssVarForToken,
   prefixVar,
 } from "./naming.js";
+
+describe("formatModifierFile", () => {
+  it("names the file after the resolver modifier's key", () => {
+    expect(formatModifierFile("color")).toBe("modifiers.color.css");
+    expect(formatModifierFile("surface")).toBe("modifiers.surface.css");
+  });
+});
 
 describe("convertTokenIdToCssVar", () => {
   it("converts dots to hyphens and prepends --", () => {
