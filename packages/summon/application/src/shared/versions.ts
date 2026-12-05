@@ -12,7 +12,9 @@ import { info, map } from "@canonical/task";
  * - **pragma-web** — everything that renders and runs in the app:
  *   react-ds-global(-form), react-ds-app, react-head, react-hooks, react-ssr,
  *   router-core, router-react, i18n-*, ds-*, styles, storybook-*,
- *   typescript-config-react. Pinned to `PRAGMA_WEB_VERSION`.
+ *   typescript-config-react, and the svelte-ds-* packages. Pinned to
+ *   `PRAGMA_WEB_VERSION`, or `PRAGMA_WEB_SVELTE_VERSION` for the Svelte
+ *   templates.
  * - **pragma-core** — the toolchain this generator ships with, of which the app
  *   depends only on biome-config. Pinned to this generator's own version, since
  *   summon-application is released in lockstep with the rest of pragma-core.
@@ -36,6 +38,15 @@ import { info, map } from "@canonical/task";
  * a bump is reviewed against the templates rather than merged on sight.
  */
 export const PRAGMA_WEB_VERSION = "0.47.0";
+
+/**
+ * The pragma-web release the Svelte templates are written against. It runs
+ * ahead of `PRAGMA_WEB_VERSION` because the Svelte templates use components
+ * and form owners first released at it, while the React templates are still
+ * reviewed against the older release. Renovate tracks it through
+ * `@canonical/svelte-ds-global`.
+ */
+export const PRAGMA_WEB_SVELTE_VERSION = "0.49.0";
 
 const OWN_PACKAGE = "@canonical/summon-application";
 
@@ -138,18 +149,23 @@ function coreRange(): string {
 export interface PinnedRanges {
   /** Range for the pragma-core packages (the generator's release line). */
   readonly core: string;
-  /** Range for the pragma-web packages (`PRAGMA_WEB_VERSION`). */
+  /** Range for the pragma-web packages (the given pragma-web release). */
   readonly web: string;
 }
 
 /**
  * Resolve the version ranges as a Task so the decision is visible in the
  * generator pipeline (dry-run included). Deterministic and offline.
+ *
+ * @param webVersion - The pragma-web release the templates are written
+ *   against; `PRAGMA_WEB_VERSION` unless a generator's templates run ahead.
  */
-export function resolvePragmaVersion(): Task<PinnedRanges> {
+export function resolvePragmaVersion(
+  webVersion: string = PRAGMA_WEB_VERSION,
+): Task<PinnedRanges> {
   const ranges: PinnedRanges = {
     core: coreRange(),
-    web: `^${PRAGMA_WEB_VERSION}`,
+    web: `^${webVersion}`,
   };
   return map(
     info(

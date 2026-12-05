@@ -16,6 +16,18 @@
     },
     {
       "customType": "regex",
+      "description": "The pragma-web release that summon-application's Svelte templates pin generated apps to; tracked through @canonical/svelte-ds-global, which is released at that version",
+      "managerFilePatterns": [
+        "/^packages/summon/application/src/shared/versions\\.ts$/"
+      ],
+      "matchStrings": [
+        "export const PRAGMA_WEB_SVELTE_VERSION = \"(?<currentValue>[^\"]+)\";"
+      ],
+      "depNameTemplate": "@canonical/svelte-ds-global",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
       "description": "The pragma-web release that summon-package's framework templates pin generated packages to; tracked through @canonical/react-ds-global, which is released at that version",
       "managerFilePatterns": [
         "/^packages/summon/package/src/shared/versions\\.ts$/"
