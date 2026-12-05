@@ -5,4 +5,5 @@
 ds:global.state.wireframe a ds:State;
     ds:name "Wireframe";
     ds:summary "";
-    ds:tier ds:global.
+    ds:tier ds:global;
+    ds:sort 4.0.
