@@ -166,6 +166,10 @@ export type RawText = readonly [value: string, language: string];
 export interface RawShaclConstraint {
   targetClass: string;
   property: string;
+  /** The property shape's stable identity (the engine's shape id). */
+  shape: string;
+  /** The property shape's own sh:severity: it decides whose hints win. */
+  severity: string;
   /** True when the property shape sits in an sh:or branch (V011). */
   fromOr?: boolean;
   minCount?: number;

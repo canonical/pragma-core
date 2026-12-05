@@ -814,13 +814,14 @@ describe("ClassProperty.name", () => {
     }[];
     // Names are the EMITTED field names, pluralized where the class's
     // cardinality made the field a list — not the OWL local names.
+    // With no shape ordering them, fields come by the property's local name.
     expect(fields.map((f) => f.name)).toEqual([
-      "subcomponents",
-      "properties",
       "modifierFamilies",
-      "tier",
-      "summary",
+      "properties",
+      "subcomponents",
       "name",
+      "summary",
+      "tier",
     ]);
     // OntologyClass.properties agrees with EntityMeta.fields: one index.
     expect(
@@ -974,8 +975,8 @@ describe("ClassProperty.name", () => {
         }
       ).properties,
     ).toEqual([
-      { name: "root", property: { uri: "http://example.org/root" } },
       { name: "legacy", property: { uri: "http://example.org/legacy" } },
+      { name: "root", property: { uri: "http://example.org/root" } },
     ]);
     expect(
       (result.data.spec as { _meta: { field: unknown } })._meta.field,
@@ -1113,6 +1114,7 @@ const buildSyntheticSchema = (): GraphQLSchema => {
   const tbox = buildTBoxSchema(mapped, nodeInterface, nodeConnection, {
     pageInfo,
     explicit: false,
+    report: true,
   });
 
   const query = new GraphQLObjectType({

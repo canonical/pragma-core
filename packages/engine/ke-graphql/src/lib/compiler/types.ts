@@ -214,6 +214,15 @@ export interface SchemaPluginOptions {
    * See FieldPrefixing.
    */
   prefixing?: FieldPrefixing;
+  /**
+   * Serve the store's validation report: `Query.validation`,
+   * `EntityMeta.violations` and their types. Default: true — a store only
+   * has a report when it was created to validate itself, and mode
+   * "explicit" filters it to what the schema exposes. Set false for a
+   * schema that must not show validation (a public deployment of a store
+   * that validates itself for its operators): the types are then absent.
+   */
+  validationReport?: boolean;
   /** Provider identity stamped into the SDL provenance header. */
   provider?: string;
   /** Source revision stamped into the SDL provenance header. */

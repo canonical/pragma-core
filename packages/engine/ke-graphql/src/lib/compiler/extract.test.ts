@@ -551,6 +551,38 @@ ex:Thing a owl:Class .
   });
 });
 
+describe("extract — labels by language", () => {
+  let cleanup: (() => void) | undefined;
+  afterEach(() => {
+    cleanup?.();
+    cleanup = undefined;
+  });
+
+  it("picks the default language, else untagged, else the least by (tag, value)", async () => {
+    const store = await createTestStore({
+      ttl: `
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+ex:A a owl:Class ; rdfs:label "Bouton"@fr, "Button"@en, "Knopf"@de ; rdfs:comment "Un"@fr, "One" .
+ex:B a owl:Class ; rdfs:label "Zed"@fr, "Plain" .
+ex:C a owl:Class ; rdfs:label "Dee"@de, "Eff"@fr, ex:notText .
+ex:p a owl:DatatypeProperty ; rdfs:domain ex:A ; rdfs:label "Pe"@fr, "Pee"@en .`,
+      prefixes: PREFIXES,
+    });
+    cleanup = store.cleanup;
+    const { output } = await extract(store.store);
+    const label = (uri: string) =>
+      output.classes.find((c) => c.uri === `${EX}${uri}`);
+    expect(label("A")).toMatchObject({ label: "Button", definition: "One" });
+    expect(label("B")?.label).toBe("Plain");
+    expect(label("C")?.label).toBe("Dee");
+    expect(output.properties.find((p) => p.uri === `${EX}p`)?.label).toBe(
+      "Pee",
+    );
+  });
+});
+
 describe("extract — shapes", () => {
   let cleanup: (() => void) | undefined;
   afterEach(() => {
@@ -574,6 +606,8 @@ ex:g a sh:PropertyGroup ; sh:order 1 .`,
       {
         targetClass: `${EX}C`,
         property: `${EX}mode`,
+        shape: expect.stringMatching(/^urn:ke:shape:/),
+        severity: "http://www.w3.org/ns/shacl#Violation",
         inValues: ["fast", "slow"],
         group: `${EX}g`,
       },
@@ -584,7 +618,7 @@ ex:g a sh:PropertyGroup ; sh:order 1 .`,
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
-  it("emits E001 when the store cannot describe its shapes", async () => {
+  it("warns, and compiles without shapes, when the store cannot describe them", async () => {
     for (const failure of [new Error("recursive"), "plain"]) {
       const { output, diagnostics } = await extract({
         ...fromQuery(router([]), PREFIXES),
@@ -595,9 +629,9 @@ ex:g a sh:PropertyGroup ; sh:order 1 .`,
       expect(output.shaclConstraints).toEqual([]);
       expect(diagnostics).toContainEqual(
         expect.objectContaining({
-          severity: "error",
+          severity: "warning",
           code: "E001",
-          message: `Q7 shapes: ${failure instanceof Error ? failure.message : failure}`,
+          message: `Q7 shapes: ${failure instanceof Error ? failure.message : failure} — the schema is compiled without the shapes`,
         }),
       );
     }

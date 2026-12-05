@@ -20,6 +20,7 @@
 
 import type { SelectResult, SPARQL, Term } from "@canonical/ke";
 import {
+  DEFAULT_LANG,
   type Diagnostic,
   GRAPHQL,
   GRAPHQL_TERMS,
@@ -39,6 +40,7 @@ import {
   RDF_TYPE,
   RDFS_COMMENT,
   RDFS_LABEL,
+  SH,
   SKOS_DEFINITION,
 } from "../shared/index.js";
 import {
@@ -109,6 +111,71 @@ const getNamedValue = (term: Term | undefined): string | undefined =>
 const getLiteralValue = (term: Term | undefined): string | undefined =>
   term?.termType === "Literal" ? term.value : undefined;
 
+/**
+ * The text an entity is shown by, among the literals it has for one
+ * predicate: the one tagged with the default language, else the untagged
+ * one, else the least by (tag, value), so the same graph always gives the
+ * same text whatever the store's row order. The same fallback the `lang`
+ * argument of a value-per-language field uses.
+ */
+const pickText = (terms: readonly Term[]): string | undefined => {
+  const keyOf = (term: Term & { termType: "Literal" }) => {
+    const tag = term.language ?? "";
+    const rank =
+      tag.toLowerCase() === DEFAULT_LANG ? "0" : tag === "" ? "1" : "2";
+    return `${rank}\u0000${tag}\u0000${term.value}`;
+  };
+  let best: string | undefined;
+  let bestKey = "";
+  for (const term of terms) {
+    if (term.termType !== "Literal") {
+      continue;
+    }
+    const key = keyOf(term);
+    if (best === undefined || key < bestKey) {
+      best = term.value;
+      bestKey = key;
+    }
+  }
+  return best;
+};
+
+/** Collects the literals of each entity for one predicate, by entity IRI. */
+const collectTexts = () => {
+  const texts = new Map<string, Term[]>();
+  return {
+    add: (uri: string, term: Term | undefined) => {
+      if (term) {
+        texts.set(uri, [...(texts.get(uri) ?? []), term]);
+      }
+    },
+    pick: (uri: string) => pickText(texts.get(uri) ?? []),
+  };
+};
+
+/** Set an entity's label and definition (else comment) from its collected texts. */
+type Texts = Record<
+  "labels" | "definitions" | "comments",
+  ReturnType<typeof collectTexts>
+>;
+
+const createTexts = (): Texts => ({
+  labels: collectTexts(),
+  definitions: collectTexts(),
+  comments: collectTexts(),
+});
+
+const applyTexts = (
+  entry: { uri: string; label?: string; definition?: string },
+  texts: Texts,
+) => {
+  const label = texts.labels.pick(entry.uri);
+  const definition =
+    texts.definitions.pick(entry.uri) ?? texts.comments.pick(entry.uri);
+  if (label !== undefined) entry.label = label;
+  if (definition !== undefined) entry.definition = definition;
+};
+
 /** Get a literal term parsed as a base-10 integer, undefined when not parseable. */
 const getIntValue = (term: Term | undefined): number | undefined => {
   const value = getLiteralValue(term);
@@ -151,20 +218,24 @@ export default async function extract(
   );
 
   const classMap = new Map<string, RawClass>();
+  const classTexts = createTexts();
   for (const row of classRows) {
     const uri = getNamedValue(row.class);
     if (!uri || isStandardVocab(uri)) {
       continue;
     }
     const entry = classMap.get(uri) ?? { uri, superclasses: [] };
-    entry.label ??= getLiteralValue(row.label);
-    entry.definition ??=
-      getLiteralValue(row.definition) ?? getLiteralValue(row.comment);
+    classTexts.labels.add(uri, row.label);
+    classTexts.definitions.add(uri, row.definition);
+    classTexts.comments.add(uri, row.comment);
     const superclass = getNamedValue(row.superclass);
     if (superclass && !entry.superclasses.includes(superclass)) {
       entry.superclasses.push(superclass);
     }
     classMap.set(uri, entry);
+  }
+  for (const entry of classMap.values()) {
+    applyTexts(entry, classTexts);
   }
 
   // ── Q2: properties with kind, domains, ranges ──
@@ -194,6 +265,7 @@ export default async function extract(
   };
 
   const propertyMap = new Map<string, RawProperty>();
+  const propertyTexts = createTexts();
   for (const row of propertyRows) {
     const uri = getNamedValue(row.prop);
     if (!uri || isStandardVocab(uri)) {
@@ -205,9 +277,9 @@ export default async function extract(
       domains: [],
       ranges: [],
     };
-    entry.label ??= getLiteralValue(row.label);
-    entry.definition ??=
-      getLiteralValue(row.definition) ?? getLiteralValue(row.comment);
+    propertyTexts.labels.add(uri, row.label);
+    propertyTexts.definitions.add(uri, row.definition);
+    propertyTexts.comments.add(uri, row.comment);
     const domain = getNamedValue(row.domain);
     if (domain && !entry.domains.includes(domain)) {
       entry.domains.push(domain);
@@ -217,6 +289,9 @@ export default async function extract(
       entry.ranges.push(range);
     }
     propertyMap.set(uri, entry);
+  }
+  for (const entry of propertyMap.values()) {
+    applyTexts(entry, propertyTexts);
   }
 
   // ── Q3: inverse declarations ──
@@ -409,10 +484,12 @@ export default async function extract(
     shaclConstraints = read.constraints;
     shapeGroups = read.groups;
   } catch (error) {
+    // Shapes the engine cannot read are a recorded failure of validation,
+    // not a reason to refuse the data: the schema is compiled without them.
     diagnostics.push({
-      severity: "error",
+      severity: "warning",
       code: "E001",
-      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)} — the schema is compiled without the shapes`,
       phase: PHASE,
     });
   }
@@ -476,6 +553,7 @@ export default async function extract(
     query,
     `SELECT ?class (COUNT(?i) AS ?total) (SUM(IF(isBlank(?i), 0, 1)) AS ?named) WHERE {
       ?i <${RDF_TYPE}> ?class .
+      FILTER(!STRSTARTS(STR(?class), "${SH}"))
     } GROUP BY ?class`,
     diagnostics,
     "Q9 instance stats",

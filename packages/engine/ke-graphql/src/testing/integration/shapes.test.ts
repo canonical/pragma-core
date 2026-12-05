@@ -175,7 +175,8 @@ describe("shapes read into the schema", () => {
       age: 36,
       motto: "Analyse",
       fr: "Analyser",
-      de: null,
+      // No German value: the untagged one, else the least by (tag, value).
+      de: "Analyse",
       nullLang: "Analyse",
     });
   });
@@ -343,9 +344,15 @@ ex:t a ex:Thing . ex:o a ex:Other . ex:s a ex:Sub .`;
     ).toEqual(["V018"]);
     expect(
       await refused(
-        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:rel ; sh:class ex:Other ] .`,
+        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:link ; sh:datatype xsd:string ] .
+        ex:link a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:anyURI .`,
       ),
-    ).toEqual(["V019"]);
+    ).toEqual(["V018"]);
+    expect(
+      await refused(
+        `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:count ; sh:datatype ex:Custom ] .`,
+      ),
+    ).toEqual(["V018"]);
     expect(
       await refused(
         `${base} ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:count ; sh:class ex:Other ] .`,
@@ -356,6 +363,45 @@ ex:t a ex:Thing . ex:o a ex:Other . ex:s a ex:Sub .`;
         ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:count ; sh:minCount 2 ] .
         ex:T sh:targetClass ex:Sub ; sh:property [ sh:path ex:count ; sh:maxCount 1 ] .`),
     ).toEqual(["V017"]);
+  });
+
+  it("accepts a datatype derived from the range, or a base of it, and warns on an unrelated class", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class . ex:Other a owl:Class .
+ex:amount a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:decimal .
+ex:count a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:integer .
+ex:small a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:int .
+ex:label a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:rel a owl:ObjectProperty ; rdfs:domain ex:Thing ; rdfs:range ex:Thing .
+ex:t a ex:Thing . ex:o a ex:Other .
+ex:S sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:amount ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path ex:count ; sh:datatype xsd:nonNegativeInteger ] ;
+  sh:property [ sh:path ex:small ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path ex:label ; sh:datatype rdf:langString ] ;
+  sh:property [ sh:path ex:rel ; sh:class ex:Other ] .`);
+    const codes = compiled.result.diagnostics
+      .filter((d) => d.severity !== "info")
+      .map((d) => `${d.severity} ${d.code}`);
+    expect(codes).not.toContain("error V018");
+    expect(codes).toContain("warning V019");
+  });
+
+  it("answers a value-per-language field when no value has the language asked for", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class .
+ex:label a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range rdf:langString .
+ex:t a ex:Thing ; ex:label "Bonjour"@fr .
+ex:u a ex:Thing .
+ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:label ; sh:maxCount 1 ;
+  sh:datatype rdf:langString ; sh:uniqueLang true ] .`);
+    const data = await run(
+      compiled,
+      `{ thing(uri: "ex:t") { label } none: thing(uri: "ex:u") { label } }`,
+    );
+    expect(data.thing).toEqual({ label: "Bonjour" });
+    // No value at all: null.
+    expect(data.none).toEqual({ label: null });
   });
 
   it("accepts shapes that agree with the ontology", async () => {

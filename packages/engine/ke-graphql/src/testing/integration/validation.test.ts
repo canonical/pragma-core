@@ -4,6 +4,9 @@
 // what SPARQL reads from the store's validation graph.
 // =============================================================================
 
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createStore, type Store, type ValidationMode } from "@canonical/ke";
 import { graphql } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
@@ -96,11 +99,12 @@ describe("the validation report in GraphQL", () => {
     );
     const data = await run(
       compiled,
-      `{ validation { violationFree conforms profile
+      `{ validation { error violationFree conforms profile
           total: resultCount violations: resultCount(severity: VIOLATION)
           warnings: resultCount(severity: WARNING) infos: resultCount(severity: INFO) } }`,
     );
     expect(data.validation).toEqual({
+      error: null,
       violationFree: false,
       conforms: false,
       profile: "shacl-1.2",
@@ -138,7 +142,7 @@ describe("the validation report in GraphQL", () => {
       message: "A block needs exactly one tier.",
       fr: "A block needs exactly one tier.",
     });
-    expect(String(button?.sourceShape)).toMatch(/^_:/);
+    expect(String(button?.sourceShape)).toMatch(/^urn:ke:shape:/);
     // A blank focus node has no IRI and no entity.
     const blank = nodes.find((node) => node.focusUri === null);
     expect(blank).toMatchObject({ focus: null, property: null, value: null });
@@ -161,10 +165,10 @@ describe("the validation report in GraphQL", () => {
       ["INFO", 1],
     ]);
     expect(shapes[0]).toMatchObject({
-      nodeShape: "<http://example.org/BlockShape>",
+      nodeShape: "http://example.org/BlockShape",
       targets: [
         { kind: "class", value: "http://example.org/Block" },
-        { kind: "explicit", value: "<http://example.org/BlockShape>" },
+        { kind: "explicit", value: "http://example.org/BlockShape" },
       ],
     });
     expect(warnings).toEqual([{ resultCount: 1 }]);
@@ -174,7 +178,7 @@ describe("the validation report in GraphQL", () => {
       `query($id: String!) { validation {
           shape(id: $id) { resultCount results(first: 1) { edges { node { focusUri } } pageInfo { hasNextPage } } }
           byShape: results(shape: $id) { edges { node { severity } } }
-          missing: shape(id: "<http://example.org/none>") { shape } } }`,
+          missing: shape(id: "http://example.org/none") { shape } } }`,
       { id },
     );
     expect(one.validation).toMatchObject({
@@ -232,27 +236,127 @@ describe("the validation report in GraphQL", () => {
     expect(card.block).toEqual({ _meta: { violations: [] } });
   });
 
-  it("lists no result about an unexposed thing under mode explicit", async () => {
-    const compiled = await setup("report", { mode: "explicit" });
+  it("counts, lists and names nothing about an unexposed thing under mode explicit", async () => {
+    const compiled = await setup(
+      "report",
+      { mode: "explicit" },
+      `${TTL}\nex:NodeShape2 sh:targetNode ex:button, ex:h1 ; sh:class ex:Missing .`,
+    );
     const data = await run(
       compiled,
-      `{ validation { total: resultCount results { edges { node { focusUri } } }
-          shapes { resultCount results { edges { node { focusUri } } } } } }`,
+      `{ validation { total: resultCount infos: resultCount(severity: INFO)
+          results { edges { node { focusUri } } }
+          shapes { severity resultCount targets { kind value } results { edges { node { focusUri } } } } } }`,
     );
     const report = data.validation as {
       total: number;
+      infos: number;
       results: { edges: Array<{ node: { focusUri: string } }> };
-      shapes: Array<{ resultCount: number; results: { edges: unknown[] } }>;
+      shapes: Array<{
+        severity: string;
+        resultCount: number;
+        targets: Array<{ kind: string; value: string }>;
+      }>;
     };
-    expect(report.total).toBe(4);
-    expect(report.results.edges.map((e) => e.node.focusUri).sort()).toEqual([
+    // The blank block and the hidden ex:h1 are neither counted nor listed.
+    expect(report.total).toBe(3);
+    expect(report.infos).toBe(0);
+    expect(report.results.edges.map((e) => e.node.focusUri)).toEqual([
+      "http://example.org/button",
       "http://example.org/button",
       "http://example.org/button",
     ]);
-    const info = report.shapes.find(
-      (s) => s.resultCount === 1 && s.results.edges.length === 0,
+    expect(report.shapes.map((s) => s.severity)).not.toContain("INFO");
+    const targets = report.shapes.flatMap((s) => s.targets);
+    expect(targets).not.toContainEqual({
+      kind: "class",
+      value: "http://example.org/Hidden",
+    });
+    expect(targets.some((t) => t.kind === "node")).toBe(false);
+    expect(targets).toContainEqual({
+      kind: "class",
+      value: "http://example.org/Block",
+    });
+  });
+
+  it("leaves the report out of a schema that must not serve it", async () => {
+    const compiled = await setup("report", { validationReport: false });
+    const types = compiled.result.schema.getTypeMap();
+    expect(
+      compiled.result.schema.getQueryType()?.getFields().validation,
+    ).toBeUndefined();
+    expect(types.ValidationReport).toBeUndefined();
+    expect(
+      (
+        types.EntityMeta as unknown as { getFields(): Record<string, unknown> }
+      ).getFields().violations,
+    ).toBeUndefined();
+  });
+
+  it("reports a run that could not complete", async () => {
+    const compiled = await setup(
+      "report",
+      {},
+      `${TTL}\nex:Broken sh:targetNode ex:card ; sh:property [ sh:path ex:tier ; sh:defaultValue [ sh:path ex:x ] ] .`,
     );
-    expect(info).toBeDefined();
+    const data = await run(
+      compiled,
+      `{ validation { error violationFree conforms total: resultCount } }`,
+    );
+    expect(data.validation).toEqual({
+      error:
+        "SHACL: the property shape on <http://example.org/tier> of <http://example.org/Broken> has a non-constant node expression in sh:defaultValue, which is not supported",
+      violationFree: false,
+      conforms: false,
+      total: 0,
+    });
+  });
+
+  it("keeps a result's id and cursor across a reload that adds a result", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kg-ids-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, TTL);
+    const store = await createStore({
+      sources: [file],
+      prefixes: PREFIXES,
+      validation: "report",
+    });
+    stores.push(store);
+    const result = await compile(store);
+    const page = async (after?: string) =>
+      (
+        await graphql({
+          schema: result.schema,
+          source: `query($a: String) { validation { results(first: 100, after: $a) { edges { cursor node { id sourceShape } } } } }`,
+          variableValues: { a: after ?? null },
+          contextValue: result.createContext(store),
+        })
+      ).data as {
+        validation: {
+          results: {
+            edges: Array<{
+              cursor: string;
+              node: { id: string; sourceShape: string };
+            }>;
+          };
+        };
+      };
+    const before = (await page()).validation.results.edges;
+    writeFileSync(file, `${TTL}\nex:aaa a ex:Block .`);
+    await store.reload();
+    const after = (await page()).validation.results.edges;
+    expect(after).toHaveLength(before.length + 1);
+    for (const edge of before) {
+      expect(after).toContainEqual(edge);
+      expect(edge.node.id).toMatch(/^urn:ke:validation#result-/);
+      expect(edge.node.sourceShape).toMatch(/^urn:ke:shape:/);
+    }
+    // Paging on from a cursor taken before the reload neither repeats nor skips.
+    const last = before.at(-1) as { cursor: string; node: { id: string } };
+    const rest = (await page(last.cursor)).validation.results.edges;
+    const position = after.findIndex((edge) => edge.node.id === last.node.id);
+    expect(rest).toEqual(after.slice(position + 1));
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it("serves the same results SPARQL reads from the validation graph", async () => {
@@ -283,7 +387,7 @@ describe("the validation report in GraphQL", () => {
       `
       PREFIX sh: <http://www.w3.org/ns/shacl#>
       SELECT ?focus ?shape ?severity WHERE { GRAPH <urn:ke:validation> {
-        ?report sh:result ?r . ?r sh:focusNode ?focus ; sh:sourceShape ?shape ; sh:resultSeverity ?severity } }` as never,
+        ?report sh:result ?r . ?r sh:focusNode ?focus ; <urn:ke:validation#shape> ?shape ; sh:resultSeverity ?severity } }` as never,
     );
     const fromSparql = (
       rows as { bindings: Array<Record<string, string>> }
@@ -291,7 +395,7 @@ describe("the validation report in GraphQL", () => {
       .map((row) => {
         const focus = row.focus as string;
         const shape = row.shape as string;
-        return `${focus.startsWith("_:") ? "blank" : focus} ${shape.startsWith("_:") ? shape : `<${shape}>`} ${(row.severity as string).split("#")[1]?.toUpperCase()}`;
+        return `${focus.startsWith("_:") ? "blank" : focus} ${shape} ${(row.severity as string).split("#")[1]?.toUpperCase()}`;
       })
       .sort();
     expect(fromGraphql).toEqual(fromSparql);
@@ -316,6 +420,10 @@ ex:CardShape sh:targetNode ex:card ; sh:class ex:Missing .
 ex:NobodyShape sh:targetNode ex:nobody ; sh:nodeKind sh:Literal .
 ex:TierShape sh:targetSubjectsOf ex:tier ;
   sh:property [ sh:path ex:tier ; sh:datatype xsd:integer ; sh:severity ex:Custom ] .
+ex:aa a ex:Block ; ex:tier "x" .
+ex:zz a ex:Block .
+ex:MixedShape sh:targetNode ex:aa, ex:zz ;
+  sh:property [ sh:path ex:tier ; sh:minCount 1 ; sh:maxCount 0 {| sh:severity sh:Warning |} ] .
 ex:ElsewhereShape sh:targetNode ex:button, ex:ghost ;
   sh:property [ sh:path ex:elsewhere ; sh:minCount 1 ] .`,
     );
@@ -347,7 +455,7 @@ ex:ElsewhereShape sh:targetNode ex:button, ex:ghost ;
     expect(report.node.edges.map((e) => e.node)).toEqual([
       {
         path: null,
-        sourceShape: "<http://example.org/CardShape>",
+        sourceShape: "http://example.org/CardShape",
         property: null,
         value: "http://example.org/card",
         message:
@@ -366,21 +474,21 @@ ex:ElsewhereShape sh:targetNode ex:button, ex:ghost ;
     expect(report.ghost.edges.map((e) => e.node)).toEqual([
       { path: "ex:elsewhere", property: null },
     ]);
-    expect(report.other).toBe(3);
+    expect(report.other).toBe(4);
     const card = report.shapes.find(
-      (s) => s.shape === "<http://example.org/CardShape>",
+      (s) => s.shape === "http://example.org/CardShape",
     );
     expect(card).toEqual({
-      shape: "<http://example.org/CardShape>",
+      shape: "http://example.org/CardShape",
       nodeShape: null,
       severity: "VIOLATION",
       targets: [
         { kind: "node", value: "http://example.org/card" },
-        { kind: "explicit", value: "<http://example.org/CardShape>" },
+        { kind: "explicit", value: "http://example.org/CardShape" },
       ],
     });
     const tier = report.shapes.find((s) => s.severity === "OTHER");
-    expect(tier?.nodeShape).toBe("<http://example.org/TierShape>");
+    expect(tier?.nodeShape).toBe("http://example.org/TierShape");
     expect(tier?.targets).toContainEqual({
       kind: "subjectsOf",
       value: "http://example.org/tier",

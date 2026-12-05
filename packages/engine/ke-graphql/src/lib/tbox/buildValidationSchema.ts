@@ -4,15 +4,18 @@
 //
 // One source: every resolver reads the store's own recorded validation run
 // (`store.validation`, the run the store also writes into its validation
-// graph). Nothing here validates. The run is indexed once — by focus node and
-// by source shape — and the index is kept for as long as the run itself.
+// graph). Nothing here validates. A result is known by the IRI the store
+// minted for it, which is also its cursor, and a shape by its stable
+// identity, so the report reads the same in data, RDF and GraphQL and pages
+// the same across reloads. Under mode "explicit" the report is cut down to
+// what the schema exposes before anything is counted.
 // =============================================================================
 
 import {
   describeValidationResult,
   type ShapeDescription,
   type ShapesDescription,
-  type Store,
+  type ShapeTarget,
   type ValidationReport,
   type ValidationResult,
 } from "@canonical/ke";
@@ -20,7 +23,7 @@ import {
   GraphQLBoolean,
   GraphQLEnumType,
   type GraphQLFieldConfig,
-  type GraphQLFieldConfigArgumentMap,
+  GraphQLID,
   GraphQLInt,
   type GraphQLInterfaceType,
   GraphQLList,
@@ -39,7 +42,7 @@ import {
   SH,
 } from "../shared/index.js";
 
-/** One result of the run, with the key its cursor encodes. */
+/** One result of the run; its cursor is the IRI the store minted for it. */
 interface Entry {
   uri: string;
   result: ValidationResult;
@@ -47,21 +50,28 @@ interface Entry {
 
 /** A shape at least one result names. */
 interface BrokenShape {
-  key: string;
+  id: string;
   entries: Entry[];
   run: ValidationReport;
 }
 
-/** The run, indexed. */
+/** The results a reader may see, indexed. */
 interface RunIndex {
+  run: ValidationReport;
   entries: Entry[];
   byFocus: Map<string, Entry[]>;
   byShape: Map<string, BrokenShape>;
 }
 
-/** What a resolver of this module hands to the next as its parent. */
-interface ReportValue {
-  run: ValidationReport;
+/** The arguments of a results connection. */
+interface ResultArgs {
+  first?: number | null;
+  after?: string | null;
+  last?: number | null;
+  before?: string | null;
+  severity?: string | null;
+  shape?: string | null;
+  focus?: string | null;
 }
 
 const SEVERITY_NAMES = ["Violation", "Warning", "Info"] as const;
@@ -82,75 +92,50 @@ const rank = (iri: string): number => {
 const worstOf = (shape: BrokenShape): string =>
   shape.entries
     .map((entry) => entry.result.severity)
-    .sort((a, b) => rank(a) - rank(b))[0] as string;
+    .reduce((worst, severity) =>
+      rank(severity) < rank(worst) ? severity : worst,
+    );
 
-/** A term in the N-Triples form shape keys use. */
-const keyOf = (term: ValidationResult["sourceShape"]): string =>
-  term.termType === "NamedNode" ? `<${term.value}>` : `_:${term.value}`;
-
-const indexes = new WeakMap<ValidationReport, RunIndex>();
-
-/** Index a run by focus and by shape, once per run. */
-const indexRun = (run: ValidationReport): RunIndex => {
-  const cached = indexes.get(run);
-  if (cached) {
-    return cached;
-  }
-  const entries = run.results.map((result, index) => ({
-    uri: `result:${index}`,
+/** Index results by focus and by shape. Pure. */
+const indexResults = (
+  run: ValidationReport,
+  results: readonly ValidationResult[],
+): RunIndex => {
+  const entries = results.map((result) => ({
+    // A recorded run's results carry the IRIs the store minted.
+    uri: result.id as string,
     result,
   }));
   const byFocus = new Map<string, Entry[]>();
   const byShape = new Map<string, BrokenShape>();
   for (const entry of entries) {
-    const { focus, sourceShape } = entry.result;
+    const { focus, sourceShapeId } = entry.result;
     if (focus.termType === "NamedNode") {
       byFocus.set(focus.value, [...(byFocus.get(focus.value) ?? []), entry]);
     }
-    const key = keyOf(sourceShape);
-    const shape = byShape.get(key) ?? { key, entries: [], run };
+    const shape = byShape.get(sourceShapeId) ?? {
+      id: sourceShapeId,
+      entries: [],
+      run,
+    };
     shape.entries.push(entry);
-    byShape.set(key, shape);
+    byShape.set(sourceShapeId, shape);
   }
-  const index = { entries, byFocus, byShape };
-  indexes.set(run, index);
-  return index;
+  return { run, entries, byFocus, byShape };
 };
 
+const fullIndexes = new WeakMap<ValidationReport, RunIndex>();
+const visibleIndexes = new WeakMap<
+  CompilerContext,
+  WeakMap<ValidationReport, Promise<RunIndex>>
+>();
 const descriptions = new WeakMap<
   ValidationReport,
   Promise<ShapesDescription>
 >();
 
-/**
- * The description of the shapes the run was read from, once per run.
- *
- * @note Impure — asks the store to describe its shapes.
- */
-const describeFor = (
-  run: ValidationReport,
-  store: Store,
-): Promise<ShapesDescription> => {
-  let description = descriptions.get(run);
-  if (!description) {
-    description = store.describeShapes({ profile: run.profile });
-    descriptions.set(run, description);
-  }
-  return description;
-};
-
-/** The arguments of a results connection. */
-interface ResultArgs {
-  first?: number | null;
-  after?: string | null;
-  last?: number | null;
-  before?: string | null;
-  severity?: string | null;
-  shape?: string | null;
-  focus?: string | null;
-}
-
-const RESULT_ARGS: GraphQLFieldConfigArgumentMap = { ...CONNECTION_ARGS };
+/** The arguments a severity filter takes. */
+const SEVERITY_ARG = "severity";
 
 /**
  * Build the GraphQL types of the validation report: the root field
@@ -163,6 +148,8 @@ export default function buildValidationSchema(
     classProperty: GraphQLObjectType;
     pageInfo: GraphQLObjectType;
     explicit: boolean;
+    /** Whether a class is projected into the schema (the TBox's own test). */
+    isProjected: (classUri: string) => boolean;
   },
 ): {
   queryField: GraphQLFieldConfig<unknown, CompilerContext>;
@@ -173,28 +160,64 @@ export default function buildValidationSchema(
   );
 
   /**
-   * The entries a reader may see. Under mode "explicit" a result whose
-   * focus is not a served entity is counted and not listed.
+   * The run as a reader may see it. Under mode "explicit" only results
+   * whose focus is a served entity remain, before anything is counted.
    *
    * @note Impure — loads the focus entities through the context's loader.
    */
-  const visible = async (
-    entries: Entry[],
+  const indexFor = (
+    run: ValidationReport,
     ctx: CompilerContext,
-  ): Promise<Entry[]> => {
+  ): Promise<RunIndex> => {
     if (!options.explicit) {
-      return entries;
+      let index = fullIndexes.get(run);
+      if (!index) {
+        index = indexResults(run, run.results);
+        fullIndexes.set(run, index);
+      }
+      return Promise.resolve(index);
     }
-    const named = entries.filter(
-      (e) => e.result.focus.termType === "NamedNode",
-    );
-    const loaded = await ctx.entityLoader.loadMany(
-      named.map((e) => e.result.focus.value),
-    );
-    return named.filter((_, index) => {
-      const entity = loaded[index];
-      return entity !== null && !(entity instanceof Error);
-    });
+    const perContext = visibleIndexes.get(ctx) ?? new WeakMap();
+    visibleIndexes.set(ctx, perContext);
+    let index = perContext.get(run);
+    if (!index) {
+      const named = run.results.filter(
+        (result) => result.focus.termType === "NamedNode",
+      );
+      index = ctx.entityLoader
+        .loadMany(named.map((result) => result.focus.value))
+        .then((loaded) =>
+          indexResults(
+            run,
+            named.filter((_, i) => {
+              const entity = loaded[i];
+              return entity !== null && !(entity instanceof Error);
+            }),
+          ),
+        );
+      perContext.set(run, index);
+    }
+    return index;
+  };
+
+  /**
+   * The description of the shapes the run was read from, once per run.
+   *
+   * @note Impure — asks the store to describe its shapes.
+   */
+  const describeFor = (
+    run: ValidationReport,
+    ctx: CompilerContext,
+  ): Promise<ShapesDescription> => {
+    let description = descriptions.get(run);
+    if (!description) {
+      // Kept before the first await, so concurrent resolvers share one read.
+      description = Promise.resolve(ctx.store).then((store) =>
+        store.describeShapes({ profile: run.profile }),
+      );
+      descriptions.set(run, description);
+    }
+    return description;
   };
 
   const severity = new GraphQLEnumType({
@@ -216,8 +239,14 @@ export default function buildValidationSchema(
   const validationResult = new GraphQLObjectType<Entry, CompilerContext>({
     name: "ValidationResult",
     description:
-      "One SHACL validation result: a constraint a focus node fails. The same result is a sh:ValidationResult in the store's validation graph.",
+      "One SHACL validation result: a constraint a focus node fails. The same result is a sh:ValidationResult in the store's validation graph, under the IRI `id`.",
     fields: () => ({
+      id: {
+        type: new GraphQLNonNull(GraphQLID),
+        description:
+          "The result's IRI in the store's validation graph: stable across reloads, and the cursor that pages it.",
+        resolve: (e) => e.uri,
+      },
       focus: {
         type: options.nodeInterface,
         description:
@@ -282,14 +311,14 @@ export default function buildValidationSchema(
       sourceShape: {
         type: new GraphQLNonNull(GraphQLString),
         description:
-          "The shape that declares the constraint: `<iri>`, or `_:label` for a blank node (stable within one load).",
-        resolve: (e) => keyOf(e.result.sourceShape),
+          "The stable identity of the shape that declares the constraint: its IRI, or `urn:ke:shape:<digest>` for a blank-node shape.",
+        resolve: (e) => e.result.sourceShapeId,
       },
       message: {
         type: new GraphQLNonNull(GraphQLString),
         args: LANG_ARGS,
         description:
-          "The shape's sh:message, else a sentence that names the thing and the property.",
+          "The shape's sh:message (its placeholders filled), else a sentence that names the thing and the property.",
         resolve: (e, args: { lang?: string | null }) =>
           describeValidationResult(e.result, {
             prefixes,
@@ -329,10 +358,28 @@ export default function buildValidationSchema(
       value: {
         type: new GraphQLNonNull(GraphQLString),
         description:
-          "The class, node or predicate IRI; for where and explicit, the shape.",
+          "The class, node or predicate IRI; for where and explicit, the shape's stable identity.",
       },
     },
   });
+
+  /** A target as GraphQL spells it: one bare IRI or identity, whatever the kind. */
+  const spellTarget = (t: ShapeTarget) => ({
+    kind: t.kind,
+    value:
+      t.kind === "class"
+        ? t.class
+        : t.kind === "node"
+          ? t.node.value
+          : t.kind === "subjectsOf" || t.kind === "objectsOf"
+            ? t.predicate
+            : t.shape,
+  });
+
+  /** Whether a target may be shown: under "explicit", no unexposed class and no node. */
+  const showTarget = (t: ShapeTarget): boolean =>
+    !options.explicit ||
+    (t.kind === "class" ? options.isProjected(t.class) : t.kind !== "node");
 
   /**
    * The shape's description and, for a property shape, the node shape it
@@ -343,14 +390,31 @@ export default function buildValidationSchema(
   const placeShape = async (
     shape: BrokenShape,
     ctx: CompilerContext,
-  ): Promise<{ own?: ShapeDescription; owner?: ShapeDescription }> => {
-    const description = await describeFor(shape.run, await ctx.store);
-    const own = description.shapes.find((s) => s.key === shape.key);
+  ): Promise<{ own: ShapeDescription; owner?: ShapeDescription }> => {
+    const description = await describeFor(shape.run, ctx);
+    // Every shape a result names is described with the same shapes.
+    const own = description.shapes.find(
+      (s) => s.id === shape.id,
+    ) as ShapeDescription;
     const owner = description.shapes.find((s) =>
-      s.properties.includes(shape.key),
+      s.properties.includes(own.key),
     );
     return { own, owner };
   };
+
+  /** Broken shapes in report order: most results first, then the most severe, then by identity. */
+  const sortShapes = (shapes: BrokenShape[]): BrokenShape[] =>
+    shapes
+      .map((s) => ({
+        s,
+        key: [
+          String(1e9 - s.entries.length).padStart(10, "0"),
+          String(rank(worstOf(s))),
+          s.id,
+        ].join("\u0000"),
+      }))
+      .sort((a, b) => Number(a.key > b.key) - Number(a.key < b.key))
+      .map(({ s }) => s);
 
   const validationShape = new GraphQLObjectType<BrokenShape, CompilerContext>({
     name: "ValidationShape",
@@ -359,38 +423,28 @@ export default function buildValidationSchema(
       shape: {
         type: new GraphQLNonNull(GraphQLString),
         description:
-          "The shape: `<iri>`, or `_:label` for a blank node (stable within one load).",
-        resolve: (s) => s.key,
+          "The shape's stable identity: its IRI, or `urn:ke:shape:<digest>` for a blank-node shape. The same on every load.",
+        resolve: (s) => s.id,
       },
       nodeShape: {
         type: GraphQLString,
         description:
-          "The node shape it belongs to through sh:property, for a property shape.",
+          "The identity of the node shape it belongs to through sh:property, for a property shape.",
         resolve: async (s, _args, ctx) =>
-          (await placeShape(s, ctx)).owner?.key ?? null,
+          (await placeShape(s, ctx)).owner?.id ?? null,
       },
       targets: {
         type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(target))),
         description:
-          "What the shape targets; for a property shape, what its node shape targets.",
+          'What the shape targets; for a property shape, what its node shape targets. Under mode "explicit", no unexposed class and no node.',
         resolve: async (s, _args, ctx) => {
           const { own, owner } = await placeShape(s, ctx);
-          const targets = own?.targets.length
+          // A shape a result names has targets of its own, or belongs to a
+          // node shape through sh:property.
+          const targets = own.targets.length
             ? own.targets
-            : // A shape a result names has targets of its own, or belongs
-              // to a node shape through sh:property.
-              (owner as ShapeDescription).targets;
-          return targets.map((t) => ({
-            kind: t.kind,
-            value:
-              t.kind === "class"
-                ? t.class
-                : t.kind === "node"
-                  ? t.node.value
-                  : t.kind === "subjectsOf" || t.kind === "objectsOf"
-                    ? t.predicate
-                    : t.shape,
-          }));
+            : (owner as ShapeDescription).targets;
+          return targets.filter(showTarget).map(spellTarget);
         },
       },
       severity: {
@@ -404,31 +458,37 @@ export default function buildValidationSchema(
       },
       results: {
         type: new GraphQLNonNull(connection),
-        args: RESULT_ARGS,
+        args: CONNECTION_ARGS,
         description: "The results that name this shape: which things break it.",
-        resolve: async (s, args: ResultArgs, ctx) =>
-          toConnection(await visible(s.entries, ctx), args, true),
+        resolve: (s, args: ResultArgs) => toConnection(s.entries, args, true),
       },
     }),
   });
 
-  const report = new GraphQLObjectType<ReportValue, CompilerContext>({
+  const report = new GraphQLObjectType<RunIndex, CompilerContext>({
     name: "ValidationReport",
     description:
       "The SHACL validation report of the store this schema serves: the store's latest validation run, which its validation graph also holds.",
     fields: () => ({
+      error: {
+        type: GraphQLString,
+        description:
+          "Why the run could not complete (an ill-formed or recursive shape); null when it completed. A failed run has no results, is not violation-free and does not conform.",
+        resolve: (r) => r.run.error ?? null,
+      },
       violationFree: {
         type: new GraphQLNonNull(GraphQLBoolean),
         description:
-          "True when no result is at sh:Violation severity. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid.",
+          "True when the run completed and no result is at sh:Violation. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid.",
         resolve: (r) =>
-          !r.run.results.some((result) => result.severity === `${SH}Violation`),
+          r.run.error === undefined &&
+          !r.entries.some((e) => e.result.severity === `${SH}Violation`),
       },
       conforms: {
         type: new GraphQLNonNull(GraphQLBoolean),
         description:
           "SHACL's own verdict: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. See `violationFree`.",
-        resolve: (r) => r.run.conforms,
+        resolve: (r) => r.run.error === undefined && r.entries.length === 0,
       },
       profile: {
         type: new GraphQLNonNull(GraphQLString),
@@ -437,66 +497,56 @@ export default function buildValidationSchema(
       },
       resultCount: {
         type: new GraphQLNonNull(GraphQLInt),
-        args: { severity: { type: severity } },
-        resolve: (r, args: { severity?: string | null }) =>
-          filterBy(indexRun(r.run).entries, args.severity).length,
+        args: { [SEVERITY_ARG]: { type: severity } },
+        resolve: (r, args: ResultArgs) =>
+          filterBy(r.entries, args.severity).length,
       },
       results: {
         type: new GraphQLNonNull(connection),
         args: {
-          ...RESULT_ARGS,
-          severity: { type: severity },
+          ...CONNECTION_ARGS,
+          [SEVERITY_ARG]: { type: severity },
           shape: {
             type: GraphQLString,
-            description: "A shape, as `sourceShape` spells it.",
+            description:
+              "A shape's stable identity, as `sourceShape` spells it.",
           },
           focus: { type: GraphQLString, description: "A focus node's IRI." },
         },
         description:
-          "The results in report order: by focus node, path, component, value and shape.",
-        resolve: async (r, args: ResultArgs, ctx) => {
-          const index = indexRun(r.run);
+          "The results in report order: by focus node, path, component, value and shape. Cursors are the results' IRIs.",
+        resolve: (r, args: ResultArgs) => {
           let entries = args.focus
-            ? (index.byFocus.get(args.focus) ?? [])
-            : index.entries;
+            ? (r.byFocus.get(args.focus) ?? [])
+            : r.entries;
           if (args.shape) {
             entries = entries.filter(
-              (e) => keyOf(e.result.sourceShape) === args.shape,
+              (e) => e.result.sourceShapeId === args.shape,
             );
           }
-          return toConnection(
-            await visible(filterBy(entries, args.severity), ctx),
-            args,
-            true,
-          );
+          return toConnection(filterBy(entries, args.severity), args, true);
         },
       },
       shapes: {
         type: new GraphQLNonNull(
           new GraphQLList(new GraphQLNonNull(validationShape)),
         ),
-        args: { severity: { type: severity } },
+        args: { [SEVERITY_ARG]: { type: severity } },
         description:
-          "The shapes the store breaks: most results first, then the most severe; with `severity`, those whose most severe result has it.",
-        resolve: (r, args: { severity?: string | null }) =>
-          [...indexRun(r.run).byShape.values()]
-            .filter(
+          "The shapes the store breaks: most results first, then the most severe, then by identity; with `severity`, those whose most severe result has it.",
+        resolve: (r, args: ResultArgs) =>
+          sortShapes(
+            [...r.byShape.values()].filter(
               (s) => !args.severity || severityOf(worstOf(s)) === args.severity,
-            )
-            .sort(
-              (a, b) =>
-                b.entries.length - a.entries.length ||
-                rank(worstOf(a)) - rank(worstOf(b)) ||
-                (a.key < b.key ? -1 : 1),
             ),
+          ),
       },
       shape: {
         type: validationShape,
         args: { id: { type: new GraphQLNonNull(GraphQLString) } },
         description:
-          "One broken shape, as `sourceShape` spells it; null when no result names it.",
-        resolve: (r, args: { id: string }) =>
-          indexRun(r.run).byShape.get(args.id) ?? null,
+          "One broken shape, by its stable identity; null when no result names it.",
+        resolve: (r, args: { id: string }) => r.byShape.get(args.id) ?? null,
       },
     }),
   });
@@ -508,22 +558,21 @@ export default function buildValidationSchema(
         'The SHACL validation report of the store. Null when the store does not validate itself (ke\'s `validation` option is "off").',
       resolve: async (_parent, _args, ctx) => {
         const run = (await ctx.store).validation;
-        return run ? { run } : null;
+        return run ? indexFor(run, ctx) : null;
       },
     },
     violationsField: {
       type: new GraphQLList(new GraphQLNonNull(validationResult)),
-      args: { severity: { type: severity } },
+      args: { [SEVERITY_ARG]: { type: severity } },
       description:
         "The validation results whose focus is this entity, in report order. Empty on an embedded value; null when the store does not validate itself.",
-      resolve: async (parent, args: { severity?: string | null }, ctx) => {
+      resolve: async (parent, args: ResultArgs, ctx) => {
         const run = (await ctx.store).validation;
         if (!run) {
           return null;
         }
-        const entries = parent.uri
-          ? (indexRun(run).byFocus.get(parent.uri) ?? [])
-          : [];
+        const index = await indexFor(run, ctx);
+        const entries = parent.uri ? (index.byFocus.get(parent.uri) ?? []) : [];
         return filterBy(entries, args.severity);
       },
     },

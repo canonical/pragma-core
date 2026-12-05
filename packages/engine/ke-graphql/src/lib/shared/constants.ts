@@ -187,6 +187,8 @@ export const RESERVED_TYPE_NAMES = new Set([
   "PropertyGroup",
   "Severity",
   "ShapeTarget",
+  // A class named Validation would mint the root field `validation`.
+  "Validation",
   "ValidationReport",
   "ValidationResult",
   "ValidationResultConnection",

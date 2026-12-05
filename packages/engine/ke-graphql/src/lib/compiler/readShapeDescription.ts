@@ -42,7 +42,10 @@ const isPlain = (
  */
 const readFacts = (
   shape: ShapeDescription,
-): Omit<RawShaclConstraint, "targetClass" | "property" | "fromOr"> => {
+): Omit<
+  RawShaclConstraint,
+  "targetClass" | "property" | "fromOr" | "shape" | "severity"
+> => {
   const enforced = shape.constraints.filter(
     (constraint) => constraint.severity === SH_VIOLATION,
   );
@@ -85,25 +88,10 @@ const readFacts = (
   );
 };
 
-/** Orders rows by class, property, then branch, then content, for a stable artifact. */
+/** Orders rows by their content (class and property first), for a stable artifact. */
 const compareRows = (a: RawShaclConstraint, b: RawShaclConstraint): number => {
-  const left = [
-    a.targetClass,
-    a.property,
-    a.fromOr ? "1" : "0",
-    JSON.stringify(a),
-  ];
-  const right = [
-    b.targetClass,
-    b.property,
-    b.fromOr ? "1" : "0",
-    JSON.stringify(b),
-  ];
-  const index = left.findIndex((field, position) => field !== right[position]);
-  if (index < 0) {
-    return 0;
-  }
-  return (left[index] as string) < (right[index] as string) ? -1 : 1;
+  const [left, right] = [JSON.stringify(a), JSON.stringify(b)];
+  return Number(left > right) - Number(left < right);
 };
 
 /**
@@ -133,6 +121,8 @@ export default function readShapeDescription(description: ShapesDescription): {
       rows.push({
         targetClass,
         property: property.path.iri,
+        shape: property.id,
+        severity: property.severity,
         ...(fromOr ? { fromOr } : {}),
         ...readFacts(property),
       });

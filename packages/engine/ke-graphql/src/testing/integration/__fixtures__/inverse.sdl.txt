@@ -135,7 +135,7 @@ type ClassProperty {
   description(lang: String = "en"): String
 
   """
-  The shape's sh:order. `_meta.fields` and `OntologyClass.properties` list fields by group order, then this, then as declared.
+  The shape's sh:order. `_meta.fields` and `OntologyClass.properties` list grouped fields first, by the group's order then IRI, then by this, then by the property's local name.
   """
   order: Float
 
@@ -211,9 +211,14 @@ type NodeEdge {
 }
 
 """
-One SHACL validation result: a constraint a focus node fails. The same result is a sh:ValidationResult in the store's validation graph.
+One SHACL validation result: a constraint a focus node fails. The same result is a sh:ValidationResult in the store's validation graph, under the IRI `id`.
 """
 type ValidationResult {
+  """
+  The result's IRI in the store's validation graph: stable across reloads, and the cursor that pages it.
+  """
+  id: ID!
+
   """
   The entity the result is about. Null for a blank node or a node this schema does not serve.
   """
@@ -242,12 +247,12 @@ type ValidationResult {
   severity: Severity!
 
   """
-  The shape that declares the constraint: `<iri>`, or `_:label` for a blank node (stable within one load).
+  The stable identity of the shape that declares the constraint: its IRI, or `urn:ke:shape:<digest>` for a blank-node shape.
   """
   sourceShape: String!
 
   """
-  The shape's sh:message, else a sentence that names the thing and the property.
+  The shape's sh:message (its placeholders filled), else a sentence that names the thing and the property.
   """
   message(lang: String = "en"): String!
 }
@@ -290,7 +295,12 @@ The SHACL validation report of the store this schema serves: the store's latest 
 """
 type ValidationReport {
   """
-  True when no result is at sh:Violation severity. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid.
+  Why the run could not complete (an ill-formed or recursive shape); null when it completed. A failed run has no results, is not violation-free and does not conform.
+  """
+  error: String
+
+  """
+  True when the run completed and no result is at sh:Violation. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid.
   """
   violationFree: Boolean!
 
@@ -304,7 +314,7 @@ type ValidationReport {
   resultCount(severity: Severity): Int!
 
   """
-  The results in report order: by focus node, path, component, value and shape.
+  The results in report order: by focus node, path, component, value and shape. Cursors are the results' IRIs.
   """
   results(
     first: Int
@@ -313,7 +323,7 @@ type ValidationReport {
     before: String
     severity: Severity
 
-    """A shape, as `sourceShape` spells it."""
+    """A shape's stable identity, as `sourceShape` spells it."""
     shape: String
 
     """A focus node's IRI."""
@@ -321,12 +331,12 @@ type ValidationReport {
   ): ValidationResultConnection!
 
   """
-  The shapes the store breaks: most results first, then the most severe; with `severity`, those whose most severe result has it.
+  The shapes the store breaks: most results first, then the most severe, then by identity; with `severity`, those whose most severe result has it.
   """
   shapes(severity: Severity): [ValidationShape!]!
 
   """
-  One broken shape, as `sourceShape` spells it; null when no result names it.
+  One broken shape, by its stable identity; null when no result names it.
   """
   shape(id: String!): ValidationShape
 }
@@ -344,17 +354,17 @@ type ValidationResultEdge {
 """A shape the store breaks: at least one result names it."""
 type ValidationShape {
   """
-  The shape: `<iri>`, or `_:label` for a blank node (stable within one load).
+  The shape's stable identity: its IRI, or `urn:ke:shape:<digest>` for a blank-node shape. The same on every load.
   """
   shape: String!
 
   """
-  The node shape it belongs to through sh:property, for a property shape.
+  The identity of the node shape it belongs to through sh:property, for a property shape.
   """
   nodeShape: String
 
   """
-  What the shape targets; for a property shape, what its node shape targets.
+  What the shape targets; for a property shape, what its node shape targets. Under mode "explicit", no unexposed class and no node.
   """
   targets: [ShapeTarget!]!
 
@@ -373,7 +383,9 @@ type ShapeTarget {
   """
   kind: String!
 
-  """The class, node or predicate IRI; for where and explicit, the shape."""
+  """
+  The class, node or predicate IRI; for where and explicit, the shape's stable identity.
+  """
   value: String!
 }
 

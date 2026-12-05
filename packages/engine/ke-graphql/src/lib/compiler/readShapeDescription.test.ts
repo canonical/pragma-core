@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import readShapeDescription from "./readShapeDescription.js";
 
 const EX = "http://example.org/";
+const SH = "http://www.w3.org/ns/shacl#";
 
 /** Read the rows the compiler takes from a Turtle graph's shapes. */
 const rowsOf = async (ttl: string) => {
@@ -37,6 +38,8 @@ describe("readShapeDescription", () => {
       {
         targetClass: `${EX}C`,
         property: `${EX}p`,
+        shape: expect.stringMatching(/^urn:ke:shape:/),
+        severity: `${SH}Violation`,
         minCount: 1,
         maxCount: 2,
         datatype: "http://www.w3.org/2001/XMLSchema#string",
@@ -53,7 +56,12 @@ describe("readShapeDescription", () => {
         group: `${EX}g`,
         defaultValue: "a",
       },
-      { targetClass: `${EX}C`, property: `${EX}q` },
+      {
+        targetClass: `${EX}C`,
+        property: `${EX}q`,
+        shape: expect.stringMatching(/^urn:ke:shape:/),
+        severity: `${SH}Violation`,
+      },
     ]);
     // An unordered group comes without an order.
     expect(groups).toEqual([{ uri: `${EX}g`, labels: [] }]);
@@ -74,8 +82,17 @@ describe("readShapeDescription", () => {
       ex:B3 sh:property [ sh:path ex:g ; sh:maxCount 1 ] .`);
     expect(constraints).toEqual([
       // A warning's minimum is not a fact; its row stays for its hints.
-      { targetClass: `${EX}C`, property: `${EX}d` },
-      { targetClass: `${EX}C`, property: `${EX}e`, fromOr: true, maxCount: 1 },
+      expect.objectContaining({
+        targetClass: `${EX}C`,
+        property: `${EX}d`,
+        severity: `${SH}Warning`,
+      }),
+      expect.objectContaining({
+        targetClass: `${EX}C`,
+        property: `${EX}e`,
+        fromOr: true,
+        maxCount: 1,
+      }),
     ]);
   });
 
@@ -84,7 +101,12 @@ describe("readShapeDescription", () => {
       ex:C a rdfs:Class, sh:NodeShape ; sh:targetClass ex:C ;
         sh:property [ sh:path ex:p ; sh:maxCount 1 ] .`);
     expect(constraints).toEqual([
-      { targetClass: `${EX}C`, property: `${EX}p`, maxCount: 1 },
+      expect.objectContaining({
+        targetClass: `${EX}C`,
+        property: `${EX}p`,
+        maxCount: 1,
+      }),
     ]);
+    expect(constraints[0]).not.toHaveProperty("minCount");
   });
 });

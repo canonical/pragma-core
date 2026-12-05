@@ -65,6 +65,7 @@ import {
 } from "../shared/index.js";
 import buildValidationSchema from "./buildValidationSchema.js";
 import { OWL_CLASS_NODE, OWL_CLASS_PREFIXED } from "./metaClass.js";
+import orderClassFields from "./orderClassFields.js";
 
 interface ClassPropertyValue {
   propertyUri: string;
@@ -177,7 +178,7 @@ export default function buildTBoxSchema(
   mapped: MappedIR,
   nodeInterface: GraphQLInterfaceType,
   nodeConnection: () => GraphQLObjectType,
-  options: { pageInfo: GraphQLObjectType; explicit: boolean },
+  options: { pageInfo: GraphQLObjectType; explicit: boolean; report: boolean },
 ): TBoxSchema {
   const { ir } = mapped;
 
@@ -527,7 +528,7 @@ export default function buildTBoxSchema(
       order: {
         type: GraphQLFloat,
         description:
-          "The shape's sh:order. `_meta.fields` and `OntologyClass.properties` list fields by group order, then this, then as declared.",
+          "The shape's sh:order. `_meta.fields` and `OntologyClass.properties` list grouped fields first, by the group's order then IRI, then by this, then by the property's local name.",
         resolve: (cp) => specOf(cp).order ?? null,
       },
       group: {
@@ -588,30 +589,12 @@ export default function buildTBoxSchema(
     }),
   });
 
-  /**
-   * A class's properties in the order a form shows them: by the order of
-   * their shape's group, then their own sh:order, then as declared (own
-   * first). Fields no shape orders come after those it does.
-   */
-  const listClassProperties = (node: ClassNode): ClassPropertyValue[] => {
-    const rows = node.allProperties
-      .filter((uri) => !(ir.properties.get(uri)?.isAnnotation ?? false))
-      .map((propertyUri) => ({ propertyUri, classUri: node.uri }));
-    // Unordered sorts last; MAX_VALUE rather than Infinity keeps the
-    // differences below finite.
-    const keyOf = (cp: ClassPropertyValue): [number, number] => {
-      const spec = specOf(cp);
-      const group = spec.group ? groupsByUri.get(spec.group) : undefined;
-      return [group?.order ?? Number.MAX_VALUE, spec.order ?? Number.MAX_VALUE];
-    };
-    const keys = new Map(rows.map((row) => [row, keyOf(row)]));
-    // Array.prototype.sort is stable: equal keys keep the declared order.
-    return rows.sort((a, b) => {
-      const [ga, oa] = keys.get(a) as [number, number];
-      const [gb, ob] = keys.get(b) as [number, number];
-      return ga - gb || oa - ob;
-    });
-  };
+  /** A class's properties, in the order `orderClassFields` defines. */
+  const listClassProperties = (node: ClassNode): ClassPropertyValue[] =>
+    orderClassFields(ir, node).map((propertyUri) => ({
+      propertyUri,
+      classUri: node.uri,
+    }));
 
   const ontologyClass: GraphQLObjectType = new GraphQLObjectType<
     ClassNode,
@@ -748,12 +731,15 @@ export default function buildTBoxSchema(
     }),
   });
 
-  const validation = buildValidationSchema(mapped, {
-    nodeInterface,
-    classProperty,
-    pageInfo: options.pageInfo,
-    explicit: options.explicit,
-  });
+  const validation = options.report
+    ? buildValidationSchema(mapped, {
+        nodeInterface,
+        classProperty,
+        pageInfo: options.pageInfo,
+        explicit: options.explicit,
+        isProjected,
+      })
+    : undefined;
 
   const entityMeta = new GraphQLObjectType<EntityValue, CompilerContext>({
     name: "EntityMeta",
@@ -869,12 +855,12 @@ export default function buildTBoxSchema(
           return node ? listClassProperties(node) : [];
         },
       },
-      violations: validation.violationsField,
+      ...(validation ? { violations: validation.violationsField } : {}),
     }),
   });
 
   const queryFields: GraphQLFieldConfigMap<unknown, CompilerContext> = {
-    validation: validation.queryField,
+    ...(validation ? { validation: validation.queryField } : {}),
     ontologies: {
       type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(ontology))),
       resolve: () => [...mapped.namespaces.values()],

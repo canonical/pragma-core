@@ -86,6 +86,8 @@ export interface ComposeOptions {
   revision?: string;
   /** Field-name prefixing policy, stamped into the SDL provenance header. */
   prefixing?: FieldPrefixing;
+  /** Serve the validation report (default true). */
+  validationReport?: boolean;
 }
 
 /**
@@ -301,7 +303,11 @@ export default function compose(
     plan.mapped,
     nodeInterface,
     () => getConnectionType("Node"),
-    { pageInfo, explicit: (options.mode ?? DEFAULT_MODE) === "explicit" },
+    {
+      pageInfo,
+      explicit: (options.mode ?? DEFAULT_MODE) === "explicit",
+      report: options.validationReport ?? true,
+    },
   );
 
   // ── generated interfaces ──
@@ -449,7 +455,7 @@ export default function compose(
           diagnostics.push({
             severity: "error",
             code: "C002",
-            message: `generated root field Query.${name} conflicts with a TBox root field — the generated field is DROPPED. To keep it, rename the class (mappings: { "<iri>": { graphqlName: "…" } })`,
+            message: `generated root field Query.${name} conflicts with a TBox root field, so the compile is refused. Rename the class (mappings: { "<iri>": { graphqlName: "…" } })`,
             phase: PHASE,
           });
           continue;

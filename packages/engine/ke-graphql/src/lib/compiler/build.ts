@@ -23,6 +23,7 @@ import {
   type RawExtraction,
   type RawShaclConstraint,
   type RawUnion,
+  SH,
   type ShapeSpec,
   XSD,
   XSD_SCALARS,
@@ -82,7 +83,19 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
   }
 
   const classes = [...new Set(direct.flatMap((c) => c.classes ?? []))];
-  const hinted = [...direct, ...branches];
+  // Whose hints win: a violation-severity shape before any other, then the
+  // lower sh:order, then the shape's identity; plain shapes before branches.
+  const hintOrder = (row: RawShaclConstraint): string =>
+    [
+      row.fromOr ? "1" : "0",
+      row.severity === `${SH}Violation` ? "0" : "1",
+      String(row.order ?? Number.MAX_VALUE).padStart(24, "0"),
+      row.shape,
+    ].join("\u0000");
+  const hinted = [...constraints].sort((a, b) => {
+    const [left, right] = [hintOrder(a), hintOrder(b)];
+    return Number(left > right) - Number(left < right);
+  });
   const spec: ShapeSpec = {
     singular: maxCount === 1,
     required: (minCount ?? 0) >= 1,

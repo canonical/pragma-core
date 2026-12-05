@@ -22,7 +22,7 @@ import {
   paginateUriWindow,
   unwrapEntities,
 } from "./connection.js";
-import { resolveLabel, selectLexicals } from "./descriptive.js";
+import { resolveText, selectLexicals } from "./descriptive.js";
 import type { ConnectionArgs, ScalarName } from "./types.js";
 
 /**
@@ -80,13 +80,13 @@ const resolveEmbeddedTypename = (
  * Create a Template 1 resolver (singular datatype field): coerces the first
  * literal value to the field's scalar; URI values surface as strings on
  * B003 String fallbacks. A value-per-language field answers the value
- * tagged with `lang` exactly, else the untagged one, as `_meta.label` does.
+ * tagged `lang`, else the untagged one, else the least by (tag, value).
  */
 export const createDatatypeResolver = (field: MappedField): Resolver => {
   const scalar = getScalarName(field);
   if (field.lang) {
     return (parent, args: { lang?: string | null }) =>
-      resolveLabel(
+      resolveText(
         selectLexicals(parent.triples, [field.propertyUri]),
         args.lang ?? DEFAULT_LANG,
       );

@@ -9,12 +9,12 @@ import {
   type ClassNode,
   type Diagnostic,
   getLocalName,
+  isDatatypeWithin,
   type OntologyIR,
   type PassResult,
   RDF,
   resolveShapeSpec,
   XSD,
-  XSD_SCALARS,
 } from "../shared/index.js";
 import isStandardVocab from "./isStandardVocab.js";
 
@@ -226,32 +226,43 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
           source: property.uri,
         });
       }
-      const shapedScalar =
-        spec.datatype === `${RDF}langString`
-          ? "String"
-          : spec.datatype
-            ? (XSD_SCALARS[spec.datatype] ?? "String")
-            : undefined;
       const range = property.range;
+      // A literal's datatype against a literal range: a contradiction only
+      // when neither derives from the other. Against an object range: a
+      // literal can never be an instance.
       const datatypeContradicts =
-        shapedScalar !== undefined &&
+        spec.datatype !== undefined &&
         (range.kind === "class" ||
           range.kind === "union" ||
           (range.kind === "scalar" &&
             !range.assumed &&
-            range.graphqlScalar !== shapedScalar));
+            !isDatatypeWithin(
+              spec.datatype,
+              range.customDatatype ?? range.xsd,
+            ) &&
+            !isDatatypeWithin(spec.datatype, range.xsd)));
       if (datatypeContradicts) {
         push({
           severity: "error",
           code: "V018",
-          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} contradicts the range ${range.kind === "scalar" ? getLocalName(range.xsd) : "of class values"} — make the shape and the ontology agree`,
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} contradicts the range ${range.kind === "scalar" ? getLocalName(range.customDatatype ?? range.xsd) : "of class values"}: no value can satisfy both — make the shape and the ontology agree`,
           source: property.uri,
         });
       }
-      const outside = (spec.classes ?? []).filter((uri) => {
-        if (range.kind === "scalar") {
-          return !range.assumed;
-        }
+      // sh:class on a literal range: no literal is an instance, a real
+      // contradiction. On an unrelated class: an instance may be typed with
+      // both (OWL classes overlap unless declared disjoint, and equivalent
+      // classes are not read here), so it is a warning, not a refusal.
+      const classes = spec.classes ?? [];
+      if (classes.length > 0 && range.kind === "scalar" && !range.assumed) {
+        push({
+          severity: "error",
+          code: "V019",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:class ${classes.map(getLocalName).join(", ")} on a property whose values are literals — no value can satisfy both`,
+          source: property.uri,
+        });
+      }
+      const unrelated = classes.filter((uri) => {
         if (range.kind !== "class" || uri === range.uri) {
           return false;
         }
@@ -263,11 +274,11 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
           !rangeNode.ancestors.includes(uri)
         );
       });
-      if (outside.length > 0) {
+      if (unrelated.length > 0) {
         push({
-          severity: "error",
+          severity: "warning",
           code: "V019",
-          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:class ${outside.map(getLocalName).join(", ")} is outside the range ${range.kind === "class" ? getLocalName(range.uri) : "of literal values"} — make the shape and the ontology agree`,
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:class ${unrelated.map(getLocalName).join(", ")} is not related to the range ${getLocalName((range as { uri: string }).uri)} by subclassing — the field keeps the range's type`,
           source: property.uri,
         });
       }

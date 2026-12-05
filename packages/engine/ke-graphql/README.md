@@ -234,32 +234,34 @@ Nullability is deliberate and honest: `uri` and `_meta` are non-null, list and c
 
 The compiler reads SHACL through the knowledge engine (`store.describeShapes()`), the same reader the validator runs, so the schema and the validator agree on what is deactivated, conditional or a warning. Besides cardinality, the shapes give:
 
-- **Types.** `sh:datatype` chooses the scalar where the ontology states no range; a single `sh:class` narrows a singular field whose range is abstract to the subclass's type. A shape that contradicts the ontology refuses the compile (`V018`, `V019`), and so does a requirement no instance can meet (`V017`).
-- **One value per language.** A property shaped `sh:datatype rdf:langString` with `sh:uniqueLang true` becomes `field(lang: String = "en"): String`, answering the exact tag, else the untagged value.
+- **Types.** `sh:datatype` chooses the scalar where the ontology states no range; a single `sh:class` narrows a singular field whose range is abstract to the subclass's type. A shape that truly contradicts the ontology refuses the compile: an `sh:datatype` that neither derives from the range nor is a base of it (`xsd:string` on `xsd:anyURI`, `V018`; `xsd:nonNegativeInteger` on `xsd:integer` is fine), a datatype on object values (`V018`), a class on literal values (`V019`), a minimum above a maximum (`V017`). An `sh:class` unrelated to the range by subclassing is a `V019` warning: OWL classes overlap unless declared disjoint.
+- **Severity.** Only constraints at `sh:Violation` decide a type, a cardinality or `required`, and a property shape's severity is its own, never its node shape's. Where shapes on one path disagree on hints, a violation-severity shape wins, then the lower `sh:order`, then the shape's identity.
+- **One value per language.** A property shaped `sh:datatype rdf:langString` with `sh:uniqueLang true` becomes `field(lang: String = "en"): String`, answering the value tagged `lang`, else the untagged one, else the least by (tag, value), so a query that names no language still gets a value.
 - **Descriptions.** A field's description is the shape's `sh:description`, else the property's definition, then one line of the limits (`Pattern: ^[a-z]+$. At most 40 characters.`).
-- **Field metadata.** `ClassProperty` serves `label` (`sh:name`), `description`, `order`, `group` (a `PropertyGroup` with its label and order), `defaultValue`, `minCount`, `maxCount`, `pattern`, `minLength`, `maxLength` and `oneOf` (`sh:in`, never an enum type). `_meta.fields` lists fields by group order, then `sh:order`.
+- **Field metadata.** `ClassProperty` serves `label` (`sh:name`), `description`, `order`, `group` (a `PropertyGroup` with its label and order), `defaultValue`, `minCount`, `maxCount`, `pattern`, `minLength`, `maxLength` and `oneOf` (`sh:in`, never an enum type). `_meta.fields` lists grouped fields first, by the group's `sh:order` (unordered groups after ordered ones) then its IRI; then by the field's `sh:order`; then by the property's local name (`orderClassFields`).
 
 ## The validation report
 
-Create the store with `validation: "report"` and it validates itself after every load and reload. Every schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate:
+Create the store with `validation: "report"` and it validates itself after every load and reload. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, and shape targets name no unexposed class and no node.
 
 ```graphql
 {
   validation {
+    error                    # why the run could not complete, else null
     violationFree            # no result at sh:Violation: the data is valid
     conforms                 # SHACL's verdict: false on any warning, too
     violations: resultCount(severity: VIOLATION)
     warnings: resultCount(severity: WARNING)
     shapes { shape nodeShape targets { kind value } severity resultCount }   # what is broken
     results(first: 20, severity: VIOLATION) {
-      edges { node { focus { uri } path property { label } value severity message } }
+      edges { node { id focus { uri } path property { label } value severity sourceShape message } }
     }
   }
   component(uri: "ds:global.component.button") { _meta { violations { message } } }
 }
 ```
 
-`shape(id:)` answers one broken shape and, through its `results`, the things that break it. Results are data, never GraphQL errors.
+`shape(id:)` answers one broken shape and, through its `results`, the things that break it. A result's `id` (also its cursor) is its IRI in the store's validation graph, and `sourceShape` and `shape` are the shape's stable identity (its IRI, or `urn:ke:shape:<digest>` for a blank-node shape), so a result and a shape read the same in GraphQL, in SPARQL and across reloads. Results are data, never GraphQL errors.
 
 ## The second schema: `_meta` and the ontology browser
 
