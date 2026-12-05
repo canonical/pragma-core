@@ -295,7 +295,7 @@ export function channelSymbol(variable: string, symbols: Set<string>): string {
 
 interface Algebra {
   coordinates: Set<string>; // "color.dark", "severity.error", …
-  byContextName: Map<string, string>; // "error" → "severity.error"
+  byContextName: Map<string, string>; // "in-progress" → "lifecycle.inProgress"
   symbols: Set<string>; // every dt:TokenSymbol in S1
 }
 
@@ -317,7 +317,8 @@ function loadAlgebra(): Algebra {
       const ctx = q.subject.value.slice(`${DT}context.`.length);
       const coord = q.object.value.slice(`${DT}coordinate.`.length);
       const name = ctx.slice(ctx.indexOf(".") + 1);
-      byContextName.set(name, coord);
+      // Keyed by the class the build emits: the context name in kebab case.
+      byContextName.set(kebabTwin(name), coord);
     }
   }
   const symbols = new Set<string>();
@@ -348,7 +349,7 @@ function selectsCoordinate(c: Condition, alg: Algebra): string | null {
     const depth = s.split(" ").length;
     return alg.byContextName.get(`layer${depth}`) ?? null;
   }
-  const cls = /^\.([A-Za-z]+)$/.exec(s);
+  const cls = /^\.([a-z0-9-]+)$/.exec(s);
   if (cls) return alg.byContextName.get(cls[1]) ?? null;
   return null;
 }

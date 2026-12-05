@@ -10,7 +10,10 @@ import {
 import type { CSSNode } from "../../css-ast/types.js";
 import { wrapInLayer } from "../../layers/index.js";
 import type { ResolvedLayerConfig } from "../../layers/types.js";
-import { convertTokenIdToCssVar } from "../../naming.js";
+import {
+  convertContextToClassSelector,
+  convertTokenIdToCssVar,
+} from "../../naming.js";
 import { isSemanticSpacing } from "../classification.js";
 import { FORMAT } from "../constants/format.js";
 import { HEADER } from "../constants/header.js";
@@ -38,7 +41,10 @@ export default function buildSpacing(
   const rules: CSSNode[] = [];
   emitContext(":root", {});
   for (const context of productContexts(resolver)) {
-    emitContext(`.${context}`, productInput(resolver, context));
+    emitContext(
+      convertContextToClassSelector(context),
+      productInput(resolver, context),
+    );
   }
 
   outputFile(
