@@ -152,37 +152,13 @@ w3c-tokens:ResolverModifier
 w3c-tokens:ResolverContext
     skos:note "The coordinate it encodes is related via dt:encodes." .
 
-dt:ModifierAxis
-    a owl:Class ;
-    rdfs:subClassOf w3c-tokens:ResolverModifier ;
-    rdfs:label "Modifier Axis" ;
-    skos:definition "A resolver axis whose contexts are the values of one design-system modifier family. It encodes that ds:ModifierFamily, and each of its contexts encodes a dt:Coordinate of the family." ;
-    skos:example "surface" , "anticipation" .
-
-dt:ResponsiveAxis
-    a owl:Class ;
-    rdfs:subClassOf w3c-tokens:ResolverModifier ;
-    rdfs:label "Responsive Axis" ;
-    skos:definition "A resolver axis whose contexts follow the size of the viewport. It encodes no modifier family: it changes measurements to fit the space, not how a block is perceived or understood." ;
-    skos:example "breakpoint" .
-
-dt:TierAxis
-    a owl:Class ;
-    rdfs:subClassOf w3c-tokens:ResolverModifier ;
-    rdfs:label "Tier Axis" ;
-    skos:definition "A resolver axis whose contexts follow the design-system tier a product belongs to. Each of its contexts encodes a ds:Tier, and the axis encodes no modifier family." ;
-    skos:example "product" .
-
-[] a owl:AllDisjointClasses ;
-    owl:members ( dt:ModifierAxis dt:ResponsiveAxis dt:TierAxis ) .
-
 dt:encodes
     a owl:ObjectProperty , owl:FunctionalProperty ;
     rdfs:label "encodes" ;
-    skos:definition "Relates a resolver entity to what it encodes: a modifier axis encodes a ds:ModifierFamily; a resolver context encodes a dt:Coordinate, or a ds:Tier on a tier axis." ;
+    skos:definition "Relates a resolver entity to what it encodes: a resolver axis encodes a ds:ModifierFamily; a resolver context encodes a dt:Coordinate." ;
     skos:note "Names may differ across the vocabularies, so the mapping is asserted rather than inferred, with name equality as the customary default." ;
     skos:note "A family or coordinate may have no encoding, and a resolver entity may encode nothing." ;
-    skos:example "the 'surface' axis encodes the 'surface' family" , "the 'layer2' context encodes the 'surface.layer2' coordinate" , "the 'app' context of the 'product' axis encodes the 'apps' tier" .
+    skos:example "the 'theme' axis encodes the 'mode' family" , "the 'layer2' context encodes the 'surface2' coordinate" .
 
 dt:encodedBy
     a owl:ObjectProperty ;

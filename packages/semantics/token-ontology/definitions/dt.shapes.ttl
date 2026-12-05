@@ -88,25 +88,7 @@ dt:ResolverContextShape
     sh:property [ sh:path w3c-tokens:includes ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ( w3c-tokens:includes [ sh:zeroOrMorePath rdf:rest ] rdf:first ) ;
                   sh:or ( [ sh:class w3c-tokens:File ] [ sh:class w3c-tokens:InlineSource ] [ sh:class w3c-tokens:TokenSet ] ) ] ;
-    sh:property [ sh:path dt:encodes ; sh:maxCount 1 ;
-                  sh:or ( [ sh:class dt:Coordinate ] [ sh:class ds:Tier ] ) ] .
-
-dt:ModifierAxisShape
-    a sh:NodeShape ;
-    sh:targetClass dt:ModifierAxis ;
-    sh:property [ sh:path dt:encodes ; sh:minCount 1 ] ;
-    sh:property [ sh:path ( w3c-tokens:context dt:encodes ) ; sh:class dt:Coordinate ] .
-
-dt:ResponsiveAxisShape
-    a sh:NodeShape ;
-    sh:targetClass dt:ResponsiveAxis ;
-    sh:property [ sh:path dt:encodes ; sh:maxCount 0 ] .
-
-dt:TierAxisShape
-    a sh:NodeShape ;
-    sh:targetClass dt:TierAxis ;
-    sh:property [ sh:path dt:encodes ; sh:maxCount 0 ] ;
-    sh:property [ sh:path ( w3c-tokens:context dt:encodes ) ; sh:class ds:Tier ] .
+    sh:property [ sh:path dt:encodes ; sh:maxCount 1 ; sh:class dt:Coordinate ] .
 
 dt:InlineSourceShape
     a sh:NodeShape ;
