@@ -4,7 +4,7 @@
  * anything the kernel hardcodes becomes a lie it cannot fix.
  *
  * What this guard enforces, exactly: no string literal under `src/kernel/**`
- * (plus `constants.ts` and `bin.ts`) contains the distribution's `name` as a
+ * (plus `constants.ts`, `main.ts` and `run.ts`) contains the distribution's `name` as a
  * word, the domain phrase "design system", or any namespace IRI the
  * distribution declares in `prefixes`. Module specifiers are not copy and are
  * skipped; every remaining site that legitimately carries one is listed in
@@ -55,21 +55,10 @@ const root = resolve(here, "..");
  * Files whose strings are pinned, frozen, or owned by another lane, so changing
  * them is not a copy edit:
  * - `*.generated.ts` — build artifacts (the embedded pack's graph data).
- * - `config/defaults.ts` — THE distribution seam: it imports the distribution
- *   config and names the file it imports. That is its job, not a leak.
- * - `kernel/vocabulary.ts` — the same seam for the vocabulary declaration. Its
- *   diagnostics quote the file it imports, and five modules hardcode that
- *   specifier, so a fork cannot rename it: deriving the name from `BIN_NAME`
- *   here would name a path that does not exist.
  * - `runtime/graphpack/hash.ts` — `<<<pragma-pack:…>>>` are hash domain
  *   separators; changing them re-mints every pack content hash. CROSS-LANE.
  */
-const EXEMPT = [
-  ".generated.ts",
-  "config/defaults.ts",
-  "kernel/vocabulary.ts",
-  "runtime/graphpack/hash.ts",
-];
+const EXEMPT = [".generated.ts", "runtime/graphpack/hash.ts"];
 
 /**
  * Every authored `.ts` in the kernel, plus the identity module and the bin.
@@ -93,7 +82,8 @@ function listSources(dir: string): string[] {
 const files = [
   ...listSources(join(root, "kernel")),
   join(root, "constants.ts"),
-  join(root, "bin.ts"),
+  join(root, "main.ts"),
+  join(root, "run.ts"),
 ].filter((file) => !EXEMPT.some((suffix) => file.endsWith(suffix)));
 
 /**

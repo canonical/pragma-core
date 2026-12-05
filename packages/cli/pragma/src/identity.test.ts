@@ -2,13 +2,15 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import chalk from "chalk";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { installDistribution } from "./kernel/distribution/registry.js";
 import type { VerbSpec } from "./kernel/spec/types.js";
 
-// A fork's distribution config. Everything the kernel says about itself must
-// follow from THIS object — that is the whole claim under test.
-vi.mock("../pragma.conf.js", () => ({
-  default: {
+// A fork's distribution. Everything the kernel says about itself must follow
+// from THIS object — that is the whole claim under test. Installed at the top
+// level, before any module that reads identity at load is imported below.
+installDistribution({
+  config: {
     name: "recipes",
     help: "Explore the recipe graph",
     colophon: {
@@ -21,6 +23,7 @@ vi.mock("../pragma.conf.js", () => ({
     channel: "normal",
     detail: "standard",
   },
+  configFile: "recipes.conf.ts",
   // The fork's domain vocabulary, declared beside its identity. Every read of
   // a domain term must follow from THIS object, which the last case below
   // asserts by capturing the SPARQL the readers actually emit.
@@ -34,7 +37,7 @@ vi.mock("../pragma.conf.js", () => ({
       argRequired: "rcp:argRequired",
     },
   },
-}));
+});
 
 /** Anything that would betray THIS distribution leaking through the kernel. */
 const THIS_DISTRIBUTION = /pragma|canonical|design[- ]system/i;

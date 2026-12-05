@@ -45,6 +45,7 @@
  * release step free of churn.
  */
 
+import "./installDistribution.js";
 import {
   cpSync,
   existsSync,

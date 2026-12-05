@@ -22,6 +22,7 @@ export default defineConfig({
       "./src/testing/tempRoot.globalSetup.ts",
     ],
     setupFiles: [
+      "./scripts/installDistribution.ts",
       "./src/testing/setupXdgIsolation.ts",
       "./src/testing/setupCallChecking.ts",
       "./src/testing/setupOfflineRegistry.ts",

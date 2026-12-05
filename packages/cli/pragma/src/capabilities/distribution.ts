@@ -1,7 +1,7 @@
 /**
  * The distribution's own read stories, compiled at module load.
  *
- * `pragma.conf.ts` declares them on the packs that supply them; this is the ONE
+ * The installed distribution declares them on the packs that supply them; this is the ONE
  * place those declarations become capabilities. They come through the SAME door
  * a third-party story does — {@link compileStoryModule} — so the mechanism the CLI
  * offers forks is the mechanism the CLI itself runs on.
@@ -10,15 +10,16 @@
  * `--help` / `__complete` fast paths read the static capability set, and
  * `surface/surface.v2.json` freezes the emitted surface, so a noun that only
  * arrived at dispatch would vanish from help and completion on a fresh install.
- * That is affordable because this module is zod-free and pure — `pragma.conf.ts`
- * is inert data and the compiler builds specs without touching the store.
+ * That is affordable because this module is zod-free and pure — the
+ * distribution is inert data and the compiler builds specs without touching the
+ * store.
  *
  * Config- and package-declared stories still OVERRIDE these at dispatch; the
  * `story` marker on each module is what tells `assembleEffectiveModules` which
  * modules may be replaced.
  */
 
-import conf from "../../pragma.conf.js";
+import { installedDistribution } from "../kernel/distribution/registry.js";
 import { compileStoryModule } from "../kernel/packs/compile.js";
 import {
   distributionSource,
@@ -28,10 +29,12 @@ import {
 import { DEFAULT_PREFIX_MAP } from "../kernel/render/index.js";
 import type { CapabilityModule } from "../kernel/spec/index.js";
 
-/** The read stories `pragma.conf.ts` declares on its packs, by noun. */
+const { config, configFile } = installedDistribution();
+
+/** The read stories the distribution declares on its packs, by noun. */
 export const declaredStories: ReadonlyMap<string, PackDefinition> = new Map(
-  conf.packs
-    .flatMap((pack) => pack.stories ?? [])
+  (config.packs ?? [])
+    .flatMap((pack) => (typeof pack === "string" ? [] : (pack.stories ?? [])))
     .map((story): readonly [string, PackDefinition] => [story.noun, story]),
 );
 
@@ -52,7 +55,7 @@ export const storyModules: ReadonlyMap<string, CapabilityModule> = new Map(
     noun,
     compileStoryModule(
       story,
-      distributionSource("pragma.conf.ts"),
+      distributionSource(configFile),
       DEFAULT_PREFIX_MAP,
       declaredLookups,
     ),

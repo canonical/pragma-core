@@ -2,13 +2,14 @@
  * Package-level constants — the distribution's identity, projected.
  *
  * The bin name, MCP server name, description and issues URL are NOT authored
- * here: they are read from the distribution config (`pragma.conf.ts`), so a fork
- * changes values, not code. The import is static because the surfaces that need
- * identity — `--help`, `__complete`, first-run onboarding, the MCP handshake —
- * all run before or without the config layer. That is safe precisely because
- * `pragma.conf.ts` is inert data: a plain object literal whose only import is a
- * type. It reaches no zod schema, no fs, no evaluator. `capabilities/lazy.test.ts`
- * pins that boundary, and `src/identity.test.ts` proves the projection.
+ * here: they are read from the installed distribution's config
+ * (`kernel/distribution`), so a fork changes values, not code. They are read at
+ * module load because the surfaces that need identity — `--help`, `__complete`,
+ * first-run onboarding, the MCP handshake — all run before or without the
+ * config layer. That is safe because the entry file installs the distribution
+ * before it imports the program, and the registry is inert: it reaches no zod
+ * schema, no fs, no evaluator. `capabilities/lazy.test.ts` pins that boundary,
+ * and `src/identity.test.ts` proves the projection.
  *
  * Also holds the stable cross-cutting enums: output formats here, and the
  * detail levels re-exported from `kernel/config/types.ts`, where the config
@@ -16,9 +17,11 @@
  */
 
 import pkg from "../package.json" with { type: "json" };
-import identity from "../pragma.conf.js";
-import type { RawConfig } from "./kernel/config/types.js";
 import { DETAIL_LEVELS, type DetailLevel } from "./kernel/config/types.js";
+import { installedDistribution } from "./kernel/distribution/registry.js";
+
+/** The installed distribution's configuration — the identity projected below. */
+const identity = installedDistribution().config;
 
 /** CLI binary name — the distribution's `name`. */
 const BIN_NAME = identity.name;
@@ -109,16 +112,7 @@ const DEFAULT_DETAIL_LEVEL: DetailLevel = "standard";
  * backslashes: a template literal would need every one of them escaped, which is
  * how a character gets lost the next time someone edits it.
  */
-// Read through the DECLARED type, not the literal's inferred one. The
-// distribution config is `satisfies RawConfig`, which narrows to exactly the
-// keys that file writes — so `identity.logo` does not typecheck in a fork that
-// omits the field, which is precisely the fork this feature promises a bare
-// header. The assignment (not a cast) is what `satisfies` already guarantees,
-// and it makes every OPTIONAL field readable here. The other constants keep
-// reading `identity` directly, so their literal types are untouched.
-const declared: RawConfig = identity;
-
-const PROGRAM_LOGO: readonly string[] = declared.logo ?? [];
+const PROGRAM_LOGO: readonly string[] = identity.logo ?? [];
 
 export type { DetailLevel, OutputFormat };
 export {

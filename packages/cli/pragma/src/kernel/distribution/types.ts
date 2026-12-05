@@ -1,0 +1,78 @@
+/**
+ * The shape of a distribution: the data one command line is built from.
+ *
+ * The kernel is generic machinery over a knowledge graph. Everything that makes
+ * one command line differ from another — its name, its help, the packs it
+ * reads, the nouns those packs declare, the domain terms its graph is read
+ * with — is DATA, handed to the kernel once, before anything else loads, by the
+ * distribution's entry file (`run(distribution)`). Nothing in the kernel names a
+ * distribution; everything it says about itself follows from this object.
+ *
+ * Plain data on purpose: no class, no lifecycle, no method a reader has to
+ * trace. A field is optional only when the kernel has an honest answer for its
+ * absence.
+ */
+
+import type { PackSource, RawConfig } from "../config/types.js";
+import type { PackDefinition } from "../packs/types.js";
+
+/**
+ * A pack the distribution declares. Its read stories are typed here, in the
+ * pack grammar, because a distribution's stories are compiled into commands at
+ * load; a global or project layer's stay opaque until dispatch validates them.
+ */
+export type DistributionPack =
+  | string
+  | (PackSource & { readonly stories?: readonly PackDefinition[] });
+
+/** The domain terms the kernel reads a distribution's graph with. */
+export interface DeclaredVocabulary {
+  /**
+   * The property an entity family is addressed by, beside `rdfs:label` — the
+   * tokens the index offers as candidates and a bespoke lookup matches on.
+   */
+  readonly altName: string;
+  /** The prompt entity shape the MCP prompt surface reads. */
+  readonly prompt: {
+    /** The class every prompt entity carries. */
+    readonly type: string;
+    /** The template body, with `{{arg}}` placeholders. */
+    readonly body: string;
+    /** Links a prompt to one of its declared arguments. */
+    readonly argument: string;
+    /** An argument's name. */
+    readonly argName: string;
+    /** Whether an argument is required. */
+    readonly argRequired: string;
+  };
+}
+
+/**
+ * A distribution's configuration: its identity, its packs and the nouns they
+ * declare, and the lowest config layer every read starts from. It is validated
+ * by the same `parseRawConfig` as a global or project layer, so `name`,
+ * `help` and `issuesUrl` are required here and optional in a layer, where they have no effect.
+ */
+export interface DistributionConfig extends RawConfig {
+  /** The binary name: help, the MCP server, config and cache paths. */
+  readonly name: string;
+  /** The one-line description help and the MCP handshake open with. */
+  readonly help: string;
+  /** Where users file issues: help, first-run notes and internal errors. */
+  readonly issuesUrl: string;
+  /** The packs the distribution reads, with the stories they supply. */
+  readonly packs?: readonly DistributionPack[];
+}
+
+/** Everything one command line is built from. */
+export interface Distribution {
+  /** The distribution's configuration. */
+  readonly config: DistributionConfig;
+  /**
+   * The file the configuration is authored in, quoted in diagnostics so a
+   * maintainer is sent to a path that exists.
+   */
+  readonly configFile: string;
+  /** The domain terms the kernel reads the distribution's graph with. */
+  readonly vocabulary: DeclaredVocabulary;
+}

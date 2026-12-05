@@ -34,43 +34,12 @@
  * it is the same in every graph, and the index already treats it as universal.
  */
 
-import conf, { vocabulary } from "../../pragma.conf.js";
+import { installedDistribution } from "./distribution/registry.js";
+import type { DeclaredVocabulary } from "./distribution/types.js";
 import { PragmaError } from "./error/PragmaError.js";
-
-/** The domain terms the kernel reads a distribution's graph with. */
-export interface DeclaredVocabulary {
-  /**
-   * The property an entity family is addressed by, beside `rdfs:label` — the
-   * tokens the index offers as candidates and a bespoke lookup matches on.
-   */
-  readonly altName: string;
-  /** The prompt entity shape the MCP prompt surface reads. */
-  readonly prompt: {
-    /** The class every prompt entity carries. */
-    readonly type: string;
-    /** The template body, with `{{arg}}` placeholders. */
-    readonly body: string;
-    /** Links a prompt to one of its declared arguments. */
-    readonly argument: string;
-    /** An argument's name. */
-    readonly argName: string;
-    /** Whether an argument is required. */
-    readonly argRequired: string;
-  };
-}
 
 /** A prefixed name — `prefix:local`, the only form a generated query can read. */
 const PREFIXED_NAME = /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z_][A-Za-z0-9_.-]*$/;
-
-/**
- * The distribution config file, quoted in the diagnostics.
- *
- * The literal, not `${BIN_NAME}.conf.ts`: the import above names this file, and
- * so do four other modules, so a fork CANNOT rename it — deriving the name from
- * the fork's would send its maintainer to a path that is not on disk.
- * `config/defaults.ts` names the same file for the same reason.
- */
-const CONF_FILE = "pragma.conf.ts";
 
 /**
  * Hold one declared term to a form a generated query can actually read: the
@@ -139,8 +108,10 @@ export function parseVocabulary(
  * a term fails `tsc`, and one that writes an unreadable term fails here at
  * startup rather than at the read that would have swallowed it.
  */
+const distribution = installedDistribution();
+
 export const VOCABULARY = parseVocabulary(
-  vocabulary,
-  conf.prefixes ?? {},
-  CONF_FILE,
+  distribution.vocabulary,
+  distribution.config.prefixes ?? {},
+  distribution.configFile,
 );

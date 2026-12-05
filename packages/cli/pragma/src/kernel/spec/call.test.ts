@@ -80,6 +80,9 @@ describe("a call is spelled for the surface it is printed on", () => {
     // rendering — a second failure there helps no one. A fresh module instance
     // is the unchecked, undeclared state a shipped process starts in.
     vi.resetModules();
+    const { installDistribution } = await import("../distribution/registry.js");
+    const { distribution } = await import("../../../pragma.conf.js");
+    installDistribution(distribution);
     const fresh = await import("./call.js");
     expect(
       fresh.renderCall(

@@ -20,7 +20,10 @@
  * `capabilities/lazy.test.ts` pins both halves of that.
  */
 
-import type { RawConfig } from "./src/kernel/config/types.js";
+import type {
+  Distribution,
+  DistributionConfig,
+} from "./src/kernel/distribution/types.js";
 import type { PackDefinition } from "./src/kernel/packs/types.js";
 
 /**
@@ -1974,7 +1977,7 @@ const codeStandardsStories: readonly PackDefinition[] = [
   },
 ];
 
-export default {
+const config = {
   name: "pragma",
   help: "Explore the design system",
   // The `--help` wordmark. Data, not code: `kernel/copy.test.ts` forbids any
@@ -2101,7 +2104,9 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
-} satisfies RawConfig;
+} satisfies DistributionConfig;
+
+export default config;
 
 /**
  * The domain terms the kernel reads this distribution's graph with.
@@ -2131,4 +2136,14 @@ export const vocabulary = {
     argName: "ds:argName",
     argRequired: "ds:argRequired",
   },
+};
+
+/**
+ * Everything the command line is built from, handed to the program by
+ * `src/bin.ts` and installed by the test setup the same way.
+ */
+export const distribution: Distribution = {
+  config,
+  configFile: "pragma.conf.ts",
+  vocabulary,
 };

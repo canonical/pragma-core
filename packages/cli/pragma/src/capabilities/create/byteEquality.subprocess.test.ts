@@ -23,6 +23,10 @@ const repoRoot = resolve(here, "../../../../../..");
 const pragmaBin = join(repoRoot, "packages/cli/pragma/src/bin.ts");
 const summonCore = join(repoRoot, "packages/summon/core/dist/esm/index.js");
 const pickGen = join(here, "pickGenerator.ts");
+const installDistribution = join(
+  here,
+  "../../../scripts/installDistribution.ts",
+);
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-xbin-"));
 
 function snapshot(dir: string): Map<string, string> {
@@ -61,6 +65,7 @@ describe("cross-binary byte-equality (PROTECTED)", () => {
     writeFileSync(
       script,
       `
+import ${JSON.stringify(`file://${installDistribution}`)};
 import { pickGenerator } from ${JSON.stringify(`file://${pickGen}`)};
 import { execute, autoPrompt, runGeneratorTask, createGeneratorStamp, createStampOnEffectStart } from ${JSON.stringify(`file://${summonCore}`)};
 const dir = process.argv[2];

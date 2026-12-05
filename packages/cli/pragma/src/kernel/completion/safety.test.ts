@@ -233,18 +233,15 @@ describe("storeless guarantee (PROTECTED)", () => {
       //  - `kernel/config/types.ts` — the ConfigLayers type, imported type-only
       //    via VerbSpec.run's PragmaRuntime and erased at runtime, as
       //    spec/types.ts and runtime/types.ts already are in this graph.
-      //  - `pragma.conf.ts` — the distribution config, statically imported by
-      //    `constants.ts` (identity), `render/prefixes.ts` (the domain
-      //    namespaces) and `kernel/vocabulary.ts` (the domain terms). Safe only
-      //    while it stays inert data; `capabilities/lazy.test.ts` pins that.
+      //  The distribution itself is not on this graph: `constants.ts`,
+      //  `render/prefixes.ts` and `kernel/vocabulary.ts` read it from the inert
+      //  registry (`kernel/distribution/registry.ts`, which `capabilities/
+      //  lazy.test.ts` pins), and the entry file hands it over.
       const configModules = [...graph]
         .filter((file) => /config|\.conf\./.test(file))
         .map((file) => relative(pkgRoot, file))
         .sort();
-      expect(configModules).toEqual([
-        "pragma.conf.ts",
-        "src/kernel/config/types.ts",
-      ]);
+      expect(configModules).toEqual(["src/kernel/config/types.ts"]);
       // zod stays off the fast path (validate.ts is the registration seam).
       expect(has(graph, "kernel/spec/validate.ts")).toBe(false);
       // No store/graph modules, present or future.

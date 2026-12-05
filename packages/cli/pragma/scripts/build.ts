@@ -37,6 +37,7 @@
  * boundaries.
  */
 
+import "./installDistribution.js";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,

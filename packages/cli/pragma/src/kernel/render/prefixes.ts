@@ -13,7 +13,7 @@
  *
  * Two halves, one map. The W3C namespaces below are universal vocabulary, so
  * the kernel names them. The DOMAIN namespaces are the distribution's, so they
- * are read from `pragma.conf.ts`'s `prefixes` — the same declaration that pins
+ * are read from the installed distribution's `prefixes` — the same declaration that pins
  * what `sources update` builds the store with, so what the CLI compacts and
  * what the graph is indexed under cannot drift apart. `render/prefixes.test.ts`
  * pins that agreement against the shipped pack's own manifest.
@@ -24,7 +24,7 @@
  * `__complete` fast path where no config layer is reachable at all.
  */
 
-import conf from "../../../pragma.conf.js";
+import { installedDistribution } from "../distribution/registry.js";
 
 /** Standard RDF vocabulary — the same IRIs in every graph, domain or not. */
 const STANDARD_PREFIXES: Readonly<Record<string, string>> = {
@@ -43,6 +43,6 @@ const STANDARD_PREFIXES: Readonly<Record<string, string>> = {
  * declaration rebind them here would split one prefix across two meanings.
  */
 export const DEFAULT_PREFIX_MAP: Readonly<Record<string, string>> = {
-  ...conf.prefixes,
+  ...installedDistribution().config.prefixes,
   ...STANDARD_PREFIXES,
 };

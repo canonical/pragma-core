@@ -46,11 +46,11 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     expect(has(graph, "config/show.render.ts")).toBe(true);
 
     // ...but run bodies and the config LAYER stay behind the dynamic boundary:
-    // no reader, no defaults layer, no zod schema. The distribution config
-    // itself IS on the graph — `constants.ts` projects the program's identity
-    // from it, `render/prefixes.ts` its domain namespaces and
-    // `kernel/vocabulary.ts` its domain terms — which is safe only because it
-    // is inert data (pinned below).
+    // no reader, no defaults layer, no zod schema. The distribution REGISTRY
+    // is on the graph — `constants.ts` projects the program's identity from
+    // it, `render/prefixes.ts` its domain namespaces and `kernel/vocabulary.ts`
+    // its domain terms — which is safe only because it is inert (pinned
+    // below). The distribution's own file is not: the entry hands it over.
     expect(has(graph, "info/collectInfo.ts")).toBe(false);
     expect(has(graph, "config/collectConfigShow.ts")).toBe(false);
     // `graph connect`'s traversal AND the relation index it walks. The index is
@@ -62,7 +62,25 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     expect(has(graph, "kernel/config/readConfig.ts")).toBe(false);
     expect(has(graph, "kernel/config/defaults.ts")).toBe(false);
     expect(has(graph, "kernel/config/schema.ts")).toBe(false);
-    expect(has(graph, "pragma.conf.ts")).toBe(true);
+    expect(has(graph, "kernel/distribution/registry.ts")).toBe(true);
+    expect(has(graph, "pragma.conf.ts")).toBe(false);
+  });
+
+  it("the distribution registry is inert — it imports nothing that runs", () => {
+    const registry = resolve(here, "../kernel/distribution/registry.ts");
+    const graph = [...staticImportGraph(registry)];
+    for (const file of graph) {
+      expect(readFileSync(file, "utf-8"), file).not.toMatch(
+        /^import (?!type\b)/m,
+      );
+    }
+    const pkgRoot = resolve(here, "../..");
+    expect(graph.map((f) => relative(pkgRoot, f)).sort()).toEqual([
+      "src/kernel/config/types.ts",
+      "src/kernel/distribution/registry.ts",
+      "src/kernel/distribution/types.ts",
+      "src/kernel/packs/types.ts",
+    ]);
   });
 
   it("the distribution config is inert data — it imports nothing that runs", () => {
@@ -88,6 +106,7 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     expect(graph.map((f) => relative(pkgRoot, f)).sort()).toEqual([
       "pragma.conf.ts",
       "src/kernel/config/types.ts",
+      "src/kernel/distribution/types.ts",
       "src/kernel/packs/types.ts",
     ]);
   });

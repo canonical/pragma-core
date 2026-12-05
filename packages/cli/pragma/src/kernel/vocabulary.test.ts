@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { DeclaredVocabulary } from "./distribution/types.js";
 import { dataNq } from "./runtime/graphpack/embedded/pack.generated.js";
 import { embeddedManifest } from "./runtime/graphpack/embedded.js";
-import type { DeclaredVocabulary } from "./vocabulary.js";
 import { parseVocabulary, VOCABULARY } from "./vocabulary.js";
 
 /** A valid declaration, cloned per case so one field can be made hostile. */

@@ -30,6 +30,6 @@
  * exporting it here would advertise a runtime API the gate does not have.
  */
 
+export type { DeclaredVocabulary } from "./distribution/types.js";
 export { canPrompt, stdoutIsCaptured } from "./interactivity.js";
-export type { DeclaredVocabulary } from "./vocabulary.js";
 export { VOCABULARY } from "./vocabulary.js";
