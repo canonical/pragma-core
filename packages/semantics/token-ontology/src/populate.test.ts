@@ -51,7 +51,7 @@ describe("the channels minted from coverage", () => {
     // the rung filter ever went, the channel count would jump by hundreds.
     // Read off the coverage the populator itself computed, not a remembered
     // number.
-    const mode = built.coverage.find((c) => c.axis === "theme");
+    const mode = built.coverage.find((c) => c.axis === "color");
     expect(mode?.symbols.length).toBeGreaterThan(300);
     expect(channels.filter((c) => c.name.startsWith("theme."))).toEqual([]);
     // The three channel variables the build emits without coverage behind
