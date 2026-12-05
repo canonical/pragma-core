@@ -45,7 +45,7 @@ const lookupVerb: VerbSpec<Record<string, unknown>, SkillLookup> = {
   path: ["skill", "lookup"],
   summary: "Show a skill's metadata and instructions by name.",
   useWhen: "when asked to follow one skill",
-  example: { name: "specify-component" },
+  example: { name: "docx" },
   params: [
     {
       kind: "string",

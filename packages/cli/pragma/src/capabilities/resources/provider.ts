@@ -1,5 +1,6 @@
 /**
- * The MCP resource browser — a `pragma:{+uri}` template over the pack index.
+ * The MCP resource browser — a `<name>:{+uri}` template over the pack index,
+ * under the distribution's own name (`pragma:{+uri}` for pragma).
  *
  * Listing and autocomplete are STORELESS: they read the enriched `index.json`
  * (readPackIndex) off disk, so the resource surface costs nothing until an agent
@@ -36,6 +37,7 @@ import {
   matchesType,
   readPackIndex,
 } from "../../kernel/completion/entitySource.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { asPragmaError } from "../../kernel/error/fromTaskError.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { mcpErrorFrom } from "../../kernel/project/mcp/mcpError.js";
@@ -66,8 +68,19 @@ import { BUILD_STORE_CALL } from "../shared/calls.js";
  */
 const DEFAULT_WEIGHT = 1;
 
+/**
+ * The URI scheme every resource is addressed under: the distribution's name.
+ *
+ * ONE value for the template, every URI the listing mints, the reserved
+ * sources entry and the `_meta` keys, so they can never disagree — deriving
+ * only the template once made a fork advertise `recipes:{+uri}` over a list of
+ * `pragma:` URIs it could not read. Clients persist resource URIs, so a
+ * distribution keeps its name to keep them readable.
+ */
+const SCHEME = BIN_NAME;
+
 /** The reserved listing entry that explains an unusable store. */
-const SOURCES_URI = "pragma:sources";
+const SOURCES_URI = `${SCHEME}:sources`;
 /** The `{+uri}` variable value that addresses {@link SOURCES_URI}. */
 const SOURCES_VARIABLE = "sources";
 
@@ -77,31 +90,23 @@ const SOURCES_VARIABLE = "sources";
  *
  * One constant, three readers (the template registration, the read body, and
  * each listed entry). The listing promising `application/json` while the read
- * answers Turtle is the same shape of failure as the `recipes:{+uri}` template
- * over `pragma:` URIs: a surface describing content it does not serve.
+ * answers Turtle is the same shape of failure as a template over URIs it does
+ * not serve: a surface describing content it does not serve.
  */
 const ENTITY_MIME_TYPE = "text/turtle";
 /** The recovery hint is prose about a broken store, not graph content. */
 const RECOVERY_MIME_TYPE = "text/plain";
 
 /**
- * The `pragma:` URI scheme + the single reserved-expansion template variable.
- *
- * A LITERAL, and it must stay one until the wire identifiers move together.
- * `surface/surface.v2.json` freezes `pragma:{+uri}` as protocol identity, and
- * `buildResourceList` mints `pragma:<prefixed>` for every entry it lists —
- * three writings of one decision. Deriving only this one made a fork advertise
- * `recipes:{+uri}` over a list of 653 `pragma:` URIs: every resource the server
- * offered became unreadable, and the readable form was never advertised.
- * `resources.test.ts` pins the pair through {@link resourceProvider}'s declared
- * surface; `identity.test.ts` masks this template out of its leak scan for the
- * same reason.
+ * The {@link SCHEME} + the single reserved-expansion template variable.
+ * `resources.test.ts` pins the template against what the listing mints;
+ * `identity.test.ts` reads a fork's surface under the fork's own name.
  */
-const URI_TEMPLATE = "pragma:{+uri}";
+const URI_TEMPLATE = `${SCHEME}:{+uri}`;
 
 const TEMPLATE_DESCRIPTION =
   "Knowledge-graph entities from the local pack, as Turtle. Read any entry by " +
-  "its prefixed URI (e.g. pragma:ds:global.component.button); autocomplete " +
+  `its prefixed URI (e.g. ${SCHEME}:${installedDistribution().config.orientation?.exampleEntity ?? "owl:Class"}); autocomplete ` +
   "matches URI or label substrings. A read returns the entity's neighbourhood — " +
   "its own triples, the edges pointing AT it, and its blank nodes inlined. " +
   `Content mirrors \`${BIN_NAME} graph inspect <uri> --format llm\`.`;
@@ -159,20 +164,19 @@ function listEntity(
   instanceCount?: number,
 ): ListedResource {
   const title = humanName(entity);
-  // `pragma/box` + `pragma/instanceCount` are FROZEN protocol identity (see
-  // `surface.v2.json` and docs/mcp-integration.md). `pragma/type` is an
-  // ADDITION: all 714 entities carry a type, and publishing it lets an agent
+  // `<scheme>/box` + `<scheme>/instanceCount` travel with the scheme (see
+  // docs/mcp-integration.md). `<scheme>/type` is an ADDITION: all 714 entities carry a type, and publishing it lets an agent
   // narrow the listing to a family without spending a read to find out what
   // each entry is.
   const meta: Record<string, unknown> = {
-    "pragma/box": entity.box ?? "abox",
-    "pragma/type": entity.type,
+    [`${SCHEME}/box`]: entity.box ?? "abox",
+    [`${SCHEME}/type`]: entity.type,
   };
   if (typeof instanceCount === "number") {
-    meta["pragma/instanceCount"] = instanceCount;
+    meta[`${SCHEME}/instanceCount`] = instanceCount;
   }
   return {
-    uri: `pragma:${entity.prefixed ?? entity.name}`,
+    uri: `${SCHEME}:${entity.prefixed ?? entity.name}`,
     name: entity.prefixed ?? entity.name,
     ...(title ? { title } : {}),
     ...(entity.description ? { description: entity.description } : {}),
@@ -277,7 +281,7 @@ export function buildResourceList(
   candidates.sort((a, b) => {
     const priority = (r: ListedResource) => r.annotations?.priority ?? 0;
     const boxRank = (r: ListedResource) =>
-      r._meta?.["pragma/box"] === "tbox" ? 0 : 1;
+      r._meta?.[`${SCHEME}/box`] === "tbox" ? 0 : 1;
     return (
       priority(b) - priority(a) ||
       boxRank(a) - boxRank(b) ||
@@ -288,7 +292,7 @@ export function buildResourceList(
   // collection IS one of the ontology's schema entries), and an OWL-punned
   // subject (a class/property IRI ALSO asserted as a domain individual) is
   // indexed as TWO entities — a tbox and an abox facet — that compact to the
-  // SAME `pragma:<uri>` (A8). The sort above puts the heavier slice, then the
+  // SAME `<scheme>:<uri>` (A8). The sort above puts the heavier slice, then the
   // tbox facet, first, so keeping the first occurrence per URI surfaces the
   // richer entry (its instance count and higher priority) and drops the rest.
   const seen = new Set<string>();

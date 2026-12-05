@@ -25,7 +25,7 @@ const queryVerb: VerbSpec<Record<string, unknown>, QueryResult> = {
   summary: "Run a raw SPARQL query against the loaded graph.",
   doc: "Executes an arbitrary SPARQL query (SELECT / ASK / CONSTRUCT) against the store. Prefixes are applied automatically from the pack's namespace map; list the ontology namespaces to discover the available prefixes.",
   useWhen: "only when no other tool answers: SPARQL joins or counts",
-  example: { sparql: "SELECT ?s WHERE { ?s a ds:Component } LIMIT 5" },
+  example: { sparql: "SELECT ?s WHERE { ?s a owl:Class } LIMIT 5" },
   params: [
     {
       kind: "string",
@@ -38,11 +38,11 @@ const queryVerb: VerbSpec<Record<string, unknown>, QueryResult> = {
   output: { formatters: queryFormatters },
   examples: [
     {
-      cmd: `${BIN_NAME} graph query "SELECT ?s WHERE { ?s a ds:Component }"`,
-      note: "list every component subject",
+      cmd: `${BIN_NAME} graph query "SELECT ?s WHERE { ?s a owl:Class }"`,
+      note: "list every class",
     },
     {
-      cmd: `${BIN_NAME} graph query "ASK { <https://ds.canonical.com/global.component.button> a ds:Component }" --format json`,
+      cmd: `${BIN_NAME} graph query "ASK { ?s a owl:Class }" --format json`,
     },
   ],
   capability: {

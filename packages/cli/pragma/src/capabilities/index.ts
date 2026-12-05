@@ -19,7 +19,7 @@ import { capabilitiesModule } from "./capabilities/index.js";
 import { colophonModule } from "./colophon/index.js";
 import { configModule } from "./config/index.js";
 import { createModule } from "./create/index.js";
-import { storyModules } from "./distribution.js";
+import { storyModules, wordModules } from "./distribution.js";
 import { doctorModule } from "./doctor/index.js";
 import { graphModule } from "./graph/index.js";
 import { infoModule } from "./info/index.js";
@@ -32,8 +32,11 @@ import { sourcesModule } from "./sources/index.js";
 import { upgradeModule } from "./upgrade/index.js";
 import { versionModule } from "./version/index.js";
 
-/** The modules with hand-written code, in authoring order. */
-const authored: readonly CapabilityModule[] = [
+/**
+ * The modules with hand-written code, in authoring order, worded for the
+ * distribution (`wordModules`).
+ */
+const authored: readonly CapabilityModule[] = wordModules([
   infoModule,
   versionModule,
   configModule,
@@ -49,7 +52,7 @@ const authored: readonly CapabilityModule[] = [
   capabilitiesModule,
   colophonModule,
   metaModule,
-];
+]);
 
 const claimed = new Set(authored.map((module) => module.name));
 

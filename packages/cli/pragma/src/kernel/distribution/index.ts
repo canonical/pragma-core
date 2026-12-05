@@ -11,4 +11,7 @@ export type {
   DistributionPack,
   DistributionPackage,
   EmbeddedSnapshot,
+  ExampleDeclaration,
+  Orientation,
+  VerbWording,
 } from "./types.js";

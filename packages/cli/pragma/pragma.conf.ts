@@ -2105,6 +2105,103 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
+  // What an agent is told about this graph when it connects: how tier scope
+  // works, and that every kind of component is read through the block tools.
+  orientation: {
+    model:
+      'Reads of tiered entities are SCOPED to the top-level tiers (global > apps > apps_lxd): pass tier: "<name>" for that tier plus its ancestors, or tier: "all". Each answer states its scope; channels scope nothing.',
+    // The words people use are not the noun the tools carry: an agent looking
+    // for a "component" tool finds none. Said in the handshake and in
+    // `block_list`'s own `useWhen`, and not a third time in the catalogue.
+    notes: [
+      "Components, patterns, layouts and subcomponents are all blocks: read every one of them through the block tools (block_list, block_lookup).",
+    ],
+    domainTools: ["block_list", "standard_lookup"],
+    exampleEntity: "ds:global.component.button",
+  },
+  // The kernel's own verbs, worded with this graph's entities and settings.
+  verbs: {
+    "graph connect": {
+      doc: "Finds every shortest path of RELATION edges between two entities, and says which kind of nothing it found when there is no path. An edge counts as a relation only where it does not fan out into a roster — membership of a class, a tier or a family is answered by that noun's list verb, not by a path — so most pairs are correctly reported as unconnected. Address each endpoint by prefixed name (ds:global.component.button) or absolute IRI. Every answer states the hop limit, the fan-in threshold, and the packs searched.",
+      example: { a: "ds:global.component.button", b: "dt:color.text" },
+      examples: [
+        {
+          args: "graph connect ds:global.component.button dt:color.text",
+          note: "a block and a token symbol",
+        },
+        {
+          args: "graph connect ds:global.component.button ds:apps.pattern.datatable --format json",
+          note: "an honest unlinked answer, with the policy it was found under",
+        },
+      ],
+    },
+    "graph inspect": {
+      doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI.",
+      example: { uri: "ds:global.component.button" },
+      examples: [
+        { args: "graph inspect ds:global.component.button" },
+        {
+          args: "graph inspect https://ds.canonical.com/global.component.button",
+        },
+      ],
+    },
+    "graph query": {
+      example: { sparql: "SELECT ?s WHERE { ?s a ds:Component } LIMIT 5" },
+      examples: [
+        {
+          args: 'graph query "SELECT ?s WHERE { ?s a ds:Component }"',
+          note: "list every component subject",
+        },
+        {
+          args: 'graph query "ASK { <https://ds.canonical.com/global.component.button> a ds:Component }" --format json',
+        },
+      ],
+    },
+    "config get": {
+      example: { key: "tier" },
+      examples: [
+        { args: "config get tier" },
+        { args: "config get channel --format json" },
+      ],
+    },
+    "config set": {
+      useWhen:
+        "when asked to change a setting, such as making one product's tier the default for every read",
+      example: { key: "tier", value: "apps/lxd" },
+      examples: [
+        { args: "config set tier apps/lxd", note: "scope reads to a tier" },
+        { args: "config set channel experimental" },
+        { args: "config unset tier", note: "clear the tier" },
+      ],
+    },
+    "config unset": {
+      example: { key: "tier" },
+      examples: [
+        { args: "config unset tier", note: "read the full graph again" },
+        { args: "config unset channel" },
+      ],
+    },
+    "ontology lookup": {
+      example: { prefix: "ds" },
+      examples: [
+        { args: "ontology lookup ds" },
+        { args: "ontology lookup ds --properties" },
+        { args: "ontology lookup ds --class Component" },
+      ],
+    },
+    "prompt list": {
+      summary: "List the workflow prompt templates the design system offers.",
+      doc: "Browse the prompt entities the active graph declares (ds:Prompt in this distribution) — name, description, and argument names. This distribution's graph carries none today. The same prompts are offered natively over MCP prompts/list; use prompt_lookup for the full template body.",
+      useWhen:
+        "when asked which ready-made workflow prompts the design system offers",
+    },
+    "prompt lookup": { example: { name: "build-a-block" } },
+    "skill lookup": { example: { name: "specify-component" } },
+    "sources update": {
+      useWhen:
+        "when asked to fetch or rebuild the design-system data, or when a read reports that the store is unavailable",
+    },
+  },
 } satisfies DistributionConfig;
 
 export default config;

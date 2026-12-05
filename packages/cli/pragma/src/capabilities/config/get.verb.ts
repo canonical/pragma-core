@@ -40,7 +40,7 @@ const getVerb: VerbSpec<Record<string, unknown>, ConfigGetData> = {
   summary: "Print one resolved config value.",
   doc: "Reads the effective value of a single field after layering — built-in defaults, the global config, and the nearest project config. Prints the bare value (nothing when the field is unset), so the output substitutes directly into a shell.",
   useWhen: "when asked for the value of one setting",
-  example: { key: "tier" },
+  example: { key: "channel" },
   params: [
     {
       kind: "enum",
@@ -53,8 +53,8 @@ const getVerb: VerbSpec<Record<string, unknown>, ConfigGetData> = {
   ],
   output: { formatters: configGetFormatters },
   examples: [
-    { cmd: `${BIN_NAME} config get tier` },
-    { cmd: `${BIN_NAME} config get channel --format json` },
+    { cmd: `${BIN_NAME} config get channel` },
+    { cmd: `${BIN_NAME} config get detail --format json` },
   ],
   capability: {
     needsStore: false,

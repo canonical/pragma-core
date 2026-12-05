@@ -24,7 +24,7 @@ const unsetVerb: VerbSpec<Record<string, unknown>, ConfigFieldResult> = {
   summary: "Clear a config field by name.",
   doc: "Removes a field from the global config so the built-in default (or a project config) applies again. The counterpart of `config set` — setting writes a value, unsetting removes one; no value doubles as a remove-marker.",
   useWhen: "when asked to put a setting back to its built-in default",
-  example: { key: "tier" },
+  example: { key: "channel" },
   params: [
     {
       kind: "enum",
@@ -37,8 +37,8 @@ const unsetVerb: VerbSpec<Record<string, unknown>, ConfigFieldResult> = {
   ],
   output: { formatters: configFieldFormatters },
   examples: [
-    { cmd: `${BIN_NAME} config unset tier`, note: "read the full graph again" },
     { cmd: `${BIN_NAME} config unset channel` },
+    { cmd: `${BIN_NAME} config unset detail` },
   ],
   capability: {
     needsStore: false,

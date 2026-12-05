@@ -23,6 +23,13 @@ installDistribution({
     prefixes: { rcp: "https://example.invalid/recipes/" },
     channel: "normal",
     detail: "standard",
+    // The fork words one kernel verb with its own entities.
+    verbs: {
+      "graph inspect": {
+        example: { uri: "rcp:soup" },
+        examples: [{ args: "graph inspect rcp:soup", note: "one dish" }],
+      },
+    },
   },
   configFile: "recipes.conf.ts",
   package: {
@@ -175,6 +182,32 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     expect(text).not.toMatch(THIS_DISTRIBUTION);
     // No punctuation is appended to the fork's `help` phrase.
     expect(text.startsWith("recipes — Explore the recipe graph (")).toBe(true);
+  });
+
+  it("serves resources and orientation under the fork's own name, with no borrowed sentence", async () => {
+    const { emitSurface } = await import("./kernel/spec/emitSurface.js");
+    const { capabilities } = await import("./capabilities/index.js");
+    const { CONVENTIONS, ORIENTATION } = await import(
+      "./capabilities/capabilities/catalog.js"
+    );
+    expect(emitSurface(capabilities).mcpSurface.resources).toEqual([
+      "recipes:{+uri}",
+    ]);
+    // The fork declares no orientation: the kernel says only what is true of
+    // every graph.
+    expect(CONVENTIONS.model).toBeUndefined();
+    expect(ORIENTATION.conventions).toEqual([CONVENTIONS.system]);
+  });
+
+  it("words a kernel verb with the fork's own examples, spelled with its name", async () => {
+    const { capabilities } = await import("./capabilities/index.js");
+    const inspect = capabilities
+      .flatMap((module) => module.verbs)
+      .find((verb) => verb.path.join(" ") === "graph inspect");
+    expect(inspect?.example).toEqual({ uri: "rcp:soup" });
+    expect(inspect?.examples).toEqual([
+      { cmd: "recipes graph inspect rcp:soup", note: "one dish" },
+    ]);
   });
 
   it("hints at a first-time user in the fork's own name", async () => {

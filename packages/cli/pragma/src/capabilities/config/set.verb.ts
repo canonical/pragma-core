@@ -30,8 +30,8 @@ const setVerb: VerbSpec<Record<string, unknown>, ConfigFieldResult> = {
   summary: "Set a config field by name.",
   doc: "Write a global config field by name. `key` is one of `tier`, `channel`, or `detail`; clearing a field is `config unset <key>`'s job, and the values that used to double as clear-markers are refused. Written to the global layer only — project configs are authored by hand.",
   useWhen:
-    "when asked to change a setting, such as making one product's tier the default for every read",
-  example: { key: "tier", value: "apps/lxd" },
+    "when asked to change a setting, such as which release channel to follow",
+  example: { key: "channel", value: "experimental" },
   params: [
     {
       kind: "enum",
@@ -51,12 +51,9 @@ const setVerb: VerbSpec<Record<string, unknown>, ConfigFieldResult> = {
   ],
   output: { formatters: configFieldFormatters },
   examples: [
-    {
-      cmd: `${BIN_NAME} config set tier apps/lxd`,
-      note: "scope reads to a tier",
-    },
     { cmd: `${BIN_NAME} config set channel experimental` },
-    { cmd: `${BIN_NAME} config unset tier`, note: "clear the tier" },
+    { cmd: `${BIN_NAME} config set detail detailed` },
+    { cmd: `${BIN_NAME} config unset channel`, note: "clear the channel" },
   ],
   capability: {
     needsStore: false,

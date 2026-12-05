@@ -228,13 +228,13 @@ export const ontologyLookupVerb = asVerb({
   summary: "Look up a namespace's classes (hierarchy + counts) and properties.",
   useWhen:
     "before writing a raw query, to find the real class and property names under one prefix",
-  example: { prefix: "ds" },
+  example: { prefix: "owl" },
   params: BY_NAME_PARAMS,
   output: { formatters: ontologyShowFormatters },
   examples: [
-    { cmd: `${BIN_NAME} ontology lookup ds` },
-    { cmd: `${BIN_NAME} ontology lookup ds --properties` },
-    { cmd: `${BIN_NAME} ontology lookup ds --class Component` },
+    { cmd: `${BIN_NAME} ontology lookup owl` },
+    { cmd: `${BIN_NAME} ontology lookup owl --properties` },
+    { cmd: `${BIN_NAME} ontology lookup owl --class Class` },
   ],
   disclosure: BY_NAME_DISCLOSURE,
   capability: BY_NAME_CAPABILITY,

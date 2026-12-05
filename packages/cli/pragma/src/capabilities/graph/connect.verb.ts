@@ -102,9 +102,9 @@ function bounded(
 const connectVerb: VerbSpec<Record<string, unknown>, ConnectResult> = {
   path: ["graph", "connect"],
   summary: "Show the shortest relation paths between two entities.",
-  doc: "Finds every shortest path of RELATION edges between two entities, and says which kind of nothing it found when there is no path. An edge counts as a relation only where it does not fan out into a roster — membership of a class, a tier or a family is answered by that noun's list verb, not by a path — so most pairs are correctly reported as unconnected. Address each endpoint by prefixed name (ds:global.component.button) or absolute IRI. Every answer states the hop limit, the fan-in threshold, and the packs searched.",
+  doc: "Finds every shortest path of RELATION edges between two entities, and says which kind of nothing it found when there is no path. An edge counts as a relation only where it does not fan out into a roster — membership of a class, a tier or a family is answered by that noun's list verb, not by a path — so most pairs are correctly reported as unconnected. Address each endpoint by prefixed name (owl:Class) or absolute IRI. Every answer states the hop limit, the fan-in threshold, and the packs searched.",
   useWhen: "when asked whether and how two things are related",
-  example: { a: "ds:global.component.button", b: "dt:color.text" },
+  example: { a: "owl:Class", b: "rdfs:Class" },
   params: [
     {
       kind: "string",
@@ -138,12 +138,12 @@ const connectVerb: VerbSpec<Record<string, unknown>, ConnectResult> = {
   output: { formatters: connectFormatters },
   examples: [
     {
-      cmd: `${BIN_NAME} graph connect ds:global.component.button dt:color.text`,
-      note: "a block and a token symbol",
+      cmd: `${BIN_NAME} graph connect owl:Class rdfs:Class`,
+      note: "two classes",
     },
     {
-      cmd: `${BIN_NAME} graph connect ds:global.component.button ds:apps.pattern.datatable --format json`,
-      note: "an honest unlinked answer, with the policy it was found under",
+      cmd: `${BIN_NAME} graph connect owl:Class rdfs:Class --format json`,
+      note: "the answer with the policy it was found under",
     },
   ],
   capability: {

@@ -24,9 +24,9 @@ const inspectVerb: VerbSpec<Record<string, unknown>, InspectResult> = {
   path: ["graph", "inspect"],
   summary:
     "Show every triple where a URI is the subject, grouped by predicate.",
-  doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI.",
+  doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (owl:Class) or absolute IRI.",
   useWhen: "when asked for everything recorded about one identifier",
-  example: { uri: "ds:global.component.button" },
+  example: { uri: "owl:Class" },
   params: [
     {
       kind: "string",
@@ -45,9 +45,9 @@ const inspectVerb: VerbSpec<Record<string, unknown>, InspectResult> = {
   // was one an agent could not actually reach.
   disclosure: { levels: [...DETAIL_LEVELS], default: DEFAULT_DETAIL_LEVEL },
   examples: [
-    { cmd: `${BIN_NAME} graph inspect ds:global.component.button` },
+    { cmd: `${BIN_NAME} graph inspect owl:Class` },
     {
-      cmd: `${BIN_NAME} graph inspect https://ds.canonical.com/global.component.button`,
+      cmd: `${BIN_NAME} graph inspect http://www.w3.org/2002/07/owl#Class`,
     },
   ],
   capability: {

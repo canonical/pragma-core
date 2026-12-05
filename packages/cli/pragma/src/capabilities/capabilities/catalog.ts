@@ -10,13 +10,15 @@
  * hand-maintained list, which drifted to name retired tools).
  *
  * Pure + zod-free: it reads only `emitSurface` (itself fast-path-safe), so the
- * verb's storeless guarantee holds. The conventions + discovery strings live
- * here, on the distribution's side — they name its tools and tiers — and reach
- * the kernel's handshake instructions as data ({@link ORIENTATION}), so the two
- * can never diverge and the kernel names no tool.
+ * verb's storeless guarantee holds. The conventions + discovery strings are
+ * assembled here from what is true of every graph plus the sentences the
+ * distribution declares (`DistributionConfig.orientation`), and reach the
+ * kernel's handshake instructions as data ({@link ORIENTATION}), so the two can
+ * never diverge and the kernel names no domain tool.
  */
 
 import { BIN_NAME, PROGRAM_DESCRIPTION, VERSION } from "../../constants.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { renderCall } from "../../kernel/spec/call.js";
 import { exampleCall, verbCategory } from "../../kernel/spec/guidance.js";
 import type {
@@ -32,34 +34,27 @@ import type {
   ToolCounts,
 } from "./types.js";
 
+/** What the distribution tells an agent about its graph. */
+const orientation = installedDistribution().config.orientation ?? {};
+
 /**
- * The four orientation conventions — the single source both the `capabilities`
+ * The orientation conventions — the single source both the `capabilities`
  * tool and the MCP handshake read, so the two cannot contradict each other.
- * `model` says what is true of each half separately: the TIER hierarchy scopes
- * a read of a tiered noun and names the argument that widens it; the CHANNEL is
- * data on the entity and scopes nothing.
+ * `model` is the distribution's account of how its graph is scoped, present
+ * only when it declares one.
  */
-export const CONVENTIONS = {
+export const CONVENTIONS: CapabilitiesData["conventions"] = {
   // `help` is authored as a bare phrase (`--help` renders it as one), so the
   // self-description trails in parentheses rather than after a period this
   // string would have to add — a fork writing "Explore the recipe graph."
   // otherwise reads "recipe graph.. A CLI and MCP server…".
   system: `${BIN_NAME} — ${PROGRAM_DESCRIPTION} (a CLI and MCP server over a knowledge graph).`,
-  model:
-    'Reads of tiered entities are SCOPED to the top-level tiers (global > apps > apps_lxd): pass tier: "<name>" for that tier plus its ancestors, or tier: "all". Each answer states its scope; channels scope nothing.',
+  ...(orientation.model === undefined ? {} : { model: orientation.model }),
   querying:
     "The data is an RDF graph; prefixed IRIs (prefix:name) identify entities, and ontology_list names the prefixes that exist.",
   mutations:
     "Mutating tools are plan-first: call once WITHOUT confirm to get a plan (meta.planOnly, no writes), then repeat the call with confirm: true to execute.",
-} as const;
-
-/**
- * The words people use are not the noun the tools carry: an agent looking for a
- * "component" tool finds none. Said exactly twice — here, in the handshake, and
- * in `block_list`'s own `useWhen` — and not a third time in the catalogue.
- */
-export const BLOCKS_SENTENCE =
-  "Components, patterns, layouts and subcomponents are all blocks: read every one of them through the block tools (block_list, block_lookup).";
+};
 
 /**
  * Build the discovery sequence, deriving the sample list from the tools that
@@ -93,8 +88,11 @@ export function buildDiscoverySequence(
     {
       stage: 4,
       tool: "domain tools",
-      purpose:
-        "Query specific entities — block_list, standard_lookup, etc. Each tool description opens with the question it answers.",
+      purpose: `Query specific entities${
+        orientation.domainTools === undefined
+          ? ""
+          : ` — ${orientation.domainTools.join(", ")}, etc`
+      }. Each tool description opens with the question it answers.`,
     },
   ];
 }
@@ -105,7 +103,11 @@ export function buildDiscoverySequence(
  * tool index and states the plan-first rule beside the write tools it lists).
  */
 export const ORIENTATION: McpOrientation = {
-  conventions: [CONVENTIONS.system, CONVENTIONS.model, BLOCKS_SENTENCE],
+  conventions: [
+    CONVENTIONS.system,
+    ...(CONVENTIONS.model === undefined ? [] : [CONVENTIONS.model]),
+    ...(orientation.notes ?? []),
+  ],
 };
 
 /** The output modes v2 renders (dropped "text" → "plain"; condensed retired). */

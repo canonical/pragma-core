@@ -42,7 +42,8 @@ export interface CapabilitiesData {
   readonly version: string;
   readonly conventions: {
     readonly system: string;
-    readonly model: string;
+    /** How reads are scoped, when the distribution declares it. */
+    readonly model?: string;
     readonly querying: string;
     /** The plan-first/confirm gate every mutating tool follows (D2). */
     readonly mutations: string;

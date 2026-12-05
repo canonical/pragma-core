@@ -3,19 +3,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GetPromptRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  BLOCKS_SENTENCE,
-  CONVENTIONS,
-} from "../../../../capabilities/capabilities/catalog.js";
+import { CONVENTIONS } from "../../../../capabilities/capabilities/catalog.js";
 import { capabilities } from "../../../../capabilities/index.js";
 import type { McpHarness } from "../../../../testing/helpers/projectMcp.js";
 import { projectMcp } from "../../../../testing/helpers/projectMcp.js";
+import { installedDistribution } from "../../../distribution/registry.js";
 import type { PragmaRuntime } from "../../../runtime/types.js";
 import { emitSurface, toolName } from "../../../spec/emitSurface.js";
 import type { CapabilityModule, VerbSpec } from "../../../spec/types.js";
 import { buildInstructions, INSTRUCTIONS_MAX_CHARS } from "../instructions.js";
 import { fillTemplate, promptProvider } from "./provider.js";
 import { readPrompts } from "./source.js";
+
+/** The sentence this distribution declares about blocks, in its orientation. */
+const BLOCKS_SENTENCE =
+  installedDistribution().config.orientation?.notes?.[0] ?? "";
 
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-prompts-"));
 

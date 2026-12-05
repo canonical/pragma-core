@@ -41,8 +41,13 @@ import type {
 } from "../../kernel/runtime/types.js";
 import type { VerbSpec } from "../../kernel/spec/types.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
+import { capabilities } from "../index.js";
 import type { ConnectPath, ConnectResult } from "./connect.types.js";
-import { graphModule } from "./index.js";
+
+/** The graph noun as this distribution registers it — worded with its examples. */
+const graphModule = capabilities.find(
+  (module) => module.name === "graph",
+) as (typeof capabilities)[number];
 
 const connect = graphModule.verbs.find(
   (v) => verbKey(v.path) === "graph connect",

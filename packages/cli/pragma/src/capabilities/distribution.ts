@@ -19,7 +19,9 @@
  * modules may be replaced.
  */
 
+import { BIN_NAME } from "../constants.js";
 import { installedDistribution } from "../kernel/distribution/registry.js";
+import type { VerbWording } from "../kernel/distribution/types.js";
 import { compileStoryModule } from "../kernel/packs/compile.js";
 import {
   distributionSource,
@@ -27,7 +29,7 @@ import {
   type PackDefinition,
 } from "../kernel/packs/types.js";
 import { DEFAULT_PREFIX_MAP } from "../kernel/render/index.js";
-import type { CapabilityModule } from "../kernel/spec/index.js";
+import type { CapabilityModule, VerbSpec } from "../kernel/spec/index.js";
 
 const { config, configFile } = installedDistribution();
 
@@ -61,3 +63,48 @@ export const storyModules: ReadonlyMap<string, CapabilityModule> = new Map(
     ),
   ]),
 );
+
+/**
+ * Put the distribution's wording on one verb: the fields it declares replace
+ * the kernel's neutral ones, and its examples are spelled with the binary name.
+ */
+function wordVerb(verb: VerbSpec, wording: VerbWording | undefined): VerbSpec {
+  if (wording === undefined) return verb;
+  const { examples, ...text } = wording;
+  return {
+    ...verb,
+    ...text,
+    ...(examples === undefined
+      ? {}
+      : {
+          examples: examples.map(({ args, note }) => ({
+            cmd: `${BIN_NAME} ${args}`,
+            ...(note === undefined ? {} : { note }),
+          })),
+        }),
+  };
+}
+
+/**
+ * The kernel's own modules, worded for this distribution
+ * (`DistributionConfig.verbs`, keyed by verb path). A module none of whose
+ * verbs is worded is returned as it is.
+ *
+ * @param modules - The authored modules.
+ * @returns The same modules, their verbs carrying the distribution's wording.
+ */
+export function wordModules(
+  modules: readonly CapabilityModule[],
+): readonly CapabilityModule[] {
+  const wording = config.verbs ?? {};
+  return modules.map((module) =>
+    module.verbs.some((verb) => verb.path.join(" ") in wording)
+      ? {
+          ...module,
+          verbs: module.verbs.map((verb) =>
+            wordVerb(verb, wording[verb.path.join(" ")]),
+          ),
+        }
+      : module,
+  );
+}

@@ -48,6 +48,45 @@ export interface DeclaredVocabulary {
 }
 
 /**
+ * What an agent is told about the distribution's graph when it connects — in
+ * the MCP handshake and in the `capabilities` answer. Each sentence is the
+ * distribution's: the kernel only says what is true of every graph.
+ */
+export interface Orientation {
+  /** How reads of the graph are scoped and organised (`conventions.model`). */
+  readonly model?: string;
+  /** Further sentences the handshake carries after the model. */
+  readonly notes?: readonly string[];
+  /** The domain tools the discovery sequence names as examples. */
+  readonly domainTools?: readonly string[];
+  /** A prefixed name the resource template describes as an example. */
+  readonly exampleEntity?: string;
+}
+
+/**
+ * A help example a distribution writes for a kernel verb: the words after the
+ * binary name, which the kernel spells for the distribution.
+ */
+export interface ExampleDeclaration {
+  readonly args: string;
+  readonly note?: string;
+}
+
+/**
+ * The words a distribution puts on one of the kernel's own verbs, in place of
+ * the kernel's neutral ones: what help, the reference and the tool catalogue
+ * show. Only wording — never a param, a capability or a behaviour.
+ */
+export interface VerbWording {
+  readonly summary?: string;
+  readonly doc?: string;
+  readonly useWhen?: string;
+  /** The verb's example call, as params. */
+  readonly example?: Readonly<Record<string, unknown>>;
+  readonly examples?: readonly ExampleDeclaration[];
+}
+
+/**
  * A distribution's configuration: its identity, its packs and the nouns they
  * declare, and the lowest config layer every read starts from. It is validated
  * by the same `parseRawConfig` as a global or project layer, so `name`,
@@ -62,6 +101,10 @@ export interface DistributionConfig extends RawConfig {
   readonly issuesUrl: string;
   /** The packs the distribution reads, with the stories they supply. */
   readonly packs?: readonly DistributionPack[];
+  /** What an agent is told about the graph when it connects. */
+  readonly orientation?: Orientation;
+  /** Wording for the kernel's own verbs, by verb path (`"graph inspect"`). */
+  readonly verbs?: Readonly<Record<string, VerbWording>>;
 }
 
 /**
