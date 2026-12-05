@@ -1,0 +1,18 @@
+name: Detect a census diff
+description: Reports whether the regenerated anatomy census differs from the committed one.
+inputs:
+  working-directory:
+    description: "The design-system package folder, where the sync runs."
+    required: true
+outputs:
+  diff:
+    description: "'true' when anatomies/census.json changed; unset otherwise."
+    value: ${{ steps.diff.outputs.diff }}
+runs:
+  using: composite
+  steps:
+    - name: Compare the census with the committed one
+      id: diff
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: ${{ github.action_path }}/detect-census-diff.sh
