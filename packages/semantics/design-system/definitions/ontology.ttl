@@ -70,30 +70,35 @@ ds:Component
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Component" ;
+    ds:sort 2.0 ;
     skos:definition "An implementable piece of user interface defined by its appearance and behaviour" .
 
 ds:Pattern
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Pattern" ;
+    ds:sort 3.0 ;
     skos:definition "A reusable solution to a recurring user problem in a specific context" .
 
 ds:Layout
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Layout" ;
+    ds:sort 4.0 ;
     skos:definition "Layouts are an opinionated division of space to navigate a domain of information." .
 
 ds:Subcomponent
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Subcomponent" ;
+    ds:sort 1.0 ;
     skos:definition "A named part of a Component that has design-system identity but is typically not used independently outside its parent" .
 
 ds:Group
     a owl:Class ;
     rdfs:subClassOf ds:UIBlock ;
     rdfs:label "Group" ;
+    ds:sort 2.5 ;
     skos:definition "A set of sibling UIBlocks documented and used together as a collective unit, where the collection itself carries design-system identity distinct from its members (e.g. a coherent icon set, a family of related chips). Distinct from a Layout (which arranges space) and a Pattern (a single situated solution): a Group's identity is the collection." .
 
 ###############################################################################
@@ -122,24 +127,28 @@ ds:ThemeModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Theme Modifier" ;
+    ds:sort 1.0 ;
     skos:definition "A modifier that expresses a brand. It is set at shell level, changes how blocks are perceived, and cascades to every child." .
 
 ds:ModeModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Mode Modifier" ;
+    ds:sort 2.0 ;
     skos:definition "A modifier that adapts the interface to its user and their environment, such as color, contrast, color vision or density. It is set at shell level, changes how blocks are perceived, and cascades to every child." .
 
 ds:SurfaceModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Surface Modifier" ;
+    ds:sort 3.0 ;
     skos:definition "A modifier that places a block on a layer of its surface stack. It is set at layout or local level, changes how blocks are perceived, and resets with each elevated layer, which starts a new stack." .
 
 ds:SemanticModifier
     a owl:Class ;
     rdfs:subClassOf ds:Modifier ;
     rdfs:label "Semantic Modifier" ;
+    ds:sort 4.0 ;
     skos:definition "A modifier that says what a block means, such as its importance, criticality or release stage. It is set on the block itself, changes how the block is understood and sometimes how it is perceived, and does not cascade." .
 
 ds:Property
@@ -220,10 +229,9 @@ ds:summary
 
 ds:sort
     a owl:DatatypeProperty, owl:FunctionalProperty ;
-    rdfs:domain ds:Entity ;
     rdfs:range xsd:decimal ;
     rdfs:label "sort" ;
-    skos:definition "The entity's position among the members of its set, such as a tier among tiers or a modifier among the values of its family. Lower values come first; equal values have no order between them." .
+    skos:definition "The position of an entity among the members of its set, such as a tier among tiers or a modifier among the values of its family, or of a type class among its sibling classes, such as ds:ModeModifier among the modifier types. Lower values come first; equal values have no order between them. It has no rdfs:domain, because it describes classes as well as entities." .
 
 ds:version
     a owl:DatatypeProperty, owl:FunctionalProperty ;
