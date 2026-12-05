@@ -53,5 +53,5 @@
     },
     "$type": "color"
   },
-  "$description": "Criticality: error context."
+  "$description": "Severity: error context."
 }

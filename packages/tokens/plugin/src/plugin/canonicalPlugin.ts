@@ -66,7 +66,7 @@ export default function canonicalPlugin(options: CanonicalPluginOptions = {}) {
   const surfaceResets = options.profile?.surfaceResets ?? SURFACE_RESETS;
   const families = options.families ?? [
     "anticipation",
-    "criticality",
+    "severity",
     "emphasis",
     "importance",
     "lifecycle",

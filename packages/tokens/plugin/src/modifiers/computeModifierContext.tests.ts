@@ -111,14 +111,14 @@ describe("computeModifierContext", () => {
     };
     const overlay = {
       "color.foreground.checkbox.unselected": token(
-        ["color.foreground.input", "color.foreground.input.success"],
-        { colorSpace: "oklch", components: [0.5, 0.1, 140], alpha: 1 },
+        ["color.foreground.input", "color.foreground.input.error"],
+        { colorSpace: "oklch", components: [0.5, 0.1, 25], alpha: 1 },
       ),
     };
 
     const result = computeModifierContext(
-      "criticality",
-      "success",
+      "severity",
+      "error",
       base,
       overlay,
     );
@@ -126,7 +126,7 @@ describe("computeModifierContext", () => {
       {
         type: "Declaration",
         property: "--modifier-color-foreground-checkbox-unselected",
-        value: "var(--color-foreground-input-success)",
+        value: "var(--color-foreground-input-error)",
       },
     ]);
   });

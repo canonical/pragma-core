@@ -41,5 +41,5 @@
     },
     "$type": "color"
   },
-  "$description": "Criticality: information context."
+  "$description": "Severity: information context."
 }
