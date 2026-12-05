@@ -392,7 +392,7 @@ ds:modifierSubclass
     rdfs:domain ds:ModifierFamily ;
     rdfs:range owl:Class ;
     rdfs:label "modifierSubclass" ;
-    skos:definition "The modifier subclass every value of this family belongs to: ds:ThemeModifier, ds:ModeModifier, ds:SurfaceModifier or ds:SemanticModifier. The values themselves stay typed ds:Modifier." .
+    skos:definition "The modifier subclass every value of this family belongs to: ds:ThemeModifier, ds:ModeModifier, ds:SurfaceModifier or ds:SemanticModifier. Each value of the family is typed with that subclass." .
 
 ###############################################################################
 # 7. PROPERTIES - Class-Specific
