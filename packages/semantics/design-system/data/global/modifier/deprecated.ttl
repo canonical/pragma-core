@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier.deprecated a ds:Modifier;
+ds:global.modifier.deprecated a ds:SemanticModifier;
     ds:name "Deprecated";
     ds:summary "";
     ds:modifierFamily ds:global.modifier_family.support.

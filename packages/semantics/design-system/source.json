@@ -9,6 +9,7 @@
       "uiBlockTypes": "grid-bahkR65Cvp",
       "tiers": "grid-KdW0T6RE3B",
       "modifierFamilies": "grid-2diO06C-8N",
+      "modifierSubclasses": "TODO-modifier-subclasses-grid-id",
       "modifiers": "grid-aygAVqOfFj",
       "properties": "grid-20chnVyhaz",
       "tags": "grid-lWjILO8uln",
@@ -130,7 +131,7 @@
             "@id": "ds:tier",
             "@type": "@id"
           },
-          "subclass_uri": {
+          "subclass": {
             "@id": "ds:modifierSubclass",
             "@type": "@id"
           }
@@ -155,7 +156,8 @@
             "@type": "@id"
           }
         },
-        "class": "ds:Modifier",
+        "class": "{subclass}",
+        "classFallback": "ds:Modifier",
         "uriTemplate": "{uri}",
         "rowFilter": {
           "nonEmpty": [
@@ -264,6 +266,10 @@
       "modifierFamilies": {
         "uriTemplate": "{uri}",
         "keyColumn": "name"
+      },
+      "modifierSubclasses": {
+        "uriTemplate": "ds:{id}",
+        "keyColumn": "id"
       },
       "modifiers": {
         "uriTemplate": "{uri}",
