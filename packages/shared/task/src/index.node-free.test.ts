@@ -68,4 +68,4 @@ describe("base entry (@canonical/task)", () => {
     expect(typeof base.TaskExecutionError).toBe("function");
   });
 });
-// Measurement marker: run 11
+// Measurement marker: run 12
