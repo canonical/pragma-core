@@ -6,7 +6,7 @@ Standards documentation generated from the code-standards ontology.
 
 - [CI](./ci.md) (4)
 - [Code](./code.md) (10)
-- [CSS](./css.md) (15)
+- [CSS](./css.md) (25)
 - [Git](./git.md) (7)
 - [Icons](./icons.md) (8)
 - [Lit](./lit.md) (13)
