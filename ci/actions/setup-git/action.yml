@@ -1,5 +1,5 @@
-name: Setup Git CLI
-description: Sets up the Git CLI context
+name: Set the committer identity
+description: Sets the name and email the release commit is made with
 inputs:
   name:
     required: true

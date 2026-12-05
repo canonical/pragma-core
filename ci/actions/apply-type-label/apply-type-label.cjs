@@ -16,7 +16,7 @@
  */
 
 // The closed type vocabulary, which must stay in step with the `types:` input
-// given to `amannn/action-semantic-pull-request` in `pr-lint.yml`: that job
+// given to `amannn/action-semantic-pull-request` in the title lint workflow: that job
 // decides which titles are legal, this one labels them.
 const TYPES = ["feat", "fix", "docs", "refactor", "chore", "test", "ci", "revert"];
 const BREAKING = "breaking";

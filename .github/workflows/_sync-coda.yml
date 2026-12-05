@@ -1,0 +1,166 @@
+# The Coda sync, called by one thin workflow per trigger: daily and on demand.
+name: Coda data sync
+
+on:
+  workflow_call:
+    inputs:
+      trigger:
+        description: "Trigger label for the pull request title (e.g. Daily, Manual)"
+        required: true
+        type: string
+      allow_shrink:
+        description: "Bypass the fail-closed content-loss guards for an intentional large deletion"
+        required: false
+        default: false
+        type: boolean
+      allow_malformed_rows:
+        description: "Sync anyway despite upstream rows whose uri is present but malformed"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  sync:
+    name: Design-system data synced from Coda
+    runs-on: ubuntu-latest
+    # Deployable from main only; holds SUPERHUMAN_DOCS_API_KEY and SUPERHUMAN_DOCS_SYNC_TOKEN, so
+    # no pull request branch can read them.
+    environment: sync
+    defaults:
+      run:
+        # design-system was absorbed into this folder; every relative path below is inside it.
+        working-directory: packages/semantics/design-system
+    # contents: write — push the regenerated data/ back to the branch.
+    # Without this the default GITHUB_TOKEN is read-only and `git push` fails
+    # with "Write access to repository not granted" (HTTP 403).
+    # A census that moved and a blocked sync are both reported in the run summary.
+    permissions:
+      contents: write
+    env:
+      # Escape hatch consumed by the transform delta guards
+      # (src/transform/deltaGuards.ts) and the content-loss script
+      # (src/scripts/checkDataDeletion.ts).
+      SYNC_ALLOW_SHRINK: ${{ inputs.allow_shrink && '1' || '0' }}
+      # Separate escape hatch for the malformed-row guard
+      # (src/transform/deltaGuards.ts): allowing an intentional mass deletion
+      # must not also wave through rows the source is losing by accident.
+      SYNC_ALLOW_MALFORMED_ROWS: ${{ inputs.allow_malformed_rows && '1' || '0' }}
+    steps:
+      # SUPERHUMAN_DOCS_SYNC_TOKEN, not GITHUB_TOKEN: GitHub starts no workflow for a push or a
+      # pull request made with the workflow's own token, so the pull request checks would never run on the sync
+      # pull request and auto-merge would wait forever.
+      - name: Check out the repository with the sync token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          token: ${{ secrets.SUPERHUMAN_DOCS_SYNC_TOKEN }}
+          # Persist the token so the later `git push` is authenticated with it.
+          persist-credentials: true
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install the dependencies
+        run: bun install
+
+      # The transform's guard admits a registered exception (a cell still in the
+      # retired notation, a dangling reference) through anatomies/register.yaml,
+      # which is generated and never committed — so it is regenerated from the
+      # committed corpus BEFORE the transform runs, or the guard would refuse the
+      # sync over exceptions the corpus already admits. The run after the build
+      # regenerates it and the census over the new data.
+      - name: Regenerate the register from the committed corpus
+        run: bun src/cli.ts anatomies validate --write-register
+
+      # Fail-closed layers 1+2: the transform aborts (leaving data/ untouched)
+      # on a table missing from the extract, a table that yields zero
+      # subjects, an upstream row whose uri is present but malformed, or a
+      # large shrink vs the committed dataset.
+      - name: Regenerate data from Coda
+        uses: ./.github/actions/sync-coda/regenerate-data
+        env:
+          CODA_API_KEY: ${{ secrets.SUPERHUMAN_DOCS_API_KEY }}
+        with:
+          working-directory: packages/semantics/design-system
+
+      # Fail-closed on a finding, as the deletion guard is: an unregistered symbol
+      # stops the sync; an anatomy that does not parse does not, as the transform
+      # skipped it and the report below lists it. It is NOT gated on the diff — the
+      # document is the editing surface, so a census that moved is the ordinary case
+      # and the regeneration is what keeps it current. The run also rewrites
+      # `anatomies/register.yaml`, which is not committed and so is neither staged
+      # nor diffed.
+      - name: Validate the anatomies and regenerate the census
+        run: bun src/cli.ts anatomies validate --write-register
+
+      # Detected BEFORE the staging below: once `git add` has run, only
+      # `git diff --cached` sees anything. `--exit-code` is deliberately not used —
+      # a diff here is a success path, not a failure.
+      - name: Detect a census diff
+        id: census-diff
+        uses: ./.github/actions/sync-coda/detect-census-diff
+        with:
+          working-directory: packages/semantics/design-system
+
+      # Fail-closed layer 3: final safety net on the actual git diff. Refuses
+      # to commit when the regeneration LOSES committed content — deletions
+      # that nothing added back — per the net-loss thresholds in
+      # src/scripts/evaluateDataDeletion.ts. Content rewritten in place
+      # (large deletions with comparable additions) is allowed through.
+      - name: Check the deletion threshold
+        uses: ./.github/actions/sync-coda/check-deletion
+        with:
+          working-directory: packages/semantics/design-system
+
+      # A run that passed can still have left rows or references out: either an escape
+      # hatch let a guard through, or a dangling reference was skipped as a warning.
+      # Both are written to the run's summary and carried into the pull request body,
+      # so a sync that dropped something never reads as a clean one.
+      - name: Report what the sync left out
+        uses: ./.github/actions/sync-coda/report-left-out
+        with:
+          allow-shrink: ${{ env.SYNC_ALLOW_SHRINK }}
+
+      # A pull request, not a push to main: main requires one, and the pull request checks test the sync before
+      # it lands. It merges itself (squash) once the required checks are green.
+      - name: Open the sync pull request and let it merge itself
+        uses: ./.github/actions/sync-coda/open-pull-request
+        env:
+          GH_TOKEN: ${{ secrets.SUPERHUMAN_DOCS_SYNC_TOKEN }}
+        with:
+          working-directory: packages/semantics/design-system
+          title: "chore(design-system): sync data from Coda [${{ inputs.trigger }}]"
+          run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      # The daily commit is unreviewed, so a census that moved is announced in the
+      # run's summary, with a notice on the run page, rather than gated. Its own
+      # step and not the failure step's: that one is guarded `if: failure()`, and
+      # this is a success path — the validation exits 0, the widened `git add`
+      # stages the census, and the commit lands. `continue-on-error` so it can
+      # never gate.
+      - name: Summarize the census diff
+        if: steps.census-diff.outputs.diff == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/sync-coda/summarize-census-diff
+        with:
+          working-directory: packages/semantics/design-system
+          trigger: ${{ inputs.trigger }}
+
+      # Name WHICH guard tripped, in the job summary rather than only in the
+      # log. Diagnosing a blocked sync means knowing the cause, and reading it
+      # out of 40 tailed log lines is how 23 consecutive runs of the same
+      # failure came to be read as a threshold problem. Runs only on failure,
+      # so an ordinary sync stays as quiet as before.
+      - name: Name the failing guard
+        if: failure()
+        uses: ./.github/actions/sync-coda/name-failing-guard
+
+      # Blank rows are routine — Coda creates one whenever someone clicks into
+      # the last row of a grid — so they must never fail the sync. But they
+      # must not be invisible either: unseen blanks are untidied blanks, and
+      # they used to surface only as an unexplained deletion count in a guard.
+      # Success-only, and silent when the document is clean.
+      - name: Note blank rows in the summary
+        if: success()
+        uses: ./.github/actions/sync-coda/note-blank-rows
