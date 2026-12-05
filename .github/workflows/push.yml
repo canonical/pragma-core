@@ -16,7 +16,20 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        id: setup
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
+
+        # Main's cache is the one every pull request falls back to. The check
+        # and test jobs restore this exact key, so only this job saves it.
+      - name: Save the Nx cache
+        if: ${{ steps.setup.outputs.nx-cache-hit != 'true' }}
+        uses: ./ci/actions/nx-cache-save
+        with:
+          key: ${{ steps.setup.outputs.nx-cache-key }}
+          max-age-days: 7
 
   check:
     name: Code quality checks
@@ -29,7 +42,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Code quality checks
         run: bun run check
@@ -45,7 +61,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Test
         run: bun run test

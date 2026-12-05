@@ -45,11 +45,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Validate input
-        run: |
-          if [[ "${{ github.ref }}" != "${{ env.MAIN_BRANCH }}" ]]; then
-            echo "This action can only be run on the main branch"
-            exit 1
-          fi
+        uses: ./.github/actions/require-branch
+        with:
+          ref: ${{ github.ref }}
+          expected: ${{ env.MAIN_BRANCH }}
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -57,7 +56,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
   check:
     name: Code quality checks
@@ -70,7 +72,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Code quality checks
         run: bun run check
@@ -86,7 +91,10 @@ jobs:
           fetch-depth: 1
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Test
         run: bun run test
@@ -98,7 +106,7 @@ jobs:
     environment: release
     needs: [check, test]
     outputs:
-      VERSION: ${{ steps.lerna_version.outputs.VERSION }}
+      VERSION: ${{ steps.lerna_version.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -107,14 +115,30 @@ jobs:
           fetch-depth: 0
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
+
+      - name: Set the committer identity
+        uses: ./ci/actions/setup-git
+        with:
+          # The committer is the person who dispatched the release.
+          name: ${{ github.actor }}
+          email: webteam@canonical.com
 
       - name: Bump package versions, commit, tag, and push to Git (re-bump if main moved)
         id: lerna_version
-        uses: ./.github/actions/lerna-version
+        uses: ./ci/actions/lerna-version
         with:
-          release_type: ${{ github.event.inputs.release_type }}
-          force_publish: ${{ github.event.inputs.force_publish }}
+          release-type: ${{ github.event.inputs.release_type }}
+          tag-prefix: v
+          force-publish: ${{ github.event.inputs.force_publish }}
+          attempts: "3"
+          # Refreshes the CLI's embedded pack, so a release ships a graph snapshot
+          # current with its own tag. The manifest's contentHash is the verdict on
+          # upstream movement: the generated files churn on every run.
+          regenerate-command: bun run --cwd packages/cli/pragma bundle
 
   publish:
     name: Publish packages
@@ -141,7 +165,10 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Environment
-        uses: ./.github/actions/setup-env
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
 
       - name: Setup Node, authenticate with NPM registry
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -150,13 +177,16 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - name: Publish packages
-        uses: ./.github/actions/npm-publish
+        uses: ./ci/actions/npm-publish
         with:
           version: ${{ env.VERSION }}
 
       - name: Create GitHub Release with artifacts
-        uses: ./.github/actions/github-release
+        uses: ./ci/actions/github-release
         env:
           GH_TOKEN: ${{ github.token }}
         with:
           version: ${{ env.VERSION }}
+          tag-prefix: v
+          # Core attaches no file to its releases.
+          files: ""
