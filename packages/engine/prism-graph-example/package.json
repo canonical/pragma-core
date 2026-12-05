@@ -1,7 +1,7 @@
 {
   "name": "@canonical/prism-graph-example",
   "description": "A hand-written provider of the Prism contract over a fictional metro network, built without the engine, so the contract is proven by an implementation of its own",
-  "version": "0.49.0",
+  "version": "0.50.0",
   "private": true,
   "type": "module",
   "module": "dist/esm/index.js",
@@ -46,7 +46,7 @@
     "test:vitest:watch": "vitest"
   },
   "dependencies": {
-    "@canonical/prism-contract": "^0.49.0",
+    "@canonical/prism-contract": "^0.50.0",
     "graphql": "17.1.0"
   },
   "devDependencies": {

@@ -162,7 +162,7 @@
     },
     "packages/engine/prism-contract": {
       "name": "@canonical/prism-contract",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "devDependencies": {
         "@biomejs/biome": "2.6.9",
         "@canonical/biome-config": "^0.49.0",
@@ -182,9 +182,9 @@
     },
     "packages/engine/prism-graph-example": {
       "name": "@canonical/prism-graph-example",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "dependencies": {
-        "@canonical/prism-contract": "^0.49.0",
+        "@canonical/prism-contract": "^0.50.0",
         "graphql": "17.1.0",
       },
       "devDependencies": {
