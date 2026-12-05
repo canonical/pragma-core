@@ -139,6 +139,7 @@ describe("Svelte application generator", () => {
     );
   });
 
+  // Sixteen full renders run past the 5 s default on a loaded CI runner.
   it("scaffolds every file present in the templates directory", async () => {
     const templatesDir = fileURLToPath(new URL("./templates", import.meta.url));
     const expected = readdirSync(templatesDir, { recursive: true })
@@ -160,7 +161,7 @@ describe("Svelte application generator", () => {
       }
     }
     expect(expected.filter((file) => !written.has(file))).toEqual([]);
-  });
+  }, 60_000);
 
   for (const rendering of ["ssr", "spa"] as const) {
     for (const forms of [false, true]) {
