@@ -66,14 +66,20 @@ describe("application/react generator", () => {
     expect(filePaths).toContain("my-app/.browserslistrc");
     expect(filePaths).toContain("my-app/src/formatDocumentTitle.ts");
     expect(filePaths).toContain("my-app/src/client/entry.tsx");
-    expect(filePaths).toContain("my-app/src/server/entry.tsx");
-    expect(filePaths).toContain("my-app/src/server/renderer.tsx");
-    expect(filePaths).toContain("my-app/src/server/server.express.ts");
+    expect(filePaths).toContain("my-app/src/Shell.tsx");
+    expect(filePaths).toContain("my-app/src/types.ts");
+    expect(filePaths).toContain("my-app/src/client/readInitialData.ts");
+    expect(filePaths).toContain("my-app/src/client/entry.test.tsx");
+    expect(filePaths).toContain("my-app/src/server/renderPage.tsx");
+    expect(filePaths).toContain("my-app/src/server/renderPage.test.tsx");
+    expect(filePaths).toContain("my-app/src/server/readOrigin.ts");
     expect(filePaths).toContain("my-app/src/server/server.bun.ts");
-    expect(filePaths).toContain("my-app/src/server/preview.express.ts");
     expect(filePaths).toContain("my-app/src/server/preview.bun.ts");
+    // One server stack: Bun, unless Express is asked for.
+    expect(filePaths).not.toContain("my-app/src/server/server.express.ts");
+    expect(filePaths).not.toContain("my-app/src/server/preview.express.ts");
     expect(filePaths).toContain("my-app/public/robots.txt");
-    expect(filePaths).toContain("my-app/src/sitemap/renderer.ts");
+    expect(filePaths).toContain("my-app/src/sitemap/renderSitemap.ts");
     expect(filePaths).toContain("my-app/src/sitemap/getSitemapItems.ts");
     expect(filePaths).toContain("my-app/vitest.e2e.config.ts");
     expect(filePaths).toContain("my-app/test/e2e/serverHarness.ts");
@@ -221,30 +227,31 @@ describe("application/react generator", () => {
       .map((rel) => (rel === "gitignore" ? ".gitignore" : rel));
 
     // Generate with all features on so conditionally-included templates emit.
-    // `rendering` is the exception, and deliberately "ssr": it is the only
-    // SUBTRACTIVE answer, so the SPA tree is a strict subset of the SSR one.
-    // Asking for "spa" here would drop src/server/ and src/sitemap/ and then
-    // report them as unwired. The SSR arm is therefore the maximal run.
-    const result = dryRun(
-      generators["application/react"].generate({
-        appPath: "my-app",
-        forms: true,
-        appShell: true,
-        intl: true,
-        rendering: "ssr",
-        relay: true,
-        runInstall: false,
-      }),
-    );
-    const emitted = new Set(
-      result.effects
-        .filter((e) => e._tag === "WriteFile" || e._tag === "CopyFile")
-        .map(
-          (e) =>
-            (e as { path?: string; dest?: string }).path ??
-            (e as { dest?: string }).dest,
-        ),
-    );
+    // `rendering` is "ssr" because it is SUBTRACTIVE (the SPA tree is a strict
+    // subset of the SSR one), and each server stack is a run of its own, since
+    // one application carries only one.
+    const emittedBy = (server: "bun" | "express") =>
+      dryRun(
+        generators["application/react"].generate({
+          appPath: "my-app",
+          forms: true,
+          appShell: true,
+          intl: true,
+          rendering: "ssr",
+          server,
+          relay: true,
+          demo: true,
+          runInstall: false,
+        }),
+      ).effects.flatMap((e) =>
+        e._tag === "WriteFile" || e._tag === "CopyFile"
+          ? [
+              (e as { path?: string; dest?: string }).path ??
+                (e as { dest?: string }).dest,
+            ]
+          : [],
+      );
+    const emitted = new Set([...emittedBy("bun"), ...emittedBy("express")]);
 
     const missing = onDisk.filter((rel) => !emitted.has(`my-app/${rel}`));
     expect(
@@ -456,20 +463,18 @@ describe("application/react generator", () => {
           (e as { dest?: string }).dest,
       );
 
-    // Relay layer: compiler config, environment factory, executable mock
-    // schema, and the committed compiler artifacts.
+    // Relay layer: compiler config, the schema at the project root, the
+    // environments on relay-runtime-network, and the executable mock schema.
+    // The compiler's artifacts are not scaffolded: the scripts compile them.
     expect(filePaths).toContain("my-app/relay.config.json");
-    expect(filePaths).toContain("my-app/src/relay/schema.graphql");
+    expect(filePaths).toContain("my-app/schema.graphql");
     expect(filePaths).toContain("my-app/src/relay/schema.ts");
     expect(filePaths).toContain("my-app/src/relay/schema.test.ts");
-    expect(filePaths).toContain("my-app/src/relay/environment.ts");
-    expect(filePaths).toContain("my-app/src/relay/environment.test.ts");
-    expect(filePaths).toContain(
-      "my-app/src/relay/__generated__/ProductCard_product.graphql.ts",
-    );
-    expect(filePaths).toContain(
-      "my-app/src/relay/__generated__/ProductListQuery.graphql.ts",
-    );
+    expect(filePaths).toContain("my-app/src/relay/createEnvironment.ts");
+    expect(filePaths).toContain("my-app/src/relay/createServerEnvironment.ts");
+    expect(filePaths).toContain("my-app/src/relay/createNetwork.ts");
+    expect(filePaths).toContain("my-app/src/relay/index.ts");
+    expect(filePaths.filter((p) => p?.includes("__generated__"))).toEqual([]);
 
     // Catalog example domain
     expect(filePaths).toContain("my-app/src/domains/catalog/CatalogPage.tsx");
@@ -486,6 +491,7 @@ describe("application/react generator", () => {
       "my-app/src/domains/catalog/ErrorBoundary.test.tsx",
     );
     expect(filePaths).toContain("my-app/src/domains/catalog/routes.ts");
+    expect(filePaths).toContain("my-app/src/domains/catalog/routes.test.ts");
 
     // ClientOnly SSR guard (relay is its only consumer today)
     expect(filePaths).toContain("my-app/src/lib/ClientOnly/ClientOnly.tsx");
@@ -500,9 +506,10 @@ describe("application/react generator", () => {
     // standalone path and the patches are emitted.
     expect(filePaths).toContain("my-app/patches/react-relay@21.0.1.patch");
     expect(filePaths).toContain("my-app/patches/relay-runtime@21.0.1.patch");
-    expect(filePaths).toContain(
-      "my-app/patches/relay-runtime-network@0.1.0.patch",
-    );
+    // The network library's release needs no patch.
+    expect(
+      filePaths.filter((p) => p?.includes("relay-runtime-network")),
+    ).toEqual([]);
   });
 
   it("omits patches when the app path is inside a bun workspace", () => {
@@ -541,7 +548,7 @@ describe("application/react generator", () => {
       // The relay layer itself is still scaffolded…
       expect(filePaths).toContain(path.join(appPath, "relay.config.json"));
       expect(filePaths).toContain(
-        path.join(appPath, "src/relay/environment.ts"),
+        path.join(appPath, "src/relay/createEnvironment.ts"),
       );
       // …but the workspace root owns patching: no patches/ directory at all.
       expect(filePaths.filter((p) => p?.includes("/patches/"))).toEqual([]);
@@ -585,6 +592,7 @@ describe("application/react generator", () => {
       [],
     );
     expect(filePaths).not.toContain("my-app/relay.config.json");
+    expect(filePaths).not.toContain("my-app/schema.graphql");
   });
 
   it('includes the server, sitemap and ClientOnly when rendering="ssr"', () => {
@@ -607,21 +615,15 @@ describe("application/react generator", () => {
           (e as { dest?: string }).dest,
       );
 
-    expect(filePaths).toContain("my-app/src/server/entry.tsx");
-    expect(filePaths).toContain("my-app/src/server/renderer.tsx");
-    expect(filePaths).toContain("my-app/src/server/server.express.ts");
+    expect(filePaths).toContain("my-app/src/server/renderPage.tsx");
     expect(filePaths).toContain("my-app/src/server/server.bun.ts");
-    expect(filePaths).toContain("my-app/src/server/preview.express.ts");
     expect(filePaths).toContain("my-app/src/server/preview.bun.ts");
-    expect(filePaths).toContain("my-app/src/sitemap/renderer.ts");
+    expect(filePaths).toContain("my-app/src/sitemap/renderSitemap.ts");
     expect(filePaths).toContain("my-app/src/sitemap/getSitemapItems.ts");
     // The theme and language forms post to the server without JavaScript.
     expect(filePaths).toContain("my-app/src/server/handlePreferenceForm.ts");
     expect(filePaths).toContain(
       "my-app/src/server/handlePreferenceForm.test.ts",
-    );
-    expect(filePaths).toContain(
-      "my-app/src/server/preferenceFormMiddleware.ts",
     );
     expect(filePaths).toContain("my-app/src/server/resolveReturnTo.ts");
     expect(filePaths).toContain(
@@ -676,7 +678,14 @@ describe("application/react generator", () => {
     expect(filePaths).toContain("my-app/test/e2e/servers.e2e.ts");
     expect(filePaths).toContain("my-app/vitest.e2e.config.ts");
     // The SPA arm is subtractive: the relay layer it does not touch ships.
-    expect(filePaths).toContain("my-app/src/relay/environment.ts");
+    expect(filePaths).toContain("my-app/src/relay/createEnvironment.ts");
+    // …but none of the server's: no records to capture, no initial data.
+    expect(filePaths).not.toContain(
+      "my-app/src/relay/createServerEnvironment.ts",
+    );
+    expect(filePaths).not.toContain("my-app/src/types.ts");
+    expect(filePaths).not.toContain("my-app/src/client/readInitialData.ts");
+    expect(filePaths).not.toContain("my-app/src/client/entry.test.tsx");
     expect(filePaths).toContain("my-app/patches/react-relay@21.0.1.patch");
   });
 
@@ -779,6 +788,100 @@ describe("application/react generator", () => {
     ]);
 
     expect(() => dryRunWith(task, mocks)).toThrow(/already exists/);
+  });
+
+  /** The paths a dry run of the React generator writes. */
+  const pathsFor = (
+    answers: Partial<
+      Parameters<(typeof generators)["application/react"]["generate"]>[0]
+    >,
+  ) =>
+    dryRun(
+      generators["application/react"].generate({
+        appPath: "my-app",
+        forms: true,
+        appShell: true,
+        intl: false,
+        rendering: "ssr",
+        relay: true,
+        runInstall: false,
+        ...answers,
+      }),
+    ).effects.flatMap((e) =>
+      e._tag === "WriteFile" ? [(e as { path: string }).path] : [],
+    );
+
+  it('scaffolds the Express stack, and only it, with server="express"', () => {
+    const filePaths = pathsFor({ server: "express" });
+
+    expect(filePaths).toContain("my-app/src/server/server.express.ts");
+    expect(filePaths).toContain("my-app/src/server/preview.express.ts");
+    expect(filePaths).not.toContain("my-app/src/server/server.bun.ts");
+    expect(filePaths).not.toContain("my-app/src/server/preview.bun.ts");
+    // The steps every stack runs are the same files.
+    expect(filePaths).toContain("my-app/src/server/renderPage.tsx");
+    expect(filePaths).toContain("my-app/src/server/handlePreferenceForm.ts");
+  });
+
+  it("asks for the server stack only when rendering on the server", () => {
+    const server = generators["application/react"].prompts.find(
+      (prompt) => prompt.name === "server",
+    );
+
+    expect(server?.default).toBe("bun");
+    expect(server?.when?.({ rendering: "ssr" })).toBe(true);
+    expect(server?.when?.({ rendering: "spa" })).toBe(false);
+  });
+
+  it("leaves out the demo pages and their page guard with demo=false", () => {
+    const filePaths = pathsFor({ demo: false });
+
+    for (const domain of ["account", "catalog", "contact", "dashboard"]) {
+      expect(
+        filePaths.filter((p) => p.includes(`/src/domains/${domain}/`)),
+        domain,
+      ).toEqual([]);
+    }
+    expect(filePaths).not.toContain(
+      "my-app/src/domains/marketing/GuidePage.tsx",
+    );
+    expect(filePaths).not.toContain("my-app/src/lib/ClientOnly/ClientOnly.tsx");
+    // The home page stays, and so does what the other answers chose: the
+    // Relay layer, the app shell's components, the form stylesheet.
+    expect(filePaths).toContain("my-app/src/domains/marketing/HomePage.tsx");
+    expect(filePaths).toContain("my-app/src/relay/createEnvironment.ts");
+    expect(filePaths).toContain(
+      "my-app/src/lib/ApplicationShell/ApplicationShell.tsx",
+    );
+  });
+
+  it("keeps the demo for a caller that does not answer demo", () => {
+    expect(pathsFor({})).toContain("my-app/src/domains/account/routes.ts");
+  });
+
+  it("leaves every file but the dependency patches open to the stamp", () => {
+    // `applyStamp` gives each file the first line its type takes; a carried
+    // (verbatim) write skips it, which only a patch must.
+    const carried = dryRun(
+      generators["application/react"].generate({
+        appPath: "my-app",
+        forms: true,
+        appShell: true,
+        intl: true,
+        rendering: "ssr",
+        relay: true,
+        runInstall: false,
+      }),
+    ).effects.flatMap((e) =>
+      e._tag === "WriteFile" && (e as { verbatim?: boolean }).verbatim
+        ? [(e as { path: string }).path]
+        : [],
+    );
+
+    expect(carried).toEqual([
+      "my-app/patches/react-relay@21.0.1.patch",
+      "my-app/patches/relay-runtime@21.0.1.patch",
+    ]);
   });
 });
 

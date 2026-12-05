@@ -2,7 +2,7 @@
 export { default as ApplicationShell } from "./ApplicationShell/index.js";
 export { default as CanonicalLogo } from "./CanonicalLogo/index.js";
 <% } -%>
-<% if (relay && !spa) { -%>
+<% if (demo && relay && !spa) { -%>
 export { default as ClientOnly } from "./ClientOnly/index.js";
 <% } -%>
 export { default as CodeMessage } from "./CodeMessage/index.js";
@@ -16,5 +16,12 @@ export { default as Navigation } from "./Navigation/index.js";
 <% if (appShell) { -%>
 export { default as RouterLink } from "./RouterLink/index.js";
 <% } -%>
+<% if (spa) { -%>
 export { default as ThemeSelector } from "./ThemeSelector/index.js";
+<% } else { -%>
+export {
+  default as ThemeSelector,
+  ServerThemeContext,
+} from "./ThemeSelector/index.js";
+<% } -%>
 export { default as TopBar } from "./TopBar/index.js";

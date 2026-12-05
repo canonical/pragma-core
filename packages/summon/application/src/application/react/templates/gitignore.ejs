@@ -23,3 +23,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+<% if (relay) { -%>
+
+# Relay compiler output, beside each query; `bun run relay` writes it.
+__generated__/
+<% } -%>

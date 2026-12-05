@@ -12,7 +12,7 @@ SvelteKit application, including on undo, and names the flag to pass.
 The first Svelte release omits GraphQL and Relay.
 
 > From `@canonical/summon-application`
-> Last updated: 2026-11-28
+> Last updated: 2026-12-05
 
 ## Taxonomy Key
 
@@ -39,7 +39,7 @@ The first Svelte release omits GraphQL and Relay.
 | ID | Rule | Gate |
 |----|------|------|
 | A1.1 | Client entry point lives in `src/client/` | `src/client/entry.tsx` exists |
-| A1.2 | Server entry points live in `src/server/` (absent with `--rendering spa`) | `src/server/entry.tsx` exists unless `--rendering spa` |
+| A1.2 | The server's steps live in `src/server/` (absent with `--rendering spa`) | `src/server/renderPage.tsx` exists unless `--rendering spa` |
 | A1.3 | Feature domains live in `src/domains/` | `src/domains/` dir exists |
 | A1.4 | Shared components live in `src/lib/` | `src/lib/` dir exists |
 | A1.5 | Styles live in `src/styles/` | `src/styles/index.css` exists |
@@ -51,11 +51,12 @@ The first Svelte release omits GraphQL and Relay.
 ```
 src/
 ├── client/
-│   └── entry.tsx               # A1.1  Client hydration
+│   ├── entry.tsx               # A1.1  Browser entry, step by step
+│   └── readInitialData.ts      #       What the server embedded
 ├── server/
-│   ├── entry.tsx               # A1.2  SSR entry (ServerEntrypoint)
-│   ├── server.express.ts       # A7.2  Express dev server
-│   └── server.bun.ts           # A7.3  Bun dev server
+│   ├── renderPage.tsx          # A1.2  The page step: resolve, warm, render
+│   ├── server.bun.ts           # A7.2  Bun dev server (--server bun)
+│   └── preview.bun.ts          # A7.2  Bun preview server
 ├── domains/                    # A1.3  Feature domains
 │   ├── marketing/
 │   │   ├── HomePage.tsx        # A3.1  Page component
@@ -193,7 +194,7 @@ export default routes;
 
 ```tsx
 // routes.tsx
-import SidebarLayout from "#lib/SidebarLayout/index.js";
+import { SidebarLayout } from "#lib";
 
 const sidebarWrapper = wrapper({
   id: "sidebar",
@@ -228,12 +229,12 @@ rather than `hydrateRoot`.
 
 | ID | Rule | Gate |
 |----|------|------|
-| A7.1 | Server entry renders full `<html>` document as `ServerEntrypoint` | `ServerEntrypointProps` used |
-| A7.2 | Express server uses `JSXRenderer.renderToPipeableStream()` | pipeable stream used |
-| A7.3 | Bun server uses `JSXRenderer.renderToReadableStream()` | readable stream used |
-| A7.4 | Both servers use Vite middleware mode for HMR | `createViteServer` with `middlewareMode` |
-| A7.5 | Router created inside entry server component from URL | `createStaticRouter` in component |
-| A7.6 | URL passed as serializable `initialData` | `{ url: string }` in initialData |
+| A7.1 | One server stack is scaffolded: Bun (`--server bun`, the default) or Node with Express (`--server express`) | only one stack's `server.*.ts` / `preview.*.ts` |
+| A7.2 | Each server is a readable list of steps, each answering a Fetch `Request` or passing it on; Express wraps them with `toFetchRequest` / `sendFetchResponse` | steps chained with `??` |
+| A7.3 | `renderPage` creates the request's router (no adapter) and runs `resolveRoute` then `warmRoute` from `@canonical/router-core`, then streams the document with `JSXRenderer` | both steps called |
+| A7.4 | The development servers use Vite middleware mode for HMR | `createViteServer` with `middlewareMode` |
+| A7.5 | The site's origin comes from `ORIGIN`, read and checked once at start by `readOrigin`, never from the request's `Host` | `readOrigin(process.env.ORIGIN, port)` |
+| A7.6 | `Shell` (`src/Shell.tsx`) is the application inside `#root`; the server renders it and the browser hydrates it with the same props | one component, both sides |
 | A7.7 | Production uses platform adapters (Vercel, Cloudflare), not dev servers | servers are dev-only |
 | A7.8 | The theme and language selectors are forms posting to `/preferences` and `/language`, with Apply in `<noscript>`; one handler answers them in every server, setting the cookie (never `HttpOnly`) and redirecting 303 to a same-origin referer | `handlePreferenceForm` wired into each server |
 
@@ -246,7 +247,7 @@ rather than `hydrateRoot`.
 | A8.1 | Head management uses `@canonical/react-head` | `Head` import present |
 | A8.2 | `<Head>` rendered by every page component | element present per page |
 | A8.3 | One owner per document: only a route's content renders `<Head>`, never a layout or an entry | no `<Head>` outside route content |
-| A8.4 | `HeadProvider titleTemplate={formatDocumentTitle}` wraps the app in every emitted entry — client, and server unless `--rendering spa` | provider present |
+| A8.4 | `HeadProvider titleTemplate={formatDocumentTitle}` wraps the app in `Shell`, which both entries render | provider present |
 | A8.5 | The application name lives in `src/formatDocumentTitle.ts`, not in page titles | pages pass a bare title |
 | A8.6 | The HTML shell carries no `<title>` unless `--rendering spa` | `index.html` yields to the page |
 | A8.7 | The shell owns only tags no page declares — the server emits its head tags first, so a page's copy of one would lose | no overlap between `index.html` and `<Head>` |
@@ -284,32 +285,25 @@ Present only when the application is scaffolded with `--relay`.
 
 | ID | Rule | Gate |
 |----|------|------|
-| A11.1 | The Relay layer lives in `src/relay/` (environment factory, mock schema, artifacts) | `src/relay/environment.ts` exists |
-| A11.2 | The environment factory defaults to the local in-process mock schema; `VITE_GRAPHQL_URL` (or an explicit URL) switches to an HTTP executor | `createEnvironment` branches on the URL |
-| A11.3 | Compiler artifacts in `src/relay/__generated__/` are committed, never rebuilt by the app build (`codegen: false`); regenerate explicitly with the `relay` script after any schema or `graphql` tag edit | committed artifacts match schema |
+| A11.1 | The Relay layer lives in `src/relay/` (environments, network, mock schema), built on `relay-runtime-network` | `src/relay/createEnvironment.ts` exists |
+| A11.2 | The network defaults to the local in-process mock schema; `VITE_GRAPHQL_URL` switches to an HTTP executor | `createNetwork` branches on the URL |
+| A11.3 | Compiler artifacts are written beside each query in `__generated__/`, ignored by git and excluded in the application's own `biome.json`; `pre` scripts compile them, and `dev*` runs the compiler's watcher and the server as two named processes | `!**/__generated__` in `biome.json` |
 | A11.4 | Data requirements are colocated: containers use `useLazyLoadQuery`, leaf components own their `useFragment`, parents just spread it | fragment per component |
 | A11.5 | Query subtrees pair `Suspense` (pending state) with an `ErrorBoundary` (failure state) | both boundaries wrap the subtree |
-| A11.6 | Query subtrees guard on `typeof document` / a store `check()` so the server renders them only from prefetched data (vacuously true under `--rendering spa`, where there is no server) | guard present on query subtrees |
-| A11.7 | One Relay environment per browser session (module scope in the client entry); under `--rendering ssr`, additionally a fresh environment per request in the server entry | environment creation sites |
+| A11.6 | Data loads one way: a route's `warm` fetches into the environment the router gets as `context`, and cancels its fetch when its signal aborts | `context.environment` in `warm` |
+| A11.7 | One environment per page in the browser; under `--rendering ssr`, one per request on the server, whose captured responses (never the store) are the only data that crosses to the browser | `readRecords()` embedded |
+| A11.8 | The schema is `schema.graphql` at the project root, written by hand | `relay.config.json` points at it |
 
 ### ClientOnly (emitted, unused)
 
-`src/lib/ClientOnly/` is emitted (and exported from the lib barrel) when
-`--relay` is enabled and `--rendering spa` is not. It defers `children` until after
-hydration. **Nothing in the scaffold renders it**: the catalog page now guards
-on `typeof document` plus a store `check()` (A11.6), which lets the server
-render the subtree when the prefetch already filled the store instead of
-always deferring it. `ClientOnly` remains as a building block for subtrees
-that genuinely cannot render server-side. Under `--rendering spa` it would be a
+`src/lib/ClientOnly/` is emitted (and exported from the lib barrel) with the
+demo's catalog when `--relay` is enabled and `--rendering spa` is not. It
+defers `children` until after hydration. **Nothing in the scaffold renders
+it**: the catalog page guards on `typeof document` plus a store `check()`,
+which lets the server render the subtree when the route's `warm` already
+filled the store. `ClientOnly` remains as a building block for subtrees that
+genuinely cannot render server-side. Under `--rendering spa` it would be a
 guaranteed no-op, so it is not emitted.
-
-### Committed artifacts
-
-`src/relay/__generated__/` ships with the scaffold as the deterministic
-relay-compiler output of the committed `schema.graphql` and the catalog
-queries. The Vite plugin runs with `codegen: false`, so the artifacts are a
-source-of-truth input to the build, not a build product — edit a query or the
-schema, run the `relay` script, and commit the regenerated artifacts.
 
 ---
 
@@ -321,7 +315,7 @@ Present only when the application is scaffolded with `--intl`.
 |----|------|------|
 | A12.1 | Locale config and message catalogs live in `src/i18n/` (one module per locale, re-exported from a barrel) | `src/i18n/config.ts` exists |
 | A12.2 | Negotiation is a pure function over sources — cookie first, then the language list — never a runtime branch | `negotiateLocale(config, sources)` call sites |
-| A12.3 | The server negotiates from the request (cookie, `Accept-Language`) and publishes the result on `__INITIAL_DATA__`; the client reuses it so hydration cannot mismatch | server entry sets it, client entry reads it |
+| A12.3 | The server negotiates from the request (cookie, `Accept-Language`) and embeds the result in the page's initial data; the client reuses it so hydration cannot mismatch | `renderPage` sets it, `readInitialData` reads it |
 | A12.4 | Under `--rendering spa` the same negotiation runs client-side against `document.cookie` and `navigator.languages` | client entry negotiates directly |
 | A12.5 | User-facing copy goes through `useTranslation()` under `--intl`. Developer-facing prose explaining the scaffold to whoever reads it stays as literals and out of the catalogs — the templates mark those passages | `t(...)` used for chrome and user copy |
 | A12.6 | Storybook exposes a locale toolbar via the `withI18n` decorator, so stories render in any catalog | decorator registered |

@@ -1,125 +1,154 @@
-/**
- * Compiled JSX app renderer for production / preview.
- *
- * Read once at module load, the built `dist/client/index.html` shell carries
- * the hashed `<script>`/`<link>` tags Vite injected at build time; the renderer
- * extracts them and injects them into the streamed output.
- *
- * This is one Lego brick — a pure renderer. It knows nothing about routing or
- * about the sitemap renderer; it just turns a request into the rendered app.
- * The server (`src/server/index.ts` for preview, `server.bun.ts` /
- * `server.express.ts` for dev) is what looks at the URL and picks a renderer.
- *
- * It reuses the same `EntryServer` (`src/server/entry.tsx`) the dev servers
- * load via `ssrLoadModule` — the renderer is the invariant across dev and
- * production; only the HTML shell source differs.
- */
-import fs from "node:fs";
-import type { IncomingMessage } from "node:http";
-import path from "node:path";
-<% if (intl) { -%>
-import { negotiateLocale } from "@canonical/i18n-core";
-<% } -%>
-import { extractPreferences } from "@canonical/react-hooks";
-import { JSXRenderer } from "@canonical/react-ssr/renderer";
-import { getRequestUrl } from "@canonical/react-ssr/server";
-<% if (intl) { -%>
-import { i18nConfig } from "#i18n/config.js";
-<% } -%>
-import EntryServer, {
-  type InitialData,
-  prefetchRouteData,
-  type RouteDisposition,
-  resolveRouteDisposition,
-} from "./entry.js";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import renderPage from "./renderPage.js";
 
-const htmlString = fs.readFileSync(
-  path.join(process.cwd(), "dist", "client", "index.html"),
-  "utf-8",
-);
+const htmlShell = readFileSync("index.html", "utf-8");
 
-/** Read the `Cookie` header from either a Web `Request` or a Node request. */
-function cookieHeader(request: Request | IncomingMessage): string | null {
-  return typeof (request as Request).headers?.get === "function"
-    ? (request as Request).headers.get("cookie")
-    : ((request as IncomingMessage).headers?.cookie ?? null);
+function render(path: string, headers?: HeadersInit): Promise<Response> {
+  return renderPage(
+    new Request(`http://localhost${path}`, { headers }),
+    htmlShell,
+  );
 }
 
-<% if (intl) { -%>
-/** Read the `Accept-Language` header from a Web `Request` or a Node request. */
-function acceptLanguageHeader(
-  request: Request | IncomingMessage,
-): string | null {
-  if (typeof (request as Request).headers?.get === "function") {
-    return (request as Request).headers.get("accept-language");
-  }
-  const header = (request as IncomingMessage).headers?.["accept-language"];
-  // Node joins repeated header lines for most headers but can surface arrays;
-  // negotiation expects the single comma-separated wire format.
-  return Array.isArray(header) ? header.join(",") : (header ?? null);
-}
-
-<% } -%>
-/**
- * Per-request factory for the JSX app renderer. Accepts either a Web `Request`
- * (`serve-bun`) or a Node `IncomingMessage` (`serve-express`); it derives the
- * URL for routing and the cookie-backed theme so the first paint matches the
- * user's preference, passing both as the renderer's initial data.
- */
-/** The app renderer's answer: a stream renderer, or an HTTP redirect. */
-export type AppRendererResult =
-  | {
-      readonly kind: "render";
-      readonly renderer: JSXRenderer<typeof EntryServer, InitialData>;
-    }
-  | Extract<RouteDisposition, { kind: "redirect" }>;
-
-export default async function createAppRenderer(
-  request: Request | IncomingMessage,
-): Promise<AppRendererResult> {
-<% if (intl) { -%>
-  const cookie = cookieHeader(request);
-  const { theme } = extractPreferences(cookie);
-  const locale = negotiateLocale(i18nConfig, {
-    cookieHeader: cookie,
-    acceptLanguage: acceptLanguageHeader(request),
+describe("renderPage", () => {
+  // The tests run in jsdom; components tell the server from the browser by
+  // `document`, so hide it to render as the server does.
+  beforeEach(() => {
+    vi.stubGlobal("document", undefined);
   });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+<% if (relay && demo) { -%>
+  it("renders the catalog with its data and embeds the records", async () => {
+    const response = await render("/catalog");
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/text\/html/);
+    expect(html).toContain("Vanguard Workstation");
+    expect(html).toMatch(/"router":\{"href":"\/catalog","kind":"route"/);
+    expect(html).toContain('"relay":{"records":[{');
+  });
+
 <% } else { -%>
-  const { theme } = extractPreferences(cookieHeader(request));
+  it("renders the home page and embeds the router state", async () => {
+    const response = await render("/");
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/text\/html/);
+    expect(html).toMatch(/"router":\{"href":"\/","kind":"route"/);
+  });
+
 <% } -%>
-  const url = getRequestUrl(request);
-  const disposition = resolveRouteDisposition(url ?? "/");
+  it("answers a static redirect route with its redirect", async () => {
+    const response = await render("/home");
 
-  if (disposition.kind === "redirect") {
-    return disposition;
-  }
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("/");
+  });
 
-  // Fetch-then-render: the matched route's declared server query runs now so
-  // its captured responses can ride the bootstrap script (which is fixed at
-  // stream start). Absent or failed, the page renders and the client fetches.
-  const relayPayloads = await prefetchRouteData(disposition);
+<% if (demo) { -%>
+  it("answers the redirect a route's warm decides", async () => {
+    const response = await render("/account");
 
-  const initialData: InitialData = {
-    url,
-    theme: theme === "light" || theme === "dark" ? theme : undefined,
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/login?from=%2Faccount");
+  });
+
+<% } -%>
+  it("renders a path with malformed percent-encoding as a 400 page", async () => {
+    expect((await render("<%= demo ? "/guides/%E0%A4%A" : "/%E0%A4%A" %>")).status).toBe(400);
+  });
+
+<% if (relay && demo) { -%>
+  it("embeds records holding </script> without closing the data script", async () => {
+    const hostile = "</script><script>alert(1)</script>";
+    vi.stubEnv("VITE_GRAPHQL_URL", "https://api.example.test/graphql");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          data: {
+            viewer: {
+              name: hostile,
+              products: {
+                totalCount: 0,
+                pageInfo: { hasNextPage: false },
+                edges: [],
+              },
+            },
+          },
+        }),
+      ),
+    );
+
+    const html = await (await render("/catalog")).text();
+    const data = html.slice(html.indexOf("__INITIAL_DATA__"));
+
+    expect(data).not.toContain(hostile);
+    expect(data).toContain("\\u003c/script>\\u003cscript>alert(1)");
+    vi.unstubAllEnvs();
+  });
+
+  it("embeds no record and no error text for a failed answer", async () => {
+    vi.stubEnv("VITE_GRAPHQL_URL", "https://api.example.test/graphql");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          { errors: [{ message: "upstream exploded" }] },
+          { status: 500 },
+        ),
+      ),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const html = await (await render("/catalog")).text();
+    const data = html.slice(html.indexOf("__INITIAL_DATA__"));
+
+    expect(data).toContain('"relay":{"records":[]}');
+    expect(data).not.toContain("upstream exploded");
+    warn.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+  it("logs a failed fetch and still renders the page", async () => {
+    vi.stubEnv("VITE_GRAPHQL_URL", "https://api.example.test/graphql");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("down", { status: 503 })),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await render("/catalog");
+
+    expect(response.status).toBe(200);
+    expect(warn).toHaveBeenCalledWith(
+      "Data for /catalog failed; rendering without it.",
+      expect.objectContaining({ message: expect.stringContaining("503") }),
+    );
+    warn.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+<% } -%>
+  it("renders an unknown URL as a 404 page", async () => {
+    expect((await render("/nowhere")).status).toBe(404);
+  });
 <% if (intl) { -%>
-    locale,
-<% } -%>
-    ...(relayPayloads ? { relayPayloads } : {}),
-  };
 
-  // Flat-spread the dehydrated router state into the page payload; the client
-  // reads it back with readDehydratedState() and resumes the server match.
-  Object.assign(initialData, disposition.dehydratedState ?? {});
+  it("renders in the negotiated locale", async () => {
+    const html = await (
+      await render("/", { "accept-language": "ar-EG,ar;q=0.9" })
+    ).text();
 
-  return {
-    kind: "render",
-    renderer: new JSXRenderer(EntryServer, initialData, {
-      htmlString,
-<% if (intl) { -%>
-      defaultLocale: locale,
+    expect(html).toContain('lang="ar"');
+    expect(html).toContain('dir="rtl"');
+  });
 <% } -%>
-      statusCode: disposition.status,
-    }),
-  };
-}
+});

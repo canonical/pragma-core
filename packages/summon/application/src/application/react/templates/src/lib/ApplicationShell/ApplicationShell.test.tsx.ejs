@@ -64,9 +64,16 @@ describe("ApplicationShell", () => {
       screen.getByRole("navigation", { name: "Dashboard" }),
     ).toBeInTheDocument();
     expect(screen.getByText(APP_NAME)).toBeInTheDocument();
+<% if (demo) { -%>
     expect(
       screen.getByRole("link", { name: "Dashboard overview" }),
     ).toHaveAttribute("href", "/dashboard");
+<% } else { -%>
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+<% } -%>
   });
 
   it("marks the item for the current URL as the current page", () => {

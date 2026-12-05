@@ -21,12 +21,14 @@ import {
   sequence_,
   warn,
   when,
+  writeFile,
 } from "@canonical/task";
 import { pickPackageManager } from "../../shared/packageManager.js";
 import { packageVersion } from "../../shared/packageVersion.js";
 import { validateAppPath } from "../../shared/validators.js";
 import { resolvePragmaVersion } from "../../shared/versions.js";
 import { findEnclosingWorkspaceRoot } from "../../shared/workspace.js";
+import scaffoldedDomains from "./scaffoldedDomains.js";
 import { textHelpers } from "./textHelpers.js";
 
 export interface ApplicationReactAnswers {
@@ -35,7 +37,11 @@ export interface ApplicationReactAnswers {
   readonly appShell: boolean;
   readonly intl: boolean;
   readonly rendering: "ssr" | "spa";
+  /** The server stack; asked only when rendering on the server. */
+  readonly server?: "bun" | "express";
   readonly relay: boolean;
+  /** The demo pages; a caller that leaves it out keeps them. */
+  readonly demo?: boolean;
   readonly runInstall: boolean;
 }
 
@@ -67,20 +73,19 @@ const prompts: PromptDefinition[] = [
     group: "Application",
   },
   // The application shell: the design system's ApplicationLayout with its
-  // SideNavigation, shown on a dashboard of three pages. On by default, as
-  // the reference app ships it; `--no-app-shell` keeps the public pages only.
+  // SideNavigation, shown on a dashboard of three pages. On by default;
+  // `--no-app-shell` keeps the public pages only.
   {
     name: "appShell",
     type: "confirm",
-    message: "Include the application shell and its dashboard?",
+    message: "Include the application shell?",
     default: true,
     group: "Application",
   },
   {
     name: "intl",
     type: "confirm",
-    message:
-      "Include internationalisation (locale negotiation, translated UI, locale switcher)?",
+    message: "Include internationalisation?",
     default: false,
     group: "Application",
   },
@@ -91,11 +96,10 @@ const prompts: PromptDefinition[] = [
   {
     name: "rendering",
     type: "select",
-    message:
-      "Rendering — ssr keeps the server layer (SSR servers and sitemap), spa is client-only",
+    message: "Rendering: ssr (on a server) or spa (client-only)",
     choices: [
       {
-        label: "ssr - server-side rendering (Express + Bun servers, sitemap)",
+        label: "ssr - server-side rendering (a Bun or Express server, sitemap)",
         value: "ssr",
       },
       {
@@ -106,11 +110,37 @@ const prompts: PromptDefinition[] = [
     default: "ssr",
     group: "Application",
   },
+  // One server stack is scaffolded, not both: Bun by default, Node with
+  // Express when asked. A select for the same reason as `rendering`: its
+  // explicit spelling is a value. Asked only when there is a server.
+  {
+    name: "server",
+    type: "select",
+    message: "Server stack",
+    choices: [
+      { label: "bun - Bun.serve (the default)", value: "bun" },
+      { label: "express - Node and Express", value: "express" },
+    ],
+    default: "bun",
+    when: (answers) => answers.rendering !== "spa",
+    group: "Application",
+  },
   {
     name: "relay",
     type: "confirm",
-    message: "Include a Relay (GraphQL) data layer with a local mock schema?",
+    message: "Include a Relay (GraphQL) data layer?",
     default: false,
+    group: "Application",
+  },
+  // The demo content: the account and login pages with their page guard, the
+  // guide page, and the example domains the other answers add (catalog,
+  // contact, dashboard). On by default; `--no-demo` keeps the home page and
+  // the infrastructure every other answer chose.
+  {
+    name: "demo",
+    type: "confirm",
+    message: "Include the demo pages?",
+    default: true,
     group: "Application",
   },
   {
@@ -151,29 +181,34 @@ export const generator: GeneratorDefinition<ApplicationReactAnswers> = {
     version: packageVersion(),
     help: `Creates a full React application with:
   - Vite build + dev server
-  - Server-side rendering (Express + Bun dev servers) — the default
-    --rendering ssr; --rendering spa omits the whole server layer
-  - Routing with @canonical/router-core
+  - Server-side rendering — the default --rendering ssr — on one server
+    stack: Bun (--server bun, the default) or Node with Express
+    (--server express); --rendering spa omits the whole server layer
+  - Routing with @canonical/router-core, the server answering each request
+    with resolveRoute and warmRoute
   - Head management with @canonical/react-head (SSR-visible <title>/<meta>)
-  - Two domains (marketing + account) with pages
+  - A home page, and the demo pages: a guide, account and login pages behind
+    a page guard (on by default; omit with --no-demo, which also omits the
+    example domains below)
   - Contact domain with form components (on by default; omit with --no-forms)
   - An application shell — the design system's ApplicationLayout and
     SideNavigation — with a three-page dashboard at /dashboard (on by
     default; omit with --no-app-shell)
-  - Relay (GraphQL) data layer with a local mock schema, catalog example
-    domain, and Storybook mocking (when --relay is enabled)
-  - A top bar on every page with the demo navigation and the theme selector
+  - Relay (GraphQL) data layer on relay-runtime-network with a local mock
+    schema, the router's context environment, catalog example domain, and
+    Storybook mocking (when --relay is enabled)
+  - A top bar on every page with the navigation and the theme selector
   - ExampleComponent, LazyComponent, LoadingMessage, CodeMessage
   - Storybook with router decorator
   - Biome + TypeScript configuration
 
 Routing is always included. Rendering is a choice: ssr (the default) or spa,
 which omits the server layer entirely — no src/server/, no sitemap, no
-express/tsx/bun-types. Under spa the client router still handles the auth
-redirect, the /home redirect and the not-found route, but a cold request gets
-no 302/301/404 HTTP status and no server-painted first paint, so expect a
-brief default theme/locale flash. A static host will need a history-API
-fallback.`,
+express/tsx/bun-types. Under spa the client router still handles the page
+guard's redirect, the /home redirect and the not-found route, but a cold
+request gets no 302/301/404 HTTP status and no server-painted first paint, so
+expect a brief default theme/locale flash. A static host will need a
+history-API fallback.`,
     examples: [
       "summon application/react my-app",
       "summon application/react --no-forms my-app",
@@ -181,6 +216,8 @@ fallback.`,
       "summon application/react --relay my-app",
       "summon application/react --rendering spa my-app",
       "summon application/react --no-forms --relay my-app",
+      "summon application/react --server express my-app",
+      "summon application/react --no-demo my-app",
     ],
   },
 
@@ -190,6 +227,13 @@ fallback.`,
     // One axis, one boolean. The templates gate on `spa`, not on the answer
     // string, so the prompt's shape is not their concern.
     const spa = answers.rendering === "spa";
+    // The server stack, and the remaining answers under the names the file
+    // list below reads.
+    const server = answers.server === "express" ? "express" : "bun";
+    const { forms, appShell, intl, relay } = answers;
+    // A caller that leaves `demo` out keeps the demo, as the prompt's
+    // default does.
+    const demo = answers.demo !== false;
     // The app path is a directory path, not a route path — keep it as given
     // (absolute or relative), only trimming surrounding whitespace and any
     // trailing slash.
@@ -216,7 +260,14 @@ fallback.`,
     }
 
     const dest = (...segments: string[]) => path.join(appPath, ...segments);
+    // A file written as it is stored. It is an ordinary write, so the host's
+    // stamp transform gives it the "Scaffolded by" first line its type takes
+    // (see `applyStamp`), as every other file the generator writes.
     const copy = (filePath: string) =>
+      writeFile(dest(filePath), load(filePath).content);
+    // A file carried byte for byte, never stamped: a dependency patch, which
+    // the package manager applies as it is.
+    const carry = (filePath: string) =>
       rawFile({
         source: src(filePath),
         content: load(filePath).content,
@@ -253,17 +304,29 @@ fallback.`,
       return flatMap(resolvePragmaVersion(), (ranges) => {
         const vars = withHelpers({
           name,
-          forms: answers.forms,
-          appShell: answers.appShell,
-          intl: answers.intl,
-          relay: answers.relay,
+          forms,
+          appShell,
+          intl,
+          relay,
           spa,
+          server,
+          demo,
+          // The domains this answer set scaffolds, each with its own import
+          // alias in package.json.
+          domains: scaffoldedDomains({ demo, relay, forms, appShell }),
           standalone,
           pragmaVersion: ranges.core,
           pragmaWebVersion: ranges.web,
           // a reader-facing string renders as a catalog lookup or as English
-          ...textHelpers(answers.intl),
+          ...textHelpers(intl),
         });
+        // A template rendered to the path it is stored at, minus `.ejs`.
+        const tpl = (filePath: string) =>
+          template({
+            source: src(`${filePath}.ejs`),
+            dest: dest(filePath),
+            vars,
+          });
 
         // Detect an available package manager for both the (optional) install
         // step and the closing message, so the suggested commands reflect what's
@@ -314,393 +377,228 @@ fallback.`,
             ),
           ),
 
-          // EJS templates (files needing interpolation)
-          template({
-            source: src("package.json.ejs"),
-            dest: dest("package.json"),
-            vars,
-          }),
-          template({
-            source: src("README.md.ejs"),
-            dest: dest("README.md"),
-            vars,
-          }),
-          template({
-            source: src("biome.json.ejs"),
-            dest: dest("biome.json"),
-            vars,
-          }),
-
-          // Root config
-          // tsconfig (EJS — #relay path alias only when --relay)
-          template({
-            source: src("tsconfig.json.ejs"),
-            dest: dest("tsconfig.json"),
-            vars,
-          }),
-          // vite config (EJS — vite-plugin-relay-lite only when --relay)
-          template({
-            source: src("vite.config.ts.ejs"),
-            dest: dest("vite.config.ts"),
-            vars,
-          }),
+          // The manifest, the README and the tool configuration
+          tpl("package.json"),
+          tpl("README.md"),
+          tpl("biome.json"),
+          tpl("tsconfig.json"),
+          tpl("vite.config.ts"),
           // Icons delivery: design-system components fetch glyphs at runtime
           // from `/icons/<name>.svg#<name>`; the plugin serves them from
           // @canonical/ds-assets in dev and copies them into the client
           // build output (wired into plugins in vite.config.ts above).
           copy("vite-plugin-ds-icons.ts"),
           copy("vitest.config.ts"),
-          // vitest setup (EJS — relay-test-utils' jest→vi alias only when --relay)
-          template({
-            source: src("vitest.setup.ts.ejs"),
-            dest: dest("vitest.setup.ts"),
-            vars,
-          }),
+          tpl("vitest.setup.ts"),
           copy("vitest.e2e.config.ts"),
-          // Relay compiler config (validates queries against the mock SDL)
-          when(answers.relay, copy("relay.config.json")),
-          // index.html (EJS — the client-only arm titles the shell; the SSR
-          // arm leaves the title to the page, which owns it)
+          // The Relay compiler's configuration and the schema it validates
+          // queries against, written by hand at the project root.
+          when(relay, copy("relay.config.json")),
+          when(relay, copy("schema.graphql")),
+          // index.html (the client-only arm titles the shell; the server arm
+          // leaves the title to the page, which owns it)
+          tpl("index.html"),
+          // Stored as `gitignore.ejs` (no leading dot): npm strips a literal
+          // `.gitignore` from published tarballs, so the dot is restored at
+          // write time.
           template({
-            source: src("index.html.ejs"),
-            dest: dest("index.html"),
-            vars,
-          }),
-          // The template is stored as `gitignore` (no leading dot): npm strips a
-          // literal `.gitignore` from published tarballs, so we ship it dotless and
-          // restore the dot at write time.
-          rawFile({
-            source: src("gitignore"),
-            content: load("gitignore").content,
+            source: src("gitignore.ejs"),
             dest: dest(".gitignore"),
+            vars,
           }),
           // The app's browser floor, read by vite.config.ts to derive Lightning
           // CSS targets. Unlike `.gitignore` above, npm does not strip
           // `.browserslistrc` from tarballs, so the template keeps its dot.
           copy(".browserslistrc"),
 
-          // E2e tests (the 2×3 server matrix + its spawn/teardown harness)
+          // E2e tests: each server script booted and fetched
           copy("test/e2e/serverHarness.ts"),
-          template({
-            source: src("test/e2e/servers.e2e.ts.ejs"),
-            dest: dest("test/e2e/servers.e2e.ts"),
-            vars,
-          }),
+          tpl("test/e2e/servers.e2e.ts"),
 
-          // Styles
-          // styles (EJS — form stylesheet imported only when forms is on)
-          template({
-            source: src("src/styles/index.css.ejs"),
-            dest: dest("src/styles/index.css"),
-            vars,
-          }),
+          // Styles (the form stylesheet is imported only with forms)
+          tpl("src/styles/index.css"),
           copy("src/styles/app.css"),
 
-          // Document title template (EJS — carries the app name). Shared by the
-          // client entry, the server entry and the Storybook decorator so every
-          // one of them composes page titles the same way.
-          template({
-            source: src("src/formatDocumentTitle.ts.ejs"),
-            dest: dest("src/formatDocumentTitle.ts"),
-            vars,
-          }),
+          // Document title template, shared by the shell and the Storybook
+          // decorator so both compose page titles the same way.
+          tpl("src/formatDocumentTitle.ts"),
 
-          // Client (EJS — RelayEnvironmentProvider only when --relay)
-          template({
-            source: src("src/client/entry.tsx.ejs"),
-            dest: dest("src/client/entry.tsx"),
-            vars,
-          }),
+          // The application inside #root, the same on the server and in the
+          // browser, and the route map it renders
+          tpl("src/Shell.tsx"),
+          tpl("src/routes.tsx"),
 
-          // Server (omitted by the SPA arm) — dev (Vite + HMR) and preview (compiled)
-          // servers each route between the app + sitemap renderers; the renderers
-          // stay routing-agnostic.
-          // Server entry (EJS — a per-request RelayEnvironmentProvider only when --relay)
-          when(
-            !spa,
-            template({
-              source: src("src/server/entry.tsx.ejs"),
-              dest: dest("src/server/entry.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            !spa,
-            template({
-              source: src("src/server/renderer.tsx.ejs"),
-              dest: dest("src/server/renderer.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            !spa,
-            template({
-              source: src("src/server/server.express.ts.ejs"),
-              dest: dest("src/server/server.express.ts"),
-              vars,
-            }),
-          ),
-          when(
-            !spa,
-            template({
-              source: src("src/server/server.bun.ts.ejs"),
-              dest: dest("src/server/server.bun.ts"),
-              vars,
-            }),
-          ),
-          when(!spa, copy("src/server/preview.express.ts")),
-          when(!spa, copy("src/server/preview.bun.ts")),
-          when(
-            !spa,
-            template({
-              source: src("src/server/handlePreferenceForm.ts.ejs"),
-              dest: dest("src/server/handlePreferenceForm.ts"),
-              vars,
-            }),
-          ),
-          when(
-            !spa,
-            template({
-              source: src("src/server/handlePreferenceForm.test.ts.ejs"),
-              dest: dest("src/server/handlePreferenceForm.test.ts"),
-              vars,
-            }),
-          ),
-          when(!spa, copy("src/server/preferenceFormMiddleware.ts")),
-          when(!spa, copy("src/server/resolveReturnTo.ts")),
+          // The browser entry, written out step by step
+          tpl("src/client/entry.tsx"),
 
-          // Sitemap (rendered route at /sitemap.xml) — omitted by the SPA arm.
-          // The getters are portable, but the renderer is the only consumer and it
-          // is served at runtime by the servers above; keeping either would hold
-          // @canonical/react-ssr as a dependency for dead code.
-          when(!spa, copy("src/sitemap/renderer.ts")),
-          // sitemap getters (EJS — /contact entry only when forms is on, /catalog
-          // entry only when relay is on)
-          when(
-            !spa,
-            template({
-              source: src("src/sitemap/getSitemapItems.ts.ejs"),
-              dest: dest("src/sitemap/getSitemapItems.ts"),
-              vars,
-            }),
-          ),
+          // The server (omitted by the client-only arm): the page and sitemap
+          // steps, the preference forms, the origin check, and one server
+          // stack's development and preview servers.
+          ...(spa
+            ? []
+            : [
+                tpl("src/types.ts"),
+                tpl("src/client/readInitialData.ts"),
+                tpl("src/client/readInitialData.test.ts"),
+                // The hydration test: the server step's HTML, hydrated by the
+                // real browser entry.
+                tpl("src/client/entry.test.tsx"),
+                tpl("src/server/renderPage.tsx"),
+                tpl("src/server/renderPage.test.tsx"),
+                tpl("src/server/handlePreferenceForm.ts"),
+                tpl("src/server/handlePreferenceForm.test.ts"),
+                copy("src/server/resolveReturnTo.ts"),
+                copy("src/server/readOrigin.ts"),
+                copy("src/server/readOrigin.test.ts"),
+                copy(`src/server/server.${server}.ts`),
+                copy(`src/server/preview.${server}.ts`),
+                tpl("src/sitemap/getSitemapItems.ts"),
+                copy("src/sitemap/renderSitemap.ts"),
+                copy("src/sitemap/renderSitemap.test.ts"),
+              ]),
 
-          // Domain: marketing
-          template({
-            source: src("src/domains/marketing/HomePage.tsx.ejs"),
-            dest: dest("src/domains/marketing/HomePage.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/domains/marketing/GuidePage.tsx.ejs"),
-            dest: dest("src/domains/marketing/GuidePage.tsx"),
-            vars,
-          }),
-          copy("src/domains/marketing/routes.ts"),
+          // Domain: marketing — the home page, and the guide page in the demo
+          tpl("src/domains/marketing/HomePage.tsx"),
+          when(demo, tpl("src/domains/marketing/GuidePage.tsx")),
+          tpl("src/domains/marketing/routes.ts"),
+          copy("src/domains/marketing/index.ts"),
 
-          // Domain: account
-          template({
-            source: src("src/domains/account/AccountPage.tsx.ejs"),
-            dest: dest("src/domains/account/AccountPage.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/domains/account/LoginPage.tsx.ejs"),
-            dest: dest("src/domains/account/LoginPage.tsx"),
-            vars,
-          }),
-          copy("src/domains/account/routes.ts"),
+          // Domain: account — the account and login pages behind the demo's
+          // page guard
+          ...(demo
+            ? [
+                tpl("src/domains/account/AccountPage.tsx"),
+                tpl("src/domains/account/LoginPage.tsx"),
+                copy("src/domains/account/routes.ts"),
+                copy("src/domains/account/index.ts"),
+              ]
+            : []),
 
           // Lib: the application shell and what it needs — RouterLink, which
           // lets design-system components navigate through the router, and the
           // brand of the side navigation (when the app shell is on)
-          when(
-            answers.appShell,
-            template({
-              source: src("src/lib/ApplicationShell/ApplicationShell.tsx.ejs"),
-              dest: dest("src/lib/ApplicationShell/ApplicationShell.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            answers.appShell,
-            template({
-              source: src(
-                "src/lib/ApplicationShell/ApplicationShell.test.tsx.ejs",
-              ),
-              dest: dest("src/lib/ApplicationShell/ApplicationShell.test.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            answers.appShell,
-            copy("src/lib/ApplicationShell/ApplicationShell.stories.tsx"),
-          ),
-          when(answers.appShell, copy("src/lib/ApplicationShell/types.ts")),
-          when(answers.appShell, copy("src/lib/ApplicationShell/styles.css")),
-          when(answers.appShell, copy("src/lib/ApplicationShell/index.ts")),
-          when(answers.appShell, copy("src/lib/RouterLink/RouterLink.tsx")),
-          when(
-            answers.appShell,
-            copy("src/lib/RouterLink/RouterLink.test.tsx"),
-          ),
-          when(answers.appShell, copy("src/lib/RouterLink/index.ts")),
-          when(
-            answers.appShell,
-            template({
-              source: src("src/lib/CanonicalLogo/CanonicalLogo.tsx.ejs"),
-              dest: dest("src/lib/CanonicalLogo/CanonicalLogo.tsx"),
-              vars,
-            }),
-          ),
-          when(answers.appShell, copy("src/lib/CanonicalLogo/types.ts")),
-          when(answers.appShell, copy("src/lib/CanonicalLogo/styles.css")),
-          when(answers.appShell, copy("src/lib/CanonicalLogo/index.ts")),
+          ...(appShell
+            ? [
+                tpl("src/lib/ApplicationShell/ApplicationShell.tsx"),
+                tpl("src/lib/ApplicationShell/ApplicationShell.test.tsx"),
+                copy("src/lib/ApplicationShell/ApplicationShell.stories.tsx"),
+                copy("src/lib/ApplicationShell/types.ts"),
+                copy("src/lib/ApplicationShell/styles.css"),
+                copy("src/lib/ApplicationShell/index.ts"),
+                copy("src/lib/RouterLink/RouterLink.tsx"),
+                copy("src/lib/RouterLink/RouterLink.test.tsx"),
+                copy("src/lib/RouterLink/index.ts"),
+                tpl("src/lib/CanonicalLogo/CanonicalLogo.tsx"),
+                copy("src/lib/CanonicalLogo/types.ts"),
+                copy("src/lib/CanonicalLogo/styles.css"),
+                copy("src/lib/CanonicalLogo/index.ts"),
+              ]
+            : []),
 
-          // Domain: dashboard (when the app shell is on) — three pages under
-          // the shell, one navigation tree the side navigation renders and
-          // the breadcrumbs are projected from, and sample data
-          ...[
-            "types.ts",
-            "constants.ts",
-            "DashboardLayout.tsx",
-            "DashboardBreadcrumbs.tsx",
-            "hooks/useDashboardNavigation.ts",
-            "OverviewPage.tsx",
-            "OverviewPage.test.tsx",
-            "InstancesPage.tsx",
-            "InstancesPage.test.tsx",
-            "SettingsPage.tsx",
-            "SettingsPage.test.tsx",
-          ].map((file) =>
-            when(
-              answers.appShell,
-              template({
-                source: src(`src/domains/dashboard/${file}.ejs`),
-                dest: dest(`src/domains/dashboard/${file}`),
-                vars,
-              }),
-            ),
-          ),
-          ...[
-            "routes.ts",
-            "projectBreadcrumbs.ts",
-            "projectBreadcrumbs.test.ts",
-            "selectRelativeTime.ts",
-            "selectRelativeTime.test.ts",
-            "styles.css",
-            "hooks/index.ts",
-            "hooks/types.ts",
-          ].map((file) =>
-            when(answers.appShell, copy(`src/domains/dashboard/${file}`)),
-          ),
+          // Domain: dashboard (the demo, with the app shell) — three pages
+          // under the shell, one navigation tree the side navigation renders
+          // and the breadcrumbs are projected from, and sample data
+          ...(demo && appShell
+            ? [
+                ...[
+                  "types.ts",
+                  "constants.ts",
+                  "DashboardLayout.tsx",
+                  "DashboardBreadcrumbs.tsx",
+                  "hooks/useDashboardNavigation.ts",
+                  "OverviewPage.tsx",
+                  "OverviewPage.test.tsx",
+                  "InstancesPage.tsx",
+                  "InstancesPage.test.tsx",
+                  "SettingsPage.tsx",
+                  "SettingsPage.test.tsx",
+                ].map((file) => tpl(`src/domains/dashboard/${file}`)),
+                ...[
+                  "routes.ts",
+                  "index.ts",
+                  "projectBreadcrumbs.ts",
+                  "projectBreadcrumbs.test.ts",
+                  "selectRelativeTime.ts",
+                  "selectRelativeTime.test.ts",
+                  "styles.css",
+                  "hooks/index.ts",
+                  "hooks/types.ts",
+                ].map((file) => copy(`src/domains/dashboard/${file}`)),
+              ]
+            : []),
 
-          // Domain: contact (when forms is on)
-          when(
-            answers.forms,
-            template({
-              source: src("src/domains/contact/ContactPage.tsx.ejs"),
-              dest: dest("src/domains/contact/ContactPage.tsx"),
-              vars,
-            }),
-          ),
-          when(answers.forms, copy("src/domains/contact/routes.ts")),
+          // Domain: contact (the demo, with forms)
+          ...(demo && forms
+            ? [
+                tpl("src/domains/contact/ContactPage.tsx"),
+                copy("src/domains/contact/routes.ts"),
+                copy("src/domains/contact/index.ts"),
+              ]
+            : []),
 
-          // Relay data layer (when --relay is enabled): environment factory +
-          // executable mock schema, the catalog example domain, and the
-          // ClientOnly SSR guard (whose only consumer today is the catalog page).
-          when(answers.relay, copy("src/relay/schema.graphql")),
-          when(answers.relay, copy("src/relay/schema.ts")),
-          when(answers.relay, copy("src/relay/schema.test.ts")),
-          when(answers.relay, copy("src/relay/environment.ts")),
-          when(answers.relay, copy("src/relay/environment.test.ts")),
-          // Committed relay-compiler artifacts — deterministic outputs of the
-          // committed schema + the catalog queries; `bun run relay` regenerates
-          // them in the scaffolded app after any schema or graphql-tag edit.
-          when(
-            answers.relay,
-            copy("src/relay/__generated__/ProductCard_product.graphql.ts"),
-          ),
-          when(
-            answers.relay,
-            copy("src/relay/__generated__/ProductListQuery.graphql.ts"),
-          ),
+          // The Relay data layer (with --relay): the browser and server
+          // environments on relay-runtime-network, the network they share,
+          // the endpoint setting, and the executable mock schema.
+          ...(relay
+            ? [
+                tpl("src/relay/index.ts"),
+                tpl("src/relay/createEnvironment.ts"),
+                tpl("src/relay/createEnvironment.test.ts"),
+                copy("src/relay/createNetwork.ts"),
+                copy("src/relay/localExecutor.ts"),
+                copy("src/relay/localExecutor.test.ts"),
+                copy("src/relay/readGraphqlUrl.ts"),
+                copy("src/relay/readGraphqlUrl.test.ts"),
+                copy("src/relay/schema.ts"),
+                copy("src/relay/schema.test.ts"),
+              ]
+            : []),
+          ...(relay && !spa
+            ? [
+                copy("src/relay/createServerEnvironment.ts"),
+                copy("src/relay/createServerEnvironment.test.ts"),
+                copy("src/relay/types.ts"),
+              ]
+            : []),
 
-          // Domain: catalog (when --relay is enabled)
-          when(
-            answers.relay,
-            template({
-              source: src("src/domains/catalog/CatalogPage.tsx.ejs"),
-              dest: dest("src/domains/catalog/CatalogPage.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            answers.relay,
-            template({
-              source: src("src/domains/catalog/ProductList.tsx.ejs"),
-              dest: dest("src/domains/catalog/ProductList.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            answers.relay,
-            template({
-              source: src("src/domains/catalog/ProductList.stories.tsx.ejs"),
-              dest: dest("src/domains/catalog/ProductList.stories.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            answers.relay,
-            template({
-              source: src("src/domains/catalog/ProductList.test.tsx.ejs"),
-              dest: dest("src/domains/catalog/ProductList.test.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            answers.relay,
-            template({
-              source: src("src/domains/catalog/ProductCard.tsx.ejs"),
-              dest: dest("src/domains/catalog/ProductCard.tsx"),
-              vars,
-            }),
-          ),
-          when(answers.relay, copy("src/domains/catalog/ErrorBoundary.tsx")),
-          when(
-            answers.relay,
-            template({
-              source: src("src/domains/catalog/ErrorBoundary.test.tsx.ejs"),
-              dest: dest("src/domains/catalog/ErrorBoundary.test.tsx"),
-              vars,
-            }),
-          ),
-          when(answers.relay, copy("src/domains/catalog/routes.ts")),
+          // Domain: catalog (the demo, with --relay): a query, a fragment,
+          // and the route whose `warm` fetches the page's data
+          ...(demo && relay
+            ? [
+                tpl("src/domains/catalog/CatalogPage.tsx"),
+                tpl("src/domains/catalog/ProductList.tsx"),
+                tpl("src/domains/catalog/ProductList.stories.tsx"),
+                tpl("src/domains/catalog/ProductList.test.tsx"),
+                tpl("src/domains/catalog/ProductCard.tsx"),
+                copy("src/domains/catalog/ErrorBoundary.tsx"),
+                tpl("src/domains/catalog/ErrorBoundary.test.tsx"),
+                copy("src/domains/catalog/routes.ts"),
+                copy("src/domains/catalog/routes.test.ts"),
+                copy("src/domains/catalog/index.ts"),
+              ]
+            : []),
 
-          // Standalone dependency patches (when --relay is enabled): a
-          // standalone app cannot inherit a workspace's patches/, so they ship
-          // with the scaffold and are applied via "patchedDependencies" in
+          // Standalone dependency patches (with --relay): a standalone app
+          // cannot inherit a workspace's patches/, so they ship with the
+          // scaffold and are applied via "patchedDependencies" in
           // package.json. Inside a bun workspace the WORKSPACE ROOT owns
-          // patching — bun resolves patch paths from the root, so an app-local
-          // block would abort `bun install` ("Couldn't find patch file") —
-          // hence neither patches/ nor patchedDependencies are emitted there.
+          // patching — bun resolves patch paths from the root, so an
+          // app-local block would abort `bun install` ("Couldn't find patch
+          // file") — hence neither patches/ nor patchedDependencies are
+          // emitted there.
           when(
-            answers.relay && !standalone,
+            relay && !standalone,
             info(
               `Scaffolding into the bun workspace at "${workspaceRoot}" — ` +
                 "dependency patches are owned by the workspace root, so no " +
                 "app-local patches/ or patchedDependencies were emitted. " +
-                "Ensure the workspace root patches react-relay, relay-runtime " +
-                "and relay-runtime-network (see the app README).",
+                "Ensure the workspace root patches react-relay and " +
+                "relay-runtime (see the app README).",
             ),
           ),
           // react-relay: cjs-module-lexer export hints so named imports survive
           // Node SSR externalisation.
-          when(
-            answers.relay && standalone,
-            copy("patches/react-relay@21.0.1.patch"),
-          ),
+          when(relay && standalone, carry("patches/react-relay@21.0.1.patch")),
           // relay-runtime: real `module.exports.X = undefined;` assignments for
           // type-only names (ConcreteRequest, ReaderFragment, FragmentRefs…)
           // that relay-compiler's TypeScript artifacts import as values —
@@ -708,70 +606,27 @@ fallback.`,
           // rejects them otherwise. Real assignments, not a dead-branch lexer
           // hint: Bun's interop reflects the actual runtime exports object.
           when(
-            answers.relay && standalone,
-            copy("patches/relay-runtime@21.0.1.patch"),
-          ),
-          // relay-runtime-network: fixes the broken package `imports` map.
-          // Temporary until the fixed upstream release lands (advl/lit-relay#32);
-          // then this patch and its patchedDependencies entry can be dropped.
-          when(
-            answers.relay && standalone,
-            copy("patches/relay-runtime-network@0.1.0.patch"),
+            relay && standalone,
+            carry("patches/relay-runtime@21.0.1.patch"),
           ),
 
-          // Routes (EJS — conditionally includes contact + catalog domains)
-          template({
-            source: src("src/routes.tsx.ejs"),
-            dest: dest("src/routes.tsx"),
-            vars,
-          }),
-
-          // Lib: Navigation (EJS — contact link only when forms is on, catalog
-          // link only when relay is on)
-          template({
-            source: src("src/lib/Navigation/Navigation.tsx.ejs"),
-            dest: dest("src/lib/Navigation/Navigation.tsx"),
-            vars,
-          }),
+          // Lib: Navigation (a link per page the app has)
+          tpl("src/lib/Navigation/Navigation.tsx"),
           copy("src/lib/Navigation/index.ts"),
-          template({
-            source: src("src/lib/Navigation/Navigation.test.tsx.ejs"),
-            dest: dest("src/lib/Navigation/Navigation.test.tsx"),
-            vars,
-          }),
+          tpl("src/lib/Navigation/Navigation.test.tsx"),
 
-          // Lib: TopBar — the application's name and the demo navigation above
+          // Lib: TopBar — the application's name and the navigation above
           // every page layout
-          template({
-            source: src("src/lib/TopBar/TopBar.tsx.ejs"),
-            dest: dest("src/lib/TopBar/TopBar.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/lib/TopBar/TopBar.test.tsx.ejs"),
-            dest: dest("src/lib/TopBar/TopBar.test.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/lib/TopBar/TopBar.stories.tsx.ejs"),
-            dest: dest("src/lib/TopBar/TopBar.stories.tsx"),
-            vars,
-          }),
+          tpl("src/lib/TopBar/TopBar.tsx"),
+          tpl("src/lib/TopBar/TopBar.test.tsx"),
+          tpl("src/lib/TopBar/TopBar.stories.tsx"),
           copy("src/lib/TopBar/types.ts"),
           copy("src/lib/TopBar/styles.css"),
           copy("src/lib/TopBar/index.ts"),
 
-          // Lib: LoadingMessage — the route fallback both entries render
-          template({
-            source: src("src/lib/LoadingMessage/LoadingMessage.tsx.ejs"),
-            dest: dest("src/lib/LoadingMessage/LoadingMessage.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/lib/LoadingMessage/LoadingMessage.test.tsx.ejs"),
-            dest: dest("src/lib/LoadingMessage/LoadingMessage.test.tsx"),
-            vars,
-          }),
+          // Lib: LoadingMessage — the route fallback the shell renders
+          tpl("src/lib/LoadingMessage/LoadingMessage.tsx"),
+          tpl("src/lib/LoadingMessage/LoadingMessage.test.tsx"),
           copy("src/lib/LoadingMessage/index.ts"),
 
           // Lib: CodeMessage — a paragraph whose backticked names render as code
@@ -780,94 +635,35 @@ fallback.`,
           copy("src/lib/CodeMessage/types.ts"),
           copy("src/lib/CodeMessage/index.ts"),
 
-          // Test helpers: the providers both entries mount, the route names the
+          // Test helpers: the providers the shell mounts, the route names the
           // app links to, and the browser APIs jsdom lacks
-          template({
-            source: src("src/testing/renderWithProviders.tsx.ejs"),
-            dest: dest("src/testing/renderWithProviders.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/testing/fixtures.ts.ejs"),
-            dest: dest("src/testing/fixtures.ts"),
-            vars,
-          }),
+          tpl("src/testing/renderWithProviders.tsx"),
+          tpl("src/testing/fixtures.ts"),
           copy("src/testing/browserStubs.ts"),
 
           // Lib: ThemeSelector
-          template({
-            source: src("src/lib/ThemeSelector/ThemeSelector.tsx.ejs"),
-            dest: dest("src/lib/ThemeSelector/ThemeSelector.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/lib/ThemeSelector/ThemeSelector.test.tsx.ejs"),
-            dest: dest("src/lib/ThemeSelector/ThemeSelector.test.tsx"),
-            vars,
-          }),
-          template({
-            source: src("src/lib/ThemeSelector/index.ts.ejs"),
-            dest: dest("src/lib/ThemeSelector/index.ts"),
-            vars,
-          }),
+          tpl("src/lib/ThemeSelector/ThemeSelector.tsx"),
+          tpl("src/lib/ThemeSelector/ThemeSelector.test.tsx"),
+          tpl("src/lib/ThemeSelector/index.ts"),
           when(!spa, copy("src/lib/ThemeSelector/ServerThemeContext.ts")),
-          when(
-            !spa,
-            template({
-              source: src(
-                "src/lib/ThemeSelector/ThemeSelector.ssr.test.tsx.ejs",
-              ),
-              dest: dest("src/lib/ThemeSelector/ThemeSelector.ssr.test.tsx"),
-              vars,
-            }),
-          ),
+          when(!spa, tpl("src/lib/ThemeSelector/ThemeSelector.ssr.test.tsx")),
 
-          // Lib: LocaleSelector (when --intl is enabled)
-          when(
-            answers.intl,
-            template({
-              source: src("src/lib/LocaleSelector/LocaleSelector.tsx.ejs"),
-              dest: dest("src/lib/LocaleSelector/LocaleSelector.tsx"),
-              vars,
-            }),
-          ),
-          when(
-            answers.intl,
-            copy("src/lib/LocaleSelector/LocaleSelector.test.tsx"),
-          ),
-          when(answers.intl, copy("src/lib/LocaleSelector/index.ts")),
-
-          // i18n (when --intl is enabled): locale config, one catalog per
-          // locale, negotiation tests
-          when(answers.intl, copy("src/i18n/config.ts")),
-          when(answers.intl, copy("src/i18n/catalogs.ts")),
-          // catalogs (EJS — they carry the app's name)
-          when(
-            answers.intl,
-            template({
-              source: src("src/i18n/en.ts.ejs"),
-              dest: dest("src/i18n/en.ts"),
-              vars,
-            }),
-          ),
-          when(
-            answers.intl,
-            template({
-              source: src("src/i18n/fr.ts.ejs"),
-              dest: dest("src/i18n/fr.ts"),
-              vars,
-            }),
-          ),
-          when(
-            answers.intl,
-            template({
-              source: src("src/i18n/ar.ts.ejs"),
-              dest: dest("src/i18n/ar.ts"),
-              vars,
-            }),
-          ),
-          when(answers.intl, copy("src/i18n/index.ts")),
-          when(answers.intl, copy("src/i18n/negotiation.test.ts")),
+          // Lib: LocaleSelector, and the locale configuration and one catalog
+          // per locale (with --intl)
+          ...(intl
+            ? [
+                tpl("src/lib/LocaleSelector/LocaleSelector.tsx"),
+                copy("src/lib/LocaleSelector/LocaleSelector.test.tsx"),
+                copy("src/lib/LocaleSelector/index.ts"),
+                copy("src/i18n/config.ts"),
+                copy("src/i18n/catalogs.ts"),
+                tpl("src/i18n/en.ts"),
+                tpl("src/i18n/fr.ts"),
+                tpl("src/i18n/ar.ts"),
+                copy("src/i18n/index.ts"),
+                copy("src/i18n/negotiation.test.ts"),
+              ]
+            : []),
 
           // Lib: ExampleComponent
           copy("src/lib/ExampleComponent/ExampleComponent.tsx"),
@@ -878,56 +674,33 @@ fallback.`,
           copy("src/lib/ExampleComponent/styles.css"),
 
           // Lib: LazyComponent
-          template({
-            source: src("src/lib/LazyComponent/LazyComponent.tsx.ejs"),
-            dest: dest("src/lib/LazyComponent/LazyComponent.tsx"),
-            vars,
-          }),
-          copy("src/lib/LazyComponent/LazyComponent.stories.tsx"),
+          tpl("src/lib/LazyComponent/LazyComponent.tsx"),
+          tpl("src/lib/LazyComponent/LazyComponent.stories.tsx"),
           copy("src/lib/LazyComponent/index.ts"),
 
-          // Lib: ClientOnly (when --relay is enabled, on the SSR arm only — it is
-          // an SSR-safety wrapper that defers a subtree past the first hydration
-          // pass, which in a client-only app is a guaranteed no-op)
-          when(
-            answers.relay && !spa,
-            copy("src/lib/ClientOnly/ClientOnly.tsx"),
-          ),
-          when(
-            answers.relay && !spa,
-            copy("src/lib/ClientOnly/ClientOnly.test.tsx"),
-          ),
-          when(answers.relay && !spa, copy("src/lib/ClientOnly/index.ts")),
+          // Lib: ClientOnly (the catalog page's SSR guard: with the demo and
+          // --relay, on the server arm only — in a client-only app deferring
+          // past the first hydration pass is a guaranteed no-op)
+          ...(demo && relay && !spa
+            ? [
+                copy("src/lib/ClientOnly/ClientOnly.tsx"),
+                copy("src/lib/ClientOnly/ClientOnly.test.tsx"),
+                copy("src/lib/ClientOnly/index.ts"),
+              ]
+            : []),
 
-          // Lib barrel (EJS — ClientOnly export only when --relay, on the SSR arm)
-          template({
-            source: src("src/lib/index.ts.ejs"),
-            dest: dest("src/lib/index.ts"),
-            vars,
-          }),
+          // Lib barrel: one import alias, `#lib`, for every component above
+          tpl("src/lib/index.ts"),
 
           // Vite types
           copy("src/vite-env.d.ts"),
 
-          // Storybook
-          // main config (EJS — the relay mocking addon only when --relay)
-          template({
-            source: src(".storybook/main.ts.ejs"),
-            dest: dest(".storybook/main.ts"),
-            vars,
-          }),
-          template({
-            source: src(".storybook/preview.ts.ejs"),
-            dest: dest(".storybook/preview.ts"),
-            vars,
-          }),
+          // Storybook (the relay mocking addon only with --relay)
+          tpl(".storybook/main.ts"),
+          tpl(".storybook/preview.ts"),
           copy(".storybook/decorators/withRouter.tsx"),
-          when(answers.intl, copy(".storybook/decorators/withI18n.tsx")),
-          template({
-            source: src(".storybook/decorators/index.ts.ejs"),
-            dest: dest(".storybook/decorators/index.ts"),
-            vars,
-          }),
+          when(intl, copy(".storybook/decorators/withI18n.tsx")),
+          tpl(".storybook/decorators/index.ts"),
 
           // Static asset dirs (kept by placeholder; both wired into Storybook staticDirs)
           copy("src/assets/.gitkeep"),
