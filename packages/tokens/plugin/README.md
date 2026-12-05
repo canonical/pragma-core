@@ -58,12 +58,18 @@ canonicalPlugin({
 | `families` | Modifier family names to generate (e.g. `"criticality"`, `"emphasis"`). Default: `["anticipation", "criticality", "emphasis", "importance"]`. |
 | `layers` | CSS `@layer` name overrides for controlling specificity ordering. |
 | `sets` | Configuration for primitive and semantic token sets. |
-| `theme` | Light/dark theme modifier — controls `light-dark()` output and `color-scheme` declarations. |
+| `theme` | Light/dark configuration (resolver modifier, color schemes, selectors, media feature). Declared but not read yet: the plugin reads the `color` resolver modifier directly. |
 | `typography` | Typography modifier configuration. |
 | `surfaces` | Maps resolver context names to CSS selectors. See [documentation/surfaces.md](../documentation/surfaces.md). |
 | `states` | Interactive state derivation layer (hover, active, disabled). |
 | `motion` | `@media (prefers-reduced-motion)` scoping configuration. |
 | `contrast` | `@media (prefers-contrast)` scoping configuration. |
+
+## Output files
+
+A file that holds one resolver modifier's contexts is named after that modifier's key: `modifiers.<modifier>.css`. The light and dark values are in `modifiers.color.css`, the surface layers in `modifiers.surface.css`, and each family in `modifiers.<family>.css` (for example `modifiers.anticipation.css`).
+
+The other files are not one modifier's: `sets.primitive.css` and `sets.semantic.css` hold the token sets, `modifiers.typography.css` and `modifiers.spacing.css` hold the typography and spacing tokens of every `product` context, and `states.css` holds the interactive states.
 
 ## Development
 

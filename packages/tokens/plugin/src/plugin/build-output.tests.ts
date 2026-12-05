@@ -290,10 +290,10 @@ describe("3.3c modifiers.spacing.css", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 3.4 Validate modifiers.theme.css
+// 3.4 Validate modifiers.color.css
 // ---------------------------------------------------------------------------
-describe("3.4 modifiers.theme.css", () => {
-  const css = dist("modifiers.theme.css");
+describe("3.4 modifiers.color.css", () => {
+  const css = dist("modifiers.color.css");
   const decls = extractDeclarations(css);
 
   it("wraps in @layer ds.modifiers", () => {
@@ -354,7 +354,7 @@ describe("3.4 modifiers.theme.css", () => {
 });
 
 describe("3.4b canonical naming and exact typography", () => {
-  const themeCss = dist("modifiers.theme.css");
+  const themeCss = dist("modifiers.color.css");
   const typographyCss = dist("modifiers.typography.css");
   const typographyDecls = extractDeclarations(typographyCss);
 
@@ -535,10 +535,10 @@ describe("3.5 modifiers.{family}.css", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 3.6 Validate modifiers.surfaces.css
+// 3.6 Validate modifiers.surface.css
 // ---------------------------------------------------------------------------
-describe("3.6 modifiers.surfaces.css", () => {
-  const css = dist("modifiers.surfaces.css");
+describe("3.6 modifiers.surface.css", () => {
+  const css = dist("modifiers.surface.css");
   const decls = extractDeclarations(css);
 
   it("wraps in @layer ds.surfaces", () => {
@@ -719,29 +719,29 @@ describe("3.8 cross-file consistency", () => {
   const outputDependencies: Record<string, string[]> = {
     "sets.primitive.css": [],
     "sets.semantic.css": ["sets.primitive.css"],
-    "modifiers.theme.css": ["sets.primitive.css"],
+    "modifiers.color.css": ["sets.primitive.css"],
     "modifiers.spacing.css": ["sets.primitive.css"],
     "modifiers.typography.css": ["sets.primitive.css"],
-    "modifiers.anticipation.css": ["modifiers.theme.css"],
-    "modifiers.criticality.css": ["modifiers.theme.css"],
-    "modifiers.emphasis.css": ["modifiers.theme.css"],
-    "modifiers.importance.css": ["modifiers.theme.css"],
-    "modifiers.lifecycle.css": ["modifiers.theme.css"],
-    "modifiers.release.css": ["modifiers.theme.css"],
-    "modifiers.surfaces.css": ["modifiers.theme.css"],
+    "modifiers.anticipation.css": ["modifiers.color.css"],
+    "modifiers.criticality.css": ["modifiers.color.css"],
+    "modifiers.emphasis.css": ["modifiers.color.css"],
+    "modifiers.importance.css": ["modifiers.color.css"],
+    "modifiers.lifecycle.css": ["modifiers.color.css"],
+    "modifiers.release.css": ["modifiers.color.css"],
+    "modifiers.surface.css": ["modifiers.color.css"],
     "states.css": [
       "sets.primitive.css",
-      "modifiers.theme.css",
+      "modifiers.color.css",
       "modifiers.anticipation.css",
       "modifiers.criticality.css",
       "modifiers.emphasis.css",
       "modifiers.importance.css",
       "modifiers.lifecycle.css",
       "modifiers.release.css",
-      "modifiers.surfaces.css",
+      "modifiers.surface.css",
     ],
   };
-  const themeCss = dist("modifiers.theme.css");
+  const themeCss = dist("modifiers.color.css");
   const themeDecls = extractDeclarations(themeCss);
   const themeVars = new Set(themeDecls.map((d) => d.property));
 
@@ -843,7 +843,7 @@ describe("3.8 cross-file consistency", () => {
     expect(missing).toEqual([]);
   });
 
-  it("modifier var() targets exist in modifiers.theme.css or sets.primitive.css", () => {
+  it("modifier var() targets exist in modifiers.color.css or sets.primitive.css", () => {
     const familyFiles = [
       "modifiers.anticipation.css",
       "modifiers.criticality.css",
@@ -865,8 +865,8 @@ describe("3.8 cross-file consistency", () => {
     expect(missing).toEqual([]);
   });
 
-  it("surface var() targets exist in modifiers.theme.css", () => {
-    const css = dist("modifiers.surfaces.css");
+  it("surface var() targets exist in modifiers.color.css", () => {
+    const css = dist("modifiers.surface.css");
     const decls = extractDeclarations(css);
     const missing: string[] = [];
     for (const d of decls) {
@@ -880,7 +880,7 @@ describe("3.8 cross-file consistency", () => {
     expect(missing).toEqual([]);
   });
 
-  it("delta var() targets in states.css exist in modifiers.theme.css", () => {
+  it("delta var() targets in states.css exist in modifiers.color.css", () => {
     const css = dist("states.css");
     const decls = extractDeclarations(css);
     const missing: string[] = [];
@@ -941,7 +941,7 @@ describe("3.8 cross-file consistency", () => {
     }
 
     const declaredSurfaces = new Set<string>();
-    for (const d of extractDeclarations(dist("modifiers.surfaces.css"))) {
+    for (const d of extractDeclarations(dist("modifiers.surface.css"))) {
       declaredSurfaces.add(d.property);
     }
 
@@ -1114,7 +1114,7 @@ describe("3.9 tokens.json", () => {
         t.type === "color" &&
         t.id != null &&
         !t.id.startsWith("color.palette.") &&
-        t.cssOutputFile === "modifiers.theme.css" &&
+        t.cssOutputFile === "modifiers.color.css" &&
         !t.id.startsWith("delta."),
     );
     expect(semantics.length).toBeGreaterThan(0);

@@ -101,7 +101,7 @@ describe("canonicalPlugin", () => {
 
     expect(outputs.has("sets.primitive.css")).toBe(true);
     expect(outputs.has("sets.semantic.css")).toBe(true);
-    expect(outputs.has("modifiers.theme.css")).toBe(true);
+    expect(outputs.has("modifiers.color.css")).toBe(true);
     expect(outputs.has("modifiers.spacing.css")).toBe(true);
     expect(outputs.has("modifiers.typography.css")).toBe(true);
     expect(outputs.has("states.css")).toBe(true);
@@ -263,7 +263,7 @@ describe("canonicalPlugin", () => {
       outputFile,
     });
 
-    expect(String(outputs.get("modifiers.surfaces.css"))).toContain(
+    expect(String(outputs.get("modifiers.surface.css"))).toContain(
       ".from-the-profile",
     );
   });
@@ -309,7 +309,7 @@ describe("canonicalPlugin", () => {
       outputFile,
     });
 
-    const css = String(outputs.get("modifiers.surfaces.css"));
+    const css = String(outputs.get("modifiers.surface.css"));
     expect(css).toContain(".only-this-one");
     expect(css).toContain(".surface .surface");
   });

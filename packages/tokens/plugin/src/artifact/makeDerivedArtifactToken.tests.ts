@@ -43,7 +43,7 @@ describe("makeDerivedArtifactToken", () => {
       type: "number",
       tier: "derived",
       visibility: "internal",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       derivedFrom: "--color-foreground-primary",
       derivation: "delta",
       valueLight: "0.05",

@@ -1,7 +1,7 @@
 import { makeDerivedArtifactToken } from "../artifact/index.js";
 import type { Artifact } from "../artifact/types.js";
 import { createDeclaration } from "../css-ast/index.js";
-import { convertTokenIdToCssVar } from "../naming.js";
+import { convertTokenIdToCssVar, formatModifierFile } from "../naming.js";
 import { interactiveRoles } from "./constants/interactiveRoles.js";
 import type EmittedPropertyRegistry from "./emittedPropertyRegistry.js";
 import { extractOklchL } from "./extractOklchL.js";
@@ -86,7 +86,7 @@ export function computeDeltas(
         type: "number",
         tier: "derived",
         visibility: "internal",
-        cssOutputFile: "modifiers.theme.css",
+        cssOutputFile: formatModifierFile("color"),
         derivedFrom,
         derivation: "delta",
         valueLight: lightDeltaValue,

@@ -85,12 +85,12 @@ describe("buildTheme", () => {
     expect(artifact["--color-foreground-primary"]).toMatchObject({
       id: "color.foreground.primary",
       tier: "semantic",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       valueLight: "var(--color-palette-green-520)",
       valueDark: "oklch(0.75 0.2 145)",
     });
     expect(outputFile).toHaveBeenCalledWith(
-      "modifiers.theme.css",
+      "modifiers.color.css",
       expect.stringContaining("@layer ds.modifiers"),
     );
     const css = outputFile.mock.calls[0][1] as string;
