@@ -1,7 +1,7 @@
 /**
- * Authored messages of the `create` surface that the BIN needs on its parse
- * error path — imported (lazily) by `handleProgramError`, authored here so
- * the kernel carries no create-domain literal.
+ * Authored messages of the `create` surface that the parse error path prints
+ * (`createModule.retiredSyntax`), authored here so the kernel carries no
+ * create-domain literal.
  */
 
 import { BIN_NAME } from "../../constants.js";

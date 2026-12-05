@@ -204,7 +204,9 @@ export async function main(): Promise<void> {
       return;
     }
 
-    const { formatRootHelp } = await import("./kernel/project/cli/rootHelp.js");
+    const { formatRootHelp, placedNouns } = await import(
+      "./kernel/project/cli/rootHelp.js"
+    );
     const live = capabilities
       .flatMap((module) => [...module.verbs])
       .filter((verb) => !verb.hidden);
@@ -216,6 +218,7 @@ export async function main(): Promise<void> {
         VERSION,
         ISSUES_URL,
         globalFlags,
+        placedNouns(capabilities),
       )}\n`,
     );
     // The front door is a read, so it is where the un-set-up hint belongs: the
@@ -270,8 +273,9 @@ export async function main(): Promise<void> {
   // fast paths import the projection hook without ever mounting) — resolve
   // every deferred import before the tree is built, alongside the program
   // builder's own deferred load.
-  const [{ buildProgram }] = await Promise.all([
+  const [{ buildProgram }, { placedNouns }] = await Promise.all([
     import("./kernel/project/cli/buildProgram.js"),
+    import("./kernel/project/cli/rootHelp.js"),
     ...[...mounts.values()].map((projection) => projection.prepare?.()),
   ]);
   const program = buildProgram(verbs, {
@@ -280,6 +284,7 @@ export async function main(): Promise<void> {
     description: PROGRAM_DESCRIPTION,
     version: VERSION,
     mounts,
+    placed: placedNouns(modules),
   });
   // Silence Commander's default stderr writer on EVERY command, not just the
   // root — otherwise a bad subcommand/option prints Commander's raw `error: …`
@@ -289,7 +294,7 @@ export async function main(): Promise<void> {
   try {
     await program.parseAsync(args, { from: "user" });
   } catch (error) {
-    await handleProgramError(error, argv, globalFlags.format, verbs);
+    await handleProgramError(error, argv, globalFlags.format, modules);
   }
 }
 
@@ -357,8 +362,9 @@ async function handleProgramError(
   error: unknown,
   argv: readonly string[],
   format: import("./constants.js").OutputFormat,
-  verbs: import("./kernel/spec/types.js").VerbSpec[],
+  modules: readonly import("./kernel/spec/types.js").CapabilityModule[],
 ): Promise<void> {
+  const verbs = modules.flatMap((module) => [...module.verbs]);
   const { CommanderError } = await import("commander");
 
   if (error instanceof CommanderError) {
@@ -378,13 +384,8 @@ async function handleProgramError(
     }
 
     // A parse failure whose argv still speaks a retired module grammar gets
-    // that module's designed migration error (the module authors the text;
-    // the kernel only routes). Currently: `create component --framework`
-    // (R1) — scoped to the ONE command that ever had the flag, so
-    // `create package --framework …` keeps its honest unknown-option error
-    // instead of a migration message about a grammar it never spoke — and
-    // scoped to the pre-terminator span: after `--` the spelling is an
-    // operand, not the retired flag, so the real parse error stands.
+    // that module's designed migration message (the module authors the text;
+    // the kernel only routes — `CapabilityModule.retiredSyntax`).
     const { selectScanSpan, stripGlobalFlags } = await import(
       "./kernel/project/cli/globalFlags.js"
     );
@@ -392,19 +393,12 @@ async function handleProgramError(
     const strippedPositionals = strippedArgs.filter(
       (arg) => !arg.startsWith("-"),
     );
-    if (
-      strippedPositionals[0] === "create" &&
-      strippedPositionals[1] === "component" &&
-      selectScanSpan(strippedArgs).some(
-        (arg) => arg === "--framework" || arg.startsWith("--framework="),
-      )
-    ) {
-      const [
-        { FRAMEWORK_FLAG_ERROR },
-        { PragmaError },
-        { renderErrorForFormat },
-      ] = await Promise.all([
-        import("./capabilities/create/messages.js"),
+    const scanned = selectScanSpan(strippedArgs);
+    const retired = modules
+      .map((module) => module.retiredSyntax?.(strippedPositionals, scanned))
+      .find((message) => message !== undefined);
+    if (retired !== undefined) {
+      const [{ PragmaError }, { renderErrorForFormat }] = await Promise.all([
         import("./kernel/error/PragmaError.js"),
         import("./kernel/error/renderError.js"),
       ]);
@@ -413,24 +407,21 @@ async function handleProgramError(
       const rendered = renderErrorForFormat(
         new PragmaError({
           code: "INVALID_INPUT",
-          message: FRAMEWORK_FLAG_ERROR.replace(/^error:\s*/i, ""),
+          message: retired.replace(/^error:\s*/i, ""),
         }),
         format,
       );
-      process.stderr.write(`${rendered ?? FRAMEWORK_FLAG_ERROR}\n`);
+      process.stderr.write(`${rendered ?? retired}\n`);
       process.exitCode = 2;
       return;
     }
     if (error.code === "commander.unknownCommand") {
       const { curatedSuggestions, nounVerbMap, resolveUnknownCommand } =
         await import("./kernel/project/cli/suggest.js");
-      const { stripGlobalFlags } = await import(
-        "./kernel/project/cli/globalFlags.js"
+      const unknown = resolveUnknownCommand(
+        strippedPositionals,
+        nounVerbMap(verbs),
       );
-      const positionals = stripGlobalFlags(argv).filter(
-        (arg) => !arg.startsWith("-"),
-      );
-      const unknown = resolveUnknownCommand(positionals, nounVerbMap(verbs));
       if (unknown) {
         // Route through the same PragmaError + renderers as every other error,
         // so the plain path gets the `Error:` prefix and the shared "Did you

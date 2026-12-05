@@ -12,7 +12,11 @@
 
 import { PROGRAM_LOGO } from "../../../constants.js";
 import type { GlobalFlags } from "../../runtime/index.js";
-import type { VerbSpec } from "../../spec/index.js";
+import type {
+  CapabilityModule,
+  HelpPlacement,
+  VerbSpec,
+} from "../../spec/index.js";
 import {
   helpColumns,
   helpDim,
@@ -46,12 +50,6 @@ interface HelpGroup {
  */
 function buildKernelGroups(programName: string): readonly HelpGroup[] {
   return [
-    {
-      title: "Generate code",
-      nouns: [
-        { noun: "create", summary: "Scaffold components, packages, and apps" },
-      ],
-    },
     {
       title: "Query & serve the graph",
       nouns: [
@@ -115,6 +113,36 @@ function buildKernelGroups(programName: string): readonly HelpGroup[] {
   ];
 }
 
+/** A noun its module places on the front door (`CapabilityModule.help`). */
+export interface PlacedNoun extends HelpPlacement {
+  readonly noun: string;
+}
+
+/**
+ * The nouns the modules place themselves, in module order.
+ *
+ * @param modules - The capability modules.
+ * @returns One entry per module that declares a placement.
+ */
+export function placedNouns(
+  modules: readonly CapabilityModule[],
+): readonly PlacedNoun[] {
+  return modules.flatMap((module) =>
+    module.help ? [{ noun: module.name, ...module.help }] : [],
+  );
+}
+
+/** The module placements as titled groups, in first-seen group order. */
+function placedGroups(placed: readonly PlacedNoun[]): readonly HelpGroup[] {
+  const groups = new Map<string, NounSummary[]>();
+  for (const { noun, group, summary } of placed) {
+    const nouns = groups.get(group) ?? [];
+    nouns.push({ noun, summary });
+    groups.set(group, nouns);
+  }
+  return [...groups].map(([title, nouns]) => ({ title, nouns }));
+}
+
 /** All distinct, non-hidden top-level nouns present in the registered verbs. */
 function nounsFrom(verbs: readonly VerbSpec[]): Set<string> {
   const nouns = new Set<string>();
@@ -172,6 +200,8 @@ function wordmarkSuitsReader(flags: GlobalFlags): boolean {
  * @param globalFlags - The invocation's global flags, read only to decide who
  *   is reading (see {@link wordmarkSuitsReader}). Passed rather than probed: the
  *   help layer must not learn to read `process`.
+ * @param placed - The nouns their modules place ({@link placedNouns}); their
+ *   groups lead the titled ones.
  * @returns The formatted, colorized help text.
  */
 export function formatRootHelp(
@@ -181,10 +211,11 @@ export function formatRootHelp(
   version: string,
   issuesUrl: string,
   globalFlags: GlobalFlags,
+  placed: readonly PlacedNoun[],
 ): string {
   const present = nounsFrom(verbs);
-  const kernel = buildKernelGroups(programName);
-  const curated = new Set(kernel.flatMap((g) => g.nouns.map((n) => n.noun)));
+  const titled = [...placedGroups(placed), ...buildKernelGroups(programName)];
+  const curated = new Set(titled.flatMap((g) => g.nouns.map((n) => n.noun)));
 
   const groups: HelpGroup[] = [
     // Everything the kernel's curated table does not claim — in the shipped
@@ -196,7 +227,7 @@ export function formatRootHelp(
         .sort()
         .map((noun) => ({ noun, summary: summarizeNoun(noun, verbs) })),
     },
-    ...kernel.map((g) => ({
+    ...titled.map((g) => ({
       ...g,
       nouns: g.nouns.filter((n) => present.has(n.noun)),
     })),

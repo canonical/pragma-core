@@ -24,7 +24,7 @@ import { kebabCase } from "../../spec/index.js";
 import type { CliProjection, ParamSpec, VerbSpec } from "../../spec/types.js";
 import { MUTATION_FLAG_DOCS, negationFlagDoc } from "./constants.js";
 import { dispatch } from "./dispatch.js";
-import { formatRootHelp } from "./rootHelp.js";
+import { formatRootHelp, type PlacedNoun } from "./rootHelp.js";
 import { formatNounHelp, formatVerbHelp } from "./verbHelp.js";
 
 /** Options controlling the built program. */
@@ -46,6 +46,8 @@ export interface BuildProgramOptions {
    * its verbs stay the binding-level grammar for help/surface/completion.
    */
   readonly mounts?: ReadonlyMap<string, CliProjection>;
+  /** The nouns their modules place on root help (`placedNouns`). */
+  readonly placed?: readonly PlacedNoun[];
 }
 
 /** The positional usage token for a param (`<name>` / `[name]`, variadic `...`). */
@@ -325,6 +327,7 @@ export function buildProgram(
       version,
       issuesUrl,
       options.globalFlags,
+      options.placed ?? [],
     ),
   );
 

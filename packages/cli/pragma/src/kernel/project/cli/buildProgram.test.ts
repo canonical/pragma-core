@@ -5,7 +5,7 @@ import { fixtureModule } from "../../../testing/fixtures/fixtureCapability.js";
 import { projectCli } from "../../../testing/helpers/projectCli.js";
 import type { GlobalFlags } from "../../runtime/index.js";
 import type { CapabilityModule, VerbSpec } from "../../spec/types.js";
-import { formatRootHelp } from "./rootHelp.js";
+import { formatRootHelp, placedNouns } from "./rootHelp.js";
 
 // Root/noun/verb help styling (helpFormat.ts) routes through chalk, whose
 // `supports-color` enables color when GITHUB_ACTIONS is set — even off a TTY —
@@ -517,7 +517,39 @@ const rootHelpFor = (flags: GlobalFlags): string =>
     "1.2.3",
     "https://example.test/issues",
     flags,
+    [],
   );
+
+describe("formatRootHelp — a module places its own noun", () => {
+  it("leads the titled groups with the module's group and summary", () => {
+    const help = formatRootHelp(
+      "pragma",
+      "pragma test",
+      [makeVerb(["brew", "pot"]), makeVerb(["graph", "query"])],
+      "1.2.3",
+      "https://example.test/issues",
+      CAPTURED_FLAGS,
+      [{ noun: "brew", group: "Make things", summary: "Brew a pot" }],
+    );
+    expect(help).toMatch(/Make things\n {2}brew +Brew a pot\n/);
+    expect(help.indexOf("Make things")).toBeLessThan(
+      help.indexOf("Query & serve the graph"),
+    );
+  });
+
+  it("collects the placements modules declare, in module order", () => {
+    expect(
+      placedNouns([
+        { name: "graph", verbs: [] },
+        {
+          name: "brew",
+          verbs: [],
+          help: { group: "Make things", summary: "Brew a pot" },
+        },
+      ]),
+    ).toEqual([{ noun: "brew", group: "Make things", summary: "Brew a pot" }]);
+  });
+});
 
 describe("formatRootHelp — the wordmark is gated on the AUDIENCE", () => {
   // Asserted on the ART, never on styling: `golden.ts` strips ANSI and this

@@ -601,4 +601,36 @@ export interface CapabilityModule {
   readonly mcpPrompts?: McpPromptProvider;
   /** An optional CLI mount for the module's noun (NOT a VerbSpec field). */
   readonly cliProjection?: CliProjection;
+  /**
+   * Where root `--help` lists the module's noun, when the module places it
+   * itself: a titled group and a one-line summary. Module groups come first
+   * among the titled ones, in module order. A noun with no placement is listed
+   * by the kernel's own table, or untitled at the top.
+   */
+  readonly help?: HelpPlacement;
+  /**
+   * Recognise a grammar this module once spoke and retired, on a parse
+   * failure, and return the message that names its replacement (printed as an
+   * invalid-input error, exit 2). The module authors the text; the kernel only
+   * routes.
+   *
+   * @param positionals - The invocation's words that are not flags, global
+   *   flags removed.
+   * @param scanned - The invocation's tokens before any `--` terminator,
+   *   global flags removed.
+   * @returns The message, or `undefined` when the invocation is not retired
+   *   grammar of this module.
+   */
+  readonly retiredSyntax?: (
+    positionals: readonly string[],
+    scanned: readonly string[],
+  ) => string | undefined;
+}
+
+/** Where root `--help` lists a module's noun (`CapabilityModule.help`). */
+export interface HelpPlacement {
+  /** The group heading the noun sits under. */
+  readonly group: string;
+  /** The noun's one-line summary. */
+  readonly summary: string;
 }

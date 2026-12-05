@@ -29,6 +29,7 @@ export type {
   DisclosureSpec,
   Example,
   Formatters,
+  HelpPlacement,
   McpAnnotations,
   McpOrientation,
   McpResourceProvider,
