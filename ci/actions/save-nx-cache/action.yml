@@ -1,0 +1,23 @@
+name: Save the task cache
+description: Drops the Nx remote cache entries no job has used for a given number of days, then saves the rest under the key setup-env restored with.
+inputs:
+  key:
+    description: "The key to save under: setup-env's nx-cache-key output."
+    required: true
+  max-age-days:
+    description: "Entries no job has served or stored for more than this many days are dropped before saving."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Drop the entries unused for too long
+      shell: bash
+      env:
+        MAX_AGE_DAYS: ${{ inputs.max-age-days }}
+      run: '"$GITHUB_ACTION_PATH/prune-unused.sh" /tmp/nx-remote-cache "$MAX_AGE_DAYS"'
+
+    - name: Save the cache
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: /tmp/nx-remote-cache
+        key: ${{ inputs.key }}

@@ -13,7 +13,7 @@ Prepares a checked-out Bun and Lerna monorepo for a job: Node, Bun, caches, inst
 
 | Output | Meaning |
 |---|---|
-| `nx-cache-key` | The key this job's Nx cache is saved under; pass it to `nx-cache-save`. |
+| `nx-cache-key` | The key this job's Nx cache is saved under; pass it to `save-nx-cache`. |
 | `nx-cache-hit` | `true` when the Nx cache of this exact key was restored, so saving it again would fail. |
 
 ## What it changes
@@ -29,8 +29,8 @@ Prepares a checked-out Bun and Lerna monorepo for a job: Node, Bun, caches, inst
 ## What it never does
 
 - Check out the repository: the caller runs `actions/checkout` first.
-- Install Playwright browsers: see `install-playwright`.
-- Save the Nx cache: the caller saves it with `nx-cache-save` as its last step, where it should.
+- Install Playwright browsers: see `install-browsers`.
+- Save the Nx cache: the caller saves it with `save-nx-cache` as its last step, where it should.
 - Run a lifecycle script during install, or read a file of the caller other than `.bun-version`, `bun.lock` and the manifests Bun reads.
 
 ## Use

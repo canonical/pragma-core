@@ -11,7 +11,7 @@
  * in this package's `scripts/` and runs through this package's own `check`
  * (local mode) and `test` (its bun suite), which the root fan-out and the
  * build matrix already cover. Do NOT copy `scripts/check-workspace-ranges.ts`
- * here as a precedent for a root script + dedicated pr.yml job: that guard is
+ * here as a precedent for a root script + dedicated pull request job: that guard is
  * a genuine repo-wide invariant over every workspace sibling, which is what
  * earns shared CI infrastructure.
  *
@@ -65,7 +65,7 @@
  * unverifiability — NEVER a coverage violation or a pin mismatch the gate
  * managed to prove: a human may accept "possibly stale", no one may accept
  * "provably wrong". Nothing in CI passes these flags: wiring this into the
- * release pipeline (`ci/actions/lerna-version`, where the pack refresh
+ * release pipeline (`ci/actions/bump-versions`, where the pack refresh
  * runs) was considered and deliberately left out — CI workflow changes are
  * global infrastructure with their own bar (see AGENTS.md). What that leaves
  * OPEN, stated plainly: `regenerate.sh` still skips loudly without a token,

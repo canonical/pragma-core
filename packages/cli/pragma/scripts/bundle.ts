@@ -39,7 +39,7 @@
  * `build` / `build:all`: a PR build must not clone three repositories, and the
  * artifacts are committed. It runs in exactly two places — a maintainer's
  * deliberate `bun run bundle`, and the release's version job
- * (`ci/actions/lerna-version`), which refreshes the snapshot into the
+ * (`ci/actions/bump-versions`), which refreshes the snapshot into the
  * tagged commit so a fresh install never ships a graph weeks behind its own
  * release. The zero-diff-on-unchanged-inputs property above is what makes that
  * release step free of churn.

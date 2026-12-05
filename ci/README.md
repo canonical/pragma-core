@@ -5,15 +5,15 @@ The composite actions pragma-core offers to other repositories. Core's own workf
 | Action | Does |
 |---|---|
 | [`setup-env`](actions/setup-env/README.md) | Installs Node and Bun, restores caches, installs dependencies, starts the Nx cache server and builds. |
-| [`nx-cache-save`](actions/nx-cache-save/README.md) | Drops the Nx cache entries unused for too long and saves the rest under setup-env's key. |
+| [`save-nx-cache`](actions/save-nx-cache/README.md) | Drops the Nx cache entries unused for too long and saves the rest under setup-env's key. |
 | [`prune-caches`](actions/prune-caches/README.md) | Deletes the Actions caches of closed pull requests and the caches superseded on their ref. |
-| [`install-playwright`](actions/install-playwright/README.md) | Installs and verifies the Playwright browsers a suite launches. |
+| [`install-browsers`](actions/install-browsers/README.md) | Installs and verifies the Playwright browsers a suite launches. |
 | [`setup-git`](actions/setup-git/README.md) | Sets the committer identity. |
-| [`lerna-version`](actions/lerna-version/README.md) | Bumps, regenerates, commits, tags and pushes a release atomically, retrying when `main` moves. |
-| [`npm-publish`](actions/npm-publish/README.md) | Publishes the packages the registry does not have yet. |
-| [`github-release`](actions/github-release/README.md) | Creates the GitHub Release for a tag and attaches the listed files. |
+| [`bump-versions`](actions/bump-versions/README.md) | Bumps, regenerates, commits, tags and pushes a release atomically, retrying when `main` moves. |
+| [`publish-packages`](actions/publish-packages/README.md) | Publishes the packages the registry does not have yet. |
+| [`create-release`](actions/create-release/README.md) | Creates the GitHub Release for a tag and attaches the listed files. |
 | [`apply-type-label`](actions/apply-type-label/README.md) | Reconciles a pull request's type labels against its title. |
-| [`pr-scopes`](actions/pr-scopes/README.md) | Lists the scopes a pull request title may carry. |
+| [`compute-title-scopes`](actions/compute-title-scopes/README.md) | Lists the scopes a pull request title may carry. |
 
 ## Pinning
 
@@ -30,7 +30,7 @@ Nothing is published to a registry: GitHub resolves any folder of this public re
 
 ## Contract
 
-Each action's README states its inputs, outputs, what it changes and what it never does. Every input is required and written in the caller; an action never reads a file of the calling repository by path, and its scripts are reached through `$GITHUB_ACTION_PATH`. Adding, removing or renaming an input is an API change. The `ci` code standards in `packages/semantics/code-standards` state these rules.
+Each action's README states its inputs, outputs, what it changes and what it never does. Every input is required and written in the caller; an action never reads a file of the calling repository by path, and its scripts are reached through `$GITHUB_ACTION_PATH`. Adding, removing or renaming an input is an API change, and so is renaming an action: its folder is its public id, named verb first for what it achieves, never for the tool it runs. The `ci` code standards in `packages/semantics/code-standards` state these rules.
 
 ## Lint
 

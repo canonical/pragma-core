@@ -1,0 +1,70 @@
+name: Main branch checks
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Packages build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up the environment
+        id: setup
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
+
+        # Main's cache is the one every pull request falls back to. The check
+        # and test jobs restore this exact key, so only this job saves it.
+      - name: Save the task cache
+        if: ${{ steps.setup.outputs.nx-cache-hit != 'true' }}
+        uses: ./ci/actions/save-nx-cache
+        with:
+          key: ${{ steps.setup.outputs.nx-cache-key }}
+          max-age-days: 7
+
+  check:
+    name: Code quality checks pass
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up the environment
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
+
+      - name: Run the code quality checks
+        run: bun run check
+
+  test:
+    name: Tests pass
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up the environment
+        uses: ./ci/actions/setup-env
+        with:
+          node-version: "24"
+          build-command: bunx lerna run build:all
+
+      - name: Run the tests
+        run: bun run test
