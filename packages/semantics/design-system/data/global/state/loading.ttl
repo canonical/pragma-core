@@ -2,7 +2,8 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.state.loading a ds:State;
+ds:global.state.loading a ds:AvailabilityState;
     ds:name "Loading";
     ds:summary "";
+    ds:stateFamily ds:global.state_family.operability;
     ds:tier ds:global.

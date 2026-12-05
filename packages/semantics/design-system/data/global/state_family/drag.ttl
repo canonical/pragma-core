@@ -1,0 +1,10 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.state_family.drag a ds:StateFamily;
+    ds:name "Drag";
+    ds:summary "";
+    ds:tier ds:global;
+    ds:stateType ds:ProgressState;
+    ds:sort 7.0.
