@@ -263,6 +263,31 @@ The node is a **path**, not a role, because a role alone collides:
 styles. No parsed anatomy tree is written to the graph — the literal ships, and a
 consumer that wants the tree parses it with the package.
 
+### Shapes
+
+`definitions/shapes.ttl` states, as SHACL, what a valid instance of each class with
+data is: a block needs exactly one name and exactly one tier, a modifier exactly one
+family, a modifier family exactly one of the four modifier types, and so on. Every
+requirement comes from the ontology itself (a definition, an acceptance criterion, a
+range or a functional-property axiom), never from what today's data happens to hold.
+
+| Severity | Meaning | In CI |
+| --- | --- | --- |
+| `sh:Violation` | Stated by the ontology and met by all of `data/` | Fails the package test |
+| `sh:Warning` | Stated by the ontology, not yet met by the data | Printed, never fails |
+
+The package test (`src/shapes/checkShapes.tests.ts`) loads `ontology.ttl` and
+`data/`, validates them with `store.validate()` from `@canonical/ke`, and prints each
+warning, grouped by message, with the things it names. A record held in a blank node
+is named by its holder: `ds:global.component.button › hasProperty`.
+
+The property shapes of the classes people browse also carry `sh:name`, `sh:order`
+and `sh:group` (one of five `sh:PropertyGroup`s: Identity, Documentation, Structure,
+Design, Lifecycle). They say how a property is shown and validate nothing.
+
+To make a warning a violation, fix the data at the source, let the sync land, then
+remove the shape's `sh:severity sh:Warning`.
+
 ---
 
 ## Explanation
@@ -307,7 +332,8 @@ Usage guidelines, when-to-use patterns, and design rationale are first-class pro
 ```
 design-system/
 ├── definitions/
-│   └── ontology.ttl          # TBox: Classes, properties
+│   ├── ontology.ttl          # TBox: Classes, properties
+│   └── shapes.ttl            # SHACL: what a valid instance is, and how it is shown
 ├── data/                     # Instance data — regenerated from Coda, never hand-edited
 │   ├── global/               # Global tier instances
 │   │   ├── component/        # Button, Badge, Card...
@@ -688,6 +714,12 @@ something the document says exists, so losing it must be loud.
 On any guard failure the run fails without committing, the job summary names
 *which* guard tripped and what to fix, and an issue is opened/annotated with
 the same text.
+
+The sync's pull request is then tested like any other, and the package test
+validates the new `data/` against `definitions/shapes.ttl`. A sync that breaks a
+violation-severity requirement fails that pull request, which does not merge itself;
+the message names the block and what it lacks ("A block needs exactly one tier"), and
+the fix is made in Coda. Warnings are printed and never block a sync.
 
 #### Escape hatches
 
