@@ -1,0 +1,13 @@
+name: Check the deletion threshold
+description: Stages the regenerated data and refuses the sync when it loses committed content beyond the net-loss thresholds.
+inputs:
+  working-directory:
+    description: "The design-system package folder, where the sync runs."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Stage the data and run the deletion guard
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: ${{ github.action_path }}/check-deletion.sh

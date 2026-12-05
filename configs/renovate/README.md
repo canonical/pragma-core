@@ -33,7 +33,7 @@ Or if published to npm:
   - `canonical` — `@canonical/*` (catch-all for internal packages)
 - **DevDep automerge** — patch and minor updates for devDependencies
 - **Labels** — none applied directly; the `chore` type label is derived from the
-  `chore(deps): ...` title by the `pr-lint` workflow
+  `chore(deps): ...` title by the pull request title workflow
 - **Semantic commits** — `chore(deps): bumps <dependency> to <version>`, the third-person verb the PR title rule asks for
 
 ## Adding domain-specific groups
