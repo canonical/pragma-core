@@ -762,7 +762,7 @@ describe("provideHover", () => {
           derivation: "delta",
           valueLight: "0.19",
           valueDark: "-0.04",
-          cssOutputFile: "/dist/modifiers.theme.css",
+          cssOutputFile: "/dist/modifiers.color.css",
         },
         "--color-fg": {
           id: "color.foreground",
@@ -863,7 +863,7 @@ describe("provideHover", () => {
     // Artifact-injected declaration: bare :root, no at-rules
     graph.addDeclaration({
       cssVar: "--color-border-muted",
-      fileUri: "file:///modifiers.theme.css",
+      fileUri: "file:///modifiers.color.css",
       line: 26,
       column: 0,
       rawValue: "",
@@ -879,7 +879,7 @@ describe("provideHover", () => {
     // CSS-scanned declaration: same line, but with @layer context
     graph.addDeclaration({
       cssVar: "--color-border-muted",
-      fileUri: "file:///modifiers.theme.css",
+      fileUri: "file:///modifiers.color.css",
       line: 26,
       column: 2,
       rawValue:
@@ -913,7 +913,7 @@ describe("provideHover", () => {
     // Layer appears in its own column, not inlined with selector
     expect(result?.value).toContain("| Layer |");
     expect(tableRows[0]).toContain("`ds.modifiers`");
-    expect(tableRows[0]).toContain("modifiers.theme.css:27");
+    expect(tableRows[0]).toContain("modifiers.color.css:27");
   });
 
   it("shows nested at-rules outermost-first", () => {

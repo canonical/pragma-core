@@ -89,7 +89,7 @@ const REALISTIC_ARTIFACT: RawArtifact = {
       syntax: "<color>",
       inherits: true,
       initialValue: "oklch(0% 0 0)",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       cssOutputLine: 5,
     },
     "--color-foreground-primary": {
@@ -110,7 +110,7 @@ const REALISTIC_ARTIFACT: RawArtifact = {
       syntax: "<color>",
       inherits: true,
       initialValue: "oklch(0% 0 0)",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       cssOutputLine: 8,
     },
     "--spacing-unit-1x": {
@@ -231,7 +231,7 @@ const REALISTIC_ARTIFACT: RawArtifact = {
       syntax: null,
       inherits: null,
       initialValue: null,
-      cssOutputFile: "modifiers.surfaces.css",
+      cssOutputFile: "modifiers.surface.css",
       cssOutputLine: 3,
     },
   },

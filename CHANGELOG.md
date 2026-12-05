@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Bug Fixes
+
+* **ci:** checks out the repository before the release checks its branch ([#301](https://github.com/canonical/pragma-core/issues/301)) ([f28ffd5](https://github.com/canonical/pragma-core/commit/f28ffd5880894ca9f485a12774d020408b13d355))
+* **ke:** fixes the findings of the SHACL validation review ([#282](https://github.com/canonical/pragma-core/issues/282)) ([0aae597](https://github.com/canonical/pragma-core/commit/0aae597bfd89b8bda02d38eb046514a456d5ae38))
+
+### Features
+
+* **code-standards:** allows tests of promised rejections by computed public types ([#286](https://github.com/canonical/pragma-core/issues/286)) ([c25b458](https://github.com/canonical/pragma-core/commit/c25b4588786892502ec66b359c9bf52d7dc686f0))
+* **design-system:** checks that the token resolver's modifiers match the graph's modifier families ([#299](https://github.com/canonical/pragma-core/issues/299)) ([36950d7](https://github.com/canonical/pragma-core/commit/36950d737cc9aeb85f910ab1ad8799535a906f75))
+* **design-system:** defines the modifier types and an entity sort order ([#288](https://github.com/canonical/pragma-core/issues/288)) ([6a3b3af](https://github.com/canonical/pragma-core/commit/6a3b3af403b43d86c33e9f10cd102531743b9f6e))
+* **design-system:** orders the block and modifier types ([#296](https://github.com/canonical/pragma-core/issues/296)) ([67db106](https://github.com/canonical/pragma-core/commit/67db10661e0501cb2b68a074247e457b00a1fa63))
+* **ke:** validates the store against SHACL shapes ([#280](https://github.com/canonical/pragma-core/issues/280)) ([18c21cb](https://github.com/canonical/pragma-core/commit/18c21cb0d2d258496e7879b94462cddfc9ed4769))
+* **product-design:** add desk-map-blocks, mapping a product's views to design-system blocks ([#283](https://github.com/canonical/pragma-core/issues/283)) ([71c12ce](https://github.com/canonical/pragma-core/commit/71c12ce406677f24a5ae7672663fb9622a1015a9))
+* **product-design:** add desk-plan-ladder, planning a product's work as a ladder ([#284](https://github.com/canonical/pragma-core/issues/284)) ([948b2cf](https://github.com/canonical/pragma-core/commit/948b2cf5a38aa0320e2f10fd846de0c3072d37fc))
+* **summon-application,pragma-cli:** brings the application templates up to date with the reference apps ([#259](https://github.com/canonical/pragma-core/issues/259)) ([7d365c8](https://github.com/canonical/pragma-core/commit/7d365c87ef2f8558eaac0aa1f7835f1bded0cd02))
+* **summon-application:** brings the React application templates to pragma-web 0.49.0 ([#290](https://github.com/canonical/pragma-core/issues/290)) ([de3c571](https://github.com/canonical/pragma-core/commit/de3c571cf7230d2108747d4c131f1f31547bbbfd))
+
+
 # [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
 
 ### Features

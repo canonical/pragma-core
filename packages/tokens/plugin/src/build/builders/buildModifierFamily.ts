@@ -9,7 +9,7 @@ import {
   computeModifierContext,
 } from "../../modifiers/index.js";
 import type { OverlayToken } from "../../modifiers/types.js";
-import { convertTokenIdToCssVar } from "../../naming.js";
+import { convertTokenIdToCssVar, formatModifierFile } from "../../naming.js";
 import { HEADER } from "../constants/header.js";
 import type EmittedPropertyRegistry from "../emittedPropertyRegistry.js";
 import { loadModifierData } from "../modifierIo.js";
@@ -78,7 +78,7 @@ export default function buildModifierFamily(
         type: typeByCssVar.get(derivedFrom) ?? "unknown",
         tier: "semantic",
         visibility: "internal",
-        cssOutputFile: `modifiers.${family}.css`,
+        cssOutputFile: formatModifierFile(family),
         derivedFrom,
         derivation: "channel-modifier",
         description: descByChannelVar[declaration.property],
@@ -87,5 +87,5 @@ export default function buildModifierFamily(
   }
 
   const wrapped = wrapInLayer(layers.modifiers, allNodes);
-  outputFile(`modifiers.${family}.css`, `${HEADER}\n${printRules(wrapped)}\n`);
+  outputFile(formatModifierFile(family), `${HEADER}\n${printRules(wrapped)}\n`);
 }

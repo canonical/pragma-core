@@ -145,7 +145,7 @@ dt:at
     rdfs:label "at" ;
     skos:definition "Where this declaration was emitted, in the platform's own addressing." ;
     skos:note "Not the question dt:ofSymbol answers. That leads to where a symbol was AUTHORED; this says where a line was EMITTED — and for a variable with no symbol it is the only location there is. Regeneration also needs it: one condition spans three output files." ;
-    skos:example "\"modifiers.theme.css:432\"" .
+    skos:example "\"modifiers.color.css:432\"" .
 
 ### the condition's facts
 

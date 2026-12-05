@@ -49,18 +49,18 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Require the main branch
-        uses: ./.github/actions/require-branch
-        with:
-          ref: ${{ github.ref }}
-          expected: ${{ env.MAIN_BRANCH }}
-
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Nothing in this job pushes, so the checkout keeps no credentials.
           persist-credentials: false
           fetch-depth: 1
+
+      - name: Require the main branch
+        uses: ./.github/actions/require-branch
+        with:
+          ref: ${{ github.ref }}
+          expected: ${{ env.MAIN_BRANCH }}
 
       - name: Set up the environment
         uses: ./ci/actions/setup-env
