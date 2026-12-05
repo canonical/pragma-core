@@ -118,6 +118,30 @@ ds:State
     rdfs:label "State" ;
     skos:definition "A condition of a UI block that changes or signals the availability, progress or history of its content and actions." .
 
+ds:ThemeModifier
+    a owl:Class ;
+    rdfs:subClassOf ds:Modifier ;
+    rdfs:label "Theme Modifier" ;
+    skos:definition "A modifier that expresses a brand. It is set at shell level, changes how blocks are perceived, and cascades to every child." .
+
+ds:ModeModifier
+    a owl:Class ;
+    rdfs:subClassOf ds:Modifier ;
+    rdfs:label "Mode Modifier" ;
+    skos:definition "A modifier that adapts the interface to its user and their environment, such as color, contrast, color vision or density. It is set at shell level, changes how blocks are perceived, and cascades to every child." .
+
+ds:SurfaceModifier
+    a owl:Class ;
+    rdfs:subClassOf ds:Modifier ;
+    rdfs:label "Surface Modifier" ;
+    skos:definition "A modifier that places a block on a layer of its surface stack. It is set at layout or local level, changes how blocks are perceived, and resets with each elevated layer, which starts a new stack." .
+
+ds:SemanticModifier
+    a owl:Class ;
+    rdfs:subClassOf ds:Modifier ;
+    rdfs:label "Semantic Modifier" ;
+    skos:definition "A modifier that says what a block means, such as its importance, criticality or release stage. It is set on the block itself, changes how the block is understood and sometimes how it is perceived, and does not cascade." .
+
 ds:Property
     a owl:Class ;
     rdfs:subClassOf ds:Entity ;
@@ -362,6 +386,13 @@ ds:hasModifier
     owl:inverseOf ds:modifierFamily ;
     rdfs:label "hasModifier" ;
     skos:definition "Modifiers belonging to this modifier family" .
+
+ds:modifierSubclass
+    a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ds:ModifierFamily ;
+    rdfs:range owl:Class ;
+    rdfs:label "modifierSubclass" ;
+    skos:definition "The modifier subclass every value of this family belongs to: ds:ThemeModifier, ds:ModeModifier, ds:SurfaceModifier or ds:SemanticModifier. The values themselves stay typed ds:Modifier." .
 
 ###############################################################################
 # 7. PROPERTIES - Class-Specific
