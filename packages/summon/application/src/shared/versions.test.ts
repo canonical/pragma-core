@@ -3,7 +3,6 @@ import { dryRun } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import {
   ownVersion,
-  PRAGMA_WEB_SVELTE_VERSION,
   PRAGMA_WEB_VERSION,
   readVersion,
   resolvePragmaVersion,
@@ -39,12 +38,5 @@ describe("versions", () => {
       core: `^${ownVersion()}`,
       web: `^${PRAGMA_WEB_VERSION}`,
     });
-  });
-
-  it("pins the Svelte templates to the pragma-web release they are written against", () => {
-    const { value } = dryRun(resolvePragmaVersion(PRAGMA_WEB_SVELTE_VERSION));
-
-    expect(PRAGMA_WEB_SVELTE_VERSION).toMatch(SEMVER);
-    expect(value.web).toBe(`^${PRAGMA_WEB_SVELTE_VERSION}`);
   });
 });

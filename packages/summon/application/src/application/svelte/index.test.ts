@@ -5,7 +5,7 @@ import { produceReference } from "@canonical/summon-core/testing";
 import { dryRun } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import { pickPackageManager } from "../../shared/packageManager.js";
-import { PRAGMA_WEB_SVELTE_VERSION } from "../../shared/versions.js";
+import { PRAGMA_WEB_VERSION } from "../../shared/versions.js";
 import { formatWithBiome } from "../../testing/formatWithBiome.js";
 import { generator } from "./index.js";
 
@@ -68,7 +68,7 @@ describe("Svelte application generator", () => {
     expect(route).toContain("<ContactPage {form} {post} />");
     const manifest = JSON.parse(tree.get("my-app/package.json") ?? "");
     expect(manifest.dependencies["@canonical/svelte-ds-global-form"]).toBe(
-      `^${PRAGMA_WEB_SVELTE_VERSION}`,
+      `^${PRAGMA_WEB_VERSION}`,
     );
   });
 
