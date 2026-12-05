@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier.secondary a ds:Modifier;
+ds:global.modifier.secondary a ds:SemanticModifier;
     ds:name "Secondary";
     ds:summary "";
     ds:modifierFamily ds:global.modifier_family.importance.

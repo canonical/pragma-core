@@ -212,7 +212,7 @@ dt:level.shell
     a dt:Level ;
     rdfs:label "shell" ;
     skos:definition "The application frame: set once per product or user preference." ;
-    skos:example "mode" .
+    skos:example "color" .
 
 dt:level.layout
     a dt:Level ;
@@ -224,7 +224,7 @@ dt:level.local
     a dt:Level ;
     rdfs:label "local" ;
     skos:definition "Individual components." ;
-    skos:example "anticipation" , "criticality" .
+    skos:example "anticipation" , "severity" .
 
 dt:level.element
     a dt:Level ;

@@ -34,7 +34,7 @@ canonicalPlugin({
   tokensDir: "./tokens/canonical",       // Base directory for token sources (default)
   families: [                            // Modifier family names
     "anticipation",
-    "criticality",
+    "severity",
     "emphasis",
     "importance",
   ],
@@ -55,7 +55,7 @@ canonicalPlugin({
 | Option | Description |
 |--------|-------------|
 | `tokensDir` | Base directory for token source files. Used to locate modifier sources and read DTCG alias targets. Default: `"./tokens/canonical"`. |
-| `families` | Modifier family names to generate (e.g. `"criticality"`, `"emphasis"`). Default: `["anticipation", "criticality", "emphasis", "importance"]`. |
+| `families` | Modifier family names to generate (e.g. `"severity"`, `"emphasis"`). Default: `["anticipation", "severity", "emphasis", "importance", "lifecycle", "release"]`. |
 | `layers` | CSS `@layer` name overrides for controlling specificity ordering. |
 | `sets` | Configuration for primitive and semantic token sets. |
 | `theme` | Light/dark configuration (resolver modifier, color schemes, selectors, media feature). Declared but not read yet: the plugin reads the `color` resolver modifier directly. |

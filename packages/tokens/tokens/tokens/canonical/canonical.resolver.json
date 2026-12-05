@@ -87,24 +87,21 @@
         ]
       }
     },
-    "criticality": {
-      "description": "Criticality modifier family (WD433). Contexts: success, error, warning, information.",
+    "severity": {
+      "description": "Severity modifier family, aligned with log levels. Contexts: information, warning, error.",
       "default": "none",
       "contexts": {
         "none": [],
-        "success": [
-          { "$ref": "global/semantic/modifier/criticality/success.tokens.json" }
-        ],
-        "error": [
-          { "$ref": "global/semantic/modifier/criticality/error.tokens.json" }
-        ],
-        "warning": [
-          { "$ref": "global/semantic/modifier/criticality/warning.tokens.json" }
-        ],
         "information": [
           {
-            "$ref": "global/semantic/modifier/criticality/information.tokens.json"
+            "$ref": "global/semantic/modifier/severity/information.tokens.json"
           }
+        ],
+        "warning": [
+          { "$ref": "global/semantic/modifier/severity/warning.tokens.json" }
+        ],
+        "error": [
+          { "$ref": "global/semantic/modifier/severity/error.tokens.json" }
         ]
       }
     },
@@ -227,7 +224,7 @@
     { "$ref": "#/modifiers/color" },
     { "$ref": "#/modifiers/product" },
     { "$ref": "#/modifiers/anticipation" },
-    { "$ref": "#/modifiers/criticality" },
+    { "$ref": "#/modifiers/severity" },
     { "$ref": "#/modifiers/emphasis" },
     { "$ref": "#/modifiers/importance" },
     { "$ref": "#/modifiers/lifecycle" },

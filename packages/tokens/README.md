@@ -9,7 +9,7 @@ Community Group Report 2025.10 — the format, color, and resolver modules) at t
 source layer, while deliberately choosing a different **delivery model** than the
 specification's default consumption pipeline. The difference is one of
 expressibility, justified by the domain-driven modifier model: modifier families
-(mode, surface, anticipation, criticality, …) are domain dimensions along which
+(mode, surface, anticipation, severity, …) are domain dimensions along which
 token values vary, and the delivered output keeps those dimensions **permutable
 at runtime** instead of flattening them away at build time.
 

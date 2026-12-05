@@ -2,7 +2,7 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier.comfortable a ds:Modifier;
+ds:global.modifier.comfortable a ds:ModeModifier;
     ds:name "Comfortable";
     ds:summary "";
     ds:modifierFamily ds:global.modifier_family.density.

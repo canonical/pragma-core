@@ -122,7 +122,7 @@ dt:alsoAt
     rdfs:domain dt:Declaration ; rdfs:range dt:Coordinate ;
     rdfs:label "also at" ;
     skos:definition "A position this declaration holds in addition to its condition's." ;
-    skos:note "Exists for one reason: a value can carry several positions in one line, and a query cannot see that. On the web, light-dark() puts a light value and a dark value in one declaration under :root; the dark half is dt:alsoAt dt:coordinate.mode.dark. 261 web declarations carry it." .
+    skos:note "Exists for one reason: a value can carry several positions in one line, and a query cannot see that. On the web, light-dark() puts a light value and a dark value in one declaration under :root; the dark half is dt:alsoAt dt:coordinate.color.dark. 261 web declarations carry it." .
 
 dt:computedFrom
     a owl:ObjectProperty ;

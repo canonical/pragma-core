@@ -1,9 +1,0 @@
-@prefix ds: <https://ds.canonical.com/>.
-@prefix anatomy: <https://anatomy.canonical.com/>.
-@prefix dt: <https://dt.canonical.com/>.
-
-ds:global.modifier_family.elevation a ds:ModifierFamily;
-    ds:name "Elevation";
-    ds:summary "Fixed per component; bound in anatomy as semantic tokens, not a modifier.";
-    ds:tier ds:global;
-    ds:hasModifier ds:global.modifier.modal, ds:global.modifier.elevated.

@@ -111,6 +111,13 @@
       "matchPackageNames": ["!@canonical/biome-config"],
       "groupName": "pragma-core",
       "automerge": false
+    },
+    {
+      "description": "One pull request per pragma-core release for the shared CI actions pinned from it (canonical/pragma-core/ci/actions/<name>), so the whole pipeline runs against the new commit before it merges",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["canonical/pragma-core"],
+      "groupName": "pragma-core CI actions",
+      "automerge": false
     }
   ]
 }

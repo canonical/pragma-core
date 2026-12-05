@@ -2,6 +2,12 @@ name: "Pull request"
 on:
   pull_request:
 
+# One run per pull request: a push cancels the run of the commit before it, so
+# only the newest commit saves its Nx cache.
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   build-matrix:
     runs-on: ubuntu-latest
@@ -9,8 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         # Bun is pinned once in .bun-version; only Node varies here.
-        # The lines engines.node declares: 22 and 24 (LTS) and 26 (current).
-        node-version: ['22', '24', '26']
+        # The lines engines.node declares: 24 (LTS) and 26 (current).
+        node-version: ['24', '26']
     steps:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -18,7 +24,8 @@ jobs:
           fetch-depth: 0
 
       - name: Setup environment
-        uses: ./.github/actions/setup-env
+        id: setup
+        uses: ./ci/actions/setup-env
         with:
           node-version: ${{ matrix.node-version }}
           build-command: bunx nx affected -t build:all --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
@@ -28,6 +35,15 @@ jobs:
 
       - name: Test
         run: bunx nx affected -t test --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
+
+        # Only the newest commit of a pull request reaches this step: a push
+        # cancels the run of the commit before it (see concurrency above).
+      - name: Save the Nx cache
+        if: ${{ steps.setup.outputs.nx-cache-hit != 'true' }}
+        uses: ./ci/actions/nx-cache-save
+        with:
+          key: ${{ steps.setup.outputs.nx-cache-key }}
+          max-age-days: 7
 
     # A workspace package must never declare a range on a workspace sibling
     # that the sibling's current version cannot satisfy: Bun then declines to
@@ -63,8 +79,9 @@ jobs:
         # Bun silently skips a patch whose version no longer resolves, and the
         # release's package signing depends on this one.
       - name: Check the sigstore patch still applies
-        run: |
-          grep -qF '"sigstore@4.1.0": "patches/sigstore@4.1.0.patch"' bun.lock
+        uses: ./.github/actions/check-patch-applies
+        with:
+          dependency: sigstore@4.1.0
 
       - name: Check workspace sibling version ranges
         run: bun run check:ranges

@@ -8,28 +8,28 @@
 @prefix ds:  <https://ds.canonical.com/> .
 @prefix dt:  <https://dt.canonical.com/> .
 
-## mode — the widest family
+## color — the widest family
 
-ds:global.modifier_family.mode
+ds:global.modifier_family.color
     ds:exclusive true ;
-    dt:contract  dt:contract.mode ;
+    dt:contract  dt:contract.color ;
     dt:covers    dt:color.foreground.primary , dt:color.background ,
                  dt:color.text , dt:color.border .   # abridged: full coverage is generated
 
-dt:contract.mode
+dt:contract.color
     a dt:Contract ;
     dt:level        dt:level.shell ;
     dt:provision    dt:provision.selected ;
     dt:providesType "color" .
 
-dt:coordinate.mode.light
+dt:coordinate.color.light
     a dt:Coordinate ;
-    dt:family  ds:global.modifier_family.mode ;
+    dt:family  ds:global.modifier_family.color ;
     dt:concept ds:global.modifier.light .
 
-dt:coordinate.mode.dark
+dt:coordinate.color.dark
     a dt:Coordinate ;
-    dt:family  ds:global.modifier_family.mode ;
+    dt:family  ds:global.modifier_family.color ;
     dt:concept ds:global.modifier.dark .
 
 ## anticipation — a narrow family, its whole coverage
@@ -82,11 +82,11 @@ dt:coordinate.typography.none
     dt:otherwise dt:coordinate.typography.global .
     # constant — a fallback with no preference
 
-dt:coordinate.mode.none
+dt:coordinate.color.none
     a dt:Coordinate ;
-    dt:family     ds:global.modifier_family.mode ;
+    dt:family     ds:global.modifier_family.color ;
     dt:resolvesBy dt:preference.colorScheme ;
-    dt:otherwise  dt:coordinate.mode.light .
+    dt:otherwise  dt:coordinate.color.light .
     # environmental — this is what "system" is
 
 ## Symbol scope, in the anatomy vocabulary

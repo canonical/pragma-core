@@ -8,7 +8,6 @@ on:
 # must be declared here too (not only in sync-coda.yml).
 permissions:
   contents: write
-  issues: write
 
 jobs:
   sync:

@@ -14,7 +14,7 @@ export default function resolveReferences(
   reference: Reference,
 ): ReferenceMap {
   const refMap: ReferenceMap = new Map();
-  const keyColumn = reference.keyColumn || "Name";
+  const keyColumn = reference.keyColumn || "name";
 
   for (const row of rows) {
     const codaId = row._codaId as string;

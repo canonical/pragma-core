@@ -1046,7 +1046,7 @@ const designSystemStories: readonly PackDefinition[] = [
         "  OPTIONAL { ?uri dt:visibility ?visibilityUri }",
         // A variable is selected at a coordinate two ways, and both count: the
         // CONDITION its declaration sits under selects one
-        // (`.success` → `criticality.success`), and a declaration may assert a
+        // (`.error` → `severity.error`), and a declaration may assert a
         // second directly (`dt:alsoAt`, which is `mode.dark` for all 261 of
         // them). 305 of the 1,156 variables reach at least one coordinate.
         "  OPTIONAL {",

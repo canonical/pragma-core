@@ -3,4 +3,5 @@
 @prefix dt: <https://dt.canonical.com/>.
 
 ds:apps a ds:Tier;
-    ds:name "Apps".
+    ds:name "Apps";
+    ds:sort 2.0.

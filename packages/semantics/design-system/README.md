@@ -154,7 +154,7 @@ pragma graph inspect ds:global.component.button
 
 # Arbitrary SPARQL — e.g. components drawing from a modifier family (a local
 # name with more than one dot does not parse in a query body; use the full IRI)
-pragma graph query "SELECT ?c WHERE { ?c ds:hasModifierFamily <https://ds.canonical.com/global.modifier_family.criticality> }"
+pragma graph query "SELECT ?c WHERE { ?c ds:hasModifierFamily <https://ds.canonical.com/global.modifier_family.severity> }"
 ```
 
 ---
@@ -294,7 +294,7 @@ Not all components belong everywhere. Tiers make scope explicit - global compone
 
 **3. Systematic Variation**
 
-ModifierFamilies provide principled variation. Instead of ad-hoc props like `isImportant`, `isPrimary`, `variant="critical"`, the ontology models Importance and Criticality as distinct axes that components can opt into.
+ModifierFamilies provide principled variation. Instead of ad-hoc props like `isImportant`, `isPrimary`, `variant="critical"`, the ontology models Importance and Severity as distinct axes that components can opt into.
 
 **4. Documentation as Data**
 
@@ -316,7 +316,7 @@ design-system/
 │   │   ├── pattern/          # Empty state, Loading...
 │   │   ├── layout/           # Grid layouts
 │   │   ├── modifier/         # Primary, Secondary...
-│   │   ├── modifier_family/  # Importance, Criticality...
+│   │   ├── modifier_family/  # Importance, Severity...
 │   │   └── ...               # Other block classes
 │   ├── apps/                 # Apps tier
 │   ├── sites/                # Sites tier
