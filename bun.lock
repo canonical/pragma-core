@@ -160,6 +160,45 @@
         "@canonical/ke": "^0.49.0-experimental.0",
       },
     },
+    "packages/engine/prism-contract": {
+      "name": "@canonical/prism-contract",
+      "version": "0.49.0",
+      "devDependencies": {
+        "@biomejs/biome": "2.6.9",
+        "@canonical/biome-config": "^0.49.0",
+        "@canonical/ke": "^0.49.0",
+        "@canonical/ke-graphql": "^0.49.0",
+        "@canonical/typescript-config": "^0.49.0",
+        "@canonical/webarchitect": "^0.49.0",
+        "@types/node": "^26.0.0",
+        "@vitest/coverage-v8": "^5.0.0",
+        "graphql": "17.1.0",
+        "typescript": "^7.0.2",
+        "vitest": "^5.0.0",
+      },
+      "peerDependencies": {
+        "graphql": "^16.11.0 || ^17.0.0-rc.0",
+      },
+    },
+    "packages/engine/prism-graph-example": {
+      "name": "@canonical/prism-graph-example",
+      "version": "0.49.0",
+      "dependencies": {
+        "@canonical/prism-contract": "^0.49.0",
+        "graphql": "17.1.0",
+      },
+      "devDependencies": {
+        "@biomejs/biome": "2.6.9",
+        "@canonical/biome-config": "^0.49.0",
+        "@canonical/typescript-config": "^0.49.0",
+        "@canonical/webarchitect": "^0.49.0",
+        "@types/bun": "^1.3.10",
+        "@types/node": "^26.0.0",
+        "@vitest/coverage-v8": "^5.0.0",
+        "typescript": "^7.0.2",
+        "vitest": "^5.0.0",
+      },
+    },
     "packages/integrations/harnesses": {
       "name": "@canonical/harnesses",
       "version": "0.49.0",
@@ -660,6 +699,10 @@
     "@canonical/ke-graphql": ["@canonical/ke-graphql@workspace:packages/engine/ke-graphql"],
 
     "@canonical/pragma-cli": ["@canonical/pragma-cli@workspace:packages/cli/pragma"],
+
+    "@canonical/prism-contract": ["@canonical/prism-contract@workspace:packages/engine/prism-contract"],
+
+    "@canonical/prism-graph-example": ["@canonical/prism-graph-example@workspace:packages/engine/prism-graph-example"],
 
     "@canonical/product-design": ["@canonical/product-design@workspace:packages/semantics/product-design"],
 

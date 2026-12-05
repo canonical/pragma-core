@@ -107,8 +107,12 @@ a model, not a value), the stylesheets that *consume* the tokens (`@canonical/st
 |---|---|
 | `packages/engine/ke` | `@canonical/ke` |
 | `packages/engine/ke-graphql` | `@canonical/ke-graphql` |
+| `packages/engine/prism-contract` | `@canonical/prism-contract` |
+| `packages/engine/prism-graph-example` | `@canonical/prism-graph-example` (private) |
 
-**Belongs here:** the knowledge-engine compiler and store, and the GraphQL layer that queries it.
+**Belongs here:** the knowledge-engine compiler and store, the GraphQL layer that queries it, and
+the contract a Prism site reads from any provider of that layer, with the example graph it is
+tested against.
 
 **Does not belong here:** the knowledge itself (the models are `semantics`), and the commands that
 read it (`cli`).

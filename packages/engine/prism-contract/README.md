@@ -1,0 +1,190 @@
+# @canonical/prism-contract
+
+The data contract between a Prism site and whatever GraphQL provider serves it: the schema a
+provider must offer, and a check that answers one question about any provider, *does it satisfy the
+contract?*
+
+A Prism site runs against any conformant provider: the schema `@canonical/ke-graphql` compiles from
+a graph, or one written by hand. This package is the machine-checkable statement of what
+"conformant" means.
+
+## Installation
+
+```bash
+bun add @canonical/prism-contract
+```
+
+`graphql` is a peer dependency (`^16.11.0 || ^17.0.0-rc.0`): you supply it, and the check builds
+both schemas with your copy. See [SDL in, never a schema object](#sdl-in-never-a-schema-object).
+
+## What is in the contract
+
+| Group | Members |
+| --- | --- |
+| Relay structure | `Node`, `PageInfo`, `NodeConnection`, `NodeEdge` |
+| TBox | `Ontology`, `OntologyClass`, `ClassProperty`, `OntologyProperty`, `PropertyKind`, `EntityMeta` |
+| Slots | `Slots`, `Fact` |
+| Root fields | `ontologies`, `ontology`, `ontologyClass`, `ontologyProperty`, `node(id:)` |
+
+`Node` is identity plus self-description and nothing else: the absolute IRI and the `_meta` hatch
+every descriptive fact lives behind.
+
+```graphql
+interface Node {
+  uri: ID!
+  _meta: EntityMeta!
+}
+```
+
+`EntityMeta.title` is total: the provider computes a fallback chain whose tail is the IRI's local
+name (`…#Film` answers `"Film"`), then the whole IRI for an IRI that ends in a separator. `label`,
+`comment` and `definition` are asserted-only and nullable. `curie` is the display form of `uri`,
+never an identity. `OntologyClass` implements `Node`, so classes resolve through `node(id:)`;
+`OntologyProperty` does not.
+
+`Query.ontologyClass(uri:)` and `Query.ontologyProperty(uri:)` take `String!`, not `ID!`: they
+accept the prefixed convenience form (`"ds:Component"`) as well as the absolute IRI. `node(id:)` is
+the strict lookup by absolute IRI.
+
+### Slots
+
+Every node answers the same eight questions, so a site shows any kind of thing with the same few
+components and no switch on its type. They sit behind `_meta`, with the other derived values:
+
+```graphql
+type EntityMeta {
+  # …
+  slots: Slots!
+}
+
+type Slots {
+  label(lang: String = "en"): String!
+  category(lang: String = "en"): String!
+  description(lang: String = "en"): String
+  facts(first: Int = 3): [Fact!]!
+  location: Fact
+  parent: Fact
+  status: Fact
+  version: Fact
+}
+
+type Fact {
+  name: String!
+  value(lang: String = "en"): String!
+  node: Node
+}
+```
+
+The rules that fill them live in the graph, as class-to-property terms in the
+`https://pragma.canonical.com/graphql#` namespace, read from the node's class or its nearest
+ancestor. Where no rule is stated, a standard-vocabulary default answers.
+
+| Slot | Rule | Default with no rule |
+| --- | --- | --- |
+| `label` | `graphql:titleFrom` | the total `_meta.title` chain |
+| `category` | none | the title of the node's most specific class |
+| `description` | `graphql:commentFrom`, `graphql:definitionFrom` | `rdfs:comment`, then `skos:definition`, then `dcterms:description`, else null |
+| `facts` | presentation hints, once providers read them | the single-valued literal properties, by field name, without the ones that answered `label` and `description`, cut to `first` |
+| `location` | `graphql:locationFrom` | null |
+| `parent` | `graphql:parentFrom` | `skos:broader`, then `dcterms:isPartOf`, else null |
+| `status` | `graphql:statusFrom` | null |
+| `version` | `graphql:versionFrom` | `owl:versionInfo`, else null |
+
+A slot's rule heads its chain and its default follows, so an instance that lacks the named property
+still answers from the default. `Fact.name` is the name the property answers to on the node's class,
+as `ClassProperty.name` gives it; `Fact.value` is total; `Fact.node` is the node the value names.
+A pointer slot answers with a literal, or with the first IRI, in code-point order, that names a
+node; an IRI that names nothing is skipped, so a single- and a multi-valued property read the same
+way and a slot never points at nothing.
+
+### What is deliberately excluded
+
+- **`@defer` / `@stream`.** A provider that does not do incremental delivery is still conformant.
+- **Every ontology-derived type** (`Component`, `Job`, …). Those depend on the loaded graph.
+- **Provider extension fields** such as `OntologyProperty.acceptanceCriteria`.
+
+The contract names no ontology terms, so it is independent of a provider's field-name prefixing: a
+schema compiled with `prefixing: "all"` satisfies it exactly as one compiled with `"none"` does.
+Not every compiler option is neutral: `relay: false` withholds `node(id:)`, and a schema compiled
+that way fails the contract by exactly that field.
+
+## The check
+
+```ts
+import { satisfiesContract } from "@canonical/prism-contract";
+
+const result = satisfiesContract(providerSdl);
+// { satisfied: boolean, violations: readonly ContractViolation[] }
+```
+
+### Why it is not a diff
+
+A real provider's SDL is a strict superset of the contract, so it always differs textually. The
+predicate is semantic subsumption: could every operation legal against the contract also run against
+the provider?
+
+```
+provider satisfies contract  ⇔  findBreakingChanges(contract, provider).length === 0
+                                AND the provider serves each of the contract's
+                                operations from a root type of the same name
+```
+
+`findBreakingChanges` compares type maps by name and never looks at which type a schema uses as a
+root, so a provider that declares `schema { query: RootQuery }` and leaves a conforming but
+unreachable `type Query` behind would pass while serving nothing. This package reports that case as
+`ROOT_TYPE_MISMATCH`. `findDangerousChanges` is not consulted: adding an optional argument or an enum
+value is dangerous for a client and legal for a superset provider.
+
+### SDL in, never a schema object
+
+The check takes the provider's SDL as a string, never a `GraphQLSchema`. Two graphql majors can
+coexist in one consumer, and a schema object built by one must never reach the other; text is the
+only safe currency across that line, which is why `graphql` is a peer dependency that accepts either
+major.
+
+### Failure modes
+
+| Situation | Behaviour |
+| --- | --- |
+| Provider SDL does not parse | one violation, code `INVALID_SDL` |
+| Provider SDL parses but is not a valid schema | one violation per schema error, code `INVALID_SCHEMA` |
+| Contract SDL does not parse, or is not a valid schema | throws: the contract is ours, so a broken one is a programmer error |
+| Provider is missing or narrows anything | one violation per graphql-js `BreakingChangeType` |
+| Provider serves a contract operation from a differently named root type | one violation, code `ROOT_TYPE_MISMATCH` |
+
+Match on `code`, not on `message`. `code` is typed as `ContractViolationCode`: graphql-js's sixteen
+`BreakingChangeType` members, identical in v16 and v17, plus `INVALID_SDL`, `INVALID_SCHEMA` and
+`ROOT_TYPE_MISMATCH`. The message is graphql-js's own prose and differs between majors.
+
+## Where the check runs
+
+On the provider's side, never in the compiler: a compiler that carried its own conformance check
+would be marking its own homework, so `@canonical/ke-graphql` does not depend on this package.
+
+This package's own tests run the check against small hand-written schemas, against the real
+contract with one coordinate changed at a time, and against the emission of
+`@canonical/ke-graphql` (a development dependency) over a small graph: in its default
+configuration, with `prefixing: "all"` and with `relay: false`, which must fail by exactly
+`Query.node`; every field of every contract type, slots included, is then executed against it.
+The other implementation, written by hand without the engine, is the private
+`packages/engine/prism-graph-example`, which runs the same selection against itself.
+
+## Reading the contract SDL
+
+```ts
+import { readContractSdl } from "@canonical/prism-contract";
+```
+
+`readContractSdl()` returns the shipped SDL text. It reads the filesystem, and `satisfiesContract`
+calls it whenever its `contractSdl` option is omitted, so the package is Node and Bun only. The SDL
+lives in `schema/contract.graphql` and is published beside `dist/`.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `bun run build` | `tsc -p tsconfig.build.json` |
+| `bun run check` | biome + `tsc --noEmit` + `webarchitect library` |
+| `bun run test` | `vitest run --coverage` |
+
+Coverage thresholds sit at 100%.
