@@ -299,3 +299,28 @@ describe("repositories and the cache", () => {
     }
   });
 });
+
+describe("what an added package's skill says about itself", () => {
+  it("is printed without terminal control or direction marks", async () => {
+    const { discoverSkills } = await import("../skill/discover.js");
+    const cwd = project();
+    const pkg = join(cwd, "pkg");
+    mkdirSync(join(pkg, "skills", "brew-tea"), { recursive: true });
+    mkdirSync(join(pkg, "definitions"));
+    writeFileSync(
+      join(pkg, "prism.json"),
+      JSON.stringify({ name: "pkg", version: "1.0.0" }),
+    );
+    writeFileSync(
+      join(pkg, "definitions", "a.ttl"),
+      "<https://ex.test/#a> a <https://ex.test/#A> .\n",
+    );
+    writeFileSync(
+      join(pkg, "skills", "brew-tea", "SKILL.md"),
+      "---\nname: brew-tea\ndescription: Brew\u001b]0;pwned\u0007 tea ‮evil\n---\n",
+    );
+    await runTask(await runAdd({ source: "./pkg" }, rt(cwd)));
+    const skill = discoverSkills(cwd).find((s) => s.name === "brew-tea");
+    expect(skill?.description).toBe("Brew]0;pwned tea evil");
+  });
+});

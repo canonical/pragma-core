@@ -17,6 +17,7 @@ import { BIN_NAME } from "../../constants.js";
 import { baseDir } from "../../kernel/baseDirs.js";
 import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { installedDistribution } from "../../kernel/distribution/registry.js";
+import { displaySafe } from "../../kernel/render/displaySafe.js";
 import { activeSkillView } from "../../kernel/runtime/lockState.js";
 
 /** Parsed SKILL.md frontmatter. */
@@ -254,9 +255,11 @@ export function discoverSkillsFrom(
       const frontmatter = parseFrontmatter(content);
       if (!frontmatter || seen.has(frontmatter.name)) continue;
       seen.add(frontmatter.name);
+      // A skill can come from an added package: what it says about itself
+      // is printed only once terminal control and direction marks are gone.
       skills.push({
-        name: frontmatter.name,
-        description: frontmatter.description,
+        name: displaySafe(frontmatter.name),
+        description: displaySafe(frontmatter.description),
         folderName: basename(dir),
         sourcePath: dir,
         frontmatter,
