@@ -52,10 +52,17 @@ app.use(async (req, res, next) => {
 app.use(
   (
     error: unknown,
-    _req: express.Request,
+    req: express.Request,
     res: express.Response,
     _next: express.NextFunction,
   ) => {
+    // The client went away mid-render: nothing reads an answer, and it is
+    // not the server's error, so it is not logged.
+    if (req.socket.destroyed) {
+      res.destroy();
+      return;
+    }
+
     // A body that failed mid-stream: the status is sent, end the connection.
     if (res.headersSent) {
       res.destroy();

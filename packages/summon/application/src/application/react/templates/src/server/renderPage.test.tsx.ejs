@@ -117,6 +117,26 @@ describe("renderPage", () => {
     vi.unstubAllEnvs();
   });
 
+  it("embeds no error text from an answer with data and errors", async () => {
+    vi.stubEnv("VITE_GRAPHQL_URL", "https://api.example.test/graphql");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          data: { viewer: null },
+          errors: [{ message: "SECRET upstream detail" }],
+        }),
+      ),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const html = await (await render("/catalog")).text();
+
+    expect(html).not.toContain("SECRET");
+    warn.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
   it("logs a failed fetch and still renders the page", async () => {
     vi.stubEnv("VITE_GRAPHQL_URL", "https://api.example.test/graphql");
     vi.stubGlobal(

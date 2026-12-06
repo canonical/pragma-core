@@ -112,6 +112,27 @@ describe("createServerEnvironment", () => {
     expect(readRecords()).toEqual([]);
   });
 
+  it("leaves out an answer with data and errors, so the error text never reaches the page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          data: { viewer: null },
+          errors: [{ message: "SECRET upstream detail" }],
+        }),
+      ),
+    );
+    const { environment, readRecords } = createServerEnvironment({
+      graphqlUrl: "https://x.test/gql",
+    });
+
+    await fetchQuery(environment, nameQuery, {})
+      .toPromise()
+      .catch(() => undefined);
+
+    expect(readRecords()).toEqual([]);
+  });
+
   it("leaves out an answer with errors and no data", async () => {
     vi.stubGlobal(
       "fetch",

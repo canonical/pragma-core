@@ -9,6 +9,8 @@
  * @returns The origin, e.g. `https://example.com`.
  * @throws When `ORIGIN` is not an absolute `http:` or `https:` URL, so a
  *   misconfigured server stops at start instead of failing each request.
+ *   An `ORIGIN` with a path, a query or a fragment is cut to its origin, with
+ *   a warning, since nothing else of it is used.
  */
 export default function readOrigin(
   configured: string | undefined,
@@ -20,6 +22,12 @@ export default function readOrigin(
   if (url?.protocol !== "http:" && url?.protocol !== "https:") {
     throw new Error(
       `ORIGIN must be an absolute http or https URL, such as https://example.com; got "${value}".`,
+    );
+  }
+
+  if (url.pathname !== "/" || url.search || url.hash) {
+    console.warn(
+      `ORIGIN "${value}" names more than an origin; using ${url.origin}.`,
     );
   }
 

@@ -60,6 +60,10 @@ Bun.serve({
         (await renderPage(request))
       );
     } catch (error) {
+      // The client went away mid-render: nothing reads an answer, and it is
+      // not the server's error, so it is not logged.
+      if (request.signal.aborted) return new Response(null, { status: 499 });
+
       // Vite decodes asset paths first: malformed percent-encoding is the
       // client's error.
       if (error instanceof URIError) {

@@ -59,6 +59,10 @@ Bun.serve({
         (await render(request, htmlString))
       );
     } catch (error) {
+      // The client went away mid-render: nothing reads an answer, and it is
+      // not the server's error, so it is not logged.
+      if (request.signal.aborted) return new Response(null, { status: 499 });
+
       console.error(error);
 
       return new Response("Internal server error", { status: 500 });
