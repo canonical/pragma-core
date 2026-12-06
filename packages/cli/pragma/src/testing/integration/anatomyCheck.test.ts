@@ -16,7 +16,11 @@ import {
   TEST_FLAGS,
 } from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BROKEN_ANATOMY, VALID_ANATOMY } from "../fixtures/anatomy.js";
+import {
+  BROKEN_ANATOMY,
+  manyKeysAnatomy,
+  VALID_ANATOMY,
+} from "../fixtures/anatomy.js";
 
 const NO_MUTATION = { dryRun: false, undo: false, yes: false };
 
@@ -54,6 +58,19 @@ describe("check anatomy", () => {
         ),
       ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     }
+  });
+
+  it("checks the largest anatomy it reads, keys by the ten thousand, in seconds", async () => {
+    writeFileSync(join(cwd, "wide.anatomy.yaml"), manyKeysAnatomy(10_000));
+    const started = performance.now();
+    const outcome = await executeVerb(
+      anatomyVerb as never,
+      { path: ["wide.anatomy.yaml"] },
+      NO_MUTATION,
+      bootRuntime({ ...TEST_FLAGS, format: "json" }, cwd),
+    );
+    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(outcome.exitCode).toBe(0);
   });
 
   it("passes a valid anatomy and exits 0", async () => {

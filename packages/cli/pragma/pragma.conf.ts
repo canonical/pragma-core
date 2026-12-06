@@ -2459,8 +2459,8 @@ export const distribution: Distribution = {
       ...packages.generators,
     } as unknown as Readonly<Record<string, GeneratorDefinition>>;
   },
-  // The checks `check` runs beside its own: each loads its checker from a
-  // package this one depends on, only when the check runs.
+  // The checks `check` runs beside its own: each names its checker in a
+  // package this one depends on, run in a worker thread when the check runs.
   checks: [
     {
       name: "anatomy",
@@ -2479,7 +2479,9 @@ export const distribution: Distribution = {
           note: "every anatomy file under a folder, machine-readable",
         },
       ],
-      load: async () => (await import("@canonical/anatomy-dsl")).check,
+      // An anatomy is a few kilobytes; a quarter of a megabyte is ample.
+      maxFileBytes: 262_144,
+      checker: { module: "@canonical/anatomy-dsl", export: "check" },
     },
   ],
 };
