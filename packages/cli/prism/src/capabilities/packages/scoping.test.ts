@@ -377,3 +377,33 @@ describe("MCP annotations", () => {
     });
   });
 });
+
+describe("skills of a pack the configuration declares", () => {
+  it("are read by the same rule: plain files, no dot-entries, no links", async () => {
+    const { configPackSkills } = await import("./skills.js");
+    const root = tmp("pack-");
+    mkdirSync(join(root, "skills", "chop", "deep"), { recursive: true });
+    writeFileSync(
+      join(root, "skills", "chop", "SKILL.md"),
+      "---\nname: chop\ndescription: x\n---\n",
+    );
+    writeFileSync(join(root, "skills", "chop", "deep", "notes.md"), "n\n");
+    writeFileSync(join(root, "skills", "chop", ".hidden.md"), "h\n");
+    symlinkSync("/etc/hostname", join(root, "skills", "chop", "link.md"));
+    mkdirSync(join(root, "skills", ".dot"), { recursive: true });
+    writeFileSync(
+      join(root, "skills", ".dot", "SKILL.md"),
+      "---\nname: dot\ndescription: x\n---\n",
+    );
+    mkdirSync(join(root, "skills", "nameless"));
+    writeFileSync(
+      join(root, "skills", "nameless", "SKILL.md"),
+      "no frontmatter\n",
+    );
+    const skills = configPackSkills(root, "pack");
+    expect(
+      skills.map((s) => [s.name, s.files.map((f) => f.path).sort()]),
+    ).toEqual([["chop", ["SKILL.md", "deep/notes.md"]]]);
+    expect(configPackSkills(tmp("empty-"), "none")).toEqual([]);
+  });
+});

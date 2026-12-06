@@ -144,6 +144,100 @@ describe("the lock file", () => {
     expect(() => parseLock(edit(mutate), "x.lock")).toThrow(message);
   });
 
+  it.each<[string, (raw: RawLock) => void, RegExp]>([
+    [
+      "a source that is not an object",
+      (r) => {
+        r.packages.zeta.source = "x";
+      },
+      /source must be an object/,
+    ],
+    [
+      "an unknown source kind",
+      (r) => {
+        r.packages.zeta.source = { kind: "ftp" };
+      },
+      /kind must be "path", "git" or "npm"/,
+    ],
+    [
+      "two refs",
+      (r) => {
+        r.packages.alpha.source.branch = "main";
+      },
+      /more than one of tag, branch and rev/,
+    ],
+    [
+      "a short rev",
+      (r) => {
+        r.packages.alpha.source.rev = "abc";
+        delete r.packages.alpha.source.tag;
+      },
+      /rev is malformed/,
+    ],
+    [
+      "a bad npm name",
+      (r) => {
+        r.packages.beta.source.name = "../x";
+      },
+      /name is malformed/,
+    ],
+    [
+      "dependencies that are not an object",
+      (r) => {
+        r.packages.zeta.dependencies = [];
+      },
+      /dependencies must be an object/,
+    ],
+    [
+      "a dependency with a bad name",
+      (r) => {
+        r.packages.zeta.dependencies = { "../x": "1.0.0" };
+      },
+      /bad name/,
+    ],
+    [
+      "a missing content hash",
+      (r) => {
+        delete r.packages.zeta.contentHash;
+      },
+      /contentHash is missing/,
+    ],
+    [
+      "a package that is not an object",
+      (r) => {
+        r.packages.zeta = 1;
+      },
+      /must be an object/,
+    ],
+    [
+      "a config pin that is not an object",
+      (r) => {
+        r.configPacks["@org/pack"] = 1;
+      },
+      /must be an object/,
+    ],
+    [
+      "a config pin without a hash",
+      (r) => {
+        delete r.configPacks["@org/pack"].contentHash;
+      },
+      /contentHash is missing/,
+    ],
+    [
+      "packages that are not an object",
+      (r) => {
+        r.packages = [];
+      },
+      /"packages" must be an object/,
+    ],
+  ])("refuses a hand edit with %s", (_, mutate, message) => {
+    expect(() => parseLock(edit(mutate), "x.lock")).toThrow(message);
+  });
+
+  it("refuses a lock that is not an object", () => {
+    expect(() => parseLock("[]", "x.lock")).toThrow(/one JSON object/);
+  });
+
   it("refuses text that is not JSON, and says how to recover", () => {
     try {
       parseLock("{", "x.lock");
