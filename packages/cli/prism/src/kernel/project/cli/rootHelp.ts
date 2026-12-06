@@ -65,6 +65,21 @@ function buildKernelGroups(programName: string): readonly HelpGroup[] {
       ],
     },
     {
+      title: "Your own packages",
+      nouns: [
+        { noun: "add", summary: "Add a package from a path, git or npm" },
+        { noun: "remove", summary: "Remove an added package" },
+        {
+          noun: "update",
+          summary: "Move a package's pin to its newest revision",
+        },
+        {
+          noun: "init",
+          summary: "Start a package of definitions, data and skills",
+        },
+      ],
+    },
+    {
       title: "Set up & maintain",
       nouns: [
         { noun: "doctor", summary: "Check environment health" },

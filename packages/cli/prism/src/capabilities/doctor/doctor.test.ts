@@ -154,11 +154,11 @@ describe("doctor — shape & spread", () => {
     // through the check that never boots the store.
     const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
     const data = await runChecks(fixture.runtime);
-    // Four unscoped environment checks, then the target table in both scopes
-    // (all five targets are global, mcp and skills are also project) = 11,
-    // plus the two `harnesses` inventory rows, one per scope = 13.
-    expect(data.checks).toHaveLength(13);
-    expect(data.passed + data.failed + data.available + data.skipped).toBe(13);
+    // Five unscoped environment checks (paths last), then the target table in
+    // both scopes (all five targets are global, mcp and skills are also
+    // project) = 12, plus the two `harnesses` inventory rows, one per scope = 14.
+    expect(data.checks).toHaveLength(14);
+    expect(data.passed + data.failed + data.available + data.skipped).toBe(14);
     for (const check of data.checks) {
       expect(["pass", "fail", "available", "skip"]).toContain(check.status);
     }
@@ -308,7 +308,7 @@ describe("doctor — the pack-refs check", () => {
 describe("doctor — the store check", () => {
   it("a store that fails to boot is an attributable fail, not a crash", async () => {
     const data = await runChecks(throwingStoreRuntime(tmp("pragma-proj-")));
-    expect(data.checks).toHaveLength(13);
+    expect(data.checks).toHaveLength(14);
     const store = byName(data, "store");
     expect(store?.status).toBe("fail");
     expect(store?.remedy).toBeTruthy();
@@ -350,7 +350,7 @@ describe("doctor — dispatch & MCP", () => {
     const envelope = await mcp.callTool("doctor");
     await mcp.cleanup();
     expect(envelope.ok).toBe(true);
-    expect((envelope.data as DoctorData).checks).toHaveLength(13);
+    expect((envelope.data as DoctorData).checks).toHaveLength(14);
     await fixture.dispose();
   });
 });

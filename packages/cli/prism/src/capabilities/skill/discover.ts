@@ -12,11 +12,13 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { BIN_NAME } from "../../constants.js";
+import { baseDir } from "../../kernel/baseDirs.js";
 import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { installedDistribution } from "../../kernel/distribution/registry.js";
+import { displaySafe } from "../../kernel/render/displaySafe.js";
+import { activeSkillView } from "../../kernel/runtime/lockState.js";
 
 /** Parsed SKILL.md frontmatter. */
 export interface SkillFrontmatter {
@@ -118,9 +120,7 @@ export function parseFrontmatter(content: string): SkillFrontmatter | null {
  * own without colliding.
  */
 export function installedSkillsDir(): string {
-  const dataHome =
-    process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
-  return join(dataHome, BIN_NAME, "skills");
+  return join(baseDir("data").path, "skills");
 }
 
 /**
@@ -166,6 +166,8 @@ export function bundledSkillsDir(): string | undefined {
  * The conventional roots skills are discovered from, in PRECEDENCE order: the
  * project root (`<cwd>/.<bin>/skills`) FIRST so a project-local skill overrides
  * an installed skill of the same name (`discoverSkills` dedups first-seen-wins),
+ * then the skill view of the scope's added packages (`lockState.activeSkillView`:
+ * the project's inside a project, the global set's outside — never the other's),
  * then installed skills under `$XDG_DATA_HOME/<bin>/skills` (where package
  * skills land on `sources update`), then the BUNDLED snapshot
  * ({@link bundledSkillsDir}).
@@ -177,8 +179,13 @@ export function bundledSkillsDir(): string | undefined {
  * install — which has neither of the first two roots — still gets the packs'
  * skills instead of an empty list and a two-command recovery.
  */
-export function skillRoots(cwd: string): string[] {
-  return [projectSkillsDir(cwd), ...globalSkillRoots()];
+export function skillRoots(cwd: string, verified = true): string[] {
+  const view = activeSkillView(cwd, verified);
+  return [
+    projectSkillsDir(cwd),
+    ...(view === undefined ? [] : [view]),
+    ...globalSkillRoots(),
+  ];
 }
 
 /**
@@ -248,9 +255,11 @@ export function discoverSkillsFrom(
       const frontmatter = parseFrontmatter(content);
       if (!frontmatter || seen.has(frontmatter.name)) continue;
       seen.add(frontmatter.name);
+      // A skill can come from an added package: what it says about itself
+      // is printed only once terminal control and direction marks are gone.
       skills.push({
-        name: frontmatter.name,
-        description: frontmatter.description,
+        name: displaySafe(frontmatter.name),
+        description: displaySafe(frontmatter.description),
         folderName: basename(dir),
         sourcePath: dir,
         frontmatter,
@@ -266,9 +275,14 @@ export function discoverSkillsFrom(
  * Discover every skill reachable from the conventional roots.
  *
  * @param cwd - The project directory (project skills root).
+ * @param verified - Read the package skill view only when it was built from
+ *   the lock on disk (`lockState.activeSkillView`); completion passes `false`.
  * @returns Discovered skills, sorted by name; malformed ones are skipped.
  * @note Impure — reads SKILL.md files.
  */
-export function discoverSkills(cwd: string): DiscoveredSkill[] {
-  return discoverSkillsFrom(skillRoots(cwd));
+export function discoverSkills(
+  cwd: string,
+  verified = true,
+): DiscoveredSkill[] {
+  return discoverSkillsFrom(skillRoots(cwd, verified));
 }
