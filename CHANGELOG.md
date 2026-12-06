@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+### Bug Fixes
+
+* **pragma-cli:** writes the bundled graph snapshot where the distribution reads it ([#322](https://github.com/canonical/pragma-core/issues/322)) ([36d834d](https://github.com/canonical/pragma-core/commit/36d834d991a611455319a518c14d6bdfeb45bb73))
+* **pragma-cli:** writes the embedded pack where the CLI split moved it ([#323](https://github.com/canonical/pragma-core/issues/323)) ([3a4cbd3](https://github.com/canonical/pragma-core/commit/3a4cbd3539c639431d73e457238e1d4889bf196a))
+* **terrazzo-lsp:** stops tracking the generated version.json ([#316](https://github.com/canonical/pragma-core/issues/316)) ([fd6e3a0](https://github.com/canonical/pragma-core/commit/fd6e3a02451f09887620eb4e9c1840925704d4cb))
+
+### Features
+
+* **catalogue-example:** adds an example product catalogue as a graph package ([#315](https://github.com/canonical/pragma-core/issues/315)) ([34fb08b](https://github.com/canonical/pragma-core/commit/34fb08befb4d549755545f1248ca2103cf9e15dd))
+* **prism-cli,pragma-cli,ke-graphql:** adds serve and check to every distribution of the command line ([#317](https://github.com/canonical/pragma-core/issues/317)) ([99c44ae](https://github.com/canonical/pragma-core/commit/99c44ae6b39ca708cc3d529c34a782acf46c4e13))
+* **summon-monorepo:** writes workflows on pragma-core's shared CI actions instead of copying them ([#321](https://github.com/canonical/pragma-core/issues/321)) ([0c6b02c](https://github.com/canonical/pragma-core/commit/0c6b02c15cf63c40f9b9bc67318b99e92ccaaef1))
+
+
 # [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
 
 ### Bug Fixes
