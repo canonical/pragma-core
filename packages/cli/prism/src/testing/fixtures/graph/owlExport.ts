@@ -11,7 +11,7 @@
  *   `owl:NamedIndividual` — the multiset that made `entityTotal` run ~2× (A1).
  * - A MULTI-DOMAIN individual (`ex:toggle`: two domain classes) — so the
  *   primary-type tie-break must be deterministic, not store-order (A3).
- * - An UNTIERED block (`ds:datePicker`: a `ds:Component` with no `ds:tier`) —
+ * - An UNTIERED block (`shop:datePicker`: a `shop:Component` with no `shop:tier`) —
  *   which `block list` must surface, not hide (A2; the tier join is OPTIONAL,
  *   and since L-OPEN-9 there is no tier filter at all).
  * - A blank-node `rdf:type` (`ex:field`'s anonymous SHACL-style class) — which
@@ -20,18 +20,18 @@
  *   individual) — whose abox facet must survive alongside its tbox one (A8).
  * - MULTILINGUAL labels (`"Button"@en` / `"Bouton"@fr`) — resolved to a stable
  *   language, never whichever row the store returned first (A7).
- * - BLANK-NODE domain instances (`ds:button`'s anonymous `ds:Property`
+ * - BLANK-NODE domain instances (`shop:button`'s anonymous `shop:Property`
  *   values) — real instances of a named class that cannot be named
  *   themselves, which must COUNT without entering the name index (A11).
  *
- * The `ds:` half is a compact but faithful design-system slice (so `block list`
+ * The `shop:` half is a compact catalogue slice (so a list noun
  * runs against it); the `ex:` half is generic OWL, proving the index is
  * ontology-agnostic. One document, so a single store answers every read.
  */
 
 /** The prefixes the OWL-export fixture store is built and queried with. */
 export const OWL_EXPORT_PREFIXES: Readonly<Record<string, string>> = {
-  ds: "https://ds.canonical.com/",
+  shop: "https://shop.example.invalid/",
   ex: "https://ex.test/vocab#",
   rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
   rdfs: "http://www.w3.org/2000/01/rdf-schema#",
@@ -41,7 +41,7 @@ export const OWL_EXPORT_PREFIXES: Readonly<Record<string, string>> = {
 
 /** The multi-typed OWL-export fixture ontology + individuals as Turtle. */
 export const OWL_EXPORT_TTL = `
-@prefix ds:   <https://ds.canonical.com/> .
+@prefix shop:   <https://shop.example.invalid/> .
 @prefix ex:   <https://ex.test/vocab#> .
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -49,12 +49,12 @@ export const OWL_EXPORT_TTL = `
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
 # ---- Design-system TBox (so \`block list\` has real block types) ----
-ds:UIBlock a owl:Class .
-ds:Component a owl:Class ; rdfs:subClassOf ds:UIBlock ; rdfs:label "Component" .
-ds:Tier a owl:Class .
-ds:name a owl:DatatypeProperty ; rdfs:domain ds:UIBlock ; rdfs:range xsd:string .
-ds:tier a owl:ObjectProperty ; rdfs:domain ds:UIBlock ; rdfs:range ds:Tier .
-ds:global a owl:NamedIndividual, ds:Tier ; ds:name "global" .
+shop:UIBlock a owl:Class .
+shop:Component a owl:Class ; rdfs:subClassOf shop:UIBlock ; rdfs:label "Component" .
+shop:Tier a owl:Class .
+shop:name a owl:DatatypeProperty ; rdfs:domain shop:UIBlock ; rdfs:range xsd:string .
+shop:tier a owl:ObjectProperty ; rdfs:domain shop:UIBlock ; rdfs:range shop:Tier .
+shop:global a owl:NamedIndividual, shop:Tier ; shop:name "global" .
 
 # ---- Generic OWL domain classes (multi-typing lives here) ----
 ex:Interactive a owl:Class ; rdfs:label "Interactive" .
@@ -63,14 +63,14 @@ ex:Category a owl:Class ; rdfs:label "Category" .
 
 # ---- A tiered block, Protégé-style DUAL-typed (domain class + owl:NamedIndividual),
 #      with a multilingual label (A1 + A7). ----
-ds:button a owl:NamedIndividual, ds:Component ;
-  ds:name "Button" ;
-  ds:tier ds:global ;
+shop:button a owl:NamedIndividual, shop:Component ;
+  shop:name "Button" ;
+  shop:tier shop:global ;
   rdfs:label "Button"@en , "Bouton"@fr .
 
-# ---- An UNTIERED block: a ds:Component with NO ds:tier (A2). ----
-ds:datePicker a owl:NamedIndividual, ds:Component ;
-  ds:name "Date Picker" ;
+# ---- An UNTIERED block: a shop:Component with NO shop:tier (A2). ----
+shop:datePicker a owl:NamedIndividual, shop:Component ;
+  shop:name "Date Picker" ;
   rdfs:label "Date Picker"@en , "Sélecteur de date"@fr .
 
 # ---- A MULTI-DOMAIN individual: two domain classes + owl:NamedIndividual (A1 + A3).
@@ -89,23 +89,23 @@ ex:field a owl:NamedIndividual, ex:FormControl, [ a owl:Class ] ;
   rdfs:label "Field" .
 
 # ---- BLANK-NODE domain instances (A11): the shipped-pack shape where every
-#      \`ds:Property\` individual is an anonymous node hanging off an edge.
+#      \`shop:Property\` individual is an anonymous node hanging off an edge.
 #      They are REAL instances of a NAMED class — they must reach the
 #      anonymous per-type counts — but they cannot be named, so they must
 #      never enter the entity name index. ----
-ds:Property a owl:Class ; rdfs:label "Property" .
-ds:hasProperty a owl:ObjectProperty ; rdfs:domain ds:UIBlock ; rdfs:range ds:Property .
-ds:button ds:hasProperty
-  [ a ds:Property ; ds:name "size" ] ,
-  [ a ds:Property ; ds:name "variant" ] .
+shop:Property a owl:Class ; rdfs:label "Property" .
+shop:hasProperty a owl:ObjectProperty ; rdfs:domain shop:UIBlock ; rdfs:range shop:Property .
+shop:button shop:hasProperty
+  [ a shop:Property ; shop:name "size" ] ,
+  [ a shop:Property ; shop:name "variant" ] .
 `;
 
 /** The distinct abox individuals this fixture declares (the `entityTotal` oracle). */
 export const OWL_EXPORT_ABOX_SUBJECTS: readonly string[] = [
-  "ds:button",
-  "ds:datePicker",
-  "ds:global",
   "ex:Slider",
   "ex:field",
   "ex:toggle",
+  "shop:button",
+  "shop:datePicker",
+  "shop:global",
 ];

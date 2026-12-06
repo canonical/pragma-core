@@ -31,7 +31,7 @@ import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import type { ConnectResult } from "./connect.types.js";
 import { graphModule } from "./index.js";
 
-const DS = "https://ds.canonical.com/";
+const EX = "https://example.invalid/connect/";
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
 const connect = graphModule.verbs.find(
@@ -74,7 +74,7 @@ async function refusal(
 
 describe("graph connect — the traversal policy", () => {
   it("walks a chain and reports the hop count and the limit it used", async () => {
-    const result = await ask("ds:a1", "ds:a5");
+    const result = await ask("ex:a1", "ex:a5");
     expect(result.connected).toBe(true);
     expect(result.hops).toBe(4);
     expect(result.pathCount).toBe(1);
@@ -84,25 +84,25 @@ describe("graph connect — the traversal policy", () => {
   });
 
   it("walks each step in the direction the triple is asserted", async () => {
-    // ds:r2 points at BOTH ends, so the only route runs against the first
+    // ex:r2 points at BOTH ends, so the only route runs against the first
     // edge's direction. A path that dropped `direction` would claim
-    // `ds:r1 ds:pointsAt ds:r2`, which the graph does not assert.
-    const result = await ask("ds:r1", "ds:r3");
+    // `ex:r1 ex:pointsAt ex:r2`, which the graph does not assert.
+    const result = await ask("ex:r1", "ex:r3");
     expect(result.connected).toBe(true);
     expect(result.paths[0]?.steps.map((step) => step.direction)).toEqual([
       "reverse",
       "forward",
     ]);
     expect(result.paths[0]?.steps.map((step) => step.to.value)).toEqual([
-      `${DS}r2`,
-      `${DS}r3`,
+      `${EX}r2`,
+      `${EX}r3`,
     ]);
   });
 
   it("walks THROUGH a blank-node record", async () => {
     // The traversal a per-layer SPARQL query cannot do: a blank node's label is
     // not a legal IRI, so a frontier query either fails or drops it silently.
-    const result = await ask("ds:bridgeStart", "ds:bridgeEnd");
+    const result = await ask("ex:bridgeStart", "ex:bridgeEnd");
     expect(result.connected).toBe(true);
     expect(result.hops).toBe(2);
     const middle = result.paths[0]?.steps[0]?.to;
@@ -111,7 +111,7 @@ describe("graph connect — the traversal policy", () => {
   });
 
   it("returns ONLY shortest paths, all of one length, ranked and distinct", async () => {
-    const result = await ask("ds:m1", "ds:m2");
+    const result = await ask("ex:m1", "ex:m2");
     expect(result.hops).toBe(2);
     expect(result.pathCount).toBe(3);
     for (const path of result.paths) expect(path.steps).toHaveLength(2);
@@ -119,20 +119,20 @@ describe("graph connect — the traversal policy", () => {
     // single-family routes come first, alpha before gamma, and the route that
     // mixes two predicates comes last.
     expect(result.paths.map((path) => path.steps[0]?.to.value)).toEqual([
-      `${DS}via1`,
-      `${DS}via3`,
-      `${DS}via2`,
+      `${EX}via1`,
+      `${EX}via3`,
+      `${EX}via2`,
     ]);
     expect(result.truncated).toBeUndefined();
   });
 
   it("caps the paths shown but never the count, and says it truncated", async () => {
-    const capped = await ask("ds:m1", "ds:m2", { paths: 1 });
+    const capped = await ask("ex:m1", "ex:m2", { paths: 1 });
     expect(capped.paths).toHaveLength(1);
     expect(capped.pathCount).toBe(3);
     expect(capped.truncated).toBe(true);
     // A cap above the true count is not a truncation.
-    const generous = await ask("ds:m1", "ds:m2", { paths: 99 });
+    const generous = await ask("ex:m1", "ex:m2", { paths: 99 });
     expect(generous.paths).toHaveLength(3);
     expect(generous.truncated).toBeUndefined();
   });
@@ -140,60 +140,60 @@ describe("graph connect — the traversal policy", () => {
   it("honours --hops, up to its ceiling, and refuses above it", async () => {
     // The chain is longer than the ceiling, so it can be walked to the ceiling
     // and still have a pair the ceiling cannot reach.
-    expect((await ask("ds:a1", "ds:a6")).connected).toBe(false);
-    const raised = await ask("ds:a1", "ds:a6", { hops: 5 });
+    expect((await ask("ex:a1", "ex:a6")).connected).toBe(false);
+    const raised = await ask("ex:a1", "ex:a6", { hops: 5 });
     expect(raised.connected).toBe(true);
     expect(raised.hops).toBe(5);
     expect(raised.hopLimit).toBe(5);
-    const ceiling = await ask("ds:a1", "ds:a7", { hops: 6 });
+    const ceiling = await ask("ex:a1", "ex:a7", { hops: 6 });
     expect(ceiling.connected).toBe(true);
     expect(ceiling.hops).toBe(6);
 
     // Above the ceiling it REFUSES rather than clamping: a clamped limit is a
     // limit the answer would report without the caller having set it.
-    const tooFar = await refusal("ds:a1", "ds:a7", { hops: 7 });
+    const tooFar = await refusal("ex:a1", "ex:a7", { hops: 7 });
     expect(tooFar.code).toBe("INVALID_INPUT");
     expect(tooFar.message).toContain("7");
-    const notWhole = await refusal("ds:a1", "ds:a7", { hops: 2.5 });
+    const notWhole = await refusal("ex:a1", "ex:a7", { hops: 2.5 });
     expect(notWhole.code).toBe("INVALID_INPUT");
   });
 
   it("classifies each edge, not each predicate name", async () => {
-    // ONE predicate, two group sizes. `ds:shares` fans in past the threshold on
-    // ds:hub and stays under it on ds:small, so the same predicate is a roster
+    // ONE predicate, two group sizes. `ex:shares` fans in past the threshold on
+    // ex:hub and stays under it on ex:small, so the same predicate is a roster
     // at one node and a real relation at another. No rule keyed on a predicate
     // NAME can produce both of these answers.
-    const relation = await ask("ds:relA", "ds:relB");
+    const relation = await ask("ex:relA", "ex:relB");
     expect(relation.connected).toBe(true);
     expect(relation.hops).toBe(2);
-    expect(relation.paths[0]?.steps[0]?.predicate.value).toBe(`${DS}shares`);
+    expect(relation.paths[0]?.steps[0]?.predicate.value).toBe(`${EX}shares`);
 
-    const roster = await ask("ds:member0", "ds:member1");
+    const roster = await ask("ex:member0", "ex:member1");
     expect(roster.connected).toBe(false);
     expect(
       roster.sharedRosters.map((group) => group.predicate.value),
-    ).toContain(`${DS}shares`);
+    ).toContain(`${EX}shares`);
   });
 
   it("applies the rule in BOTH directions of a group", async () => {
-    // ds:fanHub fans OUT past the threshold, so its edges are refused for the
+    // ex:fanHub fans OUT past the threshold, so its edges are refused for the
     // (subject, predicate) half of the rule — the half a rule that only counted
     // inbound fan-in would miss entirely.
-    const result = await ask("ds:leaf0", "ds:leaf1");
+    const result = await ask("ex:leaf0", "ex:leaf1");
     expect(result.connected).toBe(false);
     expect(result.sharedRosters).toEqual([
       {
         side: "objects",
-        predicate: expect.objectContaining({ value: `${DS}fansTo` }),
-        node: expect.objectContaining({ value: `${DS}fanHub` }),
+        predicate: expect.objectContaining({ value: `${EX}fansTo` }),
+        node: expect.objectContaining({ value: `${EX}fanHub` }),
         members: ROSTER_SIZE,
       },
     ]);
   });
 
   it("answers the same path set whichever way round it is asked", async () => {
-    const forwards = await ask("ds:m1", "ds:m2");
-    const backwards = await ask("ds:m2", "ds:m1");
+    const forwards = await ask("ex:m1", "ex:m2");
+    const backwards = await ask("ex:m2", "ex:m1");
     expect(backwards.hops).toBe(forwards.hops);
     expect(backwards.pathCount).toBe(forwards.pathCount);
     // The same paths, walked the other way: reverse the step order, swap each
@@ -222,13 +222,13 @@ describe("graph connect — the traversal policy", () => {
 
 describe("graph connect — the five negative answers, each distinguishable", () => {
   it("(a) refuses an absent name, naming WHICH argument, with suggestions", async () => {
-    const first = await refusal("ds:membre0", "ds:a1");
+    const first = await refusal("ex:membre0", "ex:a1");
     expect(first.code).toBe("ENTITY_NOT_FOUND");
     expect(first.message).toContain("<a>");
-    expect(first.message).toContain("ds:membre0");
+    expect(first.message).toContain("ex:membre0");
     // A name-similarity suggestion, from the same index the argument's own
     // shell completion draws on.
-    expect(first.suggestions).toContain("ds:member0");
+    expect(first.suggestions).toContain("ex:member0");
     // And never a connectivity VERDICT: a typo must not be reported as a fact
     // about how two things relate. (Saying that nothing can be said is the
     // opposite of a claim, so the check is for the verdicts themselves.)
@@ -237,13 +237,13 @@ describe("graph connect — the five negative answers, each distinguishable", ()
     );
 
     // The SECOND argument is named as the second argument.
-    const second = await refusal("ds:a1", "ds:nosuchthing");
+    const second = await refusal("ex:a1", "ex:nosuchthing");
     expect(second.code).toBe("ENTITY_NOT_FOUND");
     expect(second.message).toContain("<b>");
   });
 
   it("(b) answers that an endpoint carries no relation, and says what it is", async () => {
-    const result = await ask("ds:isolated", "ds:a1");
+    const result = await ask("ex:isolated", "ex:a1");
     expect(result.connected).toBe(false);
     expect(result.unconnectedBecause).toBe("endpoint-carries-no-relation");
     expect(result.a.relatable).toBe(false);
@@ -254,11 +254,11 @@ describe("graph connect — the five negative answers, each distinguishable", ()
       (group) => group.predicate.value,
     );
     expect(classifiers).toContain(RDF_TYPE);
-    expect(classifiers).toContain(`${DS}shares`);
+    expect(classifiers).toContain(`${EX}shares`);
   });
 
   it("(c) answers that there is no path within the limit", async () => {
-    const result = await ask("ds:a1", `ds:a${CHAIN_LENGTH}`);
+    const result = await ask("ex:a1", `ex:a${CHAIN_LENGTH}`);
     expect(result.connected).toBe(false);
     expect(result.unconnectedBecause).toBe("no-path-within-hop-limit");
     expect(result.hops).toBeNull();
@@ -271,13 +271,13 @@ describe("graph connect — the five negative answers, each distinguishable", ()
   });
 
   it("(d) answers that the two share only membership, and names it", async () => {
-    const result = await ask("ds:member0", "ds:member1");
+    const result = await ask("ex:member0", "ex:member1");
     expect(result.connected).toBe(false);
     expect(result.unconnectedBecause).toBe("shares-only-rosters");
     expect(result.a.relatable).toBe(true);
     expect(result.b.relatable).toBe(true);
     const hub = result.sharedRosters.find(
-      (group) => group.node.value === `${DS}hub`,
+      (group) => group.node.value === `${EX}hub`,
     );
     expect(hub).toMatchObject({
       side: "subjects",
@@ -289,7 +289,7 @@ describe("graph connect — the five negative answers, each distinguishable", ()
     // Staleness, not a fact about the model — and the dangerous one, because a
     // missing pack makes the honest "no path" and the dishonest one identical.
     // So it refuses with the store's own recovery instead of answering.
-    const result = await refusal("https://unloaded.example/thing", "ds:a1");
+    const result = await refusal("https://unloaded.example/thing", "ex:a1");
     expect(result.code).toBe("STORE_UNAVAILABLE");
     expect(result.message).toContain("https://unloaded.example/thing");
     expect(result.message).not.toMatch(
@@ -306,12 +306,12 @@ describe("graph connect — the five negative answers, each distinguishable", ()
   });
 
   it("keeps all five apart — five causes, five distinct discriminators", async () => {
-    const absent = await refusal("ds:nosuchthing", "ds:a1");
-    const unbound = await refusal("https://unloaded.example/thing", "ds:a1");
+    const absent = await refusal("ex:nosuchthing", "ex:a1");
+    const unbound = await refusal("https://unloaded.example/thing", "ex:a1");
     const answers = await Promise.all([
-      ask("ds:isolated", "ds:a1"),
-      ask("ds:a1", `ds:a${CHAIN_LENGTH}`),
-      ask("ds:member0", "ds:member1"),
+      ask("ex:isolated", "ex:a1"),
+      ask("ex:a1", `ex:a${CHAIN_LENGTH}`),
+      ask("ex:member0", "ex:member1"),
     ]);
     // The two refusals carry different codes...
     expect(new Set([absent.code, unbound.code]).size).toBe(2);
@@ -328,7 +328,7 @@ describe("graph connect — the five negative answers, each distinguishable", ()
 describe("graph connect — what every answer states about itself", () => {
   it("reports the packs the answering store was actually built from", async () => {
     const session = await rt.store.get();
-    const result = await ask("ds:a1", "ds:a2");
+    const result = await ask("ex:a1", "ex:a2");
     expect(result.packs).toEqual(
       session.manifest.sourceRef
         .split(",")
@@ -340,22 +340,22 @@ describe("graph connect — what every answer states about itself", () => {
   it("states its policy on a NEGATIVE answer too", async () => {
     // The cheapest answer is the one most in need of context: without the
     // limit, the threshold and the packs, "not connected" is unfalsifiable.
-    const result = await ask("ds:a1", `ds:a${CHAIN_LENGTH}`, { hops: 3 });
+    const result = await ask("ex:a1", `ex:a${CHAIN_LENGTH}`, { hops: 3 });
     expect(result.hopLimit).toBe(3);
     expect(result.rosterThreshold).toBe(ROSTER_THRESHOLD);
     expect(result.packs.length).toBeGreaterThan(0);
   });
 
   it("refuses two spellings of the same entity rather than answering 0 hops", async () => {
-    const result = await refusal("ds:a1", `${DS}a1`);
+    const result = await refusal("ex:a1", `${EX}a1`);
     expect(result.code).toBe("INVALID_INPUT");
   });
 
   it("refuses an unknown prefix as invalid input, naming the loaded ones", async () => {
-    const result = await refusal("nope:a1", "ds:a1");
+    const result = await refusal("nope:a1", "ex:a1");
     expect(result.code).toBe("INVALID_INPUT");
     expect((result as { validOptions?: string[] }).validOptions).toContain(
-      "ds",
+      "ex",
     );
   });
 });

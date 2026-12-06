@@ -7,6 +7,7 @@
  */
 
 import assert from "node:assert/strict";
+import { BIN_NAME } from "../../../constants.js";
 import { compilePack } from "../../../kernel/packs/compile.js";
 import type { PackDefinition } from "../../../kernel/packs/types.js";
 import { CONDENSED_SDL_TOKEN_BUDGET } from "../../../kernel/spec/emitSurface.js";
@@ -67,7 +68,7 @@ export const stableEvalCases: readonly EvalCase[] = [
     id: "tool-sparql-count-positive",
     kind: "tool",
     input:
-      "SPARQL COUNT(*) over the embedded pack resolves > 0 — the same escape-hatch facade the live `graph query` verb (PR6, tool graph_query) delegates to (PARITY_GAPS: graph-query-deferred).",
+      "SPARQL COUNT(*) over the embedded pack resolves > 0 — the same escape-hatch facade the live `graph query` verb (PR6, tool graph_query) delegates to (an accepted divergence: graph-query-deferred).",
     async expect({ runtime }) {
       const result = await runtime.query.sparql(
         "SELECT (COUNT(*) AS ?c) WHERE { ?s ?p ?o }",
@@ -142,8 +143,7 @@ export const stableEvalCases: readonly EvalCase[] = [
   {
     id: "prompt-version-check-maps-to-info",
     kind: "prompt",
-    input:
-      '"What version of pragma am I running?" should map to the `info` tool.',
+    input: `"What version of ${BIN_NAME} am I running?" should map to the \`info\` tool.`,
     async expect({ mcp }) {
       const tools = await mcp.listTools();
       const info = tools.find((tool) => tool.name === "info");
@@ -154,8 +154,7 @@ export const stableEvalCases: readonly EvalCase[] = [
   {
     id: "prompt-config-question-maps-to-config-show",
     kind: "prompt",
-    input:
-      '"How is pragma configured right now?" should map to the `config_show` tool.',
+    input: `"How is ${BIN_NAME} configured right now?" should map to the \`config_show\` tool.`,
     async expect({ mcp }) {
       const tools = await mcp.listTools();
       const configShow = tools.find((tool) => tool.name === "config_show");

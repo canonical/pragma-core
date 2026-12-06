@@ -11,7 +11,7 @@
  * spawn (`skill lookup <unknown>`) so the matrix isn't purely synthetic.
  *
  * The `error.filters` shape has no LIVE trigger among PR3's read nouns yet (see
- * PARITY_GAPS `no-empty-hook-on-free-filter`) — swept here with a directly
+ * the accepted divergence `no-empty-hook-on-free-filter`) — swept here with a directly
  * constructed error so the render layer's handling of it is proven regardless.
  */
 

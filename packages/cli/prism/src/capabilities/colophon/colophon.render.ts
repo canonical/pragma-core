@@ -1,5 +1,5 @@
 /**
- * Formatters for `pragma colophon` — plain (styled Markdown), llm (condensed
+ * Formatters for `colophon` — plain (styled Markdown), llm (condensed
  * Markdown passthrough), json (the structured envelope). Pure and dependency-
  * light: the plain path routes through the `chalk`-only {@link
  * renderMarkdownToTerminal}; there is NO Ink here.

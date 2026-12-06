@@ -88,19 +88,21 @@ describe("buildIndex — real-data counters/classifiers (backlog A)", () => {
 
   it("A7: a multilingual label resolves to @en, deterministically", () => {
     // "Button"@en / "Bouton"@fr → Button; the @lang no longer flips the pick.
-    expect(byName("ds:button").at(0)?.label).toBe("Button");
+    expect(byName("shop:button").at(0)?.label).toBe("Button");
     expect(byName("ex:toggle").at(0)?.label).toBe("Toggle");
-    expect(byName("ds:datePicker").at(0)?.label).toBe("Date Picker");
+    expect(byName("shop:datePicker").at(0)?.label).toBe("Date Picker");
   });
 
   it("A11: blank-node instances count anonymously, never entering the name index", () => {
-    // The shipped-pack shape: every `ds:Property` individual is a blank node
-    // hanging off a `ds:hasProperty` edge — 330 real instances that reported
+    // The shipped-pack shape: every `shop:Property` individual is a blank node
+    // hanging off a `shop:hasProperty` edge — 330 real instances that reported
     // as 0. The fixture carries two; they must land in the ANONYMOUS per-type
     // counts (they are unnameable, so redefining the named count would let a
     // browseable-collection surface promise entries it cannot list)…
     expect(
-      index.anonymousInstanceCountByType?.["https://ds.canonical.com/Property"],
+      index.anonymousInstanceCountByType?.[
+        "https://shop.example.invalid/Property"
+      ],
     ).toBe(2);
     // …the fixture's anonymous SHACL-style class (`[ a owl:Class ]`) is an
     // anonymous owl:Class instance by the same rule…
@@ -109,10 +111,10 @@ describe("buildIndex — real-data counters/classifiers (backlog A)", () => {
         "http://www.w3.org/2002/07/owl#Class"
       ],
     ).toBe(1);
-    // …while the NAMED count keeps its meaning: no named ds:Property
+    // …while the NAMED count keeps its meaning: no named shop:Property
     // instance exists, so the named record carries no key for it at all.
     expect(
-      index.instanceCountByType["https://ds.canonical.com/Property"],
+      index.instanceCountByType["https://shop.example.invalid/Property"],
     ).toBeUndefined();
     // The name index stays blank-node-free: nothing anonymous is addressable.
     for (const entity of index.entities) {
@@ -190,7 +192,7 @@ describe("packIndexSchema — the version-3 promise", () => {
     contentHash: "abc",
     prefixes: {},
     entities: [],
-    instanceCountByType: { "https://ds.canonical.com/Block": 3 },
+    instanceCountByType: { "https://shop.example.invalid/Block": 3 },
   };
 
   it("rejects a version-3 index with no anonymous counts", () => {
@@ -207,7 +209,7 @@ describe("packIndexSchema — the version-3 promise", () => {
       ...base,
       version: 3,
       anonymousInstanceCountByType: {
-        "https://ds.canonical.com/Property": 330,
+        "https://shop.example.invalid/Property": 330,
       },
     });
     expect(result.success).toBe(true);
