@@ -7,6 +7,7 @@ import type {
   ShapesDescription,
   Term,
 } from "../types.js";
+import checkPatterns from "./checkPatterns.js";
 import { RDF_TYPE, RDFS_LABEL, SH, SH_VIOLATION } from "./constants.js";
 import formatTerm from "./formatTerm.js";
 import readList from "./readList.js";
@@ -189,6 +190,7 @@ export default function describeShapes(
   const profile = resolveProfile(options.profile);
   const graph = readShapesGraph(shapes);
   const model = readShapes(graph, profile);
+  checkPatterns(shapes, graph, model);
   const ids = readShapeIds(graph, model);
   // Shapes in the order of their identities; named groups in the order of
   // their IRIs, then blank groups by their labels and identities: never by

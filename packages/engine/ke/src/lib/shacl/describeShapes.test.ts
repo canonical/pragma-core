@@ -372,3 +372,44 @@ describe("describeShapes", () => {
     ).rejects.toThrow("recursive shapes are not supported");
   });
 });
+
+describe("a parameter the store cannot use", () => {
+  it.each([
+    [
+      "an sh:pattern that is not a regular expression",
+      'sh:pattern "(["',
+      'has an sh:pattern "([" that is not a regular expression the store can run',
+    ],
+    [
+      "sh:flags the store does not know",
+      'sh:pattern "x" ; sh:flags "z"',
+      'has an sh:pattern "x" with sh:flags "z" that is not a regular expression the store can run',
+    ],
+    ["an sh:node that is a literal", 'sh:node "ex:K"', "sh:node needs a shape"],
+    ["an sh:not that is a literal", 'sh:not "ex:K"', "sh:not needs a shape"],
+    [
+      "a range bound that is not a literal",
+      "sh:minInclusive ex:x",
+      "sh:minInclusive needs a literal",
+    ],
+  ])("refuses %s, naming the shape", async (_, parameter, message) => {
+    const ttl = `${SHACL_PREFIXES}
+      ex:a a ex:C ; ex:p "x" .
+      ex:S sh:targetClass ex:C ; sh:property [ sh:path ex:p ; ${parameter} ] .`;
+    const store = await createStore({
+      sources: [{ content: ttl }],
+      validation: "report",
+    });
+    try {
+      await expect(store.describeShapes()).rejects.toThrow(message);
+      // A store that validates itself records a run that could not complete.
+      expect(store.validation?.results).toEqual([]);
+      expect(store.validation?.error).toContain(message);
+      expect(store.validation?.error).toContain(
+        `the property shape on <${EX}p> of <${EX}S>`,
+      );
+    } finally {
+      store.dispose();
+    }
+  });
+});
