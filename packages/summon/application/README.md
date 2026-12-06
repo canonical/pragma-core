@@ -36,10 +36,12 @@ summon application/svelte my-app --rendering spa
 
 ### `summon application/react <name>`
 
-Scaffolds a complete React application with routing, Storybook, starter domains and an application shell with a dashboard — server-rendered by default, or client-only with `--rendering spa`.
+Scaffolds a complete React application with routing, Storybook, starter domains and an application shell with a dashboard — server-rendered by default, on Bun or on Node with Express, or client-only with `--rendering spa`.
 
 ```bash
 summon application/react my-app
+summon application/react --server express my-app
+summon application/react --no-demo my-app
 summon application/react --no-forms my-app
 summon application/react --no-app-shell my-app
 summon application/react --intl my-app
@@ -47,7 +49,8 @@ summon application/react --relay my-app
 summon application/react --rendering spa my-app
 ```
 
-Produces:
+Produces (with the default answers; the comments name the answers that add or
+remove each part):
 
 ```
 my-app/
@@ -57,22 +60,27 @@ my-app/
 │   └── decorators/
 │       ├── withRouter.tsx    # Hash-based router decorator
 │       └── index.ts
-├── patches/                  # bun dependency patches (--relay only)
+├── patches/                  # bun dependency patches (--relay only, standalone apps only)
 ├── src/
-│   ├── client/entry.tsx      # Client hydration
+│   ├── client/
+│   │   ├── entry.tsx         # The browser entry, step by step (createRoot with --rendering spa)
+│   │   ├── entry.test.tsx    # Hydrates the server's HTML with the real entry (omitted with --rendering spa)
+│   │   └── readInitialData.ts # What the server embedded (omitted with --rendering spa)
 │   ├── server/               # (omitted with --rendering spa)
-│   │   ├── entry.tsx         # SSR render
-│   │   ├── server.express.ts # Express dev server
-│   │   ├── server.bun.ts     # Bun dev server
-│   │   └── sitemap.ts
-│   ├── domains/
-│   │   ├── marketing/        # HomePage, GuidePage, routes
-│   │   ├── account/          # AccountPage, LoginPage, routes
-│   │   ├── contact/          # ContactPage, routes (omitted with --no-forms)
-│   │   ├── dashboard/        # Overview, Instances, Settings on the application shell (omitted with --no-app-shell)
-│   │   └── catalog/          # CatalogPage, ProductList, ProductCard (--relay only)
-│   ├── lib/
-│   │   ├── TopBar/           # The app's name and the demo navigation, above every page
+│   │   ├── renderPage.tsx    # resolveRoute, warmRoute, then the streamed document
+│   │   ├── readOrigin.ts     # ORIGIN, read and checked once at start
+│   │   ├── handlePreferenceForm.ts
+│   │   ├── server.bun.ts     # Development server (server.express.ts with --server express)
+│   │   └── preview.bun.ts    # Preview server (preview.express.ts with --server express)
+│   ├── sitemap/              # The sitemap step (omitted with --rendering spa)
+│   ├── domains/              # Each with an index.ts barrel and its own #domains/<name> alias
+│   │   ├── marketing/        # HomePage, and GuidePage in the demo
+│   │   ├── account/          # AccountPage, LoginPage behind the page guard (omitted with --no-demo)
+│   │   ├── contact/          # ContactPage (omitted with --no-forms or --no-demo)
+│   │   ├── dashboard/        # Overview, Instances, Settings on the application shell (omitted with --no-app-shell or --no-demo)
+│   │   └── catalog/          # CatalogPage, ProductList, ProductCard (--relay only; omitted with --no-demo)
+│   ├── lib/                  # One barrel, imported as #lib
+│   │   ├── TopBar/           # The app's name and the navigation, above every page
 │   │   ├── Navigation/
 │   │   ├── ThemeSelector/
 │   │   ├── LocaleSelector/   # (--intl only)
@@ -82,23 +90,61 @@ my-app/
 │   │   ├── LoadingMessage/
 │   │   ├── CodeMessage/
 │   │   ├── ExampleComponent/
-│   │   ├── LazyComponent/
-│   │   └── ClientOnly/       # SSR query guard (--relay only; omitted with --rendering spa)
+│   │   └── LazyComponent/
 │   ├── i18n/                 # Locale config, message catalogs (--intl only)
-│   ├── relay/                # Environment factory, mock schema, __generated__ (--relay only)
+│   ├── relay/                # Environments and network on relay-runtime-network, mock schema (--relay only)
 │   ├── styles/
 │   ├── testing/              # Providers, route stubs and jsdom stubs the tests share
-│   ├── routes.tsx
+│   ├── routes.tsx            # Route map, middleware, RouterRegister (with the context type under --relay)
+│   ├── Shell.tsx             # The application inside #root, on both sides
+│   ├── types.ts              # The page's initial data (omitted with --rendering spa)
 │   └── vite-env.d.ts
-├── biome.json
+├── biome.json                # Excludes **/__generated__ under --relay
 ├── index.html
 ├── package.json
 ├── relay.config.json         # (--relay only)
+├── schema.graphql            # The GraphQL schema, written by hand (--relay only)
 ├── tsconfig.json
 └── vite.config.ts
 ```
 
+Every file starts with the generator's stamp, written by the host's stamp
+transform in the comment syntax of its type:
+`// Scaffolded by @canonical/summon-application:application/react v<version>`
+in TypeScript, `/* … */` in CSS, `<!-- … -->` in HTML and Markdown, `# …` in
+`.gitignore`, `.browserslistrc` and `schema.graphql`. JSON has no comment
+syntax and takes none, as in the other generators; neither do the empty
+`.gitkeep` placeholders, `public/robots.txt`, which is served as it is, or the
+dependency patches, which are carried byte for byte.
+
 Form components are ON by default: the contact domain and its `contactRoutes` wiring in `routes.tsx` ship unless `--no-forms` is passed.
+
+#### `--server bun|express`: the server stack
+
+Bun by default. One stack is scaffolded: `--server bun` writes
+`src/server/server.bun.ts` and `preview.bun.ts` and the `dev:bun` /
+`preview:bun` scripts; `--server express` writes the `.express.ts` pair, the
+`dev:express` / `preview:express` scripts, and the `express`, `@types/express`
+and `tsx` dependencies in place of `bun-types`. Both run the same steps —
+preference forms, sitemap, page — over a Fetch `Request`, the Express pair
+through `toFetchRequest` and `sendFetchResponse` from
+`@canonical/react-ssr/server`, so the pages, statuses and redirects are the
+same. The flag is asked only when rendering on the server.
+
+#### `--no-demo`: without the demo pages
+
+On by default. `--no-demo` leaves out the demo: the guide page, the account
+and login pages and the page guard that bounces `/account` to `/login` (there
+is no separate flag for authentication), and the example domains the other
+answers add — the catalog (`--relay`), the contact form (`--forms`) and the
+dashboard (`--app-shell`). What those answers chose stays: the Relay
+environments, network and mock schema, the form stylesheet and dependency,
+the translations, and the application shell, which then frames the home page
+with one side navigation entry instead of the dashboard. The application keeps
+its home page, the `/home` redirect, the not-found page, and an empty
+`middleware` list in `src/routes.tsx`; the generated README shows how to add a
+page guard there and how to send a token or cookies with requests to the
+graph.
 
 #### `--no-app-shell`: the application shell and its dashboard
 
@@ -141,51 +187,57 @@ emits a strict subset of the default tree, and nothing that is SPA-only.
 
 Omitted:
 
-- `src/server/` — the SSR entry, the compiled renderer, and the Express and Bun
-  dev/preview servers.
-- `src/sitemap/` — `/sitemap.xml` is a server-rendered route, and its renderer
-  is the getters' only consumer.
-- `src/lib/ClientOnly/` — an SSR-safety wrapper, so a no-op here.
+- `src/server/` — the page step, the preference forms, the origin check, and
+  the development and preview servers.
+- `src/sitemap/` — `/sitemap.xml` is a server-rendered route.
+- `src/types.ts`, `src/client/readInitialData.ts` and the hydration test: the
+  browser entry renders with `createRoot` and reads no server records.
+- Under `--relay`, `createServerEnvironment`, the server's half of the
+  Relay layer.
 - The `dev:*`, `preview:*` and `build:server` scripts, `--ssrManifest` on
   `build:client`, and the `express`, `@canonical/react-ssr`, `@types/express`,
   `tsx` and `bun-types` dependencies.
 
 Kept: the e2e suite. Its harness spawns a script and polls HTTP — `vite` and
-`vite preview` are servers too — so the matrix keeps its two non-SSR cells and
+`vite preview` are servers too — so the suite keeps its two non-SSR cells and
 `bun run test:e2e` still covers `dev` and `preview`.
 
-**What a SPA gives up.** The client router still performs the auth redirect,
-the `/home` redirect and the not-found route. What is lost is the HTTP status
-on a *cold* request — no 404, 301 or 302 from a server — plus `/sitemap.xml`
-and the server-painted first paint (`<html lang dir>` and the cookie-derived
-theme class), so expect a brief default theme/locale flash. With `--relay` the
-catalog page always suspends and fetches rather than arriving with prefetched
-data. Static hosting needs a history-API fallback the scaffold does not
-configure.
+**What a SPA gives up.** The client router still performs the page guard's
+redirect, the `/home` redirect and the not-found route. What is lost is the
+HTTP status on a *cold* request — no 404, 301 or 302 from a server — plus
+`/sitemap.xml` and the server-painted first paint (`<html lang dir>` and the
+cookie-derived theme class), so expect a brief default theme/locale flash.
+With `--relay` the catalog page suspends and fetches on first render. Static
+hosting needs a history-API fallback the scaffold does not configure.
 
 #### `--relay`: Relay (GraphQL) data layer
 
-The `--relay` flag (off by default) mirrors the boilerplate's Relay data layer:
+Off by default. `--relay` adds:
 
-- **`src/relay/`** — a `createEnvironment` factory built on
-  `relay-runtime-network`'s middleware pipeline: by default a local executor
-  resolves every operation in-process against the executable mock catalog
-  schema (`schema.graphql` + `schema.ts`), so the app runs with zero backend;
-  setting `VITE_GRAPHQL_URL` (or passing `graphqlUrl`) switches to posting
-  operations to a real endpoint. The relay-compiler artifacts in
-  `src/relay/__generated__/` are committed — deterministic outputs of the
-  committed schema — and regenerated with `bun run relay` (or `relay:watch`)
-  after any schema or `graphql` tag edit.
-- **`src/domains/catalog/`** — an example domain wiring `useLazyLoadQuery`
-  (`ProductList`) and a colocated `useFragment` (`ProductCard`) behind the
-  canonical Suspense + `ErrorBoundary` pairing, with Storybook stories mocked
-  via `@canonical/storybook-addon-relay` (`parameters.relay` mock resolvers +
-  play tests) and component tests against both the local schema and
-  `relay-test-utils`.
-- **`src/lib/ClientOnly/`** — keeps queries off the server render path until
-  SSR data serialization/hydration is supported: the server streams the
-  fallback and the browser fetches after hydration. It is emitted only with
-  `--relay` because the catalog page is its only consumer today.
+- **`src/relay/`** — the environments and the network they share, built on
+  `relay-runtime-network` (pinned at its release, with no patch).
+  `createNetwork` uses the library's `httpExecutor` and `urlMiddleware` when
+  `VITE_GRAPHQL_URL` is set, and its `localGraphExecutor` against the
+  executable mock schema (`schema.ts`, over the root `schema.graphql`)
+  otherwise, so the app runs with zero backend. On the server,
+  `createServerEnvironment` adds the library's replay collector; only the
+  responses it captured cross to the browser, where `createEnvironment`
+  answers the first operations from them through the library's hydrated
+  replay executor, so the first render fetches nothing.
+- **The router's context** — the environment is created in each entry and
+  passed to the router as `context` (typed on `RouterRegister`); a route's
+  `warm` fetches into it and cancels its fetch when its signal aborts. On the
+  server, `warmRoute` waits for it.
+- **Generated artifacts beside each query** — the compiler writes
+  `__generated__/` next to the queries that need it; it is ignored by git and
+  excluded in the application's own `biome.json`. The `pre` scripts compile
+  before every build, check, test and Storybook run, and `dev` runs the
+  compiler's watcher and the server as two named processes.
+- **`src/domains/catalog/`** (with the demo) — an example domain wiring
+  `useLazyLoadQuery` (`ProductList`) and a colocated `useFragment`
+  (`ProductCard`) behind the canonical Suspense + `ErrorBoundary` pairing,
+  with Storybook stories mocked via `@canonical/storybook-addon-relay` and
+  component tests against both the local schema and `relay-test-utils`.
 - **`patches/` + `"patchedDependencies"`** — emitted only for STANDALONE
   apps. bun resolves `patchedDependencies` paths from the workspace root, so
   when the target path is inside a bun workspace (detected by walking up for
@@ -193,28 +245,11 @@ The `--relay` flag (off by default) mirrors the boilerplate's Relay data layer:
   owns patching and the scaffold emits neither the `patches/` directory nor
   the `patchedDependencies` block — an app-local block there would abort
   `bun install` with "Couldn't find patch file". A standalone app cannot
-  inherit anyone's `patches/`, so three bun patches ship with the scaffold:
+  inherit anyone's `patches/`, so two bun patches ship with the scaffold:
   `react-relay@21.0.1` (cjs-module-lexer export hints so named imports
-  survive Node SSR externalisation), `relay-runtime@21.0.1` (real runtime
+  survive Node SSR externalisation) and `relay-runtime@21.0.1` (real runtime
   bindings for type-only names the compiler artifacts import as values —
-  `ConcreteRequest`, `ReaderFragment`, `FragmentRefs`), and
-  `relay-runtime-network@0.1.0` (fixes its broken package `imports` map —
-  temporary until the fixed upstream release lands, advl/lit-relay#32, after
-  which the patch and its `patchedDependencies` entry can be dropped).
-- **Wiring** — `RelayEnvironmentProvider` in both entries (one environment
-  per browser session on the client, a fresh one per request on the server),
-  `vite-plugin-relay-lite` in `vite.config.ts` (`codegen: false`; artifacts
-  are committed), the `relay` / `relay:watch` scripts, catalog route, nav
-  link, and sitemap entries, and the relay addon via `extraAddons` in
-  `.storybook/main.ts`.
-
-**Known caveats — not yet on npm.** `@canonical/storybook-addon-relay` and
-the fixed `relay-runtime-network` release have not been published yet. A
-scaffolded app's install currently fails to resolve
-`@canonical/storybook-addon-relay` (404 from the registry), and the
-`relay-runtime-network` patch remains necessary until the fixed upstream
-release lands. The scaffold encodes the intended end state; a `--relay` app's
-install will only fully resolve once those packages publish.
+  `ConcreteRequest`, `ReaderFragment`, `FragmentRefs`).
 
 ### `summon domain <name>`
 
@@ -235,7 +270,7 @@ src/domains/billing/
 After generating, import the domain routes in `src/routes.tsx` and wire them with `group()`:
 
 ```tsx
-import billingRoutes from "#domains/billing/routes.js";
+import billingRoutes from "./domains/billing/routes.js";
 
 const [billing] = group(publicLayout, [billingRoutes.billing] as const);
 ```
@@ -268,7 +303,7 @@ import DetailPage from "./DetailPage.js";
 and ends with the wiring for `src/routes.tsx`, where the comments stand for what the app names itself:
 
 ```tsx
-import invoicesRoutes from "#domains/invoices/routes.js";
+import invoicesRoutes from "./domains/invoices/routes.js";
 const [detail] = group(/* your wrapper() */, [invoicesRoutes.detail] as const);
 const appRoutes = { /* …the routes already listed */ detail } as const;
 ```
@@ -296,7 +331,9 @@ src/lib/SidebarLayout/
 Use the layout component in a `wrapper()` call in `routes.tsx`:
 
 ```tsx
-import SidebarLayout from "#lib/SidebarLayout/index.js";
+// After adding `export { default as SidebarLayout } from "./SidebarLayout/index.js";`
+// to src/lib/index.ts:
+import { SidebarLayout } from "#lib";
 
 const sidebarWrapper = wrapper({
   id: "sidebar",
@@ -306,14 +343,14 @@ const sidebarWrapper = wrapper({
 
 ## Conventions
 
-The generators enforce the conventions established by the boilerplate:
+The generators enforce these conventions:
 
 ### File structure
 
 ```
 src/
-├── client/                 # Client entry point (hydration; createRoot with --rendering spa)
-├── server/                 # Server entry points (Express, Bun) — omitted with --rendering spa
+├── client/                 # Browser entry (hydration; createRoot with --rendering spa)
+├── server/                 # The page step and one server stack — omitted with --rendering spa
 ├── domains/                # Feature domains
 │   ├── marketing/
 │   │   ├── HomePage.tsx
@@ -346,10 +383,10 @@ src/
 │   ├── ApplicationShell/   # Omitted with --no-app-shell
 │   └── RouterLink/         # Omitted with --no-app-shell
 ├── relay/                  # When --relay is enabled
-│   ├── environment.ts      # Environment factory (local executor / HTTP)
-│   ├── schema.graphql      # Mock SDL (relay-compiler validates against it)
-│   ├── schema.ts           # Executable mock schema (graphql-js)
-│   └── __generated__/      # Committed relay-compiler artifacts
+│   ├── createEnvironment.ts       # The page's environment in the browser
+│   ├── createServerEnvironment.ts # One per request, capturing its responses
+│   ├── createNetwork.ts    # The network on relay-runtime-network (local executor / HTTP)
+│   └── schema.ts           # Executable mock schema (graphql-js) over the root schema.graphql
 ├── styles/                 # CSS
 ├── formatDocumentTitle.ts  # Appends the app name to every page's title
 └── routes.tsx              # Root route map, middleware, type registration
@@ -456,8 +493,9 @@ Design decisions about the generated output that are not yet settled:
   `@canonical/*` packages they depend on directly to the release line of the repository
   that publishes them (`resolvePragmaVersion` in `src/shared/versions.ts`). The
   pragma-web packages (`react-ds-global`, `router-core`, `styles`, …) take
-  `^PRAGMA_WEB_VERSION`, the pragma-web release the React and Svelte templates are both
-  written against, which Renovate keeps current. The pragma-core packages (`biome-config`) take
+  `^PRAGMA_WEB_VERSION`, the pragma-web release the React templates are written against,
+  which Renovate keeps current; the Svelte templates take `^SVELTE_PRAGMA_WEB_VERSION`
+  until they are reviewed against the newer release. The pragma-core packages (`biome-config`) take
   `^<installed generator version>`, since `@canonical/summon-application` is released in
   lockstep with them. No lookup happens at summon time, so scaffolding is offline and
   reproducible. Note `@canonical/design-tokens` is versioned separately and is *not*

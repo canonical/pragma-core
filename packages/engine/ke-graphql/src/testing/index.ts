@@ -21,4 +21,5 @@ export {
   MINIMAL_TTL,
   PREFIXES,
   SHACL_TTL,
+  SLOTS_TTL,
 } from "./fixtures.js";

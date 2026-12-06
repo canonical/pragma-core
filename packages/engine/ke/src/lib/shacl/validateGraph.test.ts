@@ -39,6 +39,7 @@ describe("validateGraph", () => {
         component: "http://www.w3.org/ns/shacl#DatatypeConstraintComponent",
         severity: "http://www.w3.org/ns/shacl#Violation",
         sourceShape: { termType: "NamedNode", value: "http://example.org/sp" },
+        sourceShapeId: "http://example.org/sp",
         messages: [
           { termType: "Literal", value: "integers only", language: "en" },
         ],
@@ -46,10 +47,64 @@ describe("validateGraph", () => {
     ]);
   });
 
-  it("leaves unknown message placeholders as they are", async () => {
+  it("orders results that differ only in their shape the same on every load", async () => {
+    const ttl = (first: string, second: string) => `
+      ex:a ex:p 1 .
+      ex:s sh:targetNode ex:a ; sh:property ${first}, ${second} .`;
+    const x = '[ sh:path ex:p ; sh:maxCount 0 ; sh:message "x" ]';
+    const y = '[ sh:path ex:p ; sh:maxCount 0 ; sh:message "y" ]';
+    const orders = new Set<string>();
+    for (let load = 0; load < 6; load++) {
+      const report = await validateTurtle(load % 2 ? ttl(x, y) : ttl(y, x));
+      orders.add(report.results.map((r) => r.sourceShapeId).join(" "));
+    }
+    expect(orders.size).toBe(1);
+  });
+
+  it("removes a message placeholder that has no value", async () => {
     const report = await validateTurtle(`
-      ex:s sh:targetNode ex:a ; sh:sparql [ sh:message "{?missing}" ; sh:select "SELECT $this WHERE {}" ] .`);
-    expect(report.results[0]?.messages[0]?.value).toBe("{?missing}");
+      ex:s sh:targetNode ex:a ; sh:sparql [ sh:message "x{?missing}y" ; sh:select "SELECT $this WHERE {}" ] .`);
+    expect(report.results[0]?.messages[0]?.value).toBe("xy");
+  });
+
+  it("fills the placeholders of a core constraint's message", async () => {
+    const report = await validateTurtle(`
+      ex:a ex:p "x", "y" .
+      ex:s sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:maxCount 1 ;
+        sh:message "{$this} has more than {$maxCount} {$path}{?nothing}" ] ;
+        sh:property [ sh:path ex:p ; sh:datatype xsd:integer ; sh:message "{$value} is not {$datatype}" ] .
+      ex:t sh:targetNode ex:a ; sh:class ex:C ; sh:message "{$path}{$value}" .`);
+    expect(report.results.map((r) => r.messages[0]?.value).sort()).toEqual([
+      "http://example.org/a",
+      "http://example.org/a has more than 1 <http://example.org/p>",
+      "x is not http://www.w3.org/2001/XMLSchema#integer",
+      "y is not http://www.w3.org/2001/XMLSchema#integer",
+    ]);
+  });
+
+  it("gives a blank-node shape the same identity on every load, whatever the triple order", async () => {
+    const shapes = (order: string[]) => `
+      ex:a ex:p 1 .
+      ex:s sh:targetNode ex:a ;
+        ${order.join(" ;\n        ")} .`;
+    const first = await validateTurtle(
+      shapes([
+        "sh:property [ sh:path ex:p ; sh:datatype xsd:string ; sh:maxCount 3 ]",
+        "sh:property [ sh:path ex:q ; sh:minCount 1 ]",
+      ]),
+    );
+    const second = await validateTurtle(
+      shapes([
+        "sh:property [ sh:path ex:q ; sh:minCount 1 ]",
+        "sh:property [ sh:maxCount 3 ; sh:datatype xsd:string ; sh:path ex:p ]",
+      ]),
+    );
+    const ids = (report: typeof first) =>
+      report.results.map((r) => r.sourceShapeId).sort();
+    expect(ids(first)).toEqual(ids(second));
+    expect(ids(first)).toHaveLength(2);
+    for (const id of ids(first))
+      expect(id).toMatch(/^urn:ke:shape:[0-9a-f]{32}$/);
   });
 
   it("validates a node once per route that reaches it", async () => {

@@ -13,7 +13,8 @@ import { info, map } from "@canonical/task";
  *   react-ds-global(-form), react-ds-app, react-head, react-hooks, react-ssr,
  *   router-core, router-react, i18n-*, ds-*, styles, storybook-*,
  *   typescript-config-react, and the svelte-ds-* packages. Pinned to
- *   `PRAGMA_WEB_VERSION`, for the React and the Svelte templates alike.
+ *   `PRAGMA_WEB_VERSION` for the React templates and
+ *   `SVELTE_PRAGMA_WEB_VERSION` for the Svelte ones.
  * - **pragma-core** — the toolchain this generator ships with, of which the app
  *   depends only on biome-config. Pinned to this generator's own version, since
  *   summon-application is released in lockstep with the rest of pragma-core.
@@ -29,15 +30,22 @@ import { info, map } from "@canonical/task";
  */
 
 /**
- * The pragma-web release the React and Svelte templates are written against.
- * The templates import from these packages (the application shell's
- * `SelectInput`, say), so this is the oldest release they build with, and the
- * caret range keeps a generated app on that minor line. pragma-web releases
- * every package at one version, so one constant serves both template sets.
- * Renovate tracks it through `@canonical/react-ds-global`; a bump is reviewed
- * against both template sets rather than merged on sight.
+ * The pragma-web release the React templates are written against. The
+ * templates import from these packages (the server's `resolveRoute` and
+ * `warmRoute`, the application shell's `SelectInput`, say), so this is the
+ * oldest release they build with, and the caret range keeps a generated app on
+ * that minor line. Renovate tracks it through `@canonical/react-ds-global`; a
+ * bump is reviewed against the templates rather than merged on sight.
  */
-export const PRAGMA_WEB_VERSION = "0.49.0";
+export const PRAGMA_WEB_VERSION = "0.50.0";
+
+/**
+ * The pragma-web release the Svelte templates are written against, on the
+ * same terms. It trails {@link PRAGMA_WEB_VERSION} until the Svelte templates
+ * are reviewed against the newer release; pragma-web releases every package at
+ * one version, so the two meet again then.
+ */
+export const SVELTE_PRAGMA_WEB_VERSION = "0.49.0";
 
 const OWN_PACKAGE = "@canonical/summon-application";
 
@@ -147,11 +155,16 @@ export interface PinnedRanges {
 /**
  * Resolve the version ranges as a Task so the decision is visible in the
  * generator pipeline (dry-run included). Deterministic and offline.
+ *
+ * @param webVersion - The pragma-web release the calling templates are
+ *   written against.
  */
-export function resolvePragmaVersion(): Task<PinnedRanges> {
+export function resolvePragmaVersion(
+  webVersion: string = PRAGMA_WEB_VERSION,
+): Task<PinnedRanges> {
   const ranges: PinnedRanges = {
     core: coreRange(),
-    web: `^${PRAGMA_WEB_VERSION}`,
+    web: `^${webVersion}`,
   };
   return map(
     info(

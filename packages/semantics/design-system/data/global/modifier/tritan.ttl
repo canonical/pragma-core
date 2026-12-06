@@ -5,4 +5,5 @@
 ds:global.modifier.tritan a ds:ModeModifier;
     ds:name "Tritan";
     ds:summary "";
+    ds:sort 4.0;
     ds:modifierFamily ds:global.modifier_family.color_vision.

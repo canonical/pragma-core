@@ -1,0 +1,141 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`eval harness — seed gate > runs the full seed (stable, effectful, assembly) cases clean 1`] = `
+[
+  {
+    "id": "content-capabilities-counts-derived-from-categories",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "content-capabilities-covers-listtools",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "content-capabilities-selfconsistent-with-emitsurface",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "content-condensed-sdl-token-budget",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "content-handshake-advertises-tools-resources-prompts",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "content-instructions-present-and-index-tools-by-question",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "content-native-prompt-get-fills-arguments",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "content-native-prompts-list-nonempty",
+    "kind": "content",
+    "passed": true,
+  },
+  {
+    "id": "disclosure-summary-omits-standard-and-detailed-fields",
+    "kind": "disclosure",
+    "passed": true,
+  },
+  {
+    "id": "prompt-browse-prompts-maps-to-prompt-list",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "prompt-config-question-maps-to-config-show",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "prompt-environment-maps-to-doctor",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "prompt-jot-maps-to-create-note",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "prompt-set-tier-maps-to-config-set",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "prompt-sparql-maps-to-graph-query",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "prompt-tokens-config-maps-to-nothing",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "prompt-version-check-maps-to-info",
+    "kind": "prompt",
+    "passed": true,
+  },
+  {
+    "id": "tool-capabilities-annotates-every-live-tool",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-config-set-is-plan-first",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-declared-nouns-are-read-only",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-declared-sample-returns-exemplars",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-doctor-reports-check-tallies",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-graph-query-counts-recipes",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-graph-query-invalid-is-invalid-input",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-prompt-list-resolves-authored-prompts",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-sparql-count-positive",
+    "kind": "tool",
+    "passed": true,
+  },
+  {
+    "id": "tool-upgrade-is-plan-first",
+    "kind": "tool",
+    "passed": true,
+  },
+]
+`;

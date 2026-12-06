@@ -10,6 +10,7 @@
 @prefix ds:   <https://ds.canonical.com/> .
 @prefix w3c-tokens: <https://dt.canonical.com/w3c-tokens/> .
 @prefix dt:   <https://dt.canonical.com/> .
+@prefix graphql: <https://pragma.canonical.com/graphql#> .
 
 # Ontology Declaration
 dt: a owl:Ontology ;
@@ -277,7 +278,10 @@ dt:providesType
     rdfs:label "providesType" ;
     skos:definition "A token type the family may provision, in the token specification's own type vocabulary; absent, the family may provision no type." ;
     skos:note "Bounds coverage: every covered symbol's type must be among the provided types." ;
-    skos:example "color" , "dimension" .
+    skos:example "color" , "dimension" ;
+    # A contract may provide several types, so a schema compiled from this
+    # vocabulary lists them, rather than taking a datatype property as single.
+    graphql:singular false .
 
 ###############################################################################
 # S3 — THE BUILT GRAPH

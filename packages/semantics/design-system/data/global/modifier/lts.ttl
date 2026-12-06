@@ -5,4 +5,5 @@
 ds:global.modifier.lts a ds:SemanticModifier;
     ds:name "LTS";
     ds:summary "";
+    ds:sort 1.0;
     ds:modifierFamily ds:global.modifier_family.support.

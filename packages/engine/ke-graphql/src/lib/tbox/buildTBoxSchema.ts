@@ -18,6 +18,7 @@ import {
   GraphQLBoolean,
   GraphQLEnumType,
   type GraphQLFieldConfigMap,
+  GraphQLFloat,
   GraphQLID,
   GraphQLInt,
   type GraphQLInterfaceType,
@@ -29,37 +30,42 @@ import {
 import { toPrefixed } from "../dataloader/uris.js";
 import {
   connectionFromPage,
+  type DescriptiveChains,
   emptyConnection,
+  type Lexical,
   paginateUriWindow,
   resolveLabel,
+  resolveText,
   resolveTitle,
-  selectAnnotatedSource,
-  selectDescriptivePredicates,
+  selectDescriptiveChains,
   selectLexicals,
   toConnection,
   unwrapEntities,
 } from "../resolver/index.js";
 import {
   type ClassNode,
-  COMMENT_LOCAL_NAMES,
   CONNECTION_ARGS,
   type CompilerContext,
   DEFAULT_LANG,
-  DEFINITION_LOCAL_NAMES,
   type EntityValue,
   getLocalName,
-  LABEL_LOCAL_NAMES,
   LANG_ARGS,
   type MappedIR,
   type NamespaceInfo,
   type PropertyNode,
+  type RawText,
   RDFS_COMMENT,
   RDFS_LABEL,
+  resolveShapeSpec,
+  type ShapeSpec,
   SKOS_DEFINITION,
-  SKOS_PREF_LABEL,
   type TripleSet,
 } from "../shared/index.js";
+import { buildSlotsSchema } from "../slots/index.js";
+import buildValidationSchema from "./buildValidationSchema.js";
+import createClassLabelLoader from "./createClassLabelLoader.js";
 import { OWL_CLASS_NODE, OWL_CLASS_PREFIXED } from "./metaClass.js";
+import orderClassFields from "./orderClassFields.js";
 
 interface ClassPropertyValue {
   propertyUri: string;
@@ -78,11 +84,6 @@ interface ClassPropertyValue {
   graphqlName?: string;
 }
 
-/** The canonical (universal) predicate tier of each descriptive field. */
-const LABEL_UNIVERSAL = [RDFS_LABEL, SKOS_PREF_LABEL];
-const COMMENT_UNIVERSAL = [RDFS_COMMENT];
-const DEFINITION_UNIVERSAL = [SKOS_DEFINITION];
-
 /** The argument shape every descriptive resolver receives. */
 interface LangArgs {
   lang?: string | null;
@@ -96,36 +97,6 @@ interface LangArgs {
  * Null and undefined both mean "the default chain", exactly as omission does.
  */
 const resolveLang = (args: LangArgs): string => args.lang ?? DEFAULT_LANG;
-
-/**
- * The four predicate chains a single GraphQL type resolves through. `title`
- * is a chain of its own so graphql:titleFrom can head it independently; for
- * an unannotated class it IS the label chain, keeping the historical
- * title-reads-label behavior byte-identical.
- */
-interface DescriptiveChains {
-  title: readonly string[];
-  label: readonly string[];
-  comment: readonly string[];
-  definition: readonly string[];
-}
-
-/**
- * The chains used when a parent's typename resolves to no compiled class at
- * all — the reserved TBox typenames ("OntologyClass") and the defensive
- * arms. Every name that DOES resolve, concrete type or interface, gets its
- * own chain below: an interface name is reachable (resolveEmbeddedTypename
- * maps a blank node's rdf:type through the global name map, which also holds
- * abstract classes), and its owlUri is knowable, so dropping the annotated
- * head there would silently break "annotate a root class to cover its tree"
- * for exactly the values that need it most.
- */
-const FALLBACK_CHAINS: DescriptiveChains = {
-  title: LABEL_UNIVERSAL,
-  label: LABEL_UNIVERSAL,
-  comment: COMMENT_UNIVERSAL,
-  definition: DEFINITION_UNIVERSAL,
-};
 
 /**
  * Get an annotation value on a property by the annotation property's local
@@ -172,71 +143,33 @@ export default function buildTBoxSchema(
   mapped: MappedIR,
   nodeInterface: GraphQLInterfaceType,
   nodeConnection: () => GraphQLObjectType,
+  options: { pageInfo: GraphQLObjectType; explicit: boolean; report: boolean },
 ): TBoxSchema {
   const { ir } = mapped;
+  const loadClassLabels = createClassLabelLoader();
 
-  // Descriptive chains are computed ONCE per GraphQL type, here at build time.
-  // selectDescriptivePredicates walks a class's whole allProperties list, so
+  // Descriptive chains are computed ONCE per GraphQL type, here at build time:
+  // selectDescriptiveChains walks a class's whole allProperties list, so
   // calling it inside a resolver would repeat that walk for every descriptive
-  // field of every node of every page.
-  //
-  // An annotated source predicate (graphql:*From, nearest ancestor wins)
-  // HEADS its chain — it must beat rdfs:label, or the override is useless
-  // exactly when both exist. Absence on an instance still falls through the
-  // fixed tiers, so `title` stays total. The title chain builds on the
-  // EFFECTIVE label chain (labelFrom included): title's first tier is label
-  // resolution, annotated or not.
-  const headed = (
-    head: string | undefined,
-    chain: readonly string[],
-  ): readonly string[] => (head ? [...new Set([head, ...chain])] : chain);
-
-  // Interfaces are chained alongside concrete types: an embedded blank node
-  // typed only as an abstract class carries that INTERFACE name on its
-  // EntityValue, and the embedded path applies no abstractness filter (only
-  // the named-entity loader does). Its declared field type is concrete, so
-  // graphql-js never runs resolveType to catch it — the value is served, and
-  // without a chain of its own it would lose the tree's annotated heads while
-  // `_meta.type` on the same parent happily resolved the class.
+  // field of every node of every page. Interfaces are chained alongside
+  // concrete types: an embedded blank node typed only as an abstract class
+  // carries that INTERFACE name on its EntityValue, and without a chain of its
+  // own it would lose the tree's annotated heads. A typename that resolves to
+  // no compiled class at all (the reserved "OntologyClass", the defensive
+  // arms) reads the canonical tiers alone.
   const chainsByType = new Map<string, DescriptiveChains>();
   for (const type of [
     ...mapped.types.values(),
     ...mapped.interfaces.values(),
   ]) {
-    const label = headed(
-      selectAnnotatedSource(type.owlUri, ir, "labelFrom"),
-      selectDescriptivePredicates(
-        type.owlUri,
-        ir,
-        LABEL_UNIVERSAL,
-        LABEL_LOCAL_NAMES,
-      ),
+    chainsByType.set(
+      type.graphqlName,
+      selectDescriptiveChains(type.owlUri, ir),
     );
-    chainsByType.set(type.graphqlName, {
-      title: headed(selectAnnotatedSource(type.owlUri, ir, "titleFrom"), label),
-      label,
-      comment: headed(
-        selectAnnotatedSource(type.owlUri, ir, "commentFrom"),
-        selectDescriptivePredicates(
-          type.owlUri,
-          ir,
-          COMMENT_UNIVERSAL,
-          COMMENT_LOCAL_NAMES,
-        ),
-      ),
-      definition: headed(
-        selectAnnotatedSource(type.owlUri, ir, "definitionFrom"),
-        selectDescriptivePredicates(
-          type.owlUri,
-          ir,
-          DEFINITION_UNIVERSAL,
-          DEFINITION_LOCAL_NAMES,
-        ),
-      ),
-    });
   }
+  const fallbackChains = selectDescriptiveChains(undefined, ir);
   const getChainsFor = (typename: string): DescriptiveChains =>
-    chainsByType.get(typename) ?? FALLBACK_CHAINS;
+    chainsByType.get(typename) ?? fallbackChains;
 
   // ── OntologyClass as a Node ──
   // The identity set behind Node.resolveType's TBox branch: exactly this
@@ -271,19 +204,34 @@ export default function buildTBoxSchema(
   // (title fallback, exact-tag-else-untagged language handling) treats them
   // exactly like asserted data. "OntologyClass" is a reserved type name, so
   // the typename can never collide with a generated type's chain entry — the
-  // canonical FALLBACK_CHAINS tier answers, which is precisely right here.
+  // canonical fallback chains answer, which is precisely right here.
   // Minted values are remembered by identity so `_meta.type` can answer the
   // meta-class without trusting anything spoofable.
   const tboxMetaParents = new WeakSet<EntityValue>();
-  const classNodeEntityValue = (node: ClassNode): EntityValue => {
+  const classNodeEntityValue = (
+    node: ClassNode,
+    labels: readonly Lexical[],
+  ): EntityValue => {
     const triples: TripleSet = new Map();
-    // ASSERTED label only, exactly like the definition line below. ClassNode
-    // .label carries a local-name fallback for display; minting it as a
-    // triple would report every unlabelled class as curator-labelled and
+    // ASSERTED labels only, every language of them, read from the store by
+    // the same loader `category` reads (the IR keeps one label per class).
+    // ClassNode.label carries a local-name fallback for display; minting it
+    // as a triple would report every unlabelled class as curator-labelled and
     // collapse the label/title distinction the nullability exists to draw.
     // `title` stays total — it falls through to the IRI local name itself.
-    if (node.assertedLabel !== undefined) {
-      triples.set(RDFS_LABEL, [{ kind: "literal", value: node.assertedLabel }]);
+    if (labels.length > 0) {
+      triples.set(
+        RDFS_LABEL,
+        labels.map((label) =>
+          label.lang === ""
+            ? { kind: "literal" as const, value: label.value }
+            : {
+                kind: "literal" as const,
+                value: label.value,
+                language: label.lang,
+              },
+        ),
+      );
     }
     if (node.definition !== undefined) {
       triples.set(SKOS_DEFINITION, [
@@ -358,25 +306,59 @@ export default function buildTBoxSchema(
   });
 
   /**
-   * Per-class cardinality, consulting the class then its ancestors. Mirrors
-   * the mapper's isSingularOn exactly, including the explicit-tier rule: a
-   * custom mapping or graphql:singular outranks a per-class shape on the
-   * SINGULAR axis, so the browsable TBox reports the same cardinality the
-   * emitted ABox field carries. `required` stays the shape's.
+   * What the shapes say about a property on a class: the conjunction over
+   * the class and its ancestors — the same resolveShapeSpec the mapper
+   * reads, so the browsable TBox reports what the emitted ABox field
+   * carries.
    */
-  const resolveCardinality = (property: PropertyNode, classUri: string) => {
-    const node = ir.classes.get(classUri);
-    for (const uri of [classUri, ...(node?.ancestors ?? [])]) {
-      const spec = property.classCardinality.get(uri);
-      if (spec) {
-        return {
-          ...spec,
-          singular: property.explicitSingular ?? spec.singular,
-        };
-      }
+  const specOf = (cp: ClassPropertyValue): ShapeSpec => {
+    const property = ir.properties.get(cp.propertyUri);
+    if (!property) {
+      return { singular: false, required: false, omit: false };
     }
-    return { singular: property.functional, required: false, omit: false };
+    return resolveShapeSpec(
+      property,
+      cp.classUri,
+      ir.classes.get(cp.classUri)?.ancestors ?? [],
+    );
   };
+
+  /** Shape texts as the descriptive resolvers read literals. */
+  const asLexicals = (texts: readonly RawText[] | undefined) =>
+    (texts ?? []).map(([value, lang]) => ({ value, lang }));
+
+  const groupsByUri = new Map(
+    ir.extraction.shapeGroups.map((group) => [group.uri, group]),
+  );
+
+  const propertyGroup = new GraphQLObjectType<
+    { uri: string; labels: readonly RawText[]; order?: number },
+    CompilerContext
+  >({
+    name: "PropertyGroup",
+    description:
+      "A sh:PropertyGroup: a set of fields a form or a card shows together.",
+    fields: () => ({
+      uri: {
+        type: new GraphQLNonNull(GraphQLID),
+        resolve: (g) => g.uri,
+      },
+      label: {
+        type: new GraphQLNonNull(GraphQLString),
+        args: LANG_ARGS,
+        description:
+          "The group's rdfs:label — exact language tag, else untagged — else the IRI local name.",
+        resolve: (g, args: LangArgs) =>
+          resolveLabel(asLexicals(g.labels), resolveLang(args)) ??
+          getLocalName(g.uri),
+      },
+      order: {
+        type: GraphQLFloat,
+        description: "The group's sh:order.",
+        resolve: (g) => g.order ?? null,
+      },
+    }),
+  });
 
   const ontologyProperty: GraphQLObjectType = new GraphQLObjectType<
     PropertyNode,
@@ -453,21 +435,88 @@ export default function buildTBoxSchema(
       },
       required: {
         type: new GraphQLNonNull(GraphQLBoolean),
-        resolve: (cp) => {
-          const property = ir.properties.get(cp.propertyUri);
-          return property
-            ? resolveCardinality(property, cp.classUri).required
-            : false;
-        },
+        description:
+          "Whether validation enforces a value: sh:minCount 1 or more at sh:Violation severity, on an active, unconditional shape of this class or an ancestor.",
+        resolve: (cp) => specOf(cp).required,
       },
       singular: {
         type: new GraphQLNonNull(GraphQLBoolean),
+        resolve: (cp) => specOf(cp).singular,
+      },
+      label: {
+        type: new GraphQLNonNull(GraphQLString),
+        args: LANG_ARGS,
+        description:
+          "What to call this field: the shape's sh:name — exact language tag, else untagged — else the property's own label.",
+        resolve: (cp, args: LangArgs) =>
+          resolveLabel(asLexicals(specOf(cp).names), resolveLang(args)) ??
+          ir.properties.get(cp.propertyUri)?.label ??
+          getLocalName(cp.propertyUri),
+      },
+      description: {
+        type: GraphQLString,
+        args: LANG_ARGS,
+        description:
+          "The shape's sh:description — exact language tag, else untagged — else the property's definition.",
+        resolve: (cp, args: LangArgs) =>
+          resolveLabel(
+            asLexicals(specOf(cp).descriptions),
+            resolveLang(args),
+          ) ??
+          ir.properties.get(cp.propertyUri)?.definition ??
+          null,
+      },
+      order: {
+        type: GraphQLFloat,
+        description:
+          "The shape's sh:order. `_meta.fields` and `OntologyClass.properties` list grouped fields first, by the group's order then IRI, then by this, then by the property's local name.",
+        resolve: (cp) => specOf(cp).order ?? null,
+      },
+      group: {
+        type: propertyGroup,
+        description: "The shape's sh:group.",
+        // Every group a shape names is described with the shapes.
         resolve: (cp) => {
-          const property = ir.properties.get(cp.propertyUri);
-          return property
-            ? resolveCardinality(property, cp.classUri).singular
-            : false;
+          const uri = specOf(cp).group;
+          return uri === undefined ? null : groupsByUri.get(uri);
         },
+      },
+      defaultValue: {
+        type: GraphQLString,
+        description:
+          "The shape's sh:defaultValue, as its lexical form or IRI. A hint: the field does not serve it.",
+        resolve: (cp) => specOf(cp).defaultValue ?? null,
+      },
+      minCount: {
+        type: GraphQLInt,
+        description: "The largest sh:minCount the shapes enforce.",
+        resolve: (cp) => specOf(cp).minCount ?? null,
+      },
+      maxCount: {
+        type: GraphQLInt,
+        description: "The smallest sh:maxCount the shapes enforce.",
+        resolve: (cp) => specOf(cp).maxCount ?? null,
+      },
+      pattern: {
+        type: GraphQLString,
+        description: "The sh:pattern a value must match.",
+        resolve: (cp) => specOf(cp).pattern ?? null,
+      },
+      minLength: {
+        type: GraphQLInt,
+        description: "The sh:minLength of a value.",
+        resolve: (cp) => specOf(cp).minLength ?? null,
+      },
+      maxLength: {
+        type: GraphQLInt,
+        description: "The sh:maxLength of a value.",
+        resolve: (cp) => specOf(cp).maxLength ?? null,
+      },
+      oneOf: {
+        type: new GraphQLList(new GraphQLNonNull(GraphQLString)),
+        description:
+          "The sh:in values a value must be one of, as lexical forms or IRIs.",
+        resolve: (cp) => specOf(cp).oneOf ?? null,
       },
       inherited: {
         type: new GraphQLNonNull(GraphQLBoolean),
@@ -481,10 +530,12 @@ export default function buildTBoxSchema(
     }),
   });
 
+  /** A class's properties, in the order `orderClassFields` defines. */
   const listClassProperties = (node: ClassNode): ClassPropertyValue[] =>
-    node.allProperties
-      .filter((uri) => !(ir.properties.get(uri)?.isAnnotation ?? false))
-      .map((propertyUri) => ({ propertyUri, classUri: node.uri }));
+    orderClassFields(ir, node).map((propertyUri) => ({
+      propertyUri,
+      classUri: node.uri,
+    }));
 
   const ontologyClass: GraphQLObjectType = new GraphQLObjectType<
     ClassNode,
@@ -504,9 +555,21 @@ export default function buildTBoxSchema(
       _meta: {
         type: new GraphQLNonNull(entityMeta),
         description: "Self-describing TBox access for this class.",
-        resolve: (c) => classNodeEntityValue(c),
+        resolve: async (c, _args, ctx) =>
+          classNodeEntityValue(c, await loadClassLabels(c, ctx)),
       },
-      label: { type: GraphQLString, resolve: (c) => c.label },
+      label: {
+        type: GraphQLString,
+        description:
+          "The class's rdfs:label in English, else untagged, else any language; else its local name.",
+        resolve: async (c, _args, ctx) =>
+          resolveTitle(
+            await loadClassLabels(c, ctx),
+            DEFAULT_LANG,
+            c.uri,
+            "OntologyClass",
+          ),
+      },
       definition: { type: GraphQLString, resolve: (c) => c.definition },
       superclass: {
         type: ontologyClass,
@@ -620,6 +683,17 @@ export default function buildTBoxSchema(
       },
     }),
   });
+
+  const slots = buildSlotsSchema(mapped, nodeInterface, loadClassLabels);
+  const validation = options.report
+    ? buildValidationSchema(mapped, {
+        nodeInterface,
+        classProperty,
+        pageInfo: options.pageInfo,
+        explicit: options.explicit,
+        isProjected,
+      })
+    : undefined;
 
   const entityMeta = new GraphQLObjectType<EntityValue, CompilerContext>({
     name: "EntityMeta",
@@ -735,10 +809,18 @@ export default function buildTBoxSchema(
           return node ? listClassProperties(node) : [];
         },
       },
+      slots: {
+        type: new GraphQLNonNull(slots),
+        description:
+          "The same eight questions answered for every node: label, category, description, facts, location, parent, status, version.",
+        resolve: (parent) => parent,
+      },
+      ...(validation ? { violations: validation.violationsField } : {}),
     }),
   });
 
   const queryFields: GraphQLFieldConfigMap<unknown, CompilerContext> = {
+    ...(validation ? { validation: validation.queryField } : {}),
     ontologies: {
       type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(ontology))),
       resolve: () => [...mapped.namespaces.values()],

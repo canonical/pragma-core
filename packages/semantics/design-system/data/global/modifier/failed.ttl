@@ -5,4 +5,5 @@
 ds:global.modifier.failed a ds:SemanticModifier;
     ds:name "Failed";
     ds:summary "";
+    ds:sort 4.0;
     ds:modifierFamily ds:global.modifier_family.lifecycle.

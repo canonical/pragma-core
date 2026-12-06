@@ -164,7 +164,7 @@ About `authoreds` — that's the pluralizer being mechanically right and ergonom
 
 ## Annotation-driven binding: the `graphql:` vocabulary
 
-The primary transport for projection intent is the ontology itself. Thirteen annotation terms — declared on the class or property they describe and captured by the extractor from any loaded source — bind the same knobs the config once carried, so every consumer of an ontology resolves it identically:
+The primary transport for projection intent is the ontology itself. Seventeen annotation terms — declared on the class or property they describe and captured by the extractor from any loaded source — bind the same knobs the config once carried, so every consumer of an ontology resolves it identically:
 
 ```turtle
 @prefix graphql: <https://pragma.canonical.com/graphql#> .
@@ -183,7 +183,7 @@ lib:Annotation graphql:embeddable true .          # force embedded shape
 
 > Declare the prefix exactly as above. The extractor matches annotation terms by namespace: assertions under any other IRI — including near-misses like an `http://` form — are ignored without a diagnostic.
 
-The class-side terms are `name`, `abstract`, `embeddable`, `expose`, and the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom` (nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `nonNull`, `inverse`, `searchable`; `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — no root field, no connection, no `OntologyProperty` field — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
+The class-side terms are `name`, `abstract`, `embeddable`, `expose`, the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom`, and the four slot sources `locationFrom`/`parentFrom`/`statusFrom`/`versionFrom` (all eight: nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `nonNull`, `inverse`, `searchable`; `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — no root field, no connection, no `OntologyProperty` field — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
 
 ## Custom mappings (config — deprecated)
 
@@ -225,10 +225,44 @@ Precedence, highest first:
 1. custom mapping `{ singular }` override (the config shadow)
 2. `graphql:singular` annotation on the property
 3. `owl:FunctionalProperty`
-4. SHACL `sh:maxCount 1` — per *(class, property)* pair, so the same property can be singular on one class and a list on another; `sh:or` branches merge to the most permissive interpretation, repeated shapes for one path merge as the SHACL conjunction
+4. SHACL `sh:maxCount` — per *(class, property)* pair, so the same property can be singular on one class and a list on another. Every shape on the class and its ancestors applies together (the smallest maximum wins: 1 is singular, more is a list); a shape that states no maximum leaves the default below as it is. `sh:or` branches merge to the most permissive interpretation. Only active, unconditional constraints at `sh:Violation` severity count: a warning or an info never changes a field
 5. kind default: **datatype and annotation properties are singular; object properties are lists.** (Multi-valued literals are the exception in RDF practice; opt a datatype property back into a list with `graphql:singular false` or `{ singular: false }`.)
 
-Nullability is deliberate and honest: `uri` and `_meta` are non-null, list and connection fields are non-null with empty defaults — and *everything else is nullable*, because OWL ontologies don't promise completeness. SHACL `sh:minCount` is **recorded** (queryable as `ClassProperty.required`) but never auto-promoted to GraphQL non-null: a single missing value would take down whole responses. An ontology that knows its data promotes a field with `graphql:nonNull true`; the deprecated `nonNullOverrides: { Book: ["title"] }` config keeps working and OR-merges with it (both only ever promote).
+Nullability is deliberate and honest: `uri` and `_meta` are non-null, list and connection fields are non-null with empty defaults — and *everything else is nullable*, because OWL ontologies don't promise completeness. SHACL `sh:minCount` at violation severity is **recorded** (queryable as `ClassProperty.required`) but never auto-promoted to GraphQL non-null: a single missing value would take down whole responses. An ontology that knows its data promotes a field with `graphql:nonNull true`; the deprecated `nonNullOverrides: { Book: ["title"] }` config keeps working and OR-merges with it (both only ever promote).
+
+## Shapes: what they add to the schema
+
+The compiler reads SHACL through the knowledge engine (`store.describeShapes()`), the same reader the validator runs, so the schema and the validator agree on what is deactivated, conditional or a warning. Besides cardinality, the shapes give:
+
+- **Types.** `sh:datatype` chooses the scalar where the ontology states no range; a single `sh:class` narrows a singular field whose range is abstract to the subclass's type. A shape the engine cannot read refuses the compile, naming the node shape, the path and the reason: a schema is never built from a partial reading of the shapes (a store that validates itself records the same shape as a failed run and keeps serving; the schema is a different concern). A shape that truly contradicts the ontology refuses the compile too: an `sh:datatype` that neither derives from the range nor is a base of it, a custom datatype followed through `owl:onDatatype` to its base (`xsd:string` on `xsd:anyURI`, `V018`; `xsd:nonNegativeInteger` on `xsd:integer` and a pattern-restricted `xsd:string` on `xsd:string` are fine; `rdf:langString` on `xsd:string` is a warning, since a tagged literal is not an `xsd:string` but labels are routinely typed so), a datatype on object values (`V018`), a class on literal values (`V019`), a minimum above a maximum (`V017`). An `sh:class` unrelated to the range by subclassing is a `V019` warning: OWL classes overlap unless declared disjoint.
+- **Severity.** Only constraints at `sh:Violation` decide a type, a cardinality or `required`, and a property shape's severity is its own, never its node shape's. Where shapes on one path disagree on hints, a violation-severity shape wins, then the lower `sh:order`, then the shape's identity.
+- **One value per language.** A property shaped `sh:datatype rdf:langString` with `sh:uniqueLang true` becomes `field(lang: String = "en"): String`, answering the value tagged `lang`, else the untagged one, else the least by (tag, value), so a query that names no language still gets a value.
+- **Descriptions.** A field's description is the shape's `sh:description`, else the property's definition, then one line of the limits (`Pattern: ^[a-z]+$. At most 40 characters.`).
+- **Field metadata.** `ClassProperty` serves `label` (`sh:name`), `description`, `order`, `group` (a `PropertyGroup` with its label and order), `defaultValue`, `minCount`, `maxCount`, `pattern`, `minLength`, `maxLength` and `oneOf` (`sh:in`, never an enum type). `_meta.fields` lists grouped fields first, by the group's `sh:order` (unordered groups after ordered ones) then its IRI; then by the field's `sh:order`; then by the property's local name. `orderClassFields(ir, classNode)`, exported, gives that order for any caller.
+
+## The validation report
+
+Create the store with `validation: "report"` and it validates itself after every load and reload. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, shape targets name no unexposed class and no node, a failed run's reason is withheld, and `violationFree` and `conforms` are null whenever a result is hidden, since the schema cannot vouch for what it does not show; in every other mode they are never null. A public deployment of a store that validates itself should set `validationReport: false`.
+
+```graphql
+{
+  validation {
+    error                    # why the run failed though the shapes were read (e.g. a
+                             # SPARQL constraint reporting ?failure); null when it completed
+    violationFree            # no result at sh:Violation: the data is valid
+    conforms                 # SHACL's verdict: false on any warning, too
+    violations: resultCount(severity: VIOLATION)
+    warnings: resultCount(severity: WARNING)
+    shapes { shape nodeShape targets { kind value } severity resultCount }   # what is broken
+    results(first: 20, severity: VIOLATION) {
+      edges { node { id focus { uri } path property { label } value severity sourceShape message } }
+    }
+  }
+  component(uri: "ds:global.component.button") { _meta { violations { message } } }
+}
+```
+
+`shape(id:)` answers one broken shape and, through its `results`, the things that break it. A result's `id` (also its cursor) is its IRI in the store's validation graph, and `sourceShape` and `shape` are the shape's stable identity (its IRI, or `urn:ke:shape:<digest>` for a blank-node shape), so a result and a shape read the same in GraphQL, in SPARQL and across reloads. Results are data, never GraphQL errors.
 
 ## The second schema: `_meta` and the ontology browser
 
@@ -246,8 +280,10 @@ The compiler emits two connected schemas. Alongside the data types, a hand-writt
       fields {                                              # every applicable property
         name          # what field(name:) accepts — pluralized FOR THIS class
         property { label range acceptanceCriteria }
-        required      # SHACL sh:minCount, for THIS class
+        required      # SHACL sh:minCount at sh:Violation, for THIS class and its ancestors
         singular
+        label order group { label }   # the shapes' sh:name, sh:order, sh:group
+        pattern minLength maxLength oneOf minCount maxCount
         inherited     # declared on an ancestor vs Book itself
       }
     }
@@ -271,7 +307,7 @@ The compiler collects problems instead of aborting on the first one (the `tsc` m
 | `E001` | extraction/SPARQL failure | query failed, unregistered namespace (synthetic prefix assigned), blank nodes nested deeper than the loader's closure |
 | `A001–A008` | `graphql:` annotation resolution + projection modes | conflicting values, never tiebroken (`A001`, error), foreign/unknown target (`A002`, error), malformed value (`A003`, error), unrecognized term or inapplicable target ignored (`A004`), config shadows an annotation — config wins (`A005`), `mode: "auto"` ignoring present annotations (`A006`, info), the `mode: "explicit"` dropped-class aggregate (`A007`, info), field omitted for an unexposed range class (`A008`) |
 | `B001–B005` | build references | `subClassOf` cycle, unknown domain/range/inverse, two namespaces claiming one prefix with no declaration in play (`B005`) |
-| `V001–V016` | data/ontology validation | blank-node-only class (`V001`), domainless property (`V002`), boolean-as-string (`V006`), SHACL `sh:maxCount 0` omission (`V010`), undeclared ABox predicate (`V014`), abstract mapping with direct instances (`V015`), concrete supertype flattening (`V016`) |
+| `V001–V020` | data/ontology validation and shapes | blank-node-only class (`V001`), domainless property (`V002`), boolean-as-string (`V006`), SHACL `sh:maxCount 0` omission (`V010`), undeclared ABox predicate (`V014`), abstract mapping with direct instances (`V015`), concrete supertype flattening (`V016`), a minimum above a maximum (`V017`, error), an `sh:datatype` (`V018`, error) or `sh:class` (`V019`, error) that contradicts the range, a narrowing the field's type cannot express (`V020`) |
 | `M001–M006` | naming | duplicate type or field name, later claimant dropped (`M001`, error), illegal class local name sanitized (`M002`), unknown mapping (`M003`), auto-resolved type collision (`M004`), property claims a structural field name and is dropped (`M005`, error), one union name minted with different member sets (`M006`, error) |
 | `X002–X003` | union emission | named / synthesized union created |
 | `W001` | Relay wiring | two root query fields claim one name, later field dropped (error) |
@@ -471,6 +507,6 @@ The intermediate representations (`RawExtraction`, `OntologyIR`, `MappedIR`) are
 
 A separate, coarser question can be asked of the same emission: does it satisfy `@canonical/prism-contract`, the data contract a documentation-site provider must offer? That is semantic subsumption — `findBreakingChanges` with the contract as the old schema and an emitted SDL as the new one, zero violations meaning the emission is a conformant superset.
 
-**That check does not belong here**, and is not run here. The contract is authored by the documentation site, not by the compiler, and a compiler that vendored its own conformance check would be marking its own homework — so it belongs on the contract's side, published separately and reading the golden SDLs above. One consequence is worth knowing before you regenerate them: those goldens are that check's input, so a change to the emitted shape can turn a suite red in a package you never opened.
+**That check does not belong here**, and is not run here. A compiler that carried its own conformance check would be marking its own homework, so the check lives on the contract's side: `@canonical/prism-contract` (`packages/engine/prism-contract`) compiles a small graph with this package in its own tests, a development dependency, and checks the emission against the contract. A change to the emitted shape can therefore turn that package's suite red.
 
-This package therefore takes no dependency on `packages/prism/*`, not even a devDependency, and carries no `contract.test.ts`. The arrow points one way.
+This package takes no dependency on the contract, not even a devDependency, and carries no `contract.test.ts`. The arrow points one way.

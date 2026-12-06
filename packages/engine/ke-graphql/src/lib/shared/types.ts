@@ -42,6 +42,7 @@ export type DiagnosticCode =
   | "A006" // mode "auto": annotations present but the overlay is not consulted
   | "A007" // mode "explicit": classes outside the expose allowlist not projected
   | "A008" // mode "explicit": field omitted — its range class is not exposed
+  | "A009" // a graphql:…From term names a property the ontology does not declare
   // Build
   | "B001" // class cycle in subClassOf chain
   | "B002" // property references unknown class in domain
@@ -65,6 +66,10 @@ export type DiagnosticCode =
   | "V014" // ABox predicate not declared in any loaded TBox
   | "V015" // class forced abstract by mapping but has direct instances
   | "V016" // concrete class with subclasses — polymorphic returns flattened
+  | "V017" // SHACL sh:minCount above sh:maxCount — no instance can conform
+  | "V018" // SHACL sh:datatype contradicts the property's range
+  | "V019" // SHACL sh:class names a class outside the property's range
+  | "V020" // SHACL sh:class narrows a range the field's type cannot narrow
   // Mapping
   | "M001" // name collision after GraphQL name mapping
   | "M002" // class local name is not a legal GraphQL name — sanitized
@@ -145,18 +150,65 @@ export interface RawDatatype {
   baseType?: string;
   /** xsd:pattern restriction value, when present. */
   pattern?: string;
+  /** The members of a union datatype (owl:unionOf), when it is one. */
+  members?: string[];
 }
 
-/** One SHACL cardinality/enum constraint on a (class, property) pair. */
+/** A literal as a [lexical form, language tag] pair; the tag is "" when absent. */
+export type RawText = readonly [value: string, language: string];
+
+/**
+ * What one property shape says about one property on one class, read from
+ * the knowledge engine's shape description. A row exists for each property
+ * shape with a single-predicate path that an active, unconditional node
+ * shape attaches to a class it targets — directly, or inside an `sh:or`
+ * branch. Constraint facts come only from active constraints at
+ * `sh:Violation` severity, because only those are what validation enforces;
+ * the presentation hints come from the shape whatever its severity.
+ */
 export interface RawShaclConstraint {
   targetClass: string;
   property: string;
+  /** The property shape's stable identity (the engine's shape id). */
+  shape: string;
+  /** The property shape's own sh:severity: it decides whose hints win. */
+  severity: string;
+  /** True when the property shape sits in an sh:or branch (V011). */
+  fromOr?: boolean;
   minCount?: number;
   maxCount?: number;
-  /** True when the constraint came from an sh:or branch (V011). */
-  fromOr?: boolean;
-  /** sh:in values, when present (V012). */
+  /** sh:datatype IRI. */
+  datatype?: string;
+  /** sh:class IRIs: every value must be an instance of each. */
+  classes?: string[];
+  /** sh:nodeKind IRI. */
+  nodeKind?: string;
+  /** sh:in values, as lexical forms or IRIs (V012). */
   inValues?: string[];
+  pattern?: string;
+  minLength?: number;
+  maxLength?: number;
+  /** sh:uniqueLang true. */
+  uniqueLang?: boolean;
+  /** sh:name values. */
+  names?: RawText[];
+  /** sh:description values. */
+  descriptions?: RawText[];
+  /** sh:order. */
+  order?: number;
+  /** sh:group IRI. */
+  group?: string;
+  /** sh:defaultValue, as its lexical form or IRI. */
+  defaultValue?: string;
+}
+
+/** A sh:PropertyGroup that a property shape names. */
+export interface RawShapeGroup {
+  uri: string;
+  /** rdfs:label values. */
+  labels: RawText[];
+  /** sh:order. */
+  order?: number;
 }
 
 /** An owl:unionOf declaration — named union class or anonymous range union. */
@@ -219,6 +271,8 @@ export interface RawExtraction {
    */
   deferredSyntheticNamespaces?: readonly string[];
   shaclConstraints: RawShaclConstraint[];
+  /** The property groups the rows of `shaclConstraints` name, ordered by IRI. */
+  shapeGroups: RawShapeGroup[];
   unions: RawUnion[];
 
   // ── ABox probes (keep later passes pure) ──
@@ -299,12 +353,32 @@ export interface ClassNode {
   allProperties: readonly string[];
 }
 
-/** Resolved cardinality for a (class, property) pair and where it came from. */
-export interface CardinalitySpec {
+/**
+ * What the shapes say about a (class, property) pair: cardinality, value
+ * constraints and presentation hints, merged over the shapes on that one
+ * class. Every shape on a class and its ancestors applies together; see
+ * `resolveShapeSpec` for the conjunction a field reads.
+ */
+export interface ShapeSpec {
   singular: boolean;
+  /** sh:minCount >= 1 at sh:Violation severity. */
   required: boolean;
   omit: boolean;
-  source: "owl:FunctionalProperty" | "owl:cardinality" | "shacl" | "custom";
+  minCount?: number;
+  maxCount?: number;
+  datatype?: string;
+  classes?: readonly string[];
+  nodeKind?: string;
+  oneOf?: readonly string[];
+  pattern?: string;
+  minLength?: number;
+  maxLength?: number;
+  uniqueLang?: boolean;
+  names?: readonly RawText[];
+  descriptions?: readonly RawText[];
+  order?: number;
+  group?: string;
+  defaultValue?: string;
 }
 
 /** Property flavor carried through from extraction into the IR. */
@@ -316,6 +390,8 @@ export interface ScalarRange {
   xsd: string;
   graphqlScalar: "String" | "Boolean" | "Int" | "Float";
   customDatatype?: string;
+  /** True when the ontology declares no range and String is assumed. */
+  assumed?: boolean;
 }
 
 /** A property range resolved to a known class. */
@@ -367,8 +443,8 @@ export interface PropertyNode {
    * tier and stay per-class SHACL's to decide.
    */
   explicitSingular?: boolean;
-  /** Per-class cardinality overrides (SHACL). Key: class URI. */
-  classCardinality: ReadonlyMap<string, CardinalitySpec>;
+  /** What the shapes say per class (SHACL). Key: class URI. */
+  classShapes: ReadonlyMap<string, ShapeSpec>;
   /** Inverse property URI when declared via owl:inverseOf. */
   inverse?: string;
   isAnnotation: boolean;
@@ -399,6 +475,14 @@ export interface GraphqlClassOverlay {
   commentFrom?: string;
   /** graphql:definitionFrom — predicate heading the `_meta.definition` chain. */
   definitionFrom?: string;
+  /** graphql:locationFrom — predicate heading the `location` slot. */
+  locationFrom?: string;
+  /** graphql:parentFrom — predicate heading the `parent` slot. */
+  parentFrom?: string;
+  /** graphql:statusFrom — predicate heading the `status` slot. */
+  statusFrom?: string;
+  /** graphql:versionFrom — predicate heading the `version` slot. */
+  versionFrom?: string;
 }
 
 /** Property-targeted `graphql:` overrides, resolved and validated. */
@@ -485,6 +569,16 @@ export interface MappedField {
   shaclRequired: boolean;
   /** Consumer-promoted to non-null via the NonNullOverrides option. */
   nonNull: boolean;
+  /**
+   * The field's description in the SDL: the shape's sh:description, else the
+   * property's definition, then one line of the shape's limits.
+   */
+  description?: string;
+  /**
+   * True when the field takes a `lang` argument and answers the value in that
+   * language: a property shaped `rdf:langString` with `sh:uniqueLang true`.
+   */
+  lang?: boolean;
 }
 
 /** A GraphQL object type mapped from a concrete OWL class (Pass 4 output). */
@@ -593,7 +687,9 @@ export interface CompilerContext {
   namespaces: ReadonlyMap<string, NamespaceInfo>;
   /**
    * The ke store (escape hatch for extensions). May be a Promise for
-   * lazy-store boots: ABox loaders await it; TBox resolvers never touch it.
+   * lazy-store boots: ABox loaders await it, and so do a class's labels
+   * (`OntologyClass.label`, a class's `_meta.title`/`label`, the `category`
+   * slot); every other TBox field reads the frozen IR and never touches it.
    */
   store: Store | Promise<Store>;
   /** Resolver-time warning channel (e.g. literal coercion failures). */

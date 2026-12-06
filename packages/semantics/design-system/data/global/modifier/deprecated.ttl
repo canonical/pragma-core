@@ -5,4 +5,5 @@
 ds:global.modifier.deprecated a ds:SemanticModifier;
     ds:name "Deprecated";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.support.

@@ -5,4 +5,5 @@
 ds:global.modifier.dark a ds:ModeModifier;
     ds:name "Dark";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.color.

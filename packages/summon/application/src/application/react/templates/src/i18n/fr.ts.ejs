@@ -10,10 +10,18 @@ const fr: Record<MessageKey, MessageValue> = {
   "app.loading": "Chargement…",
   "nav.label": "Principale",
   "nav.home": "Accueil",
+<% if (demo) { -%>
   "nav.guide": "Guide",
+<% } -%>
+<% if (demo && relay) { -%>
   "nav.catalog": "Catalogue",
+<% } -%>
+<% if (demo && forms) { -%>
   "nav.contact": "Contact",
+<% } -%>
+<% if (demo) { -%>
   "nav.signIn": "Connexion démo",
+<% } -%>
   "theme.label": "Thème de couleur",
   "theme.system": "Système",
   "theme.light": "Clair",
@@ -24,10 +32,11 @@ const fr: Record<MessageKey, MessageValue> = {
   "notFound.body": "La page que vous recherchez n'existe pas.",
   "home.title": "Accueil",
   "home.heading": "Accueil",
-  "home.tagline": "Bienvenue dans le boilerplate du routeur pragma.",
+  "home.tagline": "Bienvenue dans votre application pragma.",
   "home.exampleHeading": "Composant d'exemple",
   "home.streamingHeading": "Streaming avec Suspense",
   "home.streamFallback": "Chargement du contenu diffusé…",
+<% if (demo) { -%>
   "guide.body": "Contenu du guide pour {slug}.",
   "account.title": "Compte",
   "account.heading": "Compte",
@@ -38,6 +47,8 @@ const fr: Record<MessageKey, MessageValue> = {
   "login.hintAfter":
     "à n'importe quelle URL protégée pour simuler l'authentification.",
   "login.redirect": "Vous serez redirigé vers {from} après la connexion.",
+<% } -%>
+<% if (demo && forms) { -%>
   "contact.title": "Contact",
   "contact.heading": "Contact",
   "contact.name": "Nom complet",
@@ -50,6 +61,8 @@ const fr: Record<MessageKey, MessageValue> = {
   "contact.message": "Message",
   "contact.messageHint": "500 caractères maximum",
   "contact.send": "Envoyer le message",
+<% } -%>
+<% if (demo && relay) { -%>
   "catalog.title": "Catalogue",
   "catalog.heading": "Catalogue",
   "catalog.loading": "Chargement du catalogue…",
@@ -67,16 +80,21 @@ const fr: Record<MessageKey, MessageValue> = {
   "catalog.rating": "noté {rating} / 5",
   "catalog.inStock": "en stock",
   "catalog.outOfStock": "en rupture de stock",
+<% } -%>
   "home.exampleBody":
     "Un composant simple généré avec l'application. Il est livré avec une story Storybook (`ExampleComponent.stories.tsx`) et un test : le point de départ de vos propres composants.",
   "home.exampleGreeting": "Bonjour de la part d'ExampleComponent",
   "home.streamingBody":
     "`LazyComponent` lit une requête simulée et retardée avec `use()` de React 19 ; il se met donc en suspens. Dans cette limite `Suspense`, le contenu de repli s'affiche d'abord, puis le contenu résolu est inséré une fois prêt.",
   "home.streamed": "Diffusé après un délai",
+<% if (demo && relay) { -%>
   "catalog.intro":
     "Cette page présente la couche de données Relay. `ProductList` lance un `useLazyLoadQuery`, chaque `ProductCard` lit son propre `useFragment`, et l'environnement résout les opérations avec le schéma simulé local de `src/relay/schema.ts`. Définissez `VITE_GRAPHQL_URL` pour le diriger vers un vrai point d'accès.",
-<% if (appShell) { -%>
+<% } -%>
+<% if (demo && appShell) { -%>
   "nav.dashboard": "Tableau de bord",
+<% } -%>
+<% if (appShell) { -%>
   "shell.skipToContent": "Aller au contenu principal",
   "shell.collapseNavigation": "Réduire la navigation",
   "shell.expandNavigation": "Déplier la navigation",
@@ -84,6 +102,8 @@ const fr: Record<MessageKey, MessageValue> = {
   "shell.expand": "Déplier",
   "shell.openMenu": "Menu",
   "shell.closeMenu": "Fermer le menu",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.nav.label": "Tableau de bord",
   "dashboard.nav.home": "Vue d'ensemble du tableau de bord",
   "dashboard.nav.overview": "Vue d'ensemble",
@@ -140,6 +160,8 @@ const fr: Record<MessageKey, MessageValue> = {
   "dashboard.instances.address": "Adresse IPv4",
   "dashboard.instances.memory": "Mémoire",
   "dashboard.instances.memoryValue": "{value} Gio",
+<% } -%>
+<% if (demo && appShell && forms) { -%>
   "dashboard.instances.closePanel": "Fermer le panneau",
   "dashboard.instances.name": "Nom de l'instance",
   "dashboard.instances.nameRequired": "Le nom de l'instance est obligatoire",
@@ -149,8 +171,12 @@ const fr: Record<MessageKey, MessageValue> = {
   "dashboard.instances.cloudInit": "Données utilisateur cloud-init",
   "dashboard.instances.cloudInitDescription":
     "Configuration à appliquer au premier démarrage : paquets à installer, utilisateurs à créer, commandes à exécuter.",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.settings.title": "Paramètres",
   "dashboard.settings.heading": "Paramètres",
+<% } -%>
+<% if (demo && appShell && forms) { -%>
   "dashboard.settings.project": "Projet",
   "dashboard.settings.bridge": "Pont par défaut",
   "dashboard.settings.ipv6": "IPv6",
@@ -159,6 +185,8 @@ const fr: Record<MessageKey, MessageValue> = {
   "dashboard.settings.snapshots": "Instantanés nocturnes",
   "dashboard.settings.snapshotsControl": "Activés",
   "dashboard.settings.save": "Enregistrer les modifications",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.settings.danger": "Zone de danger",
   "dashboard.settings.dangerBody": "Ces actions sont irréversibles.",
   "dashboard.settings.delete": "Supprimer le projet",

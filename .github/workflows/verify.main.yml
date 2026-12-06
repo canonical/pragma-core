@@ -5,14 +5,21 @@ on:
     branches:
       - main
 
+# Every job states the access it needs; none is granted by default.
+permissions: {}
+
 jobs:
   build:
     name: Packages build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Set up the environment
@@ -35,10 +42,14 @@ jobs:
     name: Code quality checks pass
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Set up the environment
@@ -54,10 +65,14 @@ jobs:
     name: Tests pass
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Set up the environment

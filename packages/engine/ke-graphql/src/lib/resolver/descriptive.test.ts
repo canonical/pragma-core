@@ -27,6 +27,7 @@ import {
   selectAnnotatedSource,
   selectDescriptivePredicates,
   selectLexicals,
+  selectSpeakingPredicate,
 } from "./descriptive.js";
 
 const NS = "http://example.org/";
@@ -58,7 +59,7 @@ const propertyNode = (
   range: { kind: "scalar", xsd: `${XSD}string`, graphqlScalar: "String" },
   domains: [],
   functional: true,
-  classCardinality: new Map(),
+  classShapes: new Map(),
   isAnnotation: false,
   annotations: new Map(),
   ...over,
@@ -249,8 +250,16 @@ describe("selectAnnotatedSource", () => {
   it("prefers the class's own declaration over an ancestor's (nearest wins)", () => {
     const ir = buildIR(
       [
-        classNode({ uri: uri("Leaf"), ancestors: [uri("Mid"), uri("Root")] }),
-        classNode({ uri: uri("Mid"), ancestors: [uri("Root")] }),
+        classNode({
+          uri: uri("Leaf"),
+          superclasses: [uri("Mid")],
+          ancestors: [uri("Mid"), uri("Root")],
+        }),
+        classNode({
+          uri: uri("Mid"),
+          superclasses: [uri("Root")],
+          ancestors: [uri("Root")],
+        }),
         classNode({ uri: uri("Root") }),
       ],
       [],
@@ -269,9 +278,38 @@ describe("selectAnnotatedSource", () => {
     );
   });
 
+  it("settles two ancestors at the same distance by the lesser IRI", () => {
+    // The superclasses are listed Zeta first; the answer must not follow that.
+    const ir = buildIR(
+      [
+        classNode({
+          uri: uri("Leaf"),
+          superclasses: [uri("Zeta"), uri("Alpha")],
+          ancestors: [uri("Zeta"), uri("Alpha")],
+        }),
+        classNode({ uri: uri("Zeta") }),
+        classNode({ uri: uri("Alpha") }),
+      ],
+      [],
+      new Map([
+        [uri("Zeta"), { statusFrom: uri("zeta") }],
+        [uri("Alpha"), { statusFrom: uri("alpha") }],
+      ]),
+    );
+    expect(selectAnnotatedSource(uri("Leaf"), ir, "statusFrom")).toBe(
+      uri("alpha"),
+    );
+  });
+
   it("walks each descriptive field independently", () => {
     const ir = buildIR(
-      [classNode({ uri: uri("Thing"), ancestors: [uri("Base")] })],
+      [
+        classNode({
+          uri: uri("Thing"),
+          superclasses: [uri("Base")],
+          ancestors: [uri("Base")],
+        }),
+      ],
       [],
       new Map([
         [uri("Thing"), { labelFrom: uri("shortName") }],
@@ -433,5 +471,22 @@ describe("resolveTitle", () => {
 
   it("falls back to the typename for a value with no IRI (embedded blank node)", () => {
     expect(resolveTitle([], "en", null, "Review")).toBe("Review");
+  });
+});
+
+describe("selectSpeakingPredicate", () => {
+  it("names the first predicate in the chain with a literal, skipping IRIs", () => {
+    const triples: TripleSet = new Map([
+      [uri("a"), [{ kind: "uri", value: uri("x") }]],
+      [uri("b"), [{ kind: "literal", value: "B" }]],
+      [uri("c"), [{ kind: "literal", value: "C" }]],
+    ]);
+    expect(
+      selectSpeakingPredicate(triples, [uri("a"), uri("b"), uri("c")]),
+    ).toBe(uri("b"));
+  });
+
+  it("answers undefined when no predicate in the chain speaks", () => {
+    expect(selectSpeakingPredicate(new Map(), [uri("a")])).toBeUndefined();
   });
 });

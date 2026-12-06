@@ -5,4 +5,5 @@
 ds:global.modifier.error a ds:SemanticModifier;
     ds:name "Error";
     ds:summary "";
+    ds:sort 3.0;
     ds:modifierFamily ds:global.modifier_family.severity.
