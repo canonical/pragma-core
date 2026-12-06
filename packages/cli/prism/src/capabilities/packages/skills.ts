@@ -33,6 +33,7 @@ import { skillViewsDir } from "../../kernel/runtime/paths.js";
 import {
   bundledSkillsDir,
   discoverSkillsFrom,
+  installedSkillsDir,
   parseFrontmatter,
 } from "../skill/discover.js";
 import type { PackageContents } from "./files.js";
@@ -163,22 +164,37 @@ export function checkSkillNames(
   shipped: readonly PackageSkill[],
   added: readonly PackageSkill[],
 ): void {
+  // Compared case-folded and normalised: on a case-insensitive file system
+  // `Add-Standard` and `add-standard` are one folder.
+  const key = (kind: string, value: string): string =>
+    `${kind}:${value.normalize("NFC").toLowerCase()}`;
   const claimed = new Map<string, string>();
+  const claim = (
+    skill: { readonly name: string; readonly folderName: string },
+    owner: string,
+  ): void => {
+    claimed.set(key("name", skill.name), owner);
+    claimed.set(key("folder", skill.folderName), owner);
+  };
   const bundled = bundledSkillsDir();
-  const distribution = [
-    ...(bundled === undefined ? [] : discoverSkillsFrom([bundled])),
-    ...shipped,
-  ];
-  for (const skill of distribution) {
-    claimed.set(skill.name, "the distribution");
-    claimed.set(`folder:${skill.folderName}`, "the distribution");
+  for (const skill of bundled === undefined
+    ? []
+    : discoverSkillsFrom([bundled])) {
+    claim(skill, "the distribution");
   }
+  for (const skill of discoverSkillsFrom([installedSkillsDir()])) {
+    claim(skill, "the distribution's installed skills");
+  }
+  for (const skill of shipped) claim(skill, "the distribution");
   for (const skill of added) {
-    for (const key of [skill.name, `folder:${skill.folderName}`]) {
-      const owner = claimed.get(key);
+    for (const [kind, value] of [
+      ["name", skill.name],
+      ["folder", skill.folderName],
+    ] as const) {
+      const owner = claimed.get(key(kind, value));
       if (owner !== undefined && owner !== skill.packageName) {
         throw PragmaError.configError(
-          `The skill ${skill.name} of ${skill.packageName} takes the ${key.startsWith("folder:") ? `folder name ${skill.folderName}` : "name"} of a skill shipped by ${owner}.`,
+          `The skill ${skill.name} of ${skill.packageName} takes the ${kind === "folder" ? `folder name ${skill.folderName}` : "name"} of a skill shipped by ${owner}.`,
           {
             recovery: {
               message:
@@ -187,8 +203,8 @@ export function checkSkillNames(
           },
         );
       }
-      claimed.set(key, skill.packageName);
     }
+    claim(skill, skill.packageName);
   }
 }
 

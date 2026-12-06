@@ -127,15 +127,22 @@ export function readLockText(path: string): string | undefined {
  * uses), so the storeless `__complete` path can offer package skills.
  *
  * @param cwd - The working directory.
+ * @param verified - Check the view was built from the lock on disk. Shell
+ *   completion passes `false`: it only offers names, and reading and hashing
+ *   the lock on every keystroke is the cost it must not pay.
  * @returns The view folder, or `undefined` when the scope has none.
  * @note Impure — reads the lock, its record and the view record.
  */
-export function activeSkillView(cwd: string): string | undefined {
+export function activeSkillView(
+  cwd: string,
+  verified = true,
+): string | undefined {
   const root = findProjectRoot(cwd);
   return skillViewOf(
     root === undefined
       ? globalLockScope()
       : projectLockScope(join(root, "_"), cwd),
+    verified,
   );
 }
 
@@ -147,11 +154,16 @@ export function activeSkillView(cwd: string): string | undefined {
  * @returns The view folder, or `undefined`.
  * @note Impure — reads the lock, its record and the view record.
  */
-export function skillViewOf(scope: LockScope): string | undefined {
-  const text = readLockText(scope.lockPath);
-  if (text === undefined) return undefined;
-  if (readPointer(lockRecordPath(scope.pointerPath)) !== lockDigest(text)) {
-    return undefined;
+export function skillViewOf(
+  scope: LockScope,
+  verified = true,
+): string | undefined {
+  if (verified) {
+    const text = readLockText(scope.lockPath);
+    if (text === undefined) return undefined;
+    if (readPointer(lockRecordPath(scope.pointerPath)) !== lockDigest(text)) {
+      return undefined;
+    }
   }
   const view = readPointer(skillRecordPath(scope.pointerPath));
   return view === undefined ? undefined : join(skillViewsDir(), view);
