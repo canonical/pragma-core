@@ -1,0 +1,179 @@
+@prefix schema:       <https://schema.org/> .
+@prefix xsd:          <http://www.w3.org/2001/XMLSchema#> .
+@prefix brand:        <https://example.com/catalogue/brand/> .
+@prefix organization: <https://example.com/catalogue/organization/> .
+@prefix group:        <https://example.com/catalogue/group/> .
+@prefix product:      <https://example.com/catalogue/product/> .
+@prefix offer:        <https://example.com/catalogue/offer/> .
+@prefix review:       <https://example.com/catalogue/review/> .
+
+# Fifteen products, five variants of each group. Each names its group with
+# schema:isVariantOf, its offers with schema:offers and its reviews with
+# schema:review (each of which names the product back), and some name a
+# related or a similar product. Two release dates are still to come: those
+# products are on pre-order.
+
+product:arnvale-kettle-1l-steel a schema:Product ;
+    schema:name "Arnvale Kettle 1.0 L, Brushed Steel"@en ;
+    schema:sku "ARN-KT-10-ST" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2023-09-11"^^xsd:date ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-1l-steel-wexmoor ;
+    schema:review review:arnvale-kettle-1l-steel-compact ;
+    schema:isSimilarTo product:arnvale-kettle-17l-steel .
+
+product:arnvale-kettle-1l-white a schema:Product ;
+    schema:name "Arnvale Kettle 1.0 L, Matt White"@en ;
+    schema:sku "ARN-KT-10-WH" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2024-03-04"^^xsd:date ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works .
+
+product:arnvale-kettle-17l-steel a schema:Product ;
+    schema:name "Arnvale Kettle 1.7 L, Brushed Steel"@en ;
+    schema:name "Bouilloire Arnvale 1,7 L, acier brossé"@fr ;
+    schema:description "The full-size kettle in brushed stainless steel, with a removable limescale filter."@en ;
+    schema:sku "ARN-KT-17-ST" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2023-09-11"^^xsd:date ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-17l-steel-wexmoor , offer:arnvale-kettle-17l-steel-corrinford ;
+    schema:review review:arnvale-kettle-17l-steel-daily , review:arnvale-kettle-17l-steel-lid ;
+    schema:isRelatedTo product:tolbeck-jar-05l .
+
+product:arnvale-kettle-17l-white a schema:Product ;
+    schema:name "Arnvale Kettle 1.7 L, Matt White"@en ;
+    schema:sku "ARN-KT-17-WH" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2024-03-04"^^xsd:date ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-17l-white-wexmoor ;
+    schema:isSimilarTo product:arnvale-kettle-17l-steel , product:arnvale-kettle-17l-black .
+
+product:arnvale-kettle-17l-black a schema:Product ;
+    schema:name "Arnvale Kettle 1.7 L, Matt Black"@en ;
+    schema:sku "ARN-KT-17-BK" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2027-01-18"^^xsd:date ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-17l-black-wexmoor .
+
+product:pellory-lamp-brass a schema:Product ;
+    schema:name "Pellory Desk Lamp, Brass"@en ;
+    schema:description "The lamp on a weighted base, with arms and shade in lacquered brass."@en ;
+    schema:sku "PLY-DL-BR" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2022-05-16"^^xsd:date ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-brass-wexmoor ;
+    schema:review review:pellory-lamp-brass-reading ;
+    schema:isSimilarTo product:pellory-lamp-wall-brass .
+
+product:pellory-lamp-graphite a schema:Product ;
+    schema:name "Pellory Desk Lamp, Graphite"@en ;
+    schema:sku "PLY-DL-GR" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2022-05-16"^^xsd:date ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-graphite-wexmoor ;
+    schema:isSimilarTo product:pellory-lamp-clamp-graphite .
+
+product:pellory-lamp-chalk a schema:Product ;
+    schema:name "Pellory Desk Lamp, Chalk"@en ;
+    schema:sku "PLY-DL-CH" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2023-02-06"^^xsd:date ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works .
+
+product:pellory-lamp-clamp-graphite a schema:Product ;
+    schema:name "Pellory Clamp Lamp, Graphite"@en ;
+    schema:description "The lamp on a desk-edge clamp, for desks up to 50 mm thick."@en ;
+    schema:sku "PLY-CL-GR" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2024-10-07"^^xsd:date ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-clamp-graphite-wexmoor ;
+    schema:review review:pellory-lamp-clamp-graphite-clamp .
+
+product:pellory-lamp-wall-brass a schema:Product ;
+    schema:name "Pellory Wall Lamp, Brass"@en ;
+    schema:description "The lamp on a wall plate, wired through the plate or by a fabric cable."@en ;
+    schema:sku "PLY-WL-BR" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2027-02-01"^^xsd:date ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-wall-brass-corrinford .
+
+product:tolbeck-jar-05l a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 0.5 L"@en ;
+    schema:sku "TLB-SJ-05" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2021-08-23"^^xsd:date ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works .
+
+product:tolbeck-jar-1l a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 1 L"@en ;
+    schema:name "Bocal de conservation Tolbeck, 1 L"@fr ;
+    schema:sku "TLB-SJ-10" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2021-08-23"^^xsd:date ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:tolbeck-jar-1l-wexmoor ;
+    schema:review review:tolbeck-jar-1l-seal .
+
+product:tolbeck-jar-2l a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 2 L"@en ;
+    schema:sku "TLB-SJ-20" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2021-08-23"^^xsd:date ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:tolbeck-jar-2l-wexmoor .
+
+product:tolbeck-jar-1l-set a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 1 L, Set of Three"@en ;
+    schema:description "Three 1 L jars, packed together."@en ;
+    schema:sku "TLB-SJ-10-S3" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2022-11-14"^^xsd:date ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:tolbeck-jar-1l-set-wexmoor ;
+    schema:isRelatedTo product:tolbeck-jar-1l .
+
+product:tolbeck-jar-2l-smoked a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 2 L, Smoked Glass"@en ;
+    schema:sku "TLB-SJ-20-SM" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2025-04-28"^^xsd:date ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:isSimilarTo product:tolbeck-jar-2l .

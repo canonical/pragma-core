@@ -1,0 +1,18 @@
+@prefix schema: <https://schema.org/> .
+@prefix brand:  <https://example.com/catalogue/brand/> .
+
+# The three brands the catalogue's products are sold under. Every name in this
+# catalogue is invented.
+
+brand:arnvale a schema:Brand ;
+    schema:name "Arnvale"@en ;
+    schema:description "Electric kettles for the home kitchen, in steel and enamelled finishes."@en .
+
+brand:pellory a schema:Brand ;
+    schema:name "Pellory"@en ;
+    schema:description "Adjustable desk and wall lamps with replaceable LED modules."@en .
+
+brand:tolbeck a schema:Brand ;
+    schema:name "Tolbeck"@en ;
+    schema:description "Glass storage jars with airtight lids, sold singly and in sets."@en ;
+    schema:description "Bocaux de conservation en verre à couvercle hermétique, vendus à l'unité ou en lot."@fr .

@@ -1,0 +1,50 @@
+{
+  "name": "@canonical/catalogue-example",
+  "description": "An example knowledge-graph package: a small product catalogue written in a subset of the Schema.org vocabulary, with its shapes and display rules. Private; never published.",
+  "version": "0.49.0",
+  "private": true,
+  "type": "module",
+  "author": {
+    "email": "webteam@canonical.com",
+    "name": "Canonical Webteam"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/canonical/pragma-core"
+  },
+  "license": "LGPL-3.0",
+  "bugs": {
+    "url": "https://github.com/canonical/pragma-core/issues"
+  },
+  "homepage": "https://github.com/canonical/pragma-core#readme",
+  "scripts": {
+    "build": "echo 'No build needed'",
+    "build:all": "bun run build",
+    "check": "bun run check:biome && bun run check:ts",
+    "check:fix": "bun run check:biome:fix && bun run check:ts",
+    "check:biome": "biome check",
+    "check:biome:fix": "biome check --write",
+    "check:ts": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@canonical/biome-config": "^0.49.0",
+    "@canonical/ke": "^0.49.0",
+    "@canonical/typescript-config": "^0.49.0",
+    "@types/node": "^26.4.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  },
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=24"
+  },
+  "keywords": [
+    "example",
+    "knowledge-graph",
+    "rdf",
+    "turtle",
+    "schema.org"
+  ]
+}

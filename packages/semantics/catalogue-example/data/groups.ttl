@@ -1,0 +1,52 @@
+@prefix schema:       <https://schema.org/> .
+@prefix brand:        <https://example.com/catalogue/brand/> .
+@prefix organization: <https://example.com/catalogue/organization/> .
+@prefix group:        <https://example.com/catalogue/group/> .
+@prefix product:      <https://example.com/catalogue/product/> .
+
+# Three product groups. A group is not sold itself: it stands for the
+# products that vary from it in size or finish, listed with schema:hasVariant
+# (each of which names the group back with schema:isVariantOf).
+
+group:arnvale-kettle a schema:ProductGroup ;
+    schema:name "Arnvale Electric Kettle"@en ;
+    schema:name "Bouilloire électrique Arnvale"@fr ;
+    schema:description "A cordless electric kettle on a 360-degree base, in two capacities and three finishes."@en ;
+    schema:description "Bouilloire électrique sans fil sur socle à 360 degrés, en deux contenances et trois finitions."@fr ;
+    schema:category "Kitchen > Kettles" ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:hasVariant
+        product:arnvale-kettle-1l-steel ,
+        product:arnvale-kettle-1l-white ,
+        product:arnvale-kettle-17l-steel ,
+        product:arnvale-kettle-17l-white ,
+        product:arnvale-kettle-17l-black .
+
+group:pellory-desk-lamp a schema:ProductGroup ;
+    schema:name "Pellory Desk Lamp"@en ;
+    schema:name "Lampe de bureau Pellory"@fr ;
+    schema:description "A two-arm lamp with a dimmable LED module, on a weighted base, a clamp or a wall plate."@en ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:hasVariant
+        product:pellory-lamp-brass ,
+        product:pellory-lamp-graphite ,
+        product:pellory-lamp-chalk ,
+        product:pellory-lamp-clamp-graphite ,
+        product:pellory-lamp-wall-brass .
+
+group:tolbeck-storage-jar a schema:ProductGroup ;
+    schema:name "Tolbeck Storage Jar"@en ;
+    schema:name "Bocal de conservation Tolbeck"@fr ;
+    schema:description "A borosilicate glass jar with a hinged, gasket-sealed lid."@en ;
+    schema:category "Kitchen > Storage" ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:hasVariant
+        product:tolbeck-jar-05l ,
+        product:tolbeck-jar-1l ,
+        product:tolbeck-jar-2l ,
+        product:tolbeck-jar-1l-set ,
+        product:tolbeck-jar-2l-smoked .

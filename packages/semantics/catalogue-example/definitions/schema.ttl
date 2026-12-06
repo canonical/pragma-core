@@ -1,0 +1,269 @@
+# Vocabulary terms derived from Schema.org (https://schema.org), version 30.1
+# (released 2026-09-16), © the Schema.org sponsors, used under CC BY-SA 3.0
+# (https://creativecommons.org/licenses/by-sa/3.0/). Modified: subset extracted.
+# This file is distributed under the same licence.
+#
+# Source: https://schema.org/version/30.1/schemaorg-current-https.ttl
+#
+# Every triple the release states about each term below, unchanged: the IRIs,
+# labels and comments as published (escapes included), schema:domainIncludes
+# and schema:rangeIncludes, and the mappings to other vocabularies. Only the
+# terms were selected and the triples regrouped; nothing was reworded. What
+# the knowledge engine needs on top of this is in engine.ttl, so this file can
+# be compared with the release line for line.
+#
+# Terms: the six record classes and their superclasses (Thing, Intangible,
+# CreativeWork, Enumeration), ItemAvailability and its twelve members, and the
+# twenty-one properties the catalogue uses.
+
+@prefix schema: <https://schema.org/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix cmns-cls: <https://www.omg.org/spec/Commons/Classifiers/> .
+@prefix cmns-col: <https://www.omg.org/spec/Commons/Collections/> .
+@prefix cmns-dt: <https://www.omg.org/spec/Commons/DatesAndTimes/> .
+@prefix cmns-q: <https://www.omg.org/spec/Commons/Quantities/> .
+@prefix cmns-txt: <https://www.omg.org/spec/Commons/Text/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix gs1: <https://ref.gs1.org/voc/> .
+@prefix ogp: <http://ogp.me/ns#> .
+@prefix unece: <http://unece.org/vocab#> .
+@prefix fibo-fnd-acc-cur: <https://spec.edmcouncil.org/fibo/ontology/FND/Accounting/CurrencyAmount/> .
+@prefix fibo-fnd-org-org: <https://spec.edmcouncil.org/fibo/ontology/FND/Organizations/Organizations/> .
+@prefix fibo-fnd-pas-pas: <https://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/> .
+@prefix fibo-fnd-rel-rel: <https://spec.edmcouncil.org/fibo/ontology/FND/Relations/Relations/> .
+
+# ── classes ──
+
+schema:Thing a rdfs:Class;
+    rdfs:comment "The most generic type of item.";
+    rdfs:label "Thing".
+schema:Intangible a rdfs:Class;
+    rdfs:comment "A utility class that serves as the umbrella for a number of 'intangible' things such as quantities, structured values, etc.";
+    rdfs:label "Intangible";
+    rdfs:subClassOf schema:Thing.
+schema:CreativeWork a rdfs:Class;
+    rdfs:comment "The most generic kind of creative work, including books, movies, photographs, software programs, etc.";
+    rdfs:label "CreativeWork";
+    rdfs:subClassOf schema:Thing;
+    schema:contributor <https://schema.org/docs/collab/rNews>.
+schema:Enumeration a rdfs:Class;
+    rdfs:comment "Lists or enumerations—for example, a list of cuisines or music genres, etc.";
+    rdfs:label "Enumeration";
+    rdfs:subClassOf schema:Intangible.
+schema:Product a rdfs:Class;
+    rdfs:comment "Any offered product or service. For example: a pair of shoes; a concert ticket; the rental of a car; a haircut; or an episode of a TV show streamed online.";
+    rdfs:label "Product";
+    rdfs:subClassOf schema:Thing;
+    owl:equivalentClass unece:TradeProduct, fibo-fnd-pas-pas:Product;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>.
+schema:ProductGroup a rdfs:Class;
+    rdfs:comment "A ProductGroup represents a group of [[Product]]s that vary only in certain well-described ways, such as by [[size]], [[color]], [[material]] etc.\n\nWhile a ProductGroup itself is not directly offered for sale, the various varying products that it represents can be. The ProductGroup serves as a prototype or template, standing in for all of the products who have an [[isVariantOf]] relationship to it. As such, properties (including additional types) can be applied to the ProductGroup to represent characteristics shared by each of the (possibly very many) variants. Properties that reference a ProductGroup are not included in this mechanism; neither are the following specific properties [[variesBy]], [[hasVariant]], [[url]]. ";
+    rdfs:label "ProductGroup";
+    rdfs:subClassOf schema:Product, cmns-cls:Classifier, cmns-col:Collection;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1797>.
+schema:Brand a rdfs:Class;
+    rdfs:comment "A brand is a name used by an organization or business person for labeling a product, product group, or similar.";
+    rdfs:label "Brand";
+    rdfs:subClassOf schema:Intangible, cmns-cls:Classifier;
+    owl:equivalentClass unece:BrandName;
+    schema:contributor <https://blog.schema.org/2012/11/08/good-relations-and-schema-org/>.
+schema:Organization a rdfs:Class;
+    rdfs:comment "An organization such as a school, NGO, corporation, club, etc.";
+    rdfs:label "Organization";
+    rdfs:subClassOf schema:Thing;
+    owl:equivalentClass gs1:Organization, fibo-fnd-org-org:Organization.
+schema:Offer a rdfs:Class;
+    rdfs:comment "An offer to transfer some rights to an item or to provide a service — for example, an offer to sell tickets to an event, to rent the DVD of a movie, to stream a TV show over the internet, to repair a motorcycle, or to loan a book.\\n\\nNote: As the [[businessFunction]] property, which identifies the form of offer (e.g. sell, lease, repair, dispose), defaults to http://purl.org/goodrelations/v1#Sell; an Offer without a defined businessFunction value can be assumed to be an offer to sell.\\n\\nFor [GTIN](http://www.gs1.org/barcodes/technical/idkeys/gtin)-related fields, see [Check Digit calculator](http://www.gs1.org/barcodes/support/check_digit_calculator) and [validation guide](http://www.gs1us.org/resources/standards/gtin-validation-guide) from [GS1](http://www.gs1.org/).";
+    rdfs:label "Offer";
+    rdfs:subClassOf schema:Intangible;
+    owl:equivalentClass unece:Offer, fibo-fnd-pas-pas:Offer;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>.
+schema:Review a rdfs:Class;
+    rdfs:comment "A review of an item - for example, of a restaurant, movie, or store.";
+    rdfs:label "Review";
+    rdfs:subClassOf schema:CreativeWork.
+schema:ItemAvailability a rdfs:Class;
+    rdfs:comment "A list of possible product availability options.";
+    rdfs:label "ItemAvailability";
+    rdfs:subClassOf schema:Enumeration.
+
+# ── members ──
+
+schema:BackOrder a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is available on back order.";
+    rdfs:label "BackOrder".
+schema:Discontinued a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item has been discontinued.";
+    rdfs:label "Discontinued".
+schema:InStock a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is in stock.";
+    rdfs:label "InStock".
+schema:InStoreOnly a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is available only at physical locations.";
+    rdfs:label "InStoreOnly".
+schema:LimitedAvailability a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item has limited availability.";
+    rdfs:label "LimitedAvailability".
+schema:MadeToOrder a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is made to order (custom made).";
+    rdfs:label "MadeToOrder".
+schema:OnlineOnly a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is available only online.";
+    rdfs:label "OnlineOnly".
+schema:OutOfStock a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is out of stock.";
+    rdfs:label "OutOfStock".
+schema:PreOrder a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is available for pre-order.";
+    rdfs:label "PreOrder".
+schema:PreSale a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is available for ordering and delivery before general availability.";
+    rdfs:label "PreSale".
+schema:Reserved a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item is reserved and therefore not available.";
+    rdfs:label "Reserved".
+schema:SoldOut a schema:ItemAvailability;
+    rdfs:comment "Indicates that the item has sold out.";
+    rdfs:label "SoldOut".
+
+# ── properties ──
+
+schema:name a rdf:Property;
+    rdfs:comment "The name of the item.";
+    rdfs:label "name";
+    rdfs:subPropertyOf rdfs:label;
+    owl:equivalentProperty ogp:title, dct:title, cmns-txt:hasName;
+    schema:domainIncludes schema:Thing;
+    schema:rangeIncludes schema:Text.
+schema:description a rdf:Property;
+    rdfs:comment "A description of the item.";
+    rdfs:label "description";
+    owl:equivalentProperty ogp:description, dct:description, gs1:description;
+    schema:domainIncludes schema:Thing;
+    schema:rangeIncludes schema:Text, schema:TextObject.
+schema:sku a rdf:Property;
+    rdfs:comment "The Stock Keeping Unit (SKU), i.e. a merchant-specific identifier for a product or service, or the product to which the offer refers.";
+    rdfs:label "sku";
+    rdfs:subPropertyOf schema:identifier;
+    owl:equivalentProperty unece:sellerAssignedId;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:Demand, schema:Offer, schema:Product;
+    schema:rangeIncludes schema:Text.
+schema:category a rdf:Property;
+    rdfs:comment "A category for the item. Greater signs or slashes can be used to informally indicate a category hierarchy.";
+    rdfs:label "category";
+    schema:domainIncludes schema:ActionAccessSpecification, schema:Guide, schema:Invoice, schema:Offer, schema:PhysicalActivity, schema:Product, schema:Recommendation, schema:Service, schema:SpecialAnnouncement;
+    schema:rangeIncludes schema:CategoryCode, schema:PhysicalActivityCategory, schema:Text, schema:Thing, schema:URL;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1741>, <https://github.com/schemaorg/schemaorg/issues/2490>.
+schema:releaseDate a rdf:Property;
+    rdfs:comment "The release date of a product or product model. This can be used to distinguish the exact variant of a product.";
+    rdfs:label "releaseDate";
+    owl:equivalentProperty unece:ProductAvailabilityDate;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:Product;
+    schema:rangeIncludes schema:Date.
+schema:brand a rdf:Property;
+    rdfs:comment "The brand(s) associated with a product or service, or the brand(s) maintained by an organization or business person.";
+    rdfs:label "brand";
+    rdfs:subPropertyOf fibo-fnd-rel-rel:hasDesignation;
+    owl:equivalentProperty unece:brandName;
+    schema:domainIncludes schema:Organization, schema:Person, schema:Product, schema:Service;
+    schema:rangeIncludes schema:Brand, schema:Organization.
+schema:manufacturer a rdf:Property;
+    rdfs:comment "The manufacturer of the product.";
+    rdfs:label "manufacturer";
+    rdfs:subPropertyOf fibo-fnd-pas-pas:isProvisionedBy;
+    owl:equivalentProperty unece:manufacturerParty, gs1:manufacturer;
+    schema:domainIncludes schema:Product;
+    schema:rangeIncludes schema:Organization.
+schema:isVariantOf a rdf:Property;
+    rdfs:comment "Indicates the kind of product that this is a variant of. In the case of [[ProductModel]], this is a pointer (from a ProductModel) to a base product from which this product is a variant. It is safe to infer that the variant inherits all product features from the base model, unless defined locally. This is not transitive. In the case of a [[ProductGroup]], the group description also serves as a template, representing a set of Products that vary on explicitly defined, specific dimensions only (so it defines both a set of variants, as well as which values distinguish amongst those variants). When used with [[ProductGroup]], this property can apply to any [[Product]] included in the group.";
+    rdfs:label "isVariantOf";
+    rdfs:subPropertyOf skos:broader, cmns-cls:exemplifies;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:Product, schema:ProductModel;
+    schema:inverseOf schema:hasVariant;
+    schema:rangeIncludes schema:ProductGroup, schema:ProductModel.
+schema:hasVariant a rdf:Property;
+    rdfs:comment "Indicates a [[Product]] that is a member of this [[ProductGroup]] (or [[ProductModel]]).";
+    rdfs:label "hasVariant";
+    schema:domainIncludes schema:ProductGroup;
+    schema:inverseOf schema:isVariantOf;
+    schema:rangeIncludes schema:Product;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1797>.
+schema:offers a rdf:Property;
+    rdfs:comment "An offer to provide this item&#x2014;for example, an offer to sell a product, rent the DVD of a movie, perform a service, or give away tickets to an event. Use [[businessFunction]] to indicate the kind of transaction offered, i.e. sell, lease, etc. This property can also be used to describe a [[Demand]]. While this property is listed as expected on a number of common types, it can be used in others. In that case, using a second type, such as Product or a subtype of Product, can clarify the nature of the offer.\n      ";
+    rdfs:label "offers";
+    owl:equivalentProperty fibo-fnd-pas-pas:isProductOf;
+    schema:domainIncludes schema:AggregateOffer, schema:CreativeWork, schema:EducationalOccupationalProgram, schema:Event, schema:MenuItem, schema:Product, schema:Service, schema:Trip;
+    schema:inverseOf schema:itemOffered;
+    schema:rangeIncludes schema:Demand, schema:Offer;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/2289>.
+schema:seller a rdf:Property;
+    rdfs:comment "An entity which offers (sells / leases / lends / loans) the services / goods.  A seller may also be a provider.";
+    rdfs:label "seller";
+    rdfs:subPropertyOf schema:participant, fibo-fnd-pas-pas:hasSupplier;
+    owl:equivalentProperty unece:Seller;
+    schema:domainIncludes schema:BuyAction, schema:Demand, schema:Flight, schema:Offer, schema:Order;
+    schema:rangeIncludes schema:Organization, schema:Person.
+schema:price a rdf:Property;
+    rdfs:comment "The offer price of a product, or of a price component when attached to PriceSpecification and its subtypes.\\n\\nUsage guidelines:\\n\\n* Use the [[priceCurrency]] property (with standard formats: [ISO 4217 currency format](http://en.wikipedia.org/wiki/ISO_4217), e.g. \"USD\"; [Ticker symbol](https://en.wikipedia.org/wiki/List_of_cryptocurrencies) for cryptocurrencies, e.g. \"BTC\"; well known names for [Local Exchange Trading Systems](https://en.wikipedia.org/wiki/Local_exchange_trading_system) (LETS) and other currency types, e.g. \"Ithaca HOUR\") instead of including [ambiguous symbols](http://en.wikipedia.org/wiki/Dollar_sign#Currencies_that_use_the_dollar_or_peso_sign) such as '$' in the value.\\n* Use '.' (Unicode 'FULL STOP' (U+002E)) rather than ',' to indicate a decimal point. Avoid using these symbols as a readability separator.\\n* Note that both [RDFa](http://www.w3.org/TR/xhtml-rdfa-primer/#using-the-content-attribute) and Microdata syntax allow the use of a \"content=\" attribute for publishing simple machine-readable values alongside more human-friendly formatting.\\n* Use values from 0123456789 (Unicode 'DIGIT ZERO' (U+0030) to 'DIGIT NINE' (U+0039)) rather than superficially similar Unicode symbols.\n      ";
+    rdfs:label "price";
+    rdfs:subPropertyOf fibo-fnd-acc-cur:hasAmount, cmns-q:hasNumericValue;
+    schema:domainIncludes schema:DonateAction, schema:Offer, schema:PriceSpecification, schema:TradeAction;
+    schema:rangeIncludes schema:Number, schema:Text.
+schema:priceCurrency a rdf:Property;
+    rdfs:comment "The currency of the price, or a price component when attached to [[PriceSpecification]] and its subtypes.\\n\\nUse standard formats: [ISO 4217 currency format](http://en.wikipedia.org/wiki/ISO_4217), e.g. \"USD\"; [Ticker symbol](https://en.wikipedia.org/wiki/List_of_cryptocurrencies) for cryptocurrencies, e.g. \"BTC\"; well known names for [Local Exchange Trading Systems](https://en.wikipedia.org/wiki/Local_exchange_trading_system) (LETS) and other currency types, e.g. \"Ithaca HOUR\".";
+    rdfs:label "priceCurrency";
+    rdfs:subPropertyOf fibo-fnd-acc-cur:hasCurrency;
+    schema:domainIncludes schema:DonateAction, schema:Offer, schema:PriceSpecification, schema:Reservation, schema:Ticket, schema:TradeAction;
+    schema:rangeIncludes schema:Text.
+schema:availability a rdf:Property;
+    rdfs:comment "The availability of this item&#x2014;for example In stock, Out of stock, Pre-order, etc.";
+    rdfs:label "availability";
+    schema:domainIncludes schema:Demand, schema:Offer;
+    schema:rangeIncludes schema:ItemAvailability.
+schema:validFrom a rdf:Property;
+    rdfs:comment "The date when the item becomes valid.";
+    rdfs:label "validFrom";
+    owl:equivalentProperty cmns-dt:hasStartDate;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:Certification, schema:Demand, schema:FinancialIncentive, schema:LocationFeatureSpecification, schema:MonetaryAmount, schema:Offer, schema:OpeningHoursSpecification, schema:Permit, schema:PriceSpecification;
+    schema:rangeIncludes schema:Date, schema:DateTime.
+schema:review a rdf:Property;
+    rdfs:comment "A review of the item.";
+    rdfs:label "review";
+    schema:domainIncludes schema:Brand, schema:CreativeWork, schema:Event, schema:Offer, schema:Organization, schema:Place, schema:Product, schema:Service;
+    schema:rangeIncludes schema:Review.
+schema:itemReviewed a rdf:Property;
+    rdfs:comment "The item that is being reviewed/rated.";
+    rdfs:label "itemReviewed";
+    schema:domainIncludes schema:AggregateRating, schema:Review;
+    schema:rangeIncludes schema:Thing.
+schema:reviewBody a rdf:Property;
+    rdfs:comment "The actual body of the review.";
+    rdfs:label "reviewBody";
+    schema:domainIncludes schema:Review;
+    schema:rangeIncludes schema:Text.
+schema:reviewRating a rdf:Property;
+    rdfs:comment "The rating given in this review. Note that reviews can themselves be rated. The ```reviewRating``` applies to rating given by the review. The [[aggregateRating]] property applies to the review itself, as a creative work.";
+    rdfs:label "reviewRating";
+    schema:domainIncludes schema:Review;
+    schema:rangeIncludes schema:Rating.
+schema:isRelatedTo a rdf:Property;
+    rdfs:comment "A pointer to another, somehow related product (or multiple products).";
+    rdfs:label "isRelatedTo";
+    owl:equivalentProperty unece:RelatedProduct;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:Product, schema:Service;
+    schema:rangeIncludes schema:Product, schema:Service.
+schema:isSimilarTo a rdf:Property;
+    rdfs:comment "A pointer to another, functionally similar product (or multiple products).";
+    rdfs:label "isSimilarTo";
+    owl:equivalentProperty unece:SubstituteProduct;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:Product, schema:Service;
+    schema:rangeIncludes schema:Product, schema:Service.

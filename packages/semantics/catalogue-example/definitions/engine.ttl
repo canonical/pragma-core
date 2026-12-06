@@ -1,0 +1,75 @@
+@prefix schema: <https://schema.org/> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ═══════════════════════════════════════════════════════════════
+# WHAT THE KNOWLEDGE ENGINE NEEDS TO SEE THE VOCABULARY
+# ═══════════════════════════════════════════════════════════════
+#
+# schema.ttl is the Schema.org subset as published. Schema.org types its
+# classes rdfs:Class and its properties rdf:Property, and says where a
+# property is used with schema:domainIncludes and schema:rangeIncludes, which
+# carry no formal semantics. The knowledge engine finds classes by owl:Class,
+# properties by owl:ObjectProperty or owl:DatatypeProperty, and a property's
+# place by rdfs:domain and rdfs:range. This file adds those statements and
+# nothing else, so schema.ttl stays verbatim.
+#
+# rdfs:domain and rdfs:range are stated only where they are unambiguous here:
+# exactly one of the published domainIncludes (or rangeIncludes) classes is a
+# class this catalogue has records of, or the published one is schema:Thing.
+# Several rdfs:domain statements would mean the intersection of the classes,
+# which is not what Schema.org says, so a property used on two record classes
+# (sku, category, brand, review) has none: the engine reports it as domainless
+# and offers it on every schema: class. A text, number or date-or-time range
+# is left out too, since the data uses language-tagged strings and decimals
+# where Schema.org says Text and Number.
+#
+# owl:inverseOf repeats the published schema:inverseOf for the one pair the
+# data states in both directions.
+# ═══════════════════════════════════════════════════════════════
+
+# ── Classes ──
+
+schema:Thing            a owl:Class .
+schema:Intangible       a owl:Class .
+schema:CreativeWork     a owl:Class .
+schema:Enumeration      a owl:Class .
+schema:Product          a owl:Class .
+schema:ProductGroup     a owl:Class .
+schema:Brand            a owl:Class .
+schema:Organization     a owl:Class .
+schema:Offer            a owl:Class .
+schema:Review           a owl:Class .
+schema:ItemAvailability a owl:Class .
+
+# ── Literal-valued properties ──
+
+schema:name          a owl:DatatypeProperty ; rdfs:domain schema:Thing .
+schema:description   a owl:DatatypeProperty ; rdfs:domain schema:Thing .
+schema:sku           a owl:DatatypeProperty .
+schema:category      a owl:DatatypeProperty .
+schema:releaseDate   a owl:DatatypeProperty ; rdfs:domain schema:Product ; rdfs:range xsd:date .
+schema:price         a owl:DatatypeProperty ; rdfs:domain schema:Offer .
+schema:priceCurrency a owl:DatatypeProperty ; rdfs:domain schema:Offer .
+schema:validFrom     a owl:DatatypeProperty ; rdfs:domain schema:Offer .
+schema:reviewBody    a owl:DatatypeProperty ; rdfs:domain schema:Review .
+# Schema.org's range is schema:Rating, a nested record. The catalogue writes
+# the rating as text ("4 out of 5"), which the Schema.org data model accepts
+# where a Thing is expected; see README.md.
+schema:reviewRating  a owl:DatatypeProperty ; rdfs:domain schema:Review .
+
+# ── Properties that point at records ──
+
+schema:brand        a owl:ObjectProperty .
+schema:review       a owl:ObjectProperty ; rdfs:range schema:Review .
+schema:manufacturer a owl:ObjectProperty ; rdfs:domain schema:Product ; rdfs:range schema:Organization .
+schema:isVariantOf  a owl:ObjectProperty ; rdfs:domain schema:Product ; rdfs:range schema:ProductGroup ;
+    owl:inverseOf schema:hasVariant .
+schema:hasVariant   a owl:ObjectProperty ; rdfs:domain schema:ProductGroup ; rdfs:range schema:Product .
+schema:offers       a owl:ObjectProperty ; rdfs:domain schema:Product ; rdfs:range schema:Offer .
+schema:seller       a owl:ObjectProperty ; rdfs:domain schema:Offer ; rdfs:range schema:Organization .
+schema:availability a owl:ObjectProperty ; rdfs:domain schema:Offer ; rdfs:range schema:ItemAvailability .
+schema:itemReviewed a owl:ObjectProperty ; rdfs:domain schema:Review ; rdfs:range schema:Thing .
+schema:isRelatedTo  a owl:ObjectProperty ; rdfs:domain schema:Product ; rdfs:range schema:Product .
+schema:isSimilarTo  a owl:ObjectProperty ; rdfs:domain schema:Product ; rdfs:range schema:Product .

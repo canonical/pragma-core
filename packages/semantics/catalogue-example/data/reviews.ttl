@@ -1,0 +1,45 @@
+@prefix schema:  <https://schema.org/> .
+@prefix product: <https://example.com/catalogue/product/> .
+@prefix review:  <https://example.com/catalogue/review/> .
+
+# Six reviews of five products. The rating is text, on a scale of one to five:
+# Schema.org's own range for reviewRating is a nested Rating record, and the
+# catalogue keeps every record a named thing.
+
+review:arnvale-kettle-1l-steel-compact a schema:Review ;
+    schema:name "Fits a narrow worktop"@en ;
+    schema:reviewBody "Small enough for a narrow worktop and quick to boil. The lid hinge is stiff at first."@en ;
+    schema:reviewRating "4 out of 5" ;
+    schema:itemReviewed product:arnvale-kettle-1l-steel .
+
+review:arnvale-kettle-17l-steel-daily a schema:Review ;
+    schema:name "A year of daily use"@en ;
+    schema:reviewBody "Used twice a day for a year. The filter lifts out for cleaning and the base has not marked the counter."@en ;
+    schema:reviewRating "5 out of 5" ;
+    schema:itemReviewed product:arnvale-kettle-17l-steel .
+
+review:arnvale-kettle-17l-steel-lid a schema:Review ;
+    schema:name "Quick, with a stiff lid button"@en ;
+    schema:reviewBody "Boils quickly, but the lid button needs a firm press and the water window is hard to read in low light."@en ;
+    schema:reviewRating "3 out of 5" ;
+    schema:itemReviewed product:arnvale-kettle-17l-steel .
+
+review:pellory-lamp-brass-reading a schema:Review ;
+    schema:name "Even light, marks easily"@en ;
+    schema:reviewBody "Even light over a full desk at the lowest setting. The brass marks easily with fingerprints."@en ;
+    schema:reviewRating "4 out of 5" ;
+    schema:itemReviewed product:pellory-lamp-brass .
+
+review:pellory-lamp-clamp-graphite-clamp a schema:Review ;
+    schema:name "Firm clamp, short cable"@en ;
+    schema:reviewBody "The clamp holds firmly on a 40 mm desk. A longer cable would help."@en ;
+    schema:reviewRating "4 out of 5" ;
+    schema:itemReviewed product:pellory-lamp-clamp-graphite .
+
+review:tolbeck-jar-1l-seal a schema:Review ;
+    schema:name "Keeps coffee beans fresh"@en ;
+    schema:name "Garde le café en grains frais"@fr ;
+    schema:reviewBody "The seal keeps coffee beans fresh for weeks. Dishwasher safe, gasket included."@en ;
+    schema:reviewBody "Le joint garde le café en grains frais pendant des semaines. Va au lave-vaisselle, joint compris."@fr ;
+    schema:reviewRating "5 out of 5" ;
+    schema:itemReviewed product:tolbeck-jar-1l .
