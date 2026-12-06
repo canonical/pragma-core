@@ -25,10 +25,15 @@ import type { ConfigFieldResult } from "./types.js";
 /** The writable field names, in covenant order — the `<key>` enum. */
 const CONFIG_KEYS = CONFIG_FIELDS.map((field) => field.field);
 
+/** The writable keys as prose: "`tier`, `channel`, or `detail`". */
+const KEY_LIST = CONFIG_KEYS.map((key) => `\`${key}\``)
+  .join(", ")
+  .replace(/, ([^,]+)$/, ", or $1");
+
 const setVerb: VerbSpec<Record<string, unknown>, ConfigFieldResult> = {
   path: ["config", "set"],
   summary: "Set a config field by name.",
-  doc: "Write a global config field by name. `key` is one of `tier`, `channel`, or `detail`; clearing a field is `config unset <key>`'s job, and the values that used to double as clear-markers are refused. Written to the global layer only — project configs are authored by hand.",
+  doc: `Write a global config field by name. \`key\` is one of ${KEY_LIST}; clearing a field is \`config unset <key>\`'s job, and the values that used to double as clear-markers are refused. Written to the global layer only — project configs are authored by hand.`,
   useWhen:
     "when asked to change a setting, such as which release channel to follow",
   example: { key: "channel", value: "experimental" },

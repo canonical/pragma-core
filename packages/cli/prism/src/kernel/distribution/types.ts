@@ -236,6 +236,11 @@ export interface DistributionConfig extends RawConfig {
   readonly issuesUrl: string;
   /** The packs the distribution reads, with the stories they supply. */
   readonly packs?: readonly DistributionPack[];
+  /**
+   * What messages call the packs it reads (`design-system packs`); `packs`
+   * when absent.
+   */
+  readonly packsLabel?: string;
   /** What an agent is told about the graph when it connects. */
   readonly orientation?: Orientation;
   /** Wording for the kernel's own verbs, by verb path (`"graph inspect"`). */

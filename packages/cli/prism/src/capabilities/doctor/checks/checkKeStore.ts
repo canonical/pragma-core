@@ -1,5 +1,6 @@
 import { BIN_NAME } from "../../../constants.js";
 import { entityTotal } from "../../../kernel/completion/entitySource.js";
+import { installedDistribution } from "../../../kernel/distribution/registry.js";
 import type { PragmaRuntime } from "../../../kernel/runtime/index.js";
 import type { CheckResult } from "../types.js";
 
@@ -35,7 +36,7 @@ export async function checkKeStore(rt: PragmaRuntime): Promise<CheckResult> {
       name: "store",
       status: "fail",
       detail: "cannot boot",
-      remedy: `Ensure design-system packs are configured and run \`${BIN_NAME} sources update\`.`,
+      remedy: `Ensure ${installedDistribution().config.packsLabel ?? "packs"} are configured and run \`${BIN_NAME} sources update\`.`,
     };
   }
 }

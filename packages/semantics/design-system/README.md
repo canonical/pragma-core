@@ -266,20 +266,42 @@ consumer that wants the tree parses it with the package.
 ### Shapes
 
 `definitions/shapes.ttl` states, as SHACL, what a valid instance of each class with
-data is: a block needs exactly one name and exactly one tier, a modifier exactly one
-family, a modifier family exactly one of the four modifier types, and so on. Every
-requirement comes from the ontology itself (a definition, an acceptance criterion, a
-range or a functional-property axiom), never from what today's data happens to hold.
+data is: a block needs exactly one tier, a concept a content body and exactly one
+tier, a tag its category and its apply and remove guidance, a modifier at most one
+family, and so on. Every requirement comes from the ontology itself (a definition,
+an acceptance criterion, a range or a functional-property axiom), never from what
+today's data happens to hold, and never from what a tool reading the shapes needs.
+
+- **At most one** (`sh:maxCount 1`) is stated only where the ontology says so: an
+  `owl:FunctionalProperty` axiom, or a definition such as the tier's "mandatory and
+  singular" or a token binding's six-part identity. A shape that states no maximum
+  leaves the property's own cardinality alone.
+- **At least one** (`sh:minCount 1`) is stated only where a definition says the value
+  is carried. The one exception is `ds:name`: the ontology calls it "the primary
+  identifier" without saying it is mandatory, and it is required on every class
+  whose instances all have one.
 
 | Severity | Meaning | In CI |
 | --- | --- | --- |
 | `sh:Violation` | Stated by the ontology and met by all of `data/` | Fails the package test |
-| `sh:Warning` | Stated by the ontology, not yet met by the data | Printed, never fails |
+| `sh:Warning` | Stated by the ontology and not yet met by the data, or a reading of it no data tests yet | Printed, never fails |
+
+A warning states no cardinality: the GraphQL schema compiled from the graph reads
+`sh:minCount` and `sh:maxCount` only from shapes at violation severity.
 
 The package test (`src/shapes/checkShapes.tests.ts`) loads `ontology.ttl` and
 `data/`, validates them with `store.validate()` from `@canonical/ke`, and prints each
-warning, grouped by message, with the things it names. A record held in a blank node
-is named by its holder: `ds:global.component.button › hasProperty`.
+warning, grouped by message, with the things and properties it names. A record held
+in a blank node is named by its holder: `ds:global.component.button › hasProperty`.
+The check refuses to pass on nothing: it fails when the shapes hold fewer node shapes,
+or the graph fewer targeted nodes, than the test expects.
+
+A shape only reaches instances of the class it targets. Two views in `data/` are typed
+`ds:View`, a class the ontology does not declare and does not describe, so no
+requirement checks them; a warning names every instance typed with an undeclared
+design-system class until the ontology says what a view is. Variants, typed
+`ds:Variant`, are blocks: `ds:variantOf` and `ds:hasVariant` already say so, and the
+ontology declares `ds:Variant` as a subclass of `ds:UIBlock`.
 
 The property shapes of the classes people browse also carry `sh:name`, `sh:order`
 and `sh:group` (one of five `sh:PropertyGroup`s: Identity, Documentation, Structure,
@@ -718,7 +740,7 @@ the same text.
 The sync's pull request is then tested like any other, and the package test
 validates the new `data/` against `definitions/shapes.ttl`. A sync that breaks a
 violation-severity requirement fails that pull request, which does not merge itself;
-the message names the block and what it lacks ("A block needs exactly one tier"), and
+the message names the block, the property and what it lacks ("A block needs exactly one tier"), and
 the fix is made in Coda. Warnings are printed and never block a sync.
 
 #### Escape hatches

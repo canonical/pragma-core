@@ -7,6 +7,7 @@
  */
 
 import type { ConfigOrigin } from "../../kernel/config/types.js";
+import { distributionScopesTiers } from "../../kernel/distribution/registry.js";
 import { EVERY_TIER } from "../../kernel/packs/types.js";
 import { defaultStyle, type RenderStyle } from "../../kernel/render/style.js";
 import type { Formatters } from "../../kernel/spec/index.js";
@@ -48,6 +49,9 @@ function entryNames(entries: readonly (string | { name: string })[]): string {
   return names.length > 0 ? names.join(", ") : "(none)";
 }
 
+/** Tier is shown only where a noun is tier-scoped. */
+const SHOW_TIER = distributionScopesTiers();
+
 /** One resolved row: its label, value, and `[layer]` marker (blank for a default). */
 type ConfigRow = readonly [label: string, value: string, marker: string];
 
@@ -55,11 +59,15 @@ type ConfigRow = readonly [label: string, value: string, marker: string];
 function configRows(data: ConfigShowData): readonly ConfigRow[] {
   const { config, origins } = data;
   return [
-    [
-      "tier",
-      `${config.tier ?? "(none)"} — ${tierScope(config.tier)}`,
-      originMarker(origins.tier),
-    ],
+    ...(SHOW_TIER
+      ? [
+          [
+            "tier",
+            `${config.tier ?? "(none)"} — ${tierScope(config.tier)}`,
+            originMarker(origins.tier),
+          ] as const,
+        ]
+      : []),
     ["channel", config.channel, originMarker(origins.channel)],
     ["detail", config.detail ?? "standard", originMarker(origins.detail)],
     ["packs", entryNames(config.packs ?? []), originMarker(origins.packs)],
@@ -112,7 +120,11 @@ export const configShowFormatters: Formatters<ConfigShowData> = {
     const lines = [
       "## Configuration",
       "",
-      `- **Tier:** ${config.tier ?? "none"} — ${tierScope(config.tier)}${originMarker(origins.tier)}`,
+      ...(SHOW_TIER
+        ? [
+            `- **Tier:** ${config.tier ?? "none"} — ${tierScope(config.tier)}${originMarker(origins.tier)}`,
+          ]
+        : []),
       `- **Channel:** ${config.channel}${originMarker(origins.channel)}`,
       `- **Detail:** ${config.detail ?? "standard"}${originMarker(origins.detail)}`,
       `- **Packs:** ${entryNames(config.packs ?? [])}${originMarker(origins.packs)}`,

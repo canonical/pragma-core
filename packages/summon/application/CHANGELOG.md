@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Bug Fixes
+
+* **summon-application:** keeps spa-arm template comments accurate ([#232](https://github.com/canonical/pragma-core/issues/232)) ([479bf20](https://github.com/canonical/pragma-core/commit/479bf20f37d97a38c3aebc427b51789a73993f92))
+
+
 # [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
 
 **Note:** Version bump only for package @canonical/summon-application

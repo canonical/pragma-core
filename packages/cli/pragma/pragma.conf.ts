@@ -2107,6 +2107,8 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
+  // What messages call the packs this distribution reads.
+  packsLabel: "design-system packs",
   // What an agent is told about this graph when it connects: how tier scope
   // works, and that every kind of component is read through the block tools.
   orientation: {

@@ -34,7 +34,7 @@ describe("defaults — the validated configuration of the installed distribution
     const storyCounts = defaults.packs?.map((pack) =>
       typeof pack === "string" ? 0 : (pack.stories?.length ?? 0),
     );
-    expect(storyCounts).toEqual([1]);
+    expect(storyCounts).toEqual([2]);
   });
 
   it("declares no removed field — the validator would refuse to load one", () => {

@@ -15,6 +15,7 @@
  * INERT. This module imports types only, so it can sit on every fast path.
  */
 
+import type { PackDefinition } from "../packs/types.js";
 import type { Distribution } from "./types.js";
 
 let installed: Distribution | undefined;
@@ -31,6 +32,23 @@ let installed: Distribution | undefined;
  */
 export function installDistribution(distribution: Distribution): void {
   installed = distribution;
+}
+
+/**
+ * Whether the installed distribution scopes any noun by tier — one of its
+ * declared stories carries a `tierScope`. Tier is then a setting worth
+ * showing; for a distribution without one it is a setting that does nothing.
+ *
+ * @returns `true` when a declared story declares tier scoping.
+ */
+export function distributionScopesTiers(): boolean {
+  return (installedDistribution().config.packs ?? []).some(
+    (pack) =>
+      typeof pack !== "string" &&
+      (pack.stories ?? []).some(
+        (story: PackDefinition) => story.tierScope !== undefined,
+      ),
+  );
 }
 
 /**

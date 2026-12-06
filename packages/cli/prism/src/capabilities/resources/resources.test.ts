@@ -194,10 +194,10 @@ describe("resource listing (storeless, over the pack index)", () => {
     // show, so the slice yields no entry at all.
     const index = await readPackIndex({ kind: "embedded" });
     expect(
-      index?.entities.some((e) => (e.prefixed ?? e.name) === "ex:Menu"),
+      index?.entities.some((e) => (e.prefixed ?? e.name) === "ex:Banquet"),
     ).toBe(false);
     const listed = buildResourceList(index, {
-      sources: [{ type: "ex:Menu", as: "collection" }],
+      sources: [{ type: "ex:Banquet", as: "collection" }],
     });
     expect(listed).toEqual([]);
   });

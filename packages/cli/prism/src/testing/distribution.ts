@@ -18,6 +18,7 @@ import {
   exampleCreate,
   exampleGenerators,
 } from "./fixtures/example/generators.js";
+import { menuPack } from "./fixtures/example/menus.js";
 import { exampleSnapshot } from "./fixtures/example/snapshot.js";
 import { RECIPE_PREFIXES, recipePack } from "./fixtures/packs/recipe.js";
 
@@ -34,7 +35,7 @@ export const testConfig: DistributionConfig = {
     {
       name: "@example/recipes",
       source: "git+https://example.invalid/recipes.git#main",
-      stories: [recipePack],
+      stories: [recipePack, menuPack],
     },
   ],
   prefixes: { ex: RECIPE_PREFIXES.ex as string },
