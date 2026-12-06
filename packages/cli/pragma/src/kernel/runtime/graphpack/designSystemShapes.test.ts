@@ -65,17 +65,30 @@ async function requiredFields(
     for (const name of classes) {
       const result = (await executeLocal({
         schema: compiled.schema,
-        source: `{ ontologyClass(uri: "${DS}${name}") { properties { name required } } }`,
+        source: `{ ontologyClass(uri: "${DS}${name}") { properties(first: 100) {
+          edges { node { name required } }
+          pageInfo { hasNextPage }
+        } } }`,
         contextValue: compiled.createContext(store),
       })) as {
         data?: {
-          ontologyClass: { properties: { name: string; required: boolean }[] };
+          ontologyClass: {
+            properties: {
+              edges: { node: { name: string; required: boolean } }[];
+              pageInfo: { hasNextPage: boolean };
+            };
+          };
         };
         errors?: unknown[];
       };
       expect(result.errors).toBeUndefined();
-      for (const property of result.data?.ontologyClass.properties ?? []) {
-        fields.set(`${name}.${property.name}`, property.required);
+      // One page holds every property of a design-system class.
+      expect(result.data?.ontologyClass.properties.pageInfo.hasNextPage).toBe(
+        false,
+      );
+      for (const { node } of result.data?.ontologyClass.properties.edges ??
+        []) {
+        fields.set(`${name}.${node.name}`, node.required);
       }
     }
     return fields;
