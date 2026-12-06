@@ -19,6 +19,7 @@
  */
 
 import { buildSchema, isObjectType } from "graphql";
+import compareCodePoints from "./compareCodePoints.js";
 import {
   type ConnectionArgs,
   type ConnectionPage,
@@ -44,14 +45,15 @@ import {
   TRANSFER_MINUTES,
 } from "./constants.js";
 import { exampleDataset } from "./dataset.js";
+import decodeTarget from "./decodeTarget.js";
 import {
   localName,
   resolveLabel,
   resolveText,
   resolveTitle,
 } from "./descriptive.js";
-import { decodeTarget, readLinkTargets } from "./links.js";
 import { readProviderSdl } from "./providerSdl.js";
+import readLinkTargets from "./readLinkTargets.js";
 import {
   type Described,
   isRef,
@@ -111,10 +113,6 @@ interface EntityRecord {
   readonly entity: ExampleEntity;
   readonly view: View;
 }
-
-/** Code-unit order of two strings, for a sort. */
-const compareStrings = (a: string, b: string): number =>
-  Number(a > b) - Number(a < b);
 
 /** A page as a connection view: edges with cursors, and the page flags. */
 const pageView = <T>(
@@ -250,10 +248,10 @@ export const createExampleProvider = (
           }
         }
       }
-      // Code-unit order, as every other IRI order here.
+      // Code-point order, as every other IRI order the contract states.
       const sorted = next
         .map((parent) => parent.uri)
-        .sort()
+        .sort(compareCodePoints)
         .map((uri) => classByUri.get(uri) as ExampleClass);
       ancestors.push(...sorted);
       level = sorted;
@@ -545,7 +543,7 @@ export const createExampleProvider = (
         listView(
           dataset.classes
             .filter((other) => other.superclasses?.includes(cls.uri))
-            .sort((a, b) => compareStrings(a.uri, b.uri)),
+            .sort((a, b) => compareCodePoints(a.uri, b.uri)),
           (other) => other.uri,
           classView,
           args,
@@ -639,7 +637,7 @@ export const createExampleProvider = (
       listView(
         dataset.classes
           .filter((cls) => cls.uri.startsWith(ontology.namespace))
-          .sort((a, b) => compareStrings(a.uri, b.uri)),
+          .sort((a, b) => compareCodePoints(a.uri, b.uri)),
         (cls) => cls.uri,
         classView,
         args,
@@ -648,7 +646,7 @@ export const createExampleProvider = (
       listView(
         dataset.properties
           .filter((property) => property.uri.startsWith(ontology.namespace))
-          .sort((a, b) => compareStrings(a.uri, b.uri)),
+          .sort((a, b) => compareCodePoints(a.uri, b.uri)),
         (property) => property.uri,
         propertyView,
         args,
@@ -734,8 +732,8 @@ export const createExampleProvider = (
       .sort(
         (a, b) =>
           a.tier - b.tier ||
-          compareStrings(a.label, b.label) ||
-          compareStrings(a.record.entity.uri, b.record.entity.uri),
+          compareCodePoints(a.label, b.label) ||
+          compareCodePoints(a.record.entity.uri, b.record.entity.uri),
       )
       .map(({ record }) => record);
   };
