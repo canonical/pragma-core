@@ -78,7 +78,9 @@ export function buildDiscoverySequence(
       stage: 2,
       tool: "sources_status",
       purpose:
-        "See which pack is answering. A fresh install answers reads from the snapshot shipped with the CLI and needs no build; only an `unavailable` status requires sources_update, which is a project that declared its own packs and has not built them.",
+        installedDistribution().embedded === undefined
+          ? "See which pack is answering. Reads need a built pack: an `unavailable` status means none is built yet, and sources_update builds one from the packs the project config declares."
+          : "See which pack is answering. A fresh install answers reads from the snapshot shipped with the CLI and needs no build; only an `unavailable` status requires sources_update, which is a project that declared its own packs and has not built them.",
     },
     {
       stage: 3,

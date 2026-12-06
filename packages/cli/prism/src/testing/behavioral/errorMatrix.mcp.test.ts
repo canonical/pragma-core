@@ -24,7 +24,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { RESERVED_STORY_PARAMS } from "../../kernel/packs/types.js";
+import { RESERVED_STORY_PARAMS, TIER_PARAM } from "../../kernel/packs/types.js";
 import { KITCHEN_TTL } from "../fixtures/packs/kitchen.js";
 import {
   bootFixtureRuntime,
@@ -54,7 +54,9 @@ const filteredListVerbs = listVerbs
       (p) =>
         !p.positional &&
         (p.kind === "string" || p.kind === "enum") &&
-        !RESERVED_STORY_PARAMS.includes(p.name),
+        !RESERVED_STORY_PARAMS.includes(p.name) &&
+        // The tier scope is an argument, not a filter over the rows.
+        p.name !== TIER_PARAM,
     );
     return flag
       ? { noun: v.noun, tool: v.tool as string, param: flag.name }

@@ -2,6 +2,7 @@
  * Formatters for `skill list` and `skill lookup`.
  */
 
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { renderNextStep } from "../../kernel/spec/call.js";
 import type { Formatters, Surface } from "../../kernel/spec/index.js";
 import { BUILD_STORE_CALL, LINK_SKILLS_CALL } from "../shared/calls.js";
@@ -10,7 +11,7 @@ import type { SkillLookup } from "./verbs.js";
 
 /** Empty-state guidance (U5) — where skills come from now that packs ship them. */
 function describeEmpty(surface: Surface): string {
-  return `No skills found.\nSkills come from design-system packs — add one to the project config's packs, build the store, then link the skills. ${renderNextStep(BUILD_STORE_CALL, surface)} ${renderNextStep(LINK_SKILLS_CALL, surface)}`;
+  return `No skills found.\nSkills come from ${installedDistribution().config.packsLabel ?? "packs"} — add one to the project config's packs, build the store, then link the skills. ${renderNextStep(BUILD_STORE_CALL, surface)} ${renderNextStep(LINK_SKILLS_CALL, surface)}`;
 }
 
 export const skillListFormatters: Formatters<DiscoveredSkill[]> = {

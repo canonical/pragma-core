@@ -2107,6 +2107,8 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
+  // What messages call the packs this distribution reads.
+  packsLabel: "design-system packs",
   // What an agent is told about this graph when it connects: how tier scope
   // works, and that every kind of component is read through the block tools.
   orientation: {
@@ -2204,12 +2206,11 @@ Made by the Canonical Webteam — https://canonical.com.`,
         "when asked to fetch or rebuild the design-system data, or when a read reports that the store is unavailable",
     },
   },
-  // `create`: the summon generators this distribution scaffolds with, one noun
-  // per binding. Their prompts become the params and flags, projected at build
+  // The summon generators `create` scaffolds with, one noun per binding. Their prompts become the params and flags, projected at build
   // time into `src/embedded/createSurface.generated.ts`.
-  create: {
+  generators: {
     summary: "Scaffold components, packages, and apps",
-    generators: [
+    bindings: [
       {
         noun: "component",
         paths: ["component/react", "component/svelte", "component/lit"],
@@ -2443,23 +2444,21 @@ export const distribution: Distribution = {
       (await import("./src/embedded/pack.index.generated.js")).indexJson,
     data: () => import("./src/embedded/pack.generated.js"),
   },
-  // The generators `config.create` binds: their build-time projection, and a
-  // loader written here so the generator packages resolve from this package.
-  generators: {
-    surface: generatorSurface,
-    load: async () => {
-      const [application, component, packages] = await Promise.all([
-        import("@canonical/summon-application"),
-        import("@canonical/summon-component"),
-        import("@canonical/summon-package"),
-      ]);
-      // Each package's map is typed by its own answers; the program runs them
-      // through the shared definition, as summon's own bin does.
-      return {
-        ...application.generators,
-        ...component.generators,
-        ...packages.generators,
-      } as unknown as Readonly<Record<string, GeneratorDefinition>>;
-    },
+  // The generators `config.generators` binds: their build-time projection, and
+  // a loader written here so the generator packages resolve from this package.
+  generatorSurface,
+  loadGenerators: async () => {
+    const [application, component, packages] = await Promise.all([
+      import("@canonical/summon-application"),
+      import("@canonical/summon-component"),
+      import("@canonical/summon-package"),
+    ]);
+    // Each package's map is typed by its own answers; the program runs them
+    // through the shared definition, as summon's own bin does.
+    return {
+      ...application.generators,
+      ...component.generators,
+      ...packages.generators,
+    } as unknown as Readonly<Record<string, GeneratorDefinition>>;
   },
 };

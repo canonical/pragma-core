@@ -24,7 +24,9 @@ export const capabilitiesFormatters: Formatters<CapabilitiesData> = {
 
     lines.push("Conventions");
     lines.push(`  ${data.conventions.system}`);
-    lines.push(`  ${data.conventions.model}`);
+    if (data.conventions.model !== undefined) {
+      lines.push(`  ${data.conventions.model}`);
+    }
     lines.push(`  ${data.conventions.querying}`);
     lines.push("");
 
@@ -58,7 +60,9 @@ export const capabilitiesFormatters: Formatters<CapabilitiesData> = {
 
     lines.push("## Conventions");
     lines.push(`- ${data.conventions.system}`);
-    lines.push(`- ${data.conventions.model}`);
+    if (data.conventions.model !== undefined) {
+      lines.push(`- ${data.conventions.model}`);
+    }
     lines.push(`- ${data.conventions.querying}`);
     lines.push("");
 

@@ -5,4 +5,5 @@
 ds:global.modifier.layer3 a ds:SurfaceModifier;
     ds:name "Layer3";
     ds:summary "";
+    ds:sort 3.0;
     ds:modifierFamily ds:global.modifier_family.surface.

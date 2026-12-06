@@ -252,14 +252,14 @@ export function mountCreateTree(parent: Command, host: CliMountHost): void {
     renderHelp: renderCreateHelp,
     action: async (entry, positionalValue, options) => {
       const generator = entry.generator as SurfaceEntry;
-      if (
-        generator.commandPath === "application/svelte" &&
-        options.relay === true
-      ) {
-        writeRefusal(
-          "Relay is not supported for Svelte applications. The --relay option is React-only.",
-          host.globalFlags,
-        );
+      // An answer this path refuses (`GeneratorBinding.refuse`) is refused
+      // before anything loads, with the binding's own message.
+      const refusal = bindingFor(generator.commandPath).refuse?.find(
+        ({ path, param }) =>
+          path === generator.commandPath && options[param] === true,
+      );
+      if (refusal !== undefined) {
+        writeRefusal(refusal.message, host.globalFlags);
         return;
       }
       const explicit = explicitLeafAnswers(

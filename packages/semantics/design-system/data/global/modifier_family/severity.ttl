@@ -6,5 +6,6 @@ ds:global.modifier_family.severity a ds:ModifierFamily;
     ds:name "Severity";
     ds:summary "";
     ds:tier ds:global;
+    ds:sort 8.0;
     ds:modifierType ds:SemanticModifier;
     ds:hasModifier ds:global.modifier.information, ds:global.modifier.warning, ds:global.modifier.error.

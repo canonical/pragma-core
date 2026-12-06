@@ -3,13 +3,15 @@
  * held while the program runs.
  */
 
-export { installDistribution, installedDistribution } from "./registry.js";
+export {
+  distributionScopesTiers,
+  installDistribution,
+  installedDistribution,
+} from "./registry.js";
 export type {
-  CreateDeclaration,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,
-  DistributionGenerators,
   DistributionPack,
   DistributionPackage,
   EditorExtension,
@@ -17,6 +19,7 @@ export type {
   ExampleDeclaration,
   GeneratorBinding,
   GeneratorSurface,
+  GeneratorsDeclaration,
   Orientation,
   PromptCliSyntax,
   RetiredFlag,

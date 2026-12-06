@@ -1,6 +1,6 @@
 /**
  * The `create` capability barrel — scaffolds from the summon generators the
- * distribution declares (`DistributionConfig.create`).
+ * distribution declares (`DistributionConfig.generators`).
  *
  * Importing this pulls only the verb specs (params derived from the
  * distribution's build-time projection), the mount, and the formatters; every
@@ -15,7 +15,7 @@ import type { CapabilityModule } from "../../kernel/spec/index.js";
 import { createCliProjection } from "./cliProjection.js";
 import { createVerbs } from "./create.verb.js";
 
-const declared = installedDistribution().config.create;
+const declared = installedDistribution().config.generators;
 
 /**
  * The `create` capability module, or `undefined` when the distribution

@@ -24,7 +24,7 @@ import { PragmaError } from "../../kernel/error/index.js";
 export async function pickGenerator(
   commandPath: string,
 ): Promise<GeneratorDefinition> {
-  const generators = await installedDistribution().generators?.load();
+  const generators = await installedDistribution().loadGenerators?.();
   const generator = generators?.[commandPath];
   if (generator === undefined) {
     throw PragmaError.internalError(`missing generator for ${commandPath}`);

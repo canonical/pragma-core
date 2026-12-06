@@ -15,10 +15,11 @@ import { projectGeneratorSurface } from "../../scripts/codegen.js";
 import { installDistribution } from "../kernel/distribution/registry.js";
 import { testDistribution } from "./distribution.js";
 import {
-  exampleCreate,
+  exampleGenerators,
   GENERATOR_SURFACE_FILE,
   loadExampleGenerators,
 } from "./fixtures/example/generators.js";
+import { MENU_TTL } from "./fixtures/example/menus.js";
 import { SNAPSHOT_DIR_ENV } from "./fixtures/example/snapshot.js";
 import { RECIPE_PREFIXES, RECIPE_TTL } from "./fixtures/packs/recipe.js";
 import { TEMP_ROOT_ENV } from "./tempRoot.globalSetup.js";
@@ -38,7 +39,10 @@ export default async function setup(): Promise<void> {
     import("../constants.js"),
   ]);
   const built = await buildPack(
-    [{ path: "recipes.ttl", content: RECIPE_TTL }],
+    [
+      { path: "recipes.ttl", content: RECIPE_TTL },
+      { path: "menus.ttl", content: MENU_TTL },
+    ],
     {
       name: testDistribution.config.name,
       version: VERSION,
@@ -56,7 +60,7 @@ export default async function setup(): Promise<void> {
     join(dir, GENERATOR_SURFACE_FILE),
     JSON.stringify(
       projectGeneratorSurface(
-        exampleCreate.generators.flatMap((binding) => binding.paths),
+        exampleGenerators.bindings.flatMap((binding) => binding.paths),
         await loadExampleGenerators(),
       ),
     ),

@@ -84,10 +84,10 @@ export { writeReferenceDocs };
 
 if (import.meta.main) {
   const check = checkModeFromEnv(process.env);
-  const paths = (distribution.config.create?.generators ?? []).flatMap(
+  const paths = (distribution.config.generators?.bindings ?? []).flatMap(
     (binding) => binding.paths,
   );
-  const generators = (await distribution.generators?.load()) ?? {};
+  const generators = (await distribution.loadGenerators?.()) ?? {};
   const { surfaced, changed } = writeGeneratorSurface({
     surface: projectGeneratorSurface(paths, generators),
     out: SURFACE_OUT,

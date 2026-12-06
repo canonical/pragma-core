@@ -172,11 +172,12 @@ export interface RetiredFlag {
   readonly replacement: string;
 }
 
-/** The `create` noun a distribution offers, as data. */
-export interface CreateDeclaration {
-  /** The noun's one-line summary on the front door. */
+/** The generators a distribution's `create` noun runs, as data. */
+export interface GeneratorsDeclaration {
+  /** The `create` noun's one-line summary on the front door. */
   readonly summary: string;
-  readonly generators: readonly GeneratorBinding[];
+  /** One binding per `create` noun. */
+  readonly bindings: readonly GeneratorBinding[];
   readonly retired?: readonly RetiredFlag[];
 }
 
@@ -211,16 +212,6 @@ export interface GeneratorSurface {
   >;
 }
 
-/** The generators a distribution's `create` runs. */
-export interface DistributionGenerators {
-  readonly surface: GeneratorSurface;
-  /**
-   * Load the generators, by command path. A loader written in the
-   * distribution's own package, so its generator packages resolve from there.
-   */
-  readonly load: () => Promise<Readonly<Record<string, GeneratorDefinition>>>;
-}
-
 /**
  * A distribution's configuration: its identity, its packs and the nouns they
  * declare, and the lowest config layer every read starts from. It is validated
@@ -236,14 +227,19 @@ export interface DistributionConfig extends RawConfig {
   readonly issuesUrl: string;
   /** The packs the distribution reads, with the stories they supply. */
   readonly packs?: readonly DistributionPack[];
+  /**
+   * What messages call the packs it reads (`design-system packs`); `packs`
+   * when absent.
+   */
+  readonly packsLabel?: string;
   /** What an agent is told about the graph when it connects. */
   readonly orientation?: Orientation;
   /** Wording for the kernel's own verbs, by verb path (`"graph inspect"`). */
   readonly verbs?: Readonly<Record<string, VerbWording>>;
   /** The editor extension `setup lsp` installs. */
   readonly editorExtension?: EditorExtension;
-  /** The `create` noun. Absent, the distribution has none. */
-  readonly create?: CreateDeclaration;
+  /** The generators `create` runs. Absent, there is no `create` noun. */
+  readonly generators?: GeneratorsDeclaration;
 }
 
 /**
@@ -311,6 +307,16 @@ export interface Distribution {
   readonly skillsDir?: URL;
   /** The graph snapshot the package ships. Absent when it ships none. */
   readonly embedded?: EmbeddedSnapshot;
-  /** The generators `config.create` binds. Required when it is declared. */
-  readonly generators?: DistributionGenerators;
+  /**
+   * The build-time projection of the generators `config.generators` binds.
+   * Required when they are declared.
+   */
+  readonly generatorSurface?: GeneratorSurface;
+  /**
+   * Load those generators, by command path — written in the distribution's
+   * own package, so its generator packages resolve from there.
+   */
+  readonly loadGenerators?: () => Promise<
+    Readonly<Record<string, GeneratorDefinition>>
+  >;
 }

@@ -384,6 +384,7 @@ const NOUNS = [
   "info",
   "init",
   "mcp",
+  "menu",
   "ontology",
   "prompt",
   "recipe",

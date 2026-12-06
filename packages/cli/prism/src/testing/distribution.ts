@@ -15,9 +15,11 @@ import type {
   DistributionConfig,
 } from "../kernel/distribution/types.js";
 import {
-  exampleCreate,
+  exampleGeneratorSurface,
   exampleGenerators,
+  loadExampleGenerators,
 } from "./fixtures/example/generators.js";
+import { menuPack } from "./fixtures/example/menus.js";
 import { exampleSnapshot } from "./fixtures/example/snapshot.js";
 import { RECIPE_PREFIXES, recipePack } from "./fixtures/packs/recipe.js";
 
@@ -34,7 +36,7 @@ export const testConfig: DistributionConfig = {
     {
       name: "@example/recipes",
       source: "git+https://example.invalid/recipes.git#main",
-      stories: [recipePack],
+      stories: [recipePack, menuPack],
     },
   ],
   prefixes: { ex: RECIPE_PREFIXES.ex as string },
@@ -49,7 +51,7 @@ export const testConfig: DistributionConfig = {
     domainTools: ["recipe_list", "recipe_lookup"],
     exampleEntity: "ex:pancakes",
   },
-  create: exampleCreate,
+  generators: exampleGenerators,
   editorExtension: {
     title: "Recipes LSP extension",
     label: "Recipes extension",
@@ -89,7 +91,9 @@ export const testDistribution: Distribution = {
     return embedded === undefined ? {} : { embedded };
   })(),
   ...(() => {
-    const generators = exampleGenerators();
-    return generators === undefined ? {} : { generators };
+    const generatorSurface = exampleGeneratorSurface();
+    return generatorSurface === undefined
+      ? {}
+      : { generatorSurface, loadGenerators: loadExampleGenerators };
   })(),
 };
