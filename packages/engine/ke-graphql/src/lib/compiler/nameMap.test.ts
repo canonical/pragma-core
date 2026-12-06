@@ -128,6 +128,21 @@ describe("camelize", () => {
     expect(camelize("HTTP2Server")).toBe("http2Server");
   });
 
+  it.each([
+    ["URLs", "urls"],
+    ["ABCs", "abcs"],
+    ["SKUs", "skus"],
+    ["IDs", "ids"],
+    ["HTMLToPDF", "htmlToPDF"],
+    ["ISO8601Date", "iso8601Date"],
+    ["X509Cert", "x509Cert"],
+    ["HTTP2Server", "http2Server"],
+    ["iOS", "iOS"],
+    ["Us", "us"],
+  ])("camelizes %s as %s", (name, expected) => {
+    expect(camelize(name)).toBe(expected);
+  });
+
   it("leaves a name without a leading capital alone", () => {
     expect(camelize("_Thing")).toBe("_Thing");
     expect(camelize("thing")).toBe("thing");

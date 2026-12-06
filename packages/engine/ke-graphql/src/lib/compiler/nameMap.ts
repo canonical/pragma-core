@@ -63,11 +63,14 @@ export const pluralizeSingular = (name: string): string =>
  * Camelize a PascalCase name: lower-case its leading capital, or its leading
  * run of capitals as one word (SKU → sku, HTTPServer → httpServer,
  * IOStream → ioStream, Product → product). In a run followed by a lower-case
- * letter, the last capital starts the next word and stays.
+ * letter, the last capital starts the next word and stays; a run followed by
+ * a lone lower-case 's' is a plural acronym and is lower-cased whole
+ * (URLs → urls, IDs → ids).
  */
 export const camelize = (name: string): string =>
-  name.replace(/^[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|^[A-Z]/, (head) =>
-    head.toLowerCase(),
+  name.replace(
+    /^[A-Z]{2,}s(?=[A-Z]|[^A-Za-z]|$)|^[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|^[A-Z]/,
+    (head) => head.toLowerCase(),
   );
 
 /**

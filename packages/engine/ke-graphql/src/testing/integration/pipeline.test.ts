@@ -452,6 +452,26 @@ ex:b2 a ex:Boxes .
     expect(w001[0]?.message).toContain("graphqlName");
   });
 
+  it.each([
+    ["SKU", "Sku", "sku"],
+    ["HTTPServer", "HttpServer", "httpServer"],
+  ])(
+    "refuses %s beside %s, which claim one root name (W001)",
+    async (a, b, root) => {
+      const thrown = await compileFixture(`${HEADER}
+ex:${a} a owl:Class .
+ex:${b} a owl:Class .
+ex:i1 a ex:${a} .
+ex:i2 a ex:${b} .
+`).catch((error: unknown) => error);
+      if (!(thrown instanceof CompilationError)) {
+        throw new Error("expected a CompilationError");
+      }
+      const w001 = thrown.diagnostics.filter((d) => d.code === "W001");
+      expect(w001.map((d) => d.message).join("\n")).toContain(`Query.${root}`);
+    },
+  );
+
   it("lets a graphqlName mapping resolve a collision", async () => {
     const result = await compileFixture(
       `${HEADER}
