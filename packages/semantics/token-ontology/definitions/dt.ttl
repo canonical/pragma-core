@@ -289,6 +289,7 @@ dt:providesType
 
 dt:ResolvedValue
     a owl:Class ;
+    graphql:embeddable true ;
     rdfs:label "Resolved Value" ;
     skos:definition "A value a token symbol takes at one position of the permutation space; its identity is the pair (symbol, position)." ;
     skos:note "Nodes are anonymous: naming one would only re-encode the pair." ;

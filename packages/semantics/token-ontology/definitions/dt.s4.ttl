@@ -20,6 +20,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix graphql: <https://pragma.canonical.com/graphql#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix ds:   <https://ds.canonical.com/> .
 @prefix w3c-tokens: <https://dt.canonical.com/w3c-tokens/> .
@@ -46,6 +47,7 @@ dt:Variable
 
 dt:Declaration
     a owl:Class ;
+    graphql:embeddable true ;
     rdfs:label "Declaration" ;
     skos:definition "One variable given one value under one condition." ;
     skos:note "Individuals are ANONYMOUS — identity is the pair (variable x condition), verified unique across all 1,904 web declarations — but the class is named so shapes can target it, as dt:ResolvedValue is." ;
