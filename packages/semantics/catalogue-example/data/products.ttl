@@ -107,6 +107,7 @@ product:pellory-lamp-graphite a schema:Product ;
     schema:brand brand:pellory ;
     schema:manufacturer organization:corrinford-works ;
     schema:offers offer:pellory-lamp-graphite-ostwick ;
+    schema:review review:pellory-lamp-graphite-glare ;
     schema:isSimilarTo product:pellory-lamp-chalk .
 
 product:pellory-lamp-chalk a schema:Product ;

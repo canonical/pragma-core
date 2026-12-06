@@ -48,19 +48,18 @@ schema:address a owl:DatatypeProperty ; rdfs:domain schema:Organization .
 # ── Several values per record ──
 
 # The engine makes a literal-valued field single by default, and a single
-# field returns one value when a record has several. Every literal-valued
-# property that has, or may have, several values on one record is a list:
-# a group varies by several properties, an offer may be taken up in several
-# regions, a product may have several categories, and a name, description
-# or review body may be written in several languages. The language-aware
-# reading of a name or a description is _meta.title(lang) and
-# _meta.comment(lang).
+# field returns one value when a record has several. A group varies by
+# several properties, an offer may be taken up in several regions and a
+# product may have several categories, so those three fields are lists.
+#
+# A name, description or review body may be written in several languages,
+# one per language. Those stay single: with the range rdf:langString above
+# and the shapes' sh:datatype rdf:langString and sh:uniqueLang true, the
+# engine gives each field a lang argument, which answers in that language
+# and falls back to English.
 schema:variesBy       graphql:singular false ; graphql:name "variesBy" .
 schema:eligibleRegion graphql:singular false ; graphql:name "eligibleRegions" .
 schema:category       graphql:singular false .
-schema:name           graphql:singular false .
-schema:description    graphql:singular false .
-schema:reviewBody     graphql:singular false .
 
 # ── Placed on the one class this catalogue uses them on ──
 

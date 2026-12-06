@@ -2,7 +2,7 @@
 @prefix product: <https://example.com/catalogue/product/> .
 @prefix review:  <https://example.com/catalogue/review/> .
 
-# Six reviews of five products. Each rating is a value held inside its
+# Seven reviews of six products, one of them rated by half a star. Each rating is a value held inside its
 # review, a blank node with no name and no page of its own: the one place the
 # catalogue uses a blank node, because schema:Rating is marked embeddable in
 # rules.ttl.
@@ -56,6 +56,16 @@ review:pellory-lamp-sage-cable a schema:Review ;
         schema:bestRating 5
     ] ;
     schema:itemReviewed product:pellory-lamp-sage .
+
+review:pellory-lamp-graphite-glare a schema:Review ;
+    schema:name "No glare, slow to warm up"@en ;
+    schema:reviewBody "The shade keeps the light off the screen. The LED takes a few seconds to reach full brightness."@en ;
+    schema:reviewRating [
+        a schema:Rating ;
+        schema:ratingValue 4.5 ;
+        schema:bestRating 5
+    ] ;
+    schema:itemReviewed product:pellory-lamp-graphite .
 
 review:tolbeck-jar-1l-seal a schema:Review ;
     schema:name "Keeps coffee beans fresh"@en , "Garde le café en grains frais"@fr ;
