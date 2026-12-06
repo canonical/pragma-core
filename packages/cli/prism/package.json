@@ -1,0 +1,124 @@
+{
+  "name": "@canonical/prism-cli",
+  "description": "A command line and MCP server over any knowledge graph, run as the distribution an entry file hands it.",
+  "version": "0.50.0",
+  "type": "module",
+  "module": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    },
+    "./run": {
+      "types": "./src/run.ts",
+      "default": "./dist/src/run.js"
+    },
+    "./build": {
+      "types": "./src/build/index.ts",
+      "default": "./dist/src/build/index.js"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "default": "./dist/src/testing/index.js"
+    },
+    "./testing/setup/*": {
+      "types": "./src/testing/setup/*.ts",
+      "default": "./dist/src/testing/setup/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "prism": "dist/src/bin.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "prism.conf.ts",
+    "!src/**/*.test.ts",
+    "!src/**/__snapshots__",
+    "!src/testing/**",
+    "src/testing/index.ts",
+    "src/testing/setup/*.ts",
+    "src/testing/setupXdgIsolation.ts",
+    "src/testing/setupCallChecking.ts",
+    "src/testing/setupOfflineRegistry.ts",
+    "src/testing/tempRoot.globalSetup.ts",
+    "src/testing/build.globalSetup.ts",
+    "src/testing/prismRoot.ts",
+    "src/testing/helpers/callSchema.ts",
+    "src/testing/helpers/fixtureGraph.ts",
+    "src/testing/helpers/packRuntime.ts",
+    "src/testing/helpers/parity.ts",
+    "src/testing/helpers/projectCli.ts",
+    "src/testing/helpers/projectMcp.ts",
+    "src/testing/helpers/runCli.ts",
+    "src/testing/eval/harness.ts",
+    "src/testing/eval/cases/stable.ts",
+    "src/testing/behavioral/liveReadSurface.ts"
+  ],
+  "author": {
+    "email": "webteam@canonical.com",
+    "name": "Canonical Webteam"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/canonical/pragma-core"
+  },
+  "license": "GPL-3.0",
+  "bugs": {
+    "url": "https://github.com/canonical/pragma-core/issues"
+  },
+  "homepage": "https://github.com/canonical/pragma-core#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "build:all": "bun run build",
+    "check": "bun run check:biome && bun run check:ts && bun run check:webarchitect",
+    "check:webarchitect": "webarchitect tool-ts",
+    "check:fix": "bun run check:biome:fix && bun run check:ts",
+    "check:biome": "biome check",
+    "check:biome:fix": "biome check --write",
+    "check:ts": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "eval": "bun run src/testing/eval/report.ts"
+  },
+  "dependencies": {
+    "@canonical/harnesses": "^0.50.0",
+    "@canonical/ke": "^0.50.0",
+    "@canonical/ke-graphql": "^0.50.0",
+    "@canonical/summon-core": "^0.50.0",
+    "@canonical/task": "^0.50.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "chalk": "^6.0.0",
+    "commander": "^15.0.0",
+    "graphql": "17.1.0",
+    "oxigraph": "^0.5.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@canonical/biome-config": "^0.50.0",
+    "@canonical/typescript-config": "^0.50.0",
+    "@canonical/webarchitect": "^0.50.0",
+    "@types/bun": "^1.3.10",
+    "@types/node": "^26.0.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "peerDependencies": {
+    "vitest": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  }
+}

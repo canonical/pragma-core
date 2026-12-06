@@ -45,6 +45,7 @@
  * release step free of churn.
  */
 
+import "./installDistribution.js";
 import {
   cpSync,
   existsSync,
@@ -59,24 +60,22 @@ import {
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildPackPrefixes } from "../src/capabilities/sources/runUpdate.js";
-import { VERSION } from "../src/constants.js";
-import defaults from "../src/kernel/config/defaults.js";
-import type { PackDeclaration } from "../src/kernel/config/types.js";
-import { buildPack } from "../src/kernel/runtime/graphpack/build.js";
+import type { PackDeclaration } from "@canonical/prism-cli/build";
 import {
+  buildPack,
+  buildPackPrefixes,
   DATA_FILE,
+  distributionDefaults as defaults,
+  detectPrefixClashes,
+  headCommit,
   INDEX_FILE,
   MANIFEST_FILE,
+  parsePackDeclaration,
+  resolvePackage,
   SCHEMA_FILE,
   STORIES_FILE,
-} from "../src/kernel/runtime/graphpack/types.js";
-import { headCommit } from "../src/kernel/runtime/refs/gitOps.js";
-import { parsePackDeclaration } from "../src/kernel/runtime/refs/parseRef.js";
-import {
-  detectPrefixClashes,
-  resolvePackage,
-} from "../src/kernel/runtime/refs/resolve.js";
+  VERSION,
+} from "@canonical/prism-cli/build";
 // The build-environment source decisions — which declared pack resolves from
 // npm here (`SOURCE_OVERRIDES`) and which one IS this repository (`SELF_PACK`)
 // — live in `embedSources.ts`, SHARED with the release parity gate
@@ -280,7 +279,7 @@ function writeBundledSkills(packs: readonly { name: string; root: string }[]): {
 async function readCommittedManifest(): Promise<string | undefined> {
   try {
     const { manifestJson } = await import(
-      "../src/kernel/runtime/graphpack/embedded/pack.manifest.generated.js"
+      "../src/embedded/pack.manifest.generated.js"
     );
     return manifestJson as string;
   } catch {

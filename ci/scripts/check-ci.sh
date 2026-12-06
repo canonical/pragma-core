@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Lints the CI under ci/ and .github/: actionlint and shellcheck block, zizmor
-# reports without blocking until its findings are triaged.
+# Lints the CI under ci/ and .github/: actionlint, shellcheck and zizmor, all
+# three blocking. zizmor reads its rules from .github/zizmor.yml.
 #
 # Runs as the check of the @canonical/ci package, so `lerna run check` and
 # `nx affected -t check` run it in CI and on a contributor's machine alike.
@@ -116,9 +116,9 @@ echo "::group::shellcheck $SHELLCHECK_VERSION (blocking), ${#scripts[@]} scripts
 "$shellcheck" "${scripts[@]}" || status=1
 echo "::endgroup::"
 
-echo "::group::zizmor $ZIZMOR_VERSION (report only)"
-"$zizmor_dir/zizmor" --offline --no-progress .github/workflows "${actions[@]}" ||
-  echo "check-ci: zizmor reported findings (exit $?); they do not fail this check yet"
+echo "::group::zizmor $ZIZMOR_VERSION (blocking)"
+"$zizmor_dir/zizmor" --offline --no-progress --config .github/zizmor.yml \
+  .github/workflows "${actions[@]}" || status=1
 echo "::endgroup::"
 
 exit "$status"

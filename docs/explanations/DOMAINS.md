@@ -184,12 +184,15 @@ in core: they are generators, and a generator is toolchain no matter what its te
 
 | Folder | npm name |
 |---|---|
+| `packages/cli/prism` | `@canonical/prism-cli` |
 | `packages/cli/pragma` | `@canonical/pragma-cli` |
 | `packages/cli/summon` | `@canonical/summon` |
 
 **Belongs here:** a program with a `bin` entry that people or agents invoke, its command grammar,
-and — for `pragma` — the MCP server projected from that same grammar and the embedded graph snapshot
-it answers reads from offline.
+and — for `prism` — the MCP server projected from that same grammar. `prism` is the command line
+over any knowledge graph; `pragma` is one distribution of it: data only (its configuration, nouns,
+skills and the embedded graph snapshot it answers reads from offline) and one entry that hands the
+data to `prism`.
 
 **Does not belong here:** the libraries the binaries are built from. `pragma` compiles a knowledge
 graph, but the compiler is `packages/engine/ke`; `summon` generates code, but the generator

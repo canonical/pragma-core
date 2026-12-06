@@ -36,6 +36,9 @@ concurrency:
   group: release-${{ github.repository }}
   cancel-in-progress: false
 
+# Every job states the access it needs; none is granted by default.
+permissions: {}
+
 jobs:
   build:
     name: Packages build
@@ -43,10 +46,14 @@ jobs:
     # all need this job, so skipping it skips them.
     if: inputs.publish_version == ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Require the main branch
@@ -65,10 +72,14 @@ jobs:
     name: Code quality checks pass
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Set up the environment
@@ -84,10 +95,14 @@ jobs:
     name: Tests pass
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Set up the environment
@@ -105,6 +120,9 @@ jobs:
     # Deployable from main only: DEPLOY_KEY is readable here and on no pull request branch.
     environment: release
     needs: [check, test]
+    # The push goes through the deploy key, not the job's token.
+    permissions:
+      contents: read
     outputs:
       VERSION: ${{ steps.bump.outputs.version }}
     steps:
@@ -112,6 +130,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ssh-key: ${{ secrets.DEPLOY_KEY }}
+          # The deploy key stays for bump-versions' push of the release commit and tag.
+          persist-credentials: true
           fetch-depth: 0
 
       - name: Set up the environment
@@ -161,6 +181,8 @@ jobs:
       - name: Check out the release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
           ref: v${{ env.VERSION }}
           fetch-depth: 0
 
