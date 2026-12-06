@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   ConstraintDescription,
   DescribeShapesOptions,
@@ -6,7 +7,8 @@ import type {
   ShapesDescription,
   Term,
 } from "../types.js";
-import { RDFS_LABEL, SH, SH_VIOLATION } from "./constants.js";
+import checkPatterns from "./checkPatterns.js";
+import { RDF_TYPE, RDFS_LABEL, SH, SH_VIOLATION } from "./constants.js";
 import formatTerm from "./formatTerm.js";
 import readList from "./readList.js";
 import readShapeIds from "./readShapeIds.js";
@@ -90,6 +92,7 @@ function describeShape(
   graph: GraphIndex,
   shape: ShapeModel,
   ids: Map<string, string>,
+  groupIds: Map<string, string>,
 ): ShapeDescription {
   const values = (name: string) =>
     graph.findObjects(shape.term, `${SH}${name}`);
@@ -117,20 +120,54 @@ function describeShape(
     names: sortTerms(values("name")),
     descriptions: sortTerms(values("description")),
     ...(order === undefined ? {} : { order }),
-    ...(group ? { group: formatTerm(group) } : {}),
+    ...(group ? { group: groupIds.get(formatTerm(group)) as string } : {}),
     defaultValues: sortTerms(values("defaultValue")),
     values: shape.values,
   };
 }
 
-/** A property group as data: its labels and its order. */
+/** The prefix of a blank-node group's stable identity. */
+const GROUP_ID = "urn:ke:group:";
+
+/** What a group says, by which a blank group is known. */
+const GROUP_PREDICATES = [
+  `${RDF_TYPE}`,
+  RDFS_LABEL,
+  `${SH}order`,
+  `${SH}name`,
+  `${SH}description`,
+];
+
+/**
+ * A group's stable identity: a named group's IRI; a blank group's
+ * `urn:ke:group:<digest>`, a digest of what it says (its type, labels,
+ * order, names and descriptions, blank values written as `_`),
+ * so it is the same on every load whatever its label in the store. Two
+ * blank groups that say the same thing share it: nothing tells them apart.
+ */
+function groupIdOf(graph: GraphIndex, term: Term): string {
+  if (term.termType === "NamedNode") return term.value;
+  const said = GROUP_PREDICATES.flatMap((predicate) =>
+    graph
+      .findObjects(term, predicate)
+      .map(
+        (value) =>
+          `${predicate} ${value.termType === "BlankNode" ? "_" : formatTerm(value)}`,
+      ),
+  ).sort();
+  return `${GROUP_ID}${createHash("sha256").update(said.join("\n")).digest("hex").slice(0, 32)}`;
+}
+
+/** A property group as data: its identity, labels and order. */
 function describeGroup(
   graph: GraphIndex,
   term: Term,
+  id: string,
 ): PropertyGroupDescription {
   const order = readNumber(graph.findObjects(term, `${SH}order`).at(0));
   return {
     key: formatTerm(term),
+    id,
     term,
     labels: sortTerms(graph.findObjects(term, RDFS_LABEL)),
     ...(order === undefined ? {} : { order }),
@@ -151,30 +188,40 @@ export default function describeShapes(
   options: DescribeShapesOptions = {},
 ): ShapesDescription {
   const profile = resolveProfile(options.profile);
-  const graph = readShapesGraph(shapes);
+  const graph = readShapesGraph(shapes, options.graph);
   const model = readShapes(graph, profile);
+  checkPatterns(shapes, graph, model);
   const ids = readShapeIds(graph, model);
-  // Shapes in the order of their identities, groups in the order of their
-  // IRIs (a blank group after them, by its labels): never by a load-local label.
-  const described = [...model.values()]
-    .map((shape) => describeShape(graph, shape, ids))
-    .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id));
-  const groups = new Map<string, Term>();
+  // Shapes in the order of their identities; named groups in the order of
+  // their IRIs, then blank groups by their labels and identities: never by
+  // a load-local label.
+  const groupTerms = new Map<string, Term>();
   for (const shape of model.values()) {
     const group = graph.findObjects(shape.term, `${SH}group`).at(0);
-    if (group) groups.set(formatTerm(group), group);
+    if (group) groupTerms.set(formatTerm(group), group);
   }
+  const groupIds = new Map(
+    [...groupTerms].map(([key, term]) => [key, groupIdOf(graph, term)]),
+  );
+  const described = [...model.values()]
+    .map((shape) => describeShape(graph, shape, ids, groupIds))
+    .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id));
+  const groups = new Map(
+    [...groupTerms].map(([key, term]) => {
+      const id = groupIds.get(key) as string;
+      return [id, describeGroup(graph, term, id)] as const;
+    }),
+  );
   return {
     profile: profile.name,
     shapes: described,
     groups: [...groups.values()]
-      .map((term) => describeGroup(graph, term))
       .map((group) => ({
         group,
         key:
           group.term.termType === "BlankNode"
-            ? `\uffff${group.labels.map(formatTerm).join(" ")}`
-            : group.key,
+            ? `\uffff${group.labels.map(formatTerm).join(" ")}\u0000${group.id}`
+            : group.id,
       }))
       .sort((a, b) => Number(a.key > b.key) - Number(a.key < b.key))
       .map(({ group }) => group),

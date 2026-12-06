@@ -9,4 +9,8 @@ runs:
   steps:
     - name: Write the report
       shell: bash
-      run: ${{ github.action_path }}/report-left-out.sh "${{ inputs.allow-shrink }}"
+      # The input goes through the environment, not the command line, so no
+      # expression is expanded into the shell script.
+      env:
+        ALLOW_SHRINK: ${{ inputs.allow-shrink }}
+      run: '"$GITHUB_ACTION_PATH/report-left-out.sh" "$ALLOW_SHRINK"'

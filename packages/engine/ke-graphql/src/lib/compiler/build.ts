@@ -65,21 +65,19 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
     }
   }
   if (branches.length > 0) {
-    // Most permissive across branches: min of minCounts, max of maxCounts.
+    // The branches are read at their most permissive (the smallest minimum,
+    // the largest maximum), and that reading holds TOGETHER with the plain
+    // shapes: SHACL is a conjunction, so a branch never loosens a plain
+    // shape's minimum or maximum.
     const branchMin = Math.min(...branches.map((c) => c.minCount ?? 0));
     const branchMax = Math.max(
       ...branches.map((c) => c.maxCount ?? Number.POSITIVE_INFINITY),
     );
-    minCount = Math.min(minCount ?? branchMin, branchMin);
+    minCount = Math.max(minCount ?? 0, branchMin);
     maxCount =
-      maxCount === undefined
-        ? branchMax === Number.POSITIVE_INFINITY
-          ? undefined
-          : branchMax
-        : Math.max(
-            maxCount,
-            branchMax === Number.POSITIVE_INFINITY ? maxCount : branchMax,
-          );
+      branchMax === Number.POSITIVE_INFINITY
+        ? maxCount
+        : Math.min(maxCount ?? branchMax, branchMax);
   }
 
   const classes = [...new Set(direct.flatMap((c) => c.classes ?? []))];

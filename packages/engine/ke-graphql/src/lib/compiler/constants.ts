@@ -74,8 +74,14 @@ export const XSD_PATTERN = `${XSD}pattern`;
  * `shapeGroups` is added. A v2 artifact's rows were read by the compiler's
  * own SHACL queries, which ignored severity, deactivation and implicit class
  * targets: the same sources would compile to a different schema.
+ *
+ * 4 — a shape's group is its stable identity (a named group's IRI, a
+ * blank group's `urn:ke:group:<digest>`), and blank groups are kept; with
+ * a definitions graph every definition and shape row is read from that
+ * graph alone. A v3 artifact has no blank group, and may hold definitions
+ * the data stated.
  */
-export const ARTIFACT_VERSION = 3;
+export const ARTIFACT_VERSION = 4;
 
 // ---------------------------------------------------------------------------
 // Provenance — the seven-line contract block stamped onto the printed SDL:
