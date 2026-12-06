@@ -49,16 +49,16 @@ export default {
 
 Checks the project, for its gate, and exits 1 when anything fails:
 
-1. **configuration**: the configuration loads and every package it names is found; a package's `prism.json` is read when it has one.
-2. **packages**: every Turtle file parses (a failure names the package, the file and the line), and the files under `data/` use only classes and properties some package defines, or the standard vocabularies (RDF, RDFS, OWL, XSD, SHACL, SKOS, Dublin Core terms, the engine's `graphql:` rule terms).
-3. **contract**: the packages are built into a store the way `sources update` builds one, and the schema it serves satisfies the contract of `@canonical/prism-contract`: `satisfiesContract` on its SDL, then every contract field, slots included, asked of one thing in each class that has any.
-4. **shapes**: where the packages declare SHACL shapes, the validation report, counted by severity. A violation fails; a warning is reported and does not. A result names the thing and the property: the store does not record which file a statement came from.
+1. **configuration**: the configuration loads and every package is found, read exactly as a build reads it. With a `prism.lock`, packages resolve at the versions it pins (an edit the lock does not know fails, naming the `update` that fixes it) and an added package is read through its `prism.json` folders; without one, the packs the configuration declares are read from `definitions/` and `data/`, so a declared pack whose manifest names other folders fails. Manifests are read with the package commands' parser; a package with none is a warning.
+2. **packages**: every Turtle file parses (a failure names the package, the file and the line). Every term written in a standard vocabulary (RDF, RDFS, OWL, XSD, SHACL, SKOS, Dublin Core terms, the engine's `graphql:` rule terms) must be one that vocabulary defines, so `rdfs:lable` fails. Every class and property the data uses must be defined in some package's definitions folder; data cannot define its own terms. A term finding names the file and the first line that writes the term.
+3. **contract**: the packages are built into a store the way `sources update` builds one, and the schema it serves satisfies the contract of `@canonical/prism-contract`: `satisfiesContract` on its SDL, every contract field asked once from the query root, then every contract field reachable from each of up to five things per class, and from their class, slots included. A class with no things is a warning; a graph with no things fails. A pack built only for the check is removed afterwards.
+4. **shapes**: where the packages declare SHACL shapes, the validation report, counted by severity. A violation fails; a warning is reported and does not (the verdict is "violation-free", never SHACL's `conforms`, which any warning makes false). A result names the thing and the property: the store does not record which file a statement came from. A shape the engine cannot compile is reported here.
 
-A later check is skipped when an earlier one leaves nothing to check. It needs no `sources update` first. Exit codes: 0 every check passed, 1 a check failed, 2 misuse, 3 the store is unavailable. `prism doctor` checks the machine and the installation; `prism check` checks the project.
+A later check is skipped when an earlier one leaves nothing to check. It needs no `sources update` first. Exit codes: 0 every check passed, 1 a check failed, 2 misuse, 3 the store is unavailable. With `--format json` the envelope's `ok` says the command ran and `data.passed` says whether the project passed. It is not an MCP tool. `prism doctor` checks the machine and the installation; `prism check` checks the project.
 
 ### `prism serve`
 
-Serves the project's store over GraphQL at `/graphql`, for a site to read, until Ctrl-C or SIGTERM:
+Serves the project's pack over GraphQL at `/graphql`, for a site to read, until Ctrl-C or SIGTERM:
 
 ```
 $ prism sources update
@@ -68,11 +68,35 @@ graph ready at http://127.0.0.1:5175/graphql
 
 | Flag | Default | What it does |
 |---|---|---|
-| `--hostname` | `127.0.0.1` | The address to listen on, exactly; `0.0.0.0` listens on every interface. |
+| `--hostname` | `127.0.0.1` | The address to listen on, exactly; `0.0.0.0` or `::` listens on every interface, with a warning on stderr. |
 | `--port` | `5175` | The port; `0` picks a free one and the ready line names it. |
 | `--cors <origin>` | none | An origin whose pages may read the answers, matched exactly; repeat for more. There is no wildcard. |
+| `--allow-host <name>` | none | A host name clients use to reach the server beyond `localhost`, `127.0.0.1`, `[::1]` and the address listened on; repeat for more. |
 
-It is one process that prints one line when it listens and nothing per request, so a site's `dev` script can start it beside its bundler as a named process. It answers queries only: mutations and subscriptions are refused. Introspection is on. It loads nothing from the network, so there is no query explorer. Limits: a request body of 1 MiB, a query of 50,000 characters, a nesting depth of 20, connection pages of at most 100, 2,000 fields per operation, and 10 seconds per request (a slower query is answered with an error; it is not cancelled). Internal errors are answered as `Internal server error`, with no message, stack or path. On a loopback address it answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`. A store that has not been built exits 3 with the `sources update` recovery.
+It is one process that prints one line when it listens and nothing per request, so a site's `dev` script can start it beside its bundler as a named process. When `sources update` points the project at a rebuilt store, it serves the new one and says so on stderr.
+
+What it accepts:
+
+- Queries only, as a POST with `content-type: application/json` and a body `{ "query": "…", "variables": {…}, "operationName": "…" }`. A GET, or a POST of another content type, is refused: those are the requests a page on another site can make a browser send without a preflight. Mutations and subscriptions are refused.
+- Requests addressed to one of its host names only (421 otherwise), so a page whose own name resolves to this machine cannot read the graph.
+- Preflights, private-network ones included, are answered for the `--cors` origins only.
+
+Its limits, each answered with one error:
+
+| Limit | Value |
+|---|---|
+| Request body | 1 MiB |
+| Query text | 50,000 characters |
+| Nesting depth | 20 |
+| Fields per operation, fragments expanded | 2,000 |
+| Connection page | 100 |
+| Values resolved per request | 250,000 |
+| Answer | 16 MiB |
+| Time per request, from its first byte | 10 s |
+| Heap per worker thread | 1 GiB |
+| Open connections | 64; headers within 5 s, idle keep-alive 5 s |
+
+Queries run in two worker threads, each with its own copy of the store. A worker past the deadline, past the value budget or out of memory is stopped, its request answered with an error, and a fresh one started; the listening thread never runs a query, so it keeps answering. Each worker's store validates itself against the shapes it holds, so `Query.validation` and `EntityMeta.violations` answer from its own report. Internal errors are answered as `Internal server error`, with no message, stack or path. Introspection is on; there is no query explorer (the engine's loads its scripts from a CDN). A store that has not been built exits 3 with the `sources update` recovery.
 
 ## Development
 

@@ -35,6 +35,9 @@ export default defineConfig({
         // was), it runs in spawned processes the suite drives end to end, so
         // the in-process instrumentation cannot see it.
         "src/main.ts",
+        // `serve`'s worker thread entry: it runs in worker threads the serve
+        // tests start, where the in-process instrumentation cannot see it.
+        "src/capabilities/serve/serveWorker.ts",
         "src/testing/**",
       ],
       // Ratcheted to the measured floor, rounded down. The gate sat at 50
