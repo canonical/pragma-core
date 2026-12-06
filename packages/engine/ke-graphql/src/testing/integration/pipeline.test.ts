@@ -283,6 +283,63 @@ describe("shacl fixture", () => {
   });
 });
 
+describe("shacl shapes that state no cardinality", () => {
+  const EX = "http://example.org/";
+  const TTL = `
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+ex:Doc a owl:Class . ex:Ref a owl:Class .
+ex:title a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:string .
+ex:note a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:string .
+ex:refs a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref .
+ex:owner a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref .
+ex:editor a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref .
+
+ex:DocShape a sh:NodeShape ; sh:targetClass ex:Doc ;
+  sh:property [ sh:path ex:title ; sh:minCount 1 ] ;
+  sh:property [ sh:path ex:note ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path ex:refs ; sh:minCount 1 ; sh:maxCount 1 ; sh:severity sh:Warning ] ;
+  sh:property [ sh:path ex:owner ; sh:minCount 1 ; sh:maxCount 1 ; sh:deactivated true ] ;
+  sh:property [ sh:path ex:editor ; sh:minCount 1 ; sh:maxCount 1 ; sh:severity sh:Violation ] .
+
+ex:d1 a ex:Doc . ex:r1 a ex:Ref .
+`;
+
+  const cardinality = (result: CompilerResult, property: string) =>
+    result.mapped.ir.properties
+      .get(`${EX}${property}`)
+      ?.classShapes.get(`${EX}Doc`);
+
+  it("keeps a text property single-valued when its shape states no maximum", async () => {
+    const result = await compileFixture(TTL);
+    const doc = result.schema.getType("Doc") as GraphQLObjectType;
+    expect(String(doc.getFields().title?.type)).toBe("String");
+    expect(String(doc.getFields().note?.type)).toBe("String");
+    expect(cardinality(result, "title")?.required).toBe(true);
+  });
+
+  it("reads no cardinality from a warning or deactivated shape", async () => {
+    const result = await compileFixture(TTL);
+    const doc = result.schema.getType("Doc") as GraphQLObjectType;
+    expect(String(doc.getFields().refs?.type)).not.toBe("Ref");
+    expect(String(doc.getFields().owner?.type)).not.toBe("Ref");
+    expect(cardinality(result, "refs")).not.toMatchObject({ required: true });
+    expect(cardinality(result, "refs")?.maxCount).toBeUndefined();
+    expect(cardinality(result, "owner")).toBeUndefined();
+  });
+
+  it("reads cardinality from a shape that states violation severity", async () => {
+    const result = await compileFixture(TTL);
+    const doc = result.schema.getType("Doc") as GraphQLObjectType;
+    expect(String(doc.getFields().editor?.type)).toBe("Ref");
+    expect(cardinality(result, "editor")?.required).toBe(true);
+  });
+});
+
 describe("ds-realistic fixture", () => {
   it("compiles the full hierarchy with synthetic inverses and overrides", async () => {
     const result = await compileFixture(DS_REALISTIC_TTL, {
