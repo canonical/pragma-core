@@ -16,4 +16,8 @@ import { parseRawConfig } from "./schema.js";
 
 const { config, configFile } = installedDistribution();
 
-export default parseRawConfig(config, configFile);
+// The distribution's generators are its declaration, not a layer field, so
+// they are not validated as one (a layer declaring them is refused).
+const { generators: _generators, ...layer } = config;
+
+export default parseRawConfig(layer, configFile);

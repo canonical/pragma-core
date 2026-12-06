@@ -9,18 +9,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GeneratorDefinition } from "@canonical/summon-core";
 import type {
-  CreateDeclaration,
-  DistributionGenerators,
   GeneratorSurface,
+  GeneratorsDeclaration,
 } from "../../../kernel/distribution/types.js";
 import { SNAPSHOT_DIR_ENV } from "./snapshot.js";
 
 /** The file the built projection is written to, in the snapshot directory. */
 export const GENERATOR_SURFACE_FILE = "generators.json";
 
-export const exampleCreate: CreateDeclaration = {
+export const exampleGenerators: GeneratorsDeclaration = {
   summary: "Scaffold components, packages, and apps",
-  generators: [
+  bindings: [
     {
       noun: "component",
       paths: ["component/react", "component/svelte", "component/lit"],
@@ -187,17 +186,15 @@ export async function loadExampleGenerators(): Promise<
 }
 
 /**
- * The example's generators, with the projection built for this run, or
- * `undefined` outside a test run.
+ * The projection built for this run, or `undefined` outside a test run.
  *
- * @returns The generators the example distribution declares.
+ * @returns The example's generator surface.
  * @note Impure — reads the built projection.
  */
-export function exampleGenerators(): DistributionGenerators | undefined {
+export function exampleGeneratorSurface(): GeneratorSurface | undefined {
   const dir = process.env[SNAPSHOT_DIR_ENV];
   if (dir === undefined) return undefined;
-  const surface = JSON.parse(
+  return JSON.parse(
     readFileSync(join(dir, GENERATOR_SURFACE_FILE), "utf-8"),
   ) as GeneratorSurface;
-  return { surface, load: loadExampleGenerators };
 }

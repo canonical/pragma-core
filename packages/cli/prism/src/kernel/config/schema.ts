@@ -107,15 +107,14 @@ export function parseRawConfig(value: unknown, source: string): RawConfig {
       },
     );
   }
-  // Removed-field detection, before validation for the same reason: each field
-  // was accepted and read by NOTHING, so a config still setting one gets a
-  // loud error naming the removed field, not silence. `generators` was ruled
-  // dead (L-OPEN-1): `resolveSources` never read it and the `create` verbs
-  // resolve their generators statically — declaring it only changed what
-  // `config show` printed.
+  // Distribution-only, checked before validation for the same reason: a
+  // project or global layer setting `generators` once changed nothing at all,
+  // and still cannot — the generators `create` runs are the distribution's own
+  // declaration (`DistributionConfig.generators`), with loaders in its package.
+  // A layer still setting it gets a loud error naming the field, not silence.
   if (typeof value === "object" && value !== null && "generators" in value) {
     throw PragmaError.configError(
-      `Invalid config in ${source}: the "generators" field was removed — it was read by nothing. The create verbs resolve their generators statically.`,
+      `Invalid config in ${source}: "generators" cannot be set in a config layer — the generators \`create\` runs are declared by the distribution itself.`,
       {
         recovery: {
           message: `In ${source}, delete the "generators" field.`,

@@ -36,7 +36,7 @@ import {
 import type { GeneratorSurface } from "../kernel/distribution/types.js";
 import { GATE_BUILD_ENV } from "./build.globalSetup.js";
 import {
-  exampleCreate,
+  exampleGenerators,
   loadExampleGenerators,
 } from "./fixtures/example/generators.js";
 
@@ -54,7 +54,7 @@ describe("the committed-codegen CHECK seam (scripts/codegen.ts)", () => {
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), "codegen-check-"));
     surface = projectGeneratorSurface(
-      exampleCreate.generators.flatMap((binding) => binding.paths),
+      exampleGenerators.bindings.flatMap((binding) => binding.paths),
       await loadExampleGenerators(),
     );
     // A build's commit: the render written once, then copied in as the bytes
