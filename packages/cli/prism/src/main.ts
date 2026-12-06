@@ -21,6 +21,7 @@ import {
   PROGRAM_DESCRIPTION,
   VERSION,
 } from "./constants.js";
+import type { CapabilityModule } from "./kernel/spec/types.js";
 
 /**
  * The flags a bare invocation answers itself. `--version` returns earlier; the
@@ -68,6 +69,7 @@ export async function main(): Promise<void> {
   //    candidates → zero bytes); the entity tier reads the active pack's index
   //    (storeless), never the store; `runComplete` never throws.
   if (argv[0] === "__complete") {
+    const project = await readProject();
     const [{ runComplete }, { indexCompletionEnv }, { capabilities }] =
       await Promise.all([
         import("./kernel/completion/complete.js"),
@@ -77,7 +79,7 @@ export async function main(): Promise<void> {
     const words = argv[1] === "--" ? argv.slice(2) : argv.slice(1);
     const matches = await runComplete(
       words,
-      capabilities,
+      (await withProject(capabilities, project)).modules,
       await indexCompletionEnv(process.cwd()),
     );
     if (matches.length > 0) process.stdout.write(`${matches.join("\n")}\n`);
@@ -160,8 +162,12 @@ export async function main(): Promise<void> {
   //    the program builder are NOT loaded yet: the bare-invocation branch
   //    below answers `--help` and the front door from the registry alone, so
   //    the help fast path never pays for the parser it will not run.
+  const project = await readProject();
   const { capabilities } = await import("./capabilities/index.js");
   const args = stripGlobalFlags(argv);
+  // Help and the front door list the project's own nouns too; dispatch
+  // merges them itself, below.
+  const helpTree = await withProject(capabilities, project);
 
   // 6. A bare invocation (no command token — argv empty or only global flags)
   //    prints the curated front door instead of exiting silently. Uses the
@@ -207,7 +213,7 @@ export async function main(): Promise<void> {
     const { formatRootHelp, placedNouns } = await import(
       "./kernel/project/cli/rootHelp.js"
     );
-    const live = capabilities
+    const live = helpTree.modules
       .flatMap((module) => [...module.verbs])
       .filter((verb) => !verb.hidden);
     process.stdout.write(
@@ -218,9 +224,10 @@ export async function main(): Promise<void> {
         VERSION,
         ISSUES_URL,
         globalFlags,
-        placedNouns(capabilities),
+        placedNouns(helpTree.modules),
       )}\n`,
     );
+    writeProjectProblem(helpTree.problem);
     // The front door is a read, so it is where the un-set-up hint belongs: the
     // machine's state is the presence of the global config, and nothing is
     // written to discover it.
@@ -236,8 +243,9 @@ export async function main(): Promise<void> {
   // rendered error; a package story that cannot be used is named on stderr and
   // the command carries on (it is third-party data, and failing here would take
   // `sources update` and `doctor` — the only recoveries — down with it).
-  let modules = capabilities;
-  if (!explicitHelp) {
+  let modules = helpTree.modules;
+  if (explicitHelp) writeProjectProblem(helpTree.problem);
+  else {
     try {
       const { loadEffectiveModules } = await import(
         "./kernel/packs/collect.js"
@@ -493,4 +501,58 @@ async function handleProgramError(
     `${format === "json" ? renderErrorJson(pragmaError) : renderErrorPlain(pragmaError)}\n`,
   );
   process.exitCode = mapExitCode(pragmaError.code);
+}
+
+/**
+ * Read the current project's own nouns and record their stories before the
+ * program loads (the tier setting reads them at load).
+ *
+ * @returns The project's nouns, from the cache when it is current.
+ * @note Impure — reads (and may evaluate) the project config.
+ */
+async function readProject() {
+  const [{ readProjectNouns }, { installProjectStories }] = await Promise.all([
+    import("./kernel/packs/projectNouns.js"),
+    import("./kernel/distribution/registry.js"),
+  ]);
+  const project = await readProjectNouns(process.cwd());
+  installProjectStories(project.stories);
+  return project;
+}
+
+/**
+ * The capabilities with the project's nouns compiled in, for help and
+ * completion, and why they are absent when they could not be.
+ *
+ * @param capabilities - The program's own capabilities.
+ * @param project - The project's nouns.
+ * @returns The modules, and the problem that kept the project's nouns out.
+ */
+async function withProject(
+  capabilities: readonly CapabilityModule[],
+  project: Awaited<ReturnType<typeof readProject>>,
+): Promise<{
+  readonly modules: readonly CapabilityModule[];
+  readonly problem?: string;
+}> {
+  if (project.problem !== undefined) {
+    return { modules: capabilities, problem: project.problem };
+  }
+  const { projectModules } = await import("./kernel/packs/projectNouns.js");
+  try {
+    return { modules: projectModules(capabilities, project) };
+  } catch (error) {
+    return {
+      modules: capabilities,
+      problem: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/** Say on stderr why the project's own commands are not listed. */
+function writeProjectProblem(problem: string | undefined): void {
+  if (problem === undefined) return;
+  process.stderr.write(
+    `\nThis project's own commands are not listed: ${problem}\n`,
+  );
 }

@@ -20,6 +20,9 @@ import type { Distribution } from "./types.js";
 
 let installed: Distribution | undefined;
 
+/** The stories the current project declares, as help and completion read them. */
+let projectStories: readonly PackDefinition[] = [];
+
 /** Whether a module has read the installed distribution yet. */
 let read = false;
 
@@ -46,19 +49,35 @@ export function installDistribution(distribution: Distribution): void {
 }
 
 /**
- * Whether the installed distribution scopes any noun by tier — one of its
- * declared stories carries a `tierScope`. Tier is then a setting worth
- * showing; for a distribution without one it is a setting that does nothing.
+ * Record the stories the current project's config declares, before the
+ * program loads, so what reads them at load (the tier setting) sees them.
+ *
+ * @param stories - The project's stories.
+ * @note Impure — sets module state.
+ */
+export function installProjectStories(
+  stories: readonly PackDefinition[],
+): void {
+  projectStories = stories;
+}
+
+/**
+ * Whether any noun is scoped by tier — one of the distribution's declared
+ * stories, or one of the current project's, carries a `tierScope`. Tier is
+ * then a setting worth showing; elsewhere it is a setting that does nothing.
  *
  * @returns `true` when a declared story declares tier scoping.
  */
 export function distributionScopesTiers(): boolean {
-  return (installedDistribution().config.packs ?? []).some(
-    (pack) =>
-      typeof pack !== "string" &&
-      (pack.stories ?? []).some(
-        (story: PackDefinition) => story.tierScope !== undefined,
-      ),
+  return (
+    projectStories.some((story) => story.tierScope !== undefined) ||
+    (installedDistribution().config.packs ?? []).some(
+      (pack) =>
+        typeof pack !== "string" &&
+        (pack.stories ?? []).some(
+          (story: PackDefinition) => story.tierScope !== undefined,
+        ),
+    )
   );
 }
 

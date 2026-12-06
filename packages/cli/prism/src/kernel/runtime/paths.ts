@@ -41,6 +41,14 @@ export function packsCacheDir(): string {
   return join(cacheDir(), "packs");
 }
 
+/**
+ * `$XDG_CACHE_HOME/<bin>/project-nouns` — each project's nouns as help and
+ * completion read them, keyed by its config's content.
+ */
+export function projectNounsCacheDir(): string {
+  return join(cacheDir(), "project-nouns");
+}
+
 /** `$XDG_CACHE_HOME/<bin>/refs` — cached git-ref checkouts. */
 export function refsCacheDir(): string {
   return join(cacheDir(), "refs");
