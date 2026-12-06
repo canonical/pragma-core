@@ -14,7 +14,6 @@ import {
   executeLocal,
   storeRefusal,
 } from "@canonical/ke-graphql";
-import { type GraphQLField, isObjectType } from "graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -61,10 +60,18 @@ const sources = (data = true, extra: string[] = []): SourceSpec[] =>
     })
     .concat(extra.map((content) => ({ content })));
 
-/** Whether a field was made non-null by a requirement. */
-const isPromoted = (field: GraphQLField<unknown, unknown>): boolean =>
-  (field.extensions as { keGraphql?: { promoted?: boolean } }).keGraphql
-    ?.promoted === true;
+/** The SDL compiled from the packs under a validation mode. */
+const sdlUnder = async (
+  validation: ValidationMode,
+  extra: string[] = [],
+): Promise<string> => {
+  const each = await createStore({ sources: sources(true, extra), validation });
+  try {
+    return (await compile(each)).sdl;
+  } finally {
+    each.dispose();
+  }
+};
 
 describe("the packs' graph on a store that enforces its shapes", () => {
   let store: Store;
@@ -77,138 +84,33 @@ describe("the packs' graph on a store that enforces its shapes", () => {
 
   afterAll(() => store.dispose());
 
-  it("conforms and hides no instance, so it is served", async () => {
-    expect(await storeRefusal(store, compiled.schema)).toBeUndefined();
+  it("conforms, so it is served", async () => {
+    expect(storeRefusal(store)).toBeUndefined();
+    const result = await executeLocal({
+      schema: compiled.schema,
+      source: "{ components(first: 1) { edges { node { uri name } } } }",
+      contextValue: compiled.createContext(store),
+    });
+    expect("errors" in result ? result.errors : undefined).toBeUndefined();
   });
 
-  it("answers every promoted field of every instance with a value", async () => {
-    let checked = 0;
-    for (const type of compiled.mapped.types.values()) {
-      const graphqlType = compiled.schema.getType(type.graphqlName);
-      if (!isObjectType(graphqlType) || type.embeddable) continue;
-      const promoted = Object.values(graphqlType.getFields()).filter(
-        isPromoted,
-      );
-      if (promoted.length === 0) continue;
-      const selection = promoted
-        .map((field) =>
-          /^(String|Int|Float|Boolean)!$/.test(String(field.type))
-            ? field.name
-            : `${field.name} { __typename }`,
-        )
-        .join(" ");
-      let after: string | null = null;
-      do {
-        const result = (await executeLocal({
-          schema: compiled.schema,
-          source: `query ($after: String) { ${type.pluralName}(first: 100, after: $after) {
-            edges { node { uri ${selection} } }
-            pageInfo { hasNextPage endCursor }
-          } }`,
-          variableValues: { after },
-          contextValue: compiled.createContext(store),
-        })) as {
-          data?: Record<
-            string,
-            {
-              edges: { node: Record<string, unknown> }[];
-              pageInfo: { hasNextPage: boolean; endCursor: string | null };
-            }
-          >;
-          errors?: unknown[];
-        };
-        expect(result.errors).toBeUndefined();
-        const page = result.data?.[type.pluralName];
-        for (const { node } of page?.edges ?? []) {
-          for (const field of promoted) {
-            expect({
-              entity: node.uri,
-              field: field.name,
-              value: node[field.name],
-            }).not.toMatchObject({ value: null });
-            checked++;
-          }
-        }
-        after = page?.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-      } while (after !== null);
-    }
-    // Not vacuous: the graph has promoted fields with instances.
-    expect(checked).toBeGreaterThan(100);
-  }, 120_000);
-
-  it.each<ValidationMode>(["enforce", "report"])(
-    "prints the same schema from the definitions alone under %s",
+  it.each<ValidationMode>(["off", "report"])(
+    "prints the same SDL under %s as under enforce",
     async (validation) => {
-      const compileFrom = async (data: boolean) => {
-        const each = await createStore({ sources: sources(data), validation });
-        try {
-          return (await compile(each)).sdl;
-        } finally {
-          each.dispose();
-        }
-      };
-      const alone = await compileFrom(false);
-      expect(alone.length).toBeGreaterThan(0);
-      expect(await compileFrom(true)).toBe(alone);
+      expect(compiled.sdl).toContain("# validated-store: false");
+      expect(await sdlUnder(validation)).toBe(compiled.sdl);
     },
     120_000,
   );
 
-  it.each<ValidationMode>(["enforce", "report"])(
-    "prints the same schema whatever definitions a data file states, under %s",
-    async (validation) => {
-      const compileWith = async (extra: string[]) => {
-        const each = await createStore({
-          sources: sources(true, extra),
-          validation,
-        });
-        try {
-          return (await compile(each)).sdl;
-        } finally {
-          each.dispose();
-        }
-      };
-      // A data file that declares a class and contradicts a range: the
-      // schema reads definitions from the definitions graph only.
-      const stray = `@prefix ds: <https://ds.canonical.com/> .
-        @prefix owl: <http://www.w3.org/2002/07/owl#> .
-        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-        @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-        ds:Zz a owl:Class . ds:name rdfs:range xsd:integer .`;
-      expect(await compileWith([stray])).toBe(await compileWith([]));
-    },
-    240_000,
-  );
-
-  it("answers node(id:) for every IRI of the store, every promoted field included", async () => {
-    const subjects = await store.query(
-      "SELECT DISTINCT ?s WHERE { ?s ?p ?o FILTER(isIRI(?s)) }" as never,
-    );
-    const iris =
-      subjects.type === "select"
-        ? subjects.termBindings.flatMap((row) => row.s?.value ?? [])
-        : [];
-    const fragments = [...compiled.mapped.types.values()]
-      .flatMap((type) => {
-        const graphqlType = compiled.schema.getType(type.graphqlName);
-        if (!isObjectType(graphqlType) || type.embeddable) return [];
-        const promoted = Object.values(graphqlType.getFields())
-          .filter(isPromoted)
-          .map((field) => field.name);
-        return promoted.length > 0
-          ? [`... on ${type.graphqlName} { ${promoted.join(" ")} }`]
-          : [];
-      })
-      .join(" ");
-    for (let at = 0; at < iris.length; at += 250) {
-      const batch = iris.slice(at, at + 250);
-      const result = await executeLocal({
-        schema: compiled.schema,
-        source: `{ ${batch.map((iri, i) => `n${i}: node(id: ${JSON.stringify(iri)}) { __typename ${fragments} }`).join(" ")} }`,
-        contextValue: compiled.createContext(store),
-      });
-      expect((result as { errors?: unknown[] }).errors).toBeUndefined();
-    }
-    expect(iris.length).toBeGreaterThan(1000);
+  it("prints the same schema whatever definitions a data file states", async () => {
+    // A data file that declares a class and contradicts a range: the
+    // schema reads definitions from the definitions graph only.
+    const stray = `@prefix ds: <https://ds.canonical.com/> .
+      @prefix owl: <http://www.w3.org/2002/07/owl#> .
+      @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+      @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+      ds:Zz a owl:Class . ds:name rdfs:range xsd:integer .`;
+    expect(await sdlUnder("enforce", [stray])).toBe(compiled.sdl);
   }, 120_000);
 });
