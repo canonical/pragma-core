@@ -44,7 +44,10 @@ export default defineConfig({
   test: {
     globals: true,
     include: ["src/testing/perf/**/*.test.ts"],
-    setupFiles: ["../prism/src/testing/setupXdgIsolation.ts"],
+    setupFiles: [
+      "./scripts/installDistribution.ts",
+      "../prism/src/testing/setupXdgIsolation.ts",
+    ],
     // Emits `dist/` once if missing — the entry the budgets spawn.
     globalSetup: [
       "./src/testing/build.globalSetup.ts",
