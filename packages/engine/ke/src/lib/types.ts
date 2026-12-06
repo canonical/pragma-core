@@ -189,13 +189,22 @@ export interface StoreConfig {
  *   default graph. The store serves its data whatever the report says: a
  *   shape the validator cannot read makes a failed run (`error` set, no
  *   results), not an exception. No run ever reads a previous report.
+ * - `"enforce"`: validates exactly as `"report"` does, and declares that
+ *   the store's data may be served only while its latest run completed
+ *   with no result at `sh:Violation`. The store still answers every query
+ *   and still holds its report, so what is broken stays readable; a
+ *   consumer that serves the data (a GraphQL schema) reads
+ *   `validationMode` and refuses to serve it while the run failed or has
+ *   a violation. The promise is only "no violation of the shapes loaded":
+ *   the mode makes no field required and needs no particular graph.
+ *   Warnings and infos never refuse.
  *
  * Under SHACL 1.2 a run's `conforms` is false as soon as there is any
  * result, a warning or an info included. Only results at `sh:Violation`
  * severity make data invalid; read the severities, not `conforms`, to tell
  * a broken graph from one that only has warnings.
  */
-export type ValidationMode = "off" | "report";
+export type ValidationMode = "off" | "report" | "enforce";
 
 // ---------------------------------------------------------------------------
 // Resolved source (internal, but exposed for plugins)
@@ -453,6 +462,9 @@ export interface PluginContext {
 
   /** Describe the SHACL shapes in the store (same semantics as Store.describeShapes). */
   describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
+
+  /** How the store validates itself (same as Store.validationMode). */
+  readonly validationMode: ValidationMode;
 }
 
 // ---------------------------------------------------------------------------
@@ -603,10 +615,15 @@ export interface Store {
 
   /**
    * The latest validation run when the store validates itself
-   * (`StoreConfig.validation: "report"`); undefined when validation is off.
-   * It is the same run the validation graph holds.
+   * (`StoreConfig.validation` is `"report"` or `"enforce"`); undefined when
+   * validation is off. During a reload it is the run of the graph still
+   * served, until the new graph is swapped in with its own run. It is the
+   * same run the validation graph holds.
    */
   readonly validation: ValidationReport | undefined;
+
+  /** How the store validates itself: `StoreConfig.validation`, else `"off"`. */
+  readonly validationMode: ValidationMode;
 
   /**
    * Describe, as plain data, the SHACL shapes in the store: what the
@@ -730,6 +747,12 @@ export interface ValidationReport {
 export interface DescribeShapesOptions {
   /** The SHACL version to read the shapes under. Default: "shacl-1.2". */
   profile?: ShaclProfileName;
+  /**
+   * Read the shapes from this named graph only (for example
+   * `DEFINITIONS_GRAPH`), so that shapes found anywhere else describe
+   * nothing. Default: every graph.
+   */
+  graph?: string;
 }
 
 /** How a shape selects its focus nodes. A shape it refers to is named by its stable `id`. */
@@ -798,7 +821,7 @@ export interface ShapeDescription {
   descriptions: Term[];
   /** `sh:order`, when it is a number. */
   order?: number;
-  /** Key of the `sh:group`. */
+  /** The stable identity of the `sh:group` (see `PropertyGroupDescription.id`). */
   group?: string;
   /** `sh:defaultValue` values. */
   defaultValues: Term[];
@@ -809,6 +832,13 @@ export interface ShapeDescription {
 /** A `sh:PropertyGroup` that some shape names. */
 export interface PropertyGroupDescription {
   key: string;
+  /**
+   * The group's stable identity: a named group's IRI; a blank group's
+   * `urn:ke:group:<digest>`, a digest of what it says (type, labels,
+   * order, names, descriptions), the same on every load whatever
+   * its label in the store.
+   */
+  id: string;
   term: Term;
   /** `rdfs:label` values. */
   labels: Term[];
@@ -822,7 +852,7 @@ export interface ShapesDescription {
   profile: ShaclProfileName;
   /** Every shape, ordered by its stable identity (`id`). */
   shapes: ShapeDescription[];
-  /** Every group a shape names, ordered by IRI (blank groups last, by label). */
+  /** Every group a shape names: named ones by IRI, then blank ones by their labels and identities. */
   groups: PropertyGroupDescription[];
 }
 

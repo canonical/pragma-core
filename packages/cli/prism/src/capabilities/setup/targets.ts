@@ -615,8 +615,21 @@ const skillsTarget = defineTarget<SkillsDetection>({
     // The compact line keeps the tally and the reasons and drops the folder
     // paths: the children-derived count would say `2 skill folders` and lose
     // the nine skills and the stale links, which are the row's whole story.
+    // A skill counts as linked only when every one of its paths is, or will
+    // be, this command's link: one left to a foreign link or a hand-placed
+    // copy is not, and saying "1 skill linked" for it reported work not done.
+    const notOurs = new Set(
+      d.actions
+        .filter((a) => a.action === "skipped" && (!a.owned || a.blocked))
+        .map((a) => a.skillName),
+    );
+    const linked = d.skillCount - notOurs.size;
+    const counted =
+      linked === d.skillCount
+        ? `${d.skillCount} ${d.skillCount === 1 ? "skill" : "skills"}`
+        : `${linked} of ${d.skillCount} skills`;
     const summary = [
-      `${d.skillCount} ${d.skillCount === 1 ? "skill" : "skills"} linked into ${d.targets.length} ${d.targets.length === 1 ? "folder" : "folders"}`,
+      `${counted} linked into ${d.targets.length} ${d.targets.length === 1 ? "folder" : "folders"}`,
       ...clauses,
     ].join(", ");
     if (d.actions.some((a) => a.action === "created")) {

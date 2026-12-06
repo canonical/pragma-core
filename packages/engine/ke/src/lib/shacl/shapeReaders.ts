@@ -9,6 +9,20 @@ import type { ConstraintDraft, ReadScope } from "./types.js";
 // The shape-based and logical components: value nodes judged by whether
 // they conform to other shapes.
 
+/**
+ * Refuse a shape-valued parameter whose value is a literal: no literal is a
+ * shape, and reading it as one would make every value node fail.
+ *
+ * @throws When the value is a literal.
+ */
+function requireShape(scope: ReadScope, parameter: string, value: Term): void {
+  if (value.termType === "Literal") {
+    throw new Error(
+      `SHACL: ${formatTerm(scope.shape)} has sh:${parameter} ${formatTerm(value)}, but sh:${parameter} needs a shape (an IRI or a blank node)`,
+    );
+  }
+}
+
 /** `sh:node`: each value node conforms to the shape. */
 export function readNode(scope: ReadScope): ConstraintDraft[] {
   return readParameter(
@@ -16,6 +30,7 @@ export function readNode(scope: ReadScope): ConstraintDraft[] {
     "node",
     "NodeConstraintComponent",
     (value) => {
+      requireShape(scope, "node", value);
       const key = scope.registerShape(value);
       return (compile) =>
         compileValueFilter(
@@ -34,6 +49,7 @@ export function readNot(scope: ReadScope): ConstraintDraft[] {
     "not",
     "NotConstraintComponent",
     (value) => {
+      requireShape(scope, "not", value);
       const key = scope.registerShape(value);
       return (compile) =>
         compileValueFilter(compile, (v) => compile.compileConforms(key, v));

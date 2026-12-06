@@ -37,15 +37,35 @@
  * second row is the other half of the same rule: a project with its own packs
  * has its own graph, and a snapshot of the distribution's is not a substitute
  * for it, stale or not — that project keeps today's behaviour exactly.
+ *
+ * A LOCK FILE comes first, and replaces the table. When the scope the command
+ * runs in has a lock (`lockState.ts`: the project's beside its configuration,
+ * or, outside any project, the global one), the lock names everything that
+ * loads: the pack is read only when the digest recorded at its build equals
+ * the lock on disk, and never the embedded snapshot in its place. A lock that
+ * changed since the build, or a project whose lock was removed since, is
+ * STORE_UNAVAILABLE with the same single recovery, which builds from the lock.
  */
 
 import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import { BIN_NAME, VERSION } from "../../constants.js";
 import type { ConfigLayers } from "../config/types.js";
 import { installedDistribution } from "../distribution/registry.js";
 import { packArtifactsPresent, readManifest } from "./graphpack/manifest.js";
+import {
+  type LockScope,
+  lockDigest,
+  lockScopeFor,
+  readLockText,
+} from "./lockState.js";
 import { packIsOlderThanCli } from "./packVersion.js";
-import { packDir, readActivePack } from "./paths.js";
+import {
+  lockRecordPath,
+  packDir,
+  readActivePack,
+  readPointer,
+} from "./paths.js";
 
 /**
  * A built pack the boot decided to pass over: it was built by an older CLI, and
@@ -112,6 +132,18 @@ export function resolveSources(
   layers: ConfigLayers,
   cwd: string,
 ): SourcesDecision {
+  const scope = lockScopeFor(layers.project?.path, cwd);
+  const lockText = readLockText(scope.lockPath);
+  if (lockText !== undefined) return decideLocked(scope, lockText);
+  if (
+    scope.kind === "project" &&
+    readPointer(lockRecordPath(scope.pointerPath)) !== undefined
+  ) {
+    return {
+      kind: "unavailable",
+      reason: `${basename(scope.lockPath)} was removed since the store was built`,
+    };
+  }
   const contentHash = readActivePack(cwd);
   const shipsSnapshot = installedDistribution().embedded !== undefined;
   if (contentHash !== undefined) {
@@ -162,5 +194,42 @@ export function resolveSources(
   return {
     kind: "unavailable",
     reason: "packs are configured but the store has not been built",
+  };
+}
+
+/**
+ * The decision when a lock applies: the built pack, only if it was built from
+ * exactly this lock.
+ *
+ * @param scope - The lock's scope.
+ * @param lockText - The lock file's contents.
+ * @returns The pack, or why it cannot be read.
+ * @note Impure — reads the lock record and probes the pack cache.
+ */
+function decideLocked(scope: LockScope, lockText: string): SourcesDecision {
+  const name = basename(scope.lockPath);
+  const recorded = readPointer(lockRecordPath(scope.pointerPath));
+  const contentHash = readPointer(scope.pointerPath);
+  if (recorded === undefined || contentHash === undefined) {
+    return {
+      kind: "unavailable",
+      reason: `the store has not been built from ${name}`,
+    };
+  }
+  if (recorded !== lockDigest(lockText)) {
+    return {
+      kind: "unavailable",
+      reason: `${name} has changed since the store was built`,
+    };
+  }
+  const dir = packDir(contentHash);
+  if (readManifest(dir) !== undefined && packArtifactsPresent(dir)) {
+    return { kind: "pack", dir, contentHash };
+  }
+  return {
+    kind: "unavailable",
+    reason: existsSync(dir)
+      ? "the built pack is incomplete — an older or torn build"
+      : "the built pack is missing from the cache",
   };
 }

@@ -1,3 +1,4 @@
+export { DEFINITIONS_GRAPH } from "./constants.js";
 export { default as createNamespace } from "./createNamespace.js";
 export { default as createStore } from "./createStore.js";
 export { default as definePlugin } from "./definePlugin.js";

@@ -6,6 +6,7 @@ import type {
   ValidationReport,
   ValidationResult,
 } from "../types.js";
+import checkPatterns from "./checkPatterns.js";
 import compilePath from "./compilePath.js";
 import compileValidation from "./compileValidation.js";
 import { DEFAULT_DISALLOWED, SH, VARIABLE_PREFIX } from "./constants.js";
@@ -149,6 +150,7 @@ export default function validateGraph(
   const disallowed = profile.resolveDisallowed(options.conformanceDisallows);
   const graph = readShapesGraph(shapes);
   const model = readShapes(graph, profile);
+  checkPatterns(shapes, graph, model);
   const ids = readShapeIds(graph, model);
   const queries = compileValidation(model, {
     disallowed,

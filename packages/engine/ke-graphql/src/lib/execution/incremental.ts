@@ -18,7 +18,9 @@ import {
   experimentalExecuteIncrementally,
   type GraphQLSchema,
   parse,
+  validate,
 } from "graphql";
+import { readsStoreData, refusalError, refusalFor } from "../gate/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import type {
   IncrementalResults,
@@ -63,8 +65,12 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * Execute a query in-process (SSR prefetch, tests, scripts — no HTTP, no
  * serialization). Documents using @defer/@stream go through the incremental
  * executor and return an IncrementalResults stream; everything else returns
- * a plain ExecutionResult. Syntax errors come back as an errors-only result,
- * matching graphql().
+ * a plain ExecutionResult. Syntax errors, and a document the schema does not
+ * validate, come back as an errors-only result, matching graphql(); a
+ * `document` passed in is taken as already validated (the HTTP handler's).
+ * A store that enforces its shapes and cannot be served now is answered
+ * with one STORE_NOT_CONFORMING error and no data (the schema's resolvers
+ * refuse too, for any other executor).
  *
  * @note Impure — resolvers read the store through the context's loaders
  * while the operation executes.
@@ -86,6 +92,10 @@ export const executeLocal = async (
         ],
       } as ExecutionResult;
     }
+    const invalid = validate(args.schema, document);
+    if (invalid.length > 0) {
+      return { errors: invalid };
+    }
   }
   const executionArgs = {
     schema: args.schema,
@@ -94,15 +104,38 @@ export const executeLocal = async (
     contextValue: args.contextValue,
     operationName: args.operationName ?? undefined,
   };
-  if (
+  const run = async (): Promise<LocalExecutionResult> =>
     usesIncrementalDirectives(args.source) ||
     schemaCarriesIncrementalDirectives(args.schema)
-  ) {
-    return (await experimentalExecuteIncrementally(
-      executionArgs,
-    )) as LocalExecutionResult;
+      ? ((await experimentalExecuteIncrementally(
+          executionArgs,
+        )) as LocalExecutionResult)
+      : execute(executionArgs);
+  // An operation that reads no data runs as it is, without waiting for a
+  // lazy store: what it reads is the report or the compiled definitions.
+  if (!readsStoreData(args.schema, document)) {
+    return run();
   }
-  return execute(executionArgs);
+  // A store that enforces its shapes is served only while it conforms and
+  // did not reload while the operation ran: anything else answers one error
+  // and no data. The result is drained before the second look, so @defer
+  // and @stream payloads arrive together. A context with no store (a
+  // custom schema) has nothing to gate.
+  const store = await args.contextValue?.store;
+  if (store?.validationMode !== "enforce") {
+    return run();
+  }
+  const refused = () => refusalFor(store, args.contextValue);
+  const before = refused();
+  if (before) {
+    return { errors: [refusalError(before, args.schema)] };
+  }
+  const executed = await run();
+  const result = isIncrementalResults(executed)
+    ? await mergeIncremental(executed)
+    : executed;
+  const after = refused();
+  return after ? { errors: [refusalError(after, args.schema)] } : result;
 };
 
 const setAtPath = (
