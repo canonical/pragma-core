@@ -22,6 +22,11 @@ import type { ExampleDataset } from "./types.js";
 
 const provider = createExampleProvider();
 
+/** What a connection's edges select when they select only the node. */
+const edgesOf = (nodes: readonly unknown[]) => ({
+  edges: nodes.map((node) => ({ node })),
+});
+
 /** Execute against the default dataset and fail loudly on any GraphQL error. */
 const run = async (
   source: string,
@@ -59,7 +64,7 @@ describe("the schema", () => {
     expect(provider.sdl).toContain("type Station implements Node");
   });
 
-  it("adds no root fields — the contract's five must suffice", () => {
+  it("adds no root fields — the contract's six must suffice", () => {
     const query = provider.schema.getQueryType();
     expect(Object.keys(query?.getFields() ?? {}).sort()).toEqual([
       "node",
@@ -67,6 +72,7 @@ describe("the schema", () => {
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "search",
     ]);
   });
 
@@ -153,19 +159,20 @@ describe("Query.ontologies / ontology", () => {
 
   it("scopes classes and properties to the namespace", async () => {
     const data = await run(
-      `{ ontology(prefix: "geo") { classes { uri } properties { uri } } }`,
+      `{ ontology(prefix: "geo") { classes { edges { node { uri } } } properties { edges { node { uri } } } } }`,
     );
     expect(data.ontology).toEqual({
-      classes: [
+      // By IRI.
+      classes: edgesOf([
         { uri: GEO_POINT_CLASS_URI },
         { uri: "https://geo.example/onto#Zone" },
-      ],
-      properties: [
-        { uri: "https://geo.example/onto#location" },
-        { uri: "https://geo.example/onto#latitude" },
-        { uri: "https://geo.example/onto#longitude" },
+      ]),
+      properties: edgesOf([
         { uri: "https://geo.example/onto#inZone" },
-      ],
+        { uri: "https://geo.example/onto#latitude" },
+        { uri: "https://geo.example/onto#location" },
+        { uri: "https://geo.example/onto#longitude" },
+      ]),
     });
   });
 
@@ -202,88 +209,97 @@ describe("Query.ontologyClass", () => {
       ontologyClass(uri: "metro:Interchange") {
         isAbstract namespace
         superclass { uri }
-        superclasses { uri }
-        subclasses { uri }
+        superclasses { edges { node { uri } } }
+        subclasses { edges { node { uri } } }
       }
     }`);
     expect(data.ontologyClass).toEqual({
       isAbstract: false,
       namespace: "https://metro.example/onto#",
       superclass: { uri: "https://metro.example/onto#Station" },
-      superclasses: [
+      superclasses: edgesOf([
         { uri: "https://metro.example/onto#Station" },
         { uri: "https://metro.example/onto#Stop" },
-      ],
-      subclasses: [],
+      ]),
+      subclasses: edgesOf([]),
     });
   });
 
   it("reports a null superclass and real subclasses for a root class", async () => {
     const data = await run(
-      `{ ontologyClass(uri: "metro:Stop") { isAbstract superclass { uri } superclasses { uri } subclasses { uri } } }`,
+      `{ ontologyClass(uri: "metro:Stop") { isAbstract superclass { uri } superclasses { edges { node { uri } } } subclasses { edges { node { uri } } } } }`,
     );
     expect(data.ontologyClass).toEqual({
       isAbstract: true,
       superclass: null,
-      superclasses: [],
-      subclasses: [{ uri: "https://metro.example/onto#Station" }],
+      superclasses: edgesOf([]),
+      subclasses: edgesOf([{ uri: "https://metro.example/onto#Station" }]),
     });
   });
 
   it("marks own properties own and ancestors' properties inherited", async () => {
     const data = await run(`{
       ontologyClass(uri: "metro:Station") {
-        properties { required singular inherited property { uri } }
+        properties { edges { node { required singular inherited property { uri } } } }
       }
     }`);
-    const properties = (
-      data.ontologyClass as {
-        properties: {
-          required: boolean;
-          singular: boolean;
-          inherited: boolean;
-          property: { uri: string };
-        }[];
-      }
-    ).properties;
-    expect(properties).toEqual([
-      {
-        required: false,
-        singular: true,
-        inherited: false,
-        property: { uri: "https://metro.example/onto#platformCount" },
-      },
-      {
-        required: true,
-        singular: false,
-        inherited: false,
-        property: { uri: "https://metro.example/onto#servesLine" },
-      },
-      {
-        required: false,
-        singular: true,
-        inherited: false,
-        property: { uri: "https://geo.example/onto#location" },
-      },
-      {
-        required: false,
-        singular: true,
-        inherited: false,
-        property: { uri: "https://geo.example/onto#inZone" },
-      },
-      {
-        required: true,
-        singular: true,
-        inherited: true,
-        property: { uri: "https://metro.example/onto#name" },
-      },
-      {
-        required: false,
-        singular: true,
-        inherited: true,
-        property: { uri: "https://metro.example/onto#note" },
-      },
-    ]);
+    const properties = (data.ontologyClass as { properties: unknown })
+      .properties;
+    expect(properties).toEqual(
+      edgesOf([
+        {
+          required: false,
+          singular: true,
+          inherited: false,
+          property: { uri: "https://metro.example/onto#platformCount" },
+        },
+        {
+          required: true,
+          singular: false,
+          inherited: false,
+          property: { uri: "https://metro.example/onto#servesLine" },
+        },
+        {
+          required: false,
+          singular: true,
+          inherited: false,
+          property: { uri: "https://geo.example/onto#location" },
+        },
+        {
+          required: false,
+          singular: true,
+          inherited: false,
+          property: { uri: "https://geo.example/onto#inZone" },
+        },
+        {
+          required: true,
+          singular: true,
+          inherited: true,
+          property: { uri: "https://metro.example/onto#name" },
+        },
+        {
+          required: false,
+          singular: true,
+          inherited: true,
+          property: { uri: "https://metro.example/onto#note" },
+        },
+      ]),
+    );
+  });
+});
+
+describe("Query.search", () => {
+  it("reads a null language as the default", async () => {
+    const data = await run(
+      `{ search(text: "northgate", lang: null) { edges { node { uri } } } }`,
+    );
+    // The station's label first; the line that names it in its description
+    // after.
+    expect(
+      (data.search as { edges: { node: { uri: string } }[] }).edges.map(
+        (edge) => edge.node.uri,
+      )[0],
+    ).toBe(MULTILINGUAL_ENTITY_URI);
   });
 });
 
@@ -838,7 +854,7 @@ describe("_meta.slots", () => {
   it("answers for a class, whose class is the metaclass", async () => {
     const data = await run(
       `{ ontologyClass(uri: "metro:Stop") { _meta { slots {
-          label category description facts { name } parent { name }
+          label category description { text } facts { name } parent { name }
         } } } }`,
     );
     expect(data.ontologyClass).toEqual({
@@ -847,7 +863,9 @@ describe("_meta.slots", () => {
           label: "Stop",
           category: "Class",
           // The comment chain comes before the definition chain.
-          description: "Abstract: instantiate Station or a subclass instead.",
+          description: {
+            text: "Abstract: instantiate Station or a subclass instead.",
+          },
           facts: [],
           parent: null,
         },
@@ -893,12 +911,14 @@ describe("_meta.slots", () => {
         ],
       },
       `{ node(id: "urn:e1") { _meta { slots {
-          fr: description(lang: "fr") en: description
+          fr: description(lang: "fr") { text } en: description { text }
         } } } }`,
     );
     expect(data.node).toEqual({
       // No English and no untagged text: the least tag answers, "de".
-      _meta: { slots: { fr: "Une gare", en: "Ein Bahnhof" } },
+      _meta: {
+        slots: { fr: { text: "Une gare" }, en: { text: "Ein Bahnhof" } },
+      },
     });
   });
 
@@ -1068,7 +1088,7 @@ describe("_meta.slots", () => {
       },
       `{ node(id: "urn:e1") { _meta {
           title label comment definition
-          slots { label description facts { name } }
+          slots { label description { text } facts { name } }
       } } }`,
     );
     expect(data.node).toEqual({
@@ -1080,7 +1100,7 @@ describe("_meta.slots", () => {
         // heading answered the label, so only size is left to show.
         slots: {
           label: "Heading",
-          description: "Note",
+          description: { text: "Note" },
           facts: [{ name: "size" }],
         },
       },
@@ -1138,10 +1158,10 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
         ],
         entities: [],
       },
-      `{ ontologyClass(uri: "urn:C") { properties { property { uri } } } }`,
+      `{ ontologyClass(uri: "urn:C") { properties { edges { node { property { uri } } } } } }`,
     );
     expect(data.ontologyClass).toEqual({
-      properties: [{ property: { uri: "urn:real" } }],
+      properties: edgesOf([{ property: { uri: "urn:real" } }]),
     });
   });
 
@@ -1166,10 +1186,10 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
         properties: [],
         entities: [],
       },
-      `{ ontologyClass(uri: "urn:A") { superclasses { uri } } }`,
+      `{ ontologyClass(uri: "urn:A") { superclasses { edges { node { uri } } } } }`,
     );
     expect(data.ontologyClass).toEqual({
-      superclasses: [{ uri: "urn:B" }],
+      superclasses: edgesOf([{ uri: "urn:B" }]),
     });
   });
 
@@ -1188,9 +1208,12 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
         properties: [],
         entities: [],
       },
-      `{ ontologyClass(uri: "urn:A") { superclass { uri } superclasses { uri } } }`,
+      `{ ontologyClass(uri: "urn:A") { superclass { uri } superclasses { edges { node { uri } } } } }`,
     );
-    expect(data.ontologyClass).toEqual({ superclass: null, superclasses: [] });
+    expect(data.ontologyClass).toEqual({
+      superclass: null,
+      superclasses: edgesOf([]),
+    });
   });
 
   it("makes a class an instance of itself when no metaclass is declared", async () => {

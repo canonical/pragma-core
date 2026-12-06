@@ -21,7 +21,9 @@
 import { buildSchema, isObjectType } from "graphql";
 import {
   type ConnectionArgs,
+  type ConnectionPage,
   sliceConnection,
+  sliceList,
   toCursor,
 } from "./connection.js";
 import {
@@ -32,6 +34,7 @@ import {
   LATITUDE,
   LOCATION,
   LONGITUDE,
+  MAX_MENTION_LINKS,
   META_CLASS_URI,
   PART_OF_NETWORK,
   PLATFORM_COUNT,
@@ -47,6 +50,7 @@ import {
   resolveText,
   resolveTitle,
 } from "./descriptive.js";
+import { decodeTarget, readLinkTargets } from "./links.js";
 import { readProviderSdl } from "./providerSdl.js";
 import {
   type Described,
@@ -81,6 +85,15 @@ interface LangArgs {
   readonly lang: string;
 }
 
+/** Arguments of a TBox list. */
+type ListArgs = Pick<ConnectionArgs, "first" | "after">;
+
+/** Arguments of `Query.search`. */
+interface SearchArgs extends ListArgs {
+  readonly text: string;
+  readonly lang: string | null;
+}
+
 /** Arguments of `EntitySlots.facts`. */
 interface FactArgs {
   readonly first: number | null;
@@ -98,6 +111,39 @@ interface EntityRecord {
   readonly entity: ExampleEntity;
   readonly view: View;
 }
+
+/** Code-unit order of two strings, for a sort. */
+const compareStrings = (a: string, b: string): number =>
+  Number(a > b) - Number(a < b);
+
+/** A page as a connection view: edges with cursors, and the page flags. */
+const pageView = <T>(
+  page: ConnectionPage<T>,
+  identify: (item: T) => string,
+  view: (item: T) => unknown,
+): View => {
+  const edges = page.items.map((item) => ({
+    node: view(item),
+    cursor: toCursor(identify(item)),
+  }));
+  return {
+    edges,
+    pageInfo: {
+      hasNextPage: page.hasNextPage,
+      hasPreviousPage: page.hasPreviousPage,
+      startCursor: edges[0]?.cursor ?? null,
+      endCursor: edges[edges.length - 1]?.cursor ?? null,
+    },
+  };
+};
+
+/** An ordered list paged by `first`/`after`, as a connection view. */
+const listView = <T>(
+  items: readonly T[],
+  identify: (item: T) => string,
+  view: (item: T) => unknown,
+  args: ListArgs,
+): View => pageView(sliceList(items, identify, args), identify, view);
 
 /** The namespace part of an IRI — everything before the local name. */
 const namespaceOf = (uri: string): string =>
@@ -354,6 +400,38 @@ export const createExampleProvider = (
       source.typename,
     );
 
+  /** The `description` slot's text: the description chain's best literal. */
+  const descriptionOf = (source: MetaSource, lang: string): string | null =>
+    resolveText(
+      selectSpeaking(source, selectChains(lineageOf(source.cls)).description)
+        ?.literals,
+      lang,
+    );
+
+  /** The node `node(id:)` resolves an IRI to, or null. */
+  const nodeOf = (iri: string): View | null =>
+    viewByUri.get(iri) ?? nullableClassView(iri);
+
+  /**
+   * The things a text links to: each of its first links' targets read as
+   * written, then with its escapes read, each as an IRI and then as a compact
+   * name; the first reading that names a node wins. Once each, in the order
+   * of the first link.
+   */
+  const mentionsOf = (text: string): View[] => {
+    const mentioned = new Map<string, View>();
+    for (const target of readLinkTargets(text, MAX_MENTION_LINKS)) {
+      const decoded = decodeTarget(target);
+      const iri = [target, decoded, expandUri(target), expandUri(decoded)].find(
+        (candidate) => nodeOf(candidate) !== null,
+      );
+      if (iri !== undefined && !mentioned.has(iri)) {
+        mentioned.set(iri, nodeOf(iri) as View);
+      }
+    }
+    return [...mentioned.values()];
+  };
+
   function slotsView(source: MetaSource): View {
     const lineage = lineageOf(source.cls);
     const chains = selectChains(lineage);
@@ -367,11 +445,12 @@ export const createExampleProvider = (
           source.cls.uri,
           "OntologyClass",
         ),
-      description: (args: LangArgs) =>
-        resolveText(
-          selectSpeaking(source, chains.description)?.literals,
-          args.lang,
-        ),
+      description: (args: LangArgs) => {
+        const text = descriptionOf(source, args.lang);
+        return text === null
+          ? null
+          : { text, mentions: () => mentionsOf(text) };
+      },
       facts: (args: FactArgs) => {
         const used = new Set([
           selectSpeaking(source, chains.title)?.predicate,
@@ -460,12 +539,24 @@ export const createExampleProvider = (
       label: resolveLabel(cls.labels, DEFAULT_LANG),
       definition: resolveLabel(cls.definitions, DEFAULT_LANG),
       superclass: () => nullableClassView(cls.superclasses?.[0]),
-      superclasses: () => ancestorsOf(cls).map(classView),
-      subclasses: () =>
-        dataset.classes
-          .filter((other) => other.superclasses?.includes(cls.uri))
-          .map(classView),
-      properties: () => fieldsOf(cls).map((field) => field.view),
+      superclasses: (args: ListArgs) =>
+        listView(ancestorsOf(cls), (other) => other.uri, classView, args),
+      subclasses: (args: ListArgs) =>
+        listView(
+          dataset.classes
+            .filter((other) => other.superclasses?.includes(cls.uri))
+            .sort((a, b) => compareStrings(a.uri, b.uri)),
+          (other) => other.uri,
+          classView,
+          args,
+        ),
+      properties: (args: ListArgs) =>
+        listView(
+          fieldsOf(cls),
+          (field) => field.uri,
+          (field) => field.view,
+          args,
+        ),
       instances: (args: ConnectionArgs) =>
         connectionView(instancesOf(cls), args),
       instanceCount: () => instancesOf(cls).length,
@@ -544,14 +635,24 @@ export const createExampleProvider = (
     prefix: ontology.prefix,
     namespace: ontology.namespace,
     label: ontology.label ?? null,
-    classes: () =>
-      dataset.classes
-        .filter((cls) => cls.uri.startsWith(ontology.namespace))
-        .map(classView),
-    properties: () =>
-      dataset.properties
-        .filter((property) => property.uri.startsWith(ontology.namespace))
-        .map(propertyView),
+    classes: (args: ListArgs) =>
+      listView(
+        dataset.classes
+          .filter((cls) => cls.uri.startsWith(ontology.namespace))
+          .sort((a, b) => compareStrings(a.uri, b.uri)),
+        (cls) => cls.uri,
+        classView,
+        args,
+      ),
+    properties: (args: ListArgs) =>
+      listView(
+        dataset.properties
+          .filter((property) => property.uri.startsWith(ontology.namespace))
+          .sort((a, b) => compareStrings(a.uri, b.uri)),
+        (property) => property.uri,
+        propertyView,
+        args,
+      ),
   });
 
   // -------------------------------------------------------------------
@@ -587,21 +688,56 @@ export const createExampleProvider = (
   const connectionView = (
     items: readonly EntityRecord[],
     args: ConnectionArgs,
-  ): View => {
-    const page = sliceConnection(items, (record) => record.entity.uri, args);
-    const edges = page.items.map((record) => ({
-      node: record.view,
-      cursor: toCursor(record.entity.uri),
-    }));
-    return {
-      edges,
-      pageInfo: {
-        hasNextPage: page.hasNextPage,
-        hasPreviousPage: page.hasPreviousPage,
-        startCursor: edges[0]?.cursor ?? null,
-        endCursor: edges[edges.length - 1]?.cursor ?? null,
-      },
-    };
+  ): View =>
+    pageView(
+      sliceConnection(items, (record) => record.entity.uri, args),
+      (record) => record.entity.uri,
+      (record) => record.view,
+    );
+
+  /**
+   * The things whose label or description, in `lang`, contains the text,
+   * both lower-cased: an equal label, then a label that starts with it, a
+   * label that contains it, a description that contains it; within each by
+   * the lower-cased label, then by IRI. The text is trimmed, and an empty one
+   * finds nothing. Classes are not searched.
+   */
+  const searchOf = (args: SearchArgs): EntityRecord[] => {
+    const needle = args.text.trim().toLowerCase();
+    if (needle === "") {
+      return [];
+    }
+    const lang = args.lang ?? DEFAULT_LANG;
+    return records
+      .flatMap((record) => {
+        const cls = classByUri.get(record.entity.type) as ExampleClass;
+        const source: MetaSource = {
+          ...record.entity,
+          uri: record.entity.uri,
+          typename: record.entity.typename,
+          cls,
+        };
+        const label = titleOf(source, lang).toLowerCase();
+        const description = descriptionOf(source, lang)?.toLowerCase();
+        const tier =
+          label === needle
+            ? 0
+            : label.startsWith(needle)
+              ? 1
+              : label.includes(needle)
+                ? 2
+                : description?.includes(needle)
+                  ? 3
+                  : undefined;
+        return tier === undefined ? [] : [{ record, tier, label }];
+      })
+      .sort(
+        (a, b) =>
+          a.tier - b.tier ||
+          compareStrings(a.label, b.label) ||
+          compareStrings(a.record.entity.uri, b.record.entity.uri),
+      )
+      .map(({ record }) => record);
   };
 
   /**
@@ -620,7 +756,7 @@ export const createExampleProvider = (
   };
 
   // -------------------------------------------------------------------
-  // The contract's five root fields. Nothing is added to Query: every type
+  // The contract's six root fields. Nothing is added to Query: every type
   // this provider declares is reachable from here.
   // -------------------------------------------------------------------
 
@@ -640,6 +776,13 @@ export const createExampleProvider = (
       const property = propertyByUri.get(expandUri(args.uri));
       return property === undefined ? null : propertyView(property);
     },
+    search: (args: SearchArgs) =>
+      listView(
+        searchOf(args),
+        (record) => record.entity.uri,
+        (record) => record.view,
+        args,
+      ),
   };
 
   return { schema, rootValue, sdl };

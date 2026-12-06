@@ -61,8 +61,8 @@ embeddable `GeoPoint`. `findBreakingChanges(contractOnly, extended)` returns zer
 `satisfiesContract(readProviderSdl())` returns **zero violations**.
 
 **Note what the extension does *not* contain: `extend type Query`.** Every type this
-provider declares is reachable through the contract's own five root fields — `node(id:)`
-and `OntologyClass.instances`. Adding provider root fields would have been easier and
+provider declares is reachable through the contract's own six root fields — `node(id:)`,
+`search` and `OntologyClass.instances`. Adding provider root fields would have been easier and
 would have demonstrated less.
 
 ---
@@ -259,14 +259,21 @@ properties with a value, by local name, without the ones that answered `label` a
 `description`; `selectFactProperties` is the one place presentation hints would change that
 order.
 
+`description` answers its text with the things it links to (`src/lib/provider/links.ts`): the
+targets of its first 100 Markdown links and autolinks, read as written or percent-decoded, as an
+IRI or a compact name, that name an entity or a class. `search` reads each entity's label and
+description through the same functions, ranks the matches as the contract states, and pages them
+like the TBox lists: 50 by default, at most 100.
+
 ---
 
 ## The gate
 
 - `src/testing/integration/contract.test.ts` checks the provider's SDL with `satisfiesContract`,
   runs `checkContractFields` (every field of every contract type, executed), and serves the
-  contract's conformance corpus, converted to a dataset, through `checkCorpusSlots`: the engine
-  answers the same corpus identically in the contract's own tests.
+  contract's conformance corpus, converted to a dataset, through `checkCorpusSlots`,
+  `checkCorpusSearch` and `checkCorpusLists`: the engine answers the same corpus identically in
+  the contract's own tests.
 - `src/testing/integration/lensOperations.test.ts` runs the documentation site's four core lens
   operations, kept as documents in `src/testing/lensOperations/`, and pages through one, checking
   that every cursor is the IRI it pages over.

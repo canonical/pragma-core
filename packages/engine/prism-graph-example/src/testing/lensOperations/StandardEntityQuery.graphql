@@ -2,7 +2,11 @@ query StandardEntityQuery($uri: ID!, $classUri: String!) {
   boundClass: ontologyClass(uri: $classUri) {
     uri
     subclasses {
-      uri
+      edges {
+        node {
+          uri
+        }
+      }
     }
   }
   node(id: $uri) {

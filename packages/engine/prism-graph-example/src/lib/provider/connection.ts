@@ -10,7 +10,11 @@
  * present in any connection-shaped spec.
  */
 
-import { DEFAULT_PAGE_SIZE } from "./constants.js";
+import {
+  DEFAULT_PAGE_SIZE,
+  LIST_PAGE_SIZE,
+  MAX_LIST_PAGE_SIZE,
+} from "./constants.js";
 
 /** Arguments of a Relay connection field. */
 export interface ConnectionArgs {
@@ -123,4 +127,28 @@ export const sliceConnection = <T>(
     requestedLast !== null ? cursorWindow.length > requestedLast : start > 0;
 
   return { items: window, hasNextPage, hasPreviousPage };
+};
+
+/**
+ * Slice an ordered list by `first` and `after` alone, as the contract pages
+ * the TBox lists and search: `first` omitted (or null) is 50, above 100 is
+ * 100, negative is an error; `after` resumes after its item, and a cursor the
+ * list does not hold starts from the head.
+ */
+export const sliceList = <T>(
+  items: readonly T[],
+  identify: (item: T) => string,
+  args: Pick<ConnectionArgs, "first" | "after">,
+): ConnectionPage<T> => {
+  const requested = args.first ?? LIST_PAGE_SIZE;
+  if (requested < 0) {
+    throw new Error(`first must not be negative (received ${requested})`);
+  }
+  const first = Math.min(requested, MAX_LIST_PAGE_SIZE);
+  const start = indexOfCursor(items, identify, args.after) + 1;
+  return {
+    items: items.slice(start, start + first),
+    hasNextPage: items.length - start > first,
+    hasPreviousPage: false,
+  };
 };

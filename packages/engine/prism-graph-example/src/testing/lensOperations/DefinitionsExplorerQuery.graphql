@@ -3,8 +3,12 @@ query DefinitionsExplorerQuery($uri: String!, $hasTerm: Boolean!) {
     prefix
     namespace
     classes {
-      uri
-      isAbstract
+      edges {
+        node {
+          uri
+          isAbstract
+        }
+      }
     }
     ...TermRail_ontologies
     ...HierarchyWell_ontologies
@@ -23,21 +27,29 @@ fragment HierarchyWell_ontologies on Ontology {
   prefix
   namespace
   classes {
-    uri
-    label
-    isAbstract
-    superclass {
-      uri
+    edges {
+      node {
+        uri
+        label
+        isAbstract
+        superclass {
+          uri
+        }
+      }
     }
   }
   properties {
-    uri
-    label
-    kind
-    domain {
-      uri
+    edges {
+      node {
+        uri
+        label
+        kind
+        domain {
+          uri
+        }
+        range
+      }
     }
-    range
   }
 }
 
@@ -53,23 +65,35 @@ fragment TermInspector_class on OntologyClass {
     label
   }
   superclasses {
-    uri
-    label
+    edges {
+      node {
+        uri
+        label
+      }
+    }
   }
   subclasses {
-    uri
-    label
+    edges {
+      node {
+        uri
+        label
+      }
+    }
   }
   properties {
-    required
-    singular
-    inherited
-    property {
-      uri
-      label
-      definition
-      range
-      kind
+    edges {
+      node {
+        required
+        singular
+        inherited
+        property {
+          uri
+          label
+          definition
+          range
+          kind
+        }
+      }
     }
   }
   instances(first: 12) {
@@ -115,14 +139,22 @@ fragment TermRail_ontologies on Ontology {
   label
   namespace
   classes {
-    uri
-    label
-    isAbstract
-    instanceCount
+    edges {
+      node {
+        uri
+        label
+        isAbstract
+        instanceCount
+      }
+    }
   }
   properties {
-    uri
-    label
-    kind
+    edges {
+      node {
+        uri
+        label
+        kind
+      }
+    }
   }
 }
