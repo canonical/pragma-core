@@ -54,6 +54,7 @@ import {
 } from "./descriptive.js";
 import { readProviderSdl } from "./providerSdl.js";
 import readLinkTargets from "./readLinkTargets.js";
+import resolveLang from "./resolveLang.js";
 import {
   type Described,
   isRef,
@@ -74,14 +75,6 @@ import type {
   ExampleRef,
   LangMap,
 } from "./types.js";
-
-/**
- * The language tags a search accepts: the shape of a BCP 47 tag (a primary
- * subtag of letters, then subtags of letters and digits, each of one to eight
- * characters, joined by `-`), at most 35 characters long.
- */
-const LANGUAGE_TAG = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/;
-const MAX_LANGUAGE_TAG = 35;
 
 /**
  * A view object: scalars, nested views, and zero-argument thunks. The schema
@@ -359,7 +352,7 @@ export const createExampleProvider = (
     value: (args: LangArgs) =>
       typeof value === "string"
         ? value
-        : (resolveText(value, args.lang) as string),
+        : (resolveText(value, resolveLang(args)) as string),
     node,
   });
 
@@ -443,16 +436,16 @@ export const createExampleProvider = (
     const chains = selectChains(lineage);
     const pointer = (chain: readonly string[]) => pointerOf(source, chain);
     return {
-      label: (args: LangArgs) => titleOf(source, args.lang),
+      label: (args: LangArgs) => titleOf(source, resolveLang(args)),
       category: (args: LangArgs) =>
         resolveTitle(
           source.cls.labels,
-          args.lang,
+          resolveLang(args),
           source.cls.uri,
           "OntologyClass",
         ),
       description: (args: LangArgs) => {
-        const text = readDescription(source, args.lang);
+        const text = readDescription(source, resolveLang(args));
         return text === null
           ? null
           : { text, mentions: () => readMentions(text) };
@@ -484,13 +477,13 @@ export const createExampleProvider = (
     const literals = (chain: readonly string[]) =>
       selectSpeaking(source, chain)?.literals;
     return {
-      title: (args: LangArgs) => titleOf(source, args.lang),
+      title: (args: LangArgs) => titleOf(source, resolveLang(args)),
       label: (args: LangArgs) =>
-        resolveLabel(literals(chains.label), args.lang),
+        resolveLabel(literals(chains.label), resolveLang(args)),
       comment: (args: LangArgs) =>
-        resolveLabel(literals(chains.comment), args.lang),
+        resolveLabel(literals(chains.comment), resolveLang(args)),
       definition: (args: LangArgs) =>
-        resolveLabel(literals(chains.definition), args.lang),
+        resolveLabel(literals(chains.definition), resolveLang(args)),
       slots: () => slotsView(source),
       // The compact display form of this entity's IRI, and the contract fixes
       // what an embeddable answers: "for a value with no IRI at all (an
@@ -709,12 +702,7 @@ export const createExampleProvider = (
    * finds nothing. Classes are not searched.
    */
   const searchRecords = (args: SearchArgs): EntityRecord[] => {
-    const lang = args.lang ?? DEFAULT_LANG;
-    if (lang.length > MAX_LANGUAGE_TAG || !LANGUAGE_TAG.test(lang)) {
-      throw new Error(
-        `Argument "lang" must be a language tag of at most ${MAX_LANGUAGE_TAG} characters`,
-      );
-    }
+    const lang = resolveLang(args);
     const needle = args.text.trim().toLowerCase();
     if (needle === "") {
       return [];

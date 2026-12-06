@@ -63,7 +63,32 @@ describe("readLinkTargets, CommonMark details", () => {
     ).toEqual(["x:a(1)", "x:b(2)", "x:c"]);
   });
 
-  it("reads an unclosed bracketed target as empty, and an unclosed autolink as nothing", () => {
+  it("reads no link without its closing parenthesis or bracket", () => {
+    expect(
+      readLinkTargets(
+        '[a](x:a b) [b](<x b> [c](x:(c [d](x:d "title") [e](x:e',
+        100,
+      ),
+    ).toEqual(["x:d"]);
+  });
+
+  it("reads a title with an escaped quote, and no link whose title never closes", () => {
+    expect(readLinkTargets('[f](x:f "a \\" b") [g](x:g "open', 100)).toEqual([
+      "x:f",
+    ]);
+  });
+
+  it("drops a link the read limit cuts, rather than read part of its target", () => {
+    const filler = "x".repeat(100_000 - "[a](x:a".length);
+    expect(readLinkTargets(`${filler}[a](x:abc)`, 100)).toEqual([]);
+  });
+
+  it("reads the inner link of a link, and no link across a blank line", () => {
+    expect(readLinkTargets("[a [b](x:b) c](x:a)", 100)).toEqual(["x:b"]);
+    expect(readLinkTargets("[a\n \nb](x:a) [c\nd](x:c)", 100)).toEqual(["x:c"]);
+  });
+
+  it("reads an unclosed bracketed target and an unclosed autolink as nothing", () => {
     expect(readLinkTargets("[a](<x:a [b](x:b) <x:c", 100)).toEqual(["x:b"]);
   });
 

@@ -50,5 +50,6 @@ export {
   type CustomDatatypes,
   default as isDatatypeWithin,
 } from "./isDatatypeWithin.js";
+export { default as resolveLang } from "./resolveLang.js";
 export { default as resolveShapeSpec } from "./resolveShapeSpec.js";
 export type * from "./types.js";

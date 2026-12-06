@@ -57,8 +57,22 @@ const LINKER_TEXT = [
   "`[code](corpus:dangling)` and ``<corpus:many>``, and an escaped",
   "\\[bracket](corpus:ruled). Links with brackets in their text,",
   "[[d]](corpus:defined) and [a [b] c](corpus:versioned), and a target with",
-  `escaped parentheses, [p](${NS}paren\\(x\\)).`,
+  `escaped parentheses, [p](${NS}paren\\(x\\)). Not links either: a target`,
+  "followed by more, [a](corpus:pref b), a bracketed target with no closing",
+  "parenthesis, [a](<corpus:ruled>, which leaves an autolink, a target with",
+  "an unclosed parenthesis,",
+  "[a](corpus:(pref ), a link in a link's text, of which only the inner",
+  "counts, [outer [inner](corpus:b) text](corpus:many), and a link's text",
+  "across a blank line, [one\n\ntwo](corpus:dangling). Last, a link that",
+  "never closes: [a](corpus:pref",
 ].join(" ");
+
+/**
+ * A text whose one link straddles the 100,000th code unit: read up to there,
+ * its target would be `corpus:a`, a thing; whole, it is `corpus:abc`,
+ * nothing. A link the read limit cuts is no link.
+ */
+const CAPPED_TEXT = `${"x".repeat(100_000 - "[a](corpus:a".length)}[a](corpus:abc)`;
 
 /** A text whose only link to a thing comes after 100 other links. */
 const CROWDED_TEXT = [
@@ -279,6 +293,14 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         [`${RDFS}comment`]: [text(CROWDED_TEXT)],
       },
     },
+    {
+      iri: c("capped"),
+      type: c("Thing"),
+      values: {
+        [`${RDFS}label`]: [text("Capped")],
+        [`${RDFS}comment`]: [text(CAPPED_TEXT)],
+      },
+    },
     // Search ranks these: an equal label, labels that start with the text,
     // labels that contain it (two alike, so their IRIs decide), and a
     // description that contains it.
@@ -355,6 +377,21 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       type: c("Thing"),
       values: { [`${RDFS}label`]: [text("Parenthesised")] },
     },
+    // Asserted with two equally specific classes, in both orders: served as
+    // Overrider, the lesser IRI, so its label is its rdfs:label, never the
+    // title Ruled would read.
+    ...[
+      ["tiedTypesA", [c("Ruled"), c("Overrider")]],
+      ["tiedTypesB", [c("Overrider"), c("Ruled")]],
+    ].map(([local, types]) => ({
+      iri: c(local as string),
+      type: c("Overrider"),
+      types: types as string[],
+      values: {
+        [c("title")]: [text("Yankee")],
+        [`${RDFS}label`]: [text("Bravo two")],
+      },
+    })),
     // Asserted with two classes, in both orders: served as Ruled, the more
     // specific, so its label is its title, never its rdfs:label.
     ...[
@@ -595,6 +632,9 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         c("defined"),
         c("versioned"),
         c("paren(x)"),
+        // `[a](<corpus:ruled>` is no inline link, but `<corpus:ruled>` is an
+        // autolink, as CommonMark reads it.
+        c("ruled"),
       ],
       facts: [],
       location: null,
@@ -614,6 +654,24 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       description: CROWDED_TEXT,
       descriptionFr: CROWDED_TEXT,
       // Only the first 100 links are read: the link to a is the 101st.
+      mentions: [],
+      facts: [],
+      location: null,
+      parent: null,
+      status: null,
+      version: null,
+    },
+    [c("capped")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
+      label: "Capped",
+      labelFr: "Capped",
+      category: "Thing",
+      categoryFr: "Chose",
+      description: CAPPED_TEXT,
+      descriptionFr: CAPPED_TEXT,
       mentions: [],
       facts: [],
       location: null,
@@ -664,6 +722,8 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
     // is served as, and only by that.
     { text: "zulu", matches: [c("twoTypesA"), c("twoTypesB")] },
     { text: "alpha two", matches: [] },
+    { text: "bravo two", matches: [c("tiedTypesA"), c("tiedTypesB")] },
+    { text: "yankee", matches: [] },
     { text: "  ranked two  ", matches: [c("rankB")] },
     // The label is read in the language asked for.
     { text: "classé", matches: [] },

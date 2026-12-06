@@ -140,9 +140,7 @@ type Query {
 the instances `node(id:)` resolves; classes are not searched. The label and the description are
 read as `slots.label(lang)` and `slots.description(lang)` read them, and compared with the text in
 their Unicode lower-case form. The text is literal, no character in it has a special meaning, and
-it is trimmed; a text that is then empty matches nothing. `lang` must be a language tag of BCP 47's
-shape (subtags of one to eight letters or digits joined by `-`, the first of letters only), at
-most 35 characters long; any other is an error.
+it is trimmed; a text that is then empty matches nothing.
 
 | Order | Matches |
 | --- | --- |
@@ -174,6 +172,19 @@ All of them page by `first` and `after` with one rule: `first` omitted answers 5
 above 100 answers 100, a negative `first` is an error, and `after` resumes after the item whose
 edge carried that cursor; a cursor the list does not hold starts again from the first item.
 `first: 0` answers no item. IRI order is code-point order.
+
+### Things of several classes
+
+A thing asserted with several classes is served as one of them: the one with the most ancestors,
+then the least IRI in code-point order. Its `_meta.type`, its slots and search all read it as that
+class.
+
+### Languages
+
+Every `lang` argument takes a language tag of BCP 47's shape (subtags of one to eight letters or
+digits joined by `-`, the first of letters only), at most 35 characters long; a null or omitted one
+means `"en"`, and any other value is an error. Among several literals that rank alike in a
+language, the least in code-point order is read.
 
 ### What is deliberately excluded
 

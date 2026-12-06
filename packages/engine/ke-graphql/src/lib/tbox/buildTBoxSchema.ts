@@ -66,6 +66,7 @@ import {
   type RawText,
   RDFS_COMMENT,
   RDFS_LABEL,
+  resolveLang,
   resolveShapeSpec,
   type ShapeSpec,
   SKOS_DEFINITION,
@@ -106,15 +107,6 @@ interface ClassPropertyValue {
 interface LangArgs {
   lang?: string | null;
 }
-
-/**
- * Normalize the `lang` argument at the resolver boundary. LANG_ARGS defaults
- * `lang` to "en" only when the argument is OMITTED — an EXPLICIT `lang: null`
- * bypasses the default and reaches the resolver as null, where unguarded tag
- * matching would throw (a request-killing error on the non-null `title`).
- * Null and undefined both mean "the default chain", exactly as omission does.
- */
-const resolveLang = (args: LangArgs): string => args.lang ?? DEFAULT_LANG;
 
 /**
  * Get an annotation value on a property by the annotation property's local

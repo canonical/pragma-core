@@ -13,6 +13,7 @@ const ABSENT = "~";
 const formatPosition = (index: number): string =>
   String(index).padStart(4, "0");
 
+/** The class IRIs of some types, as a list of IRI terms for VALUES. */
 const formatTypes = (types: readonly SearchType[]): string =>
   types.map((type) => `<${type.uri}>`).join(" ");
 

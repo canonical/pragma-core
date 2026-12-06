@@ -16,6 +16,15 @@
 #   - root fields ontologies / ontology / ontologyClass / ontologyProperty /
 #     search (buildTBoxSchema.ts) and node(id:) (compiler/wireRelay.ts)
 #
+# A thing asserted with several classes is served as one of them: the one
+# with the most ancestors, then the least IRI in code-point order. Its
+# `_meta.type`, its slots and search all read it as that class.
+#
+# Every `lang` argument takes a language tag of BCP 47's shape (subtags of
+# one to eight letters or digits joined by `-`, the first of letters only), at
+# most 35 characters long; a null or omitted one means "en", and any other
+# value is an error.
+#
 # The TBox lists and search are connections paged by `first` and `after`,
 # with one rule for all of them: `first` omitted answers 50 items, `first`
 # above 100 answers 100, `first: 0` answers no item, a negative `first` is an
@@ -383,9 +392,7 @@ type Query {
 
   `text` is literal: no character in it has a special meaning. It is trimmed
   of white space at both ends, and a text that is then empty matches nothing
-  and answers an empty connection. `lang` must be a language tag of BCP 47's
-  shape (subtags of one to eight letters or digits joined by `-`, the first
-  of letters only), at most 35 characters long; any other is an error.
+  and answers an empty connection.
 
   Best match first: a label equal to the text, then a label that starts with
   it, then a label that contains it, then a description that contains it;

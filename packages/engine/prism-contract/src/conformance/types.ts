@@ -61,7 +61,7 @@ export interface ConformanceNode {
   readonly iri: string;
   /**
    * The class it is served as: of the classes it is asserted with, the one
-   * with the most ancestors, then the least IRI.
+   * with the most ancestors, then the least IRI in code-point order.
    */
   readonly type: string;
   /**

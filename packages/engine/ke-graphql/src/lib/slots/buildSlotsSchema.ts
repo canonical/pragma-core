@@ -50,6 +50,7 @@ import {
   type MappedIR,
   OWL_VERSION_INFO,
   RDFS_LABEL,
+  resolveLang,
   SKOS_BROADER,
   type TripleValue,
 } from "../shared/index.js";
@@ -132,9 +133,6 @@ const decodeTarget = (target: string): string => {
     return target;
   }
 };
-
-/** A null or omitted `lang` means the default, as everywhere on EntityMeta. */
-const resolveLang = (args: LangArgs): string => args.lang ?? DEFAULT_LANG;
 
 /** The display value of a fact: its best literal, else the IRI it holds. */
 const resolveFactValue = (

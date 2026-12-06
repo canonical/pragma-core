@@ -14,6 +14,7 @@ import {
   type EntityValue,
   type MappedField,
   RDF_TYPE,
+  resolveLang,
   type TripleSet,
 } from "../shared/index.js";
 import { coerce } from "./coerce.js";
@@ -94,7 +95,7 @@ export const createDatatypeResolver = (field: MappedField): Resolver => {
     return (parent, args: { lang?: string | null }) =>
       resolveText(
         selectLexicals(parent.triples, [field.propertyUri]),
-        args.lang ?? DEFAULT_LANG,
+        resolveLang(args),
       );
   }
   return (parent, _args, ctx) => {

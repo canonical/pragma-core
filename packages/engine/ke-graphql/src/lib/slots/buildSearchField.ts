@@ -15,6 +15,7 @@ import {
   type EntityValue,
   LIST_ARGS,
   type MappedIR,
+  resolveLang,
 } from "../shared/index.js";
 import buildSearchQuery from "./buildSearchQuery.js";
 import type {
@@ -36,15 +37,6 @@ const MAX_SEARCH_CANDIDATES = 1000;
  * accepts, in UTF-16 code units, which bounds the query it sends.
  */
 const MAX_SEARCH_TEXT = 256;
-
-/**
- * The language tags a search accepts: the shape of a BCP 47 tag (a primary
- * subtag of letters, then subtags of letters and digits, each of one to eight
- * characters, joined by `-`), at most 35 characters long, the longest tag BCP
- * 47 asks implementations to handle.
- */
-const LANGUAGE_TAG = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/;
-const MAX_LANGUAGE_TAG = 35;
 
 /** Arguments of `Query.search`. */
 interface SearchArgs {
@@ -145,12 +137,7 @@ export default function buildSearchField(
         `Argument "text" must be at most ${MAX_SEARCH_TEXT} characters`,
       );
     }
-    const lang = args.lang ?? DEFAULT_LANG;
-    if (lang.length > MAX_LANGUAGE_TAG || !LANGUAGE_TAG.test(lang)) {
-      throw new GraphQLError(
-        `Argument "lang" must be a language tag of at most ${MAX_LANGUAGE_TAG} characters`,
-      );
-    }
+    const lang = resolveLang(args);
     const needle = text.toLowerCase();
     if (needle === "" || hasLoneSurrogate(needle) || groups.length === 0) {
       return [];
