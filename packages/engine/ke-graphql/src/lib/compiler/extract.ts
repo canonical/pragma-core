@@ -340,22 +340,30 @@ export default async function extract(
       (a, b) => Number(a.subject > b.subject) - Number(a.subject < b.subject),
     );
 
-  // ── Q1c: classes the definitions themselves give a direct instance ──
+  // ── Q1c: the instances the definitions themselves state, per class ──
   const definedRows = separated
     ? await select(
         query,
-        `SELECT DISTINCT ?class WHERE {
+        `SELECT ?class (COUNT(?instance) AS ?total) (SUM(IF(isBlank(?instance), 0, 1)) AS ?named) WHERE {
           GRAPH <${DEFINITIONS_GRAPH}> { ?instance <${RDF_TYPE}> ?class }
           ?class <${RDF_TYPE}> <${OWL_CLASS}> .
           FILTER(isIRI(?class))
-        }`,
+        } GROUP BY ?class ORDER BY ?class`,
         diagnostics,
         "Q1c defined instances",
       )
     : [];
-  const definedInstances = definedRows
-    .map((row) => (row.class as Term).value)
-    .sort();
+  // The instances the definitions state: with a definitions graph, the
+  // abstract and embeddable heuristics count these, never the data's.
+  const definedInstances: Array<[string, InstanceStats]> = definedRows.map(
+    (row) => [
+      (row.class as Term).value,
+      {
+        total: getIntValue(row.total) as number,
+        named: getIntValue(row.named) as number,
+      },
+    ],
+  );
 
   // ── Q2: properties with kind, domains, ranges ──
   const propertyRows = await select(

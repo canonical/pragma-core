@@ -323,12 +323,14 @@ export interface RawExtraction {
    */
   undeclaredSubclasses: readonly RawClassAxiom[];
   /**
-   * Declared classes the definitions themselves give a direct instance,
-   * sorted; empty unless the store loaded its definitions into
-   * DEFINITIONS_GRAPH. A class declared abstract here is a compile error on
-   * a store that enforces its shapes, since that instance would vanish.
+   * Per declared class, the direct instances the definitions themselves
+   * state, by class; empty unless the store loaded its definitions into
+   * DEFINITIONS_GRAPH. With a definitions graph the abstract and embeddable
+   * heuristics count these, never the data's, so the schema stays a
+   * function of the definitions; a class declared abstract that has one is
+   * a compile error on a store that enforces its shapes.
    */
-  definedInstances: readonly string[];
+  definedInstances: ReadonlyArray<readonly [string, InstanceStats]>;
   /**
    * The store loaded its definitions into DEFINITIONS_GRAPH: every
    * definition (classes, properties, datatypes, annotations, shapes) was

@@ -490,6 +490,32 @@ describe("data never changes the schema of a store with a definitions graph", ()
     },
   );
 
+  it("infers abstract and embeddable from the instances the definitions state, under report", async () => {
+    const compileWith = async (data: string) => {
+      const store = await createStore({
+        sources: [
+          {
+            content: `${ONTOLOGY}\nex:Part a owl:Class .\n[] a ex:Part .`,
+            graph: DEFINITIONS_GRAPH,
+          },
+          { content: `${HEAD}\n${data}` },
+        ],
+        validation: "report",
+      });
+      try {
+        return (await compile(store)).sdl;
+      } finally {
+        store.dispose();
+      }
+    };
+    const alone = await compileWith("");
+    // Part's only instance in the definitions is a blank node: embeddable.
+    expect(alone).toMatch(/type Part \{[^}]*\}/);
+    expect(/type Part \{[^}]*\}/.exec(alone)?.[0]).not.toContain("uri: ID!");
+    // A named Part in the data changes nothing.
+    expect(await compileWith("ex:p1 a ex:Part .")).toBe(alone);
+  });
+
   it("refuses a store whose data types an instance with a subclass the definitions do not declare", async () => {
     const store = await createStore({
       sources: [

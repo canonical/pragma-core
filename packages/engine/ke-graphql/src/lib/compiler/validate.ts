@@ -72,7 +72,7 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
     if (
       node.isAbstract &&
       ir.extraction.validationMode === "enforce" &&
-      ir.extraction.definedInstances.includes(node.uri)
+      ir.extraction.definedInstances.some(([uri]) => uri === node.uri)
     ) {
       push({
         severity: "error",
