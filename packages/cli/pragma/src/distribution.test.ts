@@ -26,6 +26,9 @@ function filesUnder(dir: string): string[] {
   });
 }
 
+// A lint, not a sandbox: it catches the ways a module is ordinarily
+// referenced, not a determined bypass (a joined path handed to createRequire,
+// a spawned script).
 /** Directories that hold no source of this package's own. */
 const NOT_SOURCE = new Set(["node_modules", "dist", ".nx", "coverage"]);
 
