@@ -23,7 +23,7 @@ import type { ExampleDataset } from "./types.js";
 const provider = createExampleProvider();
 
 /** What a connection's edges select when they select only the node. */
-const edgesOf = (nodes: readonly unknown[]) => ({
+const buildEdges = (nodes: readonly unknown[]) => ({
   edges: nodes.map((node) => ({ node })),
 });
 
@@ -163,11 +163,11 @@ describe("Query.ontologies / ontology", () => {
     );
     expect(data.ontology).toEqual({
       // By IRI.
-      classes: edgesOf([
+      classes: buildEdges([
         { uri: GEO_POINT_CLASS_URI },
         { uri: "https://geo.example/onto#Zone" },
       ]),
-      properties: edgesOf([
+      properties: buildEdges([
         { uri: "https://geo.example/onto#inZone" },
         { uri: "https://geo.example/onto#latitude" },
         { uri: "https://geo.example/onto#location" },
@@ -217,11 +217,11 @@ describe("Query.ontologyClass", () => {
       isAbstract: false,
       namespace: "https://metro.example/onto#",
       superclass: { uri: "https://metro.example/onto#Station" },
-      superclasses: edgesOf([
+      superclasses: buildEdges([
         { uri: "https://metro.example/onto#Station" },
         { uri: "https://metro.example/onto#Stop" },
       ]),
-      subclasses: edgesOf([]),
+      subclasses: buildEdges([]),
     });
   });
 
@@ -232,8 +232,8 @@ describe("Query.ontologyClass", () => {
     expect(data.ontologyClass).toEqual({
       isAbstract: true,
       superclass: null,
-      superclasses: edgesOf([]),
-      subclasses: edgesOf([{ uri: "https://metro.example/onto#Station" }]),
+      superclasses: buildEdges([]),
+      subclasses: buildEdges([{ uri: "https://metro.example/onto#Station" }]),
     });
   });
 
@@ -246,7 +246,7 @@ describe("Query.ontologyClass", () => {
     const properties = (data.ontologyClass as { properties: unknown })
       .properties;
     expect(properties).toEqual(
-      edgesOf([
+      buildEdges([
         {
           required: false,
           singular: true,
@@ -296,9 +296,9 @@ describe("Query.search", () => {
     // The station's label first; the line that names it in its description
     // after.
     expect(
-      (data.search as { edges: { node: { uri: string } }[] }).edges.map(
-        (edge) => edge.node.uri,
-      )[0],
+      (data.search as { edges: { node: { uri: string } }[] }).edges
+        .map((edge) => edge.node.uri)
+        .at(0),
     ).toBe(MULTILINGUAL_ENTITY_URI);
   });
 });
@@ -1161,7 +1161,7 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
       `{ ontologyClass(uri: "urn:C") { properties { edges { node { property { uri } } } } } }`,
     );
     expect(data.ontologyClass).toEqual({
-      properties: edgesOf([{ property: { uri: "urn:real" } }]),
+      properties: buildEdges([{ property: { uri: "urn:real" } }]),
     });
   });
 
@@ -1189,7 +1189,7 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
       `{ ontologyClass(uri: "urn:A") { superclasses { edges { node { uri } } } } }`,
     );
     expect(data.ontologyClass).toEqual({
-      superclasses: edgesOf([{ uri: "urn:B" }]),
+      superclasses: buildEdges([{ uri: "urn:B" }]),
     });
   });
 
@@ -1212,7 +1212,7 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
     );
     expect(data.ontologyClass).toEqual({
       superclass: null,
-      superclasses: edgesOf([]),
+      superclasses: buildEdges([]),
     });
   });
 

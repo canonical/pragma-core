@@ -76,6 +76,14 @@ import type {
 } from "./types.js";
 
 /**
+ * The language tags a search accepts: the shape of a BCP 47 tag (a primary
+ * subtag of letters, then subtags of letters and digits, each of one to eight
+ * characters, joined by `-`), at most 35 characters long.
+ */
+const LANGUAGE_TAG = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/;
+const MAX_LANGUAGE_TAG = 35;
+
+/**
  * A view object: scalars, nested views, and zero-argument thunks. The schema
  * is the type system here — graphql-js checks every field against the SDL at
  * execution time, so restating the SDL in TypeScript would buy nothing.
@@ -115,7 +123,7 @@ interface EntityRecord {
 }
 
 /** A page as a connection view: edges with cursors, and the page flags. */
-const pageView = <T>(
+const buildPageView = <T>(
   page: ConnectionPage<T>,
   identify: (item: T) => string,
   view: (item: T) => unknown,
@@ -136,12 +144,12 @@ const pageView = <T>(
 };
 
 /** An ordered list paged by `first`/`after`, as a connection view. */
-const listView = <T>(
+const buildListView = <T>(
   items: readonly T[],
   identify: (item: T) => string,
   view: (item: T) => unknown,
   args: ListArgs,
-): View => pageView(sliceList(items, identify, args), identify, view);
+): View => buildPageView(sliceList(items, identify, args), identify, view);
 
 /** The namespace part of an IRI — everything before the local name. */
 const namespaceOf = (uri: string): string =>
@@ -399,7 +407,7 @@ export const createExampleProvider = (
     );
 
   /** The `description` slot's text: the description chain's best literal. */
-  const descriptionOf = (source: MetaSource, lang: string): string | null =>
+  const readDescription = (source: MetaSource, lang: string): string | null =>
     resolveText(
       selectSpeaking(source, selectChains(lineageOf(source.cls)).description)
         ?.literals,
@@ -407,7 +415,7 @@ export const createExampleProvider = (
     );
 
   /** The node `node(id:)` resolves an IRI to, or null. */
-  const nodeOf = (iri: string): View | null =>
+  const resolveNode = (iri: string): View | null =>
     viewByUri.get(iri) ?? nullableClassView(iri);
 
   /**
@@ -416,15 +424,15 @@ export const createExampleProvider = (
    * name; the first reading that names a node wins. Once each, in the order
    * of the first link.
    */
-  const mentionsOf = (text: string): View[] => {
+  const readMentions = (text: string): View[] => {
     const mentioned = new Map<string, View>();
     for (const target of readLinkTargets(text, MAX_MENTION_LINKS)) {
       const decoded = decodeTarget(target);
       const iri = [target, decoded, expandUri(target), expandUri(decoded)].find(
-        (candidate) => nodeOf(candidate) !== null,
+        (candidate) => resolveNode(candidate) !== null,
       );
       if (iri !== undefined && !mentioned.has(iri)) {
-        mentioned.set(iri, nodeOf(iri) as View);
+        mentioned.set(iri, resolveNode(iri) as View);
       }
     }
     return [...mentioned.values()];
@@ -444,10 +452,10 @@ export const createExampleProvider = (
           "OntologyClass",
         ),
       description: (args: LangArgs) => {
-        const text = descriptionOf(source, args.lang);
+        const text = readDescription(source, args.lang);
         return text === null
           ? null
-          : { text, mentions: () => mentionsOf(text) };
+          : { text, mentions: () => readMentions(text) };
       },
       facts: (args: FactArgs) => {
         const used = new Set([
@@ -538,9 +546,9 @@ export const createExampleProvider = (
       definition: resolveLabel(cls.definitions, DEFAULT_LANG),
       superclass: () => nullableClassView(cls.superclasses?.[0]),
       superclasses: (args: ListArgs) =>
-        listView(ancestorsOf(cls), (other) => other.uri, classView, args),
+        buildListView(ancestorsOf(cls), (other) => other.uri, classView, args),
       subclasses: (args: ListArgs) =>
-        listView(
+        buildListView(
           dataset.classes
             .filter((other) => other.superclasses?.includes(cls.uri))
             .sort((a, b) => compareCodePoints(a.uri, b.uri)),
@@ -549,7 +557,7 @@ export const createExampleProvider = (
           args,
         ),
       properties: (args: ListArgs) =>
-        listView(
+        buildListView(
           fieldsOf(cls),
           (field) => field.uri,
           (field) => field.view,
@@ -634,7 +642,7 @@ export const createExampleProvider = (
     namespace: ontology.namespace,
     label: ontology.label ?? null,
     classes: (args: ListArgs) =>
-      listView(
+      buildListView(
         dataset.classes
           .filter((cls) => cls.uri.startsWith(ontology.namespace))
           .sort((a, b) => compareCodePoints(a.uri, b.uri)),
@@ -643,7 +651,7 @@ export const createExampleProvider = (
         args,
       ),
     properties: (args: ListArgs) =>
-      listView(
+      buildListView(
         dataset.properties
           .filter((property) => property.uri.startsWith(ontology.namespace))
           .sort((a, b) => compareCodePoints(a.uri, b.uri)),
@@ -687,7 +695,7 @@ export const createExampleProvider = (
     items: readonly EntityRecord[],
     args: ConnectionArgs,
   ): View =>
-    pageView(
+    buildPageView(
       sliceConnection(items, (record) => record.entity.uri, args),
       (record) => record.entity.uri,
       (record) => record.view,
@@ -700,12 +708,17 @@ export const createExampleProvider = (
    * the lower-cased label, then by IRI. The text is trimmed, and an empty one
    * finds nothing. Classes are not searched.
    */
-  const searchOf = (args: SearchArgs): EntityRecord[] => {
+  const searchRecords = (args: SearchArgs): EntityRecord[] => {
+    const lang = args.lang ?? DEFAULT_LANG;
+    if (lang.length > MAX_LANGUAGE_TAG || !LANGUAGE_TAG.test(lang)) {
+      throw new Error(
+        `Argument "lang" must be a language tag of at most ${MAX_LANGUAGE_TAG} characters`,
+      );
+    }
     const needle = args.text.trim().toLowerCase();
     if (needle === "") {
       return [];
     }
-    const lang = args.lang ?? DEFAULT_LANG;
     return records
       .flatMap((record) => {
         const cls = classByUri.get(record.entity.type) as ExampleClass;
@@ -716,7 +729,7 @@ export const createExampleProvider = (
           cls,
         };
         const label = titleOf(source, lang).toLowerCase();
-        const description = descriptionOf(source, lang)?.toLowerCase();
+        const description = readDescription(source, lang)?.toLowerCase();
         const tier =
           label === needle
             ? 0
@@ -775,8 +788,8 @@ export const createExampleProvider = (
       return property === undefined ? null : propertyView(property);
     },
     search: (args: SearchArgs) =>
-      listView(
-        searchOf(args),
+      buildListView(
+        searchRecords(args),
         (record) => record.entity.uri,
         (record) => record.view,
         args,
