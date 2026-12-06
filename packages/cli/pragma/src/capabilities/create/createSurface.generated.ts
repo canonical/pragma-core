@@ -51,7 +51,7 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
       {
         "name": "rendering",
         "type": "select",
-        "message": "Rendering: ssr (on a server) or spa (client-only)",
+        "message": "Rendering: ssr on a server, or spa in the browser only (no server layer, no sitemap)",
         "default": "ssr",
         "choices": [
           {
@@ -86,14 +86,14 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
       {
         "name": "relay",
         "type": "confirm",
-        "message": "Include a Relay (GraphQL) data layer?",
+        "message": "Include a Relay (GraphQL) data layer with a local mock schema?",
         "default": false,
         "group": "Application"
       },
       {
         "name": "demo",
         "type": "confirm",
-        "message": "Include the demo pages?",
+        "message": "Include the demo (login and account pages, page guard, catalog, contact and dashboard examples)?",
         "default": true,
         "group": "Application"
       },

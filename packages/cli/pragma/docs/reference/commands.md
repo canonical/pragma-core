@@ -347,10 +347,10 @@ pragma create application <framework> [app-path] [options]
 | `--no-forms` | — | Include form components. (default: true) |
 | `--no-app-shell` | — | Include the application shell. (default: true) |
 | `--intl` | — | Include internationalisation. (default: false) |
-| `--rendering` | `<ssr\|spa>` | Rendering: ssr (on a server) or spa (client-only). (one of: ssr, spa) (default: ssr) |
+| `--rendering` | `<ssr\|spa>` | Rendering: ssr on a server, or spa in the browser only (no server layer, no sitemap). (one of: ssr, spa) (default: ssr) |
 | `--server` | `<bun\|express>` | Server stack. (frameworks: react) (one of: bun, express) (default: bun) |
-| `--relay` | — | Include a Relay (GraphQL) data layer. (frameworks: react) (default: false) |
-| `--no-demo` | — | Include the demo pages. (frameworks: react) (default: true) |
+| `--relay` | — | Include a Relay (GraphQL) data layer with a local mock schema. (frameworks: react) (default: false) |
+| `--no-demo` | — | Include the demo (login and account pages, page guard, catalog, contact and dashboard examples). (frameworks: react) (default: true) |
 | `--no-run-install` | — | Install dependencies now. (default: true) |
 
 - Store: storeless.
