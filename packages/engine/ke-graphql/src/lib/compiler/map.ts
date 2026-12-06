@@ -22,9 +22,13 @@ import {
   type OntologyIR,
   type PassResult,
   type PropertyNode,
+  RDF,
   RESERVED_TYPE_NAMES,
   type ResolverTemplate,
+  resolveShapeSpec,
+  type ShapeSpec,
   STRUCTURAL_FIELD_NAMES,
+  XSD_SCALARS,
 } from "../shared/index.js";
 import areAllImplementorsEmbeddable from "./areAllImplementorsEmbeddable.js";
 import BidirectionalNameMap from "./BidirectionalNameMap.js";
@@ -332,29 +336,108 @@ const isEmbeddedRange = (state: MapperState, property: PropertyNode): boolean =>
   property.range.kind === "class" &&
   (state.ir.classes.get(property.range.uri)?.embeddable ?? false);
 
+const RDF_LANG_STRING = `${RDF}langString`;
+
+/** The GraphQL scalar a shape's sh:datatype reads as, when it names one. */
+const scalarOfDatatype = (datatype: string): string | undefined =>
+  datatype === RDF_LANG_STRING ? "String" : XSD_SCALARS[datatype];
+
 /**
- * Cardinality of a property on a specific class: per-class SHACL first, EXCEPT
- * on the singular axis, where an explicit tier (custom mapping or
- * graphql:singular) outranks the shape — that is the documented precedence
- * config > annotation > owl > SHACL > kind, which a per-class shape would
- * otherwise invert. `required` and `omit` have no explicit tier, so they stay
- * the shape's to decide.
+ * The field's type on one class once its shapes are read: the range's type,
+ * with `sh:datatype` choosing the scalar where the ontology states no range,
+ * and a single `sh:class` narrowing a singular object field to a subclass of
+ * an abstract range (an interface the subclass's type implements). A
+ * narrowing the type cannot express is left out with a V020 notice, given
+ * once, on the class whose own shape states it. Contradictions between the
+ * shapes and the range are V018 and V019 errors, raised by Pass 3.
  */
-const isSingularOn = (
+const computeShapedFieldType = (
+  state: MapperState,
   property: PropertyNode,
-  classUri: string,
-  ancestors: readonly string[],
-): { singular: boolean; required: boolean; omit: boolean } => {
-  for (const uri of [classUri, ...ancestors]) {
-    const spec = property.classCardinality.get(uri);
-    if (spec) {
-      return {
-        ...spec,
-        singular: property.explicitSingular ?? spec.singular,
-      };
-    }
+  node: ClassNode,
+  spec: ShapeSpec,
+  singular: boolean,
+  typeName: string,
+): FieldTypeSpec => {
+  const base = computeFieldType(state, property);
+  const shaped = spec.datatype ? scalarOfDatatype(spec.datatype) : undefined;
+  if (
+    shaped &&
+    (property.range.kind === "unknown" ||
+      (property.range.kind === "scalar" && property.range.assumed))
+  ) {
+    return { kind: "scalar", name: shaped };
   }
-  return { singular: property.functional, required: false, omit: false };
+  const range = property.range;
+  const narrower = (spec.classes ?? []).filter(
+    (uri) =>
+      range.kind === "class" &&
+      uri !== range.uri &&
+      (state.ir.classes.get(uri)?.ancestors.includes(range.uri) ?? false),
+  );
+  if (range.kind !== "class" || narrower.length === 0) {
+    return base;
+  }
+  const targetName = state.typeNames.get(narrower[0] as string);
+  const expressible =
+    narrower.length === 1 &&
+    singular &&
+    base.kind === "type" &&
+    targetName !== undefined &&
+    (state.ir.classes.get(range.uri) as ClassNode).isAbstract &&
+    !isEmbeddedRange(state, property);
+  if (expressible) {
+    return { kind: "type", name: targetName as string };
+  }
+  if (property.classShapes.get(node.uri)?.classes?.length) {
+    state.diagnostics.push({
+      severity: "info",
+      code: "V020",
+      message: `${typeName}.${getLocalName(property.uri)}: sh:class ${narrower.map(getLocalName).join(", ")} narrows the range ${getLocalName(range.uri)}, which the field's type cannot express (it narrows one singular field whose range is abstract) — the field keeps type ${base.name}`,
+      source: property.uri,
+      phase: PHASE,
+    });
+  }
+  return base;
+};
+
+/** The first text in the language asked for, else untagged, else the first. */
+const pickText = (
+  texts: readonly (readonly [string, string])[] | undefined,
+): string | undefined =>
+  (texts?.find(([, language]) => language === "en") ??
+    texts?.find(([, language]) => language === "") ??
+    texts?.at(0))?.[0];
+
+/**
+ * A field's description: the shape's sh:description, else the property's
+ * definition, then one line of the limits the shapes state.
+ */
+const describeField = (
+  property: PropertyNode,
+  spec: ShapeSpec,
+  list: boolean,
+): string | undefined => {
+  const limits = [
+    list && spec.minCount !== undefined
+      ? `At least ${spec.minCount} ${spec.minCount === 1 ? "value" : "values"}.`
+      : undefined,
+    list && spec.maxCount !== undefined
+      ? `At most ${spec.maxCount} values.`
+      : undefined,
+    spec.oneOf ? `One of: ${spec.oneOf.join(", ")}.` : undefined,
+    spec.pattern ? `Pattern: ${spec.pattern}.` : undefined,
+    spec.minLength !== undefined
+      ? `At least ${spec.minLength} ${spec.minLength === 1 ? "character" : "characters"}.`
+      : undefined,
+    spec.maxLength !== undefined
+      ? `At most ${spec.maxLength} ${spec.maxLength === 1 ? "character" : "characters"}.`
+      : undefined,
+  ].filter((line) => line !== undefined);
+  const prose = pickText(spec.descriptions) ?? property.definition;
+  const parts = [prose, limits.length > 0 ? limits.join(" ") : undefined];
+  const text = parts.filter((part) => part !== undefined).join("\n\n");
+  return text === "" ? undefined : text;
 };
 
 /** Choose the resolver template for a field from its kind, cardinality, and type. */
@@ -434,11 +517,11 @@ const buildFields = (
     if (!property || property.isAnnotation) {
       continue;
     }
-    const { singular, omit } = isSingularOn(property, node.uri, node.ancestors);
+    const spec = resolveShapeSpec(property, node.uri, node.ancestors);
+    const { singular, omit, required } = spec;
     if (omit) {
       continue; // SHACL sh:maxCount 0 (V010)
     }
-    const required = isSingularOn(property, node.uri, node.ancestors).required;
     const embedded = isEmbeddedRange(state, property);
     const list = !singular;
     const name = computeFieldName(state, property, list);
@@ -448,7 +531,14 @@ const buildFields = (
     const nonNull =
       (state.options.nonNullOverrides?.[typeName]?.includes(name) ?? false) ||
       (state.ir.graphql.properties.get(property.uri)?.nonNull ?? false);
-    const fieldType = computeFieldType(state, property);
+    const fieldType = computeShapedFieldType(
+      state,
+      property,
+      node,
+      spec,
+      singular,
+      typeName,
+    );
     // mode "explicit": a field whose range class is compiled but NOT exposed
     // is OMITTED with A008 — not String-fallbacked, which would leak entity
     // IRIs as raw strings, and not fatal, because absence is this mode's
@@ -501,6 +591,13 @@ const buildFields = (
       inverseOf: declaredInverse,
       shaclRequired: required,
       nonNull,
+      description: describeField(property, spec, list),
+      ...(singular &&
+      fieldType.kind === "scalar" &&
+      spec.datatype === RDF_LANG_STRING &&
+      spec.uniqueLang
+        ? { lang: true }
+        : {}),
     });
   }
 

@@ -23,7 +23,7 @@ export {
   headChain,
   type Lexical,
   resolveLabel,
-  resolveLiteral,
+  resolveText,
   resolveTitle,
   selectAnnotatedSource,
   selectDescriptiveChains,

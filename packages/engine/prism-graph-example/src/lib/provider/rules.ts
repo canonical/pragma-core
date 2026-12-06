@@ -19,7 +19,6 @@ import {
   SKOS_DEFINITION,
   SKOS_PREF_LABEL,
 } from "./constants.js";
-import { localName } from "./descriptive.js";
 import type {
   ExampleClass,
   ExampleEntity,
@@ -192,9 +191,10 @@ export const selectShown = (
 };
 
 /**
- * The properties a node of this lineage may show as facts, in display order:
- * every single-valued datatype property the class or an ancestor declares, by
- * local name. The one place presentation hints would change that order.
+ * The properties a node of this lineage may show as facts, in the order of
+ * its fields (`_meta.fields`): the class's own declarations, then each
+ * ancestor's, nearest first, keeping every single-valued datatype property.
+ * The one place presentation hints would change that order.
  */
 export const selectFactProperties = (
   lineage: readonly ExampleClass[],
@@ -207,7 +207,5 @@ export const selectFactProperties = (
       properties.set(property.uri, property);
     }
   }
-  return [...properties.values()].sort((a, b) =>
-    localName(a.uri) < localName(b.uri) ? -1 : 1,
-  );
+  return [...properties.values()];
 };

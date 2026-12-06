@@ -364,10 +364,12 @@ export const resolveLabel = (
 };
 
 /**
- * The best literal for a language: `label(lang)`, else the lexicographically
- * least literal of ANY tag. Null only for an empty list. Pure.
+ * A value-per-language field: the value tagged `lang`, else the untagged
+ * one, else the least by (tag, value), so a query that names no language
+ * still gets a value whenever there is one. Null only when there is none.
+ * Pure.
  */
-export const resolveLiteral = (
+export const resolveText = (
   lexicals: readonly Lexical[],
   lang: string,
 ): string | null =>
@@ -377,7 +379,7 @@ export const resolveLiteral = (
 
 /**
  * `title(lang)` — TOTAL by construction, so the non-null field is safe:
- * {@link resolveLiteral}, else the IRI's local name, else the whole IRI when
+ * {@link resolveText}, else the IRI's local name, else the whole IRI when
  * that local name is empty, else the GraphQL type name when the value has no
  * IRI at all (an embedded blank node). Pure.
  */
@@ -387,7 +389,7 @@ export const resolveTitle = (
   uri: string | null,
   typename: string,
 ): string => {
-  const literal = resolveLiteral(lexicals, lang);
+  const literal = resolveText(lexicals, lang);
   if (literal !== null) {
     return literal;
   }

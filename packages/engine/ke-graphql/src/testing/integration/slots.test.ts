@@ -7,7 +7,7 @@
 import { createTestStore } from "@canonical/ke/testing";
 import { type GraphQLObjectType, type GraphQLSchema, graphql } from "graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compile, createStoreQueryFn } from "../../lib/compiler/index.js";
+import { compile } from "../../lib/compiler/index.js";
 import { type CompilerContext, GRAPHQL } from "../../lib/shared/index.js";
 import { assertData, PREFIXES, SLOTS_TTL } from "../index.js";
 
@@ -20,7 +20,7 @@ let cleanup: () => void;
 beforeAll(async () => {
   const test = await createTestStore({ ttl: SLOTS_TTL, prefixes: PREFIXES });
   cleanup = test.cleanup;
-  const result = await compile(createStoreQueryFn(test.store), PREFIXES, {});
+  const result = await compile(test.store, {});
   schema = result.schema;
   context = result.createContext(test.store);
 });
@@ -346,7 +346,7 @@ describe("the parent of a design-system subcomponent", () => {
 describe("slots beside the graph's own classes", () => {
   const compileTtl = async (ttl: string) => {
     const test = await createTestStore({ ttl, prefixes: PREFIXES });
-    const result = await compile(createStoreQueryFn(test.store), PREFIXES, {});
+    const result = await compile(test.store, {});
     return { result, context: result.createContext(test.store), test };
   };
 
@@ -406,11 +406,9 @@ ex:t a ex:Thing .
     const first = await createTestStore({ ttl: named, prefixes: PREFIXES });
     const second = await createTestStore({ ttl, prefixes: PREFIXES });
     try {
+      await expect(compile(first.store, {})).rejects.toThrow(/M001/);
       await expect(
-        compile(createStoreQueryFn(first.store), PREFIXES, {}),
-      ).rejects.toThrow(/M001/);
-      await expect(
-        compile(createStoreQueryFn(second.store), PREFIXES, {
+        compile(second.store, {
           mappings: { "ex:Thing": { graphqlName: "EntityFact" } },
         }),
       ).rejects.toThrow(/M001/);
@@ -479,7 +477,7 @@ ex:north a ex:Station .
         prefixes: PREFIXES,
       });
       try {
-        const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+        const result = await compile(test.store);
         const answer = await graphql({
           schema: result.schema,
           contextValue: result.createContext(test.store),
@@ -520,7 +518,7 @@ ex:leaf a ex:Leaf .
       prefixes: PREFIXES,
     });
     try {
-      const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+      const result = await compile(test.store);
       const answer = await graphql({
         schema: result.schema,
         contextValue: result.createContext(test.store),
@@ -569,7 +567,7 @@ ex:g a ex:Gadget ; ex:stage "beta" .
       prefixes: PREFIXES,
     });
     try {
-      const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+      const result = await compile(test.store);
       expect(
         result.diagnostics
           .filter((d) => d.code === "A009")
@@ -583,6 +581,56 @@ ex:g a ex:Gadget ; ex:stage "beta" .
       expect(answer.data?.node).toEqual({
         _meta: { slots: { status: { value: "beta" } } },
       });
+    } finally {
+      test.cleanup();
+    }
+  });
+});
+
+describe("the per-request label and the extracted one agree in English", () => {
+  it("picks English, then untagged, then the least by tag and value, as the extraction does", async () => {
+    const classes: Record<string, string> = {
+      English: `"Anglais"@fr , "English"@en , "Plain"`,
+      Plain: `"Anglais"@fr , "Plain"`,
+      Least: `"Zeta"@fr , "Beta"@de , "Alpha"@fr`,
+    };
+    const test = await createTestStore({
+      ttl: `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+${Object.entries(classes)
+  .map(
+    ([name, labels]) =>
+      `ex:${name} a owl:Class ; rdfs:label ${labels} .\nex:i${name} a ex:${name} .`,
+  )
+  .join("\n")}
+`,
+      prefixes: PREFIXES,
+    });
+    try {
+      const result = await compile(test.store);
+      for (const name of Object.keys(classes)) {
+        const extracted = result.mapped.ir.classes.get(
+          `${EX}${name}`,
+        )?.assertedLabel;
+        const answer = await graphql({
+          schema: result.schema,
+          contextValue: result.createContext(test.store),
+          source: `{ node(id: "${EX}i${name}") { _meta {
+            type { label _meta { title } } slots { category }
+          } } }`,
+        });
+        expect(answer.data?.node, name).toEqual({
+          _meta: {
+            type: { label: extracted, _meta: { title: extracted } },
+            slots: { category: extracted },
+          },
+        });
+      }
+      expect(result.mapped.ir.classes.get(`${EX}Least`)?.assertedLabel).toBe(
+        "Beta",
+      );
     } finally {
       test.cleanup();
     }

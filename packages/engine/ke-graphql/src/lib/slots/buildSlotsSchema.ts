@@ -24,7 +24,7 @@ import {
   type DescriptiveChains,
   headChain,
   type Lexical,
-  resolveLiteral,
+  resolveText,
   resolveTitle,
   selectAnnotatedSource,
   selectDescriptiveChains,
@@ -49,6 +49,7 @@ import {
 } from "../shared/index.js";
 import type { ClassLabelLoader } from "../tbox/createClassLabelLoader.js";
 import { OWL_CLASS, OWL_CLASS_NODE } from "../tbox/metaClass.js";
+import orderClassFields from "../tbox/orderClassFields.js";
 import {
   type FactField,
   selectFactFields,
@@ -109,7 +110,7 @@ const resolveFactValue = (
   values: readonly TripleValue[],
   lang: string,
 ): string =>
-  resolveLiteral(toLexicals(values), lang) ??
+  resolveText(toLexicals(values), lang) ??
   (values[0] as Extract<TripleValue, { kind: "uri" }>).value;
 
 /**
@@ -174,7 +175,11 @@ export default function buildSlotsSchema(
   ]) {
     chainsByType.set(type.graphqlName, {
       ...fallbackChains(type.owlUri),
-      facts: selectFactFields(type.fields.values()),
+      // Every mapped type and interface is minted from a class of the IR.
+      facts: selectFactFields(
+        orderClassFields(ir, ir.classes.get(type.owlUri) as ClassNode),
+        type.fields.values(),
+      ),
     });
     fieldNames.set(
       type.owlUri,
@@ -345,7 +350,7 @@ export default function buildSlotsSchema(
         description:
           "A sentence or two: the first predicate with a literal in the comment chain (`graphql:commentFrom`, rdfs:comment), then the definition chain (`graphql:definitionFrom`, skos:definition), then dcterms:description; its best literal for the language. Null when none has one.",
         resolve: (parent, args: LangArgs) =>
-          resolveLiteral(
+          resolveText(
             selectLexicals(
               parent.triples,
               chainsOf(parent.typename).description,
@@ -359,7 +364,7 @@ export default function buildSlotsSchema(
           first: { type: GraphQLInt, default: { value: DEFAULT_FACT_COUNT } },
         },
         description:
-          "The few properties worth showing: the node's single-valued literal fields, by field name, without the ones that answered label and description, cut to `first`.",
+          "The few properties worth showing: the node's single-valued literal fields, in `_meta.fields` order, without the ones that answered label and description, cut to `first`.",
         resolve: (parent, args: FactArgs) => {
           const chains = chainsOf(parent.typename);
           const used = new Set([

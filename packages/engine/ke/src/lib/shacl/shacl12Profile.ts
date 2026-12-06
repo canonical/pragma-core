@@ -82,11 +82,21 @@ function isShapeClass(graph: GraphIndex, node: Term): boolean {
   );
 }
 
-/** The constant node expressions (IRIs and literals) among a shape's values for a predicate. */
+/**
+ * The values of a shape for a node-expression predicate, which must all be
+ * constants (IRIs and literals).
+ *
+ * @throws When a value is a blank node: a non-constant node expression, which
+ * the validator does not evaluate. Skipping it would report false results.
+ */
 function readConstants(scope: ReadScope, predicate: string): Term[] {
-  return scope.graph
-    .findObjects(scope.shape, predicate)
-    .filter((term) => term.termType !== "BlankNode");
+  const values = scope.graph.findObjects(scope.shape, predicate);
+  if (values.some((term) => term.termType === "BlankNode")) {
+    throw new Error(
+      `SHACL: ${formatTerm(scope.shape)} has a non-constant node expression in ${predicate.replace(SH, "sh:")}, which is not supported`,
+    );
+  }
+  return values;
 }
 
 /**

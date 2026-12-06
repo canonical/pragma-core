@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestStore } from "@canonical/ke/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { compile, createStoreQueryFn } from "../../lib/compiler/index.js";
+import { compile } from "../../lib/compiler/index.js";
 import {
   BLANK_NODES_TTL,
   DOMAINLESS_TTL,
@@ -67,7 +67,7 @@ describe("golden SDL pin: default emissions are byte-identical to the captured g
         prefixes: PREFIXES,
       });
       cleanups.push(cleanup);
-      const result = await compile(createStoreQueryFn(store), PREFIXES, {});
+      const result = await compile(store, {});
       // Guard against a vacuous pass: an empty golden would equal an empty
       // emission without pinning anything.
       expect(result.sdl.length).toBeGreaterThan(0);

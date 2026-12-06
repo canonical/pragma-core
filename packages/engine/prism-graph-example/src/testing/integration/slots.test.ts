@@ -83,13 +83,13 @@ describe("the slots, as the network's rules and the defaults give them", () => {
     });
   });
 
-  it("inherits the rule two levels down, and lists inherited facts by name", async () => {
+  it("inherits the rule two levels down, and lists facts in its fields' order", async () => {
     const exchange = `${METRO_NAMESPACE}central-exchange`;
     expect(await slotsOf(exchange)).toMatchObject({
       category: "Interchange",
       facts: [
-        { name: "platformCount", value: "8" },
         { name: "transferMinutes", value: "4" },
+        { name: "platformCount", value: "8" },
       ],
       location: { name: "inZone", node: node(`${GEO_NAMESPACE}central-zone`) },
     });

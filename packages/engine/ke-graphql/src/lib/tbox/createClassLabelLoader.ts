@@ -7,7 +7,12 @@
 // slot of its instances.
 // =============================================================================
 
-import type { SelectResult, SPARQL, Store } from "@canonical/ke";
+import {
+  type SelectResult,
+  type SPARQL,
+  type Store,
+  VALIDATION_GRAPH,
+} from "@canonical/ke";
 import type { Lexical } from "../resolver/index.js";
 import {
   type ClassNode,
@@ -50,7 +55,9 @@ export default function createClassLabelLoader(): ClassLabelLoader {
       labels = Promise.resolve(ctx.store).then(async (store: Store) => {
         // A SELECT always answers select-shaped.
         const result = (await store.query(
-          `SELECT ?label WHERE { <${node.uri}> <${RDFS_LABEL}> ?label }` as SPARQL<string>,
+          // The store's validation report sits in the union default graph;
+          // its triples are never a class's labels.
+          `SELECT ?label WHERE { <${node.uri}> <${RDFS_LABEL}> ?label . FILTER NOT EXISTS { GRAPH <${VALIDATION_GRAPH}> { <${node.uri}> <${RDFS_LABEL}> ?label } } }` as SPARQL<string>,
         )) as SelectResult;
         return result.termBindings.flatMap((row) => {
           const term = row.label;
