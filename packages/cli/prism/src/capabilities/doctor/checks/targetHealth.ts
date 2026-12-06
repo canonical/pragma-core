@@ -25,7 +25,7 @@
  * nothing derives a command from it.
  */
 
-import { MCP_SERVER_NAME } from "../../../constants.js";
+import { BIN_NAME, MCP_SERVER_NAME } from "../../../constants.js";
 import type { PragmaRuntime } from "../../../kernel/runtime/index.js";
 import {
   type DetectedRow,
@@ -332,7 +332,7 @@ function skillsHealth(
   if (foreign.length > 0) {
     return {
       status: "available",
-      detail: `${foreign.length} of ${d.actions.length} link paths hold a symlink pragma does not own`,
+      detail: `${foreign.length} of ${d.actions.length} link paths hold a symlink ${BIN_NAME} does not own`,
       items: items(foreign),
       remedy:
         "Move or delete the symlink at that path, then link the skills again.",

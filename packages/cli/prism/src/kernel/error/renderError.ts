@@ -8,6 +8,7 @@
  */
 
 import type { OutputFormat } from "../../constants.js";
+import { displaySafe } from "../render/displaySafe.js";
 import type { PragmaError } from "./PragmaError.js";
 import { serializeError } from "./serialize.js";
 import { formatValidOptions } from "./validOptions.js";
@@ -19,6 +20,11 @@ import { formatValidOptions } from "./validOptions.js";
  * @returns Multi-line plain text string.
  */
 function renderErrorPlain(error: PragmaError): string {
+  return displaySafe(renderPlain(error));
+}
+
+/** {@link renderErrorPlain} before its control characters are stripped. */
+function renderPlain(error: PragmaError): string {
   const lines: string[] = [`Error: ${error.message}`];
 
   if (error.suggestions.length > 0) {
@@ -60,6 +66,11 @@ function renderErrorPlain(error: PragmaError): string {
  * @returns Markdown-formatted string.
  */
 function renderErrorLlm(error: PragmaError): string {
+  return displaySafe(renderLlm(error));
+}
+
+/** {@link renderErrorLlm} before its control characters are stripped. */
+function renderLlm(error: PragmaError): string {
   const lines: string[] = [`## Error: ${error.code}`, error.message];
 
   if (error.suggestions.length > 0) {
