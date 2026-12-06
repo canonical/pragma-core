@@ -43,6 +43,11 @@ describe("stripVerbPrefix", () => {
     expect(stripVerbPrefix("hasModifierFamily")).toBe("modifierFamily");
   });
 
+  it("lower-cases a leading acronym as one word", () => {
+    expect(stripVerbPrefix("hasURL")).toBe("url");
+    expect(stripVerbPrefix("hasHTTPHeader")).toBe("httpHeader");
+  });
+
   it("leaves non-verb names alone", () => {
     expect(stripVerbPrefix("name")).toBe("name");
     expect(stripVerbPrefix("history")).toBe("history"); // not "has" + Word
@@ -97,6 +102,19 @@ describe("camelize", () => {
   it("lowercases the first character", () => {
     expect(camelize("Component")).toBe("component");
     expect(camelize("ImplementationLibrary")).toBe("implementationLibrary");
+    expect(camelize("X")).toBe("x");
+  });
+
+  it("lowercases a leading run of capitals as one word", () => {
+    expect(camelize("SKU")).toBe("sku");
+    expect(camelize("HTTPServer")).toBe("httpServer");
+    expect(camelize("IOStream")).toBe("ioStream");
+    expect(camelize("HTTP2Server")).toBe("http2Server");
+  });
+
+  it("leaves a name without a leading capital alone", () => {
+    expect(camelize("_Thing")).toBe("_Thing");
+    expect(camelize("thing")).toBe("thing");
   });
 });
 

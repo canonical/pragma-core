@@ -48,11 +48,21 @@ export const pluralize = (name: string): string => {
   return `${name}s`;
 };
 
-/** Camelize a PascalCase type name (lowercase first letter) for root query fields. */
+/**
+ * Camelize a PascalCase name: lower-case its leading capital, or its leading
+ * run of capitals as one word (SKU → sku, HTTPServer → httpServer,
+ * IOStream → ioStream, Product → product). In a run followed by a lower-case
+ * letter, the last capital starts the next word and stays.
+ */
 export const camelize = (name: string): string =>
-  name.charAt(0).toLowerCase() + name.slice(1);
+  name.replace(/^[A-Z]+(?=[A-Z][a-z]|[^A-Za-z]|$)|^[A-Z]/, (head) =>
+    head.toLowerCase(),
+  );
 
-/** Strip a leading "has"/"is" verb from a field name. */
+/**
+ * Strip a leading "has"/"is" verb from a field name and camelize the rest
+ * (hasEdge → edge, hasURL → url).
+ */
 export const stripVerbPrefix = (name: string): string => {
   for (const prefix of ["has", "is"]) {
     if (
@@ -60,8 +70,7 @@ export const stripVerbPrefix = (name: string): string => {
       name.length > prefix.length &&
       name[prefix.length] === name[prefix.length]?.toUpperCase()
     ) {
-      const stripped = name.slice(prefix.length);
-      return stripped.charAt(0).toLowerCase() + stripped.slice(1);
+      return camelize(name.slice(prefix.length));
     }
   }
   return name;

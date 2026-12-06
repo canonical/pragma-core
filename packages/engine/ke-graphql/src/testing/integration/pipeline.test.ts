@@ -413,6 +413,27 @@ ex:l1 a ex:Lens ; ex:focal "50mm" .
   });
 });
 
+describe("root-field names from acronym class names", () => {
+  it("lower-cases a leading acronym as one word", async () => {
+    const result = await compileFixture(`
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:SKU a owl:Class ; rdfs:label "SKU" .
+ex:HTTPServer a owl:Class ; rdfs:label "HTTP server" .
+ex:k1 a ex:SKU .
+ex:h1 a ex:HTTPServer .
+`);
+    const rootFields = Object.keys(
+      result.schema.getQueryType()?.getFields() ?? {},
+    );
+    expect(rootFields).toEqual(
+      expect.arrayContaining(["sku", "skus", "httpServer", "httpServers"]),
+    );
+    expect(rootFields).not.toContain("sKU");
+  });
+});
+
 describe("abstract-class structural guard follows the interface surface", () => {
   it("direction A: a real shadowing is a TRUE M005, not a C003 shadow crash", async () => {
     // Media has only a blank-node instance (embeddable flag) but is forced
