@@ -329,7 +329,7 @@ export default function buildSlotsSchema(
     });
     const iris = [...new Set(readings.flat())];
     const nodes = await loadNodes(iris, ctx);
-    const nodeOf = new Map(iris.map((iri, index) => [iri, nodes[index]]));
+    const nodeOf = new Map(iris.map((iri, index) => [iri, nodes.at(index)]));
     const mentioned = new Map<string, unknown>();
     for (const reading of readings) {
       const iri = reading.find((candidate) => nodeOf.get(candidate) !== null);

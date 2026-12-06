@@ -33,7 +33,7 @@ export default function readLinkTargets(text: string, limit: number): string[] {
       break;
     }
     read += 1;
-    const target = (match[1] ?? match[2] ?? match[3]) as string;
+    const target = (match.at(1) ?? match.at(2) ?? match.at(3)) as string;
     if (target !== "") {
       targets.push(target);
     }

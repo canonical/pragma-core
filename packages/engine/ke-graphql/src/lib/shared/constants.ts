@@ -212,6 +212,8 @@ export const RESERVED_TYPE_NAMES = new Set([
   "OntologyPropertyConnection",
   "OntologyPropertyEdge",
   "PropertyGroup",
+  // A class named Search would mint the root field `search`, the contract's.
+  "Search",
   "Severity",
   "ShapeTarget",
   // A class named Validation would mint the root field `validation`.

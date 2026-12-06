@@ -159,6 +159,33 @@ describe("search", () => {
     ]);
   });
 
+  it("renames a class named Search, whose root field would be the contract's", async () => {
+    const test = await createTestStore({
+      ttl: `${SEARCH_TTL}\nex:Search a owl:Class .\nex:query a ex:Search ; rdfs:label "Query" .`,
+      prefixes: PREFIXES,
+    });
+    try {
+      const result = await compile(test.store, {});
+      expect(result.schema.getType("ExSearch")).toBeDefined();
+      expect(
+        result.diagnostics
+          .filter((d) => d.code === "M004")
+          .map((d) => d.message),
+      ).toEqual([expect.stringContaining("type name Search collides")]);
+      const answer = await graphql({
+        schema: result.schema,
+        source: '{ search(text: "query") { edges { node { uri } } } }',
+        contextValue: result.createContext(test.store),
+      });
+      expect(answer.errors).toBeUndefined();
+      expect(answer.data?.search).toEqual({
+        edges: [{ node: { uri: `${EX}query` } }],
+      });
+    } finally {
+      test.cleanup();
+    }
+  });
+
   it("finds nothing in a schema with no types", async () => {
     const test = await createTestStore({
       ttl: SEARCH_TTL,
