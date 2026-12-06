@@ -12,7 +12,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { afterEach, test } = require("node:test");
+const { afterEach, describe, it } = require("node:test");
 
 const SCRIPT = path.join(__dirname, "version.sh");
 const GIT_ENV = {
@@ -41,11 +41,11 @@ function read(repo, file) {
   return fs.readFileSync(path.join(repo, file), "utf8");
 }
 
-function exists(repo, file) {
+function hasFile(repo, file) {
   return fs.existsSync(path.join(repo, file));
 }
 
-function git(repo, ...args) {
+function runGit(repo, ...args) {
   return execFileSync("git", args, {
     cwd: repo,
     env: { ...process.env, ...GIT_ENV },
@@ -57,12 +57,12 @@ function git(repo, ...args) {
 function makeRepo(tracked) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "bump-versions-test-"));
   repos.push(repo);
-  git(repo, "init", "-q", "-b", "main");
+  runGit(repo, "init", "-q", "-b", "main");
   for (const [file, content] of Object.entries(tracked)) {
     write(repo, file, content);
   }
-  git(repo, "add", "-A");
-  git(repo, "commit", "-q", "-m", "init");
+  runGit(repo, "add", "-A");
+  runGit(repo, "commit", "-q", "-m", "init");
   return repo;
 }
 
@@ -86,75 +86,79 @@ function recordBumpDiscard(repo, bump, env) {
   runSourced(repo, `discard_bump "$(cat .git/snapshot)" .git/untracked`, env);
 }
 
-test("restores the tracked files lerna changed and deletes the ones it created", () => {
-  const repo = makeRepo({
-    "lerna.json": '{"version":"0.49.0"}\n',
-    "CHANGELOG.md": "old\n",
-  });
-  recordBumpDiscard(repo, () => {
-    write(repo, "lerna.json", '{"version":"0.50.0-experimental.0"}\n');
-    write(repo, "CHANGELOG.md", "new\n");
-    write(repo, "packages/new/CHANGELOG.md", "created\n");
-  });
-  assert.equal(read(repo, "lerna.json"), '{"version":"0.49.0"}\n');
-  assert.equal(read(repo, "CHANGELOG.md"), "old\n");
-  assert.equal(exists(repo, "packages/new/CHANGELOG.md"), false);
-  assert.equal(git(repo, "status", "--porcelain"), "");
-});
+describe("version.sh", () => {
+  describe("discard_bump", () => {
+    it("restores the tracked files lerna changed and deletes the ones it created", () => {
+      const repo = makeRepo({
+        "lerna.json": '{"version":"0.49.0"}\n',
+        "CHANGELOG.md": "old\n",
+      });
+      recordBumpDiscard(repo, () => {
+        write(repo, "lerna.json", '{"version":"0.50.0-experimental.0"}\n');
+        write(repo, "CHANGELOG.md", "new\n");
+        write(repo, "packages/new/CHANGELOG.md", "created\n");
+      });
+      assert.equal(read(repo, "lerna.json"), '{"version":"0.49.0"}\n');
+      assert.equal(read(repo, "CHANGELOG.md"), "old\n");
+      assert.equal(hasFile(repo, "packages/new/CHANGELOG.md"), false);
+      assert.equal(runGit(repo, "status", "--porcelain"), "");
+    });
 
-test("keeps a dirty tracked file and an untracked file from before the bump", () => {
-  const repo = makeRepo({ "README.md": "committed\n", "lerna.json": "0.49.0\n" });
-  write(repo, "README.md", "local edit\n");
-  write(repo, "notes.txt", "mine\n");
-  recordBumpDiscard(repo, () => {
-    write(repo, "README.md", "lerna edit over local edit\n");
-    write(repo, "lerna.json", "1.0.0-experimental.0\n");
-  });
-  assert.equal(read(repo, "README.md"), "local edit\n");
-  assert.equal(read(repo, "notes.txt"), "mine\n");
-  assert.equal(read(repo, "lerna.json"), "0.49.0\n");
-});
+    it("keeps a dirty tracked file and an untracked file from before the bump", () => {
+      const repo = makeRepo({ "README.md": "committed\n", "lerna.json": "0.49.0\n" });
+      write(repo, "README.md", "local edit\n");
+      write(repo, "notes.txt", "mine\n");
+      recordBumpDiscard(repo, () => {
+        write(repo, "README.md", "lerna edit over local edit\n");
+        write(repo, "lerna.json", "1.0.0-experimental.0\n");
+      });
+      assert.equal(read(repo, "README.md"), "local edit\n");
+      assert.equal(read(repo, "notes.txt"), "mine\n");
+      assert.equal(read(repo, "lerna.json"), "0.49.0\n");
+    });
 
-test("handles names with a space, non-ASCII names and names sharing a prefix", () => {
-  const repo = makeRepo({ "café/package.json": "0.49.0\n", "a b/package.json": "0.49.0\n" });
-  recordBumpDiscard(repo, () => {
-    write(repo, "café/package.json", "1.0.0-experimental.0\n");
-    write(repo, "a b/package.json", "1.0.0-experimental.0\n");
-    write(repo, "café/CHANGELOG.md", "created\n");
-    write(repo, "a b/CHANGELOG.md", "created\n");
-    write(repo, "ds-app/CHANGELOG.md", "created\n");
-    write(repo, "ds-app-launchpad/CHANGELOG.md", "created\n");
-  });
-  assert.equal(read(repo, "café/package.json"), "0.49.0\n");
-  assert.equal(read(repo, "a b/package.json"), "0.49.0\n");
-  for (const file of [
-    "café/CHANGELOG.md",
-    "a b/CHANGELOG.md",
-    "ds-app/CHANGELOG.md",
-    "ds-app-launchpad/CHANGELOG.md",
-  ]) {
-    assert.equal(exists(repo, file), false, file);
-  }
-  assert.equal(git(repo, "status", "--porcelain"), "");
-});
+    it("handles names with a space, non-ASCII names and names sharing a prefix", () => {
+      const repo = makeRepo({ "café/package.json": "0.49.0\n", "a b/package.json": "0.49.0\n" });
+      recordBumpDiscard(repo, () => {
+        write(repo, "café/package.json", "1.0.0-experimental.0\n");
+        write(repo, "a b/package.json", "1.0.0-experimental.0\n");
+        write(repo, "café/CHANGELOG.md", "created\n");
+        write(repo, "a b/CHANGELOG.md", "created\n");
+        write(repo, "ds-app/CHANGELOG.md", "created\n");
+        write(repo, "ds-app-launchpad/CHANGELOG.md", "created\n");
+      });
+      assert.equal(read(repo, "café/package.json"), "0.49.0\n");
+      assert.equal(read(repo, "a b/package.json"), "0.49.0\n");
+      for (const file of [
+        "café/CHANGELOG.md",
+        "a b/CHANGELOG.md",
+        "ds-app/CHANGELOG.md",
+        "ds-app-launchpad/CHANGELOG.md",
+      ]) {
+        assert.equal(hasFile(repo, file), false, file);
+      }
+      assert.equal(runGit(repo, "status", "--porcelain"), "");
+    });
 
-test("does not depend on the locale", () => {
-  const repo = makeRepo({ "lerna.json": "0.49.0\n" });
-  write(repo, "ds-app-launchpad/notes.txt", "mine\n");
-  const env = { LC_ALL: "en_US.UTF-8", LANG: "en_US.UTF-8" };
-  recordBumpDiscard(
-    repo,
-    () => {
-      write(repo, "lerna.json", "1.0.0-experimental.0\n");
-      write(repo, "ds-app/CHANGELOG.md", "created\n");
-      write(repo, "ds-app-launchpad/CHANGELOG.md", "created\n");
-      write(repo, "Ds-App/CHANGELOG.md", "created\n");
-    },
-    env,
-  );
-  assert.equal(read(repo, "lerna.json"), "0.49.0\n");
-  assert.equal(read(repo, "ds-app-launchpad/notes.txt"), "mine\n");
-  assert.equal(exists(repo, "ds-app/CHANGELOG.md"), false);
-  assert.equal(exists(repo, "ds-app-launchpad/CHANGELOG.md"), false);
-  assert.equal(exists(repo, "Ds-App/CHANGELOG.md"), false);
+    it("does not depend on the locale", () => {
+      const repo = makeRepo({ "lerna.json": "0.49.0\n" });
+      write(repo, "ds-app-launchpad/notes.txt", "mine\n");
+      const env = { LC_ALL: "en_US.UTF-8", LANG: "en_US.UTF-8" };
+      recordBumpDiscard(
+        repo,
+        () => {
+          write(repo, "lerna.json", "1.0.0-experimental.0\n");
+          write(repo, "ds-app/CHANGELOG.md", "created\n");
+          write(repo, "ds-app-launchpad/CHANGELOG.md", "created\n");
+          write(repo, "Ds-App/CHANGELOG.md", "created\n");
+        },
+        env,
+      );
+      assert.equal(read(repo, "lerna.json"), "0.49.0\n");
+      assert.equal(read(repo, "ds-app-launchpad/notes.txt"), "mine\n");
+      assert.equal(hasFile(repo, "ds-app/CHANGELOG.md"), false);
+      assert.equal(hasFile(repo, "ds-app-launchpad/CHANGELOG.md"), false);
+      assert.equal(hasFile(repo, "Ds-App/CHANGELOG.md"), false);
+    });
+  });
 });
