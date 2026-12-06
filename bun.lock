@@ -202,12 +202,12 @@
     },
     "packages/semantics/catalogue-example": {
       "name": "@canonical/catalogue-example",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "devDependencies": {
         "@biomejs/biome": "2.6.9",
-        "@canonical/biome-config": "^0.49.0",
-        "@canonical/ke": "^0.49.0",
-        "@canonical/typescript-config": "^0.49.0",
+        "@canonical/biome-config": "^0.50.0",
+        "@canonical/ke": "^0.50.0",
+        "@canonical/typescript-config": "^0.50.0",
         "@types/node": "^26.4.1",
         "typescript": "^7.0.2",
         "vitest": "^5.0.0",
