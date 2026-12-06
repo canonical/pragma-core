@@ -272,6 +272,9 @@ export async function runServe(
       `warning: listening on ${options.hostname}, beyond this machine; requests must address ${hosts.join(", ")} (add names with --allow-host)\n`,
     );
   }
+  // Listen for the stop signals before saying the server is ready, so a
+  // signal sent the moment the line appears stops it cleanly.
+  const stopped = nextSignal();
   const ready: ServeData = { url, state: "ready" };
   process.stdout.write(
     `${
@@ -281,7 +284,7 @@ export async function runServe(
     }\n`,
   );
 
-  await nextSignal();
+  await stopped;
   unwatchFile(pointer);
   await Promise.all([server.close(), pool.close()]);
   return { url, state: "stopped" };
