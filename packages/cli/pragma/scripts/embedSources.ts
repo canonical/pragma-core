@@ -22,10 +22,10 @@ import type { PackDeclaration } from "@canonical/prism-cli/build";
  * the SAME `definitions/ontology.ttl` + `definitions/shapes.ttl`. The override
  * resolves it from `node_modules` (a dependency, since `check anatomy` runs
  * its checker) and the manifest's `sourceRef` records `npm:<version>` rather
- * than `git:<sha>`, so the artifact never claims a provenance it does not have. `pragma.conf.ts` keeps its git
- * source, which is the correct ref for real users — a published package carries
- * no `node_modules`. Delete the entry once the remote is reachable from the
- * build.
+ * than `git:<sha>`, so the artifact never claims a provenance it does not
+ * have. `pragma.conf.ts` keeps its git source, which is the correct ref for
+ * real users — a published package carries no `node_modules`. Delete the
+ * entry once the remote is reachable from the build.
  */
 export const SOURCE_OVERRIDES: Readonly<Record<string, PackDeclaration>> = {
   "@canonical/anatomy-dsl": { name: "@canonical/anatomy-dsl" }, // no `source` ⇒ npm

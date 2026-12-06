@@ -2107,7 +2107,7 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
-  // The ceiling on the MCP tool catalogue: 54 tools measured at about 9,707
+  // The ceiling on the MCP tool catalogue: 54 tools measured at about 9,728
   // estimated tokens. Raise it from measurement, as BUDGETS.md records.
   catalogueBudget: 9800,
   // What messages call the packs this distribution reads.
@@ -2465,9 +2465,13 @@ export const distribution: Distribution = {
     {
       name: "anatomy",
       summary: "Check anatomy files against the anatomy language.",
-      doc: "Reports the first problem in each anatomy file: a YAML syntax error, a malformed document or a rejected style value, with its line and column. A folder stands for every .anatomy.yaml file beneath it.",
+      doc: "Reports the first problem in each .anatomy.yaml file, or in each one beneath a folder: a YAML syntax error, a malformed document or a rejected style value, with its line and column.",
       useWhen: "after editing an anatomy",
-      paths: { name: "path", doc: "An anatomy file, or a folder of them" },
+      paths: {
+        name: "path",
+        doc: "An anatomy file, or a folder of them",
+        endings: [".anatomy.yaml", ".anatomy.yml"],
+      },
       example: { path: ["button.anatomy.yaml", "card.anatomy.yaml"] },
       examples: [
         {

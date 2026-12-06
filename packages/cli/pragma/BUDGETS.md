@@ -1105,15 +1105,14 @@ and input schema over the live in-process catalogue, at ~4 chars/token):
 | When             | Tools | ≈ Tokens | Ceiling | % of ceiling |
 | ---------------- | ----- | -------- | ------- | ------------ |
 | Before this work | 53    | 9 584    | 9 600   | 99.8%        |
-| After this work  | 54    | 9 707    | 9 800   | 99.1%        |
+| After this work  | 54    | 9 728    | 9 800   | 99.3%        |
 
-The tool costs about 133 tokens; a first draft of its description measured
-199, and was cut to the problems it reports and what a folder stands for. The
-ceiling moves to the next hundred above the measurement, as the previous raise
-did.
+The tool costs about 153 tokens, the bounds every declared check reads within
+included in its description. The ceiling moves to the next hundred above the
+measurement.
 
-The handshake's question index gains the tool's line too, and the hard
-2 000-character ceiling is not raised: `sources status` now carries a shorter
+The handshake's question index gains the tool's line too, and its hard
+2 000-character ceiling is not raised: `sources status` carries a shorter
 `useWhen` in this distribution ("when results look empty or stale"; its tool
 description still says what the status reports), and the check's own clause
 is short. The instructions measure **1 981 characters**, with nothing dropped.

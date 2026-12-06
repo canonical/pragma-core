@@ -159,33 +159,6 @@ pragma capabilities --format json  # the structured map
 
 ## check
 
-### pragma check anatomy
-
-Check anatomy files against the anatomy language.
-
-Reports the first problem in each anatomy file: a YAML syntax error, a malformed document or a rejected style value, with its line and column. A folder stands for every .anatomy.yaml file beneath it.
-
-Use after editing an anatomy.
-
-```
-pragma check anatomy <path...>
-```
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `<path...>` | yes | An anatomy file, or a folder of them |
-
-- Store: storeless.
-- MCP: exposed as the `check_anatomy` tool.
-
-**Examples**
-
-```bash
-pragma check anatomy src/blocks --format json  # every anatomy file under a folder, machine-readable
-```
-
 ### pragma check
 
 Check that this project's packages load, parse and serve the site contract.
@@ -206,6 +179,33 @@ pragma check
 ```bash
 pragma check
 pragma check --format json  # every finding, machine-readable
+```
+
+### pragma check anatomy
+
+Check anatomy files against the anatomy language.
+
+Reports the first problem in each .anatomy.yaml file, or in each one beneath a folder: a YAML syntax error, a malformed document or a rejected style value, with its line and column. Reads at most 1000 files of up to 1 MiB each inside the workspace, and lists at most 100 findings.
+
+Use after editing an anatomy.
+
+```
+pragma check anatomy <path...>
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<path...>` | yes | An anatomy file, or a folder of them |
+
+- Store: storeless.
+- MCP: exposed as the `check_anatomy` tool.
+
+**Examples**
+
+```bash
+pragma check anatomy src/blocks --format json  # every anatomy file under a folder, machine-readable
 ```
 
 ## colophon
@@ -1151,6 +1151,39 @@ pragma serve --hostname 0.0.0.0  # every interface, for a container
 
 ## setup
 
+### pragma setup
+
+Set up your config file, TAB completion, the editor extension, MCP, and skills.
+
+Shows what each target needs, then applies the ones you keep: in your home directory by default, this project, or both. Without an attended terminal it prints the plan and writes nothing unless confirmed. Over MCP it links only the distribution's own skills.
+
+Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension.
+
+```
+pragma setup [options]
+```
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--scope` | `<project\|global\|both>` | Where to configure: global (your home directory, the default), project (this repository), or both. (one of: project, global, both) (default: global) |
+| `--global` | — | Shorthand for --scope global — configure your home directory. |
+| `--local` | — | Shorthand for --scope project — configure this project only. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `setup` tool.
+
+**Examples**
+
+```bash
+pragma setup
+pragma setup --dry-run  # show the plan, write nothing
+pragma setup --local  # configure this project instead of your home directory
+pragma setup mcp  # only register the MCP server
+```
+
 ### pragma setup completions
 
 Install TAB completion for the shell you are running.
@@ -1238,39 +1271,6 @@ pragma setup mcp [options]
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
 - MCP: not exposed (CLI-only).
-
-### pragma setup
-
-Set up your config file, TAB completion, the editor extension, MCP, and skills.
-
-Shows what each target needs, then applies the ones you keep: in your home directory by default, this project, or both. Without an attended terminal it prints the plan and writes nothing unless confirmed. Over MCP it links only the distribution's own skills.
-
-Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension.
-
-```
-pragma setup [options]
-```
-
-**Flags**
-
-| Flag | Value | Description |
-| --- | --- | --- |
-| `--scope` | `<project\|global\|both>` | Where to configure: global (your home directory, the default), project (this repository), or both. (one of: project, global, both) (default: global) |
-| `--global` | — | Shorthand for --scope global — configure your home directory. |
-| `--local` | — | Shorthand for --scope project — configure this project only. |
-
-- Store: storeless.
-- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
-- MCP: exposed as the `setup` tool.
-
-**Examples**
-
-```bash
-pragma setup
-pragma setup --dry-run  # show the plan, write nothing
-pragma setup --local  # configure this project instead of your home directory
-pragma setup mcp  # only register the MCP server
-```
 
 ### pragma setup skills
 

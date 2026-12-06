@@ -54,7 +54,7 @@ _No input parameters._
 
 ### check_anatomy
 
-Use after editing an anatomy. Reports the first problem in each anatomy file: a YAML syntax error, a malformed document or a rejected style value, with its line and column. A folder stands for every .anatomy.yaml file beneath it. Example: check_anatomy { path: ["button.anatomy.yaml","card.anatomy.yaml"] }.
+Use after editing an anatomy. Reports the first problem in each .anatomy.yaml file, or in each one beneath a folder: a YAML syntax error, a malformed document or a rejected style value, with its line and column. Reads at most 1000 files of up to 1 MiB each inside the workspace, and lists at most 100 findings. Example: check_anatomy { path: ["button.anatomy.yaml","card.anatomy.yaml"] }.
 
 Read-only.
 

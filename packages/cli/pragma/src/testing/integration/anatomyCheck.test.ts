@@ -16,15 +16,7 @@ import {
   TEST_FLAGS,
 } from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-/** A valid anatomy: a named node with a style. */
-const VALID = [
-  "node:",
-  "  uri: global.component.card",
-  "  styles:",
-  "    layout.gap: spacing.gap",
-  "",
-].join("\n");
+import { BROKEN_ANATOMY, VALID_ANATOMY } from "../fixtures/anatomy.js";
 
 const NO_MUTATION = { dryRun: false, undo: false, yes: false };
 
@@ -40,17 +32,9 @@ let cwd: string;
 beforeAll(() => {
   cwd = mkdtempSync(join(tmpdir(), "anatomy-check-"));
   mkdirSync(join(cwd, "blocks"));
-  writeFileSync(join(cwd, "blocks", "card.anatomy.yaml"), VALID);
-  writeFileSync(
-    join(cwd, "blocks", "button.anatomy.yaml"),
-    [
-      "node:",
-      "  uri: global.component.button",
-      "  styles:",
-      "    motion.property: [background-color, color]",
-      "",
-    ].join("\n"),
-  );
+  writeFileSync(join(cwd, "blocks", "card.anatomy.yaml"), VALID_ANATOMY);
+  writeFileSync(join(cwd, "blocks", "button.anatomy.yaml"), BROKEN_ANATOMY);
+  writeFileSync(join(cwd, "notes.yaml"), VALID_ANATOMY);
 });
 
 afterAll(() => {
@@ -58,11 +42,18 @@ afterAll(() => {
 });
 
 describe("check anatomy", () => {
-  it("is declared beneath check", () => {
-    expect(anatomyVerb).toMatchObject({
-      path: ["check", "anatomy"],
-      params: [{ name: "path", kind: "string[]", positional: true }],
-    });
+  it("refuses a missing file, or one that is not an anatomy, as misuse", async () => {
+    // INVALID_INPUT is the usage error the command line exits 2 on.
+    for (const path of ["blocks/gone.anatomy.yaml", "notes.yaml"]) {
+      await expect(
+        executeVerb(
+          anatomyVerb as never,
+          { path: [path] },
+          NO_MUTATION,
+          bootRuntime(TEST_FLAGS, cwd),
+        ),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
   });
 
   it("passes a valid anatomy and exits 0", async () => {

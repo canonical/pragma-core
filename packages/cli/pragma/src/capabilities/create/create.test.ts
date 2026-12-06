@@ -239,8 +239,8 @@ describe("projection fidelity — the committed surface IS the live generators (
     }
   });
 
-  it("every declared positional path prompt validates `..`/absolute escapes — the claim in assertInsideWorkspace.ts and contract §3, enforced", async () => {
-    // assertInsideWorkspace.ts and §3 state as FACT that the prompts' own validators
+  it("every declared positional path prompt validates `..`/absolute escapes — the claim in the workspace jail and contract §3, enforced", async () => {
+    // The jail and §3 state as FACT that the prompts' own validators
     // reject absolute/`..` uniformly across the declared path prompts — in
     // BOTH hosts, upstream of pragma's jail. Summon has no jail at all, so
     // a positional path prompt landing WITHOUT a validate silently reopens
