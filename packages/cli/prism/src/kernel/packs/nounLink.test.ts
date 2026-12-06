@@ -206,14 +206,15 @@ describe("a noun filter across the shipped and the project's stories", () => {
     expect(page.rows.map((row) => row.name)).toEqual(["Slider"]);
   });
 
-  it("a shipped filter resolves through the project's override of the noun it names", async () => {
+  it("a shipped filter resolves through a package's override of the noun it names", async () => {
     const byCode = {
       noun: "maker",
       lookup: { by: "ex:code", type: "ex:Maker" },
-    };
+    } as PackDefinition;
     const modules = assembleEffectiveModules(
       shipped(MAKER, WIDGET),
-      project([byCode]),
+      project([]),
+      [{ source: "pkg/stories/maker.json", definition: byCode }],
     );
     const page = await makerFilter(modules, "A1");
     expect(page.rows.map((row) => row.name)).toEqual(["Button"]);
@@ -228,11 +229,27 @@ describe("a noun filter across the shipped and the project's stories", () => {
     );
   });
 
-  it("a project overriding a named noun with no lookup breaks only the filter, when used", async () => {
-    const listOnly = { noun: "maker", list: WIDGET.list };
+  it("a project story never overrides a shipped noun: it is skipped, with a warning", () => {
+    const skipped: { source: string; message: string }[] = [];
     const modules = assembleEffectiveModules(
       shipped(MAKER, WIDGET),
-      project([listOnly]),
+      project([{ noun: "maker", lookup: { by: "ex:code", type: "ex:Maker" } }]),
+      [],
+      skipped,
+    );
+    expect(modules.map((module) => module.name)).toEqual(["maker", "widget"]);
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]?.message).toMatch(
+      /the project noun "maker" is skipped: it would replace .*'s own noun "maker"/,
+    );
+  });
+
+  it("a package overriding a named noun with no lookup breaks only the filter, when used", async () => {
+    const listOnly = { noun: "maker", list: WIDGET.list } as PackDefinition;
+    const modules = assembleEffectiveModules(
+      shipped(MAKER, WIDGET),
+      project([]),
+      [{ source: "pkg/stories/maker.json", definition: listOnly }],
     );
     const widgets = modules
       .flatMap((module) => module.verbs)
@@ -241,7 +258,7 @@ describe("a noun filter across the shipped and the project's stories", () => {
     await expect(makerFilter(modules, "Bolt")).rejects.toMatchObject({
       code: "CONFIG_ERROR",
       message: expect.stringMatching(
-        /The "maker" story in config declares no lookup/,
+        /The "maker" story in pkg\/stories\/maker.json declares no lookup/,
       ),
     });
   });

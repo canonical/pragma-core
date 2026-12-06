@@ -1,5 +1,5 @@
 /**
- * Render golden for `pragma colophon`.
+ * Render golden for `colophon`.
  *
  * Forces `chalk.level = 0` for a deterministic, color-free proof of the plain
  * Markdown→terminal styling (headings, bullets, inline `**bold**`/`` `code` ``
@@ -17,8 +17,8 @@ import type { ColophonData } from "./types.js";
 const FIXTURE: ColophonData = {
   sections: [
     {
-      kind: "pragma",
-      title: "pragma",
+      kind: "recipes",
+      title: "recipes",
       markdown: "How it is **made**.\n\n## Effects\n- describe\n- interpret",
       summary: "condensed",
       source: "built-in",
@@ -44,7 +44,7 @@ describe("colophon render golden — color-free (chalk.level = 0)", () => {
   it("plain styles the title/heading/bullets and consumes inline markers", () => {
     chalk.level = 0;
     const expected = [
-      "pragma",
+      "recipes",
       "",
       "How it is made.",
       "",
@@ -62,7 +62,7 @@ describe("colophon render golden — color-free (chalk.level = 0)", () => {
   it("llm emits condensed Markdown (summary preferred, no color)", () => {
     chalk.level = 0;
     const expected = [
-      "## pragma",
+      "## recipes",
       "",
       "condensed",
       "",

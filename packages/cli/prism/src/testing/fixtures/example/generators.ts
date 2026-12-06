@@ -157,7 +157,7 @@ const card: GeneratorDefinition = {
     const root = answers.kind === "big" ? "cards/big" : "cards";
     return writeFile(
       join(root, `${String(answers.cardPath)}.card`),
-      [
+      `${[
         answers.style === "bold"
           ? String(answers.cardPath).toUpperCase()
           : String(answers.cardPath),
@@ -165,7 +165,7 @@ const card: GeneratorDefinition = {
           ? []
           : [`(${String(answers.kind ?? "small")})`]),
         ...(Array.isArray(answers.tags) ? answers.tags.map(String) : []),
-      ].join(" ") + "\n",
+      ].join(" ")}\n`,
     );
   },
 };

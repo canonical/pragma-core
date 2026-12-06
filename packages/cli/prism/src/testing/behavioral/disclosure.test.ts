@@ -14,7 +14,7 @@
  *
  * The per-field comparison is CONTENT-AGNOSTIC (key-set growth, not a named
  * field) so the sweep needs no per-noun knowledge of which field is "the deep
- * one" — canonical `digest`->`standard` rename (PARITY_GAPS
+ * one" — canonical `digest`->`standard` rename (the accepted divergence
  * `digest-renamed-standard`) is exercised implicitly: gating is by canonical
  * index, and the sweep never names a level string other than the three
  * canonical ones.

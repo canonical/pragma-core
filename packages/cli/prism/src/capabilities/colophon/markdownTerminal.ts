@@ -5,7 +5,7 @@
  * `**bold**` / `` `code` `` spans. Deliberately minimal: no wrapping, no tables,
  * no nested lists.
  *
- * Single consumer today (`pragma colophon`); a promotion candidate to
+ * Single consumer today (`colophon`); a promotion candidate to
  * `kernel/render/` if another verb ever wants the same helper. Determinism note:
  * styling routes through the shared {@link RenderStyle} seam (color only on a
  * color-capable TTY), so piped / redirected / CI output — where `supports-color`

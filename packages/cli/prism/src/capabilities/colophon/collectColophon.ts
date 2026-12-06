@@ -37,8 +37,8 @@ import type { ColophonData, ColophonSection } from "./types.js";
  * config's `colophon` field (narrative plus condensed summary), rendered under
  * the distribution's own name — a fork edits its config, never this module —
  * and the domain half is each active pack's declared `colophon`. The
- * `kind: "pragma"` value is a frozen JSON discriminant (wire compatibility),
- * not the distribution's name.
+ * distribution's section carries its name as `kind`; a pack's carries
+ * `"pack"`.
  *
  * With neither declared, the payload is empty and the formatter's empty state
  * says so, rather than the command printing nothing and leaving the reader to
@@ -80,7 +80,7 @@ export async function collectColophon(
 
   if (sections.length === 0 && distribution.colophon) {
     sections.push({
-      kind: "pragma",
+      kind: BIN_NAME,
       title: BIN_NAME,
       markdown: distribution.colophon.markdown,
       ...(distribution.colophon.summary === undefined

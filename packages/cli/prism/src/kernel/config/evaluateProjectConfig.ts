@@ -7,18 +7,16 @@
  * `$XDG_STATE_HOME/pragma/config-cache/<key>.json`. Warm path: derive key →
  * cache hit → `JSON.parse` (sub-ms). Cold path: import → validate → write cache.
  *
- * The cache key is `sha256(path + entry-mtime + VERSION)`, NOT a hash of the
- * entry file's bytes. This means:
- *   - editing the entry file bumps its mtime → new key → re-evaluation, in every
- *     process (the byte-hash scheme missed nothing here, but see the limitation);
- *   - a pragma upgrade bumps VERSION → new key → re-evaluation (a new binary must
- *     never serve a config the old one cached).
+ * The cache key is `sha256(path + VERSION)`, and each entry records every
+ * file the evaluation loaded from outside `node_modules` — the config and
+ * whatever it imports, transitively — with its mtime and size. A hit needs
+ * every one of them unchanged, so editing an imported `./stories.ts` misses
+ * exactly like editing the config itself, and an upgrade misses on VERSION.
  *
- * LIMITATION (accepted, per the review fold): a *transitively*-imported file
- * (e.g. `./pkgs.ts`) edited without touching the entry's mtime is not detected
- * across processes. The fix that would catch it — bundling the config and keying
- * on the bundle hash — would blow the warm-load budget on every load. Touch the
- * entry (or bump VERSION) to force a rebuild.
+ * The files are recorded by a module resolve hook (`module.registerHooks`).
+ * Where the runtime offers none, or the hook did not see the config's own
+ * load (an embedding module runner), nothing is cached and every read
+ * evaluates: slower, never stale.
  *
  * THE CONFIG IS THE CONSUMER'S OWN TYPESCRIPT, and this is the one place the
  * distribution executes code it did not author. `pragma` ships on a `node`
@@ -39,41 +37,103 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { PROJECT_CONFIG_FILENAME, VERSION } from "../../constants.js";
 import { PragmaError } from "../error/index.js";
 import { configCacheDir } from "./paths.js";
 import { parseRawConfig } from "./schema.js";
 import type { RawConfig } from "./types.js";
 
-/** The cache file path for a given key. */
-function cachePathFor(key: string): string {
+/** The cache file path for a config file. */
+function cachePathFor(path: string): string {
+  const key = createHash("sha256")
+    .update(`${path}\u0000${VERSION}`)
+    .digest("hex");
   return join(configCacheDir(), `${key}.json`);
 }
 
-/**
- * The cache key for a project-config file: `sha256(path + mtime + VERSION)`.
- * Cheap to compute (a `stat`, not a full read) and threaded onto the import URL
- * below so a long-lived process re-evaluates when the key changes.
- */
-function cacheKey(path: string): string {
-  const { mtimeMs } = statSync(path);
-  return createHash("sha256")
-    .update(`${path}\u0000${mtimeMs}\u0000${VERSION}`)
-    .digest("hex");
+/** One file an evaluation loaded, as it was. */
+interface LoadedFile {
+  readonly path: string;
+  readonly mtimeMs: number;
+  readonly size: number;
+}
+
+/** A cache entry: the validated config and the files it was evaluated from. */
+interface CacheEntry {
+  readonly config: RawConfig;
+  readonly files: readonly LoadedFile[];
+}
+
+/** The file as it is now, or `undefined` when it is gone. */
+function loaded(path: string): LoadedFile | undefined {
+  try {
+    const { mtimeMs, size } = statSync(path);
+    return { path, mtimeMs, size };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The cached config, when every file it was evaluated from is unchanged. */
+function readCache(cachePath: string): RawConfig | undefined {
+  try {
+    const entry = JSON.parse(readFileSync(cachePath, "utf-8")) as CacheEntry;
+    const current = entry.files.every((file) => {
+      const now = loaded(file.path);
+      return now?.mtimeMs === file.mtimeMs && now.size === file.size;
+    });
+    return current && entry.files.length > 0 ? entry.config : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Best-effort atomic write of the validated config to the cache. */
-function writeCache(cachePath: string, config: RawConfig): void {
+function writeCache(cachePath: string, entry: CacheEntry): void {
   try {
     mkdirSync(configCacheDir(), { recursive: true });
-    const tempPath = `${cachePath}.tmp`;
-    writeFileSync(tempPath, JSON.stringify(config));
+    const tempPath = `${cachePath}.${process.pid}.tmp`;
+    writeFileSync(tempPath, JSON.stringify(entry));
     renameSync(tempPath, cachePath);
   } catch {
     // A read-only or racing cache is non-fatal — evaluation still returns.
   }
+}
+
+/** The file URLs being recorded while a config evaluates, if any. */
+let recording: Set<string> | undefined;
+/** Whether the resolve hook is installed. */
+let hooked = false;
+
+/** Install, once, the resolve hook that records what an evaluation loads. */
+function installHook(): void {
+  if (hooked) return;
+  hooked = true;
+  const { registerHooks } = createRequire(import.meta.url)("node:module") as {
+    registerHooks?: (hooks: {
+      resolve: (
+        specifier: string,
+        context: unknown,
+        next: (specifier: string, context: unknown) => { url: string },
+      ) => { url: string };
+    }) => unknown;
+  };
+  registerHooks?.({
+    resolve(specifier, context, next) {
+      const result = next(specifier, context);
+      if (
+        recording !== undefined &&
+        result.url.startsWith("file:") &&
+        !result.url.includes("/node_modules/")
+      ) {
+        recording.add(result.url.split("?")[0] as string);
+      }
+      return result;
+    },
+  });
 }
 
 /**
@@ -85,14 +145,11 @@ function writeCache(cachePath: string, config: RawConfig): void {
  * @note Impure — reads the file, may import it, and writes the cache.
  */
 export async function evaluateProjectConfig(path: string): Promise<RawConfig> {
-  const key = cacheKey(path);
-  const cachePath = cachePathFor(key);
-
-  try {
-    return JSON.parse(readFileSync(cachePath, "utf-8")) as RawConfig;
-  } catch {
-    // Cache miss — evaluate below.
-  }
+  const cachePath = cachePathFor(path);
+  const cached = readCache(cachePath);
+  if (cached !== undefined) return cached;
+  // A unique key per evaluation, so the import below is a fresh module.
+  const key = `${Date.now()}-${process.pid}-${Math.random()}`;
 
   // Cache-bust the dynamic import with the key so a long-lived process (the
   // `mcp` server, which re-reads config per tool call) picks up an edited entry
@@ -106,9 +163,13 @@ export async function evaluateProjectConfig(path: string): Promise<RawConfig> {
   // issue") on EVERY command that reads config. Name it: a CONFIG_ERROR that
   // identifies the offending file and the underlying reason.
   let module: { default?: unknown };
+  installHook();
+  const seen = new Set<string>();
+  recording = seen;
   try {
     module = (await import(url)) as { default?: unknown };
   } catch (error) {
+    recording = undefined;
     if (error instanceof PragmaError) throw error;
     const reason = error instanceof Error ? error.message : String(error);
     // Node strips types rather than compiling them, so a config using syntax that
@@ -135,7 +196,15 @@ export async function evaluateProjectConfig(path: string): Promise<RawConfig> {
       },
     );
   }
+  recording = undefined;
   const config = parseRawConfig(module.default, path);
-  writeCache(cachePath, config);
+  // Cache only when the hook saw the config's own load; otherwise it cannot
+  // have seen what the config imports either.
+  if (seen.has(pathToFileURL(path).href)) {
+    const files = [...seen]
+      .map((url) => loaded(fileURLToPath(url)))
+      .filter((file): file is LoadedFile => file !== undefined);
+    writeCache(cachePath, { config, files });
+  }
   return config;
 }

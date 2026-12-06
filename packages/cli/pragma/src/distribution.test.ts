@@ -26,6 +26,9 @@ function filesUnder(dir: string): string[] {
   });
 }
 
+// A lint, not a sandbox: it catches the ways a module is ordinarily
+// referenced, not a determined bypass (a joined path handed to createRequire,
+// a spawned script).
 /** Directories that hold no source of this package's own. */
 const NOT_SOURCE = new Set(["node_modules", "dist", ".nx", "coverage"]);
 
@@ -182,6 +185,7 @@ describe("pragma is data and one entry (PROTECTED)", () => {
       "import type { B } from './b.js';",
       'export { c } from "../../prism/src/c.js";',
       "export * from './d.mjs';",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the sample is source text holding a template literal.
       "const e = await import(`../${name}.js`);",
       'const f = import.meta.resolve("@canonical/prism-cli/internal");',
       'const g = new URL("../../../prism/src/g.ts", import.meta.url);',

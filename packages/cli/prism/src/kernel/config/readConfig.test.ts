@@ -3,7 +3,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -409,48 +408,15 @@ describe("findProjectConfig — walk-up", () => {
   });
 });
 
-describe("evaluateProjectConfig — mtime+VERSION cache", () => {
-  it("serves the cached value on a key hit (no re-evaluation)", async () => {
+describe("evaluateProjectConfig — the file-tracking cache", () => {
+  it("caches nothing where no resolve hook sees the config load (a module runner)", async () => {
     freshXdg();
     const dir = projectWith('export default { channel: "normal" };');
     const path = join(dir, PROJECT_CONFIG_FILENAME);
-
-    // Prime the cache with a cold evaluation.
     expect(await evaluateProjectConfig(path)).toEqual({ channel: "normal" });
-
-    // Tamper the single cached entry: a genuine re-evaluation would still read
-    // "normal", so returning "experimental" proves the warm path served the
-    // cache without re-importing.
-    const [cached] = readdirSync(configCacheDir());
-    writeFileSync(
-      join(configCacheDir(), cached as string),
-      JSON.stringify({ channel: "experimental" }),
-    );
-
-    expect(await evaluateProjectConfig(path)).toEqual({
-      channel: "experimental",
-    });
-  });
-
-  it("invalidates the cache when the entry file's mtime changes", async () => {
-    freshXdg();
-    const dir = projectWith('export default { tier: "core" };');
-    const path = join(dir, PROJECT_CONFIG_FILENAME);
-
-    // Prime, then poison the primed entry so a stale-key read would be visible.
-    await evaluateProjectConfig(path);
-    const [primed] = readdirSync(configCacheDir());
-    writeFileSync(
-      join(configCacheDir(), primed as string),
-      JSON.stringify({ tier: "STALE" }),
-    );
-
-    // Bump the entry's mtime (content unchanged): the key changes, so the
-    // poisoned entry is bypassed and the real value is recomputed.
-    const later = new Date(Date.now() + 5000);
-    utimesSync(path, later, later);
-
-    expect(await evaluateProjectConfig(path)).toEqual({ tier: "core" });
+    // Under vitest's module runner the hook never sees the load, so nothing
+    // may be cached: an entry here could not know what the config imports.
+    expect(() => readdirSync(configCacheDir())).toThrow();
   });
 
   it("evaluates and writes the cache on a miss", async () => {

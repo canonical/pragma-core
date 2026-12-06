@@ -4,6 +4,11 @@ export default defineConfig({
   test: {
     globals: true,
     include: ["src/**/*.test.ts"],
+    // Many cases spawn the command line, some more than once, and a cold
+    // spawn on a busy runner is regularly past vitest's 5 s default. The
+    // ceiling is for that, as in pragma's suite: a case that needs longer
+    // still sets its own.
+    testTimeout: 30_000,
     // The spawning suites (safety.test.ts's storeless guards, the e2e
     // journeys) run the shipped entry, so the build globalSetup emits `dist/`
     // once if missing instead of failing with a null exit status.

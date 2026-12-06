@@ -10,7 +10,7 @@
  *    (`ok:false, error.code==="ENTITY_NOT_FOUND"`) — `makeLookupRun` throws on
  *    a total miss; only a PARTIAL batch reports the miss while staying
  *    `ok:true` (that shape is B1's job, `agentSession.mcp.test.ts`). See
- *    PARITY_GAPS `single-lookup-miss-fails-batch-partial-reports`.
+ *    the accepted divergence `single-lookup-miss-fails-batch-partial-reports`.
  * 2. A filtered list narrowed to zero rows is `{ok:true, data:[]}` — there is
  *    still no `meta.count` field on any read envelope, which is the divergence
  *    `read-meta-always-empty` now records (it no longer claims `meta` is always
@@ -18,7 +18,7 @@
  *    `meta.notice` on both machine surfaces, asserted below).
  * 3. A value-free filter given a value its vocabulary does not admit is
  *    INVALID_INPUT, not a successful empty list — the narrowing recorded in
- *    PARITY_GAPS `no-empty-hook-on-free-filter`. Emptiness itself is still a
+ *    the accepted divergence `no-empty-hook-on-free-filter`. Emptiness itself is still a
  *    success: a value the GRAPH admits but no row carries (a category with zero
  *    standards) is a calm empty list, asserted below.
  */

@@ -16,6 +16,7 @@
 
 import { BIN_NAME, DETAIL_LEVELS } from "../../constants.js";
 import { PragmaError } from "../error/index.js";
+import { displaySafeFields } from "../render/displaySafe.js";
 import { compactUri, DEFAULT_PREFIX_MAP } from "../render/index.js";
 import type { PragmaRuntime } from "../runtime/index.js";
 import { asVerb } from "../spec/asVerb.js";
@@ -215,11 +216,14 @@ export function compileListable(
  *   naming the field and the rule.
  */
 export function compileStoryModule(
-  definition: PackDefinition,
+  declared: PackDefinition,
   source: StorySource,
   prefixes: Readonly<Record<string, string>>,
   nouns?: NounLookups,
 ): CapabilityModule {
+  // Every story is third-party text on its way to a terminal: its display
+  // fields lose their control characters before anything prints them.
+  const definition = displaySafeFields(declared);
   const issue = storyIssues(definition)[0];
   if (issue) {
     throw PragmaError.configError(
