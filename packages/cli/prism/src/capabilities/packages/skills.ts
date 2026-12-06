@@ -75,7 +75,30 @@ export function packageSkills(contents: PackageContents): PackageSkill[] {
     files.push({ path: rest.slice(slash + 1), absolute: file.absolute });
     byFolder.set(folder, files);
   }
-  return toSkills(byFolder, contents.manifest.name);
+  const skills = toSkills(byFolder, contents.manifest.name);
+  for (const skill of skills) checkSkillName(skill);
+  return skills;
+}
+
+/** The only shape an added package's skill name may take. */
+const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * Refuse an added package's skill whose folder name or SKILL.md name is not
+ * lowercase ASCII letters, digits and hyphens, or whose two names differ: a
+ * look-alike (a Cyrillic letter, a full-width one, a zero-width joiner, a
+ * combining mark) could otherwise pass for another skill's name.
+ */
+function checkSkillName(skill: PackageSkill): void {
+  if (
+    !SKILL_NAME.test(skill.folderName) ||
+    !SKILL_NAME.test(skill.name) ||
+    skill.folderName !== skill.name
+  ) {
+    throw PragmaError.configError(
+      `The skill folder ${JSON.stringify(skill.folderName)} of ${skill.packageName} is named ${JSON.stringify(skill.name)} in its SKILL.md: a package's skill is named by lowercase ASCII letters, digits and hyphens, starting with a letter or digit, and its folder and its SKILL.md name must be the same.`,
+    );
+  }
 }
 
 /** Name each folder from its SKILL.md, dropping folders without one. */

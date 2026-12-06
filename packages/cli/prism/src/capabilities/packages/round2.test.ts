@@ -236,12 +236,12 @@ describe("a subpath cannot widen what is read", () => {
 });
 
 describe("skill names and MCP", () => {
-  it("compares skill names case-folded", async () => {
+  it("refuses a skill name that differs from a shipped one only by case", async () => {
     const cwd = project();
     writePackage(join(cwd, "pkg"), "pkg", { "Plan-A-Menu": "Plan-A-Menu" });
     expect(
       (await failure(runAdd({ source: "./pkg" }, rt(cwd)))).message,
-    ).toMatch(/takes the name of a skill shipped by the distribution/);
+    ).toMatch(/lowercase ASCII letters, digits and hyphens/);
   });
 
   it("leaves added packages' skills out of setup over MCP", async () => {

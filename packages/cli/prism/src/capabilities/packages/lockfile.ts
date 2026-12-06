@@ -485,8 +485,8 @@ function lockError(path: string, problems: readonly string[]): PragmaError {
     `${path} is not a valid lock file: ${problems.join("; ")}.`,
     {
       recovery: callRecovery(
-        { verb: "update" },
-        "The lock is written by add, remove and update. Restore it from version control, or re-pin every package from its source.",
+        { verb: "sources update" },
+        "The lock is written by add, remove and update. Restore it from version control, then build from it.",
       ),
     },
   );

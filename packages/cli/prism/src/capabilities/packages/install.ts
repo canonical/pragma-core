@@ -299,7 +299,18 @@ export async function readLocked(
     contentHash(result.contents.files) !== entry.contentHash &&
     result.cache !== undefined
   ) {
-    rmSync(result.cache, { recursive: true, force: true });
+    try {
+      rmSync(result.cache, { recursive: true, force: true });
+    } catch (error) {
+      throw PragmaError.configError(
+        `The cached copy of ${name} at ${result.cache} no longer has its pinned content, and it cannot be deleted: ${(error as Error).message}`,
+        {
+          recovery: {
+            message: `Make ${result.cache} writable or delete it yourself, then build again.`,
+          },
+        },
+      );
+    }
     result = await read();
   }
   const { contents, resolved } = result;

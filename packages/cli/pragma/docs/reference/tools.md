@@ -431,7 +431,7 @@ Read-only.
 
 ### setup
 
-Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension. Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed. Over MCP, links only the distribution's skills. Example: setup { scope: "project" }.
+Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension. Shows what each target needs, then applies the ones you keep: in your home directory by default, this project, or both. Without an attended terminal it prints the plan and writes nothing unless confirmed. Over MCP it links only the distribution's own skills. Example: setup { scope: "project" }.
 
 Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 

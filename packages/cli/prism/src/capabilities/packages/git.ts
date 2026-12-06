@@ -137,6 +137,17 @@ function fetchInto(
       },
     );
   }
+  if (
+    source.subpath !== undefined &&
+    !existsSync(join(staging, source.subpath))
+  ) {
+    // Nothing was written under the subpath: drop the empty folder rather
+    // than keep it under the commit's name.
+    rmSync(staging, { recursive: true, force: true });
+    throw PragmaError.configError(
+      `${redactUrl(source.url)} has no folder ${source.subpath} at ${commit.slice(0, 12)}.`,
+    );
+  }
   const dir = join(repo, commit);
   try {
     if (existsSync(dir)) throw new Error("present");
