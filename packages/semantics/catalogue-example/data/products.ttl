@@ -11,7 +11,7 @@
 # schema:isVariantOf, its offers with schema:offers and its reviews with
 # schema:review (each of which names the product back), and some name a
 # related or a similar product. Two have no description, on purpose: the
-# shapes report each as a warning, which does not fail validation.
+# shapes report each as a warning, not a violation.
 
 product:arnvale-kettle-1l-steel a schema:Product ;
     schema:name "Arnvale Kettle 1 L, Brushed Steel"@en ;

@@ -60,7 +60,7 @@ offer:arnvale-kettle-1-7l-black-ostwick a schema:Offer ;
     schema:price "41.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:PreOrder ;
-    schema:validFrom "2026-11-30"^^xsd:date ;
+    schema:validFrom "2029-11-19"^^xsd:date ;
     schema:eligibleRegion "GB" ;
     schema:seller organization:ostwick-trading ;
     schema:itemOffered product:arnvale-kettle-1-7l-black .
@@ -103,7 +103,7 @@ offer:pellory-lamp-clay-corrinford a schema:Offer ;
     schema:price "79.00"^^xsd:decimal ;
     schema:priceCurrency "EUR" ;
     schema:availability schema:PreOrder ;
-    schema:validFrom "2026-12-01"^^xsd:date ;
+    schema:validFrom "2029-12-03"^^xsd:date ;
     schema:eligibleRegion "FR" , "BE" ;
     schema:seller organization:corrinford-works ;
     schema:itemOffered product:pellory-lamp-clay .

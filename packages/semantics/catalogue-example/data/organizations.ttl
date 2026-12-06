@@ -8,10 +8,10 @@
 organization:corrinford-works a schema:Organization ;
     schema:name "Corrinford Works"@en ;
     schema:description "Manufacturer of small household goods: kettles, lamps and kitchen glassware."@en ;
-    schema:address "Unit 4, Mill Lane, Corrinford" ;
+    schema:address "Unit 4, Mill Lane, Corrinford, United Kingdom" ;
     schema:brand brand:arnvale , brand:pellory , brand:tolbeck .
 
 organization:ostwick-trading a schema:Organization ;
     schema:name "Ostwick Trading"@en ;
     schema:description "Retailer of kitchen and lighting goods, selling online and by catalogue."@en ;
-    schema:address "2 Station Yard, Ostwick" .
+    schema:address "2 Station Yard, Ostwick, United Kingdom" .
