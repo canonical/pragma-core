@@ -35,7 +35,7 @@ const infoVerb: VerbSpec<Record<string, unknown>, InfoData> = {
     needsNetwork: true,
     mcp: {
       expose: true,
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true, openWorldHint: true },
     },
   },
   run: (_params, runtime) =>

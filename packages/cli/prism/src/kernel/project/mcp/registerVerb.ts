@@ -21,6 +21,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { asPragmaError } from "../../error/fromTaskError.js";
 import { PragmaError } from "../../error/index.js";
+import { bootRuntime } from "../../runtime/boot.js";
 import type { InteractionRuntime, PragmaRuntime } from "../../runtime/types.js";
 import { describeTool } from "../../spec/guidance.js";
 import type { McpAnnotations, ParamSpec, VerbSpec } from "../../spec/index.js";
@@ -119,14 +120,22 @@ export function buildZodSchema(params: readonly ParamSpec[]): z.ZodRawShape {
   return shape;
 }
 
-/** Derive the MCP annotations for a verb from its capability. */
-function annotationsFor(verb: VerbSpec): McpAnnotations {
+/**
+ * The MCP annotations for a verb: derived from its capability (a verb that
+ * needs the network is open-world), then whatever the verb declares on top — a verb that reaches the network says
+ * `openWorldHint: true`, and that must reach the client.
+ */
+export function annotationsFor(verb: VerbSpec): McpAnnotations {
+  const declared = verb.capability.mcp.expose
+    ? verb.capability.mcp.annotations
+    : undefined;
   return {
     readOnlyHint: !verb.capability.mutates,
     ...(verb.capability.destructive !== undefined
       ? { destructiveHint: verb.capability.destructive }
       : {}),
-    openWorldHint: false,
+    openWorldHint: verb.capability.needsNetwork === true,
+    ...declared,
   };
 }
 
@@ -196,15 +205,24 @@ function readHandler(verb: VerbSpec, runtime: PragmaRuntime) {
       const result = await Promise.resolve(
         verb.run(params, withDetail(verb, runtime, args)) as Promise<unknown>,
       );
-      return toolSuccess(JSON.parse(verb.output.formatters.json(result)), {
-        // The store fact this read was answered under, from the session that
-        // answered it: a pack this project built that the boot passed over
-        // because an older CLI built it. The CLI's `--format json` merges the
-        // same key from the same place (`cli/dispatch.ts#storeMeta`), so the
-        // two machine surfaces carry the same fact under the same key.
-        ...(session?.ignoredPack ? { ignoredPack: session.ignoredPack } : {}),
-        ...noticeMeta(verb, result),
-      });
+      const answer = toolSuccess(
+        JSON.parse(verb.output.formatters.json(result)),
+        {
+          // The store fact this read was answered under, from the session that
+          // answered it: a pack this project built that the boot passed over
+          // because an older CLI built it. The CLI's `--format json` merges the
+          // same key from the same place (`cli/dispatch.ts#storeMeta`), so the
+          // two machine surfaces carry the same fact under the same key.
+          ...(session?.ignoredPack ? { ignoredPack: session.ignoredPack } : {}),
+          ...noticeMeta(verb, result),
+        },
+      );
+      // The verdict seam (`Formatters.failed`): a report whose data says it
+      // failed is still the answer, and the result says it failed, as the
+      // CLI's exit code does.
+      return verb.output.formatters.failed?.(result as never)
+        ? { ...answer, isError: true }
+        : answer;
     } catch (error) {
       return toolError(asPragmaError(error));
     }
@@ -228,7 +246,6 @@ function mutateHandler(verb: VerbSpec, runtime: PragmaRuntime) {
       // and threaded as `rt.cwd`, so the SEC-2 jail and the interpreter's
       // effect-path base are literally the same value — no jail bypass.
       const effectiveCwd = resolveEffectiveCwd(args.cwd, runtime.cwd);
-      if (verb.capability.needsStore) await runtime.store.get();
       const params = paramsFromArgs(verb, args);
       // Without `confirm`, this is a plan-only preview: tell the verb so a
       // network-touching mutation stays offline and never fetches on discovery.
@@ -241,12 +258,20 @@ function mutateHandler(verb: VerbSpec, runtime: PragmaRuntime) {
         transport: "mcp",
         yes: args.confirm === true,
       };
+      // A call naming another project gets that project's configuration and
+      // store, not the server's: the config memo and the lazy store are bound
+      // to the directory they were made for.
+      const base =
+        effectiveCwd === runtime.cwd
+          ? runtime
+          : { ...runtime, ...bootRuntime(runtime.globalFlags, effectiveCwd) };
       const mutationRuntime: PragmaRuntime = {
-        ...runtime,
+        ...base,
         cwd: effectiveCwd,
         mutation: { preview, undo: false },
         interaction,
       };
+      if (verb.capability.needsStore) await mutationRuntime.store.get();
       const task = await Promise.resolve(
         verb.run(params, mutationRuntime) as
           | Task<unknown>

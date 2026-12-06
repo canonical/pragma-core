@@ -284,7 +284,8 @@ export async function indexCompletionEnv(cwd: string): Promise<CompletionEnv> {
   const getIndex = (): PackIndex | undefined => index;
   let skills: readonly string[] | undefined;
   const getSkills = (): readonly string[] => {
-    if (skills === undefined) skills = discoverSkills(cwd).map((s) => s.name);
+    if (skills === undefined)
+      skills = discoverSkills(cwd, false).map((s) => s.name);
     return skills;
   };
   return {

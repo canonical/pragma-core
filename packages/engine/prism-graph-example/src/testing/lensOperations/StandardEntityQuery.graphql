@@ -1,0 +1,36 @@
+query StandardEntityQuery($uri: ID!, $classUri: String!) {
+  boundClass: ontologyClass(uri: $classUri) {
+    uri
+    subclasses {
+      uri
+    }
+  }
+  node(id: $uri) {
+    __typename
+    uri
+    _meta {
+      curie
+      title
+      type {
+        uri
+      }
+    }
+    ...StandardArticle_standard
+  }
+}
+
+fragment StandardArticle_standard on Node {
+  __isNode: __typename
+  uri
+  _meta {
+    curie
+    title
+    definition
+    type {
+      uri
+      _meta {
+        title
+      }
+    }
+  }
+}

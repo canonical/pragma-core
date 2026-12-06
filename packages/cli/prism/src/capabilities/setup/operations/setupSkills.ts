@@ -88,6 +88,13 @@ import {
 import { BIN_NAME, PACKAGE_NAME, VERSION } from "../../../constants.js";
 import { installedDistribution } from "../../../kernel/distribution/registry.js";
 import type { PragmaRuntime } from "../../../kernel/runtime/index.js";
+import {
+  activeSkillView,
+  globalLockScope,
+  readViewPackages,
+  skillViewOf,
+} from "../../../kernel/runtime/lockState.js";
+import { skillViewsDir } from "../../../kernel/runtime/paths.js";
 import type { Scope } from "../types.js";
 
 /** Cross-client skill directory, shared across all harnesses. */
@@ -694,8 +701,28 @@ export async function detectSkills(
   // The scope picks the root SET; `globalSkillRoots` owns the global scope's
   // order (installed, then bundled) so this module and `sources update` cannot
   // drift on which directories the scope is.
+  // The scope's package skill view sits after its own root: the project's
+  // packages for the project scope, the global set's for the global one.
+  // Over MCP an agent links only the distribution's own skills: handing an
+  // added package's skills to a harness is a person's call, on the command
+  // line. Links already made stay owned (`ownerRoots` below), so removal
+  // still finds them.
+  const view =
+    rt.interaction?.transport === "mcp"
+      ? undefined
+      : scope === "project"
+        ? activeSkillView(cwd)
+        : skillViewOf(globalLockScope());
+  const [firstGlobal, ...restGlobal] = globalSkillRoots();
+  const viewRoots = view === undefined ? [] : [view];
   const sourceRoots =
-    scope === "project" ? [projectSkillsDir(cwd)] : globalSkillRoots();
+    scope === "project"
+      ? [projectSkillsDir(cwd), ...viewRoots]
+      : [firstGlobal as string, ...viewRoots, ...restGlobal];
+  // Every view this command ever linked from is its own, so a link into an
+  // older view is owned: replaced when its skill changed, swept when gone.
+  const ownerRoots = [...sourceRoots, skillViewsDir()];
+  const packageOf = view === undefined ? {} : readViewPackages(view);
   const sourceRoot = sourceRoots[0] as string;
   // Only the global scope has an installed root — the one `sources update`
   // fills — and so only it can name a missing target as "the installed copy".
@@ -704,7 +731,7 @@ export async function detectSkills(
   // First-seen wins, so an installed skill shadows the bundled copy of the same
   // name: someone who ran `sources update` links the CURRENT skill.
   const skills = discoverSkillsFrom(sourceRoots);
-  const existingRoots = sourceRoots.filter(rootIsPresent);
+  const existingRoots = ownerRoots.filter(rootIsPresent);
   const rootExists = existingRoots.length > 0;
   const detected = await runTask(detectHarnesses(cwd));
   const targets = linkTargets(detected, scope, linkRoot);
@@ -714,13 +741,19 @@ export async function detectSkills(
   // file or directory at the path is `skipped` — a hand-placed skill is never
   // this command's to delete.
   const actions: SymlinkAction[] = [];
+  const shown = (skill: (typeof skills)[number]): string => {
+    const from = packageOf[skill.folderName];
+    return from === undefined || !skill.sourcePath.startsWith(`${view}${sep}`)
+      ? skill.name
+      : `${skill.name} (from ${from})`;
+  };
   for (const { dir, name } of targets) {
     for (const skill of skills) {
       const linkPath = resolve(dir, skill.folderName);
       const state = linkState(linkPath);
       if (state.kind === "absent") {
         actions.push({
-          skillName: skill.name,
+          skillName: shown(skill),
           target: skill.sourcePath,
           linkPath,
           action: "created",
@@ -735,7 +768,7 @@ export async function detectSkills(
       // way; the reason is carried so the doctor row can say which it is.
       if (state.kind === "other") {
         actions.push({
-          skillName: skill.name,
+          skillName: shown(skill),
           target: skill.sourcePath,
           linkPath,
           action: "skipped",
@@ -752,7 +785,7 @@ export async function detectSkills(
       // the same real directory, or the same content (`staleReason`).
       const destination = resolve(dirname(linkPath), state.target);
       const stale = staleReason(destination, skill.sourcePath, installedRoot);
-      const owned = ownsLink(sourceRoots, linkPath, state.target);
+      const owned = ownsLink(ownerRoots, linkPath, state.target);
       // A link is FOREIGN when it resolves to something real that pragma does
       // not own — a user's own `~/.claude/skills/design-auditor ->
       // ~/work/design-auditor`. That is `skipped`, the same answer a
@@ -766,9 +799,14 @@ export async function detectSkills(
       // leaving it blocks the skill forever and, for pragma's own link into a
       // cleared cache or a replaced package directory, is the repair. An
       // unresolvable target cannot vouch for its owner either way.
-      const foreign = !owned && existsSync(destination);
+      // A package skill never replaces a link it does not own, dangling or
+      // not: the name may be another tool's, and a skill a git URL brought
+      // must not take it over.
+      const fromPackage =
+        view !== undefined && withinRoot(view, linkPath, skill.sourcePath);
+      const foreign = !owned && (existsSync(destination) || fromPackage);
       const fields = {
-        skillName: skill.name,
+        skillName: shown(skill),
         target: skill.sourcePath,
         linkPath,
         harnessName: name,

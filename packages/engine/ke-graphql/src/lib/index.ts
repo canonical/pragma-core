@@ -3,7 +3,9 @@
  * domain barrels: the compiler pipeline and its artifact codec, the ke
  * plugin, local/static execution, and the connection helpers. The internal
  * cross-domain surface (loaders, vocabulary constants, resolver templates)
- * is deliberately not re-exported.
+ * is deliberately not re-exported, with one exception: `GRAPHQL_TERMS`, the
+ * `graphql:` terms the compiler binds, which ontologies write and which a
+ * tool checking an ontology must read from the engine rather than copy.
  *
  * @module lib
  */
@@ -97,4 +99,5 @@ export {
   type UriPage,
   unwrapEntities,
 } from "./resolver/index.js";
+export { GRAPHQL_TERMS } from "./shared/index.js";
 export { orderClassFields } from "./tbox/index.js";

@@ -1,0 +1,128 @@
+query DefinitionsExplorerQuery($uri: String!, $hasTerm: Boolean!) {
+  ontologies {
+    prefix
+    namespace
+    classes {
+      uri
+      isAbstract
+    }
+    ...TermRail_ontologies
+    ...HierarchyWell_ontologies
+  }
+  ontologyClass(uri: $uri) @include(if: $hasTerm) {
+    ...TermInspector_class
+    uri
+  }
+  ontologyProperty(uri: $uri) @include(if: $hasTerm) {
+    ...TermInspector_property
+    uri
+  }
+}
+
+fragment HierarchyWell_ontologies on Ontology {
+  prefix
+  namespace
+  classes {
+    uri
+    label
+    isAbstract
+    superclass {
+      uri
+    }
+  }
+  properties {
+    uri
+    label
+    kind
+    domain {
+      uri
+    }
+    range
+  }
+}
+
+fragment TermInspector_class on OntologyClass {
+  uri
+  label
+  definition
+  isAbstract
+  namespace
+  instanceCount
+  superclass {
+    uri
+    label
+  }
+  superclasses {
+    uri
+    label
+  }
+  subclasses {
+    uri
+    label
+  }
+  properties {
+    required
+    singular
+    inherited
+    property {
+      uri
+      label
+      definition
+      range
+      kind
+    }
+  }
+  instances(first: 12) {
+    edges {
+      node {
+        __typename
+        uri
+        _meta {
+          curie
+          title
+          type {
+            uri
+          }
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}
+
+fragment TermInspector_property on OntologyProperty {
+  uri
+  label
+  definition
+  kind
+  functional
+  range
+  namespace
+  domain {
+    uri
+    label
+  }
+  inverse {
+    uri
+    label
+  }
+}
+
+fragment TermRail_ontologies on Ontology {
+  prefix
+  label
+  namespace
+  classes {
+    uri
+    label
+    isAbstract
+    instanceCount
+  }
+  properties {
+    uri
+    label
+    kind
+  }
+}

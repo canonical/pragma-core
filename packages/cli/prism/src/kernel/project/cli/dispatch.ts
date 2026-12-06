@@ -171,6 +171,11 @@ function renderData(
   data: unknown,
   meta: Record<string, unknown>,
 ): DispatchOutcome {
+  // A report whose data says it failed exits with the runtime code after it is
+  // rendered, on every format (the verdict seam, `Formatters.failed`).
+  const exitCode = verb.output.formatters.failed?.(data)
+    ? EXIT.RUNTIME
+    : EXIT.OK;
   if (flags.format === "json") {
     const projection = JSON.parse(verb.output.formatters.json(data));
     // The calm notice rides `meta` on the machine surfaces, so an empty result
@@ -194,7 +199,7 @@ function renderData(
           ...(notice ? { notice } : {}),
         }),
       )}\n`,
-      exitCode: 0,
+      exitCode,
     };
   }
   // Graph data and echoed input are third-party text on their way to a
@@ -203,7 +208,7 @@ function renderData(
   const shown = displaySafeData(data);
   if (flags.llm) {
     const text = verb.output.formatters.llm(shown);
-    return { stdout: text ? `${text}\n` : "", exitCode: 0 };
+    return { stdout: text ? `${text}\n` : "", exitCode };
   }
   const context: RenderContext = {
     headers: flags.noHeaders !== true,
@@ -219,7 +224,7 @@ function renderData(
   return {
     stdout: text ? `${text}\n` : "",
     ...(notice ? { stderr: `${notice}\n` } : {}),
-    exitCode: 0,
+    exitCode,
   };
 }
 

@@ -12,7 +12,7 @@
 import type { ConfigLayers } from "../config/index.js";
 import { materializeEmbeddedPack } from "./graphpack/embedded.js";
 import { readPack } from "./graphpack/read.js";
-import { resolveSources } from "./resolveSources.js";
+import { type IgnoredPack, resolveSources } from "./resolveSources.js";
 import { storeUnavailable } from "./storeReadiness.js";
 import type { StoreSession } from "./types.js";
 
@@ -20,6 +20,34 @@ import type { StoreSession } from "./types.js";
 export interface LoadSessionContext {
   readonly cwd: string;
   readonly loadConfig: () => Promise<ConfigLayers>;
+}
+
+/**
+ * Resolve the decision table to the directory of the pack to read, without
+ * reading it: the built pack, or the snapshot materialized on disk.
+ *
+ * @param ctx - The working directory and memoized config loader.
+ * @returns The pack directory, and the passed-over pack on the upgrade row.
+ * @throws PragmaError STORE_UNAVAILABLE when the store is cold.
+ * @note Impure — reads config, may materialize the embedded snapshot.
+ */
+export async function resolvePackDir(ctx: LoadSessionContext): Promise<{
+  readonly dir: string;
+  readonly ignoredPack?: IgnoredPack;
+}> {
+  const layers = await ctx.loadConfig();
+  const decision = resolveSources(layers, ctx.cwd);
+
+  if (decision.kind === "unavailable") {
+    // The SAME cold-store diagnostic the native MCP surfaces raise (shared via
+    // storeReadiness), so a cold store reads identically on every surface.
+    throw storeUnavailable(decision.reason);
+  }
+  if (decision.kind === "pack") return { dir: decision.dir };
+  const dir = await materializeEmbeddedPack();
+  return decision.ignoredPack === undefined
+    ? { dir }
+    : { dir, ignoredPack: decision.ignoredPack };
 }
 
 /**
@@ -33,25 +61,11 @@ export interface LoadSessionContext {
 export async function loadStoreSession(
   ctx: LoadSessionContext,
 ): Promise<StoreSession> {
-  const layers = await ctx.loadConfig();
-  const decision = resolveSources(layers, ctx.cwd);
-
-  if (decision.kind === "unavailable") {
-    // The SAME cold-store diagnostic the native MCP surfaces raise (shared via
-    // storeReadiness), so a cold store reads identically on every surface.
-    throw storeUnavailable(decision.reason);
-  }
-
-  const dir =
-    decision.kind === "embedded"
-      ? await materializeEmbeddedPack()
-      : decision.dir;
+  const { dir, ignoredPack } = await resolvePackDir(ctx);
   const session = await readPack(dir);
   // Carry the passed-over pack (the upgrade row of the decision table) onto the
   // session, so a read can report which pack it did NOT answer from without
   // re-deriving the decision — the same reason the session already carries the
   // loaded pack's own manifest.
-  return decision.kind === "embedded" && decision.ignoredPack !== undefined
-    ? { ...session, ignoredPack: decision.ignoredPack }
-    : session;
+  return ignoredPack === undefined ? session : { ...session, ignoredPack };
 }

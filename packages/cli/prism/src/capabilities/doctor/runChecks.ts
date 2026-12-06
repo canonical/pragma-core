@@ -24,6 +24,7 @@ import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import { checkKeStore } from "./checks/checkKeStore.js";
 import { checkNodeVersion } from "./checks/checkNodeVersion.js";
 import { checkPackageRefs } from "./checks/checkPackageRefs.js";
+import { checkPaths } from "./checks/checkPaths.js";
 import { checkPragmaVersion } from "./checks/checkPragmaVersion.js";
 import { scopedChecks } from "./checks/targetHealth.js";
 import type { CheckResult, DoctorData } from "./types.js";
@@ -41,6 +42,7 @@ function buildEnvironmentChecks(
     [`${BIN_NAME} version`, checkPragmaVersion(rt)],
     ["pack refs", checkPackageRefs(rt)],
     ["store", checkKeStore(rt)],
+    ["paths", checkPaths(rt)],
   ];
 }
 

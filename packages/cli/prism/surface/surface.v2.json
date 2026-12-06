@@ -61,6 +61,50 @@
         }
       ]
     },
+    "add": {
+      "verbs": [
+        {
+          "v": "add",
+          "args": ["<source>"],
+          "flags": ["--tag", "--branch", "--rev", "--subpath", "--global"],
+          "mutates": true,
+          "mcp": false
+        }
+      ]
+    },
+    "remove": {
+      "verbs": [
+        {
+          "v": "remove",
+          "args": ["<name>"],
+          "flags": ["--global"],
+          "mutates": true,
+          "mcp": false
+        }
+      ]
+    },
+    "update": {
+      "verbs": [
+        {
+          "v": "update",
+          "args": ["[name]"],
+          "flags": ["--all", "--global"],
+          "mutates": true,
+          "mcp": false
+        }
+      ]
+    },
+    "init": {
+      "verbs": [
+        {
+          "v": "init",
+          "args": ["[dir]"],
+          "flags": ["--name"],
+          "mutates": true,
+          "mcp": false
+        }
+      ]
+    },
     "ontology": {
       "verbs": [
         {
@@ -113,6 +157,15 @@
         }
       ]
     },
+    "serve": {
+      "verbs": [
+        {
+          "v": "serve",
+          "flags": ["--hostname", "--port", "--cors", "--allow-host"],
+          "mcp": false
+        }
+      ]
+    },
     "prompt": {
       "verbs": [
         {
@@ -133,6 +186,14 @@
         {
           "v": "doctor",
           "mcp": "doctor"
+        }
+      ]
+    },
+    "check": {
+      "verbs": [
+        {
+          "v": "check",
+          "mcp": false
         }
       ]
     },

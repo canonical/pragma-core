@@ -16,6 +16,7 @@
 
 import type { CapabilityModule } from "../kernel/spec/index.js";
 import { capabilitiesModule } from "./capabilities/index.js";
+import { checkModule } from "./check/index.js";
 import { colophonModule } from "./colophon/index.js";
 import { configModule } from "./config/index.js";
 import { createModule } from "./create/index.js";
@@ -25,7 +26,14 @@ import { graphModule } from "./graph/index.js";
 import { infoModule } from "./info/index.js";
 import { metaModule } from "./meta/index.js";
 import { ontologyModule } from "./ontology/index.js";
+import {
+  addModule,
+  initModule,
+  removeModule,
+  updateModule,
+} from "./packages/index.js";
 import { promptModule } from "./prompt/index.js";
+import { serveModule } from "./serve/index.js";
 import { setupModule } from "./setup/index.js";
 import { skillModule } from "./skill/index.js";
 import { sourcesModule } from "./sources/index.js";
@@ -42,11 +50,17 @@ const authored: readonly CapabilityModule[] = wordModules([
   configModule,
   ...(createModule === undefined ? [] : [createModule]),
   sourcesModule,
+  addModule,
+  removeModule,
+  updateModule,
+  initModule,
   ontologyModule,
   skillModule,
   graphModule,
+  serveModule,
   promptModule,
   doctorModule,
+  checkModule,
   upgradeModule,
   setupModule,
   capabilitiesModule,
