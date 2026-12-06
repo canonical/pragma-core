@@ -2143,7 +2143,7 @@ Made by the Canonical Webteam — https://canonical.com.`,
       ],
     },
     "graph inspect": {
-      doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI.",
+      doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI. As JSON, `prefixes` is the map its compacted names come from, the keys of `nested` and of its records are absolute IRIs, and a literal carries `datatypeIri` beside its compacted `datatype`.",
       example: { uri: "ds:global.component.button" },
       examples: [
         { args: "graph inspect ds:global.component.button" },

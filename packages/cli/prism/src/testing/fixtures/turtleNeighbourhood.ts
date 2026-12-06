@@ -1,9 +1,9 @@
 /**
  * An entity neighbourhood, as the entity read projects it, whose every name
  * needs an escape or a fallback in Turtle: local parts with `/`, `#` and a
- * trailing `.`, a character no escape can write, a leading digit, compacted
- * datatypes and nested keys, and an absolute IRI whose scheme is also a prefix
- * label. The Turtle writer's round-trip test reads it back to
+ * trailing `.`, a character no escape can write, a leading digit, and two
+ * datatypes that compact to the same name: an absolute IRI whose scheme is
+ * also a prefix label, and the IRI that prefix expands to. The Turtle writer's round-trip test reads it back to
  * {@link TURTLE_NEIGHBOURHOOD_TRIPLES}.
  */
 
@@ -38,16 +38,32 @@ export const TURTLE_NEIGHBOURHOOD: InspectResult = {
     {
       predicate: { termType: "NamedNode", value: `${EX}size` },
       objects: [
-        { termType: "Literal", value: "4", datatype: "ex:unit/cm" },
-        { termType: "Literal", value: "5", datatype: "urn:unit:mm" },
+        {
+          termType: "Literal",
+          value: "4",
+          datatype: "ex:unit/cm",
+          datatypeIri: `${EX}unit/cm`,
+        },
+        {
+          termType: "Literal",
+          value: "5",
+          datatype: "urn:isbn:1",
+          datatypeIri: "urn:isbn:1",
+        },
+        {
+          termType: "Literal",
+          value: "6",
+          datatype: "urn:isbn:1",
+          datatypeIri: `${EX}urn-namespace/isbn:1`,
+        },
       ],
     },
   ],
   nested: {
-    "ex:has/dish": [
+    [`${EX}has/dish`]: [
       {
         type: { termType: "NamedNode", value: `${EX}Dish` },
-        "ex:made/of": { termType: "NamedNode", value: `${EX}a×b` },
+        [`${EX}made/of`]: { termType: "NamedNode", value: `${EX}a×b` },
       },
     ],
   },
@@ -61,12 +77,6 @@ export const TURTLE_NEIGHBOURHOOD: InspectResult = {
   ],
   detail: "standard",
   prefixes: TURTLE_NEIGHBOURHOOD_PREFIXES,
-  iris: {
-    "ex:has/dish": `${EX}has/dish`,
-    "ex:made/of": `${EX}made/of`,
-    "ex:unit/cm": `${EX}unit/cm`,
-    "urn:unit:mm": "urn:unit:mm",
-  },
 };
 
 /** The triples {@link TURTLE_NEIGHBOURHOOD} asserts, as sorted N-Triples-like lines. */
@@ -76,7 +86,8 @@ export const TURTLE_NEIGHBOURHOOD_TRIPLES = [
   `<${EX}menu/lunch> <${EX}has/dish> <${EX}v1.>`,
   `<${EX}menu/lunch> <${EX}has/dish> _:`,
   `<${EX}menu/lunch> <${EX}size> "4"^^<${EX}unit/cm>`,
-  `<${EX}menu/lunch> <${EX}size> "5"^^<urn:unit:mm>`,
+  `<${EX}menu/lunch> <${EX}size> "5"^^<urn:isbn:1>`,
+  `<${EX}menu/lunch> <${EX}size> "6"^^<${EX}urn-namespace/isbn:1>`,
   `_: <${RDF_TYPE}> <${EX}Dish>`,
   `_: <${EX}made/of> <${EX}a×b>`,
   `<${EX}1st/cafe> <${EX}serves/menu> <${EX}menu/lunch>`,

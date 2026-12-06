@@ -168,6 +168,12 @@ export interface ReadTerm {
   readonly title?: string;
   /** Literal datatype, compacted; absent for plain `xsd:string` (ke's convention). */
   readonly datatype?: string;
+  /**
+   * The literal datatype's absolute IRI, beside its compacted {@link datatype}.
+   * A compacted name cannot be read back: `urn:isbn:1` may be an absolute IRI
+   * or `isbn:1` under a prefix named `urn`.
+   */
+  readonly datatypeIri?: string;
   /** Literal language tag, when the literal carries one. */
   readonly language?: string;
   /**
@@ -188,7 +194,10 @@ export interface ReadTerm {
   readonly addressable?: false;
 }
 
-/** One inlined blank node: its fields, keyed by predicate, as terms. */
+/**
+ * One inlined blank node: its fields as terms, keyed by the predicate's
+ * absolute IRI, with `rdf:type` hoisted to the key `type`.
+ */
 export type NestedRecord = Record<string, ReadTerm>;
 
 /** All objects asserted for one predicate on the subject. */
@@ -242,8 +251,11 @@ export interface InspectResult {
   /** Predicate groups asserted ABOUT the subject, ordered by predicate. */
   readonly inbound: InboundGroup[];
   /**
-   * Blank-node objects inlined one level, keyed by the predicate that reaches
-   * them. Omitted at `summary`.
+   * Blank-node objects inlined one level, keyed by the absolute IRI of the
+   * predicate that reaches them. Omitted at `summary`. Keys are IRIs, not
+   * compacted names, because two different IRIs can compact to the same name
+   * (`urn:isbn:1`, and `isbn:1` under a prefix named `urn`); a reader compacts
+   * them for display with {@link prefixes}.
    *
    * Field values are TERMS, not strings: a record's members are as much a part
    * of the graph as the subject's own, and flattening them would reintroduce
@@ -264,15 +276,6 @@ export interface InspectResult {
    * invalid Turtle. The reader knows the real map; it should say so.
    */
   readonly prefixes: Readonly<Record<string, string>>;
-  /**
-   * The absolute IRI behind each compacted name that travels without one: a
-   * literal's `datatype` and the keys of {@link nested} and its records.
-   *
-   * A compacted name cannot be read back by parsing it: `urn:isbn:1` may be an
-   * absolute IRI no namespace matched, or `isbn:1` under a prefix named `urn`.
-   * A writer that needs the IRI looks it up here instead of guessing.
-   */
-  readonly iris: Readonly<Record<string, string>>;
 }
 
 /**
@@ -314,16 +317,10 @@ export function nameIndex(index: PackIndex): ReadonlyMap<string, string> {
   return names;
 }
 
-/**
- * Project one ke term into a {@link ReadTerm}, previewing long literals.
- *
- * `compactKey` compacts a datatype, which travels without its IRI, and records
- * the pair for {@link InspectResult.iris}.
- */
+/** Project one ke term into a {@link ReadTerm}, previewing long literals. */
 function toReadTerm(
   term: Term,
   prefixes: Readonly<Record<string, string>>,
-  compactKey: (iri: string) => string,
   names: ReadonlyMap<string, string>,
   detail: DetailLevel,
 ): ReadTerm {
@@ -351,7 +348,12 @@ function toReadTerm(
     ...(overlong
       ? { truncated: true as const, length: term.value.length }
       : {}),
-    ...(term.datatype ? { datatype: compactKey(term.datatype) } : {}),
+    ...(term.datatype
+      ? {
+          datatype: compactUri(term.datatype, prefixes),
+          datatypeIri: term.datatype,
+        }
+      : {}),
     ...(term.language ? { language: term.language } : {}),
     ...(term.direction ? { direction: term.direction } : {}),
   };
@@ -399,14 +401,8 @@ export async function readEntity(
     config: (await rt.loadConfig()).config.detail,
   });
   const names = nameIndex(session.index);
-  const iris: Record<string, string> = {};
-  const compactKey = (iri: string): string => {
-    const name = compactUri(iri, session.prefixes);
-    iris[name] = iri;
-    return name;
-  };
   const term = (value: Term): ReadTerm =>
-    toReadTerm(value, session.prefixes, compactKey, names, detail);
+    toReadTerm(value, session.prefixes, names, detail);
 
   const groupMap = new Map<string, ReadTerm[]>();
   const predicates = new Map<string, ReadTerm>();
@@ -439,7 +435,7 @@ export async function readEntity(
   const nested =
     detail === "summary" || !hasBlankObject
       ? {}
-      : capNested(await readNested(rt, resolved, compactKey, term), groups);
+      : capNested(await readNested(rt, resolved, term), groups);
 
   const prefixed = compactUri(resolved, session.prefixes);
   const label = session.index.entities.find((e) => e.uri === resolved)?.label;
@@ -452,7 +448,6 @@ export async function readEntity(
     nested,
     detail,
     prefixes: session.prefixes,
-    iris,
   };
 }
 
@@ -471,7 +466,7 @@ function capNested(
     groups
       .filter((group) => group.truncated)
       .map((group) => [
-        group.predicate.prefixed ?? group.predicate.value,
+        group.predicate.value,
         group.objects.filter((object) => object.termType === "BlankNode")
           .length,
       ]),
@@ -567,7 +562,6 @@ async function readInbound(
 async function readNested(
   rt: Pick<PragmaRuntime, "query">,
   resolved: string,
-  compactKey: (iri: string) => string,
   term: (value: Term) => ReadTerm,
 ): Promise<Record<string, NestedRecord[]>> {
   const result = await rt.query.sparql(
@@ -584,7 +578,7 @@ async function readNested(
     const nodePredicate = binding.nodePredicate;
     const nodeObject = binding.nodeObject;
     if (!predicate || !node || !nodePredicate || !nodeObject) continue;
-    const via = compactKey(predicate.value);
+    const via = predicate.value;
     // Keyed by predicate AND node. Keyed by node alone, a blank node linked from
     // two predicates kept only whichever `via` arrived first and the second edge
     // silently disappeared — and in Turtle the ordinary blank object is filtered
@@ -592,9 +586,7 @@ async function readNested(
     const key = `${predicate.value}\u0000${node.value}`;
     const record = records.get(key) ?? { via, row: {} };
     const field =
-      nodePredicate.value === RDF_TYPE
-        ? "type"
-        : compactKey(nodePredicate.value);
+      nodePredicate.value === RDF_TYPE ? "type" : nodePredicate.value;
     record.row[field] = term(nodeObject);
     records.set(key, record);
   }

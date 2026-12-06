@@ -3,10 +3,11 @@
  *
  * Terms arrive ALREADY compacted and named: the reader does it against the
  * store's own merged prefix map, which is the map the graph was actually built
- * with, so these formatters neither carry a prefix map nor re-derive one. They
- * choose between the forms the reader supplies and nothing more.
+ * with. The keys of the inlined records are absolute IRIs, so the plain form
+ * compacts them for display with the same map, which the payload carries.
  */
 
+import { compactUri } from "../../kernel/render/index.js";
 import { toTurtle } from "../../kernel/render/turtle.js";
 import type {
   InboundGroup,
@@ -58,12 +59,15 @@ export const inspectFormatters: Formatters<InspectResult> = {
       for (const object of group.objects) lines.push(`    ${named(object)}`);
     }
     for (const [via, rows] of Object.entries(data.nested)) {
-      lines.push("", `  ${via}:`);
+      lines.push("", `  ${compactUri(via, data.prefixes)}:`);
       for (const row of rows) {
         // Values are TERMS; `String(term)` rendered every nested field as
         // `[object Object]`, which made the whole plain-format record unreadable.
         const fields = Object.entries(row)
-          .map(([key, value]) => `${key}=${named(value)}`)
+          .map(
+            ([key, value]) =>
+              `${key === "type" ? key : compactUri(key, data.prefixes)}=${named(value)}`,
+          )
           .join("  ");
         lines.push(`    ${fields}`);
       }

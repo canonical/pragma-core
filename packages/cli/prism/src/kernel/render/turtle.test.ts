@@ -27,7 +27,6 @@ function buildOneTriple(
     inbound: [],
     detail: "standard",
     prefixes,
-    iris: {},
   };
 }
 
@@ -48,13 +47,13 @@ describe("toTurtle", () => {
     expect(turtle).toContain("ex:menu\\/lunch\n");
   });
 
-  it("writes an absolute IRI whose scheme is a prefix label as the IRI", () => {
+  it("writes two datatypes that compact to one name through their own IRIs", () => {
     const turtle = toTurtle(
       TURTLE_NEIGHBOURHOOD,
       TURTLE_NEIGHBOURHOOD_PREFIXES,
     );
-    expect(turtle).toContain('"5"^^<urn:unit:mm>');
-    expect(turtle).not.toContain("@prefix urn:");
+    expect(turtle).toContain('"5"^^<urn:isbn:1>');
+    expect(turtle).toContain('"6"^^urn:isbn:1');
   });
 
   it.each([
