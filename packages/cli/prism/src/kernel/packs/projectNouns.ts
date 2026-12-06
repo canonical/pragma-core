@@ -16,10 +16,12 @@
  * - Never used by dispatch, which always evaluates.
  *
  * One file per config path and tool version, under the distribution's cache
- * folder (`project-nouns/`, mode 0700; files 0600). A read refuses a symlink,
- * validates every story as a pack definition, and drops (and deletes) the
- * whole file when any part is invalid. Display text is made safe when the
- * stories compile, as every story's is.
+ * folder (`project-nouns/`, mode 0700; files 0600). Stories are validated in
+ * full when written (they come from the evaluated, parsed config); a read
+ * refuses a symlink, checks the shape, the noun grammar and string lengths
+ * cheaply, and drops (and deletes) the whole file when any part is wrong.
+ * Display text is made safe when the stories compile, as every story's is;
+ * a story that no longer compiles is left out.
  *
  * COLLISIONS: a project noun never replaces a built-in command or a
  * distribution's noun. The commands that evaluate the config skip it with a
@@ -140,7 +142,7 @@ export async function readProjectNouns(cwd: string): Promise<ProjectNouns> {
   } catch {
     return unrecorded;
   }
-  const valid = await validated(raw);
+  const valid = validated(raw);
   if (valid === undefined) {
     rmSync(file, { force: true });
     return unrecorded;
@@ -148,32 +150,64 @@ export async function readProjectNouns(cwd: string): Promise<ProjectNouns> {
   return { configPath, ...valid };
 }
 
-/** The entry's stories and prefixes when every part is valid. */
-async function validated(
+/** The kernel's noun grammar, as the pack schema states it. */
+const NOUN = /^[a-z][a-z0-9-]*$/;
+/** The longest string a cached story may hold. */
+const MAX_STRING = 65_536;
+
+/** Whether every string anywhere in `value` is within {@link MAX_STRING}. */
+function boundedStrings(value: unknown, depth = 0): boolean {
+  if (depth > 32) return false;
+  if (typeof value === "string") return value.length <= MAX_STRING;
+  if (Array.isArray(value)) {
+    return value.every((item) => boundedStrings(item, depth + 1));
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.values(value).every((item) =>
+      boundedStrings(item, depth + 1),
+    );
+  }
+  return true;
+}
+
+/**
+ * The entry's stories and prefixes when it is well formed. The stories were
+ * validated in full when a command wrote them; this read stays cheap — off
+ * the full schema validator, which help and completion would otherwise load
+ * — and checks the shape, the noun grammar and string lengths. Display text
+ * is made safe when the stories compile.
+ */
+function validated(
   raw: unknown,
-): Promise<Pick<ProjectNouns, "stories" | "prefixes"> | undefined> {
+): Pick<ProjectNouns, "stories" | "prefixes"> | undefined {
   const entry = raw as { stories?: unknown; prefixes?: unknown };
-  if (
-    typeof raw !== "object" ||
-    raw === null ||
-    !Array.isArray(entry.stories) ||
-    typeof entry.prefixes !== "object" ||
-    entry.prefixes === null ||
-    !Object.values(entry.prefixes).every((iri) => typeof iri === "string")
-  ) {
-    return undefined;
-  }
-  const { parsePackDefinition } = await import("./schema.js");
-  try {
-    return {
-      stories: entry.stories.map((story) =>
-        parsePackDefinition(story, "the project-nouns cache"),
-      ),
-      prefixes: entry.prefixes as Record<string, string>,
-    };
-  } catch {
-    return undefined;
-  }
+  const wellFormed =
+    typeof raw === "object" &&
+    raw !== null &&
+    Array.isArray(entry.stories) &&
+    entry.stories.every(
+      (story) =>
+        typeof story === "object" &&
+        story !== null &&
+        typeof (story as { noun?: unknown }).noun === "string" &&
+        NOUN.test((story as { noun: string }).noun) &&
+        // A story reads something: a list or a lookup.
+        ["list", "lookup"].some((half) => {
+          const part = (story as Record<string, unknown>)[half];
+          return typeof part === "object" && part !== null;
+        }),
+    ) &&
+    typeof entry.prefixes === "object" &&
+    entry.prefixes !== null &&
+    !Array.isArray(entry.prefixes) &&
+    Object.values(entry.prefixes).every((iri) => typeof iri === "string") &&
+    boundedStrings(raw);
+  return wellFormed
+    ? {
+        stories: entry.stories as PackDefinition[],
+        prefixes: entry.prefixes as Record<string, string>,
+      }
+    : undefined;
 }
 
 /**
