@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { createStore } from "@canonical/ke";
+import { createStore, type ValidationMode } from "@canonical/ke";
 import { compile, executeLocal } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
 import { isInterfaceType, isObjectType } from "graphql";
@@ -116,26 +116,41 @@ describe("the design-system shapes in the browsable ontology", () => {
 });
 
 describe("the schema compiled from the packs' definitions", () => {
-  it("keeps every generated field's name and type", async () => {
-    // A change to how shapes or annotations set a field's cardinality renames
-    // fields (`providesTypes` and `providesType`) and changes their types, which
-    // breaks every query that selects them. This pins all of them; regenerate it
-    // with `vitest -u` only for a change that is meant to break those queries.
-    const sources = Object.keys(PACKS).flatMap((pack) => {
+  /** Every Turtle file of every pack's `definitions/`. */
+  const definitionSources = () =>
+    Object.keys(PACKS).flatMap((pack) => {
       const definitions = definitionsOf(pack);
       return readdirSync(definitions)
         .filter((file) => file.endsWith(".ttl"))
         .sort()
         .map((file) => join(definitions, file));
     });
-    const store = await createStore({ sources });
-    try {
-      const compiled = await compile(store);
-      await expect(fieldSignatures(compiled.schema)).toMatchFileSnapshot(
-        "__fixtures__/packFields.txt",
-      );
-    } finally {
-      store.dispose();
-    }
-  }, 60_000);
+
+  // A change to how shapes or annotations set a field's cardinality renames
+  // fields (`providesTypes` and `providesType`) and changes their types, which
+  // breaks every query that selects them. These pin all of them, for a store
+  // that only reports what its shapes find and for one that enforces them
+  // (required fields non-null); regenerate them with `vitest -u` only for a
+  // change that is meant to break those queries.
+  it.each<[ValidationMode, string]>([
+    ["report", "__fixtures__/packFields.txt"],
+    ["enforce", "__fixtures__/packFields.enforce.txt"],
+  ])(
+    "keeps every generated field's name and type under %s",
+    async (validation, fixture) => {
+      const store = await createStore({
+        sources: definitionSources(),
+        validation,
+      });
+      try {
+        const compiled = await compile(store);
+        await expect(fieldSignatures(compiled.schema)).toMatchFileSnapshot(
+          fixture,
+        );
+      } finally {
+        store.dispose();
+      }
+    },
+    60_000,
+  );
 });
