@@ -24,9 +24,12 @@ import {
 import { join } from "node:path";
 import { PragmaError } from "../../kernel/error/index.js";
 import { checkoutsCacheDir } from "../../kernel/runtime/paths.js";
-import { fetchRevision } from "../../kernel/runtime/refs/gitOps.js";
+import {
+  fetchRevision,
+  type TreeEntry,
+} from "../../kernel/runtime/refs/gitOps.js";
 import { redactUrl } from "../../kernel/runtime/refs/index.js";
-import { isInside } from "./files.js";
+import { isInside, PACKAGE_LIMITS } from "./files.js";
 import type { PackageSource } from "./source.js";
 
 /** A git source. */
@@ -40,12 +43,53 @@ function want(source: GitSource): string {
   return "HEAD";
 }
 
-/** The cache folder of one repository. */
-function repositoryFolder(url: string): string {
+/**
+ * The cache folder of one repository and package folder: only that folder is
+ * checked out, so the same repository read at two subpaths is two folders.
+ */
+function repositoryFolder(source: GitSource): string {
   return join(
     checkoutsCacheDir(),
-    createHash("sha256").update(url).digest("hex").slice(0, 32),
+    createHash("sha256")
+      .update(`${source.url}\0${source.subpath ?? ""}`)
+      .digest("hex")
+      .slice(0, 32),
   );
+}
+
+/**
+ * Refuse a tree before it is written: a link, a submodule, or sizes over the
+ * package limits, read from `ls-tree` so nothing large is ever checked out.
+ */
+function inspectTree(source: GitSource, entries: readonly TreeEntry[]): void {
+  let total = 0;
+  let count = 0;
+  const refuse = (message: string): never => {
+    throw PragmaError.configError(
+      `${redactUrl(source.url)}${source.subpath === undefined ? "" : ` (${source.subpath})`} cannot be read: ${message}.`,
+    );
+  };
+  for (const entry of entries) {
+    if (entry.mode === "120000")
+      refuse(
+        `${entry.path} is a symbolic link, and a package holds plain files only`,
+      );
+    if (entry.type !== "blob")
+      refuse(`${entry.path} is a ${entry.type}, not a file`);
+    if (entry.size > PACKAGE_LIMITS.maxFileBytes) {
+      refuse(
+        `${entry.path} is ${entry.size} bytes, over the ${PACKAGE_LIMITS.maxFileBytes}-byte limit for one file`,
+      );
+    }
+    total += entry.size;
+    count += 1;
+  }
+  if (total > PACKAGE_LIMITS.maxTotalBytes)
+    refuse(
+      `its files exceed the ${PACKAGE_LIMITS.maxTotalBytes}-byte limit for a package`,
+    );
+  if (count > PACKAGE_LIMITS.maxFiles)
+    refuse(`it holds more than ${PACKAGE_LIMITS.maxFiles} files`);
 }
 
 /** git's own reason for a failure, from its captured stderr. */
@@ -65,14 +109,18 @@ function fetchInto(
   source: GitSource,
   what: string,
 ): { commit: string; dir: string } {
-  const repo = repositoryFolder(source.url);
+  const repo = repositoryFolder(source);
   mkdirSync(repo, { recursive: true });
   const staging = join(repo, `.staging-${randomBytes(8).toString("hex")}`);
   let commit: string;
   try {
-    commit = fetchRevision(source.url, what, staging);
+    commit = fetchRevision(source.url, what, staging, {
+      ...(source.subpath === undefined ? {} : { subpath: source.subpath }),
+      inspect: (entries) => inspectTree(source, entries),
+    });
   } catch (error) {
     rmSync(staging, { recursive: true, force: true });
+    if (error instanceof PragmaError) throw error;
     throw PragmaError.configError(
       `Cannot fetch ${redactUrl(source.url)} at ${what}: ${gitReason(error)}`,
       {
@@ -84,10 +132,12 @@ function fetchInto(
     );
   }
   const dir = join(repo, commit);
-  if (existsSync(dir)) {
-    rmSync(staging, { recursive: true, force: true });
-  } else {
+  try {
+    if (existsSync(dir)) throw new Error("present");
     renameSync(staging, dir);
+  } catch {
+    // Another run checked the same commit out first: keep its folder.
+    rmSync(staging, { recursive: true, force: true });
   }
   return { commit, dir };
 }
@@ -113,7 +163,7 @@ export function resolveGit(source: GitSource): { commit: string; dir: string } {
  * @note Impure — may use the network, writes the cache.
  */
 export function fetchGit(source: GitSource, commit: string): string {
-  const dir = join(repositoryFolder(source.url), commit);
+  const dir = join(repositoryFolder(source), commit);
   if (existsSync(dir)) return dir;
   const fetched = fetchInto(source, commit);
   if (fetched.commit !== commit) {
