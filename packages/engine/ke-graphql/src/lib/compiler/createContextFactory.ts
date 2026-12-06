@@ -68,8 +68,9 @@ export default function createContextFactory(
 
   const factory: ContextFactory = Object.assign(
     (store: Store | Promise<Store>) => {
-      // Lazy-store gate: ABox loaders await the store at query time; TBox
-      // resolvers read the frozen IR and never touch it.
+      // Lazy-store gate: ABox loaders await the store at query time, and so do
+      // a class's labels; every other TBox field reads the frozen IR and
+      // never touches it.
       const query: QueryFn = async (q) =>
         (await Promise.resolve(store)).query(q as SPARQL<string>);
       return {
