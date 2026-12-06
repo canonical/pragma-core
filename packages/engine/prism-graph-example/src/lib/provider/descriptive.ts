@@ -38,23 +38,22 @@ export const resolveLabel = (
 ): string | null => own(labels, lang) ?? own(labels, "") ?? null;
 
 /**
- * The best text for a language: the asserted label for it, else any asserted
- * literal in any language, else nothing. Empty strings never answer.
+ * The best text for a language: the asserted label for it, else the untagged
+ * one, else the least tag's. Empty and blank strings are no text and never
+ * answer.
  */
 export const resolveText = (
   labels: LangMap | undefined,
   lang: string,
 ): string | null => {
-  const labelled = resolveLabel(labels, lang);
-  if (labelled !== null && labelled !== "") {
-    return labelled;
-  }
+  const usable: LangMap = Object.fromEntries(
+    Object.entries(labels ?? {}).filter(([, value]) => value.trim() !== ""),
+  );
   // Any other language: the least tag's, so the answer never depends on the
   // order the map was written in.
-  const tag = Object.keys(labels ?? {})
-    .sort()
-    .find((key) => labels?.[key] !== "");
-  return tag === undefined ? null : (labels?.[tag] as string);
+  const tag = Object.keys(usable).sort()[0];
+  return (resolveLabel(usable, lang) ??
+    (tag === undefined ? null : usable[tag])) as string | null;
 };
 
 /**

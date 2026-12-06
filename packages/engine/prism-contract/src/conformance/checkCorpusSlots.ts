@@ -29,6 +29,9 @@ const QUERY = `query ConformanceSlots($id: ID!) {
   }
 }`;
 
+/** `EntitySlots.facts(first:)`'s default, which the operation leaves alone. */
+const DEFAULT_FACT_COUNT = 3;
+
 /** A fact as a provider answers it. */
 interface AnsweredFact {
   readonly name: string;
@@ -120,6 +123,9 @@ export const checkCorpusSlots = async (
           (position.get(a.property) as number) -
           (position.get(b.property) as number),
       )
+      // Cut to `first`, after the order is the provider's: which facts stay
+      // depends on it. The operation leaves `first` at its default.
+      .slice(0, DEFAULT_FACT_COUNT)
       .map(answer);
     // In the order the operation selects, so the two serialize alike.
     const want = JSON.stringify({

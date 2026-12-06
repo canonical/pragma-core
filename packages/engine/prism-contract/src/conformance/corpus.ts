@@ -79,6 +79,13 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       rules: { statusFrom: c("ownState"), parentFrom: c("ownParent") },
     },
     {
+      // An empty and a blank label are no labels: the untagged one names it.
+      iri: c("Blank"),
+      labels: { en: "", fr: "   ", "": "Blank class" },
+      superclasses: [c("Thing")],
+      rules: {},
+    },
+    {
       iri: c("Ruled"),
       labels: { "": "Ruled" },
       superclasses: [c("Thing")],
@@ -196,6 +203,19 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         [c("title")]: [text("Ruled title")],
         [c("note")]: [text("Ruled note"), text("Note en français", "fr")],
         [c("count")]: [integer("7")],
+      },
+    },
+    {
+      // Four candidate facts: which three stay depends on the provider's
+      // field order.
+      iri: c("many"),
+      type: c("Blank"),
+      values: {
+        [`${RDFS}label`]: [text("Many")],
+        [c("state")]: [text("s")],
+        [c("count")]: [integer("1")],
+        [c("note")]: [text("n")],
+        [c("ownState")]: [text("o")],
       },
     },
   ],
@@ -362,6 +382,30 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       parent: null,
       status: null,
       version: fact(c("count"), "7"),
+    },
+    [c("many")]: {
+      classTitle: "Blank class",
+      classTitleFr: "Blank class",
+      classLabel: "Blank class",
+      classLabelFr: "Blank class",
+      label: "Many",
+      labelFr: "Many",
+      category: "Blank class",
+      categoryFr: "Blank class",
+      description: null,
+      descriptionFr: null,
+      // Every candidate: the check orders them by the provider's fields and
+      // keeps the first three.
+      facts: [
+        fact(c("state"), "s"),
+        fact(c("count"), "1"),
+        fact(c("note"), "n"),
+        fact(c("ownState"), "o"),
+      ],
+      location: null,
+      parent: null,
+      status: fact(c("state"), "s"),
+      version: null,
     },
   },
   optional: {

@@ -442,7 +442,12 @@ export const createExampleProvider = (
       uri: cls.uri,
       _meta: () =>
         metaView({
-          labels: cls.labels,
+          // An empty or blank class label is no label, as for `category`.
+          labels: Object.fromEntries(
+            Object.entries(cls.labels ?? {}).filter(
+              ([, value]) => value.trim() !== "",
+            ),
+          ),
           comments: cls.comments,
           definitions: cls.definitions,
           uri: cls.uri,
