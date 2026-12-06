@@ -48,3 +48,44 @@ describe("readLinkTargets, what is not a link", () => {
     ).toEqual(["x:c", "x:d"]);
   });
 });
+
+describe("readLinkTargets, CommonMark details", () => {
+  it("reads link text with balanced brackets", () => {
+    expect(readLinkTargets("[[a]](x:a) and [a [b] c](x:b)", 100)).toEqual([
+      "x:a",
+      "x:b",
+    ]);
+  });
+
+  it("reads a target with escaped or balanced parentheses", () => {
+    expect(
+      readLinkTargets("[a](x:a\\(1\\)) [b](x:b(2)) [c](x:c) d)", 100),
+    ).toEqual(["x:a(1)", "x:b(2)", "x:c"]);
+  });
+
+  it("reads an unclosed bracketed target as empty, and an unclosed autolink as nothing", () => {
+    expect(readLinkTargets("[a](<x:a [b](x:b) <x:c", 100)).toEqual(["x:b"]);
+  });
+
+  it("reads only the text's first 100,000 code units", () => {
+    const filler = "x".repeat(100_000);
+    expect(readLinkTargets(`[a](x:a) ${filler} [b](x:b)`, 100)).toEqual([
+      "x:a",
+    ]);
+  });
+
+  it("reads adversarial backtick runs, brackets and backslashes in one pass", () => {
+    // Backtick runs of every length from 1 up, none closed, then brackets
+    // that never close and a backslash run: the shapes that made the old
+    // patterns backtrack.
+    const runs = Array.from({ length: 400 }, (_, i) => "`".repeat(i + 1)).join(
+      "a",
+    );
+    const text = `${runs}${"[".repeat(5_000)}${"\\".repeat(5_000)}<${"a".repeat(5_000)} [z](x:z)`;
+    expect(readLinkTargets(text, 100)).toEqual(["x:z"]);
+    // 20,000 runs of one backtick pair into 10,000 code spans.
+    expect(readLinkTargets(`${"`a".repeat(20_000)} [z](x:z)`, 100)).toEqual([
+      "x:z",
+    ]);
+  });
+});

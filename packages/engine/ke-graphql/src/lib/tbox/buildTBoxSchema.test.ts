@@ -860,7 +860,7 @@ describe("ClassProperty.name", () => {
     expect(result.errors).toBeUndefined();
     assertData(result);
     const firstOf = (key: string) =>
-      nodesOf((result.data[key] as { properties: unknown }).properties)[0];
+      nodesOf((result.data[key] as { properties: unknown }).properties).at(0);
     // Same ex:tag, two classes, two field names. This is the derivation a
     // consumer cannot perform from property.uri, which is why `name` exists.
     expect(firstOf("base")).toEqual({

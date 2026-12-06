@@ -22,7 +22,7 @@ const READERS: SlotReaders = {
   textChains: () => ({ title: ["urn:title"], description: [] }),
 };
 
-const mappedOf = async (): Promise<MappedIR> => {
+const compileMapped = async (): Promise<MappedIR> => {
   const { store, cleanup } = await createTestStore({
     ttl: MINIMAL_TTL,
     prefixes: PREFIXES,
@@ -51,7 +51,11 @@ type Resolve = (
 
 describe("buildSearchField", () => {
   it("declares text, the list arguments and a language defaulting to English", async () => {
-    const field = buildSearchField(await mappedOf(), READERS, () => CONNECTION);
+    const field = buildSearchField(
+      await compileMapped(),
+      READERS,
+      () => CONNECTION,
+    );
     expect(Object.keys(field.args ?? {})).toEqual([
       "text",
       "first",
@@ -61,7 +65,11 @@ describe("buildSearchField", () => {
   });
 
   it("refuses an over-long text, and asks the store nothing for an empty one or a lone surrogate", async () => {
-    const field = buildSearchField(await mappedOf(), READERS, () => CONNECTION);
+    const field = buildSearchField(
+      await compileMapped(),
+      READERS,
+      () => CONNECTION,
+    );
     const asked: string[] = [];
     const ctx = contextWith((sparql) => {
       asked.push(sparql);
@@ -71,6 +79,11 @@ describe("buildSearchField", () => {
     await expect(resolve(null, { text: "x".repeat(257) }, ctx)).rejects.toThrow(
       'Argument "text" must be at most 256 characters',
     );
+    for (const lang of ["", "en us", "a".repeat(36), "x".repeat(900_000)]) {
+      await expect(resolve(null, { text: "a", lang }, ctx)).rejects.toThrow(
+        'Argument "lang" must be a language tag of at most 35 characters',
+      );
+    }
     expect((await resolve(null, { text: "  " }, ctx)).edges).toEqual([]);
     expect((await resolve(null, { text: "\uD800" }, ctx)).edges).toEqual([]);
     expect(asked).toEqual([]);
@@ -93,7 +106,11 @@ describe("buildSearchField", () => {
       description: (parent) =>
         parent.uri === "urn:shown" ? "Has the word" : null,
     };
-    const field = buildSearchField(await mappedOf(), readers, () => CONNECTION);
+    const field = buildSearchField(
+      await compileMapped(),
+      readers,
+      () => CONNECTION,
+    );
     const resolve = field.resolve as Resolve;
     const ctx = contextWith(
       () => ({

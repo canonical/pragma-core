@@ -86,7 +86,7 @@ const found = async (variableValues: Record<string, unknown>) =>
     edge.node.uri.slice(EX.length),
   );
 
-const errorsOf = async (
+const readErrors = async (
   source: string,
   variableValues?: Record<string, unknown>,
 ): Promise<string[]> =>
@@ -151,10 +151,10 @@ describe("search", () => {
     expect(
       await found({ text: "rank", first: 2, after: first.pageInfo.endCursor }),
     ).toEqual(["rankless", "rank-g"]);
-    expect(await errorsOf(SEARCH, { text: "rank", first: -1 })).toEqual([
+    expect(await readErrors(SEARCH, { text: "rank", first: -1 })).toEqual([
       'Argument "first" must be a non-negative integer',
     ]);
-    expect(await errorsOf(SEARCH, { text: "x".repeat(257) })).toEqual([
+    expect(await readErrors(SEARCH, { text: "x".repeat(257) })).toEqual([
       'Argument "text" must be at most 256 characters',
     ]);
   });
@@ -267,7 +267,7 @@ describe("mentions", () => {
 });
 
 describe("the TBox lists", () => {
-  const listOf = async (source: string): Promise<string[]> => {
+  const readList = async (source: string): Promise<string[]> => {
     const result = await graphql({ schema, source, contextValue: context });
     expect(result.errors).toBeUndefined();
     assertData(result);
@@ -278,12 +278,12 @@ describe("the TBox lists", () => {
 
   it("lists superclasses nearest first, by IRI at one distance, and pages them", async () => {
     expect(
-      await listOf(
+      await readList(
         '{ ontologyClass(uri: "ex:Both") { superclasses { edges { node { uri } } } } }',
       ),
     ).toEqual([`${EX}Left`, `${EX}Right`, `${EX}Thing`]);
     expect(
-      await listOf(
+      await readList(
         `{ ontologyClass(uri: "ex:Both") { superclasses(first: 1, after: "${Buffer.from(`${EX}Left`).toString("base64")}") { edges { node { uri } } } } }`,
       ),
     ).toEqual([`${EX}Right`]);
@@ -291,17 +291,17 @@ describe("the TBox lists", () => {
 
   it("lists subclasses, a namespace's classes and properties by IRI", async () => {
     expect(
-      await listOf(
+      await readList(
         '{ ontologyClass(uri: "ex:Thing") { subclasses { edges { node { uri } } } } }',
       ),
     ).toEqual([`${EX}Left`, `${EX}Right`]);
     expect(
-      await listOf(
+      await readList(
         '{ ontology(prefix: "ex") { classes { edges { node { uri } } } } }',
       ),
     ).toEqual([`${EX}Both`, `${EX}Left`, `${EX}Right`, `${EX}Thing`]);
     expect(
-      await listOf(
+      await readList(
         '{ ontology(prefix: "ex") { properties(first: 0) { edges { node { uri } } } } }',
       ),
     ).toEqual([]);

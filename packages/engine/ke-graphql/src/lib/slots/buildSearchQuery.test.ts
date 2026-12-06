@@ -21,24 +21,47 @@ ex:least a ex:Thing ; rdfs:label "Match b" , "Match a" .
 ex:described a ex:Thing ; rdfs:label "Aardvark" ; rdfs:comment "match in a description" .
 <${EX}match/> a ex:Thing .
 ex:other a ex:Other ; rdfs:label "Match other type" .
+ex:twoA a ex:Special , ex:Thing ; ex:title "Zulu" ; rdfs:label "Alpha two" .
+ex:twoB a ex:Thing , ex:Special ; ex:title "Zulu" ; rdfs:label "Alpha two" .
+ex:tied a ex:Peer , ex:Special ; ex:title "Yankee" ; rdfs:label "Bravo" .
 `;
 
 const GROUPS = [
   {
-    types: [`${EX}Thing`],
+    types: [{ uri: `${EX}Thing`, depth: 0 }],
     title: [`${RDFS}label`, `${SKOS}prefLabel`],
     description: [`${RDFS}comment`],
   },
 ];
 
-const run = async (needle: string, lang = "en", limit = 100) => {
+/** Special and Peer are equally specific; Special reads ex:title. */
+const TYPED_GROUPS = [
+  ...GROUPS,
+  {
+    types: [{ uri: `${EX}Special`, depth: 1 }],
+    title: [`${EX}title`],
+    description: [],
+  },
+  {
+    types: [{ uri: `${EX}Peer`, depth: 1 }],
+    title: [`${RDFS}label`],
+    description: [],
+  },
+];
+
+const run = async (
+  needle: string,
+  lang = "en",
+  limit = 100,
+  groups: typeof GROUPS = GROUPS,
+) => {
   const { store, cleanup } = await createTestStore({
     ttl: TTL,
     prefixes: PREFIXES,
   });
   try {
     const result = (await store.query(
-      buildSearchQuery(GROUPS, needle, lang, limit) as never,
+      buildSearchQuery(groups, needle, lang, limit) as never,
     )) as {
       termBindings: { s?: { value: string }; tier?: { value: string } }[];
     };
@@ -66,6 +89,17 @@ describe("buildSearchQuery", () => {
     ]);
   });
 
+  it("reads each node by the chains of the one type it is served as", async () => {
+    // The most specific type wins, whatever order the types are written in;
+    // between equally specific ones, the least IRI (Peer before Special).
+    expect(await run("zulu", "en", 100, TYPED_GROUPS)).toEqual([
+      "0 twoA",
+      "0 twoB",
+    ]);
+    expect(await run("alpha two", "en", 100, TYPED_GROUPS)).toEqual([]);
+    expect(await run("bravo", "en", 100, TYPED_GROUPS)).toEqual(["0 tied"]);
+  });
+
   it("reads another language when asked", async () => {
     expect(await run("autre", "fr")).toEqual(["0 untagged"]);
     expect(await run("autre")).toEqual([]);
@@ -89,7 +123,13 @@ describe("buildSearchQuery", () => {
     try {
       const result = (await store.query(
         buildSearchQuery(
-          [{ types: [`${EX}Thing`], title: [], description: [] }],
+          [
+            {
+              types: [{ uri: `${EX}Thing`, depth: 0 }],
+              title: [],
+              description: [],
+            },
+          ],
           "least",
           "en",
           10,

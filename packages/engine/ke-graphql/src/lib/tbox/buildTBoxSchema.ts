@@ -318,7 +318,7 @@ export default function buildTBoxSchema(
    * A typed connection over one TBox type, shaped like every connection:
    * edges with a node and a cursor, and the shared PageInfo.
    */
-  const listConnection = (
+  const buildListConnection = (
     base: string,
     node: () => GraphQLObjectType,
   ): GraphQLObjectType => {
@@ -341,15 +341,15 @@ export default function buildTBoxSchema(
       }),
     });
   };
-  const ontologyClassConnection = listConnection(
+  const ontologyClassConnection = buildListConnection(
     "OntologyClass",
     () => ontologyClass,
   );
-  const classPropertyConnection = listConnection(
+  const classPropertyConnection = buildListConnection(
     "ClassProperty",
     () => classProperty,
   );
-  const ontologyPropertyConnection = listConnection(
+  const ontologyPropertyConnection = buildListConnection(
     "OntologyProperty",
     () => ontologyProperty,
   );

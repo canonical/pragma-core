@@ -298,7 +298,7 @@ type EntityText {
   text: String!
 
   """
-  The things the text links to, in the order of their first link, each once: at most 100, read from the text's first 100 links. A link whose target names no thing is left out.
+  The things the text links to, in the order of their first link, each once: at most 100, read from the first 100 links in the text's first 100,000 UTF-16 code units. A link whose target names no thing is left out.
   """
   mentions: [Node!]!
 }
@@ -396,7 +396,7 @@ type Query {
   ontologyProperty(uri: String!): OntologyProperty
 
   """
-  The things whose label or description, read in `lang` as their slots read them, contains `text`, ignoring case: an equal label first, then a label that starts with it, a label that contains it, a description that contains it; within each by the lower-cased label, then by IRI. `text` is literal and trimmed; an empty one matches nothing. `first` defaults to 50 and is capped at 100.
+  The things whose label or description, read in `lang` as their slots read them, contains `text`, ignoring case: an equal label first, then a label that starts with it, a label that contains it, a description that contains it; within each by the lower-cased label, then by IRI. `text` is literal and trimmed; an empty one matches nothing. `lang` must be a language tag of at most 35 characters. `first` defaults to 50 and is capped at 100.
   """
   search(text: String!, first: Int, after: String, lang: String = "en"): NodeConnection!
 

@@ -25,6 +25,7 @@ import {
   GraphQLString,
 } from "graphql";
 import { toFull } from "../dataloader/uris.js";
+import { isAbsoluteIri } from "../hardening/index.js";
 import {
   type DescriptiveChains,
   headChain,
@@ -306,8 +307,10 @@ export default function buildSlotsSchema(
    * The things a text mentions: the targets of its first MAX_MENTION_LINKS
    * links, each read as written, then with its percent-escapes read, each as
    * an IRI and then as a compact name of the namespace inventory; the first
-   * reading that names a node, as `node(id:)` resolves it, wins. Every reading
-   * is loaded in one batch. A thing comes once, in the order of its first
+   * reading that names a node, as `node(id:)` resolves it, wins: a reading
+   * that is no absolute IRI names nothing, as `node(id:)` admits none, and is
+   * never loaded, so it cannot fail the batch. Every reading is loaded in one
+   * batch. A thing comes once, in the order of its first
    * link; a link that names nothing is left out.
    */
   const selectMentions = async (
@@ -323,7 +326,9 @@ export default function buildSlotsSchema(
             decoded,
             toFull(target, mapped.namespaces),
             toFull(decoded, mapped.namespaces),
-          ].filter((iri): iri is string => iri !== undefined),
+          ].filter(
+            (iri): iri is string => iri !== undefined && isAbsoluteIri(iri),
+          ),
         ),
       ];
     });
@@ -355,7 +360,7 @@ export default function buildSlotsSchema(
           new GraphQLList(new GraphQLNonNull(nodeInterface)),
         ),
         description:
-          "The things the text links to, in the order of their first link, each once: at most 100, read from the text's first 100 links. A link whose target names no thing is left out.",
+          "The things the text links to, in the order of their first link, each once: at most 100, read from the first 100 links in the text's first 100,000 UTF-16 code units. A link whose target names no thing is left out.",
         resolve: (t, _args, ctx: CompilerContext) =>
           selectMentions(t.text, ctx),
       },

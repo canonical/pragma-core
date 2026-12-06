@@ -24,8 +24,14 @@ export interface SlotsSchema {
   readers: SlotReaders;
 }
 
+/** A concrete class an instance may be served as, and how specific it is. */
+export interface SearchType {
+  readonly uri: string;
+  /** How many ancestors the class has: the more, the more specific. */
+  readonly depth: number;
+}
+
 /** Types whose instances read their label and description alike. */
 export interface SearchGroup extends TextChains {
-  /** The class IRIs. */
-  readonly types: readonly string[];
+  readonly types: readonly SearchType[];
 }
