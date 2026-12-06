@@ -146,11 +146,11 @@ export const assemblyEvalCases: readonly EvalCase[] = [
     },
   },
   {
-    id: "prompt-scaffold-maps-to-create-component",
+    id: "prompt-jot-maps-to-create-note",
     kind: "prompt",
-    input: '"Scaffold a new component" should map to `create_component`.',
+    input: '"Jot a note down" should map to `create_note`.',
     async expect({ mcp }) {
-      assertIntentTool(await mcp.listTools(), "create_component", /component/i);
+      assertIntentTool(await mcp.listTools(), "create_note", /note/i);
     },
   },
   {
