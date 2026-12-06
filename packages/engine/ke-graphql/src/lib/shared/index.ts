@@ -9,6 +9,7 @@
  * @module shared
  */
 
+export { default as compareCodePoints } from "./compareCodePoints.js";
 export {
   COMMENT_LOCAL_NAMES,
   CONNECTION_ARGS,

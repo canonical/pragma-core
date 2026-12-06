@@ -85,7 +85,7 @@ The root export is **schema + resolvers + local execution only** (`graphql` + `d
 ## 7. Performance model
 
 - **Extraction artifact** (DMMF pattern). `pragma graphql build` serializes Pass 1 to JSON with an FNV-1a `sourcesHash`. `compileFromExtraction` boots the schema from it without touching the store (~9 ms vs ~54 ms live), falling back to a live compile when the hash is stale.
-- **Store-free TBox structure.** A class's labels are the exception: `OntologyClass.label`, a class's `_meta.title`/`label` and the `category` slot read the class's `rdfs:label` literals in every language from the store, for every class of a request in one query, kept per context, since the IR keeps one label per class; on a lazy boot these four wait for the store, and every other TBox field answers without it. Otherwise `_meta`/Ontology/Class resolvers read the frozen IR — `instanceCount` included, since it is a Pass 1 statistic — and answer even after the store is disposed (~0.13 ms). `OntologyClass.instances` is the one reflective field that still needs a live store: it returns entities, so it goes through the ordinary loaders. The same holds for `search`, which asks the store for candidates and loads them, and for a description's `mentions`, which loads the nodes its links name.
+- **Store-free TBox structure.** A class's labels are the exception: `OntologyClass.label`, a class's `_meta.title`/`label` and the `category` slot read the class's `rdfs:label` literals in every language from the store, for every class of a request in one query, kept per context, since the IR keeps one label per class; on a lazy boot these four wait for the store, and every other TBox field answers without it. Otherwise `_meta`/Ontology/Class resolvers read the frozen IR — `instanceCount` included, since it is a Pass 1 statistic — and answer even after the store is disposed (~0.13 ms). `OntologyClass.instances` is the one reflective field that still needs a live store: it returns entities, so it goes through the ordinary loaders. The same holds for `search`, which asks the store for its ranked matches and loads them, and for a description's `mentions`, which loads the nodes its links name.
 - **Slice-before-hydrate.** Every connection — root *and* nested — paginates the URI window first and hydrates only the page (24 entities, not 250).
 - **Loader caches.** `loaderCache: "request"` (default, per-request isolation) or `"process"` (shared across requests; sound because the store is immutable between reloads). Process caches are bounded LRUs (`processCacheSize`).
 
@@ -97,7 +97,9 @@ The `src/lib/hardening/` domain is the production-safety posture in one named pl
 
 - `isSafeIri` — drops IRIs that would break out of a SPARQL `IRIREF`, so a crafted `node(id:)` resolves to null, not injected SPARQL (ke queries are read-only, but the guard closes cross-graph disclosure and cost amplification).
 - `clampConnectionArgs` (+ `DEFAULT_PAGE_SIZE`/`MAX_PAGE_SIZE`) — no connection is unbounded and no client can demand an oversized page; applied at both pagination choke points.
+- `serializeSparqlString` — writes a client's text (a search text, a language) into SPARQL as a string literal that reads back as exactly that text, never as syntax.
 - `createDepthLimitRule` (+ `DEFAULT_MAX_QUERY_DEPTH`) — bounds the recursion cyclic types allow.
+- `createSearchLimitRule` (+ `DEFAULT_MAX_SEARCHES`) — bounds how many `search` selections one operation makes, since each reads every instance's label and description.
 - `createBoundedCache` (+ `DEFAULT_PROCESS_CACHE_SIZE`) — the bounded LRU behind `"process"` mode.
 - `maskError` — replaces internal/unexpected error messages with a generic one in production; deliberate validation/argument errors pass through.
 

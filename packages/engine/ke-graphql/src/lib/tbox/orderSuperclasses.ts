@@ -1,4 +1,8 @@
-import type { ClassNode, OntologyIR } from "../shared/index.js";
+import {
+  type ClassNode,
+  compareCodePoints,
+  type OntologyIR,
+} from "../shared/index.js";
 
 /**
  * Every class a class descends from, nearest first: by the fewest subclass
@@ -24,7 +28,9 @@ export default function orderSuperclasses(
         }
       }
     }
-    level = next.sort().map((uri) => ir.classes.get(uri) as ClassNode);
+    level = next
+      .sort(compareCodePoints)
+      .map((uri) => ir.classes.get(uri) as ClassNode);
     ordered.push(...level);
   }
   return ordered;

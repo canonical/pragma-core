@@ -25,3 +25,26 @@ describe("readLinkTargets", () => {
     ]);
   });
 });
+
+describe("readLinkTargets, what is not a link", () => {
+  it("reads no target without its bracketed text", () => {
+    expect(readLinkTargets("orphan ](x:a) and [ok](x:b)", 100)).toEqual([
+      "x:b",
+    ]);
+  });
+
+  it("reads no link inside a code span, of any fence length", () => {
+    expect(
+      readLinkTargets(
+        "`[a](x:a)` ``<x:b> ` [c](x:c)`` ` [d](x:d) and `` [e](x:e)",
+        100,
+      ),
+    ).toEqual(["x:d", "x:e"]);
+  });
+
+  it("reads no link behind a backslash, but one behind an escaped backslash", () => {
+    expect(
+      readLinkTargets("\\[a](x:a) \\<x:b> \\\\[c](x:c) [\\]d](x:d)", 100),
+    ).toEqual(["x:c", "x:d"]);
+  });
+});

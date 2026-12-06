@@ -1,22 +1,3 @@
-// =============================================================================
-// Search: the root field that finds things by the words their slots show.
-//
-// A node matches when its label or its description, read in the requested
-// language exactly as `slots.label` and `slots.description` read them,
-// contains the text, both in their Unicode lower-case form. The order is the
-// contract's: an equal label, then a label that starts with the text, then a
-// label that contains it, then a description that contains it; within each,
-// by the lower-cased label, then by IRI, both in code-point order.
-//
-// The store is asked first for candidates, and the reader's text never
-// reaches the query as text: both sides are compared percent-encoded
-// (SPARQL's ENCODE_FOR_URI, mirrored here), so the query only ever holds
-// unreserved characters and `%`. Encoding maps each character to a fixed
-// string, so every true match is a candidate; a candidate that is no true
-// match (a match across an escape, a predicate another class reads) is
-// dropped once the slots read it.
-// =============================================================================
-
 import type { SelectResult, SPARQL } from "@canonical/ke";
 import {
   GraphQLError,
@@ -28,20 +9,19 @@ import {
 import { connectionOfList, unwrapEntities } from "../resolver/index.js";
 import {
   type CompilerContext,
+  compareCodePoints,
   DEFAULT_LANG,
   type EntityValue,
   LIST_ARGS,
   type MappedIR,
-  RDF_TYPE,
 } from "../shared/index.js";
-import type { SlotReaders } from "./buildSlotsSchema.js";
+import buildSearchQuery from "./buildSearchQuery.js";
+import type { SearchGroup, SlotReaders } from "./types.js";
 
 /**
- * An engine limit, not a rule of the contract: how many candidates one search
- * loads and ranks, so a text that matches most of the graph cannot stall a
- * request. The store ranks them first by the same tiers on the raw literals,
- * so the matches it leaves out are the weakest; past it, a search may miss
- * things that rank last.
+ * An engine limit, not a rule of the contract: how many matches one search
+ * loads and ranks. The store ranks every match by the contract's order
+ * first, so the ones past it are the ones that rank last.
  */
 const MAX_SEARCH_CANDIDATES = 1000;
 
@@ -67,18 +47,13 @@ interface Ranked {
 }
 
 /**
- * Percent-encode as SPARQL's ENCODE_FOR_URI does: every character but the
- * unreserved ones (letters, digits, `-`, `.`, `_`, `~`) as the `%XX` of each
- * of its UTF-8 bytes, in upper case. Throws a URIError on a lone surrogate.
+ * Whether a text holds half of a surrogate pair alone, which no well-formed
+ * literal holds, so such a text matches nothing.
  */
-const encodeForUri = (value: string): string =>
-  encodeURIComponent(value).replace(
-    /[!'()*]/g,
-    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
+const hasLoneSurrogate = (text: string): boolean => /\p{Surrogate}/u.test(text);
 
 /** The tier a lower-cased label or description gives a lower-cased text. */
-const rankOf = (
+const selectTier = (
   label: string,
   description: string | null,
   needle: string,
@@ -93,41 +68,44 @@ const rankOf = (
           ? 3
           : undefined;
 
-/** Code-point order of two strings, for a sort. */
-const compareStrings = (a: string, b: string): number =>
-  Number(a > b) - Number(a < b);
-
 /**
- * The query for the candidates of an encoded needle: the IRIs typed with a
- * concrete class, with a literal on a label predicate or a local name (the
- * label's last tier) or a literal on a description predicate that contains
- * it, best tier first, then by IRI, cut to MAX_SEARCH_CANDIDATES.
+ * The types of the IR grouped by the chains their label and description
+ * read, so the query holds each chain once.
  */
-const candidatesQuery = (
-  types: readonly string[],
-  readers: SlotReaders,
-  encoded: string,
-): string => {
-  const iris = (values: readonly string[]) =>
-    values.map((value) => `<${value}>`).join(" ");
-  const typed = `VALUES ?type { ${iris(types)} } ?s <${RDF_TYPE}> ?type . FILTER(isIRI(?s))`;
-  const literal = (predicates: readonly string[]) =>
-    `VALUES ?p { ${iris(predicates)} } ?s ?p ?o . FILTER(isLiteral(?o)) BIND(ENCODE_FOR_URI(LCASE(STR(?o))) AS ?t)`;
-  return `SELECT ?s (MIN(?rank) AS ?best) WHERE {
-    { ${typed} ${literal(readers.labelPredicates)} BIND(0 AS ?tier) }
-    UNION { ${typed} BIND(ENCODE_FOR_URI(LCASE(REPLACE(STR(?s), "^.*[#/]", ""))) AS ?t) BIND(0 AS ?tier) }
-    UNION { ${typed} ${literal(readers.descriptionPredicates)} BIND(3 AS ?tier) }
-    FILTER(CONTAINS(?t, "${encoded}"))
-    BIND(IF(?tier = 3, 3, IF(?t = "${encoded}", 0, IF(STRSTARTS(?t, "${encoded}"), 1, 2))) AS ?rank)
+const groupTypes = (mapped: MappedIR, readers: SlotReaders): SearchGroup[] => {
+  const groups = new Map<string, SearchGroup & { types: string[] }>();
+  for (const type of mapped.types.values()) {
+    const chains = readers.textChains(type.graphqlName);
+    const key = JSON.stringify([chains.title, chains.description]);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { ...chains, types: [type.owlUri] });
+    } else {
+      group.types.push(type.owlUri);
+    }
   }
-  GROUP BY ?s
-  ORDER BY ?best ?s
-  LIMIT ${MAX_SEARCH_CANDIDATES}`;
+  return [...groups.values()].map((group) => ({
+    ...group,
+    types: group.types.sort(compareCodePoints),
+  }));
 };
 
 /**
- * Build `Query.search` over a compiled IR: the things whose label or
- * description contains a text, best match first, paged by `first`/`after`.
+ * Build `Query.search` over a compiled IR: the instances whose label or
+ * description, read in the requested language exactly as `slots.label` and
+ * `slots.description` read them, contains the text, both lower-cased. The
+ * order is the contract's: an equal label, then a label that starts with the
+ * text, a label that contains it, a description that contains it; within
+ * each, by the lower-cased label, then by IRI, in code-point order.
+ *
+ * The store finds and ranks the matches (see `buildSearchQuery`), and the
+ * reader's text reaches the query only as a string literal written by
+ * `serializeSparqlString`. The matches it answers are read again through the
+ * slots before they are ranked and paged.
+ *
+ * Each call reads every instance's label and description in the store, so
+ * the HTTP handler allows a bounded number of `search` selections per
+ * request (`DEFAULT_MAX_SEARCHES`).
  *
  * @note Impure — the resolver queries the store and loads entities.
  */
@@ -136,8 +114,8 @@ export default function buildSearchField(
   readers: SlotReaders,
   nodeConnection: () => GraphQLObjectType,
 ): GraphQLFieldConfig<unknown, CompilerContext> {
-  const types = [...mapped.types.values()].map((type) => type.owlUri).sort();
-  const keyOf = (ranked: Ranked): string => ranked.entity.uri as string;
+  const groups = groupTypes(mapped, readers);
+  const readKey = (ranked: Ranked): string => ranked.entity.uri as string;
 
   const search = async (
     args: SearchArgs,
@@ -150,26 +128,24 @@ export default function buildSearchField(
       );
     }
     const needle = text.toLowerCase();
-    let encoded: string;
-    try {
-      encoded = encodeForUri(needle);
-    } catch {
-      // A lone surrogate is in no well-formed literal: nothing matches it.
+    if (needle === "" || hasLoneSurrogate(needle) || groups.length === 0) {
       return [];
     }
-    if (needle === "" || types.length === 0) {
-      return [];
-    }
+    const lang = args.lang ?? DEFAULT_LANG;
     const store = await Promise.resolve(ctx.store);
     const result = (await store.query(
-      candidatesQuery(types, readers, encoded) as SPARQL<string>,
+      buildSearchQuery(
+        groups,
+        needle,
+        lang,
+        MAX_SEARCH_CANDIDATES,
+      ) as SPARQL<string>,
     )) as SelectResult;
     const candidates = result.termBindings.map((row) => row.s?.value as string);
-    const lang = args.lang ?? DEFAULT_LANG;
     return unwrapEntities(await ctx.entityLoader.loadMany(candidates))
       .flatMap((entity): Ranked[] => {
         const label = readers.label(entity, lang).toLowerCase();
-        const tier = rankOf(
+        const tier = selectTier(
           label,
           readers.description(entity, lang)?.toLowerCase() ?? null,
           needle,
@@ -179,8 +155,8 @@ export default function buildSearchField(
       .sort(
         (a, b) =>
           a.tier - b.tier ||
-          compareStrings(a.label, b.label) ||
-          compareStrings(keyOf(a), keyOf(b)),
+          compareCodePoints(a.label, b.label) ||
+          compareCodePoints(readKey(a), readKey(b)),
       );
   };
 
@@ -195,7 +171,7 @@ export default function buildSearchField(
       "The things whose label or description, read in `lang` as their slots read them, contains `text`, ignoring case: an equal label first, then a label that starts with it, a label that contains it, a description that contains it; within each by the lower-cased label, then by IRI. `text` is literal and trimmed; an empty one matches nothing. `first` defaults to 50 and is capped at 100.",
     resolve: async (_parent, args: SearchArgs, ctx: CompilerContext) => {
       const ranked = await search(args, ctx);
-      const page = connectionOfList(ranked, keyOf, args);
+      const page = connectionOfList(ranked, readKey, args);
       return {
         ...page,
         edges: page.edges.map((edge) => ({

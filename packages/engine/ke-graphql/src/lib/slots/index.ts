@@ -8,3 +8,4 @@
 
 export { default as buildSearchField } from "./buildSearchField.js";
 export { default as buildSlotsSchema } from "./buildSlotsSchema.js";
+export type * from "./types.js";

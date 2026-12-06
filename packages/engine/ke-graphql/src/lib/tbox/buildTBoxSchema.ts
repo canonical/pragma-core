@@ -54,6 +54,7 @@ import {
   type ClassNode,
   CONNECTION_ARGS,
   type CompilerContext,
+  compareCodePoints,
   DEFAULT_LANG,
   type EntityValue,
   getLocalName,
@@ -82,7 +83,7 @@ type ListArgs = Pick<ConnectionArgs, "first" | "after">;
 
 /** IRI order: code-point, as the contract states for the TBox lists. */
 const byUri = <T extends { uri: string }>(a: T, b: T): number =>
-  Number(a.uri > b.uri) - Number(a.uri < b.uri);
+  compareCodePoints(a.uri, b.uri);
 
 interface ClassPropertyValue {
   propertyUri: string;

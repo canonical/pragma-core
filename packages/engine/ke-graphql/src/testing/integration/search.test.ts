@@ -29,7 +29,12 @@ ex:rank-a a ex:Thing ; rdfs:label "Ranked"@en , "Classé"@fr .
 ex:rank-e a ex:Thing ; rdfs:label "Unranked" .
 ex:rank-c a ex:Thing ; rdfs:label "Unranked" .
 ex:rank-d a ex:Thing ; rdfs:label "Zed" ; rdfs:comment "Ranked by its description" .
+ex:rank-f a ex:Thing ; rdfs:label "Aardvark" ; rdfs:comment "Ranked last, by its description" .
+ex:rank-g a ex:Thing ; rdfs:label "A ranked label" .
 ex:rankless a ex:Thing .
+<${EX}dir/> a ex:Thing .
+ex:astral-a a ex:Thing ; rdfs:label "Astral \u{1F600}" .
+ex:astral-b a ex:Thing ; rdfs:label "Astral \u{FF5E}" .
 ex:shown a ex:Thing ; rdfs:label "Shown" ; skos:prefLabel "Secret" .
 ex:both a ex:Both ; rdfs:label "Both one" .
 ex:linker a ex:Thing ; rdfs:label "Linker" ;
@@ -92,14 +97,25 @@ const errorsOf = async (
 
 describe("search", () => {
   it("ranks an equal label, a label it starts, a label it is in, then a description", async () => {
-    // rank-c and rank-e share a label: their IRIs decide.
+    // rank-c and rank-e share a label: their IRIs decide. rank-g's label and
+    // rank-f's sort before the labels that rank above them.
     expect(await found({ text: "RANKED" })).toEqual([
       "rank-a",
       "rank-b",
+      "rank-g",
       "rank-c",
       "rank-e",
+      "rank-f",
       "rank-d",
     ]);
+  });
+
+  it("orders labels by code point, a character past U+FFFF after one below it", async () => {
+    expect(await found({ text: "astral" })).toEqual(["astral-b", "astral-a"]);
+  });
+
+  it("finds a node by its whole IRI when its IRI ends in a separator", async () => {
+    expect(await found({ text: "dir/" })).toEqual(["dir/"]);
   });
 
   it("reads the label in the language asked for, a null one as the default", async () => {
@@ -134,7 +150,7 @@ describe("search", () => {
     expect(first.pageInfo.hasNextPage).toBe(true);
     expect(
       await found({ text: "rank", first: 2, after: first.pageInfo.endCursor }),
-    ).toEqual(["rankless", "rank-c"]);
+    ).toEqual(["rankless", "rank-g"]);
     expect(await errorsOf(SEARCH, { text: "rank", first: -1 })).toEqual([
       'Argument "first" must be a non-negative integer',
     ]);
@@ -157,6 +173,41 @@ describe("search", () => {
       });
       expect(answer.errors).toBeUndefined();
       expect(answer.data?.search).toEqual({ edges: [] });
+    } finally {
+      test.cleanup();
+    }
+  });
+});
+
+describe("search over more matches than it ranks", () => {
+  // 1001 fillers whose IRIs sort first: their labels hold a space ("%20"
+  // once encoded), a French label holds "2", and none matches "2" in English.
+  const crowdTtl = [
+    `@prefix ex: <${EX}> .`,
+    "@prefix owl: <http://www.w3.org/2002/07/owl#> .",
+    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .",
+    "ex:Thing a owl:Class .",
+    ...Array.from(
+      { length: 1001 },
+      (_, index) =>
+        `ex:a${String(index).padStart(4, "0")} a ex:Thing ; rdfs:label "Filler word"@en , "Mot 2"@fr .`,
+    ),
+    'ex:heading a ex:Thing ; rdfs:label "Heading 2" .',
+  ].join("\n");
+
+  it("lets no encoding or other-language match crowd out a true one", async () => {
+    const test = await createTestStore({ ttl: crowdTtl, prefixes: PREFIXES });
+    try {
+      const result = await compile(test.store, {});
+      const answer = await graphql({
+        schema: result.schema,
+        source: '{ search(text: "2", first: 100) { edges { node { uri } } } }',
+        contextValue: result.createContext(test.store),
+      });
+      expect(answer.errors).toBeUndefined();
+      expect(answer.data?.search).toEqual({
+        edges: [{ node: { uri: `${EX}heading` } }],
+      });
     } finally {
       test.cleanup();
     }

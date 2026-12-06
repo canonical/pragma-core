@@ -61,6 +61,7 @@ import {
   selectFactFields,
   toLexicals,
 } from "./selectFactFields.js";
+import type { SlotReaders, SlotsSchema } from "./types.js";
 
 /** The typename the TBox gives a class's own `_meta` parent. */
 const ONTOLOGY_CLASS_TYPENAME = "OntologyClass";
@@ -103,24 +104,6 @@ interface FactValue {
 /** An `EntityText` value: the text, exactly as the graph holds it. */
 interface TextValue {
   text: string;
-}
-
-/**
- * What the slots read, for search: a node's label and description in a
- * language, exactly as `label` and `description` answer them, and every
- * predicate either may be read from on any type.
- */
-export interface SlotReaders {
-  label(parent: EntityValue, lang: string): string;
-  description(parent: EntityValue, lang: string): string | null;
-  readonly labelPredicates: readonly string[];
-  readonly descriptionPredicates: readonly string[];
-}
-
-/** The slots type, and its readers for search. */
-export interface SlotsSchema {
-  slots: GraphQLObjectType;
-  readers: SlotReaders;
 }
 
 /** Every chain the slots of one type read. */
@@ -391,14 +374,13 @@ export default function buildSlotsSchema(
       selectLexicals(parent.triples, chainsOf(parent.typename).description),
       lang,
     );
-  const everyChain = [...chainsByType.values(), unmappedChains];
   const readers: SlotReaders = {
     label: readLabel,
     description: readDescription,
-    labelPredicates: [...new Set(everyChain.flatMap((c) => c.title))],
-    descriptionPredicates: [
-      ...new Set(everyChain.flatMap((c) => c.description)),
-    ],
+    textChains: (typename) => {
+      const { title, description } = chainsOf(typename);
+      return { title, description };
+    },
   };
 
   const fact = new GraphQLObjectType<FactValue, CompilerContext>({
