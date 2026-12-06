@@ -5,4 +5,5 @@
 ds:global.modifier.standard a ds:ModeModifier;
     ds:name "Standard";
     ds:summary "";
+    ds:sort 1.0;
     ds:modifierFamily ds:global.modifier_family.contrast.

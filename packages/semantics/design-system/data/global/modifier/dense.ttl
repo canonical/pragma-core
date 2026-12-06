@@ -5,4 +5,5 @@
 ds:global.modifier.dense a ds:ModeModifier;
     ds:name "Dense";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.density.
