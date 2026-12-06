@@ -14,10 +14,18 @@ const ar: Record<MessageKey, MessageValue> = {
   "app.loading": "جارٍ التحميل…",
   "nav.label": "رئيسي",
   "nav.home": "الرئيسية",
+<% if (demo) { -%>
   "nav.guide": "الدليل",
+<% } -%>
+<% if (demo && relay) { -%>
   "nav.catalog": "الكتالوج",
+<% } -%>
+<% if (demo && forms) { -%>
   "nav.contact": "اتصل بنا",
+<% } -%>
+<% if (demo) { -%>
   "nav.signIn": "تسجيل دخول تجريبي",
+<% } -%>
   "theme.label": "سمة الألوان",
   "theme.system": "النظام",
   "theme.light": "فاتح",
@@ -32,6 +40,7 @@ const ar: Record<MessageKey, MessageValue> = {
   "home.exampleHeading": "مكوّن مثال",
   "home.streamingHeading": "البث مع Suspense",
   "home.streamFallback": "جارٍ تحميل المحتوى المتدفق…",
+<% if (demo) { -%>
   "guide.body": "محتوى الدليل عن {slug}.",
   "account.title": "الحساب",
   "account.heading": "الحساب",
@@ -41,6 +50,8 @@ const ar: Record<MessageKey, MessageValue> = {
   "login.hintBefore": "تسجيل دخول تجريبي. أضف",
   "login.hintAfter": "إلى أي عنوان محمي لمحاكاة المصادقة.",
   "login.redirect": "ستتم إعادة توجيهك إلى {from} بعد تسجيل الدخول.",
+<% } -%>
+<% if (demo && forms) { -%>
   "contact.title": "اتصل بنا",
   "contact.heading": "اتصل بنا",
   "contact.name": "الاسم الكامل",
@@ -53,6 +64,8 @@ const ar: Record<MessageKey, MessageValue> = {
   "contact.message": "الرسالة",
   "contact.messageHint": "500 حرف كحد أقصى",
   "contact.send": "إرسال الرسالة",
+<% } -%>
+<% if (demo && relay) { -%>
   "catalog.title": "الكتالوج",
   "catalog.heading": "الكتالوج",
   "catalog.loading": "جارٍ تحميل الكتالوج…",
@@ -71,16 +84,21 @@ const ar: Record<MessageKey, MessageValue> = {
   "catalog.rating": "التقييم {rating} من 5",
   "catalog.inStock": "متوفر",
   "catalog.outOfStock": "غير متوفر",
+<% } -%>
   "home.exampleBody":
     "مكوّن بسيط أُنشئ مع التطبيق. يأتي مع قصة Storybook (`ExampleComponent.stories.tsx`) واختبار، وهو نقطة البداية لمكوّناتك الخاصة.",
   "home.exampleGreeting": "مرحبًا من ExampleComponent",
   "home.streamingBody":
     "يقرأ `LazyComponent` طلب جلب مؤخرًا ومحاكًى باستخدام `use()` في React 19، فيتعلّق عرضه. داخل حدّ `Suspense` هذا يظهر البديل أولًا، ثم يُضخّ المحتوى عند جاهزيته.",
   "home.streamed": "بُثّ بعد مهلة",
+<% if (demo && relay) { -%>
   "catalog.intro":
     "توضح هذه الصفحة طبقة بيانات Relay. يُصدر `ProductList` استعلام `useLazyLoadQuery`، ويقرأ كل `ProductCard` جزءه عبر `useFragment`، وتحلّ البيئة العمليات وفق المخطط المحاكى المحلي في `src/relay/schema.ts`. اضبط `VITE_GRAPHQL_URL` لتوجيهها إلى نقطة نهاية حقيقية.",
-<% if (appShell) { -%>
+<% } -%>
+<% if (demo && appShell) { -%>
   "nav.dashboard": "لوحة التحكم",
+<% } -%>
+<% if (appShell) { -%>
   "shell.skipToContent": "الانتقال إلى المحتوى الرئيسي",
   "shell.collapseNavigation": "طي شريط التنقل",
   "shell.expandNavigation": "توسيع شريط التنقل",
@@ -88,6 +106,8 @@ const ar: Record<MessageKey, MessageValue> = {
   "shell.expand": "توسيع",
   "shell.openMenu": "القائمة",
   "shell.closeMenu": "إغلاق القائمة",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.nav.label": "لوحة التحكم",
   "dashboard.nav.home": "نظرة عامة على لوحة التحكم",
   "dashboard.nav.overview": "نظرة عامة",
@@ -143,6 +163,8 @@ const ar: Record<MessageKey, MessageValue> = {
   "dashboard.instances.address": "عنوان IPv4",
   "dashboard.instances.memory": "الذاكرة",
   "dashboard.instances.memoryValue": "{value} جيبيبايت",
+<% } -%>
+<% if (demo && appShell && forms) { -%>
   "dashboard.instances.closePanel": "إغلاق اللوحة",
   "dashboard.instances.name": "اسم المثيل",
   "dashboard.instances.nameRequired": "اسم المثيل مطلوب",
@@ -152,8 +174,12 @@ const ar: Record<MessageKey, MessageValue> = {
   "dashboard.instances.cloudInit": "بيانات المستخدم لـ cloud-init",
   "dashboard.instances.cloudInitDescription":
     "إعدادات تُطبّق عند أول إقلاع: حزم للتثبيت، ومستخدمون للإنشاء، وأوامر للتنفيذ.",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.settings.title": "الإعدادات",
   "dashboard.settings.heading": "الإعدادات",
+<% } -%>
+<% if (demo && appShell && forms) { -%>
   "dashboard.settings.project": "المشروع",
   "dashboard.settings.bridge": "الجسر الافتراضي",
   "dashboard.settings.ipv6": "IPv6",
@@ -162,6 +188,8 @@ const ar: Record<MessageKey, MessageValue> = {
   "dashboard.settings.snapshots": "اللقطات الليلية",
   "dashboard.settings.snapshotsControl": "مفعّلة",
   "dashboard.settings.save": "حفظ التغييرات",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.settings.danger": "منطقة الخطر",
   "dashboard.settings.dangerBody": "لا يمكن التراجع عن هذه الإجراءات.",
   "dashboard.settings.delete": "حذف المشروع",

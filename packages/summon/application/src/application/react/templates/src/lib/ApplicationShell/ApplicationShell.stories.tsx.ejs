@@ -26,12 +26,16 @@ const meta = {
           key: "pages",
           items: [
             { url: "/", label: "Overview", icon: "switcher-dashboard" },
+<% if (demo) { -%>
             {
               url: "/dashboard/instances",
               label: "Instances",
               icon: "containers",
             },
             { url: "/dashboard/settings", label: "Settings", icon: "settings" },
+<% } else { -%>
+            { url: "/settings", label: "Settings", icon: "settings" },
+<% } -%>
           ],
         },
         {
@@ -54,9 +58,13 @@ const meta = {
     },
     footerRoot: {
       key: "footer",
+<% if (demo) { -%>
       items: [
         { url: "/guides/router-core", label: "Router guide", icon: "book" },
       ],
+<% } else { -%>
+      items: [{ url: "/help", label: "Help", icon: "book" }],
+<% } -%>
     },
     children: <h1>Page content</h1>,
   },

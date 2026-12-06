@@ -28,32 +28,32 @@ export const generatorSurface: GeneratorSurface = {
         {
           "name": "forms",
           "type": "confirm",
-          "message": "Include form components?",
+          "message": "Include forms?",
           "default": true,
           "group": "Application"
         },
         {
           "name": "appShell",
           "type": "confirm",
-          "message": "Include the application shell and its dashboard?",
+          "message": "Include the app shell?",
           "default": true,
           "group": "Application"
         },
         {
           "name": "intl",
           "type": "confirm",
-          "message": "Include internationalisation (locale negotiation, translated UI, locale switcher)?",
+          "message": "Include translations (i18n)?",
           "default": false,
           "group": "Application"
         },
         {
           "name": "rendering",
           "type": "select",
-          "message": "Rendering — ssr keeps the server layer (SSR servers and sitemap), spa is client-only",
+          "message": "Rendering: ssr, or spa (no server, no sitemap)",
           "default": "ssr",
           "choices": [
             {
-              "label": "ssr - server-side rendering (Express + Bun servers, sitemap)",
+              "label": "ssr - server-side rendering (a Bun or Express server, sitemap)",
               "value": "ssr"
             },
             {
@@ -64,10 +64,35 @@ export const generatorSurface: GeneratorSurface = {
           "group": "Application"
         },
         {
+          "name": "server",
+          "type": "select",
+          "message": "Server stack",
+          "default": "bun",
+          "choices": [
+            {
+              "label": "bun - Bun.serve (the default)",
+              "value": "bun"
+            },
+            {
+              "label": "express - Node and Express",
+              "value": "express"
+            }
+          ],
+          "group": "Application",
+          "conditional": true
+        },
+        {
           "name": "relay",
           "type": "confirm",
-          "message": "Include a Relay (GraphQL) data layer with a local mock schema?",
+          "message": "Include Relay (GraphQL, mock schema)?",
           "default": false,
+          "group": "Application"
+        },
+        {
+          "name": "demo",
+          "type": "confirm",
+          "message": "Demo pages: login, page guard, catalog, contact, dashboard?",
+          "default": true,
           "group": "Application"
         },
         {
@@ -560,10 +585,20 @@ export const generatorSurface: GeneratorSurface = {
         "takesValue": true,
         "kebabName": "rendering"
       },
+      "server": {
+        "flag": "--server",
+        "takesValue": true,
+        "kebabName": "server"
+      },
       "relay": {
         "flag": "--relay",
         "takesValue": false,
         "kebabName": "relay"
+      },
+      "demo": {
+        "flag": "--no-demo",
+        "takesValue": false,
+        "kebabName": "demo"
       },
       "runInstall": {
         "flag": "--no-run-install",

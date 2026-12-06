@@ -4,11 +4,16 @@ import { useTranslation } from "@canonical/i18n-react";
 import type { ReactElement } from "react";
 
 /**
- * The route fallback rendered while a page suspends<% if (intl) { %>, in the active
- * locale<% } %>. On the SSR arm the server and the client render the same one, so
- * the streamed shell hydrates without a mismatch.
+<% if (spa) { -%>
+ * The route fallback the shell renders while a page suspends<% if (intl) { %>, in the
+ * active locale<% } %>.
+<% } else { -%>
+ * The route fallback both entries render while a page suspends<% if (intl) { %>, in the active
+ * locale<% } %>. The server and the client render the same one, so the streamed
+ * shell hydrates without a mismatch.
+<% } -%>
  *
- * `import { LoadingMessage } from "#lib/index.js";`
+ * `import { LoadingMessage } from "#lib";`
  */
 export default function LoadingMessage(): ReactElement {
 <% if (intl) { -%>

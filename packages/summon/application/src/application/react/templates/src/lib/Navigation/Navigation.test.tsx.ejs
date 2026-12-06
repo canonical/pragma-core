@@ -36,7 +36,7 @@ describe("Navigation component", () => {
       screen.getByRole("navigation", { name: "Main" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
-<% if (relay) { -%>
+<% if (demo && relay) { -%>
     expect(screen.getByRole("link", { name: "Catalog" })).toBeInTheDocument();
 <% } -%>
     expect(
@@ -54,7 +54,7 @@ describe("Navigation component", () => {
 
     // Links, the theme selector, and the locale selector itself re-translate…
     expect(screen.getByRole("link", { name: "Accueil" })).toBeInTheDocument();
-<% if (relay) { -%>
+<% if (demo && relay) { -%>
     expect(screen.getByRole("link", { name: "Catalogue" })).toBeInTheDocument();
 <% } -%>
     expect(
