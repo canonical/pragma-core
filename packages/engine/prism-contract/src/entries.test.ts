@@ -6,6 +6,7 @@ describe("the package's entries", () => {
   it("keeps the main entry to the contract and its check", () => {
     expect(Object.keys(main).sort()).toEqual([
       "readContractSdl",
+      "readContractShapes",
       "satisfiesContract",
     ]);
   });

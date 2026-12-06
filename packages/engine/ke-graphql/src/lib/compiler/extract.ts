@@ -19,7 +19,13 @@
 // literals, and blank nodes are distinguishable.
 // =============================================================================
 
-import type { SelectResult, SPARQL, Term } from "@canonical/ke";
+import {
+  DEFINITIONS_GRAPH,
+  type SelectResult,
+  type SPARQL,
+  type Term,
+  VALIDATION_GRAPH,
+} from "@canonical/ke";
 import {
   DEFAULT_LANG,
   type Diagnostic,
@@ -192,7 +198,7 @@ const getIntValue = (term: Term | undefined): number | undefined => {
  * Extract the TBox structure and ABox probes from a ke store as a
  * RawExtraction (Pass 1) — the only pipeline step that queries the store.
  *
- * @note Impure — executes the extraction SPARQL queries (fifteen; two of
+ * @note Impure — executes the extraction SPARQL queries (seventeen; three of
  * them conditional) against the store and asks it to describe its shapes.
  */
 export default async function extract(
@@ -203,17 +209,84 @@ export default async function extract(
     source.query(sparqlText as SPARQL<string>);
   const { prefixes } = source;
 
+  // ── Q0: whether the definitions are told apart from the data ──
+  // A store whose definitions were loaded into DEFINITIONS_GRAPH has its
+  // classes and properties described there: their labels, definitions and
+  // comments are read from that graph alone, so data that says something
+  // about the same IRI (an individual sharing a property's IRI) changes no
+  // description. Otherwise they are read from the whole store.
+  let separated = false;
+  try {
+    const probe = await query(
+      `ASK { GRAPH <${DEFINITIONS_GRAPH}> { ?s ?p ?o } }`,
+    );
+    separated = probe.type === "ask" && probe.result;
+  } catch (error) {
+    diagnostics.push({
+      severity: "error",
+      code: "E001",
+      message: `Q0 definitions graph: ${error instanceof Error ? error.message : String(error)}`,
+      phase: PHASE,
+    });
+  }
+  const defs = (pattern: string): string =>
+    separated ? `GRAPH <${DEFINITIONS_GRAPH}> { ${pattern} }` : pattern;
+
+  // ── Q0b: definitions stated outside the definitions graph ──
+  // With a definitions graph, the schema reads no definition from anywhere
+  // else; each subject described there by the definitions vocabulary is
+  // named, so the author sees what is ignored (a shape there still
+  // validates the store; it never shapes the schema).
+  if (separated) {
+    const strayRows = await select(
+      query,
+      `SELECT DISTINCT ?subject ?described WHERE {
+        ?subject ?p ?o .
+        BIND(EXISTS { GRAPH <${DEFINITIONS_GRAPH}> { ?subject ?anyP ?anyO } } AS ?described)
+        FILTER(?p IN (<${RDFS_SUBCLASS_OF}>, <${RDFS_DOMAIN}>, <${RDFS_RANGE}>, <${OWL_INVERSE_OF}>, <${OWL_ON_DATATYPE}>, <${OWL_UNION_OF}>)
+          || STRSTARTS(STR(?p), "${SH}") || STRSTARTS(STR(?p), "${GRAPHQL}")
+          || (sameTerm(?p, <${RDF_TYPE}>) && ?o IN (<${OWL_CLASS}>, <${OWL_OBJECT_PROPERTY}>, <${OWL_DATATYPE_PROPERTY}>, <${OWL_ANNOTATION_PROPERTY}>, <${OWL_FUNCTIONAL_PROPERTY}>, <${RDFS_DATATYPE}>)))
+        FILTER NOT EXISTS { GRAPH <${DEFINITIONS_GRAPH}> { ?subject ?p ?o } }
+        FILTER NOT EXISTS { GRAPH <${VALIDATION_GRAPH}> { ?subject ?p ?o } }
+      } ORDER BY STR(?subject)`,
+      diagnostics,
+      "Q0b stray definitions",
+    );
+    const strays = new Map<string, boolean>();
+    for (const row of strayRows) {
+      const subject =
+        row.subject?.termType === "NamedNode" ? row.subject.value : "_:";
+      strays.set(
+        subject,
+        (strays.get(subject) ?? false) || row.described?.value === "true",
+      );
+    }
+    for (const [subject, described] of strays) {
+      diagnostics.push({
+        severity: "warning",
+        code: "V021",
+        message: described
+          ? `${subject} is described in the definitions graph and again outside it; what is said outside is ignored, by the schema and by validation alike`
+          : `${subject === "_:" ? "a blank node" : subject} is described by the definitions vocabulary outside the definitions graph; the schema reads definitions from that graph only, so it ignores this (a shape there still validates the store)`,
+        ...(subject === "_:" ? {} : { source: subject }),
+        phase: PHASE,
+      });
+    }
+  }
+
   // ── Q1: classes with labels, definitions, superclasses ──
   // Blank-node superclasses (owl:Restriction) are excluded with isIRI.
   const classRows = await select(
     query,
     `SELECT ?class ?label ?definition ?comment ?superclass WHERE {
+      ${defs(`
       ?class <${RDF_TYPE}> <${OWL_CLASS}> .
       FILTER(isIRI(?class))
       OPTIONAL { ?class <${RDFS_LABEL}> ?label }
       OPTIONAL { ?class <${SKOS_DEFINITION}> ?definition }
       OPTIONAL { ?class <${RDFS_COMMENT}> ?comment }
       OPTIONAL { ?class <${RDFS_SUBCLASS_OF}> ?superclass . FILTER(isIRI(?superclass)) }
+    `)}
     }`,
     diagnostics,
     "Q1 classes",
@@ -244,6 +317,7 @@ export default async function extract(
   const propertyRows = await select(
     query,
     `SELECT ?prop ?kind ?label ?definition ?comment ?domain ?range WHERE {
+      ${defs(`
       ?prop <${RDF_TYPE}> ?kind .
       VALUES ?kind { <${OWL_OBJECT_PROPERTY}> <${OWL_DATATYPE_PROPERTY}> <${OWL_ANNOTATION_PROPERTY}> }
       OPTIONAL { ?prop <${RDFS_LABEL}> ?label }
@@ -251,6 +325,7 @@ export default async function extract(
       OPTIONAL { ?prop <${RDFS_COMMENT}> ?comment }
       OPTIONAL { ?prop <${RDFS_DOMAIN}> ?domain }
       OPTIONAL { ?prop <${RDFS_RANGE}> ?range . FILTER(isIRI(?range)) }
+    `)}
     }`,
     diagnostics,
     "Q2 properties",
@@ -299,7 +374,7 @@ export default async function extract(
   // ── Q3: inverse declarations ──
   const inverseRows = await select(
     query,
-    `SELECT ?prop ?inverse WHERE { ?prop <${OWL_INVERSE_OF}> ?inverse }`,
+    `SELECT ?prop ?inverse WHERE { ${defs(`?prop <${OWL_INVERSE_OF}> ?inverse`)} }`,
     diagnostics,
     "Q3 inverses",
   );
@@ -312,7 +387,7 @@ export default async function extract(
   // ── Q4: functional property markers ──
   const functionalRows = await select(
     query,
-    `SELECT ?prop WHERE { ?prop <${RDF_TYPE}> <${OWL_FUNCTIONAL_PROPERTY}> }`,
+    `SELECT ?prop WHERE { ${defs(`?prop <${RDF_TYPE}> <${OWL_FUNCTIONAL_PROPERTY}>`)} }`,
     diagnostics,
     "Q4 functionals",
   );
@@ -330,6 +405,7 @@ export default async function extract(
   const datatypeRows = await select(
     query,
     `SELECT ?dt ?base ?pattern WHERE {
+      ${defs(`
       ?dt <${OWL_ON_DATATYPE}> ?base .
       FILTER(isIRI(?dt))
       OPTIONAL {
@@ -337,6 +413,7 @@ export default async function extract(
         ?list <${RDF_REST}>*/<${RDF_FIRST}> ?restriction .
         ?restriction <${XSD_PATTERN}> ?pattern .
       }
+    `)}
     }`,
     diagnostics,
     "Q5 datatypes",
@@ -358,11 +435,13 @@ export default async function extract(
   const unionDatatypeRows = await select(
     query,
     `SELECT ?dt ?member WHERE {
+      ${defs(`
       ?dt <${RDF_TYPE}> <${RDFS_DATATYPE}> ;
           <${OWL_UNION_OF}> ?list .
       FILTER(isIRI(?dt))
       ?list <${RDF_REST}>*/<${RDF_FIRST}> ?member .
       FILTER(isIRI(?member))
+    `)}
     }`,
     diagnostics,
     "Q5 union datatypes",
@@ -390,8 +469,10 @@ export default async function extract(
   const graphqlRows = await select(
     query,
     `SELECT ?target ?term ?value WHERE {
+      ${defs(`
       ?target ?term ?value .
       FILTER(STRSTARTS(STR(?term), "${GRAPHQL}"))
+    `)}
     }`,
     diagnostics,
     "graphql vocabulary assertions",
@@ -507,7 +588,12 @@ export default async function extract(
   let shaclConstraints: RawShaclConstraint[] = [];
   let shapeGroups: RawShapeGroup[] = [];
   try {
-    const read = readShapeDescription(await source.describeShapes());
+    // Shapes found outside the definitions graph never shape the schema
+    // (the store still validates with them).
+    const description = await source.describeShapes(
+      separated ? { graph: DEFINITIONS_GRAPH } : undefined,
+    );
+    const read = readShapeDescription(description);
     shaclConstraints = read.constraints;
     shapeGroups = read.groups;
   } catch (error) {
@@ -528,10 +614,12 @@ export default async function extract(
   const namedUnionRows = await select(
     query,
     `SELECT ?class ?member WHERE {
+      ${defs(`
       ?class <${RDF_TYPE}> <${OWL_CLASS}> ;
              <${OWL_UNION_OF}> ?list .
       FILTER(isIRI(?class))
       ?list <${RDF_REST}>*/<${RDF_FIRST}> ?member .
+    `)}
     }`,
     diagnostics,
     "Q8 named unions",
@@ -554,10 +642,12 @@ export default async function extract(
   const anonUnionRows = await select(
     query,
     `SELECT ?property ?member WHERE {
+      ${defs(`
       ?property <${RDFS_RANGE}> ?range .
       FILTER(isBlank(?range))
       ?range <${OWL_UNION_OF}> ?list .
       ?list <${RDF_REST}>*/<${RDF_FIRST}> ?member .
+    `)}
     }`,
     diagnostics,
     "Q8 anonymous unions",
@@ -660,9 +750,11 @@ export default async function extract(
     const rows = await select(
       query,
       `SELECT ?target ?prop ?value WHERE {
+      ${defs(`
         VALUES ?prop { ${values} }
         ?target ?prop ?value .
-      }`,
+    `)}
+    }`,
       diagnostics,
       "annotation assertions",
     );

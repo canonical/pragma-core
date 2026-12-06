@@ -182,6 +182,7 @@ describe("request handling", () => {
     const bad = await handler(
       new Request("http://localhost/graphql", {
         method: "POST",
+        headers: { "content-type": "application/json; charset=utf-8" },
         body: "not json",
       }),
     );
@@ -234,6 +235,92 @@ describe("request handling", () => {
       last = await handler(post({ query: `{ field${i} }` }));
     }
     expect(last?.status).toBe(400);
+  });
+});
+
+describe("malformed requests", () => {
+  it.each<[string, unknown, string]>([
+    ["a query that is not a string", { query: 12 }, "query must be a string"],
+    [
+      "variables that are not an object",
+      { query: "{ __typename }", variables: [1] },
+      "variables must be an object",
+    ],
+    [
+      "variables that are a string",
+      { query: "{ __typename }", variables: "x" },
+      "variables must be an object",
+    ],
+    [
+      "an operationName that is not a string",
+      { query: "{ __typename }", operationName: 3 },
+      "operationName must be a string",
+    ],
+    [
+      "a persisted-query extension that is not an object",
+      { query: "{ __typename }", extensions: "x" },
+      "extensions must be an object",
+    ],
+  ])("answers %s with a 400", async (_, body, message) => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(post(body));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ errors: [{ message }] });
+  });
+
+  it("answers a POST that is not JSON with a 415", async () => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(
+      new Request("http://localhost/graphql", {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ query: "{ __typename }" }),
+      }),
+    );
+    expect(response.status).toBe(415);
+    expect(await response.json()).toEqual({
+      errors: [{ message: "A POST body must be application/json" }],
+    });
+  });
+
+  it("answers a declared size above the limit with a 413, unread", async () => {
+    const { handler } = await setupHandler(
+      MINIMAL_TTL,
+      {},
+      { maxBodyBytes: 64 },
+    );
+    const response = await handler(
+      post({ query: "{ __typename }" }, { "content-length": "999999" }),
+    );
+    expect(response.status).toBe(413);
+  });
+
+  it("answers a body above the size limit with a 413", async () => {
+    const { handler } = await setupHandler(
+      MINIMAL_TTL,
+      {},
+      { maxBodyBytes: 64 },
+    );
+    const response = await handler(
+      post({ query: `{ __typename } # ${"x".repeat(100)}` }),
+    );
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      errors: [{ message: "The request body exceeds 64 bytes" }],
+    });
+  });
+
+  it("answers GET variables that are not an object with a 400", async () => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(
+      new Request(
+        "http://localhost/graphql?query=%7B__typename%7D&variables=%5B1%5D",
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      errors: [{ message: "variables must be an object" }],
+    });
   });
 });
 

@@ -10,11 +10,14 @@
 // =============================================================================
 
 import {
+  defaultFieldResolver,
   GraphQLBoolean,
   GraphQLDeferDirective,
+  type GraphQLField,
   type GraphQLFieldConfig,
   type GraphQLFieldConfigArgumentMap,
   type GraphQLFieldConfigMap,
+  type GraphQLFieldResolver,
   GraphQLFloat,
   GraphQLID,
   GraphQLInt,
@@ -33,6 +36,13 @@ import {
   specifiedDirectives,
   validateSchema,
 } from "graphql";
+import {
+  GATED_FIELDS,
+  type GateMarker,
+  refusalError,
+  refusalFor,
+  UNGATED_ROOTS,
+} from "../gate/index.js";
 import {
   CONNECTION_ARGS,
   type CompilerContext,
@@ -130,7 +140,8 @@ const encodeHeaderValue = (value: string): string =>
  *
  * `validated-store` is constant `false`: this compiler never promotes a
  * field to non-null from store validation — only the explicit
- * `nonNullOverrides` list widens nullability.
+ * `nonNullOverrides` list and `graphql:nonNull` widen nullability. The
+ * schema is the same whatever the store's validation mode.
  *
  * `prefixing` is stamped because the same ontology under a different
  * prefixing policy yields different field names — an SDL that omits it
@@ -148,6 +159,64 @@ const buildProvenanceHeader = (options: ComposeOptions): string =>
     "",
     "",
   ].join("\n");
+
+/**
+ * Put the gate in the schema itself, so that any execution of it is gated,
+ * not only executeLocal: every field that reads the store's data (each
+ * root field but the report and the ontology roots, and a class's
+ * instances) first asks whether the store can be served to this context,
+ * and raises STORE_NOT_CONFORMING when a store that enforces its shapes
+ * cannot, then asks again once its value is in, so a reload swapped in
+ * while it was being loaded refuses rather than answer from two graphs. A
+ * store in another mode is never refused, and a field that reads only the
+ * definitions never waits for a lazy store.
+ *
+ * @note Impure — replaces the resolvers of the gated fields.
+ */
+const guardSchema = (schema: GraphQLSchema): void => {
+  const query = schema.getQueryType() as GraphQLObjectType;
+  for (const field of Object.values(query.getFields())) {
+    if (!UNGATED_ROOTS.has(field.name)) {
+      field.resolve = guard(field.resolve ?? defaultFieldResolver);
+    }
+  }
+  for (const gated of GATED_FIELDS) {
+    const [typeName, fieldName] = gated.split(".") as [string, string];
+    // The TBox types are part of every compiled schema.
+    const type = schema.getType(typeName) as GraphQLObjectType;
+    const field = type.getFields()[fieldName] as GraphQLField<
+      unknown,
+      CompilerContext
+    >;
+    field.resolve = guard(
+      field.resolve as GraphQLFieldResolver<unknown, CompilerContext>,
+    );
+  }
+};
+
+/**
+ * A resolver that asks whether the store can be served to this context
+ * before and after it runs (see guardSchema). Also put on every extension
+ * field of an entity type: its resolver is the consumer's, and may read the
+ * store directly rather than through the sealed entity.
+ */
+const guard =
+  <TSource>(
+    resolve: GraphQLFieldResolver<TSource, CompilerContext>,
+  ): GraphQLFieldResolver<TSource, CompilerContext> =>
+  async (parent, args, ctx, info) => {
+    const store = await ctx.store;
+    const before = refusalFor(store, ctx);
+    if (before) {
+      throw refusalError(before, info.schema);
+    }
+    const value = await resolve(parent, args, ctx, info);
+    const after = refusalFor(store, ctx);
+    if (after) {
+      throw refusalError(after, info.schema);
+    }
+    return value;
+  };
 
 /** Composition output: the schema (null on C003 failure) and its SDL. */
 export interface ComposedSchema {
@@ -407,7 +476,10 @@ export default function compose(
               });
               continue;
             }
-            generated[name] = config;
+            generated[name] = {
+              ...config,
+              resolve: guard(config.resolve ?? defaultFieldResolver),
+            };
           }
           return generated;
         },
@@ -508,7 +580,14 @@ export default function compose(
       query: queryType,
       types: allTypes,
       directives,
+      extensions: {
+        keGraphql: {
+          exposeReport:
+            options.validationReport !== false && options.mode !== "explicit",
+        } satisfies GateMarker,
+      },
     });
+    guardSchema(schema);
     if (!options.skipValidation) {
       const validationErrors = validateSchema(schema);
       for (const error of validationErrors) {

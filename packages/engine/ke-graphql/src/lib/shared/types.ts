@@ -13,7 +13,7 @@
 // orchestrator.
 // =============================================================================
 
-import type { Store } from "@canonical/ke";
+import type { Store, ValidationReport } from "@canonical/ke";
 import type DataLoader from "dataloader";
 
 // ---------------------------------------------------------------------------
@@ -70,6 +70,7 @@ export type DiagnosticCode =
   | "V018" // SHACL sh:datatype contradicts the property's range
   | "V019" // SHACL sh:class names a class outside the property's range
   | "V020" // SHACL sh:class narrows a range the field's type cannot narrow
+  | "V021" // a definition outside the definitions graph — ignored by the schema
   // Mapping
   | "M001" // name collision after GraphQL name mapping
   | "M002" // class local name is not a legal GraphQL name — sanitized
@@ -694,6 +695,13 @@ export interface CompilerContext {
   store: Store | Promise<Store>;
   /** Resolver-time warning channel (e.g. literal coercion failures). */
   warn: RuntimeWarningHandler;
+  /**
+   * The validation run the context was made under: recorded when it is made
+   * over a resolved store, else at its first use. Over a store that
+   * enforces its shapes, the context is refused once its store has a newer
+   * run, since its loaders hold the older graph.
+   */
+  servedRun?: { readonly run: ValidationReport | undefined };
   /** Extension state (search index, back-link index, …) — consumer-owned. */
   [key: string]: unknown;
 }
