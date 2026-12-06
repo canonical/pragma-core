@@ -25,15 +25,16 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { BIN_NAME } from "../../constants.js";
+import { baseDir } from "../baseDirs.js";
 import { PACK_INDEX_VERSION } from "./graphpack/types.js";
 
-/** `$XDG_CACHE_HOME/<bin>` (default `~/.cache/<bin>`) — the cache root. */
+/**
+ * `$XDG_CACHE_HOME/<bin>` (default `~/.cache/<bin>`) — the cache root, unless
+ * overridden (`kernel/baseDirs.ts` holds the lookup order).
+ */
 function cacheDir(): string {
-  const base = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache");
-  return join(base, BIN_NAME);
+  return baseDir("cache").path;
 }
 
 /** `$XDG_CACHE_HOME/<bin>/packs` — the content-addressed pack cache root. */

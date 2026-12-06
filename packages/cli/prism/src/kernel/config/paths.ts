@@ -12,20 +12,17 @@
  * setupXdgIsolation) so they never touch the developer's real state.
  */
 
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { BIN_NAME } from "../../constants.js";
+import { baseDir } from "../baseDirs.js";
 
-/** `$XDG_CONFIG_HOME/<bin>` (default `~/.config/<bin>`). */
+/** `$XDG_CONFIG_HOME/<bin>` (default `~/.config/<bin>`), unless overridden (`baseDirs.ts`). */
 export function configDir(): string {
-  const base = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
-  return join(base, BIN_NAME);
+  return baseDir("config").path;
 }
 
-/** `$XDG_STATE_HOME/<bin>` (default `~/.local/state/<bin>`). */
+/** `$XDG_STATE_HOME/<bin>` (default `~/.local/state/<bin>`), unless overridden (`baseDirs.ts`). */
 export function stateDir(): string {
-  const base = process.env.XDG_STATE_HOME ?? join(homedir(), ".local", "state");
-  return join(base, BIN_NAME);
+  return baseDir("state").path;
 }
 
 /** The global config file: `$XDG_CONFIG_HOME/<bin>/config.json`. */

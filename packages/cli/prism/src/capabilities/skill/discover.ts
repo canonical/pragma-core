@@ -12,10 +12,10 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BIN_NAME } from "../../constants.js";
+import { baseDir } from "../../kernel/baseDirs.js";
 import { installedDistribution } from "../../kernel/distribution/registry.js";
 
 /** Parsed SKILL.md frontmatter. */
@@ -118,9 +118,7 @@ export function parseFrontmatter(content: string): SkillFrontmatter | null {
  * own without colliding.
  */
 export function installedSkillsDir(): string {
-  const dataHome =
-    process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
-  return join(dataHome, BIN_NAME, "skills");
+  return join(baseDir("data").path, "skills");
 }
 
 /**
