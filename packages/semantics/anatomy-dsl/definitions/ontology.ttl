@@ -55,6 +55,7 @@ anatomy:Specification a owl:Class ;
     skos:definition "Root of an anatomy file." .
 
 anatomy:Node a owl:Class ;
+    graphql:abstract true ;
     rdfs:label "Node" ;
     skos:definition "Position in the anatomy tree." .
 
