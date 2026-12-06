@@ -1,4 +1,4 @@
-import type { Store } from "@canonical/ke";
+import type { Store, ValidationReport } from "@canonical/ke";
 import {
   type DocumentNode,
   GraphQLError,
@@ -8,9 +8,10 @@ import {
   visit,
   visitWithTypeInfo,
 } from "graphql";
-import storeRefusal, { type StoreRefusal } from "./storeRefusal.js";
+import type { CompilerContext } from "../shared/index.js";
+import storeRefusal, { readMarker, type StoreRefusal } from "./storeRefusal.js";
 
-/** The error code of an operation refused because the store does not conform. */
+/** The error code of an operation refused because the store cannot be served. */
 export const STORE_NOT_CONFORMING = "STORE_NOT_CONFORMING";
 
 /** The root fields a refused store still answers: its report, and introspection. */
@@ -22,6 +23,27 @@ const REPORT_ROOTS = new Set([
 ]);
 
 const printed = new WeakMap<GraphQLSchema, string>();
+
+/** The validation run each schema serves (see bindSchema). */
+const bindings = new WeakMap<
+  GraphQLSchema,
+  { run: ValidationReport | undefined }
+>();
+
+/**
+ * Bind a schema to the validation run it was compiled under, so that over
+ * a store without the schema plugin it refuses a newer run. A schema
+ * compiled with no run in sight (from an artifact) is bound to the first
+ * run it serves.
+ */
+export const bindSchema = (
+  schema: GraphQLSchema,
+  run: ValidationReport | undefined,
+): void => {
+  if (run !== undefined) {
+    bindings.set(schema, { run });
+  }
+};
 
 /** The SDL of a schema, printed once. */
 const sdlOf = (schema: GraphQLSchema): string => {
@@ -35,8 +57,12 @@ const sdlOf = (schema: GraphQLSchema): string => {
 
 /** Whether a schema promises required fields non-null (a store that enforces its shapes). */
 export const isValidatedStoreSchema = (schema: GraphQLSchema): boolean =>
-  (schema.extensions as { keGraphql?: { validatedStore?: boolean } }).keGraphql
-    ?.validatedStore === true;
+  readMarker(schema) !== undefined;
+
+/** Whether a field definition was made non-null by a requirement. */
+export const isPromotedField = (extensions: unknown): boolean =>
+  (extensions as { keGraphql?: { promoted?: boolean } } | undefined)?.keGraphql
+    ?.promoted === true;
 
 /**
  * Whether an operation reads only what a refused store still answers: its
@@ -55,13 +81,8 @@ export const selectsOnlyTheReport = (
     document,
     visitWithTypeInfo(typeInfo, {
       Field(node) {
-        const promoted = (
-          typeInfo.getFieldDef()?.extensions as
-            | { keGraphql?: { promoted?: boolean } }
-            | undefined
-        )?.keGraphql?.promoted;
         if (
-          promoted === true ||
+          isPromotedField(typeInfo.getFieldDef()?.extensions) ||
           (typeInfo.getParentType() === schema.getQueryType() &&
             !REPORT_ROOTS.has(node.name.value))
         ) {
@@ -74,37 +95,80 @@ export const selectsOnlyTheReport = (
 };
 
 /**
- * Why a store may not be served under `schema` now, or undefined: the
- * store's own refusal, else a reload that compiled the plugin's schema to a
- * different SDL than the one serving, whose promises the new data was never
- * validated against.
+ * Why a store may not be served under `schema` to `context` now, or
+ * undefined: the store's own refusal; else a schema whose SDL differs from
+ * the one the store's plugin compiled at its last reload, or (with no
+ * plugin) one compiled before the store's last reload; else a run newer
+ * than the one the context was made under (its caches and loaders hold the
+ * old graph).
  */
-export const refusalFor = (
+export const refusalFor = async (
   store: Store,
   schema: GraphQLSchema,
-): StoreRefusal | undefined => {
-  const refusal = storeRefusal(store);
+  context: CompilerContext,
+): Promise<StoreRefusal | undefined> => {
+  // A context made before its store resolved is bound at its first use.
+  context.servedRun ??= { run: store.validation };
+  const refusal = await storeRefusal(store, schema);
   if (refusal) {
     return refusal;
   }
+  // A schema promises what the shapes said when it was compiled. Over a
+  // store with the schema plugin, which recompiles at every reload, it
+  // serves while it prints the same SDL as the plugin's current schema.
+  // Otherwise it serves the run it is bound to (the one it was compiled
+  // under, else the first it served) and no newer one: the new data was
+  // never validated against its promises.
   const current = store.api<{ schema: GraphQLSchema }>("ke-graphql")?.schema;
-  if (current && current !== schema && sdlOf(current) !== sdlOf(schema)) {
+  const binding = bindings.get(schema);
+  const stale = current
+    ? current !== schema && sdlOf(current) !== sdlOf(schema)
+    : binding !== undefined && binding.run !== store.validation;
+  if (stale) {
     return {
       reason: "schema-changed",
       message:
-        "The store reloaded into definitions that compile to a different schema than the one serving this operation; serve the new schema to adopt them.",
+        "The store reloaded into sources that do not compile to this schema, or this schema was compiled before the store's last reload and nothing shows they still do; compile it again, or serve the schema the store's plugin compiled.",
+      violations: 0,
+    };
+  }
+  bindings.set(schema, { run: store.validation });
+  if (context.servedRun.run !== store.validation) {
+    return {
+      reason: "reloaded",
+      message:
+        "The store reloaded after this operation began, so its answer could mix two graphs; send the operation again.",
       violations: 0,
     };
   }
   return undefined;
 };
 
-/** The one error a refused operation answers with. */
-export const refusalError = (refusal: StoreRefusal): GraphQLError =>
-  new GraphQLError(refusal.message, {
+/** The message a client reads, which names no data. */
+const CLIENT_MESSAGES: Partial<Record<StoreRefusal["reason"], string>> = {
+  violations:
+    "The store does not conform to its shapes, so this schema does not serve it; query `validation` for the report.",
+  failed:
+    "The store could not validate its data, so this schema does not serve it; query `validation` for the report.",
+  "hidden-instances":
+    "The store holds instances no type of this schema can serve, so the schema does not serve it.",
+};
+
+/**
+ * The one error a refused operation answers with. Its message names no
+ * data; the details (the first violation, a hidden instance, why a run
+ * failed) ride in `extensions` only where the schema shows the report too
+ * (not under mode "explicit", nor with `validationReport: false`).
+ */
+export const refusalError = (
+  refusal: StoreRefusal,
+  schema: GraphQLSchema,
+): GraphQLError =>
+  new GraphQLError(CLIENT_MESSAGES[refusal.reason] ?? refusal.message, {
     extensions: {
       code: STORE_NOT_CONFORMING,
       reason: refusal.reason,
       violations: refusal.violations,
+      ...(readMarker(schema)?.exposeReport ? refusal.details : {}),
     },
   });

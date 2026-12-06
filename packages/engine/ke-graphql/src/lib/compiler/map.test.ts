@@ -43,6 +43,7 @@ const makeExtraction = (
   deepBlankNesting: false,
   validationMode: "off",
   undeclaredSubclasses: [],
+  definedInstances: [],
   ...partial,
 });
 

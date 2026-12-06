@@ -627,10 +627,9 @@ describe("graphql: annotation fatality", () => {
     expect(annotated.sdl).toBe(plain.sdl);
   });
 
-  it("binds graphql:name end to end, and ignores the removed graphql:nonNull", async () => {
+  it("binds graphql:name end to end: roots, connection pair, and nullability follow", async () => {
     const result = await compileFixture(`${MINIMAL_TTL}
 <http://example.org/Thing> <${GRAPHQL_NS}name> "Item" .
-<http://example.org/name> <${GRAPHQL_NS}nonNull> true .
 `);
     expect(result.schema.getType("Item")).toBeDefined();
     expect(result.schema.getType("Thing")).toBeUndefined();
@@ -639,9 +638,6 @@ describe("graphql: annotation fatality", () => {
     expect(result.sdl).toContain("item(uri: String!): Item");
     expect(result.sdl).toContain("items(");
     expect(result.sdl).toContain("ItemConnection");
-    // graphql:nonNull is no longer a term: a requirement is a shape. It is
-    // ignored with A004, and the field stays nullable.
-    expect(codes(result)).toContain("A004");
     const itemBlock = /type Item implements Node \{[^}]*\}/.exec(
       result.sdl,
     )?.[0];

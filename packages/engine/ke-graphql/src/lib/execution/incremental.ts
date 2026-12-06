@@ -18,14 +18,15 @@ import {
   experimentalExecuteIncrementally,
   type GraphQLSchema,
   parse,
+  validate,
 } from "graphql";
-import type { CompilerContext } from "../shared/index.js";
 import {
   isValidatedStoreSchema,
   refusalError,
   refusalFor,
   selectsOnlyTheReport,
-} from "./refusalFor.js";
+} from "../gate/index.js";
+import type { CompilerContext } from "../shared/index.js";
 import type {
   IncrementalResults,
   LocalExecutionResult,
@@ -69,8 +70,12 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * Execute a query in-process (SSR prefetch, tests, scripts — no HTTP, no
  * serialization). Documents using @defer/@stream go through the incremental
  * executor and return an IncrementalResults stream; everything else returns
- * a plain ExecutionResult. Syntax errors come back as an errors-only result,
- * matching graphql().
+ * a plain ExecutionResult. Syntax errors, and a document the schema does not
+ * validate, come back as an errors-only result, matching graphql(); a
+ * `document` passed in is taken as already validated (the HTTP handler's).
+ * A schema that promises required fields non-null answers a store it cannot
+ * serve with one STORE_NOT_CONFORMING error and no data (its resolvers
+ * refuse too, for any other executor).
  *
  * @note Impure — resolvers read the store through the context's loaders
  * while the operation executes.
@@ -91,6 +96,10 @@ export const executeLocal = async (
           error,
         ],
       } as ExecutionResult;
+    }
+    const invalid = validate(args.schema, document);
+    if (invalid.length > 0) {
+      return { errors: invalid };
     }
   }
   const executionArgs = {
@@ -117,30 +126,18 @@ export const executeLocal = async (
   // so @defer and @stream payloads arrive together.
   const store = await args.contextValue.store;
   const reportOnly = selectsOnlyTheReport(args.schema, document);
-  const before = refusalFor(store, args.schema);
-  if (before && !reportOnly) {
-    return { errors: [refusalError(before)] };
+  const refused = async () =>
+    reportOnly ? undefined : refusalFor(store, args.schema, args.contextValue);
+  const before = await refused();
+  if (before) {
+    return { errors: [refusalError(before, args.schema)] };
   }
-  const recorded = store.validation;
   const executed = await run();
   const result = isIncrementalResults(executed)
     ? await mergeIncremental(executed)
     : executed;
-  if (store.validation !== recorded && !reportOnly) {
-    return {
-      errors: [
-        refusalError(
-          refusalFor(store, args.schema) ?? {
-            reason: "reloaded",
-            message:
-              "The store reloaded while the operation ran, so its answer could mix two graphs; send the operation again.",
-            violations: 0,
-          },
-        ),
-      ],
-    };
-  }
-  return result;
+  const after = await refused();
+  return after ? { errors: [refusalError(after, args.schema)] } : result;
 };
 
 const setAtPath = (

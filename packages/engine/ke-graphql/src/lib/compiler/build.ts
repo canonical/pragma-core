@@ -376,8 +376,10 @@ export default function build(
   // Tri-state per source: config > annotation > heuristic — an explicit
   // `false` at either override level forces the heuristic off. A schema
   // for a store that enforces its shapes is a promise, so it reads nothing
-  // from the data: it decides as if the store held no instance (a class
-  // with subclasses is abstract, no class is embeddable) unless declared.
+  // from the data, and loses none of it by default: a class is concrete
+  // and not embeddable unless declared otherwise. A direct instance of a
+  // class declared abstract, or a blank node of a class not declared
+  // embeddable, then refuses the store instead of vanishing from it.
   const promised = extraction.validationMode === "enforce";
   for (const node of classes.values()) {
     const stats = promised ? undefined : extraction.instanceStats.get(node.uri);
@@ -387,7 +389,7 @@ export default function build(
     const isAbstract =
       mapping?.abstract ??
       classOverlay?.abstract ??
-      ((stats?.total ?? 0) === 0 && subclasses.length > 0);
+      (!promised && (stats?.total ?? 0) === 0 && subclasses.length > 0);
     // Embeddable: instances exist and none are named, or forced by
     // mapping/annotation.
     const embeddable =

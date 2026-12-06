@@ -7,6 +7,7 @@
 // =============================================================================
 
 import type { GraphQLFieldResolver } from "graphql";
+import { entityKey } from "../dataloader/index.js";
 import {
   type CompilerContext,
   DEFAULT_LANG,
@@ -38,6 +39,7 @@ const paginateAndHydrate = async (
   fullUris: string[],
   args: ConnectionArgs,
   ctx: CompilerContext,
+  typeName: string,
 ) => {
   // Absolute IRIs throughout: the sorted window IS the cursor currency and IS
   // the loader key. Any conversion here would desynchronize `after:` cursors
@@ -48,7 +50,11 @@ const paginateAndHydrate = async (
   // operands are never equal and the two-way comparator is total here.
   const uris = [...new Set(fullUris)].sort((a, b) => (a < b ? -1 : 1));
   const page = paginateUriWindow(uris, args);
-  const entities = await ctx.entityLoader.loadMany(page.window);
+  // Each entity is loaded as the field's type: one of another class is
+  // left out rather than served under a type it is not.
+  const entities = await ctx.entityLoader.loadMany(
+    page.window.map((uri) => entityKey(typeName, uri)),
+  );
   return connectionFromPage(unwrapEntities(entities), page);
 };
 
@@ -144,7 +150,7 @@ export const createObjectSingularResolver = (field: MappedField): Resolver => {
     const values = parent.triples.get(field.propertyUri);
     const v = values?.find((value) => value.kind === "uri");
     if (v?.kind === "uri") {
-      return ctx.entityLoader.load(v.value);
+      return ctx.entityLoader.load(entityKey(field.type.name, v.value));
     }
     // Declared inverse pair: fall back to the reverse assertion.
     if (field.inverseOf && parent.uri) {
@@ -152,7 +158,7 @@ export const createObjectSingularResolver = (field: MappedField): Resolver => {
         `${field.inverseOf} ${parent.uri}`,
       );
       if (reverse[0]) {
-        return ctx.entityLoader.load(reverse[0]);
+        return ctx.entityLoader.load(entityKey(field.type.name, reverse[0]));
       }
     }
     return null;
@@ -172,7 +178,12 @@ export const createObjectListResolver = (field: MappedField): Resolver => {
     const uris = values
       .filter((v) => v.kind === "uri")
       .map((v) => (v as { value: string }).value);
-    return paginateAndHydrate(uris, args as ConnectionArgs, ctx);
+    return paginateAndHydrate(
+      uris,
+      args as ConnectionArgs,
+      ctx,
+      field.type.name,
+    );
   };
 };
 
@@ -198,7 +209,12 @@ export const createInverseResolver = (
     if (uris.length === 0) {
       return emptyConnection();
     }
-    return paginateAndHydrate(uris, args as ConnectionArgs, ctx);
+    return paginateAndHydrate(
+      uris,
+      args as ConnectionArgs,
+      ctx,
+      field.type.name,
+    );
   };
 };
 

@@ -6,15 +6,16 @@ import {
 
 /**
  * The datatypes whose every value each scalar reads without a coercion
- * that can fail. `Int` is 32 bits: `xsd:integer` and `xsd:long` are not.
- * `Float` is a finite double: `xsd:double` and `xsd:float` admit NaN and
- * INF, and an `xsd:decimal` or `xsd:integer` has no bound, so only the
- * bounded integers qualify. `String` reads any literal.
+ * that can fail or lose precision. `Int` is 32 bits: `xsd:integer` and
+ * `xsd:long` are not. `Float` is a double: `xsd:double` and `xsd:float`
+ * admit NaN and INF, an `xsd:decimal` or `xsd:integer` has no bound, and an
+ * `xsd:long` above 2^53 reads inexactly, so only the integers a double
+ * holds exactly qualify. `String` reads any literal.
  */
 const BASES: Record<string, readonly string[]> = {
   Boolean: [`${XSD}boolean`],
   Int: [`${XSD}int`, `${XSD}unsignedShort`],
-  Float: [`${XSD}long`, `${XSD}unsignedLong`],
+  Float: [`${XSD}int`, `${XSD}unsignedInt`],
 };
 
 const ADVICE: Record<string, string> = {
@@ -22,7 +23,7 @@ const ADVICE: Record<string, string> = {
   Boolean: "add sh:datatype xsd:boolean",
   Int: "add sh:datatype xsd:int or a narrower type: GraphQL Int holds 32 bits, xsd:integer and xsd:long do not",
   Float:
-    "add sh:datatype xsd:long or a narrower integer type: xsd:double and xsd:float admit NaN and INF and an unbounded xsd:decimal can overflow, which GraphQL Float cannot carry",
+    "add sh:datatype xsd:int, xsd:unsignedInt or a narrower integer type: xsd:double and xsd:float admit NaN and INF, an unbounded xsd:decimal can overflow, and an xsd:long above 2^53 reads inexactly, none of which a GraphQL Float carries as stated",
 };
 
 /**

@@ -74,6 +74,7 @@ export const serializeExtraction = (
       graphqlAnnotations: extraction.graphqlAnnotations,
       validationMode: extraction.validationMode,
       undeclaredSubclasses: extraction.undeclaredSubclasses,
+      definedInstances: extraction.definedInstances,
     } satisfies SerializedExtraction,
     null,
     0,
@@ -124,6 +125,7 @@ export const deserializeExtraction = (
       graphqlAnnotations: parsed.graphqlAnnotations ?? [],
       validationMode: parsed.validationMode,
       undeclaredSubclasses: parsed.undeclaredSubclasses,
+      definedInstances: parsed.definedInstances,
     },
   };
 };

@@ -19,7 +19,12 @@
 // literals, and blank nodes are distinguishable.
 // =============================================================================
 
-import type { SelectResult, SPARQL, Term } from "@canonical/ke";
+import {
+  DEFINITIONS_GRAPH,
+  type SelectResult,
+  type SPARQL,
+  type Term,
+} from "@canonical/ke";
 import {
   DEFAULT_LANG,
   type Diagnostic,
@@ -192,7 +197,7 @@ const getIntValue = (term: Term | undefined): number | undefined => {
  * Extract the TBox structure and ABox probes from a ke store as a
  * RawExtraction (Pass 1) — the only pipeline step that queries the store.
  *
- * @note Impure — executes the extraction SPARQL queries (sixteen; two of
+ * @note Impure — executes the extraction SPARQL queries (eighteen; three of
  * them conditional) against the store and asks it to describe its shapes.
  */
 export default async function extract(
@@ -203,6 +208,29 @@ export default async function extract(
     source.query(sparqlText as SPARQL<string>);
   const { prefixes } = source;
 
+  // ── Q0: whether the definitions are told apart from the data ──
+  // A store whose definitions were loaded into DEFINITIONS_GRAPH has its
+  // classes and properties described there: their labels, definitions and
+  // comments are read from that graph alone, so data that says something
+  // about the same IRI (an individual sharing a property's IRI) changes no
+  // description. Otherwise they are read from the whole store.
+  let separated = false;
+  try {
+    const probe = await query(
+      `ASK { GRAPH <${DEFINITIONS_GRAPH}> { ?s ?p ?o } }`,
+    );
+    separated = probe.type === "ask" && probe.result;
+  } catch (error) {
+    diagnostics.push({
+      severity: "error",
+      code: "E001",
+      message: `Q0 definitions graph: ${error instanceof Error ? error.message : String(error)}`,
+      phase: PHASE,
+    });
+  }
+  const described = (pattern: string): string =>
+    separated ? `GRAPH <${DEFINITIONS_GRAPH}> { ${pattern} }` : pattern;
+
   // ── Q1: classes with labels, definitions, superclasses ──
   // Blank-node superclasses (owl:Restriction) are excluded with isIRI.
   const classRows = await select(
@@ -210,9 +238,9 @@ export default async function extract(
     `SELECT ?class ?label ?definition ?comment ?superclass WHERE {
       ?class <${RDF_TYPE}> <${OWL_CLASS}> .
       FILTER(isIRI(?class))
-      OPTIONAL { ?class <${RDFS_LABEL}> ?label }
-      OPTIONAL { ?class <${SKOS_DEFINITION}> ?definition }
-      OPTIONAL { ?class <${RDFS_COMMENT}> ?comment }
+      OPTIONAL { ${described(`?class <${RDFS_LABEL}> ?label`)} }
+      OPTIONAL { ${described(`?class <${SKOS_DEFINITION}> ?definition`)} }
+      OPTIONAL { ${described(`?class <${RDFS_COMMENT}> ?comment`)} }
       OPTIONAL { ?class <${RDFS_SUBCLASS_OF}> ?superclass . FILTER(isIRI(?superclass)) }
     }`,
     diagnostics,
@@ -273,15 +301,32 @@ export default async function extract(
       (a, b) => Number(a.subject > b.subject) - Number(a.subject < b.subject),
     );
 
+  // ── Q1c: classes the definitions themselves give a direct instance ──
+  const definedRows = separated
+    ? await select(
+        query,
+        `SELECT DISTINCT ?class WHERE {
+          GRAPH <${DEFINITIONS_GRAPH}> { ?instance <${RDF_TYPE}> ?class }
+          ?class <${RDF_TYPE}> <${OWL_CLASS}> .
+          FILTER(isIRI(?class))
+        }`,
+        diagnostics,
+        "Q1c defined instances",
+      )
+    : [];
+  const definedInstances = definedRows
+    .map((row) => (row.class as Term).value)
+    .sort();
+
   // ── Q2: properties with kind, domains, ranges ──
   const propertyRows = await select(
     query,
     `SELECT ?prop ?kind ?label ?definition ?comment ?domain ?range WHERE {
       ?prop <${RDF_TYPE}> ?kind .
       VALUES ?kind { <${OWL_OBJECT_PROPERTY}> <${OWL_DATATYPE_PROPERTY}> <${OWL_ANNOTATION_PROPERTY}> }
-      OPTIONAL { ?prop <${RDFS_LABEL}> ?label }
-      OPTIONAL { ?prop <${SKOS_DEFINITION}> ?definition }
-      OPTIONAL { ?prop <${RDFS_COMMENT}> ?comment }
+      OPTIONAL { ${described(`?prop <${RDFS_LABEL}> ?label`)} }
+      OPTIONAL { ${described(`?prop <${SKOS_DEFINITION}> ?definition`)} }
+      OPTIONAL { ${described(`?prop <${RDFS_COMMENT}> ?comment`)} }
       OPTIONAL { ?prop <${RDFS_DOMAIN}> ?domain }
       OPTIONAL { ?prop <${RDFS_RANGE}> ?range . FILTER(isIRI(?range)) }
     }`,
@@ -758,6 +803,7 @@ export default async function extract(
       graphqlAnnotations,
       validationMode: source.validationMode,
       undeclaredSubclasses,
+      definedInstances,
     },
     diagnostics,
   };

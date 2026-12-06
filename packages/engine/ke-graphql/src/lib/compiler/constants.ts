@@ -77,7 +77,7 @@ export const XSD_PATTERN = `${XSD}pattern`;
  *
  * 4 — the extraction records the store's `validationMode` (under
  * `"enforce"` required fields are non-null and nothing is inferred from
- * data) and `undeclaredSubclasses`, and a row marks a shape whose
+ * data), `undeclaredSubclasses` and `definedInstances`, and a row marks a shape whose
  * sh:defaultValue or sh:values stands in for a missing value. A v3 artifact
  * has none of the three, and would promote fields a v4 one keeps nullable.
  */

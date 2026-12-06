@@ -1,4 +1,4 @@
-import type { SPARQL, Store } from "@canonical/ke";
+import type { SPARQL, Store, ValidationReport } from "@canonical/ke";
 import {
   createEntityLoader,
   createInverseLoader,
@@ -50,21 +50,32 @@ export default function createContextFactory(
   mapped: MappedIR,
   options: SchemaPluginOptions,
 ): ContextFactory {
-  // Process-lifetime loader caches (item: loaderCache "process"). Scoped to
-  // this CompilerResult: onReload recompiles and produces a new factory, so
-  // cache invalidation on data change is automatic. Bounded LRU (hardening) so
-  // ID enumeration can't grow them without limit.
+  // Process-lifetime loader caches (loaderCache "process"), bounded LRU
+  // (hardening) so ID enumeration can't grow them without limit. They hold
+  // one graph: the one of the store's current validation run. A context
+  // made over a store with a newer run gets new caches, so nothing a
+  // previous graph filled them with is ever served again; the gate of a
+  // schema that promises required fields refuses a context of an older run.
+  // A lazy store (a Promise) gets request-scoped loaders: the run its
+  // context will serve is not known yet.
   const cacheSize = options.processCacheSize ?? DEFAULT_PROCESS_CACHE_SIZE;
-  const processCaches =
-    options.loaderCache === "process"
-      ? {
-          entity: createBoundedCache<string, Promise<EntityValue | null>>(
-            cacheSize,
-          ),
-          list: createBoundedCache<string, Promise<string[]>>(cacheSize),
-          inverse: createBoundedCache<string, Promise<string[]>>(cacheSize),
-        }
-      : undefined;
+  const createCaches = () => ({
+    entity: createBoundedCache<string, Promise<EntityValue | null>>(cacheSize),
+    list: createBoundedCache<string, Promise<string[]>>(cacheSize),
+    inverse: createBoundedCache<string, Promise<string[]>>(cacheSize),
+  });
+  let current:
+    | {
+        run: ValidationReport | undefined;
+        caches: ReturnType<typeof createCaches>;
+      }
+    | undefined;
+  const cachesFor = (run: ValidationReport | undefined) => {
+    if (current === undefined || current.run !== run) {
+      current = { run, caches: createCaches() };
+    }
+    return current.caches;
+  };
 
   const factory: ContextFactory = Object.assign(
     (store: Store | Promise<Store>) => {
@@ -72,21 +83,25 @@ export default function createContextFactory(
       // resolvers read the frozen IR and never touch it.
       const query: QueryFn = async (q) =>
         (await Promise.resolve(store)).query(q as SPARQL<string>);
+      const resolved = store instanceof Promise ? undefined : store;
+      const caches =
+        options.loaderCache === "process" && resolved
+          ? cachesFor(resolved.validation)
+          : undefined;
       return {
-        entityLoader: createEntityLoader(query, mapped, processCaches?.entity),
-        listLoader: createListLoader(query, mapped, processCaches?.list),
-        inverseLoader: createInverseLoader(query, processCaches?.inverse),
+        entityLoader: createEntityLoader(query, mapped, caches?.entity),
+        listLoader: createListLoader(query, mapped, caches?.list),
+        inverseLoader: createInverseLoader(query, caches?.inverse),
         nameMap: mapped.nameMap,
         namespaces: mapped.namespaces,
         store,
         warn: options.onRuntimeWarning ?? createDefaultWarningHandler(),
+        ...(resolved ? { servedRun: { run: resolved.validation } } : {}),
       };
     },
     {
       clearCache(): void {
-        processCaches?.entity.clear();
-        processCaches?.list.clear();
-        processCaches?.inverse.clear();
+        current = undefined;
       },
     },
   );

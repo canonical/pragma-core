@@ -32,6 +32,7 @@ import {
 import effectivePrefixes from "./effectivePrefixes.js";
 import getNamespace from "./getNamespace.js";
 import isStandardVocab from "./isStandardVocab.js";
+import removedNonNullMessage from "./removedNonNullMessage.js";
 import type { CustomMappings } from "./types.js";
 
 // The overlay is resolved at the head of the build pass, so its diagnostics
@@ -174,6 +175,21 @@ export default function resolveGraphqlAnnotations(
       const list = prefixRowsByNs.get(ns) ?? [];
       list.push(...group.rows);
       prefixRowsByNs.set(ns, list);
+      continue;
+    }
+
+    // ── a removed term (A009) ──
+    if (local === "nonNull") {
+      diagnostics.push({
+        severity: "error",
+        code: "A009",
+        message: removedNonNullMessage(
+          `graphql:nonNull on <${target}>`,
+          `<${target}>`,
+        ),
+        source: target,
+        phase: PHASE,
+      });
       continue;
     }
 

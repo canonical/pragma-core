@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStore, type Store, type ValidationMode } from "@canonical/ke";
-import type { ExecutionResult } from "graphql";
+import { type ExecutionResult, GraphQLSchema } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
 import { createGraphQLHandler } from "../../http/index.js";
 import {
@@ -19,11 +19,8 @@ import {
   serializeExtraction,
 } from "../../lib/compiler/index.js";
 import createSchemaPlugin from "../../lib/createSchemaPlugin.js";
-import {
-  executeLocal,
-  STORE_NOT_CONFORMING,
-  storeRefusal,
-} from "../../lib/execution/index.js";
+import { executeLocal } from "../../lib/execution/index.js";
+import { STORE_NOT_CONFORMING, storeRefusal } from "../../lib/gate/index.js";
 import type { SchemaPluginApi } from "../../lib/index.js";
 
 const DEFINITIONS = `
@@ -107,9 +104,14 @@ describe("a refused store", () => {
       code: STORE_NOT_CONFORMING,
       reason: "violations",
       violations: 1,
+      first: {
+        focus: "http://example.org/d2",
+        path: "<http://example.org/title>",
+        message: "A document needs a title.",
+      },
     });
     expect(refused.errors?.[0]?.message).toBe(
-      "The store does not conform to its shapes: 1 violation, the first on <http://example.org/d2>, <http://example.org/title>: A document needs a title. Query `validation` for the report.",
+      "The store does not conform to its shapes, so this schema does not serve it; query `validation` for the report.",
     );
     const report = await run(REPORT);
     expect(report.errors).toBeUndefined();
@@ -160,7 +162,8 @@ describe("a refused store", () => {
   it("never refuses for warnings", async () => {
     const { store, run } = await fileStore(GOOD, "enforce");
     expect(store.validation?.results.length).toBeGreaterThan(0);
-    expect(storeRefusal(store)).toBeUndefined();
+    const api = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
+    expect(await storeRefusal(store, api.schema)).toBeUndefined();
     expect((await run(DOCS)).errors).toBeUndefined();
   });
 
@@ -172,7 +175,10 @@ describe("a refused store", () => {
     const refused = await run(DOCS);
     expect(refusalOf(refused)).toMatchObject({ reason: "failed" });
     expect(refused.errors?.[0]?.message).toBe(
-      "The store could not validate its data: SHACL: a SPARQL constraint reported a failure",
+      "The store could not validate its data, so this schema does not serve it; query `validation` for the report.",
+    );
+    expect(refused.errors?.[0]?.extensions?.error).toBe(
+      "SHACL: a SPARQL constraint reported a failure",
     );
   });
 
@@ -202,7 +208,9 @@ describe("a refused store", () => {
       validation: undefined,
       validationMode: "enforce",
     } as unknown as Store;
-    expect(storeRefusal(store)).toMatchObject({ reason: "validating" });
+    expect(await storeRefusal(store, new GraphQLSchema({}))).toMatchObject({
+      reason: "validating",
+    });
   });
 
   it("states a message with no property for a constraint on the node itself", async () => {
@@ -215,7 +223,8 @@ describe("a refused store", () => {
       validation: "enforce",
     });
     cleanups.push(() => store.dispose());
-    expect(storeRefusal(store)?.message).toContain(
+    const { schema } = await compile(store);
+    expect((await storeRefusal(store, schema))?.message).toContain(
       "the first on <http://example.org/d1>: Not a missing thing. Query",
     );
   });

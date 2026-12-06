@@ -10,12 +10,13 @@
 // =============================================================================
 
 import {
-  type GraphQLAbstractType,
+  defaultFieldResolver,
   GraphQLBoolean,
   GraphQLDeferDirective,
   type GraphQLFieldConfig,
   type GraphQLFieldConfigArgumentMap,
   type GraphQLFieldConfigMap,
+  type GraphQLFieldResolver,
   GraphQLFloat,
   GraphQLID,
   GraphQLInt,
@@ -25,7 +26,6 @@ import {
   type GraphQLNullableOutputType,
   GraphQLObjectType,
   type GraphQLOutputType,
-  type GraphQLResolveInfo,
   type GraphQLScalarType,
   GraphQLSchema,
   GraphQLStreamDirective,
@@ -37,13 +37,18 @@ import {
   validateSchema,
 } from "graphql";
 import {
+  isPromotedField,
+  refusalError,
+  refusalFor,
+  type ValidatedStoreMarker,
+} from "../gate/index.js";
+import {
   CONNECTION_ARGS,
   type CompilerContext,
   type Diagnostic,
   type EntityValue,
   LANG_ARGS,
   type PassResult,
-  RDF_TYPE,
   STRUCTURAL_META,
   STRUCTURAL_URI,
 } from "../shared/index.js";
@@ -168,6 +173,66 @@ const buildProvenanceHeader = (options: ComposeOptions): string =>
     "",
   ].join("\n");
 
+/**
+ * What a schema that promises required fields records for its gate: that
+ * it does, whether its refusals may carry details (only where the report
+ * itself is shown), and which classes it serves, so the gate can find the
+ * instances it would hide.
+ */
+const validatedStoreMarker = (
+  plan: SchemaPlan,
+  options: ComposeOptions,
+): ValidatedStoreMarker => {
+  const types = [...plan.mapped.types.values()];
+  return {
+    validatedStore: true,
+    exposeReport:
+      options.validationReport !== false && options.mode !== "explicit",
+    served: {
+      abstract: [...plan.mapped.interfaces.values()].map((i) => i.owlUri),
+      concrete: types.filter((t) => !t.embeddable).map((t) => t.owlUri),
+      embeddable: types.filter((t) => t.embeddable).map((t) => t.owlUri),
+    },
+  };
+};
+
+/**
+ * Put the gate in the schema itself, so that any execution of it is gated,
+ * not only executeLocal: every root field but `validation`, and every
+ * field made non-null by a requirement, first asks whether the store can be
+ * served to this context and raises STORE_NOT_CONFORMING when it cannot.
+ * A promoted field therefore never resolves on a store that does not
+ * conform, has reloaded under the context, or would hide an instance.
+ *
+ * @note Impure — replaces the resolvers of the schema's own field objects.
+ */
+const guardSchema = (schema: GraphQLSchema): void => {
+  const guard =
+    (
+      resolve: GraphQLFieldResolver<unknown, CompilerContext>,
+    ): GraphQLFieldResolver<unknown, CompilerContext> =>
+    async (parent, args, ctx, info) => {
+      const refusal = await refusalFor(await ctx.store, info.schema, ctx);
+      if (refusal) {
+        throw refusalError(refusal, info.schema);
+      }
+      return resolve(parent, args, ctx, info);
+    };
+  for (const type of Object.values(schema.getTypeMap())) {
+    if (!isObjectType(type) || type.name.startsWith("__")) {
+      continue;
+    }
+    const root = type === schema.getQueryType();
+    for (const field of Object.values(type.getFields())) {
+      if (
+        root ? field.name !== "validation" : isPromotedField(field.extensions)
+      ) {
+        field.resolve = guard(field.resolve ?? defaultFieldResolver);
+      }
+    }
+  }
+};
+
 /** Composition output: the schema (null on C003 failure) and its SDL. */
 export interface ComposedSchema {
   schema: GraphQLSchema | null;
@@ -197,43 +262,6 @@ export default function compose(
     tbox.isClassNode(value)
       ? "OntologyClass"
       : (value as EntityValue | undefined)?.typename;
-
-  // A generated interface or union answers the value's typename when it is
-  // one of its types. When it is not (the value's most specific type lies
-  // in another branch of the class tree, or in another package), it answers
-  // the most specific concrete type among the value's rdf:type assertions
-  // that is, so a value that is an instance of the field's class always
-  // resolves.
-  const resolveImplementor = (
-    value: unknown,
-    _ctx: CompilerContext,
-    info: GraphQLResolveInfo,
-    abstractType: GraphQLAbstractType,
-  ): string | undefined => {
-    // Generated interfaces and unions only ever hold entity values.
-    const { typename } = value as EntityValue;
-    const fits = (name: string | undefined): boolean => {
-      const type = info.schema.getType(name ?? "");
-      return isObjectType(type) && info.schema.isSubType(abstractType, type);
-    };
-    if (fits(typename)) {
-      return typename;
-    }
-    let best: string | undefined;
-    let depth = -1;
-    for (const type of (value as EntityValue).triples.get(RDF_TYPE) ?? []) {
-      const node =
-        type.kind === "uri"
-          ? plan.mapped.ir.classes.get(type.value)
-          : undefined;
-      const name = node && plan.mapped.nameMap.toGraphQL(node.uri);
-      if (node && fits(name) && node.ancestors.length > depth) {
-        best = name;
-        depth = node.ancestors.length;
-      }
-    }
-    return best ?? typename;
-  };
 
   const nodeInterface: GraphQLInterfaceType = new GraphQLInterfaceType({
     name: "Node",
@@ -379,7 +407,7 @@ export default function compose(
             .map((p) => (p === "Node" ? nodeInterface : interfaceTypes.get(p)))
             .filter((i): i is GraphQLInterfaceType => i !== undefined),
         fields: () => buildFieldsConfig(iface.fields),
-        resolveType: resolveImplementor,
+        resolveType: resolveTypename,
       }),
     );
   }
@@ -394,7 +422,7 @@ export default function compose(
           union.members
             .map((m) => objectTypes.get(m))
             .filter((t): t is GraphQLObjectType => t !== undefined),
-        resolveType: resolveImplementor,
+        resolveType: resolveTypename,
       }),
     );
   }
@@ -566,9 +594,12 @@ export default function compose(
       types: allTypes,
       directives,
       ...(options.validatedStore
-        ? { extensions: { keGraphql: { validatedStore: true } } }
+        ? { extensions: { keGraphql: validatedStoreMarker(plan, options) } }
         : {}),
     });
+    if (options.validatedStore) {
+      guardSchema(schema);
+    }
     if (!options.skipValidation) {
       const validationErrors = validateSchema(schema);
       for (const error of validationErrors) {

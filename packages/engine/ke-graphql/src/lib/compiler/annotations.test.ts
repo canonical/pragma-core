@@ -59,6 +59,7 @@ const makeExtraction = (
   deepBlankNesting: false,
   validationMode: "off",
   undeclaredSubclasses: [],
+  definedInstances: [],
   graphqlAnnotations: [],
   ...partial,
 });

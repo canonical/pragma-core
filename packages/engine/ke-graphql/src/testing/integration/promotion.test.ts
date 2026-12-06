@@ -74,7 +74,7 @@ describe("promotion on a store that enforces its shapes", () => {
     expect(typeOf(enforced, "Doc", "title")).toBe("String!");
     expect(enforced.sdl).toContain("# validated-store: true");
     expect(enforced.sdl).toContain("# shacl-profile: shacl-1.2");
-    expect(enforced.schema.extensions).toEqual({
+    expect(enforced.schema.extensions).toMatchObject({
       keGraphql: { validatedStore: true },
     });
     const reported = await compiled(shapes, "report");
@@ -166,7 +166,8 @@ describe("promotion on a store that enforces its shapes", () => {
     ["count", "sh:datatype xsd:integer", "Int", "GraphQL Int holds 32 bits"],
     ["count", "sh:datatype xsd:int", "Int!", undefined],
     ["ratio", "sh:datatype xsd:decimal", "Float", "NaN and INF"],
-    ["ratio", "sh:datatype xsd:long", "Float!", undefined],
+    ["ratio", "sh:datatype xsd:long", "Float", "2^53"],
+    ["ratio", "sh:datatype xsd:int", "Float!", undefined],
     ["flag", "sh:datatype xsd:boolean", "Boolean!", undefined],
     [
       "title",
@@ -216,6 +217,11 @@ describe("promotion on a store that enforces its shapes", () => {
       ["no node kind", "sh:class ex:Ref", "sh:nodeKind sh:IRI"],
       ["no class", "sh:nodeKind sh:IRI", "add sh:class Ref"],
       [
+        "an undeclared class",
+        "sh:class ex:Nowhere ; sh:nodeKind sh:IRI",
+        "add sh:class Ref",
+      ],
+      [
         "a list of classes",
         "sh:class ( ex:Ref ex:Doc ) ; sh:nodeKind sh:IRI",
         "add sh:class Ref",
@@ -252,11 +258,12 @@ describe("promotion on a store that enforces its shapes", () => {
 
     it("stays nullable when the range is abstract, and when a class is not projected", async () => {
       const abstract = await compiled(`
+        ex:Ref graphql:abstract true .
         ex:RefA a owl:Class ; rdfs:subClassOf ex:Ref .
         ${docShape(
           "sh:path ex:owner ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Ref ; sh:nodeKind sh:IRI",
         )}`);
-      // Under enforce a class with subclasses is abstract unless declared.
+      // Under enforce a class is abstract only when declared so.
       expect(isInterfaceType(abstract.schema.getType("Ref"))).toBe(true);
       expect(whyNot(abstract, "Doc", "owner")[0]).toContain("Ref is abstract");
       const hidden = await (async () => {

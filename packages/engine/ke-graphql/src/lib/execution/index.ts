@@ -19,9 +19,5 @@ export {
   relayFormatAdapter,
 } from "./incremental.js";
 export { createPersistedManifest, sha256Hex } from "./persisted.js";
-export { STORE_NOT_CONFORMING } from "./refusalFor.js";
-export {
-  default as storeRefusal,
-  type StoreRefusal,
-} from "./storeRefusal.js";
+
 export type * from "./types.js";

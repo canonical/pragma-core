@@ -72,6 +72,7 @@ export interface SerializedExtraction {
   deferredSyntheticNamespaces?: RawExtraction["deferredSyntheticNamespaces"];
   validationMode: RawExtraction["validationMode"];
   undeclaredSubclasses: RawExtraction["undeclaredSubclasses"];
+  definedInstances: RawExtraction["definedInstances"];
 }
 
 // ---------------------------------------------------------------------------
@@ -191,6 +192,12 @@ export interface SchemaPluginOptions {
   incremental?: boolean;
   /** File path for SDL output. */
   sdlOutput?: string;
+  /**
+   * Removed: a requirement is a SHACL shape, made non-null on a store
+   * created with `validation: "enforce"`. Passing it refuses the compile
+   * (A009).
+   */
+  nonNullOverrides?: never;
   /**
    * Projection mode — see ProjectionMode for the three behaviors.
    * Default: DEFAULT_MODE ("annotated").

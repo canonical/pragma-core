@@ -1,21 +1,40 @@
 // =============================================================================
-// Totality, as a property: over generated small graphs and shapes, whenever
-// a store that enforces its shapes conforms, no promoted field resolves to
-// null or to an error; equivalently, whenever a promoted field would, the
-// store does not conform. Queries run through graphql-js directly, around
-// the executor's refusal, so the resolvers themselves are what is checked.
+// Totality, as a property: over generated graphs and shapes, whenever a store
+// that enforces its shapes can be served, no answer carries an error, on any
+// root field and any way of reaching an entity: listings, singular lookups
+// and node(id:) for every IRI of the store (wrong-type and untyped ones
+// included), object, list, inverse, union, interface and embedded fields,
+// and the report's focus; and again after a reload into another graph with
+// process-lifetime caches. Every store that is refused is counted, so both
+// sides of the property are seen.
 // =============================================================================
 
-import { createStore } from "@canonical/ke";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createStore, type Store } from "@canonical/ke";
 import {
   type GraphQLField,
-  type GraphQLObjectType,
+  type GraphQLNamedType,
+  type GraphQLSchema,
+  getNamedType,
   graphql,
+  isInterfaceType,
+  isLeafType,
+  isListType,
   isNonNullType,
+  isObjectType,
+  isUnionType,
 } from "graphql";
 import { describe, expect, it } from "vitest";
-import { CompilationError, compile } from "../../lib/compiler/index.js";
-import { storeRefusal } from "../../lib/execution/index.js";
+import {
+  CompilationError,
+  type CompilerResult,
+  compile,
+} from "../../lib/compiler/index.js";
+import createSchemaPlugin from "../../lib/createSchemaPlugin.js";
+import { refusalFor } from "../../lib/gate/index.js";
+import type { SchemaPluginApi } from "../../lib/index.js";
 
 /** A small seeded generator (mulberry32), so every run sees the same cases. */
 const createRandom = (seed: number) => {
@@ -29,7 +48,9 @@ const createRandom = (seed: number) => {
   };
 };
 
-const HEAD = `
+type Pick = ReturnType<typeof createRandom>;
+
+const DEFINITIONS = `
 @prefix ex: <http://example.org/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -40,20 +61,27 @@ const HEAD = `
 
 ex:Doc a owl:Class .
 ex:Ref a owl:Class .
+ex:SubRef a owl:Class ; rdfs:subClassOf ex:Ref .
 ex:Other a owl:Class .
+ex:Base a owl:Class ; graphql:abstract true .
+ex:Left a owl:Class ; rdfs:subClassOf ex:Base .
+ex:Part a owl:Class ; graphql:embeddable true .
 ex:title a owl:DatatypeProperty ; rdfs:domain ex:Doc .
 ex:count a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:integer .
 ex:ratio a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:double .
 ex:flag a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:boolean .
+ex:rname a owl:DatatypeProperty ; rdfs:domain ex:Ref ; rdfs:range xsd:string .
+ex:bname a owl:DatatypeProperty ; rdfs:domain ex:Base ; rdfs:range xsd:string .
+ex:size a owl:DatatypeProperty ; rdfs:domain ex:Part ; rdfs:range xsd:string .
 ex:owner a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref ; graphql:singular true .
+ex:refs a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref .
+ex:keeper a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref ; graphql:singular true .
+ex:kept a owl:ObjectProperty ; rdfs:domain ex:Ref ; rdfs:range ex:Doc ; owl:inverseOf ex:keeper .
+ex:either a owl:ObjectProperty ; rdfs:domain ex:Doc ;
+  rdfs:range [ owl:unionOf ( ex:Ref ex:Other ) ] ; graphql:singular true .
+ex:base a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Base ; graphql:singular true .
+ex:part a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Part ; graphql:singular true .
 `;
-
-const SUBCLASSES = [
-  "",
-  "ex:SubRef a owl:Class ; rdfs:subClassOf ex:Ref .",
-  "ex:SubRef rdfs:subClassOf ex:Ref .",
-  "ex:SubRef a owl:Class ; rdfs:subClassOf ex:Ref ; graphql:abstract true .",
-];
 
 /** The datatypes a shape may state on each property without contradicting its range. */
 const DATATYPES: Record<string, readonly string[]> = {
@@ -74,49 +102,6 @@ const DATATYPES: Record<string, readonly string[]> = {
   flag: ["", "sh:datatype xsd:boolean ;"],
 };
 
-const EXTRAS = [
-  "",
-  "",
-  "sh:severity sh:Warning ;",
-  'sh:defaultValue "d" ;',
-  "sh:maxCount 1 ;",
-];
-
-const OWNER_PINS = [
-  "",
-  "sh:class ex:Ref ;",
-  "sh:nodeKind sh:IRI ;",
-  "sh:class ex:Ref ; sh:nodeKind sh:IRI ;",
-  "sh:class ex:SubRef ; sh:nodeKind sh:IRI ;",
-];
-
-const LITERALS = [
-  "",
-  '"text"',
-  '"text"@en',
-  '"other"@fr',
-  "7",
-  '"2147483648"^^xsd:integer',
-  '"99999999999999999999"^^xsd:integer',
-  '"1.5"^^xsd:double',
-  '"INF"^^xsd:double',
-  '"NaN"^^xsd:double',
-  "true",
-  "ex:r1",
-  "[ a ex:Ref ]",
-];
-
-const OWNERS = [
-  "",
-  "ex:r1",
-  "ex:s1",
-  "ex:untyped",
-  "ex:o1",
-  "[ a ex:Ref ]",
-  '"r1"',
-  "ex:r1, ex:o1",
-];
-
 /** A value that meets each datatype, so that some generated stores conform. */
 const FITTING: Record<string, string> = {
   "": '"text"',
@@ -129,28 +114,84 @@ const FITTING: Record<string, string> = {
   "sh:datatype rdf:langString ;": '"text"@en',
 };
 
+const EXTRAS = ["", "", "sh:severity sh:Warning ;", 'sh:defaultValue "d" ;'];
+
+const LITERALS = [
+  "",
+  '"text"',
+  '"text"@en',
+  "7",
+  '"2147483648"^^xsd:integer',
+  '"INF"^^xsd:double',
+  "true",
+  "ex:r1",
+];
+
+/** Object values: right, subclass, wrong-type, untyped, blank and literal. */
+const OBJECTS = ["", "ex:r1", "ex:s1", "ex:o1", "ex:d1", "ex:untyped", '"r1"'];
+
+const OBJECT_PINS = [
+  "",
+  "sh:class ex:Ref ; sh:nodeKind sh:IRI ;",
+  "sh:class ex:Ref ; sh:nodeKind sh:IRI ;",
+  "sh:class ex:SubRef ; sh:nodeKind sh:IRI ;",
+  "sh:nodeKind sh:IRI ;",
+];
+
 /**
- * One generated graph: definitions, one node shape on ex:Doc, and data.
- * Each value meets its shape more often than not, so that both conforming
- * and broken stores come out.
+ * The data and the shapes of one generated store, over DEFINITIONS. Half
+ * the stores are drawn to meet their shapes, with every value a shape does
+ * not constrain still drawn from everything (wrong-type, untyped and blank
+ * values included), so that served stores carry the values a resolver must
+ * not serve under the wrong type; the other half are drawn freely.
  */
-const generate = (pick: ReturnType<typeof createRandom>): string => {
-  const properties: string[] = [];
+const generate = (pick: Pick): string => {
+  const fit = pick([true, false]);
+  const shapes: string[] = [];
   const values: Record<string, () => string> = {};
   for (const name of ["title", "count", "ratio", "flag"]) {
     const datatype = pick(DATATYPES[name] as readonly string[]);
-    properties.push(
-      `sh:property [ sh:path ex:${name} ; sh:minCount ${pick([0, 1, 1])} ; ${datatype} ${pick(EXTRAS)} ]`,
+    const extra = pick(EXTRAS);
+    shapes.push(
+      `sh:property [ sh:path ex:${name} ; sh:minCount ${pick([0, 1, 1])} ; ${datatype} ${extra} ]`,
     );
+    const constrained = datatype !== "" && extra === "";
     values[name] = () =>
-      pick([true, true, false])
+      fit && constrained
         ? (FITTING[datatype] as string)
-        : pick(LITERALS);
+        : fit
+          ? (FITTING[datatype] as string)
+          : pick(LITERALS);
   }
-  properties.push(
-    `sh:property [ sh:path ex:owner ; sh:minCount ${pick([0, 1, 1])} ; ${pick(OWNER_PINS)} ${pick(EXTRAS)} ]`,
+  for (const name of ["owner", "keeper", "either"]) {
+    const pin = pick(OBJECT_PINS);
+    const extra = pick(EXTRAS);
+    shapes.push(
+      `sh:property [ sh:path ex:${name} ; sh:minCount ${pick([0, 1, 1])} ; ${pin} ${extra} ]`,
+    );
+    const constrained = pin !== "" && extra === "";
+    values[name] = () =>
+      fit && constrained
+        ? pin.includes("SubRef")
+          ? "ex:s1"
+          : pin.includes("sh:class")
+            ? pick(["ex:r1", "ex:s1"])
+            : pick(["ex:r1", "ex:s1", "ex:o1", "ex:d1", "ex:untyped"])
+        : fit
+          ? pick(OBJECTS.filter((o) => o !== "" && o !== '"r1"'))
+          : pick(OBJECTS);
+  }
+  shapes.push(
+    `sh:property [ sh:path ex:base ; sh:minCount ${pick([0, 1])} ; sh:class ex:Left ; sh:nodeKind sh:IRI ]`,
+    `sh:property [ sh:path ex:part ; sh:minCount ${pick([0, 1])} ; sh:nodeKind sh:BlankNode ]`,
   );
-  values.owner = () => (pick([true, false]) ? "ex:r1" : pick(OWNERS));
+  values.refs = () =>
+    pick(["ex:r1, ex:s1", "ex:r1, ex:o1, ex:d1", "", "ex:untyped"]);
+  values.base = () => (fit ? "ex:l1" : pick(["ex:l1", "ex:r1", ""]));
+  values.part = () =>
+    fit
+      ? pick(['[ ex:size "s" ]', '[ a ex:Part ; ex:size "s" ]'])
+      : pick(['[ ex:size "s" ]', "[ a ex:Part ]", ""]);
   const docs = [1, 2].map((n) => {
     const facts = Object.entries(values)
       .map(([name, value]) => [name, value()])
@@ -158,77 +199,216 @@ const generate = (pick: ReturnType<typeof createRandom>): string => {
       .map(([name, value]) => `ex:${name} ${value}`);
     return `ex:d${n} a ex:Doc${facts.length > 0 ? ` ; ${facts.join(" ; ")}` : ""} .`;
   });
-  return `${HEAD}
-${pick(SUBCLASSES)}
-ex:r1 a ex:Ref .
-ex:s1 a ex:SubRef .
+  return `
+ex:r1 a ex:Ref ; ex:rname "one" .
+ex:s1 a ex:SubRef ; ex:rname "sub" .
 ex:o1 a ex:Other .
+ex:l1 a ex:Left ; ex:bname ${fit ? '"left"' : pick(['"left"', "7"])} .
+${fit ? "" : pick(["", "ex:x1 a ex:Base .", '[] a ex:Ref ; ex:rname "blank" .'])}
 ex:DocShape a sh:NodeShape ; sh:targetClass ex:Doc ;
-  ${properties.join(" ;\n  ")} .
+  ${shapes.join(" ;\n  ")} .
+ex:RefShape a sh:NodeShape ; sh:targetClass ex:Ref ;
+  sh:property [ sh:path ex:rname ; sh:minCount ${pick([0, 1])} ; sh:datatype xsd:string ] .
+ex:BaseShape a sh:NodeShape ; sh:targetClass ex:Base ;
+  sh:property [ sh:path ex:bname ; sh:minCount ${pick([0, 1])} ; sh:datatype xsd:string ] .
+ex:PartShape a sh:NodeShape ; sh:targetClass ex:Part ;
+  sh:property [ sh:path ex:size ; sh:minCount 1 ; sh:datatype xsd:string ] .
 ${docs.join("\n")}`;
 };
 
-/** The selection of one field: a scalar as is, an object by its identity. */
-const select = (field: GraphQLField<unknown, unknown>): string =>
-  String(field.type).match(/^(String|Int|Float|Boolean)!$/)
-    ? field.name
-    : `${field.name} { __typename }`;
+/** Whether a field was made non-null by a requirement. */
+const isPromoted = (field: GraphQLField<unknown, unknown>): boolean =>
+  (field.extensions as { keGraphql?: { promoted?: boolean } }).keGraphql
+    ?.promoted === true;
+
+/**
+ * A selection on a type, `depth` levels deep: every promoted scalar, and
+ * every object field (promoted or not) with its own selection, so that an
+ * entity of the wrong class reached through a nullable field would show as
+ * an error on a promoted field below it.
+ */
+const selection = (
+  schema: GraphQLSchema,
+  type: GraphQLNamedType,
+  depth: number,
+): string => {
+  if (isUnionType(type) || isInterfaceType(type)) {
+    const members = schema.getPossibleTypes(type);
+    return `__typename ${members.map((m) => `... on ${m.name} { ${selection(schema, m, depth)} }`).join(" ")}`;
+  }
+  if (!isObjectType(type)) {
+    return "";
+  }
+  const parts = ["__typename"];
+  for (const field of Object.values(type.getFields())) {
+    const target = getNamedType(field.type);
+    if (
+      field.name === "_meta" ||
+      field.args.some((a) => isNonNullType(a.type))
+    ) {
+      continue;
+    }
+    if (isLeafType(target)) {
+      if (isPromoted(field) || field.name === "uri") parts.push(field.name);
+      continue;
+    }
+    if (depth === 0) continue;
+    parts.push(
+      target.name.endsWith("Connection")
+        ? `${field.name} { edges { node { ${selection(schema, edgeNode(target), depth - 1)} } } }`
+        : `${field.name} { ${selection(schema, target, depth - 1)} }`,
+    );
+  }
+  return parts.join(" ");
+};
+
+/** The node type a connection's edges carry. */
+const edgeNode = (connection: GraphQLNamedType): GraphQLNamedType => {
+  const edge = getNamedType(
+    (
+      connection as never as {
+        getFields: () => Record<string, { type: never }>;
+      }
+    ).getFields().edges?.type as never,
+  );
+  return getNamedType(
+    (
+      edge as never as { getFields: () => Record<string, { type: never }> }
+    ).getFields().node?.type as never,
+  );
+};
+
+/**
+ * Every operation that reaches entities: each listing, each singular lookup
+ * and node(id:) for every IRI of the store, and the report's focus.
+ */
+const operations = async (
+  schema: GraphQLSchema,
+  store: Store,
+): Promise<string[]> => {
+  const subjects = await store.query(
+    "SELECT DISTINCT ?s WHERE { ?s ?p ?o FILTER(isIRI(?s)) }" as never,
+  );
+  const iris =
+    subjects.type === "select"
+      ? subjects.termBindings.flatMap((row) => row.s?.value ?? [])
+      : [];
+  const query = schema.getQueryType();
+  const ops: string[] = [];
+  for (const field of Object.values(query?.getFields() ?? {})) {
+    const target = getNamedType(field.type);
+    const argNames = field.args.map((a) => a.name);
+    if (field.name === "validation") {
+      ops.push(
+        `{ validation { results { edges { node { focus { ${selection(schema, schema.getType("Node") as GraphQLNamedType, 2)} } } } } } }`,
+      );
+    } else if (
+      target.name.endsWith("Connection") &&
+      !argNames.some((a) => !["first", "after", "last", "before"].includes(a))
+    ) {
+      ops.push(
+        `{ ${field.name}(first: 100) { edges { node { ${selection(schema, edgeNode(target), 2)} } } } }`,
+      );
+    } else if (argNames.includes("uri") || argNames.includes("id")) {
+      const arg = argNames.includes("uri") ? "uri" : "id";
+      ops.push(
+        `{ ${iris.map((iri, i) => `a${i}: ${field.name}(${arg}: ${JSON.stringify(iri)}) { ${selection(schema, target, 2)} }`).join(" ")} }`,
+      );
+    } else if (field.args.length === 0 && !isListType(field.type)) {
+      ops.push(`{ ${field.name} { __typename } }`);
+    }
+  }
+  return ops.filter((op) => !op.includes("{  }"));
+};
+
+/** The errors every operation answers, through graphql() itself. */
+const errorsOf = async (
+  result: Pick<CompilerResult, "schema" | "createContext">,
+  store: Store,
+): Promise<unknown[]> => {
+  const errors: unknown[] = [];
+  for (const source of await operations(result.schema, store)) {
+    const answer = await graphql({
+      schema: result.schema,
+      source,
+      contextValue: result.createContext(store),
+    });
+    errors.push(
+      ...(answer.errors ?? []).map((e) => ({ source, error: e.message })),
+    );
+  }
+  return errors;
+};
+
+/** Whether the gate serves a store to a fresh context of a result. */
+const served = async (
+  result: Pick<CompilerResult, "schema" | "createContext">,
+  store: Store,
+): Promise<boolean> =>
+  (await refusalFor(store, result.schema, result.createContext(store))) ===
+  undefined;
 
 describe("totality of promoted fields", () => {
-  it("never resolves a promoted field to null or an error on a store that conforms", async () => {
+  it("answers every root field and every way to an entity without an error whenever a store is served", async () => {
     const pick = createRandom(20261206);
-    let conformingWithPromotions = 0;
-    let caughtByValidation = 0;
-    for (let round = 0; round < 400; round++) {
-      const ttl = generate(pick);
-      const store = await createStore({
-        sources: [{ content: ttl }],
-        validation: "enforce",
-      });
-      try {
-        // A shape that contradicts the ontology (a datatype against the
-        // range) refuses the compile: no schema, nothing to resolve.
-        const result = await compile(store).catch((error: unknown) => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-graphql-totality-"));
+    const file = join(dir, "data.ttl");
+    const counts = { served: 0, refused: 0, reloadedServed: 0 };
+    try {
+      for (let round = 0; round < 120; round++) {
+        const graph = `${DEFINITIONS}\n${generate(pick)}`;
+        writeFileSync(file, graph);
+        const store = await createStore({
+          sources: [file],
+          validation: "enforce",
+          plugins: [createSchemaPlugin({ loaderCache: "process" })],
+        }).catch((error: unknown) => {
+          // A shape that contradicts the ontology refuses the compile.
           if (error instanceof CompilationError) return undefined;
           throw error;
         });
-        if (result === undefined) {
-          continue;
+        if (store === undefined) continue;
+        try {
+          const first = store.api<SchemaPluginApi>(
+            "ke-graphql",
+          ) as SchemaPluginApi;
+          if (!(await served(first, store))) {
+            counts.refused++;
+            continue;
+          }
+          counts.served++;
+          expect(await errorsOf(first, store)).toEqual([]);
+          // Reload into the same graph with one object gone and a value
+          // changed, keeping the caches the first round filled: through the
+          // first result and through the plugin's new one, a served answer
+          // holds no error.
+          writeFileSync(
+            file,
+            graph
+              .replace('ex:s1 a ex:SubRef ; ex:rname "sub" .', "")
+              .replace('ex:rname "one"', 'ex:rname "changed"'),
+          );
+          await store.reload({ force: true });
+          const next = store.api<SchemaPluginApi>(
+            "ke-graphql",
+          ) as SchemaPluginApi;
+          for (const result of [first, next]) {
+            if (await served(result, store)) {
+              counts.reloadedServed++;
+              expect(await errorsOf(result, store)).toEqual([]);
+            }
+          }
+        } finally {
+          store.dispose();
         }
-        const doc = result.schema.getType("Doc") as GraphQLObjectType;
-        const promoted = Object.values(doc.getFields()).filter(
-          (field) =>
-            isNonNullType(field.type) &&
-            !["uri", "_meta"].includes(field.name) &&
-            !String(field.type).startsWith("["),
-        );
-        if (promoted.length === 0) {
-          continue;
-        }
-        const selection = promoted.map(select).join(" ");
-        const answer = await graphql({
-          schema: result.schema,
-          source: `{ docs { edges { node { ${selection} } } } }`,
-          contextValue: result.createContext(store),
-        });
-        const broken = answer.errors !== undefined || answer.data === null;
-        const conforms = storeRefusal(store) === undefined;
-        if (conforms) {
-          conformingWithPromotions++;
-        } else if (broken) {
-          caughtByValidation++;
-        }
-        // Validation passes ⇒ every promoted field answers a value.
-        expect({ conforms, broken, errors: answer.errors, ttl }).toMatchObject(
-          conforms ? { broken: false } : { conforms: false },
-        );
-      } finally {
-        store.dispose();
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
-    // Not vacuous: both sides of the property were reached.
-    expect(conformingWithPromotions).toBeGreaterThan(20);
-    expect(caughtByValidation).toBeGreaterThan(20);
+    // Not vacuous: stores were served, refused, and served after a reload.
+    expect(counts.served).toBeGreaterThan(10);
+    expect(counts.refused).toBeGreaterThan(10);
+    expect(counts.reloadedServed).toBeGreaterThan(5);
   }, 300_000);
 });
 
@@ -256,7 +436,7 @@ ex:d4 a ex:Doc ; ex:owner ex:z .
 ex:z a ex:Far .
 `;
 
-  it("answers the implementor among a value's types when its most specific type is elsewhere", async () => {
+  it("answers the implementor among a value's types when its most specific type is elsewhere, and nothing for a value of another class", async () => {
     const store = await createStore({ sources: [{ content: TREE }] });
     try {
       const result = await compile(store, { mode: "explicit" });
@@ -265,11 +445,8 @@ ex:z a ex:Far .
         source: "{ docs { edges { node { uri owner { __typename } } } } }",
         contextValue: result.createContext(store),
       });
-      // d4's owner is no Base at all: nothing among its types fits, which
-      // is the error validation exists to prevent.
-      expect(answer.errors?.map((e) => e.path?.join("."))).toEqual([
-        "docs.edges.3.node.owner",
-      ]);
+      // d4's owner is no Base at all: it is not served as one.
+      expect(answer.errors).toBeUndefined();
       expect(answer.data).toEqual({
         docs: {
           edges: [

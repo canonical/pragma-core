@@ -13,7 +13,7 @@
 // orchestrator.
 // =============================================================================
 
-import type { Store, ValidationMode } from "@canonical/ke";
+import type { Store, ValidationMode, ValidationReport } from "@canonical/ke";
 import type DataLoader from "dataloader";
 
 // ---------------------------------------------------------------------------
@@ -42,6 +42,7 @@ export type DiagnosticCode =
   | "A006" // mode "auto": annotations present but the overlay is not consulted
   | "A007" // mode "explicit": classes outside the expose allowlist not projected
   | "A008" // mode "explicit": field omitted — its range class is not exposed
+  | "A009" // graphql:nonNull or nonNullOverrides: removed — a requirement is a shape
   // Build
   | "B001" // class cycle in subClassOf chain
   | "B002" // property references unknown class in domain
@@ -320,6 +321,13 @@ export interface RawExtraction {
    * `sh:class` counts their instances, the schema has no type for them.
    */
   undeclaredSubclasses: readonly RawClassAxiom[];
+  /**
+   * Declared classes the definitions themselves give a direct instance,
+   * sorted; empty unless the store loaded its definitions into
+   * DEFINITIONS_GRAPH. A class declared abstract here is a compile error on
+   * a store that enforces its shapes, since that instance would vanish.
+   */
+  definedInstances: readonly string[];
 }
 
 /** A subclass axiom whose subject the schema does not project. */
@@ -708,6 +716,13 @@ export interface CompilerContext {
   store: Store | Promise<Store>;
   /** Resolver-time warning channel (e.g. literal coercion failures). */
   warn: RuntimeWarningHandler;
+  /**
+   * The validation run the context was made under: recorded when it is made
+   * over a resolved store, else at its first use. A schema that promises
+   * required fields refuses the context once its store has a newer run,
+   * since its loaders hold the older graph.
+   */
+  servedRun?: { readonly run: ValidationReport | undefined };
   /** Extension state (search index, back-link index, …) — consumer-owned. */
   [key: string]: unknown;
 }

@@ -72,6 +72,7 @@ const buildIR = (
       deepBlankNesting: false,
       validationMode: "off",
       undeclaredSubclasses: [],
+      definedInstances: [],
     },
   }) as unknown as OntologyIR;
 

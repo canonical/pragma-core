@@ -71,12 +71,14 @@ export {
   mergeIncremental,
   type RelayLegacyPayload,
   relayFormatAdapter,
-  STORE_NOT_CONFORMING,
   type StaticQuery,
-  type StoreRefusal,
   sha256Hex,
-  storeRefusal,
 } from "./execution/index.js";
+export {
+  STORE_NOT_CONFORMING,
+  type StoreRefusal,
+  storeRefusal,
+} from "./gate/index.js";
 export {
   clampConnectionArgs,
   createBoundedCache,

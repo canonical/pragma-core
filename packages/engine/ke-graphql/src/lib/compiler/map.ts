@@ -304,7 +304,9 @@ const computeFieldType = (
           }
         }
       }
-      return { kind: "union", name, members };
+      // Sorted: an RDF list's members come back in no fixed order, and the
+      // SDL must not change between two loads of the same sources.
+      return { kind: "union", name, members: members.sort() };
     }
     case "unknown":
       return { kind: "scalar", name: "String" };

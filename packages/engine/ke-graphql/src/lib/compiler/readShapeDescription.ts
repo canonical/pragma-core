@@ -88,7 +88,10 @@ const readFacts = (
     names: names.length > 0 ? names : undefined,
     descriptions: descriptions.length > 0 ? descriptions : undefined,
     order: shape.order,
-    group: shape.group?.startsWith("<") ? shape.group.slice(1, -1) : undefined,
+    // The group's stable identity: its IRI, or for a blank group a digest of
+    // what it says, so a blank group keeps its fields grouped and ordered
+    // the same on every load.
+    group: shape.group,
     defaultValue: lexical(shape.defaultValues.at(0)),
     defaulted:
       shape.defaultValues.length > 0 || shape.values.length > 0
@@ -175,13 +178,10 @@ export default function readShapeDescription(description: ShapesDescription): {
     unique.flatMap((row) => (row.group ? [row.group] : [])),
   );
   const groups = description.groups
-    .filter(
-      (group) =>
-        group.term.termType === "NamedNode" && named.has(group.term.value),
-    )
+    .filter((group) => named.has(group.id))
     .map(
       (group): RawShapeGroup => ({
-        uri: group.term.value,
+        uri: group.id,
         labels: texts(group.labels),
         ...(group.order === undefined ? {} : { order: group.order }),
       }),

@@ -22,6 +22,7 @@ import {
   type TripleSet,
   type TripleValue,
 } from "../shared/index.js";
+import { readEntityKey } from "./entityKey.js";
 
 /** Separator that cannot occur in IRIs or well-formed literals. */
 const SEP = "\u0000";
@@ -51,36 +52,74 @@ const convertToTripleValue = (
   }
 };
 
-/** Pick the most specific class among rdf:type assertions via the IR. */
-const pickMostSpecificTypename = (
+/**
+ * The type an entity is served as: of its asserted types, the most
+ * specific projected concrete class that `served` lists (any, when no list
+ * is given), mapped to the type name `served` gives it. Only concrete
+ * classes are valid runtime typenames (an abstract class's name makes
+ * graphql-js reject it in resolveType), and a class with no type in the
+ * schema (not projected under mode "explicit") is passed over, so another
+ * asserted type can answer.
+ */
+const pickTypename = (
   typeUris: string[],
   mapped: MappedIR,
+  served: ReadonlyMap<string, string> | undefined,
 ): string | undefined => {
   let best: string | undefined;
   let bestDepth = -1;
   for (const uri of typeUris) {
     const node = mapped.ir.classes.get(uri);
-    // Only concrete classes are valid runtime typenames. Returning an abstract
-    // class's name makes graphql-js reject it in resolveType ("abstract type
-    // resolved to non-object type"), which nulls the whole field. An entity
-    // typed only as abstract classes resolves to undefined (filtered) instead.
-    // A class with no type in the schema (not projected under mode
-    // "explicit") is passed over too, so another asserted type can answer.
-    if (!node || node.isAbstract || !mapped.nameMap.toGraphQL(uri)) {
+    const name = served ? served.get(uri) : mapped.nameMap.toGraphQL(uri);
+    if (!node || node.isAbstract || !mapped.nameMap.toGraphQL(uri) || !name) {
       continue;
     }
     if (node.ancestors.length > bestDepth) {
       bestDepth = node.ancestors.length;
-      best = uri;
+      best = name;
     }
   }
-  return best ? mapped.nameMap.toGraphQL(best) : undefined;
+  return best;
 };
 
 /**
- * Create the entity DataLoader: batches full-IRI keys into one CONSTRUCT
- * (including the single-hop blank-node closure) and yields EntityValues, or
- * null for missing/typeless URIs. An optional cacheMap shares the cache
+ * The classes whose instances a GraphQL type may serve, each with the type
+ * name it is served as. For an object type or an interface: its class and
+ * every declared class below it, each as itself. For a union: each member's
+ * class and every class below it, as that member (a union's types are its
+ * members only, so a subclass instance is served as the member it is one of).
+ */
+const classesServedAs = (
+  mapped: MappedIR,
+  typeName: string,
+): ReadonlyMap<string, string> => {
+  const members = mapped.unions.get(typeName)?.members;
+  const projected = [...mapped.ir.classes.values()].filter((node) =>
+    mapped.nameMap.toGraphQL(node.uri),
+  );
+  const served = new Map<string, string>();
+  for (const root of members ?? [typeName]) {
+    // Every generated type name maps back to its class.
+    const rootUri = mapped.nameMap.toOWL(root) as string;
+    for (const node of projected) {
+      if (node.uri === rootUri || node.ancestors.includes(rootUri)) {
+        const own = mapped.nameMap.toGraphQL(node.uri) as string;
+        served.set(node.uri, members?.includes(own) === false ? root : own);
+      }
+    }
+  }
+  return served;
+};
+
+/**
+ * Create the entity DataLoader: batches keys into one CONSTRUCT (including
+ * the single-hop blank-node closure) and yields EntityValues, or null for
+ * missing/typeless URIs. It is the one place that decides what an entity is
+ * served as: a key made by `entityKey(type, iri)` answers null unless the
+ * entity is an instance of the type's class or a declared subclass (so no
+ * resolver serves another class's entity under a type whose required fields
+ * it does not have), and its typename is the most specific such class; a
+ * bare IRI key answers the entity as its own most specific type. An optional cacheMap shares the cache
  * across contexts ("process" mode); failed batches evict their keys so
  * errors are never memoized.
  *
@@ -93,22 +132,32 @@ export default function createEntityLoader(
   cacheMap?: Map<string, Promise<EntityValue | null>>,
 ): DataLoader<string, EntityValue | null> {
   const loader: DataLoader<string, EntityValue | null> = new DataLoader(
-    (fullUris) =>
-      batch(fullUris).catch((error) => {
+    (keys) =>
+      batch(keys).catch((error) => {
         // A shared (process-lifetime) cache must not memoize failures:
         // evict the keys of a failed batch before rethrowing.
-        for (const uri of fullUris) {
-          loader.clear(uri);
+        for (const key of keys) {
+          loader.clear(key);
         }
         throw error;
       }),
     cacheMap ? { cacheMap } : undefined,
   );
-  const batch = async (fullUris: ReadonlyArray<string>) => {
+  const servedByType = new Map<string, ReadonlyMap<string, string>>();
+  const servedAs = (typeName: string): ReadonlyMap<string, string> => {
+    let classes = servedByType.get(typeName);
+    if (!classes) {
+      classes = classesServedAs(mapped, typeName);
+      servedByType.set(typeName, classes);
+    }
+    return classes;
+  };
+  const batch = async (keys: ReadonlyArray<string>) => {
+    const asked = keys.map(readEntityKey);
     // Injection guard: only IRIs safe to interpolate into an IRIREF
     // reach the query. An unsafe global ID is simply absent from VALUES and
     // resolves to null (not found), never to injected SPARQL.
-    const values = fullUris
+    const values = [...new Set(asked.map(({ iri }) => iri))]
       .filter(isSafeIri)
       .map((uri) => `<${uri}>`)
       .join(" ");
@@ -168,7 +217,7 @@ export default function createEntityLoader(
       set.set(quad.predicate.value, list);
     }
 
-    return fullUris.map((uri) => {
+    return asked.map(({ typeName, iri: uri }) => {
       const triples = bySubject.get(uri);
       if (!triples) {
         return null;
@@ -176,7 +225,11 @@ export default function createEntityLoader(
       const typeUris = (triples.get(RDF_TYPE) ?? [])
         .filter((v) => v.kind === "uri")
         .map((v) => (v as { value: string }).value);
-      const typename = pickMostSpecificTypename(typeUris, mapped);
+      const typename = pickTypename(
+        typeUris,
+        mapped,
+        typeName === undefined ? undefined : servedAs(typeName),
+      );
       if (!typename) {
         return null; // URI exists but has no known class assertion
       }

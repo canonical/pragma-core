@@ -62,10 +62,15 @@ describe("readShapeDescription", () => {
         property: `${EX}q`,
         shape: expect.stringMatching(/^urn:ke:shape:/),
         severity: `${SH}Violation`,
+        // A blank group is known by a digest of what it says.
+        group: expect.stringMatching(/^urn:ke:group:[0-9a-f]{32}$/),
       },
     ]);
-    // An unordered group comes without an order.
-    expect(groups).toEqual([{ uri: `${EX}g`, labels: [] }]);
+    // An unordered group comes without an order; a blank one comes too.
+    expect(groups).toEqual([
+      { uri: `${EX}g`, labels: [] },
+      { uri: expect.stringMatching(/^urn:ke:group:/), labels: [] },
+    ]);
   });
 
   it("leaves out what decides nothing: deactivated, conditional, complex-path and warning shapes", async () => {
