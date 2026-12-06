@@ -47,4 +47,32 @@ describe("readShapes", () => {
     const where = await indexTurtle(`ex:a sh:targetWhere ex:a .`);
     expect(() => readShapes(where, shacl12Profile)).toThrow("recursive shapes");
   });
+
+  it("names a blank shape it cannot read by where it sits", async () => {
+    const cases: Array<[string, string]> = [
+      [
+        `ex:S sh:property [ sh:path ex:p ; sh:defaultValue [] ], [ sh:path ex:p ; sh:minCount 1 ] .`,
+        "the property shape on <http://example.org/p> of <http://example.org/S> (one of 2 on that path)",
+      ],
+      [
+        `ex:S sh:property [ sh:defaultValue [] ], [ sh:path ex:q ; sh:minCount 1 ] .`,
+        "the property shape on no path of <http://example.org/S>",
+      ],
+      [
+        `ex:S sh:property [ sh:path ex:p ; sh:node [ sh:property [ sh:path ex:r ; sh:defaultValue [] ] ] ] .`,
+        "the property shape on <http://example.org/r> of a blank shape",
+      ],
+      [
+        `[ sh:targetNode ex:a ; sh:path ex:p ; sh:defaultValue [] ] .`,
+        "the blank shape on <http://example.org/p>",
+      ],
+      [`[ sh:targetNode ex:a ; sh:defaultValue [] ] .`, "a blank shape"],
+    ];
+    for (const [ttl, name] of cases) {
+      const graph = await indexTurtle(ttl);
+      expect(() => readShapes(graph, shacl12Profile)).toThrow(
+        `SHACL: ${name} has a non-constant node expression in sh:defaultValue`,
+      );
+    }
+  });
 });

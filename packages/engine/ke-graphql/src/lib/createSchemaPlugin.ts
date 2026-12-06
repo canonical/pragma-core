@@ -10,7 +10,7 @@
 // =============================================================================
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { definePlugin, type PluginContext, type SPARQL } from "@canonical/ke";
+import { definePlugin, type PluginContext } from "@canonical/ke";
 import {
   CompilationError,
   compile,
@@ -18,7 +18,6 @@ import {
   type Diagnostic,
   deserializeExtraction,
   hashSources,
-  type QueryFn,
   type SchemaPluginApi,
   type SchemaPluginOptions,
   type SerializedExtraction,
@@ -41,17 +40,6 @@ const logDiagnostics = (diagnostics: Diagnostic[]): void => {
     }
   }
 };
-
-/**
- * Adapt a ke PluginContext to the QueryFn surface (string → branded SPARQL).
- *
- * @note Impure — the returned function executes SPARQL queries against the
- * store behind the plugin context.
- */
-const createPluginQueryFn =
-  (ctx: PluginContext): QueryFn =>
-  (query) =>
-    ctx.query(query as SPARQL<string>);
 
 /** Plugin-only options on top of SchemaPluginOptions. */
 export interface SchemaPluginExtra {
@@ -142,7 +130,7 @@ const compileForContext = async (
         );
       }
     }
-    result ??= await compile(createPluginQueryFn(ctx), ctx.prefixes, options);
+    result ??= await compile(ctx, options);
   } catch (error) {
     // A refused compile still logs its full diagnostic list before failing
     // the boot — the boot dies loudly, but not silently: the operator sees

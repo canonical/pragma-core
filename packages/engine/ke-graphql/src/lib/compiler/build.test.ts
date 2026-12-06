@@ -30,6 +30,7 @@ const makeExtraction = (
   namespaces: new Map([[NS, "ex"]]),
   deferredSyntheticNamespaces: [],
   shaclConstraints: [],
+  shapeGroups: [],
   unions: [],
   instanceStats: new Map(),
   selfReferential: new Set(),
@@ -194,6 +195,7 @@ describe("build — resolveRange", () => {
       kind: "scalar",
       xsd: `${XSD}string`,
       graphqlScalar: "String",
+      assumed: true,
     });
   });
 
@@ -317,7 +319,7 @@ describe("build — SHACL cardinality merge", () => {
       }),
     )
       .output.properties.get(uri("rel"))
-      ?.classCardinality.get(uri("C"));
+      ?.classShapes.get(uri("C"));
 
   it("intersects a direct maxCount with a finite sh:or branch max", () => {
     const card = withConstraints([
@@ -400,10 +402,9 @@ describe("build — SHACL cardinality merge", () => {
         ],
       }),
     );
-    expect(output.properties.get(uri("rel"))?.classCardinality.size).toBe(0);
+    expect(output.properties.get(uri("rel"))?.classShapes.size).toBe(0);
     expect(
-      output.properties.get(uri("other"))?.classCardinality.get(uri("C"))
-        ?.singular,
+      output.properties.get(uri("other"))?.classShapes.get(uri("C"))?.singular,
     ).toBe(true);
   });
 

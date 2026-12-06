@@ -128,7 +128,8 @@ ex:author  graphql:singular true .
 `nonNull` forces `String!` where inference would emit `String`. `singular` forces one value where the
 default would emit a list. Both interact with SHACL: a SHACL cardinality that already implies the
 same answer needs no annotation, and where both speak the precedence is
-custom → `graphql:singular` → `owl:FunctionalProperty` → `owl:cardinality` → SHACL → kind default.
+custom → `graphql:singular` → `owl:FunctionalProperty` → `owl:cardinality` → SHACL `sh:maxCount` at
+violation severity → kind default.
 
 ### `graphql:inverse`
 

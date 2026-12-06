@@ -24,11 +24,7 @@ import {
   PREFIXES,
   SHACL_TTL,
 } from "../../testing/index.js";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../compiler/index.js";
+import { type CompilerResult, compile } from "../compiler/index.js";
 import {
   type ClassNode,
   type CompilerContext,
@@ -60,11 +56,11 @@ interface Compiled {
 
 const setup = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<Compiled> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   return {
     result,
     schema: result.schema,
@@ -818,13 +814,14 @@ describe("ClassProperty.name", () => {
     }[];
     // Names are the EMITTED field names, pluralized where the class's
     // cardinality made the field a list — not the OWL local names.
+    // With no shape ordering them, fields come by the property's local name.
     expect(fields.map((f) => f.name)).toEqual([
-      "subcomponents",
-      "properties",
       "modifierFamilies",
-      "tier",
-      "summary",
+      "properties",
+      "subcomponents",
       "name",
+      "summary",
+      "tier",
     ]);
     // OntologyClass.properties agrees with EntityMeta.fields: one index.
     expect(
@@ -978,8 +975,8 @@ describe("ClassProperty.name", () => {
         }
       ).properties,
     ).toEqual([
-      { name: "root", property: { uri: "http://example.org/root" } },
       { name: "legacy", property: { uri: "http://example.org/legacy" } },
+      { name: "root", property: { uri: "http://example.org/root" } },
     ]);
     expect(
       (result.data.spec as { _meta: { field: unknown } })._meta.field,
@@ -1022,7 +1019,7 @@ const unionProperty: PropertyNode = {
   domains: [KNOWN],
   range: { kind: "union", name: "PetUnion", members: ["Cat", "Dog"] },
   functional: false,
-  classCardinality: new Map(),
+  classShapes: new Map(),
   isAnnotation: false,
   annotations: new Map(),
 };
@@ -1056,7 +1053,10 @@ const buildSyntheticIR = (): MappedIR => {
     graphql: { classes: new Map(), properties: new Map(), prefixes: new Map() },
     // Only instanceStats is read by the TBox schema; an empty map drives the
     // `?? 0` fallback in instanceCount.
-    extraction: { instanceStats: new Map() } as unknown as RawExtraction,
+    extraction: {
+      instanceStats: new Map(),
+      shapeGroups: [],
+    } as unknown as RawExtraction,
   };
   return {
     ir,
@@ -1107,7 +1107,15 @@ const buildSyntheticSchema = (): GraphQLSchema => {
       name: "TestConnection",
       fields: { _empty: { type: GraphQLString } },
     });
-  const tbox = buildTBoxSchema(mapped, nodeInterface, nodeConnection);
+  const pageInfo = new GraphQLObjectType({
+    name: "PageInfo",
+    fields: { hasNextPage: { type: GraphQLString } },
+  });
+  const tbox = buildTBoxSchema(mapped, nodeInterface, nodeConnection, {
+    pageInfo,
+    explicit: false,
+    report: true,
+  });
 
   const query = new GraphQLObjectType({
     name: "Query",
@@ -1255,7 +1263,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
     const result = await graphql({
       schema,
       contextValue: orphanContext,
-      source: `{ orphanProp { name required singular inherited } }`,
+      source: `{ orphanProp { name required singular inherited label description } }`,
     });
     expect(result.errors).toBeUndefined();
     const cp = result.data?.orphanProp as Record<string, unknown>;
@@ -1267,6 +1275,9 @@ describe("TBox defensive branches (synthetic parents)", () => {
     // The class is unknown → ownProperties lookup yields the `?? false` default,
     // so the property is reported as inherited.
     expect(cp.inherited).toBe(true);
+    // No property and no shape: the local name labels it, nothing describes it.
+    expect(cp.label).toBe("ghostProp");
+    expect(cp.description).toBeNull();
   });
 
   it("falls back to a known property's defaults when its class is unknown", async () => {
@@ -1278,7 +1289,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
     });
     expect(result.errors).toBeUndefined();
     const cp = result.data?.orphanClassProp as Record<string, boolean>;
-    // resolveCardinality found no class node and no per-class spec → the kind
+    // resolveShapeSpec found no class node and no per-class spec → the kind
     // default (object property → not singular, not required) applies.
     expect(cp.required).toBe(false);
     expect(cp.singular).toBe(false);

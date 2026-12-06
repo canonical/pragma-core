@@ -12,7 +12,6 @@
 // =============================================================================
 
 import {
-  type CardinalitySpec,
   type ClassNode,
   type Diagnostic,
   getLocalName,
@@ -24,6 +23,8 @@ import {
   type RawExtraction,
   type RawShaclConstraint,
   type RawUnion,
+  SH,
+  type ShapeSpec,
   XSD,
   XSD_SCALARS,
 } from "../shared/index.js";
@@ -35,15 +36,21 @@ import type { CustomMappings, ProjectionMode } from "./types.js";
 
 const PHASE = "build";
 
+/** The first value a list of rows states for a fact, in row order. */
+const firstOf = <K extends keyof RawShaclConstraint>(
+  rows: readonly RawShaclConstraint[],
+  key: K,
+): RawShaclConstraint[K] | undefined =>
+  rows.find((row) => row[key] !== undefined)?.[key];
+
 /**
- * Merge SHACL constraints for one (class, property) pair. Plain constraints
- * intersect (most specific wins); sh:or branches union to the most
- * permissive interpretation across alternatives. `singular` is undefined when
- * no maximum is stated: the property then keeps its default cardinality.
+ * Merge what the shapes say about one (class, property) pair. Plain rows
+ * are a conjunction: the largest minimum, the smallest maximum, every class,
+ * the first stated value of each other fact. sh:or branches only widen the
+ * cardinality, to the most permissive reading across alternatives, and
+ * state nothing else. Hints come from plain rows first, then branches.
  */
-const mergeConstraints = (
-  constraints: RawShaclConstraint[],
-): { singular: boolean | undefined; required: boolean; omit: boolean } => {
+const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
   const direct = constraints.filter((c) => !c.fromOr);
   const branches = constraints.filter((c) => c.fromOr);
 
@@ -75,11 +82,46 @@ const mergeConstraints = (
           );
   }
 
-  return {
-    singular: maxCount === undefined ? undefined : maxCount === 1,
+  const classes = [...new Set(direct.flatMap((c) => c.classes ?? []))];
+  // Whose hints win: plain shapes before branches, a violation-severity
+  // shape before any other, then the lower sh:order as a number (no order
+  // last), then the shape's identity.
+  const hintKey = (
+    row: RawShaclConstraint,
+  ): [number, number, number, string] => [
+    row.fromOr ? 1 : 0,
+    row.severity === `${SH}Violation` ? 0 : 1,
+    row.order ?? Number.MAX_VALUE,
+    row.shape,
+  ];
+  const hinted = [...constraints].sort((a, b) => {
+    const [fa, sa, oa, ia] = hintKey(a);
+    const [fb, sb, ob, ib] = hintKey(b);
+    return fa - fb || sa - sb || oa - ob || Number(ia > ib) - Number(ia < ib);
+  });
+  const spec: ShapeSpec = {
+    singular: maxCount === 1,
     required: (minCount ?? 0) >= 1,
     omit: maxCount === 0,
+    minCount: minCount === 0 ? undefined : minCount,
+    maxCount,
+    datatype: firstOf(direct, "datatype"),
+    classes: classes.length > 0 ? classes : undefined,
+    nodeKind: firstOf(direct, "nodeKind"),
+    oneOf: firstOf(direct, "inValues"),
+    pattern: firstOf(direct, "pattern"),
+    minLength: firstOf(direct, "minLength"),
+    maxLength: firstOf(direct, "maxLength"),
+    uniqueLang: firstOf(direct, "uniqueLang"),
+    names: firstOf(hinted, "names"),
+    descriptions: firstOf(hinted, "descriptions"),
+    order: firstOf(hinted, "order"),
+    group: firstOf(hinted, "group"),
+    defaultValue: firstOf(hinted, "defaultValue"),
   };
+  return Object.fromEntries(
+    Object.entries(spec).filter(([, value]) => value !== undefined),
+  ) as unknown as ShapeSpec;
 };
 
 /**
@@ -371,7 +413,12 @@ export default function build(
     const range = ranges[0];
     if (!range) {
       // No declared range — safety net: treat as String.
-      return { kind: "scalar", xsd: `${XSD}string`, graphqlScalar: "String" };
+      return {
+        kind: "scalar",
+        xsd: `${XSD}string`,
+        graphqlScalar: "String",
+        assumed: true,
+      };
     }
     const scalar = XSD_SCALARS[range];
     if (scalar) {
@@ -412,7 +459,7 @@ export default function build(
 
   const properties = new Map<string, PropertyNode>();
   for (const raw of extraction.properties) {
-    const shaped = new Map<string, ReturnType<typeof mergeConstraints>>();
+    const classShapes = new Map<string, ShapeSpec>();
     let shaclSingularAnywhere = false;
     for (const [key, constraints] of constraintsByPair) {
       const [targetClass, property] = key.split(" ");
@@ -420,11 +467,11 @@ export default function build(
         continue;
       }
       const merged = mergeConstraints(constraints);
-      shaclSingularAnywhere ||= merged.singular === true;
+      shaclSingularAnywhere ||= merged.singular;
       if (!targetClass) {
         continue;
       }
-      shaped.set(targetClass, merged);
+      classShapes.set(targetClass, merged);
     }
 
     // Cardinality precedence: custom > graphql:singular annotation >
@@ -445,15 +492,6 @@ export default function build(
       (extraction.functionals.has(raw.uri) ||
         shaclSingularAnywhere ||
         raw.kind !== "object");
-    const classCardinality = new Map<string, CardinalitySpec>();
-    for (const [targetClass, merged] of shaped) {
-      classCardinality.set(targetClass, {
-        singular: merged.singular ?? functional,
-        required: merged.required,
-        omit: merged.omit,
-        source: "shacl",
-      });
-    }
 
     properties.set(raw.uri, {
       uri: raw.uri,
@@ -465,7 +503,7 @@ export default function build(
       range: resolveRange(raw.uri, raw.ranges),
       functional,
       explicitSingular,
-      classCardinality,
+      classShapes,
       isAnnotation: raw.kind === "annotation",
       annotations: extraction.annotations.get(raw.uri) ?? new Map(),
     });
