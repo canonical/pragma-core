@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
  * (parallel, coverage-instrumented) `vitest.config.ts`.
  *
  * The budget tests (`src/testing/perf/**`) spawn the shipped entry
- * (`node dist/src/bin.js`) and time its wall-clock cost against tight ceilings
+ * (`node dist/src/index.js`) and time its wall-clock cost against tight ceilings
  * (budgets.ts). Run inside
  * the 65-file parallel coverage suite they measure spawn latency while ~64
  * v8-instrumented workers saturate every core, so the whole latency
@@ -44,13 +44,13 @@ export default defineConfig({
   test: {
     globals: true,
     include: ["src/testing/perf/**/*.test.ts"],
-    setupFiles: ["./src/testing/setupXdgIsolation.ts"],
+    setupFiles: ["./src/testing/setup.perf.ts"],
     // Emits `dist/` once if missing — the entry the budgets spawn.
     globalSetup: [
-      "./src/testing/perf/globalSetup.ts",
+      "./src/testing/build.globalSetup.ts",
       // Allocates the run-level temp root BEFORE any worker starts and
       // removes it after the last one exits. `setupXdgIsolation.ts` reads it.
-      "./src/testing/tempRoot.globalSetup.ts",
+      "@canonical/prism-cli/testing/setup/temp-root",
     ],
     environment: "node",
     // A budget case must fail on its BUDGET, never on the clock. Each case

@@ -30,15 +30,19 @@
  *   heading no install had rendered in months.
  */
 
+import type {
+  LookupOutput,
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  buildFixtureRuntime,
+  storyModules,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { LookupOutput } from "../kernel/packs/resolveEntity.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
 import { BLOCK_PREFIXES, BLOCK_TTL } from "../testing/fixtures/blockGraph.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { storyModules } from "./distribution.js";
 
 const blockModule = storyModules.get("block");
 if (!blockModule) {

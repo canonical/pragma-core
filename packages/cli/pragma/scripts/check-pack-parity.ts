@@ -632,9 +632,7 @@ async function main(): Promise<number> {
   const [{ default: conf }, { manifestJson }, { SELF_PACK, SOURCE_OVERRIDES }] =
     await Promise.all([
       import("../pragma.conf.js"),
-      import(
-        "../src/kernel/runtime/graphpack/embedded/pack.manifest.generated.js"
-      ),
+      import("../src/embedded/pack.manifest.generated.js"),
       import("./embedSources.js"),
     ]);
   const manifest = JSON.parse(manifestJson) as {

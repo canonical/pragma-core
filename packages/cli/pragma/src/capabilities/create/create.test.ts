@@ -1,35 +1,32 @@
 /**
- * `create` behaviour: real generation + stamp, the SEC-2 path jail, the
- * lazy-React discipline, and the projection-fidelity guard (the committed
- * generated surface vs the live generators).
- * The MCP plan-first/confirm parity lives in create.mcp.test.ts; the
- * byte-equality goldens in byteEquality.test.ts.
+ * `create` over pragma's shipped generators: their real generation and
+ * stamp, their aliases and carried assets, the jail bound to their output
+ * params, and the projection-fidelity guard (the committed generated surface
+ * vs the live generators). The machinery behind them — the preview, undo,
+ * jail tiers, lazy loading — is prism's, tested there on the example
+ * distribution's generators.
  */
 
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import chalk from "chalk";
-import { describe, expect, it } from "vitest";
-import { PragmaError } from "../../kernel/error/PragmaError.js";
+import { join } from "node:path";
+import type { GlobalFlags } from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  CREATE_BINDINGS,
+  CREATE_SURFACE,
+  createModule,
+  createVerbs,
   executeVerb,
   type MutationFlags,
-} from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import { CREATE_GENERATORS } from "./constants.js";
-import { createVerbs, isModuleNotFound } from "./create.verb.js";
-import { CREATE_SURFACE } from "./createSurface.generated.js";
-import { createModule } from "./index.js";
+} from "@canonical/prism-cli/testing";
+import { describe, expect, it } from "vitest";
 
 const FLAGS: GlobalFlags = {
   llm: false,
@@ -61,10 +58,9 @@ async function runIn(
 /**
  * The described-effect rows of a `--format json` dry run.
  *
- * The plain preview renders through summon's shared effect formatter now, so
- * `describeEffect`'s `Write file: <path> (N bytes)` spelling — with the byte
- * count two cells below depend on — lives on the JSON surface, which this
- * change deliberately left alone.
+ * The plain preview renders through summon's shared effect formatter, so
+ * `describeEffect`'s `Write file: <path> (N bytes)` spelling lives on the
+ * JSON surface.
  */
 const jsonPlan = (stdout: string | undefined): string[] =>
   (JSON.parse(stdout ?? "{}").data as { plan: string[] }).plan;
@@ -155,123 +151,6 @@ describe("create — real generation + stamp", () => {
     expect(data.warnings.join("\n")).toContain("--with-react is deprecated");
   }, 60_000);
 
-  it("--dry-run writes nothing and previews effects (no Prompt lines)", async () => {
-    const dir = freshCwd();
-    const outcome = await runIn(
-      dir,
-      { framework: "react", componentPath: "src/components/Widget" },
-      { dryRun: true, undo: false, yes: false },
-    );
-    expect(outcome.exitCode).toBe(0);
-    expect(outcome.stdout).toContain("Widget.tsx");
-    expect(outcome.stdout).not.toContain("Prompt");
-    expect(walk(dir)).toEqual([]); // nothing written
-  });
-
-  it("--dry-run previews through summon's effect formatter, not the raw dump", async () => {
-    // pragma and summon scaffold through the SAME projection and write
-    // byte-identical trees, so a preview describing that work differently in
-    // each was a difference with nothing behind it. The rows here are
-    // `formatEffectLine`'s; the filtering is `visiblePlanEffects`'.
-    const dir = freshCwd();
-    const outcome = await runIn(
-      dir,
-      {
-        framework: "react",
-        componentPath: "Widget",
-        withStyles: false,
-        withStories: false,
-        withSsrTests: false,
-      },
-      { dryRun: true, undo: false, yes: false },
-    );
-    expect(outcome.exitCode).toBe(0);
-    const stdout = outcome.stdout ?? "";
-
-    // The shared shape: a titled plan, kind-columned rows, the closing line.
-    expect(stdout.startsWith("Plan:\n")).toBe(true);
-    expect(stdout).toContain("├─ Create file   Widget/Widget.tsx");
-    expect(stdout).toContain("└─ Info          ");
-    expect(
-      stdout.endsWith("\nDry-run complete. No files were modified.\n"),
-    ).toBe(true);
-
-    // The noise the filter exists to remove is gone: no internal probes, no
-    // directory repeated once per file it holds, no kernel bullet dump.
-    expect(stdout).not.toContain("Dry run — planned effects:");
-    expect(stdout).not.toContain("Check exists:");
-    expect(stdout).not.toContain("Log [");
-    expect(stdout.split("\n").filter((l) => l.includes("Create dir"))).toEqual([
-      "├─ Create dir    Widget",
-    ]);
-  });
-
-  it("--dry-run stays ANSI-free when stdout is not a terminal (PROTECTED)", async () => {
-    // The row formatter used to call chalk directly, so whether a preview
-    // carried escapes was decided by chalk's environment detection at the
-    // moment of the call. pragma's gate is stricter than chalk's: it demands
-    // an ATTENDED stdout as well as a usable colour level. nx exports
-    // FORCE_COLOR to every test task, which is exactly the condition where the
-    // two disagree — chalk would colour a piped preview that every other
-    // pragma renderer, and `doctor.render.test.ts`'s pin on redirected output,
-    // leaves plain.
-    const dir = freshCwd();
-    const level = chalk.level;
-    try {
-      chalk.level = 3; // as FORCE_COLOR would leave it
-      const outcome = await runIn(
-        dir,
-        {
-          framework: "react",
-          componentPath: "Widget",
-          withStyles: false,
-          withStories: false,
-          withSsrTests: false,
-        },
-        { dryRun: true, undo: false, yes: false },
-      );
-      expect(outcome.exitCode).toBe(0);
-      // Not a TTY under vitest, so the decision is "no colour" — and the
-      // formatter is told that rather than left to work it out.
-      expect(process.stdout.isTTY).not.toBe(true);
-      expect(outcome.stdout ?? "").not.toContain("\u001B[");
-      // Still the shared shape, just uncoloured.
-      expect(outcome.stdout).toContain("├─ Create file   Widget/Widget.tsx");
-    } finally {
-      chalk.level = level;
-    }
-  });
-
-  it("--dry-run PLANS the generator's logs instead of performing them", async () => {
-    // A preview that performs an effect is not a preview of that effect. The
-    // interpreter's recorded `Log`s used to be written to stderr on the way
-    // through AND listed as plan rows, so every line the generator emitted
-    // appeared twice in one invocation.
-    const dir = freshCwd();
-    const written: string[] = [];
-    const realWrite = process.stderr.write.bind(process.stderr);
-    process.stderr.write = ((chunk: string | Uint8Array) => {
-      written.push(String(chunk));
-      return true;
-    }) as typeof process.stderr.write;
-    let outcome: Awaited<ReturnType<typeof executeVerb>>;
-    try {
-      outcome = await runIn(
-        dir,
-        { framework: "react", componentPath: "Widget" },
-        { dryRun: true, undo: false, yes: false },
-      );
-    } finally {
-      process.stderr.write = realWrite;
-    }
-    expect(outcome.exitCode).toBe(0);
-    // The generator's opening line is planned exactly once…
-    const line = "Generating React component: Widget";
-    expect((outcome.stdout ?? "").split(line).length - 1).toBe(1);
-    // …and performed never.
-    expect(written.join("").includes(line)).toBe(false);
-  });
-
   it("application --dry-run renders carried assets as WRITES — no Copy rows (§L item 6)", async () => {
     // copy()→rawFile() reclassified ~62 carried assets from CopyFile to
     // verbatim WriteFile, changing every dry-run/--llm/json plan row from
@@ -312,166 +191,6 @@ describe("create — real generation + stamp", () => {
     expect(walk(dir)).toEqual([]); // still a dry run
   }, 60_000);
 
-  it("--dry-run reports the bytes the real run writes (post-stamp)", async () => {
-    // The mock previewer never called `onEffectStart`, so summon's stamping
-    // transform did not run and every planned byte count under-reported the
-    // written file by the stamp's length. The honest previewer runs it.
-    const params = {
-      framework: "react",
-      componentPath: "src/components/Widget",
-      withStyles: true,
-      withStories: false,
-      withSsrTests: false,
-    };
-    const previewDir = freshCwd();
-    const preview = await runIn(
-      previewDir,
-      params,
-      { dryRun: true, undo: false, yes: false },
-      createVerbs.component,
-      JSON_FLAGS,
-    );
-    expect(preview.exitCode).toBe(0);
-    expect(walk(previewDir)).toEqual([]);
-
-    const planned = new Map<string, number>();
-    for (const line of jsonPlan(preview.stdout)) {
-      const match = /^Write file: (.+) \((\d+) bytes\)$/.exec(line);
-      if (match) planned.set(match[1] as string, Number(match[2]));
-    }
-    expect(planned.size).toBeGreaterThan(0);
-
-    const realDir = freshCwd();
-    expect((await runIn(realDir, params)).exitCode).toBe(0);
-    for (const [relative, bytes] of planned) {
-      expect({
-        file: relative,
-        bytes: readFileSync(join(realDir, relative), "utf-8").length,
-      }).toEqual({ file: relative, bytes });
-    }
-    // Same set of files, not just the same counts for the ones checked.
-    expect(walk(realDir).sort()).toEqual([...planned.keys()].sort());
-  });
-
-  it("--undo reverses a run", async () => {
-    const dir = freshCwd();
-    await runIn(dir, {
-      framework: "react",
-      componentPath: "src/components/Widget",
-      withStyles: false,
-      withStories: false,
-      withSsrTests: false,
-    });
-    const outcome = await runIn(
-      dir,
-      {
-        framework: "react",
-        componentPath: "src/components/Widget",
-        withStyles: false,
-        withStories: false,
-        withSsrTests: false,
-      },
-      { dryRun: false, undo: true, yes: true },
-    );
-    expect(outcome.exitCode).toBe(0);
-    expect(outcome.stdout).toMatch(/Undid \d+ step/);
-    // TWO real runs (generate, then undo) — the same load-sensitivity as the
-    // stamp test above, doubled; same explicit ceiling.
-  }, 60_000);
-
-  it("rejects an unknown framework with INVALID_INPUT", () => {
-    const dir = freshCwd();
-    // coerceParam rejects the enum before run; the binding run's own path
-    // mapping guards direct callers too (framework is required — no default).
-    const runtime = bootRuntime(FLAGS, dir);
-    expect(() =>
-      createVerbs.component.run({ framework: "vue" }, {
-        ...runtime,
-        interaction: { isTTY: false, transport: "cli", yes: true },
-      } as never),
-    ).toThrow(PragmaError);
-    expect(() =>
-      createVerbs.component.run({}, {
-        ...runtime,
-        interaction: { isTTY: false, transport: "cli", yes: true },
-      } as never),
-    ).toThrow(/framework/);
-  });
-});
-
-describe("SEC-2 path jail (PROTECTED)", () => {
-  const cases: Array<[string, string]> = [
-    ["a .. escape", "../evil/Widget"],
-    ["an absolute path", "/tmp/evil/Widget"],
-  ];
-  for (const [label, value] of cases) {
-    it(`rejects ${label} with a PragmaError before any effect`, async () => {
-      const dir = freshCwd();
-      // Since the round-9 reorder the shared VALIDATOR (`validateAnswers`,
-      // running before the jail) refuses these two classes first — the same
-      // line in both hosts; the jail below stays the backstop. The jail's
-      // OWN tier is driven by the symlink cells here (the one class the
-      // value-only validator cannot see) and by pathJail.test.ts directly.
-      await expect(
-        runIn(dir, { framework: "react", componentPath: value }),
-      ).rejects.toMatchObject({
-        name: "PragmaError",
-        code: "INVALID_INPUT",
-        // The validator's line — flag spelling, value echo, detail —
-        message: expect.stringContaining(`Invalid --component-path "${value}"`),
-        // — carrying the validator tier's ONE workspace hint for both
-        // escape classes (the jail's `..`-branch message; the jail keeps
-        // its own per-branch hints — "Use a path relative to the current
-        // directory." on absolute — pinned in pathJail.test.ts).
-        recovery: { message: "The path must stay inside the workspace." },
-      });
-      expect(walk(dir)).toEqual([]);
-    });
-  }
-
-  it("a NON-escape rejection of the jailed param stays recovery-FREE — the negative direction of the escape narrowing", async () => {
-    const dir = freshCwd();
-    // The other half of the two escape rows above: `isEscapeValue` keys the
-    // workspace hint on the VALUE class, so a casing complaint about the
-    // same param must carry NO recovery at all — answering "must be in
-    // PascalCase" with "The path must stay inside the workspace." would be
-    // affirmatively false guidance. Asserted on the thrown object directly:
-    // `toMatchObject` cannot pin a field's ABSENCE.
-    const caught: unknown = await runIn(dir, {
-      framework: "react",
-      componentPath: "not-pascal",
-    }).then(
-      () => undefined,
-      (cause: unknown) => cause,
-    );
-    expect(caught, "the casing rejection did not throw").toBeInstanceOf(
-      PragmaError,
-    );
-    const error = caught as PragmaError;
-    expect(error.code).toBe("INVALID_INPUT");
-    expect(error.message).toContain('Invalid --component-path "not-pascal"');
-    expect(error.recovery).toBeUndefined();
-    expect(walk(dir)).toEqual([]);
-  });
-
-  it("rejects a symlink that escapes the workspace — the JAIL tier (realpath)", async () => {
-    const root = freshCwd();
-    const outside = freshCwd();
-    // A symlink `link` inside the workspace pointing OUT of it: relative, no
-    // `..`, PascalCase basename — the validator passes it, so the jail's own
-    // spelling and covenant `recovery` field prove which tier refused.
-    symlinkSync(outside, join(root, "link"));
-    await expect(
-      runIn(root, { framework: "react", componentPath: "link/Widget" }),
-    ).rejects.toMatchObject({
-      name: "PragmaError",
-      code: "INVALID_INPUT",
-      message: 'Invalid componentPath "link/Widget".',
-      recovery: { message: "The path resolves outside the workspace." },
-    });
-    expect(existsSync(join(outside, "Widget"))).toBe(false);
-  });
-
   it("application/react: a symlink escape lands in the jail — PATH_PARAM.application is pinned", async () => {
     const root = freshCwd();
     const outside = freshCwd();
@@ -488,99 +207,6 @@ describe("SEC-2 path jail (PROTECTED)", () => {
     });
     expect(walk(outside)).toEqual([]);
   });
-
-  it("accepts an in-workspace path", async () => {
-    const dir = freshCwd();
-    mkdirSync(join(dir, "packages"), { recursive: true });
-    const outcome = await runIn(dir, {
-      framework: "react",
-      componentPath: "packages/Widget",
-      withStyles: false,
-      withStories: false,
-      withSsrTests: false,
-    });
-    expect(outcome.exitCode).toBe(0);
-  });
-});
-
-describe("lazy-React discipline (PROTECTED)", () => {
-  const here = dirname(fileURLToPath(import.meta.url));
-
-  /** Walk the STATIC (relative-only) import graph from an entry .ts file. */
-  function staticGraph(entry: string, seen = new Set<string>()): Set<string> {
-    if (seen.has(entry) || !existsSync(entry)) return seen;
-    seen.add(entry);
-    const src = readFileSync(entry, "utf-8");
-    const re = /(?:\bfrom\s*|(?:^|\n)\s*import\s*)["']([^"']+)["']/g;
-    for (const m of src.matchAll(re)) {
-      const spec = m[1];
-      if (spec?.startsWith("."))
-        staticGraph(
-          resolve(dirname(entry), spec.replace(/\.js$/, ".ts")),
-          seen,
-        );
-    }
-    return seen;
-  }
-
-  it("the capability registry never statically reaches React/Ink or the generators", () => {
-    const graph = staticGraph(resolve(here, "../index.ts"));
-    // pickGenerator (which imports the heavy generators) is dynamic-only.
-    expect([...graph].some((f) => f.endsWith("create/pickGenerator.ts"))).toBe(
-      false,
-    );
-    const forbidden = [
-      "react",
-      "react-dom",
-      "ink",
-      "ink-select-input",
-      "ink-text-input",
-      "ink-spinner",
-      "@canonical/summon-component",
-      "@canonical/summon-package",
-      "@canonical/summon-application",
-      // The generators pull summon-core, and summon-core is what costs the
-      // fast paths (+43 MB RSS once it loads). Dropping the `type` from one of
-      // the four `import type … from "@canonical/summon-core"` lines in this
-      // directory is a one-word regression nothing else catches.
-      "@canonical/summon-core",
-    ];
-    for (const file of graph) {
-      // Type-only imports are erased before runtime, so they load nothing —
-      // strip them before asking what the file actually pulls in.
-      const src = readFileSync(file, "utf-8").replace(
-        /\bimport\s+type\b[^;]*;/g,
-        "",
-      );
-      for (const pkg of forbidden) {
-        const esc = pkg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        expect(
-          new RegExp(`from\\s*["']${esc}["']`).test(src),
-          `${file} statically imports ${pkg}`,
-        ).toBe(false);
-      }
-    }
-  });
-
-  it("running create --yes never loads React or Ink", async () => {
-    const dir = freshCwd();
-    await runIn(dir, {
-      framework: "react",
-      componentPath: "src/components/Widget",
-      withStyles: false,
-      withStories: false,
-      withSsrTests: false,
-    });
-    const isReactPkg = (k: string) =>
-      /[\\/](react|react-dom|ink|ink-select-input|ink-text-input|ink-spinner)@\d/.test(
-        k,
-      ) ||
-      /[\\/]node_modules[\\/](react|react-dom|ink|ink-select-input|ink-text-input|ink-spinner)[\\/]/.test(
-        k,
-      );
-    const loaded = Object.keys(require.cache ?? {});
-    expect(loaded.filter(isReactPkg)).toEqual([]);
-  });
 });
 
 describe("projection fidelity — the committed surface IS the live generators (PROTECTED)", () => {
@@ -596,17 +222,18 @@ describe("projection fidelity — the committed surface IS the live generators (
   it("every committed entry deep-equals projectGenerator over the live generator", async () => {
     const [{ projectGenerator }, { pickGenerator }] = await Promise.all([
       import("@canonical/summon-core/projection"),
-      import("./pickGenerator.js"),
+      import("@canonical/prism-cli/testing"),
     ]);
-    const declaredPaths = Object.values(CREATE_GENERATORS).flatMap(
-      (binding) => binding.paths,
-    );
+    const declaredPaths = CREATE_BINDINGS.flatMap((binding) => binding.paths);
     expect(Object.keys(CREATE_SURFACE).sort()).toEqual(
       [...declaredPaths].sort(),
     );
     for (const commandPath of declaredPaths) {
       expect(
-        projectGenerator(commandPath.split("/"), pickGenerator(commandPath)),
+        projectGenerator(
+          commandPath.split("/"),
+          await pickGenerator(commandPath),
+        ),
         `projection drift for ${commandPath} — rerun scripts/build.ts`,
       ).toEqual(CREATE_SURFACE[commandPath]);
     }
@@ -621,13 +248,11 @@ describe("projection fidelity — the committed surface IS the live generators (
     // exit 0) with every suite green. This cell ties the claim to the
     // DECLARATION: every `positional: true` text prompt on the declared
     // bindings' live generators must reject both escape classes.
-    const { pickGenerator } = await import("./pickGenerator.js");
-    const declaredPaths = Object.values(CREATE_GENERATORS).flatMap(
-      (binding) => binding.paths,
-    );
+    const { pickGenerator } = await import("@canonical/prism-cli/testing");
+    const declaredPaths = CREATE_BINDINGS.flatMap((binding) => binding.paths);
     const audited: string[] = [];
     for (const commandPath of declaredPaths) {
-      for (const prompt of pickGenerator(commandPath).prompts) {
+      for (const prompt of (await pickGenerator(commandPath)).prompts) {
         if (prompt.positional !== true || prompt.type !== "text") continue;
         audited.push(`${commandPath}:${prompt.name}`);
         expect(
@@ -720,9 +345,9 @@ describe("projection fidelity — the committed surface IS the live generators (
       kind: "enum",
       required: true,
       positional: true,
-      values: CREATE_GENERATORS.component.paths.map(
-        (path) => path.split("/")[1],
-      ),
+      values: (
+        CREATE_BINDINGS.find((b) => b.noun === "component")?.paths ?? []
+      ).map((path) => path.split("/")[1]),
     });
     // Summon has no default framework; neither does the projection of it.
     expect(framework?.default).toBeUndefined();
@@ -775,44 +400,19 @@ describe("projection fidelity — the committed surface IS the live generators (
   });
 });
 
-describe("compiled-binary create gate (M4)", () => {
-  it("detects a module-resolution failure but not a genuine runtime error", () => {
-    // bun --compile's unresolved-specifier error (the shipped-binary case).
-    expect(
-      isModuleNotFound({
-        name: "ResolveMessage",
-        message: "Cannot find module './pickGenerator.js'",
-      }),
-    ).toBe(true);
-    // node ESM's resolution error.
-    expect(
-      isModuleNotFound(
-        Object.assign(new Error("x"), { code: "ERR_MODULE_NOT_FOUND" }),
-      ),
-    ).toBe(true);
-    // A REAL runtime bug in a source build must still propagate (not be masked
-    // as "run from source").
-    expect(
-      isModuleNotFound(new TypeError("cannot read properties of undefined")),
-    ).toBe(false);
-    expect(isModuleNotFound(null)).toBe(false);
-    expect(isModuleNotFound("nope")).toBe(false);
-  });
-});
-
 describe("declared generator bindings (PROTECTED)", () => {
   // CREATE_GENERATORS is the one place the create surface's generator facts are
   // written down. What is checkable against something outside itself — the live
   // generator maps — is checked here.
 
   it("every declared path resolves to a generator whose meta.name IS the path", async () => {
-    const { pickGenerator } = await import("./pickGenerator.js");
+    const { pickGenerator } = await import("@canonical/prism-cli/testing");
     // `meta.name` is the generator's OWN identity, so a swapped path or a
     // path the map does not carry turns this red — which `toBeDefined()`
     // on a non-nullable return could not.
-    for (const binding of Object.values(CREATE_GENERATORS)) {
+    for (const binding of CREATE_BINDINGS) {
       for (const commandPath of binding.paths) {
-        expect(pickGenerator(commandPath).meta.name).toBe(commandPath);
+        expect((await pickGenerator(commandPath)).meta.name).toBe(commandPath);
       }
     }
   });
