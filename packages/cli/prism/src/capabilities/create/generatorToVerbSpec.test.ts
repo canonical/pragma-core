@@ -4,17 +4,17 @@
  * projection-fidelity test holds `CREATE_SURFACE` to the live generators;
  * `create.verb.ts` builds its params FROM this adapter — so the adapter
  * itself must be pinned against literals, not against its own output.
- * Includes the appPath `my-app` default the MCP schema serves.
+ * Includes the card-path `menus/today` default the MCP schema serves.
  */
 
+import { describe, expect, it } from "vitest";
+import { CREATE_SURFACE } from "./constants.js";
+import { createVerbs } from "./create.verb.js";
 import {
-  CREATE_SURFACE,
-  createVerbs,
   declarativeDoc,
   generatorToParams,
   promptToParam,
-} from "@canonical/prism-cli/testing";
-import { describe, expect, it } from "vitest";
+} from "./generatorToVerbSpec.js";
 
 describe("declarativeDoc — wizard question to help sentence", () => {
   it("strips the trailing ?/: and ends with a period", () => {
@@ -150,7 +150,7 @@ describe("promptToParam — the type × default × positional × conditional mat
   });
 });
 
-describe("generatorToParams — order and the live appPath default", () => {
+describe("generatorToParams — order and the live positional default", () => {
   it("maps in declared prompt order", () => {
     const params = generatorToParams([
       { name: "b", type: "text", message: "B:" },
@@ -159,28 +159,27 @@ describe("generatorToParams — order and the live appPath default", () => {
     expect(params.map((param) => param.name)).toEqual(["b", "a"]);
   });
 
-  it("the live create_application schema carries appPath default my-app (LITERAL)", () => {
-    // End-to-end through the committed surface: the generator's positional
+  it("the live create_card schema carries card-path default menus/today (LITERAL)", () => {
+    // End-to-end through the projected surface: the generator's positional
     // prompt default must survive into the binding param the MCP schema and
     // reference serve. A literal, so promptToParam dropping `default` for
     // positional prompts goes red here even while surface fidelity is green.
-    const appPath = createVerbs.application.params.find(
-      (param) => param.name === "appPath",
+    const cardPath = createVerbs.card?.params.find(
+      (param) => param.name === "cardPath",
     );
-    expect(appPath).toEqual({
+    expect(cardPath).toEqual({
       kind: "string",
-      name: "appPath",
-      doc: "Application directory name.",
+      name: "cardPath",
+      doc: "Card name (two segments).",
       required: false,
       positional: true,
-      default: "my-app",
+      default: "menus/today",
       complete: { kind: "files" },
     });
     // The projected surface it derives from says the same thing.
     expect(
-      CREATE_SURFACE["application/react"]?.prompts.find(
-        (prompt) => prompt.name === "appPath",
-      )?.default,
-    ).toBe("my-app");
+      CREATE_SURFACE.card?.prompts.find((prompt) => prompt.name === "cardPath")
+        ?.default,
+    ).toBe("menus/today");
   });
 });

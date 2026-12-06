@@ -4,7 +4,11 @@
  * param, flag, completion and MCP schema.
  */
 
-import { projectGeneratorSurface } from "@canonical/prism-cli/testing";
+import {
+  CREATE_SURFACE,
+  createVerbs,
+  projectGeneratorSurface,
+} from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
 import { distribution } from "../../pragma.conf.js";
 
@@ -26,5 +30,24 @@ describe("pragma's create declaration (PROTECTED)", () => {
         expect(generators[commandPath]?.meta.name).toBe(commandPath);
       }
     }
+  });
+
+  it("serves create_application's appPath default my-app (LITERAL)", () => {
+    expect(
+      createVerbs.application?.params.find((param) => param.name === "appPath"),
+    ).toEqual({
+      kind: "string",
+      name: "appPath",
+      doc: "Application directory name.",
+      required: false,
+      positional: true,
+      default: "my-app",
+      complete: { kind: "files" },
+    });
+    expect(
+      CREATE_SURFACE["application/react"]?.prompts.find(
+        (prompt) => prompt.name === "appPath",
+      )?.default,
+    ).toBe("my-app");
   });
 });
