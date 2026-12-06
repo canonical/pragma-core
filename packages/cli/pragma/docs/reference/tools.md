@@ -283,7 +283,7 @@ Read-only.
 
 ### graph_inspect
 
-Use when asked for everything recorded about one identifier. Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI. As JSON, `prefixes` is the map its compacted names come from, the keys of `nested` and of its records are absolute IRIs, and a literal carries `datatypeIri` beside its compacted `datatype`. Example: graph_inspect { uri: "ds:global.component.button" }.
+Use when asked for everything recorded about one identifier. Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI. Example: graph_inspect { uri: "ds:global.component.button" }.
 
 Read-only.
 

@@ -675,7 +675,7 @@ pragma graph connect ds:global.component.button ds:apps.pattern.datatable --form
 
 Show every triple where a URI is the subject, grouped by predicate.
 
-Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI. As JSON, `prefixes` is the map its compacted names come from, the keys of `nested` and of its records are absolute IRIs, and a literal carries `datatypeIri` beside its compacted `datatype`.
+Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI.
 
 Use when asked for everything recorded about one identifier.
 
@@ -697,6 +697,7 @@ pragma graph inspect <uri>
 ```bash
 pragma graph inspect ds:global.component.button
 pragma graph inspect https://ds.canonical.com/global.component.button
+pragma graph inspect ds:global.component.button --format json  # as JSON: `prefixes` is the map compacted names come from; keys of `nested` and its records are absolute IRIs; a literal carries `datatypeIri` beside its compacted `datatype`
 ```
 
 ### pragma graph query

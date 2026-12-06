@@ -24,7 +24,7 @@ const inspectVerb: VerbSpec<Record<string, unknown>, InspectResult> = {
   path: ["graph", "inspect"],
   summary:
     "Show every triple where a URI is the subject, grouped by predicate.",
-  doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (owl:Class) or absolute IRI. As JSON, `prefixes` is the map its compacted names come from, the keys of `nested` and of its records are absolute IRIs, and a literal carries `datatypeIri` beside its compacted `datatype`.",
+  doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (owl:Class) or absolute IRI.",
   useWhen: "when asked for everything recorded about one identifier",
   example: { uri: "owl:Class" },
   params: [
@@ -48,6 +48,10 @@ const inspectVerb: VerbSpec<Record<string, unknown>, InspectResult> = {
     { cmd: `${BIN_NAME} graph inspect owl:Class` },
     {
       cmd: `${BIN_NAME} graph inspect http://www.w3.org/2002/07/owl#Class`,
+    },
+    {
+      cmd: `${BIN_NAME} graph inspect owl:Class --format json`,
+      note: "as JSON: `prefixes` is the map compacted names come from; keys of `nested` and its records are absolute IRIs; a literal carries `datatypeIri` beside its compacted `datatype`",
     },
   ],
   capability: {

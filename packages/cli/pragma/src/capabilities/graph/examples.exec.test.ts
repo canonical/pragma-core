@@ -51,7 +51,13 @@ function exampleArg(spec: VerbSpec, index: number): string {
   const cmd = spec.examples?.[index]?.cmd ?? "";
   const quoted = cmd.match(/"([^"]*)"/);
   if (quoted?.[1]) return quoted[1];
-  return cmd.trim().split(/\s+/).slice(3).join(" ");
+  // The positional argument, without any `--flag value` pair the example adds.
+  return cmd
+    .trim()
+    .split(/\s+/)
+    .slice(3)
+    .join(" ")
+    .replace(/\s*--[\w-]+\s+\S+/g, "");
 }
 
 // ONE store for the file. Booting per case tripled this suite's cost against
