@@ -185,7 +185,7 @@ pragma check --format json  # every finding, machine-readable
 
 Check anatomy files against the anatomy language.
 
-Reports the first problem in each .anatomy.yaml file, or in each one beneath a folder: a YAML syntax error, a malformed document or a rejected style value, with its line and column. Reads at most 1000 files of up to 1 MiB each inside the workspace, and lists at most 100 findings.
+Reports the first problem in each .anatomy.yaml file, or in each one beneath a folder: a YAML syntax error, a malformed document or a rejected style value, with its line and column. Reads at most 1000 files of up to 256 KiB each inside the workspace, and lists at most 100 findings.
 
 Use after editing an anatomy.
 
