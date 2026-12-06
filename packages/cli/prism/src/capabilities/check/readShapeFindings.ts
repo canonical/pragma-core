@@ -1,22 +1,21 @@
 /**
- * The one place `check` reads the store's SHACL validation report.
+ * The one place `check` reads the store's SHACL validation report, and the
+ * one place it decides whether that report lets the project pass.
  *
- * Everything else in `check` sees the report through {@link ShapeFinding}:
- * a severity, the thing a result is about, the property, and a sentence. A
- * finding names no file and no line, because the store keeps no record of
- * which file a statement came from.
- *
- * Today the report comes from `store.validate()`, with the shapes read from
- * the store itself, and the thing, property and sentence are worked out here.
- * Once the engine keeps its own report and describes each result, this
- * module reads that instead (the store's recorded run, and the engine's own
- * description of a result) and nothing outside it changes. Severity is
- * counted rather than read from `conforms`: under SHACL 1.2 any warning makes
- * `conforms` false, while `check` fails on violations only.
+ * The report is the store's own recorded run when the store validates itself
+ * (`store.validation`), else a fresh `store.validate()` with the shapes read
+ * from the store; each result is put into words by the engine
+ * (`describeValidationResult`). A finding names the thing and the property,
+ * never a file: the store keeps no record of which file a statement came
+ * from. The verdict is "violation-free" (no result at `sh:Violation`), never
+ * `conforms`, which under SHACL 1.2 is false with any warning.
  */
 
-import type { Store, Term, ValidationResult } from "@canonical/ke";
-import { compactUri } from "../../kernel/render/index.js";
+import {
+  describeValidationResult,
+  type Store,
+  type ValidationReport,
+} from "@canonical/ke";
 
 const SH = "http://www.w3.org/ns/shacl#";
 
@@ -28,9 +27,19 @@ export interface ShapeFinding {
   readonly severity: ShapeSeverity;
   /** The focus node, as a prefixed name where one fits. */
   readonly thing: string;
-  /** The property of the result's path, when it is a single property. */
+  /** The result's path, when it has one. */
   readonly property?: string;
   readonly message: string;
+}
+
+/** What reading the report found. */
+export interface ShapeReading {
+  readonly findings: readonly ShapeFinding[];
+  /**
+   * Whether the store is fit to pass: no violation, and a run that
+   * completed. Every rule about which stores pass is decided here.
+   */
+  readonly fit: boolean;
 }
 
 /** The severity a result counts as: an unknown severity counts as a violation. */
@@ -40,53 +49,35 @@ function severityOf(iri: string): ShapeSeverity {
   return "violation";
 }
 
-/** A term as text: a prefixed name for an IRI, the value otherwise. */
-function show(term: Term, prefixes: Readonly<Record<string, string>>): string {
-  return term.termType === "NamedNode"
-    ? compactUri(term.value, prefixes)
-    : term.value;
-}
-
-/** The sentence for one result: the shape's own message, else its constraint. */
-function messageOf(
-  result: ValidationResult,
-  prefixes: Readonly<Record<string, string>>,
-): string {
-  const own = result.messages.find((message) => message.value.trim() !== "");
-  if (own) return own.value;
-  const component = compactUri(result.component, prefixes);
-  return result.value
-    ? `fails ${component} on ${show(result.value, prefixes)}`
-    : `fails ${component}`;
-}
-
 /**
- * Validate the store against the shapes it holds.
+ * Read the report and decide whether it passes.
  *
  * @param store - The project's store.
  * @param prefixes - The prefixes to name things with.
- * @returns `undefined` when the graph declares no shapes, else one finding
- *   per result, in the report's order.
- * @throws The engine's error when a shape cannot be read.
+ * @returns `undefined` when the graph declares no shapes, else the findings
+ *   and the verdict.
+ * @throws Error when the run could not complete (a shape the engine cannot
+ *   read), with the engine's reason.
  * @note Impure — queries and validates the store.
  */
 export async function readShapeFindings(
   store: Store,
   prefixes: Readonly<Record<string, string>>,
-): Promise<readonly ShapeFinding[] | undefined> {
+): Promise<ShapeReading | undefined> {
   const declared = await store.query(
     `SELECT ?shape WHERE { { ?shape a <${SH}NodeShape> } UNION { ?shape a <${SH}PropertyShape> } UNION { ?shape <${SH}targetClass> ?class } } LIMIT 1` as never,
   );
   if (declared.type !== "select" || declared.bindings.length === 0) {
     return undefined;
   }
-  const report = await store.validate();
-  return report.results.map((result) => ({
+  const report: ValidationReport = store.validation ?? (await store.validate());
+  if (report.error !== undefined) throw new Error(report.error);
+  const findings = report.results.map((result) => ({
     severity: severityOf(result.severity),
-    thing: show(result.focus, prefixes),
-    ...(result.path?.kind === "predicate"
-      ? { property: compactUri(result.path.iri, prefixes) }
-      : {}),
-    message: messageOf(result, prefixes),
+    ...describeValidationResult(result, { prefixes, lang: "en" }),
   }));
+  return {
+    findings,
+    fit: findings.every((finding) => finding.severity !== "violation"),
+  };
 }

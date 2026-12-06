@@ -16,9 +16,9 @@ import type { CheckStep } from "./types.js";
  * @note Impure — validates the store.
  */
 export async function checkShapes(session: StoreSession): Promise<CheckStep> {
-  let results: Awaited<ReturnType<typeof readShapeFindings>>;
+  let reading: Awaited<ReturnType<typeof readShapeFindings>>;
   try {
-    results = await readShapeFindings(session.store, session.prefixes);
+    reading = await readShapeFindings(session.store, session.prefixes);
   } catch (error) {
     return {
       id: "shapes",
@@ -32,7 +32,7 @@ export async function checkShapes(session: StoreSession): Promise<CheckStep> {
       ],
     };
   }
-  if (results === undefined) {
+  if (reading === undefined) {
     return {
       id: "shapes",
       status: "pass",
@@ -40,13 +40,13 @@ export async function checkShapes(session: StoreSession): Promise<CheckStep> {
       findings: [],
     };
   }
+  const results = reading.findings;
   const count = (severity: string): number =>
     results.filter((result) => result.severity === severity).length;
-  const violations = count("violation");
   return {
     id: "shapes",
-    status: violations > 0 ? "fail" : "pass",
-    summary: `${violations} violation(s), ${count("warning")} warning(s), ${count("info")} info`,
+    status: reading.fit ? "pass" : "fail",
+    summary: `${count("violation")} violation(s), ${count("warning")} warning(s), ${count("info")} info`,
     findings: results.map((result) => ({
       severity: result.severity === "violation" ? "failure" : "warning",
       thing: result.thing,
