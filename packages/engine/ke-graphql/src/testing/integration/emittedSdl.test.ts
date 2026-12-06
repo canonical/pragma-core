@@ -41,11 +41,7 @@ afterEach(() => {
   cleanups = [];
 });
 
-/**
- * The eight-fixture corpus. These goldens are also what the conformance check
- * reads from outside this package, so regenerating them can turn that
- * package's suite red — see the README.
- */
+/** The eight-fixture corpus. */
 const FIXTURES: Record<string, string> = {
   minimal: MINIMAL_TTL,
   inheritance: INHERITANCE_TTL,
