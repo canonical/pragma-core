@@ -6,18 +6,18 @@
  */
 
 import { spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { satisfiesContract } from "@canonical/prism-contract";
 import {
   CONFORMANCE_CORPUS,
   type ConformanceExecute,
   checkContractFields,
   checkCorpusSlots,
-  satisfiesContract,
-} from "@canonical/prism-contract";
+} from "@canonical/prism-contract/testing";
 import { runTask } from "@canonical/task/node";
 import {
   buildClientSchema,
@@ -85,17 +85,6 @@ async function builtProject(
   const runtime = bootRuntime(TEST_FLAGS, cwd);
   await runTask(await buildUpdateTask(runtime));
   return { cwd, session: await bootRuntime(TEST_FLAGS, cwd).store.get() };
-}
-
-/** The catalogue without its shapes (see `check.test.ts` for why). */
-function catalogueWithoutShapes(): string {
-  const root = mkdtempSync(join(tmpdir(), "serve-catalogue-"));
-  temps.push(root);
-  for (const entry of ["prism.json", "definitions", "data", "skills"]) {
-    cpSync(join(CATALOGUE, entry), join(root, entry), { recursive: true });
-  }
-  rmSync(join(root, "definitions", "shapes.ttl"));
-  return root;
 }
 
 /** A POST to the handler, as a browser on `origin` would send it. */
@@ -180,7 +169,7 @@ describe("serve — the handler", () => {
   let handler: (request: Request) => Promise<Response>;
 
   beforeAll(async () => {
-    ({ session } = await builtProject(catalogueWithoutShapes()));
+    ({ session } = await builtProject(CATALOGUE));
     handler = createServeHandler(
       session.schema,
       () => session.createContext(session.store),
@@ -219,18 +208,19 @@ describe("serve — the handler", () => {
 
   it("answers the slots the catalogue's rules name", async () => {
     const answer = await executorOf(handler)(
-      `{ node(id: "https://example.com/catalogue/offer/arnvale-kettle-1l-steel-wexmoor") {
-          _meta { slots { label category location { node { uri } } status { node { uri } } } } } }`,
+      `{ node(id: "https://example.com/catalogue/offer/arnvale-kettle-1l-steel-ostwick") {
+          _meta { slots { label category location { value } parent { node { uri } } status { node { uri } } } } } }`,
     );
     expect(answer.data).toEqual({
       node: {
         _meta: {
           slots: {
-            label: "Arnvale Kettle 1.0 L, Brushed Steel, from Wexmoor Trading",
+            label: "Arnvale Kettle 1 L, Brushed Steel, from Ostwick Trading",
             category: "Offer",
-            location: {
+            location: { value: "GB" },
+            parent: {
               node: {
-                uri: "https://example.com/catalogue/organization/wexmoor-trading",
+                uri: "https://example.com/catalogue/product/arnvale-kettle-1l-steel",
               },
             },
             status: { node: { uri: "https://schema.org/Discontinued" } },
@@ -447,7 +437,7 @@ describe("serve — over a socket", () => {
   });
 
   it("prints one ready line, answers, and exits 0 on SIGTERM", async () => {
-    const { cwd } = await builtProject(catalogueWithoutShapes());
+    const { cwd } = await builtProject(CATALOGUE);
     const child = spawn("bun", [ENTRY, "serve", "--port", "0"], {
       cwd,
       env: { ...process.env, NO_COLOR: "1" },
@@ -494,7 +484,7 @@ describe("serve — over a socket", () => {
 
 describe("serve — the run body", () => {
   it("prints the ready line, serves, and stops on a signal", async () => {
-    const { cwd } = await builtProject(catalogueWithoutShapes());
+    const { cwd } = await builtProject(CATALOGUE);
     const runtime = bootRuntime({ ...TEST_FLAGS, format: "json" }, cwd);
     const lines: string[] = [];
     const write = vi
@@ -528,7 +518,7 @@ describe("serve — the run body", () => {
       port: 0,
       maxBodyBytes: 16,
     });
-    const { cwd } = await builtProject(catalogueWithoutShapes());
+    const { cwd } = await builtProject(CATALOGUE);
     const runtime = bootRuntime(TEST_FLAGS, cwd);
     await expect(runServe({ port: taken.port }, runtime)).rejects.toMatchObject(
       { code: "UNSUPPORTED" },

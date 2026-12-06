@@ -1,18 +1,9 @@
 /**
- * `check` — the four checks on the example catalogue, and on projects broken
- * in each of the four ways.
- *
- * The catalogue is the private `@canonical/catalogue-example` package, read
- * from where it is installed. Its `definitions/shapes.ttl` is left out of the
- * project the passing case checks: the compiler in this repository reads a
- * property shape that states no `sh:maxCount` as making the property a list
- * on the classes it targets, so the shapes on `schema:name` and
- * `schema:description` make every record class disagree with `schema:Thing`
- * and the compile is refused. The other files are read in place; the shapes
- * check is covered by a small graph of its own.
+ * `check` — the four checks on the example catalogue, read where it is
+ * installed, and on projects broken in each of the four ways.
  */
 
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -77,16 +68,6 @@ function pkg(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
-/** The catalogue without its shapes (see the module comment). */
-function catalogueWithoutShapes(): string {
-  const root = temp("catalogue");
-  for (const entry of ["prism.json", "definitions", "data", "skills"]) {
-    cpSync(join(CATALOGUE, entry), join(root, entry), { recursive: true });
-  }
-  rmSync(join(root, "definitions", "shapes.ttl"));
-  return root;
-}
-
 const status = (data: CheckData) =>
   Object.fromEntries(data.steps.map((step) => [step.id, step.status]));
 
@@ -105,7 +86,7 @@ describe("check — the example catalogue", () => {
     const runtime = project([
       {
         name: "catalogue-example",
-        source: `file://${catalogueWithoutShapes()}`,
+        source: `file://${CATALOGUE}`,
       },
     ]);
     const outcome = await executeVerb(checkVerb, {}, NO_MUTATION, runtime);
@@ -118,8 +99,11 @@ describe("check — the example catalogue", () => {
       shapes: "pass",
     });
     expect(data.failures).toBe(0);
-    // Seven classes have records: the six record classes and ItemAvailability.
-    expect(data.steps[2]?.summary).toMatch(/in each of 7 class/);
+    // Eight classes have records: the seven record classes and ItemAvailability.
+    expect(data.steps[2]?.summary).toMatch(/in each of 8 class/);
+    // Its two deliberate warnings are reported and do not fail it.
+    expect(data.steps[3]?.summary).toBe("0 violation(s), 2 warning(s), 0 info");
+    expect(data.warnings).toBe(2);
   }, 60_000);
 });
 

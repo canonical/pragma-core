@@ -19,11 +19,11 @@
  */
 
 import { type CompilerContext, executeLocal } from "@canonical/ke-graphql";
+import { satisfiesContract } from "@canonical/prism-contract";
 import {
   type ConformanceExecute,
   checkContractFields,
-  satisfiesContract,
-} from "@canonical/prism-contract";
+} from "@canonical/prism-contract/testing";
 import { type GraphQLSchema, printSchema } from "graphql";
 import { BIN_NAME, VERSION } from "../../constants.js";
 import { compactUri } from "../../kernel/render/index.js";

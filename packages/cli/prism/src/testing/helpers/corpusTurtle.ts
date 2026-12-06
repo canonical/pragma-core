@@ -10,7 +10,7 @@
 import type {
   ConformanceCorpus,
   ConformanceValue,
-} from "@canonical/prism-contract";
+} from "@canonical/prism-contract/testing";
 
 const GRAPHQL = "https://pragma.canonical.com/graphql#";
 const XSD = "http://www.w3.org/2001/XMLSchema#";
