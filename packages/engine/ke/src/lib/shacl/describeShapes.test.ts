@@ -134,7 +134,7 @@ describe("describeShapes", () => {
       ],
       descriptions: [{ termType: "Literal", value: "What it is called" }],
       order: 2,
-      group: `<${EX}identity>`,
+      group: `${EX}identity`,
       defaultValues: [{ termType: "Literal", value: "x" }],
       values: [],
     });
@@ -144,6 +144,7 @@ describe("describeShapes", () => {
     expect(description.groups).toEqual([
       {
         key: `<${EX}identity>`,
+        id: `${EX}identity`,
         term: { termType: "NamedNode", value: `${EX}identity` },
         labels: [
           { termType: "Literal", value: "Identity" },
@@ -317,6 +318,42 @@ describe("describeShapes", () => {
     expect(view(a)).toEqual(view(b));
   });
 
+  it("identifies and orders blank groups by what they say, never by their labels in the store", async () => {
+    const groups = [
+      'sh:property [ sh:path ex:p ; sh:group [ a sh:PropertyGroup ; sh:description "first" ] ]',
+      'sh:property [ sh:path ex:q ; sh:group [ a sh:PropertyGroup ; sh:description "second" ] ]',
+      'sh:property [ sh:path ex:r ; sh:group [ a sh:PropertyGroup ; rdfs:label "Zed" ] ]',
+      // A blank value in what a group says counts as "_", not as its label.
+      "sh:property [ sh:path ex:s ; sh:group [ a sh:PropertyGroup ; sh:name [] ] ]",
+    ];
+    const view = (d: ShapesDescription) => ({
+      groups: d.groups.map((group) => group.id),
+      shapes: d.shapes.map((shape) => [shape.path, shape.group]),
+    });
+    const forward = await describeTurtle(
+      `ex:S sh:targetClass ex:C ;\n${groups.join(" ;\n")} .`,
+    );
+    const backward = await describeTurtle(
+      `ex:S sh:targetClass ex:C ;\n${[...groups].reverse().join(" ;\n")} .`,
+    );
+    expect(view(forward)).toEqual(view(backward));
+    // Unlabelled groups (ordered by digest) before a labelled one? No: by
+    // labels first, an empty label list sorting before "Zed".
+    expect(forward.groups.map((g) => g.labels[0]?.value)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "Zed",
+    ]);
+    for (const group of forward.groups) {
+      expect(group.id).toMatch(/^urn:ke:group:[0-9a-f]{32}$/);
+    }
+    // Each property shape names its group by that identity.
+    expect(forward.shapes.flatMap((shape) => shape.group ?? []).sort()).toEqual(
+      forward.groups.map((g) => g.id).sort(),
+    );
+  });
+
   it("lists a blank group after named ones, by its labels", async () => {
     const description = await describeTurtle(`
       ex:S sh:targetClass ex:C ;
@@ -326,6 +363,7 @@ describe("describeShapes", () => {
     expect(
       description.groups.map((group) => group.labels[0]?.value ?? group.key),
     ).toEqual([`<${EX}named>`, "Blank"]);
+    expect(description.groups[0]?.id).toBe(`${EX}named`);
   });
 
   it("refuses what the validator refuses", async () => {

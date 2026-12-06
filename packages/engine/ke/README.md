@@ -310,7 +310,7 @@ The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 9
 
 ## Describing shapes
 
-`store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity. Plugins reach it as `ctx.describeShapes()`.
+`store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. A group, and a shape's `group`, is known by a stable identity: a named group's IRI, a blank group's `urn:ke:group:<digest>` (a digest of what it says, never its label in the store), and groups are listed named ones first by IRI, then blank ones by their labels and identities, so the same shapes describe the same way on every load. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity. Plugins reach it as `ctx.describeShapes()`.
 
 A shape's severity is its own: a property shape under a node shape with `sh:severity sh:Warning` is still at `sh:Violation` unless it says otherwise, as SHACL defines. Put `sh:severity` on each property shape you mean to soften.
 
@@ -408,6 +408,7 @@ test("finds components", async () => {
 | `store.validationMode` | How the store validates itself (also on a plugin's context) |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
+| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into, so consumers can tell them from data |
 
 ### Sub-path exports
 

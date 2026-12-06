@@ -813,7 +813,7 @@ export interface ShapeDescription {
   descriptions: Term[];
   /** `sh:order`, when it is a number. */
   order?: number;
-  /** Key of the `sh:group`. */
+  /** The stable identity of the `sh:group` (see `PropertyGroupDescription.id`). */
   group?: string;
   /** `sh:defaultValue` values. */
   defaultValues: Term[];
@@ -824,6 +824,13 @@ export interface ShapeDescription {
 /** A `sh:PropertyGroup` that some shape names. */
 export interface PropertyGroupDescription {
   key: string;
+  /**
+   * The group's stable identity: a named group's IRI; a blank group's
+   * `urn:ke:group:<digest>`, a digest of what it says (type, labels,
+   * order, names, descriptions), the same on every load whatever
+   * its label in the store.
+   */
+  id: string;
   term: Term;
   /** `rdfs:label` values. */
   labels: Term[];
@@ -837,7 +844,7 @@ export interface ShapesDescription {
   profile: ShaclProfileName;
   /** Every shape, ordered by its stable identity (`id`). */
   shapes: ShapeDescription[];
-  /** Every group a shape names, ordered by IRI (blank groups last, by label). */
+  /** Every group a shape names: named ones by IRI, then blank ones by their labels and identities. */
   groups: PropertyGroupDescription[];
 }
 
