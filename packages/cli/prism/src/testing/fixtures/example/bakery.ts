@@ -165,13 +165,18 @@ ex:ingredient.rosemary a ex:Ingredient ; ex:bakeName "rosemary" ; ex:inGroup ex:
 `;
 
 /**
+ * How deep the probe roster fans in: past the entity read's fan-in threshold,
+ * so the read samples it. Generated rather than written out, because the count
+ * is the whole point of the case and 22 hand-copied lines invite someone to
+ * tidy one away.
+ */
+const ROSTER_MEMBER_COUNT = 22;
+
+/**
  * Neighbourhood-read probes, appended to the example graph by the entity-read
  * tests alone (they are not in the snapshot). Typed `ex:Probe`, which is not
  * declared as a class, so they enter no list and no class listing.
  */
-const ROSTER_MEMBER_COUNT = 22;
-
-/** The probe overlay as Turtle. */
 export const BAKERY_PROBES_TTL = `
 @prefix ex: <https://example.com/recipes#> .
 

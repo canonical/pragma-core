@@ -23,11 +23,9 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AMBIGUOUS_TTL,
-  BLOCK_PREFIXES,
-  BLOCK_TTL,
-} from "../../testing/fixtures/blockGraph.js";
+import { BAKERY_AMBIGUOUS_TTL } from "../../testing/fixtures/example/bakery.js";
+import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
+import { RECIPE_PREFIXES } from "../../testing/fixtures/packs/recipe.js";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import type { PragmaRuntime } from "../runtime/types.js";
 import { compilePack } from "./compile.js";
@@ -37,28 +35,28 @@ import type { PackDefinition, PackLookup } from "./types.js";
 import { distributionSource } from "./types.js";
 import { verbKey } from "./uniqueness.js";
 
-const DS = "https://ds.canonical.com/";
+const EX = "https://example.com/recipes#";
 
-/** A graphql-sourced pack — the shape `block` and `modifier` declare. */
+/** A graphql-sourced pack over an interface. */
 const GQL: PackDefinition = {
-  noun: "gblock",
+  noun: "gbake",
   lookup: {
     source: "graphql",
-    by: "ds:name",
-    types: ["ds:Component", "ds:Pattern", "ds:Subcomponent"],
-    graphqlType: "UIBlock",
-    fields: [{ name: "summary", property: "ds:summary" }],
+    by: "ex:bakeName",
+    types: ["ex:Bread", "ex:Cake", "ex:Filling"],
+    graphqlType: "Bake",
+    fields: [{ name: "blurb", property: "ex:blurb" }],
   },
 };
 
-/** A sparql-sourced pack — the shape `tier`, `token` and `standard` declare. */
+/** A sparql-sourced pack over one class. */
 const SPQ: PackDefinition = {
-  noun: "sblock",
+  noun: "sbake",
   lookup: {
     source: "sparql",
-    by: "ds:name",
-    type: "ds:Component",
-    fields: [{ name: "summary", property: "ds:summary" }],
+    by: "ex:bakeName",
+    type: "ex:Bread",
+    fields: [{ name: "blurb", property: "ex:blurb" }],
   },
 };
 
@@ -67,8 +65,8 @@ describe("pack lookup addressing (PROTECTED)", () => {
 
   beforeAll(async () => {
     ({ rt } = await buildFixtureRuntime({
-      ttl: BLOCK_TTL + AMBIGUOUS_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: KITCHEN_TTL + BAKERY_AMBIGUOUS_TTL,
+      prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     }));
   });
@@ -84,7 +82,7 @@ describe("pack lookup addressing (PROTECTED)", () => {
     const verb = compilePack(
       definition,
       distributionSource("t"),
-      BLOCK_PREFIXES,
+      RECIPE_PREFIXES,
     ).find((v) => verbKey(v.path) === `${definition.noun} lookup`);
     if (!verb) throw new Error("no lookup verb");
     return verb.run({ name }, rt) as Promise<LookupOutput>;
@@ -94,7 +92,7 @@ describe("pack lookup addressing (PROTECTED)", () => {
     definition: PackDefinition,
     out: LookupOutput,
   ): string | undefined =>
-    lookupFormatters(definition.lookup as PackLookup, BLOCK_PREFIXES).notice?.(
+    lookupFormatters(definition.lookup as PackLookup, RECIPE_PREFIXES).notice?.(
       out,
     );
 
@@ -103,24 +101,24 @@ describe("pack lookup addressing (PROTECTED)", () => {
 
   describe("an IRI addresses an entity on EVERY pack, not just sparql ones", () => {
     it("resolves a prefixed name on a graphql-sourced pack", async () => {
-      const out = await lookupVia(GQL, "ds:button");
+      const out = await lookupVia(GQL, "ex:sourdough");
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}button`]);
+      expect(uris(out)).toEqual([`${EX}sourdough`]);
     });
 
     it("resolves an absolute IRI on a graphql-sourced pack", async () => {
-      const out = await lookupVia(GQL, `${DS}modal`);
+      const out = await lookupVia(GQL, `${EX}focaccia`);
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}modal`]);
+      expect(uris(out)).toEqual([`${EX}focaccia`]);
     });
 
     it("still resolves a plain name on a graphql-sourced pack", async () => {
-      const out = await lookupVia(GQL, "Modal");
-      expect(uris(out)).toEqual([`${DS}modal`]);
+      const out = await lookupVia(GQL, "Focaccia");
+      expect(uris(out)).toEqual([`${EX}focaccia`]);
     });
 
     it("reports an IRI that names nothing as a clean miss", async () => {
-      await expect(lookupVia(GQL, "ds:nosuchblock")).rejects.toMatchObject({
+      await expect(lookupVia(GQL, "ex:nosuchbake")).rejects.toMatchObject({
         code: "ENTITY_NOT_FOUND",
       });
     });
@@ -128,58 +126,58 @@ describe("pack lookup addressing (PROTECTED)", () => {
 
   describe("an IRI addresses an entity that carries no `by` value", () => {
     it("resolves it on the sparql path", async () => {
-      const out = await lookupVia(SPQ, "ds:nameless.widget");
+      const out = await lookupVia(SPQ, "ex:nameless.loaf");
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}nameless.widget`]);
-      expect(out.results.at(0)?.summary).toBe(
-        "Carries no ds:name; addressable only by IRI.",
+      expect(uris(out)).toEqual([`${EX}nameless.loaf`]);
+      expect(out.results.at(0)?.blurb).toBe(
+        "Carries no ex:bakeName; addressable only by IRI.",
       );
     });
 
     it("resolves it on the graphql path", async () => {
-      const out = await lookupVia(GQL, "ds:nameless.widget");
+      const out = await lookupVia(GQL, "ex:nameless.loaf");
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}nameless.widget`]);
+      expect(uris(out)).toEqual([`${EX}nameless.loaf`]);
     });
 
     it("titles it with the prefixed IRI it was addressed by", () => {
-      const options = lookupOptions(SPQ.lookup as PackLookup, BLOCK_PREFIXES);
-      expect(options.title({ uri: `${DS}nameless.widget` })).toBe(
-        "ds:nameless.widget",
+      const options = lookupOptions(SPQ.lookup as PackLookup, RECIPE_PREFIXES);
+      expect(options.title({ uri: `${EX}nameless.loaf` })).toBe(
+        "ex:nameless.loaf",
       );
     });
   });
 
   describe("a name resolves through the whitespace the graph carries", () => {
-    // `ds:padded.timeline` is named "Timeline " in the fixture, exactly as 66
-    // shipped names are — the transform that reads the source document keeps the
+    // `ex:padded.baguette` is named "Baguette " in the fixture, the way names
+    // copied out of a source document arrive — the transform that reads the source document keeps the
     // cell's trailing space. That padding is not part of the name: no surface
     // prints it and no user can type it on purpose, so a resolve it can defeat
     // is broken for every one of those entities.
     it("resolves a padded name by the name a user can type", async () => {
-      const out = await lookupVia(SPQ, "Timeline");
+      const out = await lookupVia(SPQ, "Baguette");
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}padded.timeline`]);
+      expect(uris(out)).toEqual([`${EX}padded.baguette`]);
     });
 
     it("resolves it on the graphql path too, where the resolve is the same SPARQL", async () => {
-      const out = await lookupVia(GQL, "Timeline");
+      const out = await lookupVia(GQL, "Baguette");
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}padded.timeline`]);
+      expect(uris(out)).toEqual([`${EX}padded.baguette`]);
     });
 
     it("trims the ARGUMENT as well, so a pasted name reaches a clean entity", async () => {
       // The other direction, and the reason both sides are trimmed rather than
       // just `?name`: a name copied out of a table cell arrives padded, and
-      // Modal's own name is not.
-      const out = await lookupVia(SPQ, "  Modal\t");
+      // Focaccia's own name is not.
+      const out = await lookupVia(SPQ, "  Focaccia\t");
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}modal`]);
+      expect(uris(out)).toEqual([`${EX}focaccia`]);
     });
 
     it("still folds case while it folds the padding", async () => {
-      expect(uris(await lookupVia(SPQ, "timeline"))).toEqual([
-        `${DS}padded.timeline`,
+      expect(uris(await lookupVia(SPQ, "baguette"))).toEqual([
+        `${EX}padded.baguette`,
       ]);
     });
 
@@ -187,48 +185,51 @@ describe("pack lookup addressing (PROTECTED)", () => {
       // The trim is a matching rule, not a rendering one. What the graph holds
       // is what a reader is shown, so the upstream correction to the transform
       // is visible when it lands instead of being papered over here.
-      const out = await lookupVia(SPQ, "Timeline");
-      expect(out.results.at(0)?.name).toBe("Timeline ");
+      const out = await lookupVia(SPQ, "Baguette");
+      expect(out.results.at(0)?.name).toBe("Baguette ");
     });
 
     it("suggests it by its literal name on a genuine typo", async () => {
       // A real miss still names the padded candidate exactly as the graph holds
       // it — the trim decides what MATCHES and changes nothing about what a
       // reader is shown. What can no longer happen is the reported
-      // `Did you mean? - Timeline` whose only difference from the query was the
+      // `Did you mean? - Baguette` whose only difference from the query was the
       // padding: that case resolves now, and the suggester's own refusal to
       // restate a query is asserted in `project/cli/suggest.test.ts`.
-      const reason = await lookupVia(SPQ, "Timelime").catch(
+      const reason = await lookupVia(SPQ, "Bagutte").catch(
         (error: unknown) => error,
       );
       expect(reason).toMatchObject({ code: "ENTITY_NOT_FOUND" });
       expect((reason as { suggestions: string[] }).suggestions).toContain(
-        "Timeline ",
+        "Baguette ",
       );
     });
   });
 
   describe("a glob expands over the population its own shape addresses", () => {
     it("expands an IRI-shaped glob on a sparql-sourced pack", async () => {
-      const out = await lookupVia(SPQ, "ds:*.chip");
+      const out = await lookupVia(SPQ, "ex:*.bun");
       expect(out.errors).toEqual([]);
-      expect(uris(out).sort()).toEqual([`${DS}alpha.chip`, `${DS}zeta.chip`]);
+      expect(uris(out).sort()).toEqual([`${EX}alpha.bun`, `${EX}zeta.bun`]);
     });
 
     it("expands an IRI-shaped glob on a graphql-sourced pack", async () => {
-      const out = await lookupVia(GQL, "ds:button*");
+      const out = await lookupVia(GQL, "ex:sourdough*");
       expect(out.errors).toEqual([]);
-      expect(uris(out).sort()).toEqual([`${DS}button`, `${DS}button.icon`]);
+      expect(uris(out).sort()).toEqual([
+        `${EX}sourdough`,
+        `${EX}sourdough.walnut`,
+      ]);
     });
 
     it("reaches an entity with no `by` value through an IRI glob", async () => {
-      const out = await lookupVia(SPQ, "ds:nameless.*");
-      expect(uris(out)).toEqual([`${DS}nameless.widget`]);
+      const out = await lookupVia(SPQ, "ex:nameless.*");
+      expect(uris(out)).toEqual([`${EX}nameless.loaf`]);
     });
 
     it("still expands a name-shaped glob over names", async () => {
-      const out = await lookupVia(SPQ, "Mod*");
-      expect(uris(out)).toEqual([`${DS}modal`]);
+      const out = await lookupVia(SPQ, "Foc*");
+      expect(uris(out)).toEqual([`${EX}focaccia`]);
     });
 
     it("expands an ABSOLUTE-IRI glob, not only the compact spelling", async () => {
@@ -237,23 +238,26 @@ describe("pack lookup addressing (PROTECTED)", () => {
       // must too. Expanding over the compact form alone made
       // `https://ds.canonical.com/but*` an EMPTY_RESULTS while the exact IRI
       // it generalises resolved fine.
-      const out = await lookupVia(GQL, `${DS}button*`);
+      const out = await lookupVia(GQL, `${EX}sourdough*`);
       expect(out.errors).toEqual([]);
-      expect(uris(out).sort()).toEqual([`${DS}button`, `${DS}button.icon`]);
+      expect(uris(out).sort()).toEqual([
+        `${EX}sourdough`,
+        `${EX}sourdough.walnut`,
+      ]);
     });
 
     it("yields an entity ONCE when both its spellings match", async () => {
       // Reachable, not defensive: a glob counts as IRI-shaped if it contains
-      // a colon, so `*:*chip` matches BOTH `ds:alpha.chip` and its absolute
+      // a colon, so `*:*bun` matches BOTH `ex:alpha.bun` and its absolute
       // twin. That is why the population is a spelling→entity map rather than
       // a flat list of both forms — a match under either spelling must render
       // one row, not two.
-      const out = await lookupVia(SPQ, "*:*chip");
-      expect(uris(out).sort()).toEqual([`${DS}alpha.chip`, `${DS}zeta.chip`]);
+      const out = await lookupVia(SPQ, "*:*bun");
+      expect(uris(out).sort()).toEqual([`${EX}alpha.bun`, `${EX}zeta.bun`]);
     });
 
     it("reports an IRI-shaped glob that matches nothing", async () => {
-      await expect(lookupVia(SPQ, "ds:nosuch*")).rejects.toMatchObject({
+      await expect(lookupVia(SPQ, "ex:nosuch*")).rejects.toMatchObject({
         code: "EMPTY_RESULTS",
       });
     });
@@ -264,27 +268,27 @@ describe("pack lookup addressing (PROTECTED)", () => {
       // The recorded case: `*.component.meter` is a pattern over what every
       // list prints, and it matched nothing while names were the only thing a
       // prefix-less glob was tried against.
-      const out = await lookupVia(SPQ, "*.timeline");
+      const out = await lookupVia(SPQ, "*.baguette");
       expect(out.errors).toEqual([]);
-      expect(uris(out)).toEqual([`${DS}padded.timeline`]);
+      expect(uris(out)).toEqual([`${EX}padded.baguette`]);
     });
 
     it("reaches an entity that carries no name at all", async () => {
       expect(uris(await lookupVia(SPQ, "nameless.*"))).toEqual([
-        `${DS}nameless.widget`,
+        `${EX}nameless.loaf`,
       ]);
     });
 
     it("answers ONCE for an entity both its name and its local name match", async () => {
-      // `*chip` fits the name "Chip" and the local names `alpha.chip` and
-      // `zeta.chip`. The name match already reaches both, so neither is looked
+      // `*bun` fits the name "Bun" and the local names `alpha.bun` and
+      // `zeta.bun`. The name match already reaches both, so neither is looked
       // up a second time by IRI.
-      const out = await lookupVia(SPQ, "*chip");
-      expect(uris(out).sort()).toEqual([`${DS}alpha.chip`, `${DS}zeta.chip`]);
+      const out = await lookupVia(SPQ, "*bun");
+      expect(uris(out).sort()).toEqual([`${EX}alpha.bun`, `${EX}zeta.bun`]);
     });
 
     it("does not make a bare local name an address", async () => {
-      await expect(lookupVia(SPQ, "alpha.chip")).rejects.toMatchObject({
+      await expect(lookupVia(SPQ, "alpha.bun")).rejects.toMatchObject({
         code: "ENTITY_NOT_FOUND",
       });
     });
@@ -300,20 +304,20 @@ describe("pack lookup addressing (PROTECTED)", () => {
     };
 
     it("answers a pasted local name with its prefixed IRI, then the name inside it", async () => {
-      expect((await suggestionsFor("alpha.chip")).slice(0, 2)).toEqual([
-        "ds:alpha.chip",
-        "Chip",
+      expect((await suggestionsFor("alpha.bun")).slice(0, 2)).toEqual([
+        "ex:alpha.bun",
+        "Bun",
       ]);
     });
 
     it("answers a mistyped local name with the prefixed IRI it was near", async () => {
-      expect(await suggestionsFor("nameless.widgit")).toContain(
-        "ds:nameless.widget",
+      expect(await suggestionsFor("nameless.loaff")).toContain(
+        "ex:nameless.loaf",
       );
     });
 
     it("every suggestion it prints resolves", async () => {
-      const suggestions = await suggestionsFor("alpha.chip");
+      const suggestions = await suggestionsFor("alpha.bun");
       const out = await lookupVia(SPQ, ...suggestions);
       expect(out.errors).toEqual([]);
     });
@@ -324,20 +328,20 @@ describe("pack lookup addressing (PROTECTED)", () => {
   });
 
   describe("an ambiguous name answers with EVERY entity it reaches", () => {
-    // `ds:zeta.chip` is declared BEFORE `ds:alpha.chip` in the fixture, so the
+    // `ex:zeta.bun` is declared BEFORE `ex:alpha.bun` in the fixture, so the
     // store enumerates it first while IRI order puts `alpha` first. Neither of
     // these stories declares a ranking, so the order is the total `STR(?uri)`
-    // it always was — what changed is that BOTH chips come back. Both paths,
+    // it always was — what changed is that BOTH buns come back. Both paths,
     // because the resolve is generated SPARQL either way and only the field
     // fetch differs.
     it("answers with both, best first, on the sparql path", async () => {
-      const out = await lookupVia(SPQ, "Chip");
-      expect(uris(out)).toEqual([`${DS}alpha.chip`, `${DS}zeta.chip`]);
+      const out = await lookupVia(SPQ, "Bun");
+      expect(uris(out)).toEqual([`${EX}alpha.bun`, `${EX}zeta.bun`]);
     });
 
     it("answers with both, best first, on the graphql path", async () => {
-      const out = await lookupVia(GQL, "Chip");
-      expect(uris(out)).toEqual([`${DS}alpha.chip`, `${DS}zeta.chip`]);
+      const out = await lookupVia(GQL, "Bun");
+      expect(uris(out)).toEqual([`${EX}alpha.bun`, `${EX}zeta.bun`]);
     });
 
     it("agrees with itself across repeated resolves", async () => {
@@ -346,39 +350,39 @@ describe("pack lookup addressing (PROTECTED)", () => {
       // carries the ranking's judgement, and an order that varied by store
       // would make the first result mean nothing.
       const runs = await Promise.all([
-        lookupVia(SPQ, "Chip"),
-        lookupVia(SPQ, "chip"),
-        lookupVia(GQL, "CHIP"),
+        lookupVia(SPQ, "Bun"),
+        lookupVia(SPQ, "bun"),
+        lookupVia(GQL, "BUN"),
       ]);
       expect(runs.map(uris)).toEqual([
-        [`${DS}alpha.chip`, `${DS}zeta.chip`],
-        [`${DS}alpha.chip`, `${DS}zeta.chip`],
-        [`${DS}alpha.chip`, `${DS}zeta.chip`],
+        [`${EX}alpha.bun`, `${EX}zeta.bun`],
+        [`${EX}alpha.bun`, `${EX}zeta.bun`],
+        [`${EX}alpha.bun`, `${EX}zeta.bun`],
       ]);
     });
 
     it("answers with ONE entity for an unambiguous name", async () => {
       // The plural case costs the singular one nothing: a unique name still
       // returns an array of one, which is the payload it always had.
-      const out = await lookupVia(GQL, "Modal");
-      expect(uris(out)).toEqual([`${DS}modal`]);
+      const out = await lookupVia(GQL, "Focaccia");
+      expect(uris(out)).toEqual([`${EX}focaccia`]);
     });
 
     it("answers with ONE entity for an IRI, even a shared name's IRI", async () => {
       // An IRI is one entity by construction, so the IRI form keeps its
       // `LIMIT 1`: there is nothing to rank and nothing else to reach.
-      const out = await lookupVia(SPQ, "ds:zeta.chip");
-      expect(uris(out)).toEqual([`${DS}zeta.chip`]);
+      const out = await lookupVia(SPQ, "ex:zeta.bun");
+      expect(uris(out)).toEqual([`${EX}zeta.bun`]);
     });
 
     it("reaches both entities when a GLOB expands onto the shared name", async () => {
-      // The glob population is DISTINCT names, so "Chip" expands to ONE
+      // The glob population is DISTINCT names, so "Bun" expands to ONE
       // candidate — a glob was never the escape a shared name needs. Live,
       // `block lookup 'Butt*'` listed Launchpad's Button and ButtonLink while
       // the global Button appeared nowhere. Now the shared name reaches both
       // through the glob for the same reason it does through a plain name.
-      const out = await lookupVia(SPQ, "Chi*");
-      expect(uris(out)).toEqual([`${DS}alpha.chip`, `${DS}zeta.chip`]);
+      const out = await lookupVia(SPQ, "Bu*");
+      expect(uris(out)).toEqual([`${EX}alpha.bun`, `${EX}zeta.bun`]);
     });
 
     it("adds no notice — the payload IS the address", async () => {
@@ -386,11 +390,9 @@ describe("pack lookup addressing (PROTECTED)", () => {
       // notice. With every entity returned there is nothing set aside to name,
       // and a sentence restating what the payload already carries is noise.
       // The zero-record notice is untouched; only the ambiguity one is gone.
+      expect(lookupNoticeVia(SPQ, await lookupVia(SPQ, "Bun"))).toBeUndefined();
       expect(
-        lookupNoticeVia(SPQ, await lookupVia(SPQ, "Chip")),
-      ).toBeUndefined();
-      expect(
-        lookupNoticeVia(SPQ, await lookupVia(SPQ, "Modal")),
+        lookupNoticeVia(SPQ, await lookupVia(SPQ, "Focaccia")),
       ).toBeUndefined();
     });
   });
@@ -403,14 +405,14 @@ describe("a glob says what it did", () => {
   const FAMILY_TTL = Array.from(
     { length: FAMILY },
     (_, index) =>
-      `ds:swatch.${pad(index)} a ds:Component ; ds:name "swatch.${pad(index)}" .`,
+      `ex:roll.${pad(index)} a ex:Bread ; ex:bakeName "roll.${pad(index)}" .`,
   ).join("\n");
 
   let rt: PragmaRuntime;
   beforeAll(async () => {
     ({ rt } = await buildFixtureRuntime({
-      ttl: BLOCK_TTL + AMBIGUOUS_TTL + FAMILY_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: KITCHEN_TTL + BAKERY_AMBIGUOUS_TTL + FAMILY_TTL,
+      prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     }));
   });
@@ -419,22 +421,27 @@ describe("a glob says what it did", () => {
   });
 
   const lookup = (...name: string[]): Promise<LookupOutput> => {
-    const verb = compilePack(SPQ, distributionSource("t"), BLOCK_PREFIXES).find(
-      (v) => verbKey(v.path) === "sblock lookup",
-    );
+    const verb = compilePack(
+      SPQ,
+      distributionSource("t"),
+      RECIPE_PREFIXES,
+    ).find((v) => verbKey(v.path) === "sbake lookup");
     if (!verb) throw new Error("no lookup verb");
     return verb.run({ name }, rt) as Promise<LookupOutput>;
   };
-  const formatters = lookupFormatters(SPQ.lookup as PackLookup, BLOCK_PREFIXES);
+  const formatters = lookupFormatters(
+    SPQ.lookup as PackLookup,
+    RECIPE_PREFIXES,
+  );
 
   it("cuts a wide pattern at the cap and reports the true total", async () => {
-    const out = await lookup("swatch.*");
+    const out = await lookup("roll.*");
     expect(out.results).toHaveLength(GLOB_EXPANSION_CAP);
     expect(out).toMatchObject({ truncated: true, total: FAMILY });
   });
 
   it("says so in each surface's own spelling, and in the condensed body", async () => {
-    const out = await lookup("swatch.*");
+    const out = await lookup("roll.*");
     const counted = `${GLOB_EXPANSION_CAP} of ${FAMILY} matches shown.`;
     expect(formatters.notice?.(out, "cli")).toContain(counted);
     expect(formatters.notice?.(out, "cli")).toContain("`--detail summary`");
@@ -457,45 +464,45 @@ describe("a glob says what it did", () => {
   });
 
   it("counts ENTITIES: a name route and an IRI route to the same ones are one total", async () => {
-    const out = await lookup("swatch.*", "ds:swatch.*");
+    const out = await lookup("roll.*", "ex:roll.*");
     expect(out.total).toBe(FAMILY);
     expect(out.results).toHaveLength(GLOB_EXPANSION_CAP);
   });
 
   it("cuts the same fifty every time, in name order", async () => {
-    const names = (await lookup("swatch.*")).results.map((e) => e.name);
+    const names = (await lookup("roll.*")).results.map((e) => e.name);
     expect(names).toEqual(
-      Array.from({ length: GLOB_EXPANSION_CAP }, (_, i) => `swatch.${pad(i)}`),
+      Array.from({ length: GLOB_EXPANSION_CAP }, (_, i) => `roll.${pad(i)}`),
     );
-    expect(
-      (await lookup("*.0*", "swatch.*")).results.map((e) => e.name),
-    ).toEqual(names);
+    expect((await lookup("*.0*", "roll.*")).results.map((e) => e.name)).toEqual(
+      names,
+    );
   });
 
   it("says nothing about a pattern answered in full", async () => {
-    const out = await lookup("swatch.00*");
+    const out = await lookup("roll.00*");
     expect(out.results).toHaveLength(10);
     expect(out.truncated).toBeUndefined();
     expect(formatters.notice?.(out, "cli")).toBeUndefined();
   });
 
   it("counts an entry ONCE across overlapping patterns", async () => {
-    // Twenty-seven matches over twenty-five entries: `swatch.001` and
-    // `swatch.011` are each matched twice and answered once.
-    const out = await lookup("swatch.00*", "swatch.0*1", "swatch.01*");
+    // Twenty-seven matches over twenty-five entries: `roll.001` and
+    // `roll.011` are each matched twice and answered once.
+    const out = await lookup("roll.00*", "roll.0*1", "roll.01*");
     expect(out.truncated).toBeUndefined();
     expect(out.results.map((entity) => entity.name)).toHaveLength(25);
     expect(new Set(out.results.map((entity) => entity.uri)).size).toBe(25);
   });
 
   it("answers once for an entity a name pattern and an IRI pattern both reach", async () => {
-    const out = await lookup("swatch.001", "ds:swatch.001", "ds:swatch.00*");
+    const out = await lookup("roll.001", "ex:roll.001", "ex:roll.00*");
     expect(out.results).toHaveLength(10);
   });
 
   it("never cuts a literal — not even one a cut pattern also matched", async () => {
-    const last = `swatch.${pad(FAMILY - 1)}`;
-    const out = await lookup("swatch.*", last);
+    const last = `roll.${pad(FAMILY - 1)}`;
+    const out = await lookup("roll.*", last);
     expect(out.results.map((entity) => entity.name)).toContain(last);
     expect(out.results).toHaveLength(GLOB_EXPANSION_CAP + 1);
   });
