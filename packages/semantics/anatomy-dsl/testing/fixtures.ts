@@ -160,3 +160,22 @@ export const NESTED_SECRET = joinLines([
   "  styles:",
   "    gap: {password: hunter2}",
 ]);
+
+/** An anatomy with `count` distinct short keys under `styles`. */
+export function manyKeys(count: number): string {
+  const lines = ["node:", "  uri: global.component.button", "  styles:"];
+  for (let i = 0; i < count; i += 1) lines.push(`    k${i}: spacing.gap`);
+  return joinLines(lines);
+}
+
+/** Text nested `depth` flow sequences deep. */
+export function deepFlow(depth: number): string {
+  return `node: ${"[".repeat(depth)}${"]".repeat(depth)}\n`;
+}
+
+/** Text nested `depth` block mappings deep, two spaces a level. */
+export function deepBlock(depth: number): string {
+  return joinLines(
+    Array.from({ length: depth }, (_, i) => `${"  ".repeat(i)}k${i}:`),
+  );
+}

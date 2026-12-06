@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 import { LineCounter } from "yaml";
 import {
   DUPLICATE_KEY,
+  deepFlow,
   MINIMAL,
+  manyKeys,
   SECOND_DOCUMENT,
   UNCLOSED_FLOW,
   UNCLOSED_FLOW_REASON,
 } from "../../testing/fixtures.js";
 import AnatomySyntaxError from "./AnatomySyntaxError.js";
-import { MULTIPLE_DOCUMENTS_REASON } from "./constants.js";
+import {
+  MAX_FLOW_DEPTH,
+  MULTIPLE_DOCUMENTS_REASON,
+  TOO_DEEP_REASON,
+} from "./constants.js";
 import parseAnatomyDocument from "./parseAnatomyDocument.js";
 
 /** The error `parseAnatomyDocument` throws on `text`. */
@@ -53,6 +59,20 @@ describe("parseAnatomyDocument", () => {
       line: 3,
       col: 3,
     });
+  });
+
+  it("rejects text nested deeper than an anatomy, before parsing it", () => {
+    expect(catchSyntaxError(deepFlow(100_000))).toMatchObject({
+      reason: TOO_DEEP_REASON,
+      line: 1,
+      col: 7 + MAX_FLOW_DEPTH,
+    });
+  });
+
+  it("parses a 95,559-key anatomy in seconds, not minutes", () => {
+    const started = performance.now();
+    parseAnatomyDocument(manyKeys(95_559));
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 
   it("rejects a second document at its marker, in the anatomy's own words", () => {

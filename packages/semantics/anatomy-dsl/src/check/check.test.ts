@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  deepFlow,
   MINIMAL,
+  manyKeys,
   NESTED_SECRET,
   NO_NODE,
   PRIMITIVE_NOT_LAST,
@@ -34,6 +36,17 @@ describe("check", () => {
         rule: "anatomy.document",
       },
     ]);
+  });
+
+  it("checks an anatomy with 95,559 distinct keys in seconds", () => {
+    const started = performance.now();
+    expect(check({ text: manyKeys(95_559) })).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
+  it("refuses text nested 500,000 deep at once", () => {
+    const [finding] = check({ text: deepFlow(500_000) });
+    expect(finding?.rule).toBe("yaml.syntax");
   });
 
   it("never quotes a nested mapping it rejects", () => {
