@@ -115,6 +115,30 @@ pragma capabilities  # the annotated tool catalog
 pragma capabilities --format json  # the structured map
 ```
 
+## check
+
+### pragma check
+
+Check that this project's packages load, parse and serve the site contract.
+
+Runs four checks in order and reports each, exiting with a failure when any fails, so a project can run it in its gate. First, the configuration loads and every package it names is found. Second, each package is well formed: every Turtle file parses, and its data uses only classes and properties some package defines. Third, the packages are built into a store the way a sources update builds one, and the schema it serves satisfies the contract a Prism site reads: every type and field the contract names is there, and every contract field, slots included, answers for one thing of each class. Fourth, where the packages declare SHACL shapes, the validation report is counted by severity: a violation fails, a warning is reported. A parse error names its package, file and line; a shape result names the thing and the property, since the store does not record which file a statement came from. Later checks are skipped when an earlier one leaves nothing to check.
+
+Use when asked if a project works.
+
+```
+pragma check
+```
+
+- Store: storeless.
+- MCP: exposed as the `check` tool.
+
+**Examples**
+
+```bash
+pragma check
+pragma check --format json  # every finding, machine-readable
+```
+
 ## colophon
 
 ### pragma colophon
@@ -549,7 +573,7 @@ Check your environment and every setup target, globally and in this project.
 
 Reports the environment checks first, then one row per setup target — once for your home directory, once for this project. Each row is pass, fail, available (an optional integration you have not set up yet), or skip (nothing to do here, and the row says why), with the next step printed inline. Every row is named after the setup target that repairs it, except `harnesses`: a listing, per scope, of the AI harnesses found on this machine and whether this CLI's MCP server is registered in each — the ones actually found, or every harness it knows about under the verbose global flag. Needs no store; the store check boots lazily and never fails the run.
 
-Use when something is not working, to find out what.
+Use when this tool or this machine misbehaves.
 
 ```
 pragma doctor
@@ -947,6 +971,39 @@ pragma prompt lookup <name>
 
 - Store: reads the local store (`pragma sources update` builds it).
 - MCP: exposed as the `prompt_lookup` tool.
+
+## serve
+
+### pragma serve
+
+Serve the graph over GraphQL for a site to read.
+
+Answers GraphQL queries over HTTP at /graphql, from the same store and schema every read uses, until it is stopped with Ctrl-C or a termination signal. It listens on 127.0.0.1, port 5175, unless told otherwise; the address 0.0.0.0 listens on every interface. It answers queries only, and refuses mutations and subscriptions. A browser page on another origin may read the answers only when that origin is named, exactly; there is no wildcard. It prints one line with the address once it listens, and nothing per request. Introspection is on, and nothing is loaded from the network: there is no query explorer.
+
+Use when a site or another program needs the graph over GraphQL.
+
+```
+pragma serve [options]
+```
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--hostname` | `<string>` | The address to listen on (default 127.0.0.1; 0.0.0.0 for every interface). (default: 127.0.0.1) |
+| `--port` | `<number>` | The port to listen on (default 5175; 0 picks a free one). (default: 5175) |
+| `--cors` | `<string>` | An origin whose pages may read the answers, such as http://localhost:5173; repeat for more. |
+
+- Store: reads the local store (`pragma sources update` builds it).
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma serve
+pragma serve --port 4000 --cors http://localhost:5173  # for a site's dev server on another port
+pragma serve --hostname 0.0.0.0  # every interface, for a container
+```
 
 ## setup
 

@@ -52,6 +52,16 @@ Read-only.
 
 _No input parameters._
 
+### check
+
+Use when asked if a project works. Runs four checks in order and reports each, exiting with a failure when any fails, so a project can run it in its gate. First, the configuration loads and every package it names is found. Second, each package is well formed: every Turtle file parses, and its data uses only classes and properties some package defines. Third, the packages are built into a store the way a sources update builds one, and the schema it serves satisfies the contract a Prism site reads: every type and field the contract names is there, and every contract field, slots included, answers for one thing of each class. Fourth, where the packages declare SHACL shapes, the validation report is counted by severity: a violation fails, a warning is reported. A parse error names its package, file and line; a shape result names the thing and the property, since the store does not record which file a statement came from. Later checks are skipped when an earlier one leaves nothing to check.
+
+Read-only.
+
+**Input**
+
+_No input parameters._
+
 ### colophon
 
 Use when asked which packs the data comes from. Storeless — the colophon each active pack declares for its domain. With no pack telling a story, it prints the one pragma declares for itself instead; with neither, it says so. Also available as a condensed Markdown narration for agents, or as a structured JSON projection of the sections.
@@ -256,7 +266,7 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 
 ### doctor
 
-Use when something is not working, to find out what. Reports the environment checks first, then one row per setup target — once for your home directory, once for this project. Each row is pass, fail, available (an optional integration you have not set up yet), or skip (nothing to do here, and the row says why), with the next step printed inline. Every row is named after the setup target that repairs it, except `harnesses`: a listing, per scope, of the AI harnesses found on this machine and whether this CLI's MCP server is registered in each — the ones actually found, or every harness it knows about under the verbose global flag. Needs no store; the store check boots lazily and never fails the run.
+Use when this tool or this machine misbehaves. Reports the environment checks first, then one row per setup target — once for your home directory, once for this project. Each row is pass, fail, available (an optional integration you have not set up yet), or skip (nothing to do here, and the row says why), with the next step printed inline. Every row is named after the setup target that repairs it, except `harnesses`: a listing, per scope, of the AI harnesses found on this machine and whether this CLI's MCP server is registered in each — the ones actually found, or every harness it knows about under the verbose global flag. Needs no store; the store check boots lazily and never fails the run.
 
 Read-only.
 

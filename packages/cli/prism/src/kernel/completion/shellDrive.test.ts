@@ -375,6 +375,7 @@ const STRUCTURE = [
  */
 const NOUNS = [
   "capabilities",
+  "check",
   "colophon",
   "config",
   "create",
@@ -385,6 +386,7 @@ const NOUNS = [
   "ontology",
   "prompt",
   "recipe",
+  "serve",
   "setup",
   "skill",
   "sources",

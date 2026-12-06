@@ -113,6 +113,16 @@
         }
       ]
     },
+    "serve": {
+      "verbs": [
+        {
+          "v": "serve",
+          "flags": ["--hostname", "--port", "--cors"],
+          "needsStore": true,
+          "mcp": false
+        }
+      ]
+    },
     "prompt": {
       "verbs": [
         {
@@ -133,6 +143,14 @@
         {
           "v": "doctor",
           "mcp": "doctor"
+        }
+      ]
+    },
+    "check": {
+      "verbs": [
+        {
+          "v": "check",
+          "mcp": "check"
         }
       ]
     },
@@ -207,6 +225,7 @@
   "mcpSurface": {
     "tools": [
       "capabilities",
+      "check",
       "colophon",
       "config_get",
       "config_set",

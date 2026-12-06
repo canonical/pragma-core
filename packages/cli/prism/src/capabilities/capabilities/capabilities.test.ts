@@ -95,7 +95,7 @@ describe("capabilities catalog — grammar-derived, drift-guarded (PROTECTED)", 
       counts.read + counts.write + counts.orientation + counts.diagnostic,
     ).toBe(counts.total);
     expect(counts.orientation).toBe(1); // exactly `capabilities`
-    expect(counts.diagnostic).toBe(2); // `doctor` + `info`
+    expect(counts.diagnostic).toBe(3); // `doctor`, `check` + `info`
     expect(counts.write).toBe(mutating.size);
   });
 
