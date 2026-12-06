@@ -17,7 +17,7 @@ export {
 export { serializeError } from "./serialize.js";
 export type {
   ErrorCode,
+  ErrorData,
   ErrorPayload,
-  PragmaErrorData,
   Recovery,
 } from "./types.js";
