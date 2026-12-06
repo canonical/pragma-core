@@ -10,7 +10,6 @@ import {
   CompilationError,
   type CompilerResult,
   compile,
-  createStoreQueryFn,
 } from "../../lib/compiler/index.js";
 import { GRAPHQL } from "../../lib/shared/index.js";
 import {
@@ -37,14 +36,14 @@ afterEach(() => {
 
 const compileFixture = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<CompilerResult> => {
   const { store, cleanup } = await createTestStore({
     ttl,
     prefixes: PREFIXES,
   });
   cleanups.push(cleanup);
-  return compile(createStoreQueryFn(store), PREFIXES, options);
+  return compile(store, options);
 };
 
 const codes = (result: CompilerResult): string[] =>
@@ -313,7 +312,7 @@ ex:d1 a ex:Doc . ex:r1 a ex:Ref .
   const cardinality = (result: CompilerResult, property: string) =>
     result.mapped.ir.properties
       .get(`${EX}${property}`)
-      ?.classCardinality.get(`${EX}Doc`);
+      ?.classShapes.get(`${EX}Doc`);
 
   it("keeps a text property single-valued when its shape states no maximum", async () => {
     const result = await compileFixture(TTL);
@@ -328,7 +327,11 @@ ex:d1 a ex:Doc . ex:r1 a ex:Ref .
     const doc = result.schema.getType("Doc") as GraphQLObjectType;
     expect(String(doc.getFields().refs?.type)).not.toBe("Ref");
     expect(String(doc.getFields().owner?.type)).not.toBe("Ref");
-    expect(cardinality(result, "refs")).toBeUndefined();
+    // A warning shape still names the field (its hints count), but none of
+    // its constraints decide anything; a deactivated shape is not read.
+    expect(cardinality(result, "refs")).toMatchObject({ required: false });
+    expect(cardinality(result, "refs")?.minCount).toBeUndefined();
+    expect(cardinality(result, "refs")?.maxCount).toBeUndefined();
     expect(cardinality(result, "owner")).toBeUndefined();
   });
 
@@ -547,6 +550,7 @@ ex:note rdfs:label "an unrelated triple" .
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "validation",
     ]);
     expect(result.sdl).toContain("type EntityMeta");
     expect(result.sdl).toContain("type OntologyClass implements Node");

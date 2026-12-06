@@ -20,11 +20,7 @@ import {
   specifiedDirectives,
 } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../lib/compiler/index.js";
+import { type CompilerResult, compile } from "../lib/compiler/index.js";
 import type { CompilerContext } from "../lib/shared/index.js";
 import { DS_REALISTIC_TTL, MINIMAL_TTL, PREFIXES } from "../testing/index.js";
 import createGraphQLHandler from "./createGraphQLHandler.js";
@@ -41,7 +37,7 @@ afterEach(() => {
 
 const setupHandler = async (
   ttl: string,
-  compileOptions: Parameters<typeof compile>[2] = {},
+  compileOptions: Parameters<typeof compile>[1] = {},
   handlerOptions: Partial<Parameters<typeof createGraphQLHandler>[1]> = {},
 ): Promise<{
   handler: (request: Request) => Promise<Response>;
@@ -49,11 +45,7 @@ const setupHandler = async (
 }> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(
-    createStoreQueryFn(store),
-    PREFIXES,
-    compileOptions,
-  );
+  const result = await compile(store, compileOptions);
   const handler = createGraphQLHandler(result.schema, {
     context: () => result.createContext(store),
     graphiql: true,

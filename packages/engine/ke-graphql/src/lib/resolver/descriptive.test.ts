@@ -58,7 +58,7 @@ const propertyNode = (
   range: { kind: "scalar", xsd: `${XSD}string`, graphqlScalar: "String" },
   domains: [],
   functional: true,
-  classCardinality: new Map(),
+  classShapes: new Map(),
   isAnnotation: false,
   annotations: new Map(),
   ...over,
