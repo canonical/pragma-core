@@ -24,24 +24,35 @@ const REPORT_ROOTS = new Set([
 
 const printed = new WeakMap<GraphQLSchema, string>();
 
-/** The validation run each schema serves (see bindSchema). */
+/** The validation run each schema serves, per store (see bindSchema). */
 const bindings = new WeakMap<
   GraphQLSchema,
-  { run: ValidationReport | undefined }
+  WeakMap<Store, { run: ValidationReport | undefined }>
 >();
 
+/** The bindings of one schema, by store. */
+const bindingsOf = (schema: GraphQLSchema) => {
+  let byStore = bindings.get(schema);
+  if (!byStore) {
+    byStore = new WeakMap();
+    bindings.set(schema, byStore);
+  }
+  return byStore;
+};
+
 /**
- * Bind a schema to the validation run it was compiled under, so that over
- * a store without the schema plugin it refuses a newer run. A schema
- * compiled with no run in sight (from an artifact) is bound to the first
- * run it serves.
+ * Bind a schema to the validation run of the store it was compiled from,
+ * so that over that store, without the schema plugin, it refuses a newer
+ * run. A schema serves each other store from the first run it serves there,
+ * and a schema compiled with no run in sight (from an artifact) likewise.
  */
 export const bindSchema = (
   schema: GraphQLSchema,
+  store: Store,
   run: ValidationReport | undefined,
 ): void => {
   if (run !== undefined) {
-    bindings.set(schema, { run });
+    bindingsOf(schema).set(store, { run });
   }
 };
 
@@ -120,19 +131,25 @@ export const refusalFor = async (
   // under, else the first it served) and no newer one: the new data was
   // never validated against its promises.
   const current = store.api<{ schema: GraphQLSchema }>("ke-graphql")?.schema;
-  const binding = bindings.get(schema);
-  const stale = current
-    ? current !== schema && sdlOf(current) !== sdlOf(schema)
-    : binding !== undefined && binding.run !== store.validation;
-  if (stale) {
+  if (current && current !== schema && sdlOf(current) !== sdlOf(schema)) {
     return {
       reason: "schema-changed",
       message:
-        "The store reloaded into sources that do not compile to this schema, or this schema was compiled before the store's last reload and nothing shows they still do; compile it again, or serve the schema the store's plugin compiled.",
+        "The store's schema plugin compiled its current sources to a different schema than the one serving this operation; serve the plugin's current schema.",
       violations: 0,
     };
   }
-  bindings.set(schema, { run: store.validation });
+  const byStore = bindingsOf(schema);
+  const binding = byStore.get(store);
+  if (!current && binding && binding.run !== store.validation) {
+    return {
+      reason: "schema-changed",
+      message:
+        "This schema was compiled before the store's last reload, and nothing shows the store's new sources compile to it; compile it again from the store.",
+      violations: 0,
+    };
+  }
+  byStore.set(store, { run: store.validation });
   if (context.servedRun.run !== store.validation) {
     return {
       reason: "reloaded",
@@ -162,13 +179,13 @@ const CLIENT_MESSAGES: Partial<Record<StoreRefusal["reason"], string>> = {
  */
 export const refusalError = (
   refusal: StoreRefusal,
-  schema: GraphQLSchema,
+  schema?: GraphQLSchema,
 ): GraphQLError =>
   new GraphQLError(CLIENT_MESSAGES[refusal.reason] ?? refusal.message, {
     extensions: {
       code: STORE_NOT_CONFORMING,
       reason: refusal.reason,
       violations: refusal.violations,
-      ...(readMarker(schema)?.exposeReport ? refusal.details : {}),
+      ...(schema && readMarker(schema)?.exposeReport ? refusal.details : {}),
     },
   });

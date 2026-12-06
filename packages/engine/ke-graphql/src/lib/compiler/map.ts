@@ -517,6 +517,7 @@ const explainUntypable = (
  */
 const explainUnpinned = (
   state: MapperState,
+  property: PropertyNode,
   spec: ShapeSpec,
   fieldType: FieldTypeSpec,
   template: ResolverTemplate,
@@ -541,8 +542,10 @@ const explainUnpinned = (
       ? undefined
       : "add sh:nodeKind sh:BlankNode: the field answers its first blank-node value";
   }
+  // The line a shape author writes to promote an object field.
+  const line = `sh:property [ sh:path <${property.uri}> ; sh:minCount 1 ; sh:class <${rangeUri}> ; sh:nodeKind sh:IRI ]`;
   if (spec.nodeKind !== SH_IRI) {
-    return "add sh:nodeKind sh:IRI: a blank node satisfies sh:class but has no IRI to load";
+    return `add sh:nodeKind sh:IRI (a blank node satisfies sh:class but has no IRI to load): ${line}`;
   }
   const candidates = (spec.classes ?? []).filter(
     (uri) =>
@@ -550,7 +553,7 @@ const explainUnpinned = (
       (state.ir.classes.get(uri)?.ancestors.includes(rangeUri) ?? false),
   );
   if (candidates.length === 0) {
-    return `add sh:class ${getLocalName(rangeUri)} or a subclass of it: without it a value may have no type the field can return`;
+    return `add sh:class ${getLocalName(rangeUri)} or a subclass of it (without it a value may have no type the field can return): ${line}`;
   }
   const problems = candidates.map((uri) => explainUntypable(state, uri));
   return problems.includes(undefined) ? undefined : problems[0];
@@ -674,7 +677,14 @@ const buildFields = (
           validatedStore: state.validatedStore,
           requirement: spec.requirement ?? "none",
           onEmbeddedType: node.embeddable || embeddableSurface,
-          unpinned: explainUnpinned(state, spec, fieldType, template, lang),
+          unpinned: explainUnpinned(
+            state,
+            property,
+            spec,
+            fieldType,
+            template,
+            lang,
+          ),
         });
     if (
       state.validatedStore &&

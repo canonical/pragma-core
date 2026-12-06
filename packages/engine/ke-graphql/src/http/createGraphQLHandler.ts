@@ -60,6 +60,11 @@ export interface GraphQLHandlerOptions {
   /** Maximum query string length. Default: 50,000 characters. */
   maxQueryLength?: number;
   /**
+   * Maximum POST body size in bytes; a larger body is answered with a 413
+   * before it is parsed. Default: 1 MiB.
+   */
+  maxBodyBytes?: number;
+  /**
    * Maximum selection-set nesting depth (hardening). Default:
    * DEFAULT_MAX_QUERY_DEPTH. Set to 0 to disable. Bounds the unbounded
    * recursion that cyclic types otherwise allow.
@@ -204,6 +209,7 @@ export default function createGraphQLHandler(
   const introspectionEnabled = options.introspection ?? !isProduction();
   const hideSuggestions = options.hideFieldSuggestions ?? isProduction();
   const maxQueryLength = options.maxQueryLength ?? 50_000;
+  const maxBodyBytes = options.maxBodyBytes ?? 1_048_576;
   // Depth-limit rule (hardening): built once, reused across requests. 0 = off.
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_QUERY_DEPTH;
   const depthRule = maxDepth > 0 ? createDepthLimitRule(maxDepth) : undefined;
@@ -297,8 +303,34 @@ export default function createGraphQLHandler(
         operationName: url.searchParams.get("operationName"),
       };
     } else if (request.method === "POST") {
+      // GraphQL over HTTP: a POST body is JSON. Refusing any other media
+      // type also refuses the simple cross-site form posts a browser sends
+      // without a preflight.
+      const mediaType = String(request.headers.get("content-type"))
+        .split(";", 1)[0]
+        ?.trim()
+        .toLowerCase();
+      if (mediaType !== "application/json") {
+        return buildErrorResponse(
+          "A POST body must be application/json",
+          415,
+          cors,
+        );
+      }
+      const declared = Number(request.headers.get("content-length") ?? 0);
+      const text = declared > maxBodyBytes ? "" : await request.text();
+      if (
+        declared > maxBodyBytes ||
+        new TextEncoder().encode(text).length > maxBodyBytes
+      ) {
+        return buildErrorResponse(
+          `The request body exceeds ${maxBodyBytes} bytes`,
+          413,
+          cors,
+        );
+      }
       try {
-        body = (await request.json()) as GraphQLRequestBody;
+        body = JSON.parse(text) as GraphQLRequestBody;
       } catch {
         return buildErrorResponse("Invalid JSON body", 400, cors);
       }

@@ -380,7 +380,10 @@ export default function build(
   // and not embeddable unless declared otherwise. A direct instance of a
   // class declared abstract, or a blank node of a class not declared
   // embeddable, then refuses the store instead of vanishing from it.
-  const promised = extraction.validationMode === "enforce";
+  // A store that tells its definitions apart (DEFINITIONS_GRAPH) has its
+  // schema read from them alone, in any mode.
+  const promised =
+    extraction.validationMode === "enforce" || extraction.definitionsGraph;
   for (const node of classes.values()) {
     const stats = promised ? undefined : extraction.instanceStats.get(node.uri);
     const subclasses = subclassesOf.get(node.uri) ?? [];

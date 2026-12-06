@@ -219,6 +219,15 @@ describe("no cache outlives the run it was filled under", () => {
     );
   });
 
+  it("serves one schema to two stores, each from its own run", async () => {
+    const a = await fileStore(FIRST);
+    const b = await fileStore(FIRST);
+    const result = await compile(a.store);
+    for (const { store } of [a, b, a, b]) {
+      expect((await run(result, store, LOOKUP)).errors).toBeUndefined();
+    }
+  });
+
   it("refuses a context made before a reload and used after it", async () => {
     const { store, write } = await fileStore(FIRST, {
       plugin: { loaderCache: "process" },
@@ -413,6 +422,93 @@ describe("the schema reads class and property texts from the definitions", () =>
       expect(await compileFrom(true)).toBe(alone);
     },
   );
+});
+
+describe("data never changes the schema of a store with a definitions graph", () => {
+  // Data triples in the definitions vocabulary, drawn at random: a class
+  // declaration, a range that contradicts the ontology, a subclass link,
+  // a domain, a shape, a graphql: annotation.
+  const STRAYS = [
+    "ex:Zz a owl:Class .",
+    "ex:name rdfs:range xsd:integer .",
+    "ex:Owner rdfs:subClassOf ex:Thing .",
+    "ex:oname rdfs:domain ex:Thing .",
+    "ex:Extra a sh:NodeShape ; sh:targetClass ex:Owner ; sh:property [ sh:path ex:oname ; sh:maxCount 0 ] .",
+    "ex:Thing graphql:abstract true .",
+    "ex:fresh a owl:DatatypeProperty ; rdfs:domain ex:Thing .",
+  ];
+  const DATA = `${HEAD}
+    ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
+    ex:o1 a ex:Owner ; ex:oname "one" .`;
+
+  it.each<ValidationMode>(["enforce", "report"])(
+    "prints the same SDL whatever definitions the data states, under %s",
+    async (validation) => {
+      const compileWith = async (strays: string[]) => {
+        const store = await createStore({
+          sources: [
+            { content: ONTOLOGY, graph: DEFINITIONS_GRAPH },
+            { content: `${DATA}\n${strays.join("\n")}` },
+          ],
+          validation,
+        });
+        try {
+          return await compile(store);
+        } finally {
+          store.dispose();
+        }
+      };
+      const clean = await compileWith([]);
+      let seed = 7;
+      for (let round = 0; round < 6; round++) {
+        const strays = STRAYS.filter(() => {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          return seed % 2 === 0;
+        });
+        const dirty = await compileWith(strays.length > 0 ? strays : STRAYS);
+        expect(dirty.sdl).toBe(clean.sdl);
+      }
+      const all = await compileWith(STRAYS);
+      expect(all.sdl).toBe(clean.sdl);
+      expect(
+        all.diagnostics
+          .filter((d) => d.code === "V021")
+          .map((d) => d.source)
+          .sort(),
+      ).toEqual(
+        [
+          "http://example.org/Extra",
+          "http://example.org/Owner",
+          "http://example.org/Thing",
+          "http://example.org/Zz",
+          "http://example.org/fresh",
+          "http://example.org/name",
+          "http://example.org/oname",
+          undefined,
+        ].sort(),
+      );
+    },
+  );
+
+  it("refuses a store whose data types an instance with a subclass the definitions do not declare", async () => {
+    const store = await createStore({
+      sources: [
+        { content: ONTOLOGY, graph: DEFINITIONS_GRAPH },
+        {
+          content: `${HEAD}
+            ex:Sub rdfs:subClassOf ex:Owner .
+            ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o2 .
+            ex:o2 a ex:Sub ; ex:oname "two" .`,
+        },
+      ],
+      validation: "enforce",
+    });
+    cleanups.push(() => store.dispose());
+    const result = await compile(store);
+    const refusal = await storeRefusal(store, result.schema);
+    expect(refusal).toMatchObject({ reason: "hidden-instances" });
+    expect(refusal?.message).toContain("http://example.org/Sub");
+  });
 });
 
 describe("the refusal leaks nothing the report would withhold", () => {

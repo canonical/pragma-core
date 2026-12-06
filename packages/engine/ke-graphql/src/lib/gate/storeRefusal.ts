@@ -9,6 +9,7 @@ import type { GraphQLSchema } from "graphql";
 
 const SH_VIOLATION = "http://www.w3.org/ns/shacl#Violation";
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+const RDFS_SUBCLASS_OF = "http://www.w3.org/2000/01/rdf-schema#subClassOf";
 
 /** Why a schema that promises required fields non-null cannot serve a store. */
 export interface StoreRefusal {
@@ -124,6 +125,10 @@ const hiddenBySchema = new WeakMap<
   WeakMap<ValidationReport, Promise<StoreRefusal | undefined>>
 >();
 
+/** An instance as a person can find it: its IRI, or "a blank node". */
+const nameInstance = (instance: string): string =>
+  instance === "_:" ? "a blank node" : instance;
+
 const iris = (uris: readonly string[]) => uris.map((u) => `<${u}>`).join(" ");
 
 /** The first row of a SELECT, and how many distinct instances it found. */
@@ -170,11 +175,37 @@ const findHidden = async (
   if (abstract) {
     return {
       reason: "hidden-instances",
-      message: `The store holds instances no type of the schema can serve (${abstract.count} in all): ${abstract.instance === "_:" ? "a blank node" : abstract.instance} is a ${abstract.class}, which is declared abstract. Declare the class graphql:abstract false, or give the instance a concrete subclass as its type.`,
+      message: `The store holds instances no type of the schema can serve (${abstract.count} in all): ${nameInstance(abstract.instance)} is a ${abstract.class}, which is declared abstract. Declare the class graphql:abstract false, or give the instance a concrete subclass as its type.`,
       violations: 0,
       details: {
         first: { instance: abstract.instance, class: abstract.class },
         instances: abstract.count,
+      },
+    };
+  }
+  const all = iris([
+    ...served.abstract,
+    ...served.concrete,
+    ...served.embeddable,
+  ]);
+  const undeclared = await firstHidden(
+    store,
+    `SELECT ?instance ?class WHERE {
+            VALUES ?served { ${all} }
+            ?class <${RDFS_SUBCLASS_OF}>+ ?served .
+            FILTER NOT EXISTS { VALUES ?known { ${all} } FILTER(sameTerm(?class, ?known)) }
+            ?instance <${RDF_TYPE}> ?class .
+            FILTER NOT EXISTS { VALUES ?visible { ${visible} } ?instance <${RDF_TYPE}> ?visible }
+          } ORDER BY STR(?instance) STR(?class)`,
+  );
+  if (undeclared) {
+    return {
+      reason: "hidden-instances",
+      message: `The store holds instances no type of the schema can serve (${undeclared.count} in all): ${nameInstance(undeclared.instance)} is a ${undeclared.class}, a subclass of a class the schema serves that its definitions do not declare. Declare the class owl:Class in the definitions, or give the instance a declared type.`,
+      violations: 0,
+      details: {
+        first: { instance: undeclared.instance, class: undeclared.class },
+        instances: undeclared.count,
       },
     };
   }

@@ -75,6 +75,7 @@ export const serializeExtraction = (
       validationMode: extraction.validationMode,
       undeclaredSubclasses: extraction.undeclaredSubclasses,
       definedInstances: extraction.definedInstances,
+      definitionsGraph: extraction.definitionsGraph,
     } satisfies SerializedExtraction,
     null,
     0,
@@ -126,6 +127,7 @@ export const deserializeExtraction = (
       validationMode: parsed.validationMode,
       undeclaredSubclasses: parsed.undeclaredSubclasses,
       definedInstances: parsed.definedInstances,
+      definitionsGraph: parsed.definitionsGraph,
     },
   };
 };

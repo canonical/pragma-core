@@ -32,6 +32,10 @@ export default async function compile(
   });
   // A store (not a plugin hook's context) has its run in sight: the schema
   // serves that run, and refuses a newer one it was not compiled for.
-  bindSchema(result.schema, (source as Partial<Store>).validation);
+  bindSchema(
+    result.schema,
+    source as Store,
+    (source as Partial<Store>).validation,
+  );
   return result;
 }

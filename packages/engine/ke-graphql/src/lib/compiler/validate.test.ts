@@ -73,6 +73,7 @@ const buildIR = (
       validationMode: "off",
       undeclaredSubclasses: [],
       definedInstances: [],
+      definitionsGraph: false,
     },
   }) as unknown as OntologyIR;
 

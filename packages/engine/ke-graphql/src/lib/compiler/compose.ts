@@ -212,11 +212,19 @@ const guardSchema = (schema: GraphQLSchema): void => {
       resolve: GraphQLFieldResolver<unknown, CompilerContext>,
     ): GraphQLFieldResolver<unknown, CompilerContext> =>
     async (parent, args, ctx, info) => {
-      const refusal = await refusalFor(await ctx.store, info.schema, ctx);
-      if (refusal) {
-        throw refusalError(refusal, info.schema);
+      const store = await ctx.store;
+      const before = await refusalFor(store, info.schema, ctx);
+      if (before) {
+        throw refusalError(before, info.schema);
       }
-      return resolve(parent, args, ctx, info);
+      const value = await resolve(parent, args, ctx, info);
+      // Checked again once the value is in: a reload swapped in while it
+      // was being loaded refuses rather than answer from two graphs.
+      const after = await refusalFor(store, info.schema, ctx);
+      if (after) {
+        throw refusalError(after, info.schema);
+      }
+      return value;
     };
   for (const type of Object.values(schema.getTypeMap())) {
     if (!isObjectType(type) || type.name.startsWith("__")) {

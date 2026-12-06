@@ -4,11 +4,13 @@ import {
   createInverseLoader,
   createListLoader,
 } from "../dataloader/index.js";
+import { refusalError } from "../gate/index.js";
 import {
   createBoundedCache,
   DEFAULT_PROCESS_CACHE_SIZE,
 } from "../hardening/index.js";
 import type {
+  CompilerContext,
   EntityValue,
   MappedIR,
   QueryFn,
@@ -37,6 +39,15 @@ const createDefaultWarningHandler = (): RuntimeWarningHandler => {
   };
 };
 
+/** The refusal a loader raises when the store reloaded under its context. */
+const reloadedError = () =>
+  refusalError({
+    reason: "reloaded",
+    message:
+      "The store reloaded after this operation began, so its answer could mix two graphs; send the operation again.",
+    violations: 0,
+  });
+
 /**
  * Create the CompilerContext factory for a compiled MappedIR: each call
  * produces a context with fresh DataLoaders ("request" mode) or loaders
@@ -58,6 +69,7 @@ export default function createContextFactory(
   // schema that promises required fields refuses a context of an older run.
   // A lazy store (a Promise) gets request-scoped loaders: the run its
   // context will serve is not known yet.
+  const promised = mapped.ir.extraction.validationMode === "enforce";
   const cacheSize = options.processCacheSize ?? DEFAULT_PROCESS_CACHE_SIZE;
   const createCaches = () => ({
     entity: createBoundedCache<string, Promise<EntityValue | null>>(cacheSize),
@@ -79,25 +91,42 @@ export default function createContextFactory(
 
   const factory: ContextFactory = Object.assign(
     (store: Store | Promise<Store>) => {
-      // Lazy-store gate: ABox loaders await the store at query time; TBox
-      // resolvers read the frozen IR and never touch it.
-      const query: QueryFn = async (q) =>
-        (await Promise.resolve(store)).query(q as SPARQL<string>);
       const resolved = store instanceof Promise ? undefined : store;
       const caches =
         options.loaderCache === "process" && resolved
           ? cachesFor(resolved.validation)
           : undefined;
-      return {
-        entityLoader: createEntityLoader(query, mapped, caches?.entity),
-        listLoader: createListLoader(query, mapped, caches?.list),
-        inverseLoader: createInverseLoader(query, caches?.inverse),
+      const context: CompilerContext = {
+        // Replaced below: the loaders need the context they serve.
+        entityLoader: undefined as never,
+        listLoader: undefined as never,
+        inverseLoader: undefined as never,
         nameMap: mapped.nameMap,
         namespaces: mapped.namespaces,
         store,
         warn: options.onRuntimeWarning ?? createDefaultWarningHandler(),
         ...(resolved ? { servedRun: { run: resolved.validation } } : {}),
       };
+      // Lazy-store gate: ABox loaders await the store at query time; TBox
+      // resolvers read the frozen IR and never touch it. Under a schema that
+      // promises required fields, every answer the store gives is checked to
+      // come from the graph the context serves: a reload swapped in between
+      // refuses instead of mixing two graphs into one answer.
+      const query: QueryFn = async (q) => {
+        const live = await Promise.resolve(store);
+        const result = await live.query(q as SPARQL<string>);
+        if (promised) {
+          context.servedRun ??= { run: live.validation };
+          if (live.validation !== context.servedRun.run) {
+            throw reloadedError();
+          }
+        }
+        return result;
+      };
+      context.entityLoader = createEntityLoader(query, mapped, caches?.entity);
+      context.listLoader = createListLoader(query, mapped, caches?.list);
+      context.inverseLoader = createInverseLoader(query, caches?.inverse);
+      return context;
     },
     {
       clearCache(): void {

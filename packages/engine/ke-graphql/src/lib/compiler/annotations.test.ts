@@ -60,6 +60,7 @@ const makeExtraction = (
   validationMode: "off",
   undeclaredSubclasses: [],
   definedInstances: [],
+  definitionsGraph: false,
   graphqlAnnotations: [],
   ...partial,
 });

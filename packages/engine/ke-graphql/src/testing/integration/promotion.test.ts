@@ -232,6 +232,10 @@ describe("promotion on a store that enforces its shapes", () => {
       );
       expect(typeOf(result, "Doc", "owner")).toBe("Ref");
       expect(whyNot(result, "Doc", "owner")[0]).toContain(reason);
+      // The line to write, whole.
+      expect(whyNot(result, "Doc", "owner")[0]).toContain(
+        "sh:property [ sh:path <http://example.org/owner> ; sh:minCount 1 ; sh:class <http://example.org/Ref> ; sh:nodeKind sh:IRI ]",
+      );
     });
 
     it("stays nullable when a class under the range is abstract or undeclared", async () => {

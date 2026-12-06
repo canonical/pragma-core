@@ -70,6 +70,7 @@ export type DiagnosticCode =
   | "V018" // SHACL sh:datatype contradicts the property's range
   | "V019" // SHACL sh:class names a class outside the property's range
   | "V020" // SHACL sh:class narrows a range the field's type cannot narrow
+  | "V021" // a definition outside the definitions graph — ignored by the schema
   // Mapping
   | "M001" // name collision after GraphQL name mapping
   | "M002" // class local name is not a legal GraphQL name — sanitized
@@ -328,6 +329,12 @@ export interface RawExtraction {
    * a store that enforces its shapes, since that instance would vanish.
    */
   definedInstances: readonly string[];
+  /**
+   * The store loaded its definitions into DEFINITIONS_GRAPH: every
+   * definition (classes, properties, datatypes, annotations, shapes) was
+   * read from that graph alone, and the schema reads nothing from the data.
+   */
+  definitionsGraph: boolean;
 }
 
 /** A subclass axiom whose subject the schema does not project. */

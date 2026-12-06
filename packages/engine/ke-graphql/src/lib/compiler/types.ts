@@ -73,6 +73,7 @@ export interface SerializedExtraction {
   validationMode: RawExtraction["validationMode"];
   undeclaredSubclasses: RawExtraction["undeclaredSubclasses"];
   definedInstances: RawExtraction["definedInstances"];
+  definitionsGraph: RawExtraction["definitionsGraph"];
 }
 
 // ---------------------------------------------------------------------------
