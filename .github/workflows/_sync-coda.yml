@@ -8,15 +8,13 @@ on:
         description: "Trigger label for the pull request title (e.g. Daily, Manual)"
         required: true
         type: string
-      allow_shrink:
-        description: "Bypass the fail-closed content-loss guards for an intentional large deletion"
-        required: false
-        default: false
+      allow-shrink:
+        description: "true bypasses the fail-closed content-loss guards, for an intentional large deletion; false keeps them."
+        required: true
         type: boolean
-      allow_malformed_rows:
-        description: "Sync anyway despite upstream rows whose uri is present but malformed"
-        required: false
-        default: false
+      allow-malformed-rows:
+        description: "true syncs past upstream rows whose uri is present but malformed, leaving their subjects out; false stops the sync on them."
+        required: true
         type: boolean
 
 jobs:
@@ -28,7 +26,7 @@ jobs:
     environment: sync
     defaults:
       run:
-        # design-system was absorbed into this folder; every relative path below is inside it.
+        # Every relative path below is inside the design-system package.
         working-directory: packages/semantics/design-system
     # contents: write — push the regenerated data/ back to the branch.
     # Without this the default GITHUB_TOKEN is read-only and `git push` fails
@@ -40,24 +38,24 @@ jobs:
       # Escape hatch consumed by the transform delta guards
       # (src/transform/deltaGuards.ts) and the content-loss script
       # (src/scripts/checkDataDeletion.ts).
-      SYNC_ALLOW_SHRINK: ${{ inputs.allow_shrink && '1' || '0' }}
+      SYNC_ALLOW_SHRINK: ${{ inputs.allow-shrink && '1' || '0' }}
       # Separate escape hatch for the malformed-row guard
       # (src/transform/deltaGuards.ts): allowing an intentional mass deletion
       # must not also wave through rows the source is losing by accident.
-      SYNC_ALLOW_MALFORMED_ROWS: ${{ inputs.allow_malformed_rows && '1' || '0' }}
+      SYNC_ALLOW_MALFORMED_ROWS: ${{ inputs.allow-malformed-rows && '1' || '0' }}
     steps:
       # SUPERHUMAN_DOCS_SYNC_TOKEN, not GITHUB_TOKEN: GitHub starts no workflow for a push or a
       # pull request made with the workflow's own token, so the pull request checks would never run on the sync
       # pull request and auto-merge would wait forever.
       - name: Check out the repository with the sync token
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.SUPERHUMAN_DOCS_SYNC_TOKEN }}
           # Persist the token so the later `git push` is authenticated with it.
           persist-credentials: true
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
 

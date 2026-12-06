@@ -86,7 +86,7 @@ The generated repository receives no copy of the CI machinery. Its four workflow
     build-command: bunx lerna run build:all
 ```
 
-Every input of a shared action is written in the workflow; none has a default. Every workflow starts from `permissions: {}` and each job names the access it needs, and only the release push keeps its checkout credentials. All actions are pinned by commit with the tag beside it, from one place in this generator, `src/shared/ciActions.ts`. In a generated repository, Renovate's shared preset groups the pragma-core pins into one pull request per core release.
+Every input of a shared action is written in the workflow; none has a default. Every workflow starts from `permissions: {}` and each job names the access it needs, and only the release push keeps its checkout credentials. All actions are pinned by commit with the tag beside it, from one place in this generator, `src/shared/constants.ts`. In a generated repository, Renovate's shared preset groups the pragma-core pins into one pull request per core release.
 
 ## Post-Setup Actions
 

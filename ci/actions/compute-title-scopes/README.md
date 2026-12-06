@@ -26,7 +26,7 @@ Nothing: it reads the root `package.json` `workspaces` and each matched package'
 ```yaml
 - id: scopes
   uses: canonical/pragma-core/ci/actions/compute-title-scopes@<full sha> # <core tag>
-- uses: amannn/action-semantic-pull-request@<full sha> # v6
+- uses: amannn/action-semantic-pull-request@<full sha> # v6.1.4
   with:
     scopes: ${{ steps.scopes.outputs.scopes }}
 ```

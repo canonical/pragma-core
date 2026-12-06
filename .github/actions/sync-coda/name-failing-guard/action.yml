@@ -9,4 +9,4 @@ runs:
       # same failure.
       if: always()
       shell: bash
-      run: ${{ github.action_path }}/name-failing-guard.sh
+      run: '"$GITHUB_ACTION_PATH/name-failing-guard.sh"'

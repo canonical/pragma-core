@@ -1,3 +1,13 @@
+// The closed type vocabulary, which must stay in step with the `types:` input
+// given to `amannn/action-semantic-pull-request` in the title lint workflow: that job
+// decides which titles are legal, this one labels them.
+const TYPES = ["feat", "fix", "docs", "refactor", "chore", "test", "ci", "revert"];
+const BREAKING = "breaking";
+// Only consulted when a label is missing from the repository, so a
+// freshly generated repo labels its first PR correctly.
+const COLORS = Object.fromEntries(TYPES.map((type) => [type, "b3c5d7"]));
+COLORS[BREAKING] = "b60205";
+
 /**
  * Reconciles a pull request's managed type labels against its title.
  *
@@ -14,17 +24,6 @@
  * @note Impure — reads a pull request and writes its labels through the
  * GitHub API.
  */
-
-// The closed type vocabulary, which must stay in step with the `types:` input
-// given to `amannn/action-semantic-pull-request` in the title lint workflow: that job
-// decides which titles are legal, this one labels them.
-const TYPES = ["feat", "fix", "docs", "refactor", "chore", "test", "ci", "revert"];
-const BREAKING = "breaking";
-// Only consulted when a label is missing from the repository, so a
-// freshly generated repo labels its first PR correctly.
-const COLORS = Object.fromEntries(TYPES.map((type) => [type, "b3c5d7"]));
-COLORS[BREAKING] = "b60205";
-
 async function applyTypeLabel({ github, context, core }) {
   const { owner, repo } = context.repo;
   // Read the pull request as it stands NOW, not as the event payload
