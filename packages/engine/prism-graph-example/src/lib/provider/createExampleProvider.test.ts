@@ -971,7 +971,7 @@ describe("_meta.slots", () => {
     });
   });
 
-  it("never names a node as its own parent, and examines at most sixteen references", async () => {
+  it("never names a node as its own parent, and finds a real parent behind dangling references", async () => {
     const gone = Array.from({ length: 16 }, (_, index) => ({
       ref: `urn:gone:${String(index).padStart(2, "0")}`,
     }));
@@ -1010,7 +1010,7 @@ describe("_meta.slots", () => {
         _meta: { slots: { parent: { name: "isPartOf", value: "urn:e2" } } },
       },
       crowded: {
-        _meta: { slots: { parent: { name: "isPartOf", value: "urn:e1" } } },
+        _meta: { slots: { parent: { name: "broader", value: "urn:zz-real" } } },
       },
     });
   });

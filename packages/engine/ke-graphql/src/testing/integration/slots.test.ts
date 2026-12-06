@@ -237,11 +237,14 @@ describe("slots from the defaults alone", () => {
     expect(pong.parent).toMatchObject({ node: { uri: `${EX}ping` } });
   });
 
-  it("examines at most sixteen IRIs of one property before moving on", async () => {
-    // Sixteen IRIs that name nothing sort before the one that names a node,
-    // so the property is given up on and the next default answers.
+  it("finds a real parent behind many IRIs that name nothing", async () => {
+    // Sixteen dangling IRIs sort before the one that names a node: none of
+    // them changes the answer.
     const crowded = (await slotsOf("crowded")) as Record<string, unknown>;
-    expect(crowded.parent).toMatchObject({ name: "isPartOf" });
+    expect(crowded.parent).toMatchObject({
+      name: "broader",
+      node: { uri: `${EX}zz-real` },
+    });
   });
 
   it("skips a blank node and falls through to the next default", async () => {

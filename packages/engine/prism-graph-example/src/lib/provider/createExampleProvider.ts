@@ -32,7 +32,6 @@ import {
   LATITUDE,
   LOCATION,
   LONGITUDE,
-  MAX_POINTER_CANDIDATES,
   META_CLASS_URI,
   PART_OF_NETWORK,
   PLATFORM_COUNT,
@@ -315,8 +314,8 @@ export const createExampleProvider = (
   /**
    * The fact one pointer slot answers with: the first predicate in the chain
    * with a literal answers with its least one; otherwise its references are
-   * tried in code-point order, at most MAX_POINTER_CANDIDATES of them and
-   * never the node itself, and the first that names a node answers. A
+   * tried in code-point order, never the node itself, and the first that
+   * names a node answers. A
    * reference that names nothing is skipped, so the slot never points at
    * nothing.
    */
@@ -329,9 +328,7 @@ export const createExampleProvider = (
       if (literals !== undefined) {
         return factView(localName(predicate), literals, null);
       }
-      for (const iri of refs
-        .filter((ref) => ref !== source.uri)
-        .slice(0, MAX_POINTER_CANDIDATES)) {
+      for (const iri of refs.filter((ref) => ref !== source.uri)) {
         const node = viewByUri.get(iri) ?? nullableClassView(iri);
         if (node !== null) {
           return factView(localName(predicate), iri, node);

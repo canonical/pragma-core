@@ -59,11 +59,12 @@ import {
 const ONTOLOGY_CLASS_TYPENAME = "OntologyClass";
 
 /**
- * How many IRIs of one property a pointer slot examines before it moves on,
- * so a property holding thousands of IRIs that name nothing cannot stall a
- * request.
+ * An engine limit, not a rule of the contract: how many IRIs of one property
+ * a pointer slot loads, in one batch, so a hostile value list cannot stall a
+ * request. Far above any real property's values; past it the IRIs that sort
+ * last are not tried.
  */
-const MAX_POINTER_CANDIDATES = 16;
+const MAX_POINTER_CANDIDATES = 1000;
 
 /** The defaults of the pointer slots that have one. */
 const PARENT_DEFAULTS = [SKOS_BROADER, DCTERMS_IS_PART_OF];
@@ -249,8 +250,9 @@ export default function buildSlotsSchema(
   /**
    * The fact one pointer slot answers with. The chain is walked in order: a
    * predicate with a literal answers with its literals; otherwise its IRIs,
-   * other than the node's own, are tried in code-point order, at most
-   * MAX_POINTER_CANDIDATES of them, and the first that names a node answers.
+   * other than the node's own, are loaded in one batch (up to the engine's
+   * MAX_POINTER_CANDIDATES) and the first in code-point order that names a
+   * node answers.
    * A predicate whose IRIs name no node is skipped, so the slot never points
    * at nothing, and is null when no predicate answers. A single- and a
    * multi-valued property read the same way.

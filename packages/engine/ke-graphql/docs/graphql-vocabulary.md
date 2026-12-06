@@ -169,8 +169,9 @@ this compiler and any other provider against them. The four pointer slots and ea
 name of the property on the node's class (as `ClassProperty.name` gives it), a total display
 `value(lang)`, and the `node` the value names. A pointer slot walks its chain in order: a predicate
 with a literal answers with its literals; otherwise its IRIs, never the node's own, are tried in
-code-point order, at most sixteen of them in one batch through the entity loader, and the first
-that names a node (as `node(id:)` resolves it) answers. Parents may form a cycle; a client walking
+code-point order, loaded in one batch through the entity loader, and the first that names a node
+(as `node(id:)` resolves it) answers. An engine limit, not a rule of the contract, stops the batch
+at 1,000 IRIs of one property, so a hostile value list cannot stall a request. Parents may form a cycle; a client walking
 `parent` bounds its walk. An IRI that names no node is skipped,
 so a slot never points at nothing and is null when no predicate answers. A single- and a
 multi-valued property read the same way.

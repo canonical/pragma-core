@@ -93,8 +93,8 @@ ancestor. Where no rule is stated, a standard-vocabulary default answers.
 A slot's rule heads its chain and its default follows, so an instance that lacks the named property
 still answers from the default. `EntityFact.name` is the name the property answers to on the node's class,
 as `ClassProperty.name` gives it; `EntityFact.value` is total; `EntityFact.node` is the node the value names.
-A pointer slot answers with its least literal (by lexical form), or with the first IRI, in
-code-point order and among at most sixteen, that names a node and is not the node itself; an IRI
+A pointer slot answers with its literal (the least by lexical form among several string literals),
+or with the first IRI, in code-point order, that names a node and is not the node itself; an IRI
 that names nothing is skipped, so a single- and a multi-valued property read the same way and a
 slot never points at nothing. Parents may still form a cycle (a's parent b, b's parent a), so a
 client walking `parent` must bound its walk.

@@ -63,7 +63,7 @@ describe("buildSlotsSchema", () => {
     }
   });
 
-  it("loads a pointer's candidate IRIs in one batch, at most sixteen of them", async () => {
+  it("loads a pointer's candidate IRIs in one batch, up to the engine's limit", async () => {
     const { store, cleanup } = await createTestStore({
       ttl: MINIMAL_TTL,
       prefixes: PREFIXES,
@@ -76,8 +76,8 @@ describe("buildSlotsSchema", () => {
       });
       const slots = buildSlotsSchema(mapped, nodeInterface);
       const iris = Array.from(
-        { length: 40 },
-        (_, index) => `urn:gone:${String(index).padStart(2, "0")}`,
+        { length: 1500 },
+        (_, index) => `urn:gone:${String(index).padStart(4, "0")}`,
       );
       const orphan: EntityValue = {
         uri: "urn:orphan",
@@ -110,7 +110,7 @@ describe("buildSlotsSchema", () => {
       expect(result.errors).toBeUndefined();
       expect(result.data?.orphan).toEqual({ parent: null });
       expect(loadMany).toHaveBeenCalledTimes(1);
-      expect(loadMany).toHaveBeenCalledWith(iris.slice(0, 16));
+      expect(loadMany).toHaveBeenCalledWith(iris.slice(0, 1000));
     } finally {
       cleanup();
     }
