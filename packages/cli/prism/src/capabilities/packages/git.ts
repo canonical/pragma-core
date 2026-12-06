@@ -78,7 +78,9 @@ function inspectTree(source: GitSource, entries: readonly TreeEntry[]): void {
       refuse(`${entry.path} is a ${entry.type}, not a file`);
     if (entry.size > PACKAGE_LIMITS.maxFileBytes) {
       refuse(
-        `${entry.path} is ${entry.size} bytes, over the ${PACKAGE_LIMITS.maxFileBytes}-byte limit for one file`,
+        Number.isFinite(entry.size)
+          ? `${entry.path} is ${entry.size} bytes, over the ${PACKAGE_LIMITS.maxFileBytes}-byte limit for one file`
+          : `${entry.path} is over the ${PACKAGE_LIMITS.maxFileBytes}-byte limit for one file`,
       );
     }
     total += entry.size;
@@ -114,9 +116,13 @@ function fetchInto(
   const staging = join(repo, `.staging-${randomBytes(8).toString("hex")}`);
   let commit: string;
   try {
+    const prefix = source.subpath === undefined ? "" : `${source.subpath}/`;
     commit = fetchRevision(source.url, what, staging, {
-      ...(source.subpath === undefined ? {} : { subpath: source.subpath }),
+      // A plain prefix test, never a pathspec: a subpath is matched as the
+      // characters it is, so nothing escapes the inspection.
+      include: (path) => path.startsWith(prefix),
       inspect: (entries) => inspectTree(source, entries),
+      blobLimit: PACKAGE_LIMITS.maxFileBytes,
     });
   } catch (error) {
     rmSync(staging, { recursive: true, force: true });
