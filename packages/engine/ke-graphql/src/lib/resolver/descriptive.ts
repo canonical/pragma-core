@@ -68,6 +68,18 @@ export type AnnotatedSourceField = keyof Pick<
   | "versionFrom"
 >;
 
+/** Every annotated source term, in one list. */
+const ANNOTATED_SOURCE_FIELDS: readonly AnnotatedSourceField[] = [
+  "titleFrom",
+  "labelFrom",
+  "commentFrom",
+  "definitionFrom",
+  "locationFrom",
+  "parentFrom",
+  "statusFrom",
+  "versionFrom",
+];
+
 /**
  * The class's annotated source predicate for one field or slot: the class's
  * own declaration wins, else the nearest ancestor's — annotating a root class
@@ -81,17 +93,47 @@ export const selectAnnotatedSource = (
   classUri: string | undefined,
   ir: OntologyIR,
   field: AnnotatedSourceField,
-): string | undefined => {
-  if (classUri === undefined) {
-    return undefined;
+): string | undefined =>
+  classUri === undefined
+    ? undefined
+    : selectAnnotatedSources(classUri, ir)[field];
+
+/** Every annotated source of a class, found in one walk, by frozen IR. */
+const sourcesByIr = new WeakMap<
+  OntologyIR,
+  Map<string, Partial<Record<AnnotatedSourceField, string>>>
+>();
+
+/**
+ * Every annotated source a class resolves to, by the rule of
+ * {@link selectAnnotatedSource}, in one walk up the superclass graph, kept
+ * per compiled IR: the walk is linear in the class's ancestors, and runs once
+ * per class however many fields read it.
+ */
+const selectAnnotatedSources = (
+  classUri: string,
+  ir: OntologyIR,
+): Partial<Record<AnnotatedSourceField, string>> => {
+  let cache = sourcesByIr.get(ir);
+  if (cache === undefined) {
+    cache = new Map();
+    sourcesByIr.set(ir, cache);
   }
+  const cached = cache.get(classUri);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const sources: Partial<Record<AnnotatedSourceField, string>> = {};
   const seen = new Set<string>([classUri]);
   let level = [classUri];
   while (level.length > 0) {
     for (const uri of [...level].sort()) {
-      const value = ir.graphql.classes.get(uri)?.[field];
-      if (value !== undefined) {
-        return value;
+      const overlay = ir.graphql.classes.get(uri) ?? {};
+      for (const field of ANNOTATED_SOURCE_FIELDS) {
+        const value = overlay[field];
+        if (value !== undefined && sources[field] === undefined) {
+          sources[field] = value;
+        }
       }
     }
     const next: string[] = [];
@@ -105,7 +147,8 @@ export const selectAnnotatedSource = (
     }
     level = next;
   }
-  return undefined;
+  cache.set(classUri, sources);
+  return sources;
 };
 
 /** The predicate chains of the four descriptive fields of one class. */
