@@ -12,6 +12,7 @@ import {
   type GraphQLField,
   type GraphQLNamedType,
   type GraphQLSchema,
+  GraphQLString,
   getNamedType,
   graphql,
   isAbstractType,
@@ -165,6 +166,40 @@ describe("a refused store withholds its data on every path", () => {
     expect(
       ("errors" in answer ? answer.errors : [])?.map((e) => e.extensions?.code),
     ).toContain("STORE_NOT_CONFORMING");
+  });
+
+  it("refuses an extension field on an entity type, which may read the store itself", async () => {
+    const store = await createStore({
+      sources: [
+        { content: DEFINITIONS, graph: DEFINITIONS_GRAPH },
+        { content: BROKEN },
+      ],
+      validation: "enforce",
+    });
+    stores.push(store);
+    const result = await compile(store, {
+      extensions: {
+        Thing: {
+          ownerSecret: {
+            type: GraphQLString,
+            resolve: async () => {
+              const answer = await store.query(
+                "SELECT ?v WHERE { ?o <http://example.org/secret> ?v }" as never,
+              );
+              return (answer as { bindings: { v: string }[] }).bindings[0]?.v;
+            },
+          },
+        },
+      },
+    });
+    const answer = await graphql({
+      schema: result.schema,
+      source:
+        "{ validation { results { edges { node { focus { ... on Thing { uri ownerSecret } } } } } } }",
+      contextValue: result.createContext(store),
+    });
+    expect(JSON.stringify(answer.data)).not.toContain("s3cr3t");
+    expect(answer.errors?.[0]?.extensions?.code).toBe("STORE_NOT_CONFORMING");
   });
 
   it("refuses the loaders that find more entities", async () => {

@@ -174,23 +174,6 @@ const buildProvenanceHeader = (options: ComposeOptions): string =>
  * @note Impure — replaces the resolvers of the gated fields.
  */
 const guardSchema = (schema: GraphQLSchema): void => {
-  const guard =
-    (
-      resolve: GraphQLFieldResolver<unknown, CompilerContext>,
-    ): GraphQLFieldResolver<unknown, CompilerContext> =>
-    async (parent, args, ctx, info) => {
-      const store = await ctx.store;
-      const before = refusalFor(store, ctx);
-      if (before) {
-        throw refusalError(before, info.schema);
-      }
-      const value = await resolve(parent, args, ctx, info);
-      const after = refusalFor(store, ctx);
-      if (after) {
-        throw refusalError(after, info.schema);
-      }
-      return value;
-    };
   const query = schema.getQueryType() as GraphQLObjectType;
   for (const field of Object.values(query.getFields())) {
     if (!UNGATED_ROOTS.has(field.name)) {
@@ -210,6 +193,30 @@ const guardSchema = (schema: GraphQLSchema): void => {
     );
   }
 };
+
+/**
+ * A resolver that asks whether the store can be served to this context
+ * before and after it runs (see guardSchema). Also put on every extension
+ * field of an entity type: its resolver is the consumer's, and may read the
+ * store directly rather than through the sealed entity.
+ */
+const guard =
+  <TSource>(
+    resolve: GraphQLFieldResolver<TSource, CompilerContext>,
+  ): GraphQLFieldResolver<TSource, CompilerContext> =>
+  async (parent, args, ctx, info) => {
+    const store = await ctx.store;
+    const before = refusalFor(store, ctx);
+    if (before) {
+      throw refusalError(before, info.schema);
+    }
+    const value = await resolve(parent, args, ctx, info);
+    const after = refusalFor(store, ctx);
+    if (after) {
+      throw refusalError(after, info.schema);
+    }
+    return value;
+  };
 
 /** Composition output: the schema (null on C003 failure) and its SDL. */
 export interface ComposedSchema {
@@ -469,7 +476,10 @@ export default function compose(
               });
               continue;
             }
-            generated[name] = config;
+            generated[name] = {
+              ...config,
+              resolve: guard(config.resolve ?? defaultFieldResolver),
+            };
           }
           return generated;
         },
