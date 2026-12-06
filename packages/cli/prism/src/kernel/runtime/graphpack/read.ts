@@ -116,13 +116,9 @@ export async function readPack(dir: string): Promise<StoreSession> {
   // `loaderCache: "process"` shares the DataLoader caches across every context
   // for this immutable store's lifetime (the MCP p95 win) — sound because the
   // store never mutates between reloads. PR7 relies on it.
-  //
-  // `validationReport: false`: this store is created with validation off, so
-  // the report types would answer null on every query. They are left out of
-  // the schema rather than served empty; `check` reads the report itself.
   const compiled = compileFromExtraction(
     readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
-    { loaderCache: "process", validationReport: false },
+    { loaderCache: "process" },
   );
 
   // Guard against a corrupt or TRUNCATED `data.nq` beside an intact manifest:
