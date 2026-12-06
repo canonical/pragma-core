@@ -5,4 +5,5 @@
 ds:global.modifier.completed a ds:SemanticModifier;
     ds:name "Completed";
     ds:summary "";
+    ds:sort 3.0;
     ds:modifierFamily ds:global.modifier_family.lifecycle.

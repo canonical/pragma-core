@@ -5,4 +5,5 @@
 ds:global.modifier.warning a ds:SemanticModifier;
     ds:name "Warning";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.severity.

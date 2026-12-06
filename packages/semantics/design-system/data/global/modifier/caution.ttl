@@ -5,4 +5,5 @@
 ds:global.modifier.caution a ds:SemanticModifier;
     ds:name "Caution";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.anticipation.

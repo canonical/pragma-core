@@ -1,0 +1,318 @@
+@prefix schema: <https://schema.org/> .
+@prefix shape:  <https://example.com/catalogue/shape/> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ═══════════════════════════════════════════════════════════════
+# SHACL SHAPES FOR THE CATALOGUE
+# ═══════════════════════════════════════════════════════════════
+#
+# Schema.org ships no shapes; these are written for this catalogue. They state
+# what a valid record of each class looks like, and every requirement is met
+# by the records in data/ (the package test fails on any violation).
+#
+# Presentation: sh:name, sh:order and sh:group say how a property is shown
+# as a fact on a page. They validate nothing. Orders are unique per class and
+# run through the groups in their own order.
+#
+# Shapes:
+#   NamedShape        — the name and description of every record class
+#   ProductShape      — a product or a product group
+#   VariantShape      — a product that is a variant of a group
+#   ProductGroupShape — a group and its variants
+#   BrandShape        — a brand
+#   OrganizationShape — an organisation and its brands
+#   OfferShape        — price, currency, availability, seller
+#   ReviewShape       — body, rating, the item reviewed
+# ═══════════════════════════════════════════════════════════════
+
+# ── Property groups ──
+
+shape:identity a sh:PropertyGroup ;
+    rdfs:label "Identity" ;
+    sh:order 0 .
+
+shape:terms a sh:PropertyGroup ;
+    rdfs:label "Terms" ;
+    sh:order 1 .
+
+shape:connections a sh:PropertyGroup ;
+    rdfs:label "Connections" ;
+    sh:order 2 .
+
+# ── Every record class ──
+
+# A record has a name, in English and optionally in French, at most one per
+# language; a description follows the same rule but may be absent. The
+# ItemAvailability members take their labels from the vocabulary, not from
+# schema:name, so they are not targeted.
+shape:NamedShape a sh:NodeShape ;
+    sh:targetClass schema:Product , schema:Brand , schema:Organization , schema:Offer , schema:Review ;
+    sh:property [
+        sh:path schema:name ;
+        sh:name "Name" ;
+        sh:group shape:identity ;
+        sh:order 0 ;
+        sh:minCount 1 ;
+        sh:datatype rdf:langString ;
+        sh:languageIn ( "en" "fr" ) ;
+        sh:uniqueLang true ;
+        sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "A record needs a name in English, and at most one name per language." ;
+    ] , [
+        sh:path schema:description ;
+        sh:name "Description" ;
+        sh:group shape:identity ;
+        sh:order 1 ;
+        sh:datatype rdf:langString ;
+        sh:languageIn ( "en" "fr" ) ;
+        sh:uniqueLang true ;
+        sh:message "A description is language-tagged, in English or French, at most one per language." ;
+    ] .
+
+# ── Products and groups ──
+
+shape:ProductShape a sh:NodeShape ;
+    sh:targetClass schema:Product ;
+    sh:property [
+        sh:path schema:sku ;
+        sh:name "SKU" ;
+        sh:group shape:identity ;
+        sh:order 2 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A product has at most one SKU, as text." ;
+    ] , [
+        sh:path schema:category ;
+        sh:name "Category" ;
+        sh:group shape:identity ;
+        sh:order 3 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A product or group has exactly one category, as text." ;
+    ] , [
+        sh:path schema:releaseDate ;
+        sh:name "Released" ;
+        sh:group shape:identity ;
+        sh:order 4 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:date ;
+        sh:message "A product has at most one release date, as a date." ;
+    ] , [
+        sh:path schema:offers ;
+        sh:name "Offers" ;
+        sh:group shape:terms ;
+        sh:order 10 ;
+        sh:class schema:Offer ;
+        sh:message "A product's offers are offers." ;
+    ] , [
+        sh:path schema:isVariantOf ;
+        sh:name "Variant of" ;
+        sh:group shape:connections ;
+        sh:order 20 ;
+        sh:maxCount 1 ;
+        sh:class schema:ProductGroup ;
+        sh:message "A product is a variant of at most one product group." ;
+    ] , [
+        sh:path schema:brand ;
+        sh:name "Brand" ;
+        sh:group shape:connections ;
+        sh:order 21 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class schema:Brand ;
+        sh:message "A product or group has exactly one brand." ;
+    ] , [
+        sh:path schema:manufacturer ;
+        sh:name "Manufacturer" ;
+        sh:group shape:connections ;
+        sh:order 22 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class schema:Organization ;
+        sh:message "A product or group has exactly one manufacturer, an organisation." ;
+    ] , [
+        sh:path schema:review ;
+        sh:name "Reviews" ;
+        sh:group shape:connections ;
+        sh:order 24 ;
+        sh:class schema:Review ;
+        sh:message "A product's reviews are reviews." ;
+    ] , [
+        sh:path schema:isRelatedTo ;
+        sh:name "Related" ;
+        sh:group shape:connections ;
+        sh:order 25 ;
+        sh:class schema:Product ;
+        sh:message "A related product is a product." ;
+    ] , [
+        sh:path schema:isSimilarTo ;
+        sh:name "Similar" ;
+        sh:group shape:connections ;
+        sh:order 26 ;
+        sh:class schema:Product ;
+        sh:message "A similar product is a product." ;
+    ] .
+
+# A variant is what is sold: it has a SKU and a release date. The hints for
+# both are on ProductShape.
+shape:VariantShape a sh:NodeShape ;
+    sh:targetSubjectsOf schema:isVariantOf ;
+    sh:property [
+        sh:path schema:sku ;
+        sh:minCount 1 ;
+        sh:message "A variant has a SKU." ;
+    ] , [
+        sh:path schema:releaseDate ;
+        sh:minCount 1 ;
+        sh:message "A variant has a release date." ;
+    ] .
+
+shape:ProductGroupShape a sh:NodeShape ;
+    sh:targetClass schema:ProductGroup ;
+    sh:property [
+        sh:path schema:hasVariant ;
+        sh:name "Variants" ;
+        sh:group shape:connections ;
+        sh:order 23 ;
+        sh:minCount 1 ;
+        sh:class schema:Product ;
+        sh:message "A product group has at least one variant, a product." ;
+    ] , [
+        sh:path schema:isVariantOf ;
+        sh:maxCount 0 ;
+        sh:message "A product group is not a variant of another." ;
+    ] .
+
+# ── Brands and organisations ──
+
+shape:BrandShape a sh:NodeShape ;
+    sh:targetClass schema:Brand ;
+    sh:property [
+        sh:path schema:description ;
+        sh:minCount 1 ;
+        sh:message "A brand says what it covers." ;
+    ] .
+
+shape:OrganizationShape a sh:NodeShape ;
+    sh:targetClass schema:Organization ;
+    sh:property [
+        sh:path schema:description ;
+        sh:minCount 1 ;
+        sh:message "An organisation says what it does." ;
+    ] , [
+        sh:path schema:brand ;
+        sh:name "Brands" ;
+        sh:group shape:connections ;
+        sh:order 20 ;
+        sh:class schema:Brand ;
+        sh:message "An organisation's brands are brands." ;
+    ] .
+
+# ── Offers ──
+
+shape:OfferShape a sh:NodeShape ;
+    sh:targetClass schema:Offer ;
+    sh:property [
+        sh:path schema:sku ;
+        sh:name "Seller's SKU" ;
+        sh:group shape:identity ;
+        sh:order 2 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "An offer has at most one SKU, as text." ;
+    ] , [
+        sh:path schema:price ;
+        sh:name "Price" ;
+        sh:group shape:terms ;
+        sh:order 10 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ;
+        sh:message "An offer has exactly one price, a decimal of zero or more." ;
+    ] , [
+        sh:path schema:priceCurrency ;
+        sh:name "Currency" ;
+        sh:group shape:terms ;
+        sh:order 11 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[A-Z]{3}$" ;
+        sh:message "An offer has exactly one currency, as a three-letter ISO 4217 code." ;
+    ] , [
+        sh:path schema:availability ;
+        sh:name "Availability" ;
+        sh:group shape:terms ;
+        sh:order 12 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:in (
+            schema:BackOrder schema:Discontinued schema:InStock schema:InStoreOnly
+            schema:LimitedAvailability schema:MadeToOrder schema:OnlineOnly schema:OutOfStock
+            schema:PreOrder schema:PreSale schema:Reserved schema:SoldOut
+        ) ;
+        sh:message "An offer has exactly one availability, one of the twelve ItemAvailability values." ;
+    ] , [
+        sh:path schema:validFrom ;
+        sh:name "Valid from" ;
+        sh:group shape:terms ;
+        sh:order 13 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:date ;
+        sh:message "An offer has exactly one start date, as a date." ;
+    ] , [
+        sh:path schema:seller ;
+        sh:name "Seller" ;
+        sh:group shape:connections ;
+        sh:order 20 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class schema:Organization ;
+        sh:message "An offer has exactly one seller, an organisation." ;
+    ] , [
+        sh:path [ sh:inversePath schema:offers ] ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "An offer is an offer of exactly one product." ;
+    ] .
+
+# ── Reviews ──
+
+shape:ReviewShape a sh:NodeShape ;
+    sh:targetClass schema:Review ;
+    sh:property [
+        sh:path schema:reviewBody ;
+        sh:name "Review" ;
+        sh:group shape:identity ;
+        sh:order 2 ;
+        sh:minCount 1 ;
+        sh:datatype rdf:langString ;
+        sh:uniqueLang true ;
+        sh:message "A review has a body, at most one per language." ;
+    ] , [
+        sh:path schema:reviewRating ;
+        sh:name "Rating" ;
+        sh:group shape:identity ;
+        sh:order 3 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[1-5] out of 5$" ;
+        sh:message "A review has exactly one rating, written as \"N out of 5\" with N from 1 to 5." ;
+    ] , [
+        sh:path schema:itemReviewed ;
+        sh:name "Reviewed item" ;
+        sh:group shape:connections ;
+        sh:order 20 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class schema:Product ;
+        sh:message "A review is of exactly one product." ;
+    ] .

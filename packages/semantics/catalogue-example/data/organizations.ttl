@@ -1,0 +1,15 @@
+@prefix schema:       <https://schema.org/> .
+@prefix brand:        <https://example.com/catalogue/brand/> .
+@prefix organization: <https://example.com/catalogue/organization/> .
+
+# A manufacturer, which makes every product and sells a few of them directly,
+# and a seller, which makes most of the offers.
+
+organization:corrinford-works a schema:Organization ;
+    schema:name "Corrinford Works"@en ;
+    schema:description "Manufacturer of small household goods: kettles, lamps and kitchen glassware."@en ;
+    schema:brand brand:arnvale , brand:pellory , brand:tolbeck .
+
+organization:wexmoor-trading a schema:Organization ;
+    schema:name "Wexmoor Trading"@en ;
+    schema:description "Retailer of kitchen and lighting goods, selling online and by catalogue."@en .

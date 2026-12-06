@@ -1,0 +1,44 @@
+@prefix schema:  <https://schema.org/> .
+@prefix graphql: <https://pragma.canonical.com/graphql#> .
+
+# ═══════════════════════════════════════════════════════════════
+# HOW EACH RECORD ANSWERS ITS SLOTS
+# ═══════════════════════════════════════════════════════════════
+#
+# Every node answers the same eight questions: label, category, description,
+# facts, location, parent, status and version. A rule names, for a class, the
+# property that answers one of them. A rule on a class holds for its
+# subclasses unless a nearer class states its own, so the two rules on
+# schema:Thing cover every record.
+#
+# category needs no rule (it is the label of the record's class), and facts
+# are the record's literal values in the order shapes.ttl gives them.
+#
+# A slot with no rule, or whose property a record lacks, is empty. That is
+# shown on purpose: a brand, an organisation and a product group have no
+# parent, status or version; a product has no location and no status.
+# ═══════════════════════════════════════════════════════════════
+
+# Label and description, for every record.
+schema:Thing
+    graphql:titleFrom   schema:name ;
+    graphql:commentFrom schema:description .
+
+# A product sits under the group it is a variant of, and is versioned by its
+# release date. A product group is a product too, so it inherits both rules,
+# but has neither property: its parent and version are empty.
+schema:Product
+    graphql:parentFrom  schema:isVariantOf ;
+    graphql:versionFrom schema:releaseDate .
+
+# An offer's status is its availability, and its location is who makes it:
+# the seller is where the offer can be taken up.
+schema:Offer
+    graphql:statusFrom   schema:availability ;
+    graphql:locationFrom schema:seller .
+
+# A review sits under the item it reviews, and its body is its description.
+# The rule on schema:Review is nearer than the one on schema:Thing, so it wins.
+schema:Review
+    graphql:parentFrom  schema:itemReviewed ;
+    graphql:commentFrom schema:reviewBody .
