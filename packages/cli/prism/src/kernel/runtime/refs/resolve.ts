@@ -10,12 +10,20 @@
  * Reached only from the `sources update` Task body.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { PragmaError } from "../../error/index.js";
 import { refsCacheDir } from "../paths.js";
-import { cloneRef, fetchRef, headCommit } from "./gitOps.js";
+import { fetchRevision } from "./gitOps.js";
 import { type PackageRef, redactUrl } from "./parseRef.js";
 
 /** A resolved package: its pinned revision and labelled RDF sources. */
@@ -31,6 +39,11 @@ export interface ResolvedPackage {
    * `sources update` can also discover a package's `skills/` (U10) from here.
    */
   readonly root: string;
+  /**
+   * The package's skills folder, when it is not `<root>/skills` — a package
+   * whose manifest names its own folder.
+   */
+  readonly skillsDir?: string;
   /** The labelled RDF sources (path label + content). */
   readonly sources: { readonly path: string; readonly content: string }[];
   /**
@@ -45,6 +58,20 @@ export interface ResolvedPackage {
 /** Options for a resolution — the project directory an `npm` ref resolves from. */
 export interface ResolveOptions {
   readonly cwd: string;
+}
+
+/**
+ * Whether a tree path is one a pack contributes: under its subdirectory, in
+ * one of the folders a build reads (`definitions`, `data`, `stories`,
+ * `skills`).
+ */
+function packInclude(path: string, subdir: string | undefined): boolean {
+  const prefix = subdir === undefined ? "" : `${subdir.replace(/\/+$/, "")}/`;
+  if (!path.startsWith(prefix)) return false;
+  const first = path.slice(prefix.length).split("/")[0];
+  return (
+    first !== undefined && [...TTL_DIRS, STORIES_DIR, "skills"].includes(first)
+  );
 }
 
 /** The package subdirectories scanned for `.ttl` sources. */
@@ -387,29 +414,47 @@ export async function resolvePackage(
     }
 
     case "git": {
-      const dir = join(refsCacheDir(), sanitize(ref.pkg), sanitize(ref.ref));
+      // One folder per commit, holding only the folders a pack contributes,
+      // written from git's objects (no checkout, so the bytes are the
+      // commit's on every machine). A full SHA already there is final and
+      // needs no network, which is what lets a locked build run offline.
+      const base = join(refsCacheDir(), sanitize(ref.pkg));
+      const pinned = /^[0-9a-f]{40}$/.test(ref.ref)
+        ? join(base, ref.ref)
+        : undefined;
       let resolved: string;
-      try {
-        if (existsSync(dir)) {
-          resolved = fetchRef(ref.url, ref.ref, dir);
-        } else {
-          cloneRef(ref.url, ref.ref, dir);
-          resolved = headCommit(dir);
-        }
-      } catch (error) {
-        // A git clone/fetch/checkout failed — an unreachable remote, a moved or
-        // deleted ref, an auth/credential problem, or a pinned SHA that has been
-        // force-pushed away. Name the package + ref with git's own reason so it
-        // reads as a fixable data error, not INTERNAL_ERROR.
-        throw PragmaError.configError(
-          `Cannot resolve "${ref.pkg}" from ${redactUrl(ref.url)}#${ref.ref}: ${errorDetail(error)}`,
-          {
-            recovery: {
-              message:
-                "Check the git URL and ref, your network, and your git credentials, then re-run the update.",
+      let dir: string;
+      if (pinned !== undefined && existsSync(pinned)) {
+        resolved = ref.ref;
+        dir = pinned;
+      } else {
+        const staging = join(base, `.staging-${process.pid}-${Date.now()}`);
+        try {
+          mkdirSync(base, { recursive: true });
+          resolved = fetchRevision(ref.url, ref.ref, staging, {
+            include: (path) => packInclude(path, ref.subdir),
+          });
+        } catch (error) {
+          // An unreachable remote, a moved or deleted ref, an auth problem,
+          // or a pinned SHA force-pushed away. Name the package + ref with
+          // git's own reason so it reads as a fixable data error.
+          throw PragmaError.configError(
+            `Cannot resolve "${ref.pkg}" from ${redactUrl(ref.url)}#${ref.ref}: ${errorDetail(error)}`,
+            {
+              recovery: {
+                message:
+                  "Check the git URL and ref, your network, and your git credentials, then re-run the update.",
+              },
             },
-          },
-        );
+          );
+        }
+        dir = join(base, resolved);
+        try {
+          if (existsSync(dir)) throw new Error("present");
+          renameSync(staging, dir);
+        } catch {
+          rmSync(staging, { recursive: true, force: true });
+        }
       }
       // The clone lives at `dir`; the PACKAGE may be nested within it. A git
       // source names a repository, so a package inside a monorepo is reached

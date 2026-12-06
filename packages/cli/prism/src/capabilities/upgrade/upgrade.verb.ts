@@ -37,14 +37,15 @@ const upgradeVerb: VerbSpec<Record<string, unknown>, UpgradeData> = {
   capability: {
     needsStore: false,
     mutates: true,
-    destructive: false,
+    // It installs code: a new version of this program replaces the running one.
+    destructive: true,
     needsNetwork: true,
     mcp: {
       expose: true,
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
-        openWorldHint: false,
+        destructiveHint: true,
+        openWorldHint: true,
       },
     },
   },

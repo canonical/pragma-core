@@ -4,6 +4,48 @@ Every `pragma` command, grouped by noun. Generated from the live capability gram
 
 Global flags apply to every command: `--format <plain|llm|json>` (auto-detected — the llm/condensed-Markdown form turns on when output is piped), `--verbose`, `--no-headers`, `--quiet`, and `--detail <summary|standard|detailed>`.
 
+## add
+
+### pragma add
+
+Add a package from a path, a git URL or npm, and pin it.
+
+Pins it in the lock and rebuilds. Nothing in a package runs.
+
+Use when asked to add a package to the graph.
+
+```
+pragma add <source> [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<source>` | yes | Folder, git URL, or npm:<name>[@<range>]. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--tag` | `<string>` | Git tag. |
+| `--branch` | `<string>` | Git branch. |
+| `--rev` | `<string>` | Git commit. |
+| `--subpath` | `<string>` | Folder in the repository. |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma add ./packages/my-terms  # a folder in this project
+pragma add https://github.com/org/terms.git --tag v1.2.0 --subpath packages/terms  # a package inside a repository, pinned to a tag
+pragma add npm:@org/terms@^1.2.0  # from npm, no scripts run
+```
+
 ## block
 
 ### pragma block list
@@ -748,6 +790,42 @@ pragma info  # human-readable summary
 pragma info --format json  # the full {ok,data,meta} envelope
 ```
 
+## init
+
+### pragma init
+
+Start a package of definitions, data and skills in a folder.
+
+Writes prism.json and the definitions/, data/ and skills/ folders. Refuses a folder that already has a prism.json.
+
+Use when asked to create a package to extend the graph with.
+
+```
+pragma init [dir] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[dir]` | no | The folder; the working directory when omitted. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | The package name; the folder's name when omitted. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma init packages/my-terms --name my-terms
+```
+
 ## mcp
 
 ### pragma mcp serve
@@ -950,6 +1028,42 @@ pragma prompt lookup <name>
 - Store: reads the local store (`pragma sources update` builds it).
 - MCP: exposed as the `prompt_lookup` tool.
 
+## remove
+
+### pragma remove
+
+Remove an added package and rebuild.
+
+Refuses while another package depends on it.
+
+Use when asked to remove an added package.
+
+```
+pragma remove <name> [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<name>` | yes | Package name. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma remove my-terms
+```
+
 ## setup
 
 ### pragma setup completions
@@ -1044,7 +1158,7 @@ pragma setup mcp [options]
 
 Set up your config file, TAB completion, the editor extension, MCP, and skills.
 
-Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed.
+Shows what each target needs, then applies the ones you keep: in your home directory by default, this project, or both. Without an attended terminal it prints the plan and writes nothing unless confirmed. Over MCP it links only the distribution's own skills.
 
 Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension.
 
@@ -1539,6 +1653,44 @@ pragma token values [options]
 ```bash
 pragma token values
 pragma token values --format llm
+```
+
+## update
+
+### pragma update
+
+Move a package's pin, or every pin with --all, to what its source gives now.
+
+The only command that moves a pin. When a build says the lock changed, run `sources update` instead: it builds from the lock and moves nothing.
+
+Use when asked to move a package to its newest revision.
+
+```
+pragma update [name] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[name]` | no | The package or configured pack whose pin moves. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--all` | — | Move every pin; required when no name is given. |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma update my-terms  # move one pin
+pragma update --all  # move every pin
 ```
 
 ## upgrade

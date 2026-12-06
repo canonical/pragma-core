@@ -14,6 +14,8 @@ await run(distribution);
 
 `run(distribution)` installs the data before the program loads, so everything the command line says about itself follows from it: the binary and MCP server name, the config, cache and skills paths (`$XDG_CONFIG_HOME/<name>`, `$XDG_CACHE_HOME/<name>`, `.<name>/skills`), the environment variables it reads (`<NAME>_NO_AUTO_LLM`), the scheme of the resources it serves (`<name>:{+uri}`), what `--version` prints and what `upgrade` installs.
 
+Projects add their own packages of definitions, data and skills with `add`, pinned in a committed lock: see [docs/packages.md](docs/packages.md).
+
 ## Package surface
 
 | Import | What it is |

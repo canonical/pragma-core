@@ -92,9 +92,8 @@ function linkState(linkPath: string): LinkState {
   return { kind: "other" };
 }
 
-/** Skill folders (immediate subdirs with a `SKILL.md`) under `<root>/skills`. */
-function packageSkillDirs(root: string): string[] {
-  const skillsDir = join(root, "skills");
+/** Skill folders (immediate subdirs with a `SKILL.md`) under a skills folder. */
+function packageSkillDirs(skillsDir: string): string[] {
   let names: string[];
   try {
     names = readdirSync(skillsDir);
@@ -185,7 +184,9 @@ export function planSkillInstall(
   const actions: SkillLinkAction[] = [];
   const seen = new Set<string>();
   for (const pkg of resolved) {
-    for (const skillDir of packageSkillDirs(pkg.root)) {
+    for (const skillDir of packageSkillDirs(
+      pkg.skillsDir ?? join(pkg.root, "skills"),
+    )) {
       const folderName = basename(skillDir);
       if (seen.has(folderName)) continue;
       seen.add(folderName);
