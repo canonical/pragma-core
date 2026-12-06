@@ -16,8 +16,8 @@ import {
 import createGraphIndex from "./createGraphIndex.js";
 import type { GraphIndex, Reification, SelectRunner } from "./types.js";
 
-const TRIPLES = `SELECT ?s ?p ?o WHERE {
-  ?s ?p ?o
+const triples = (graph: string | undefined) => `SELECT ?s ?p ?o WHERE {
+  ${graph ? `GRAPH <${graph}> { ?s ?p ?o }` : "?s ?p ?o"}
   FILTER(!isIRI(?s) || !STRSTARTS(STR(?s), "${VALIDATION_GRAPH}#"))
   FILTER(STRSTARTS(STR(?p), "${SH}")
     || ?p IN (<${RDF_FIRST}>, <${RDF_REST}>, <${RDFS_SUBCLASS_OF}>, <${OWL_IMPORTS}>, <${OWL_VERSION_IRI}>)
@@ -26,8 +26,10 @@ const TRIPLES = `SELECT ?s ?p ?o WHERE {
     || (sameTerm(?p, <${RDFS_LABEL}>) && EXISTS { ?s <${RDF_TYPE}> <${SH}PropertyGroup> }))
 }`;
 
-const REIFICATIONS = `SELECT ?r ?s ?p ?o WHERE {
-  ?r <${RDF_REIFIES}> <<( ?s ?p ?o )>>
+const reificationsOf = (
+  graph: string | undefined,
+) => `SELECT ?r ?s ?p ?o WHERE {
+  ${graph ? `GRAPH <${graph}> { ?r <${RDF_REIFIES}> <<( ?s ?p ?o )>> }` : `?r <${RDF_REIFIES}> <<( ?s ?p ?o )>>`}
   FILTER(STRSTARTS(STR(?p), "${SH}"))
 }`;
 
@@ -40,14 +42,17 @@ const REIFICATIONS = `SELECT ?r ?s ?p ?o WHERE {
  *
  * @note Impure — runs queries against the store behind `select`.
  */
-export default function readShapesGraph(select: SelectRunner): GraphIndex {
+export default function readShapesGraph(
+  select: SelectRunner,
+  graph?: string,
+): GraphIndex {
   const quads: Quad[] = [];
-  for (const row of select(TRIPLES)) {
+  for (const row of select(triples(graph))) {
     const { s, p, o } = row;
     if (s && p && o) quads.push({ subject: s, predicate: p, object: o });
   }
   const reifications: Reification[] = [];
-  for (const row of select(REIFICATIONS)) {
+  for (const row of select(reificationsOf(graph))) {
     const { r, s, p, o } = row;
     if (r && s && p && o) {
       reifications.push({

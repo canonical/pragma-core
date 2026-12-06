@@ -373,6 +373,34 @@ describe("describeShapes", () => {
   });
 });
 
+describe("shapes read from one graph", () => {
+  it("describes only the shapes of the graph asked for", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `${SHACL_PREFIXES}\nex:Def sh:targetClass ex:C ; sh:property [ sh:path ex:p ; sh:minCount 1 ] .`,
+          graph: "urn:ke:definitions",
+        },
+        {
+          content: `${SHACL_PREFIXES}\nex:Data sh:targetClass ex:C ; sh:property [ sh:path ex:q ; sh:minCount 1 ] .`,
+        },
+      ],
+    });
+    try {
+      const all = await store.describeShapes();
+      const one = await store.describeShapes({ graph: "urn:ke:definitions" });
+      const named = (d: ShapesDescription) =>
+        d.shapes.flatMap((shape) =>
+          shape.term.termType === "NamedNode" ? [shape.term.value] : [],
+        );
+      expect(named(all).sort()).toEqual([`${EX}Data`, `${EX}Def`]);
+      expect(named(one)).toEqual([`${EX}Def`]);
+    } finally {
+      store.dispose();
+    }
+  });
+});
+
 describe("a parameter the store cannot use", () => {
   it.each([
     [
@@ -387,6 +415,11 @@ describe("a parameter the store cannot use", () => {
     ],
     ["an sh:node that is a literal", 'sh:node "ex:K"', "sh:node needs a shape"],
     ["an sh:not that is a literal", 'sh:not "ex:K"', "sh:not needs a shape"],
+    [
+      "an sh:flags letter SPARQL does not define",
+      'sh:pattern "x" ; sh:flags "q"',
+      'has an sh:pattern "x" with sh:flags "q" that is not a regular expression the store can run',
+    ],
     [
       "a range bound that is not a literal",
       "sh:minInclusive ex:x",

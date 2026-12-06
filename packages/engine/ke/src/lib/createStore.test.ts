@@ -1746,35 +1746,81 @@ ex:S sh:targetClass ex:C ;
     store.dispose();
   });
 
-  it("never lets the run and the validation graph disagree across a failed reload", async () => {
+  it("keeps the previous graph, its report and its APIs when a reload fails", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ke-validation-reload-"));
     const file = join(dir, "data.ttl");
     writeFileSync(file, SOURCE);
     let fail = false;
+    let generation = 0;
     const store = await createStore({
       sources: [file],
       validation: "report",
       plugins: [
         definePlugin({
           name: "breaks",
+          onReady: () => ({ generation }),
           onReload() {
             if (fail) throw new Error("reload failed");
+            generation++;
+            return { generation };
           },
         }),
       ],
     });
     const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+    const before = store.validation;
+    const reportSize = (await store.query(count)).bindings;
+    writeFileSync(file, SOURCE.replace("ex:b a ex:C .", ""));
     fail = true;
     await expect(store.reload()).rejects.toThrow("reload failed");
-    // No run and no graph: the two forms say the same thing.
-    expect(store.validation).toBeUndefined();
-    expect((await store.query(count)).bindings).toEqual([{ n: "0" }]);
+    // The previous graph is still served whole, with its run and its report.
+    expect(store.validation).toBe(before);
+    expect((await store.query(count)).bindings).toEqual(reportSize);
+    expect(store.api("breaks")).toEqual({ generation: 0 });
+    const b = await store.query(
+      sparql`ASK { <http://example.org/b> a <http://example.org/C> }`,
+    );
+    expect((b as AskResult).result).toBe(true);
     fail = false;
     await store.reload();
-    expect(store.validation?.results).toHaveLength(1);
-    expect(Number((await store.query(count)).bindings[0]?.n)).toBeGreaterThan(
-      0,
-    );
+    expect(store.validation?.results).toHaveLength(0);
+    expect(store.api("breaks")).toEqual({ generation: 1 });
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("serves the previous graph whole until a reload swaps the new one in", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-reload-atomic-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, SOURCE);
+    let release: () => void = () => {};
+    let paused = false;
+    const store = await createStore({
+      sources: [file],
+      validation: "enforce",
+      plugins: [
+        definePlugin({
+          name: "slow",
+          async onReload() {
+            if (paused)
+              await new Promise<void>((resolve) => (release = resolve));
+          },
+        }),
+      ],
+    });
+    const before = store.validation;
+    const names = sparql`SELECT ?n WHERE { ?s <http://example.org/name> ?n }`;
+    writeFileSync(file, SOURCE.replace('ex:name "A"', 'ex:name "Z"'));
+    paused = true;
+    const reloading = store.reload();
+    // Mid-reload: the old graph, whole, and its run.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect((await store.query(names)).bindings).toEqual([{ n: "A" }]);
+    expect(store.validation).toBe(before);
+    release();
+    await reloading;
+    expect((await store.query(names)).bindings).toEqual([{ n: "Z" }]);
+    expect(store.validation).not.toBe(before);
     store.dispose();
     rmSync(dir, { recursive: true, force: true });
   });

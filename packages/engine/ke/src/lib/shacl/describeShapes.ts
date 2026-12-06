@@ -188,7 +188,7 @@ export default function describeShapes(
   options: DescribeShapesOptions = {},
 ): ShapesDescription {
   const profile = resolveProfile(options.profile);
-  const graph = readShapesGraph(shapes);
+  const graph = readShapesGraph(shapes, options.graph);
   const model = readShapes(graph, profile);
   checkPatterns(shapes, graph, model);
   const ids = readShapeIds(graph, model);

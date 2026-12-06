@@ -407,8 +407,7 @@ function toTerm(term: OxTerm): Term {
 // whether or not it names the graph, at no cost to any other query.
 //
 // No validation run ever sees the report. A recorded run (boot, reload,
-// the cache path of reload) removes the previous report before it
-// validates. A run by hand, store.validate(), takes the report's quads out
+// the cache path of reload) validates a graph that holds no report yet. A run by hand, store.validate(), takes the report's quads out
 // and puts the same quads back around the validation, which is
 // synchronous: no other code, and so no query, runs between the two, so
 // nothing can observe the missing report. The engine only ever removes
@@ -418,12 +417,10 @@ function toTerm(term: OxTerm): Term {
 
 /** The validation graph of a store, as the engine wrote it. */
 interface ReportGraph {
-  /** Replace the graph with a run's triples, or drop it (only if the engine wrote it). */
-  write(run: ValidationReport | undefined): void;
+  /** Write a run's triples into the graph's report, which holds none yet. */
+  write(run: ValidationReport): void;
   /** Run a synchronous `read` with the report's quads out of the store, then put them back. */
   without<T>(read: () => T): T;
-  /** Note that a write removed every graph. */
-  cleared(): void;
   /** The number of quads the report holds. */
   readonly size: number;
 }
@@ -462,9 +459,8 @@ function createReportGraph(oxStore: OxStore, oxigraph: Oxigraph): ReportGraph {
       }
     },
     write(run) {
-      // One synchronous step: no query runs between the old report and the new.
-      for (const quad of quads) oxStore.delete(quad);
-      quads = (run ? createReportTriples(run) : []).map((triple) =>
+      // A graph is validated once, when it is built: its report is new.
+      quads = createReportTriples(run).map((triple) =>
         oxigraph.quad(
           toOxTerm(oxigraph, triple.subject) as OxNamedNode,
           toOxTerm(oxigraph, triple.predicate) as OxNamedNode,
@@ -473,9 +469,6 @@ function createReportGraph(oxStore: OxStore, oxigraph: Oxigraph): ReportGraph {
         ),
       );
       for (const quad of quads) oxStore.add(quad);
-    },
-    cleared() {
-      quads = [];
     },
     get size() {
       return quads.length;
@@ -623,7 +616,8 @@ class KeStore implements Store {
 
   /**
    * Validate the store as its validation mode says, keep the run, and
-   * replace the validation graph with it; with validation off, drop both.
+   * write it into the validation graph of the graph being served (new at
+   * boot and after every reload); with validation off, keep neither.
    * A run that cannot complete (an ill-formed or recursive shape) is kept
    * as a failed run, never thrown: the store serves its data whatever the
    * validation says.
@@ -631,8 +625,8 @@ class KeStore implements Store {
    * @internal — used by createStore() and reload() once the plugins ran.
    */
   recordValidation(): void {
-    // The previous report goes first, so the run never reads it.
-    this.report.write(undefined);
+    // The graph is new (at boot, or swapped in by a reload): it holds no
+    // report, so the run never reads one.
     this.run = undefined;
     if (this.validationMode === "off") return;
     const select = createSelectRunner(this.oxStore);
@@ -713,26 +707,23 @@ class KeStore implements Store {
 
   async reload(options?: ReloadOptions): Promise<void> {
     const force = options?.force ?? false;
+    // The reload builds a new graph beside the one being served and swaps
+    // it in, with its plugin APIs and its validation run, in one
+    // synchronous step: until then every query reads the previous graph,
+    // whole, with its report; after it, the new one. No reader ever sees a
+    // half-loaded graph, and a reload that fails leaves the previous graph,
+    // its APIs and its run in place.
+    const next = new this.oxigraph.Store();
+    const apis = new Map<string, unknown>();
 
-    // If not forced and cache is configured, try loading from cache first
-    if (!force && this.config.cache) {
-      const loaded = tryLoadCache(this.oxStore, this.config.cache);
-      if (loaded) {
-        this.recordValidation();
-        return;
-      }
+    if (!force && this.config.cache && tryLoadCache(next, this.config.cache)) {
+      this.swap(next, apis);
+      return;
     }
-
-    // Clear all triples from the store before reloading
-    // The report goes with the data: until the reload completes, the store
-    // holds no run and no validation graph, so the two never disagree.
-    this.oxStore.update("CLEAR ALL");
-    this.report.cleared();
-    this.run = undefined;
 
     // Create plugin context for hooks
     const ctx = createPluginContext(
-      this.oxStore,
+      next,
       this.oxNamedNode,
       this._prefixes,
       this.validationMode,
@@ -752,7 +743,7 @@ class KeStore implements Store {
         }
       }
 
-      loadSource(this.oxStore, this.oxNamedNode, source);
+      loadSource(next, this.oxNamedNode, source);
     }
 
     // Run onReload plugins after all sources are loaded
@@ -760,17 +751,31 @@ class KeStore implements Store {
       if (plugin.onReload) {
         const api = await plugin.onReload(ctx);
         if (api !== undefined && api !== null) {
-          this.pluginApis.set(plugin.name, api);
+          apis.set(plugin.name, api);
         }
       }
     }
 
     // Write cache AFTER plugins have injected their computed triples
     if (this.config.cache) {
-      writeCache(this.oxStore, this.config.cache);
+      writeCache(next, this.config.cache);
     }
 
-    // Validate last, so the cache never holds a report
+    this.swap(next, apis);
+  }
+
+  /**
+   * Serve a newly built graph: swap it in with the plugin APIs its reload
+   * produced, then validate it, all synchronously, so no query runs between
+   * the previous graph and the new one with its run. The cache never holds
+   * a report: the graph is validated after it was written.
+   */
+  private swap(next: OxStore, apis: ReadonlyMap<string, unknown>): void {
+    this.oxStore = next;
+    this.report = createReportGraph(next, this.oxigraph);
+    for (const [name, api] of apis) {
+      this.pluginApis.set(name, api);
+    }
     this.recordValidation();
   }
 

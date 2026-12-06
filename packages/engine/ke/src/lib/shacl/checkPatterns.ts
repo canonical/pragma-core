@@ -31,9 +31,14 @@ export default function checkPatterns(
       const flags = of("flags");
       const literal = (value: string) =>
         formatTerm({ termType: "Literal", value });
-      const [row] = select(
-        `SELECT ?ok WHERE { BIND(REGEX("", ${literal(pattern.value)}${flags ? `, ${literal(flags.value)}` : ""}) AS ?ok) }`,
-      );
+      // SPARQL's REGEX takes the XPath flags s, m, i and x; any other
+      // letter is not a flag the shape can mean.
+      const known = flags === undefined || /^[smix]*$/.test(flags.value);
+      const [row] = known
+        ? select(
+            `SELECT ?ok WHERE { BIND(REGEX("", ${literal(pattern.value)}${flags ? `, ${literal(flags.value)}` : ""}) AS ?ok) }`,
+          )
+        : [];
       if (row?.ok === undefined) {
         throw new Error(
           `SHACL: ${nameShape(graph, shape.term)} has an sh:pattern ${literal(pattern.value)}${flags ? ` with sh:flags ${literal(flags.value)}` : ""} that is not a regular expression the store can run`,

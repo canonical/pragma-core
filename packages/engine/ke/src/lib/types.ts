@@ -745,6 +745,12 @@ export interface ValidationReport {
 export interface DescribeShapesOptions {
   /** The SHACL version to read the shapes under. Default: "shacl-1.2". */
   profile?: ShaclProfileName;
+  /**
+   * Read the shapes from this named graph only (for example
+   * `DEFINITIONS_GRAPH`), so that shapes found anywhere else describe
+   * nothing. Default: every graph.
+   */
+  graph?: string;
 }
 
 /** How a shape selects its focus nodes. A shape it refers to is named by its stable `id`. */
