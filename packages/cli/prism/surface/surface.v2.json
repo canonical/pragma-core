@@ -157,6 +157,15 @@
         }
       ]
     },
+    "serve": {
+      "verbs": [
+        {
+          "v": "serve",
+          "flags": ["--hostname", "--port", "--cors", "--allow-host"],
+          "mcp": false
+        }
+      ]
+    },
     "prompt": {
       "verbs": [
         {
@@ -177,6 +186,14 @@
         {
           "v": "doctor",
           "mcp": "doctor"
+        }
+      ]
+    },
+    "check": {
+      "verbs": [
+        {
+          "v": "check",
+          "mcp": false
         }
       ]
     },

@@ -90,7 +90,7 @@ import {
 import { SELF_PACK, SOURCE_OVERRIDES } from "./embedSources.js";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
-const embeddedDir = join(packageRoot, "src/kernel/runtime/graphpack/embedded");
+const embeddedDir = join(packageRoot, "src/embedded");
 const outPath = join(embeddedDir, "pack.generated.ts");
 // The index string lives in its OWN module so the storeless `__complete` path
 // (entitySource) imports only it — never the n-quads/schema/manifest strings.
