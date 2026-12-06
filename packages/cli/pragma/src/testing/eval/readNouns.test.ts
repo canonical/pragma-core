@@ -1,21 +1,24 @@
 /**
- * The eval cases over pragma's own nouns — block, standard, modifier, token,
- * tier — run through prism's eval harness against this distribution's live
- * capabilities and the design-system fixture graph.
+ * The eval cases over pragma's own catalogue, run through prism's eval
+ * harness against this distribution's live capabilities: the cases over its
+ * own nouns (block, standard, modifier, token, tier) on the design-system
+ * fixture graph, and prism's stable cases — among them the token budget on
+ * the whole tool catalogue (`catalogueBudget` in `pragma.conf.ts`).
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../../../prism/src/capabilities/index.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
 import {
+  bootRuntime,
+  capabilities,
   type EvalEnv,
+  projectMcp,
   runEvals,
-} from "../../../../prism/src/testing/eval/harness.js";
-import { TEST_FLAGS } from "../../../../prism/src/testing/helpers/projectCli.js";
-import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
+  stableEvalCases,
+  TEST_FLAGS,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readNounEvalCases } from "./cases/readNouns.js";
 
-describe("eval — pragma's read nouns", () => {
+describe("eval — pragma's catalogue", () => {
   let env: EvalEnv;
   let cleanup: () => Promise<void>;
 
@@ -28,6 +31,18 @@ describe("eval — pragma's read nouns", () => {
 
   afterAll(async () => {
     await cleanup();
+  });
+
+  it("runs every stable case clean against pragma's catalogue", async () => {
+    const report = await runEvals(stableEvalCases, env);
+    const failures = report.cases.filter((c) => !c.passed);
+    expect(
+      failures.map((c) => `${c.id}: ${c.detail ?? ""}`),
+      "stable eval cases failed against pragma's catalogue",
+    ).toEqual([]);
+    expect(
+      report.cases.some((c) => c.id === "content-condensed-sdl-token-budget"),
+    ).toBe(true);
   });
 
   it("runs every read-noun case clean", async () => {

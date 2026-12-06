@@ -5,7 +5,7 @@
 import type {
   ConfigOrigin,
   ConfigOrigins,
-  PragmaConfig,
+  ResolvedConfig,
 } from "../../kernel/config/types.js";
 
 /** The resolved configuration plus per-field provenance and layer locations. */
@@ -18,7 +18,7 @@ export interface ConfigShowData {
    * call. `origins` still reports where `packs`/`stories` came from, and
    * `pragma capabilities` lists the verbs those stories produce.
    */
-  readonly config: PragmaConfig;
+  readonly config: ResolvedConfig;
   readonly origins: ConfigOrigins;
   readonly projectConfigPath?: string;
   readonly globalConfigPath: string;

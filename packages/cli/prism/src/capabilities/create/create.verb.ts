@@ -41,7 +41,10 @@ import {
 } from "./constants.js";
 import { createFormatters, formatCreatePlan } from "./create.render.js";
 import { generatorToParams, promptToParam } from "./generatorToVerbSpec.js";
+import { isModuleNotFound } from "./moduleNotFound.js";
 import { assertInsideWorkspace } from "./pathJail.js";
+
+export { isModuleNotFound };
 
 // =============================================================================
 // Params, derived from the projected surface (createSurface.generated.ts)
@@ -148,30 +151,6 @@ const isEscapeValue = (value: unknown): boolean =>
 // =============================================================================
 // The lazy run — the one-line summon↔pragma seam per invocation
 // =============================================================================
-
-/**
- * True when a dynamic import failed because the module could not be RESOLVED.
- * summon-core + the generators are now bundled into the binary, so this should
- * not arise; {@link loadCreateRuntime} keeps it as a defensive backstop that
- * turns a resolution failure into a clean gate rather than a raw "internal bug"
- * report. Matched structurally across bun (`ResolveMessage`) and node
- * (`ERR_MODULE_NOT_FOUND`) so a genuine runtime error still propagates.
- */
-export function isModuleNotFound(cause: unknown): boolean {
-  if (!cause || typeof cause !== "object") return false;
-  const { code, name, message } = cause as {
-    code?: unknown;
-    name?: unknown;
-    message?: unknown;
-  };
-  return (
-    code === "ERR_MODULE_NOT_FOUND" ||
-    code === "MODULE_NOT_FOUND" ||
-    name === "ResolveMessage" ||
-    (typeof message === "string" &&
-      /cannot find (module|package)/i.test(message))
-  );
-}
 
 /**
  * Load the create runtime — the generator selector and summon-core.

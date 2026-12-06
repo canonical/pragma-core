@@ -2,12 +2,16 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 /**
  * The tests of this distribution's own data: its shipped graph, its surface,
- * its documentation and its shipped entry. They run the program from prism's
- * source with this distribution installed (`scripts/installDistribution.ts`),
- * through prism's test setup. No coverage: this package holds no code of its
+ * its documentation and its shipped entry. They run the program through prism's
+ * published entries (`@canonical/prism-cli/testing` and its setups) with this
+ * distribution installed (`scripts/installDistribution.ts`). No coverage: this package holds no code of its
  * own beyond its entry, and prism's suite covers the program.
  */
 export default defineConfig({
+  // Run prism from its source (its `source` export condition), as its own
+  // suite does, so a change to prism needs no build before these tests.
+  resolve: { conditions: ["source"] },
+  ssr: { resolve: { conditions: ["source"] } },
   test: {
     globals: true,
     include: ["src/**/*.test.ts"],
@@ -16,14 +20,9 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "src/testing/perf/**"],
     globalSetup: [
       "./src/testing/build.globalSetup.ts",
-      "../prism/src/testing/tempRoot.globalSetup.ts",
+      "@canonical/prism-cli/testing/global-setup/temp-root",
     ],
-    setupFiles: [
-      "./scripts/installDistribution.ts",
-      "../prism/src/testing/setupXdgIsolation.ts",
-      "../prism/src/testing/setupCallChecking.ts",
-      "../prism/src/testing/setupOfflineRegistry.ts",
-    ],
+    setupFiles: ["./src/testing/setup.ts"],
     environment: "node",
     // Nearly every case here boots pragma's whole shipped graph (the embedded
     // snapshot, ~30,000 triples), and this suite now runs beside prism's in

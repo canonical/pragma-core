@@ -38,16 +38,16 @@ describe("a call is spelled for the surface it is printed on", () => {
   });
 
   it("spells flags the way the CLI parses them", () => {
-    // A default-true boolean is negated; a default-false one is simply absent.
+    // A default-true boolean is negated.
     expect(
       renderCall(
         {
-          verb: "create package",
-          params: { name: "x", runInstall: false, withCli: false },
+          verb: "create card",
+          params: { cardPath: "menus/brunch", stamp: false },
         },
         "cli",
       ),
-    ).toBe("recipes create package --name x --no-run-install");
+    ).toBe("recipes create card --no-stamp menus/brunch");
     // `undefined` is not an argument, on either surface.
     const sparse = {
       verb: "ontology lookup",

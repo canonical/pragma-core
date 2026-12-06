@@ -82,7 +82,7 @@ export const stableEvalCases: readonly EvalCase[] = [
     id: "content-condensed-sdl-token-budget",
     kind: "content",
     input:
-      "the aggregate live MCP tool catalog (name + description + inputSchema, whatever it currently contains) stays under the condensedSDL budget (kernel/spec/emitSurface.ts#CONDENSED_SDL_TOKEN_BUDGET, ~1 token/4 chars).",
+      "the aggregate live MCP tool catalog (name + description + inputSchema, whatever it currently contains) stays under the condensedSDL budget (the distribution's catalogueBudget, kernel/spec/emitSurface.ts#CONDENSED_SDL_TOKEN_BUDGET, ~1 token/4 chars).",
     async expect({ mcp }) {
       const tools = await mcp.listTools();
       assert.ok(tools.length > 0, "expected at least one registered tool");

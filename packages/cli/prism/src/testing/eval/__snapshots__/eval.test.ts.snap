@@ -63,7 +63,7 @@ exports[`eval harness — seed gate > runs the full seed (stable, effectful, ass
     "passed": true,
   },
   {
-    "id": "prompt-scaffold-maps-to-create-component",
+    "id": "prompt-jot-maps-to-create-note",
     "kind": "prompt",
     "passed": true,
   },

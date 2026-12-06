@@ -12,10 +12,10 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { BIN_NAME } from "../../constants.js";
 import { baseDir } from "../../kernel/baseDirs.js";
+import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { installedDistribution } from "../../kernel/distribution/registry.js";
 
 /** Parsed SKILL.md frontmatter. */
@@ -154,7 +154,9 @@ export function projectSkillsDir(cwd: string): string {
 export function bundledSkillsDir(): string | undefined {
   const declared = installedDistribution().skillsDir;
   if (declared === undefined) return undefined;
-  const dir = fileURLToPath(declared).replace(/[\\/]$/, "");
+  const root = isAbsolute(declared) ? "" : packageRoot();
+  if (root === undefined) return undefined;
+  const dir = resolve(root, declared);
   return existsSync(dir) ? dir : undefined;
 }
 

@@ -27,8 +27,8 @@ export type {
   ConfigOrigins,
   PackDeclaration,
   PackSource,
-  PragmaConfig,
   RawConfig,
+  ResolvedConfig,
 } from "./types.js";
 export type { WriteConfigResult } from "./writeConfigField.js";
 export { writeConfigField } from "./writeConfigField.js";

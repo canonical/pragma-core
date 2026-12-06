@@ -2,7 +2,7 @@
  * Configuration data shapes.
  *
  * The v2 config is deliberately smaller than v1's: no `trace`, no `framework`.
- * A {@link PragmaConfig} is resolved from three layers — built-in defaults, the
+ * A {@link ResolvedConfig} is resolved from three layers — built-in defaults, the
  * global XDG JSON, and the nearest evaluated `pragma.config.ts` — each field
  * carrying its {@link ConfigOrigin} so `config show` reports honest provenance.
  */
@@ -80,7 +80,7 @@ export interface CompletionConfig {
  * merging them into the effective config only bought `config show` a
  * `[project]` marker the kernel does not honour.
  */
-export interface PragmaConfig {
+export interface ResolvedConfig {
   /** Active tier path, or absent when no tier is configured. */
   readonly tier?: string;
   /** Release channel controlling component visibility. */
@@ -108,7 +108,7 @@ export interface PragmaConfig {
  * key is present only when that layer sets it — presence drives which layer
  * wins during the merge.
  *
- * WIDER than {@link PragmaConfig}: the DISTRIBUTION layer (`pragma.conf.ts`)
+ * WIDER than {@link ResolvedConfig}: the DISTRIBUTION layer (`pragma.conf.ts`)
  * is `satisfies RawConfig` and declares the five identity fields, which are
  * read statically and never merged. A global or project layer declaring one is
  * accepted by the validator and has no effect — `docs/reference/config.md`
@@ -152,7 +152,7 @@ export interface ConfigLayer {
 /** The layered config resolution result. */
 export interface ConfigLayers {
   /** The effective merged configuration (defaults < global < project). */
-  readonly config: PragmaConfig;
+  readonly config: ResolvedConfig;
   /** Which layer supplied each effective field. */
   readonly origins: ConfigOrigins;
   /** The global XDG layer. */

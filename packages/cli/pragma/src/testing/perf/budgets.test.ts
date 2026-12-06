@@ -2,10 +2,12 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  capabilities,
+  evaluateProjectConfig,
+  projectMcp,
+} from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { capabilities } from "../../../../prism/src/capabilities/index.js";
-import { evaluateProjectConfig } from "../../../../prism/src/kernel/config/evaluateProjectConfig.js";
-import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
 import {
   BUDGET_COMPLETE_MS,
   BUDGET_HELP_MS,

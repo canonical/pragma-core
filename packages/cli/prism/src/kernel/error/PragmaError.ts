@@ -1,5 +1,5 @@
 import { ISSUES_URL } from "../../constants.js";
-import type { ErrorCode, PragmaErrorData, Recovery } from "./types.js";
+import type { ErrorCode, ErrorData, Recovery } from "./types.js";
 
 /**
  * Structured error for all pragma operations.
@@ -14,7 +14,7 @@ class PragmaError extends Error {
   /** Machine-readable error classification. */
   readonly code: ErrorCode;
   /** Entity that triggered the error (type + name), if applicable. */
-  readonly entity: PragmaErrorData["entity"];
+  readonly entity: ErrorData["entity"];
   /** Fuzzy-matched alternative names the user may have intended. */
   readonly suggestions: string[];
   /** Structured recovery hint with optional CLI command or MCP tool call. */
@@ -27,7 +27,7 @@ class PragmaError extends Error {
   /**
    * @param data - Structured error payload.
    */
-  constructor(data: PragmaErrorData) {
+  constructor(data: ErrorData) {
     super(data.message);
     this.name = "PragmaError";
     this.code = data.code;

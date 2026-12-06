@@ -25,22 +25,22 @@
  * `tokenGraph.shipped.exec.test.ts`.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type {
+  LookupOutput,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
 import {
+  buildFixtureRuntime,
+  compilePack,
+  DEFAULT_PREFIX_MAP,
   declaredLookups,
   declaredStories,
-} from "../../../prism/src/capabilities/distribution.js";
-import { compilePack } from "../../../prism/src/kernel/packs/compile.js";
-import type { LookupOutput } from "../../../prism/src/kernel/packs/resolveEntity.js";
-import {
   distributionSource,
   type PackPage,
-} from "../../../prism/src/kernel/packs/types.js";
-import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
-import { DEFAULT_PREFIX_MAP } from "../../../prism/src/kernel/render/prefixes.js";
-import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
-import type { VerbSpec } from "../../../prism/src/kernel/spec/types.js";
-import { buildFixtureRuntime } from "../../../prism/src/testing/helpers/packRuntime.js";
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const variablePack = declaredStories.get("variable");
 if (!variablePack) {

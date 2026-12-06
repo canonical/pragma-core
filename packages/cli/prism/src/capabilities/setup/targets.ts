@@ -406,7 +406,7 @@ const lspTarget = defineTarget<LspDetection>({
       children,
     };
   },
-  removalPlan: (d, _scope, roots) => {
+  removalPlan: (d, _scope, _roots) => {
     // No editor found at all is the SAME named skip the forward plan reports:
     // there is nothing on this machine to run an uninstall with.
     if (d.state === "unknown") return draftLspNothingFound(d);

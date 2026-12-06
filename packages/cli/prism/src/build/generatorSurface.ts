@@ -26,7 +26,7 @@ import {
 import type {
   GeneratorSurface,
   PromptCliSyntax,
-} from "../src/kernel/distribution/types.js";
+} from "../kernel/distribution/types.js";
 
 /**
  * Whether an environment makes a build a GATE's build — CHECK mode for the

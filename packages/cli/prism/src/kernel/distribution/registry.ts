@@ -20,17 +20,28 @@ import type { Distribution } from "./types.js";
 
 let installed: Distribution | undefined;
 
+/** Whether a module has read the installed distribution yet. */
+let read = false;
+
 /**
  * Install the distribution the program runs as.
  *
- * Installing again replaces it. Only a test does that, to run the kernel
- * under another distribution, and it must do so before it imports any module
- * that reads identity at load.
+ * Installing again replaces it — only until a module has read it. Only a test
+ * does that, to run the kernel under another distribution, before it imports
+ * any module that reads identity at load (or on a fresh module instance).
  *
  * @param distribution - The distribution's data.
+ * @throws Error when a different distribution is installed after the
+ *   installed one was read: modules that read it at load would keep the old
+ *   one, and the program would run as two distributions at once.
  * @note Impure — sets module state.
  */
 export function installDistribution(distribution: Distribution): void {
+  if (read && installed !== distribution) {
+    throw new Error(
+      `The distribution "${installed?.config.name}" was already read; "${distribution.config.name}" cannot replace it. Install the distribution before the program loads.`,
+    );
+  }
   installed = distribution;
 }
 
@@ -64,5 +75,6 @@ export function installedDistribution(): Distribution {
       "No distribution is installed. The entry file installs one with `run(distribution)` before the program loads.",
     );
   }
+  read = true;
   return installed;
 }

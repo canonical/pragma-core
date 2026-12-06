@@ -16,16 +16,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { GlobalFlags, VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  asPragmaError,
+  bootRuntime,
+  createModule,
+  createVerbs,
+  executeVerb,
+  mapExitCode,
+  projectMcp,
+} from "@canonical/prism-cli/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { asPragmaError } from "../../kernel/error/fromTaskError.js";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { mapExitCode } from "../../kernel/project/cli/exitCodes.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
-import { projectMcp } from "../../testing/helpers/projectMcp.js";
-import { createVerbs } from "./create.verb.js";
-import { createModule } from "./index.js";
 
 const FLAGS: GlobalFlags = {
   llm: false,

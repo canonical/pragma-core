@@ -304,8 +304,10 @@ describe("the copy scanner (PROTECTED)", () => {
     // any file shaped like this, became invisible.
     const source = [
       "const hint = shape.emptyRecovery",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the sample is source text holding a template literal.
       "  ? `${shape.emptyRecovery.message}${",
       "      shape.emptyRecovery.cli",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the sample is source text holding a template literal.
       "        ? ` Run \\`${PREFIX}${shape.emptyRecovery.cli}\\`.`",
       '        : ""',
       "    }`",

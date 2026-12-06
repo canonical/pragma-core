@@ -17,8 +17,8 @@ import type {
   Channel,
   ConfigLayers,
   ConfigOrigin,
-  PragmaConfig,
   RawConfig,
+  ResolvedConfig,
 } from "./types.js";
 
 /**
@@ -65,7 +65,7 @@ export async function readConfig(
   // effective config but is deliberately absent from ConfigOrigins.
   const completion = pick("completion");
 
-  const config: PragmaConfig = {
+  const config: ResolvedConfig = {
     // A distribution that declares no channel follows the normal one.
     channel: (channel.value ?? defaults.channel ?? "normal") as Channel,
     ...(tier.value !== undefined ? { tier: tier.value } : {}),

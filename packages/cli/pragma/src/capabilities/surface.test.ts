@@ -1,19 +1,18 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildOptionInfo } from "@canonical/summon-core/projection";
-import { describe, expect, it } from "vitest";
-import {
-  bindingOf,
-  CREATE_SURFACE,
-} from "../../../prism/src/capabilities/create/constants.js";
-import { capabilities } from "../../../prism/src/capabilities/index.js";
-import { MCP_SERVER_NAME, VERSION } from "../../../prism/src/constants.js";
-import { emitSurface } from "../../../prism/src/kernel/spec/emitSurface.js";
 import {
   assertConforms,
+  bindingOf,
   type Covenant,
-} from "../../../prism/src/kernel/spec/surfaceConformance.js";
-import { projectMcp } from "../../../prism/src/testing/helpers/projectMcp.js";
+  CREATE_SURFACE,
+  capabilities,
+  emitSurface,
+  MCP_SERVER_NAME,
+  projectMcp,
+  VERSION,
+} from "@canonical/prism-cli/testing";
+import { buildOptionInfo } from "@canonical/summon-core/projection";
+import { describe, expect, it } from "vitest";
 
 /** The committed covenant, read from disk exactly as a consumer would. */
 const golden = JSON.parse(

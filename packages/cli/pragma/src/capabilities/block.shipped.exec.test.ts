@@ -29,20 +29,17 @@
  * declared property is the same kind of promise.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { PragmaRuntime, VerbSpec } from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
   declaredStories,
-  storyModules,
-} from "../../../prism/src/capabilities/distribution.js";
-import {
   isNestedExpand,
   type PackExpandSelect,
-} from "../../../prism/src/kernel/packs/types.js";
-import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
-import type { VerbSpec } from "../../../prism/src/kernel/spec/types.js";
-import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
+  storyModules,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const story = declaredStories.get("block");
 if (!story?.lookup) {

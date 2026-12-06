@@ -7,14 +7,14 @@
  * Includes the appPath `my-app` default the MCP schema serves.
  */
 
-import { describe, expect, it } from "vitest";
-import { CREATE_SURFACE } from "./constants.js";
-import { createVerbs } from "./create.verb.js";
 import {
+  CREATE_SURFACE,
+  createVerbs,
   declarativeDoc,
   generatorToParams,
   promptToParam,
-} from "./generatorToVerbSpec.js";
+} from "@canonical/prism-cli/testing";
+import { describe, expect, it } from "vitest";
 
 describe("declarativeDoc — wizard question to help sentence", () => {
   it("strips the trailing ?/: and ends with a period", () => {

@@ -11,24 +11,25 @@ import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { GlobalFlags } from "@canonical/prism-cli/testing";
+import {
+  BIN_NAME,
+  CREATE_SURFACE,
+  explicitLeafAnswers,
+  leafVerb,
+  RECOVERY_CLI_PREFIX,
+  resolveCreateMode,
+  topicTree,
+} from "@canonical/prism-cli/testing";
 import {
   buildOptionInfo,
   missingExplicitFlags,
 } from "@canonical/summon-core/projection";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BIN_NAME, RECOVERY_CLI_PREFIX, VERSION } from "../../constants.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import { CREATE_SURFACE } from "./constants.js";
-import {
-  explicitLeafAnswers,
-  leafVerb,
-  resolveCreateMode,
-  topicTree,
-} from "./mount.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(here, "../../..");
-const pragmaBin = join(packageRoot, "src/testing/entry.ts");
+const pragmaBin = join(packageRoot, "src/index.ts");
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-grammar-"));
 
 const FLAGS: GlobalFlags = {
@@ -484,16 +485,16 @@ describe("the mounted create grammar (subprocess)", () => {
     // renderErrorForFormat: under an explicit --format llm a typo'd verb
     // (`pragma blok`) rendered the plain prose while its create-tier
     // sibling (`create component reakt`) enveloped — one code, two gates.
-    const { status, stderr } = run(["recipy", "--format", "llm"]);
+    const { status, stderr } = run(["blok", "--format", "llm"]);
     expect(status).toBe(2);
     expect(stderr).toContain("## Error: UNKNOWN_VERB");
-    expect(stderr).toContain('Unknown command "recipy".');
-    expect(stderr).toContain("Suggestions: recipe");
+    expect(stderr).toContain('Unknown command "blok".');
+    expect(stderr).toContain("Suggestions: block");
     expect(stderr).not.toContain("Did you mean");
   }, 60_000);
 
   it("the bin-tier unknown command envelopes under --format json — bare-token suggestions, byte-stable", () => {
-    const { status, stderr } = run(["recipy", "--format", "json"]);
+    const { status, stderr } = run(["blok", "--format", "json"]);
     expect(status).toBe(2);
     const line = stderr
       .split("\n")
@@ -505,10 +506,10 @@ describe("the mounted create grammar (subprocess)", () => {
     };
     expect(envelope.ok).toBe(false);
     expect(envelope.error.code).toBe("UNKNOWN_VERB");
-    expect(envelope.error.message).toBe('Unknown command "recipy".');
+    expect(envelope.error.message).toBe('Unknown command "blok".');
     // The bare candidate token — the same convention the create tier's
     // envelope carries, so one code has one `suggestions` shape.
-    expect(envelope.error.suggestions).toEqual(["recipe"]);
+    expect(envelope.error.suggestions).toEqual(["block"]);
   }, 60_000);
 
   it("DEFAULT piped output for both projection usage errors stays the raw prose — full stderr, no envelope", () => {
@@ -835,9 +836,7 @@ describe("the refusal cell through dispatchPrepared (in-process)", () => {
   });
 
   it("runCreate re-derives refuse and the kernel renders it, exit 2", async () => {
-    const { dispatchPrepared } = await import(
-      "../../kernel/project/cli/dispatch.js"
-    );
+    const { dispatchPrepared } = await import("@canonical/prism-cli/testing");
     const stderr = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);

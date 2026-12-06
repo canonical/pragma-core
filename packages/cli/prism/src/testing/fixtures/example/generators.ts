@@ -1,13 +1,19 @@
 /**
- * The example distribution's `create` noun: summon's own generators, bound
- * the way a distribution binds them, and loaded from the generator packages
- * prism's tests depend on. Its projection is built once per run by
- * `snapshot.globalSetup.ts`, like the graph snapshot.
+ * The example distribution's `create` noun: two tiny generators defined here,
+ * bound the way a distribution binds its own, so prism's tests exercise every
+ * part of a declaration — a choice between leaves, a jailed output path, a
+ * path under a per-answer root, a refused answer and a retired flag — without
+ * depending on any real generator package. Their projection is built once per
+ * run by `snapshot.globalSetup.ts`, as a distribution's build commits it.
  */
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { GeneratorDefinition } from "@canonical/summon-core";
+import { isAbsolute, join } from "node:path";
+import type {
+  GeneratorDefinition,
+  PromptDefinition,
+} from "@canonical/summon-core";
+import { mkdir, sequence_, writeFile } from "@canonical/task";
 import type {
   GeneratorSurface,
   GeneratorsDeclaration,
@@ -17,149 +23,165 @@ import { SNAPSHOT_DIR_ENV } from "./snapshot.js";
 /** The file the built projection is written to, in the snapshot directory. */
 export const GENERATOR_SURFACE_FILE = "generators.json";
 
+/** Refuse a path that leaves the workspace, as every path prompt must. */
+const validatePath = (value: unknown): true | string =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  !isAbsolute(value) &&
+  !value.split(/[/\\]/).includes("..")
+    ? true
+    : "must be a relative path inside the workspace";
+
+/** The prompts a note asks; `shout` only on the fancy one. */
+const notePrompts = (fancy: boolean): PromptDefinition[] => [
+  {
+    name: "notePath",
+    message: "Where should the note go?",
+    type: "text",
+    positional: true,
+    validate: validatePath,
+  },
+  {
+    name: "title",
+    message: "Title?",
+    type: "text",
+    default: "Untitled",
+  },
+  ...(fancy
+    ? [
+        {
+          name: "shout",
+          message: "Shout the title?",
+          type: "confirm",
+          default: false,
+        } as PromptDefinition,
+      ]
+    : []),
+];
+
+/** A note: one Markdown file, plain or fancy. */
+const note = (style: "plain" | "fancy"): GeneratorDefinition => ({
+  meta: {
+    name: `note/${style}`,
+    displayName: "@example/notes",
+    description: `Write a ${style} note`,
+    version: "1.0.0",
+  },
+  prompts: notePrompts(style === "fancy"),
+  generate: (answers) => {
+    const title = String(answers.title ?? "Untitled");
+    const heading = answers.shout === true ? title.toUpperCase() : title;
+    return sequence_([
+      mkdir(String(answers.notePath)),
+      writeFile(
+        join(String(answers.notePath), "NOTE.md"),
+        `# ${heading}\n\n${style === "fancy" ? "*fancy*\n" : ""}`,
+      ),
+    ]);
+  },
+});
+
+/** A card: one file named by its path, beneath the root its kind picks. */
+const card: GeneratorDefinition = {
+  meta: {
+    name: "card",
+    displayName: "@example/notes",
+    description: "Write a card",
+    version: "1.0.0",
+  },
+  prompts: [
+    {
+      name: "cardPath",
+      message: "Card name (two segments)?",
+      type: "text",
+      positional: true,
+      validate: (value: unknown) =>
+        typeof value === "string" && /^[a-z]+\/[a-z]+$/.test(value)
+          ? true
+          : "must be two lowercase segments, like menus/brunch",
+    },
+    {
+      name: "kind",
+      message: "Kind?",
+      type: "select",
+      default: "small",
+      choices: [
+        { label: "Small", value: "small" },
+        { label: "Big", value: "big" },
+      ],
+    },
+    {
+      name: "stamp",
+      message: "Stamp the card with its kind?",
+      type: "confirm",
+      default: true,
+    },
+  ],
+  generate: (answers) => {
+    const root = answers.kind === "big" ? "cards/big" : "cards";
+    return writeFile(
+      join(root, `${String(answers.cardPath)}.card`),
+      answers.stamp === false
+        ? `${String(answers.cardPath)}\n`
+        : `${String(answers.cardPath)} (${String(answers.kind ?? "small")})\n`,
+    );
+  },
+};
+
+/** The example's generators, by command path. */
+const GENERATORS: Readonly<Record<string, GeneratorDefinition>> = {
+  "note/plain": note("plain"),
+  "note/fancy": note("fancy"),
+  card,
+};
+
 export const exampleGenerators: GeneratorsDeclaration = {
-  summary: "Scaffold components, packages, and apps",
+  summary: "Write notes and cards",
   bindings: [
     {
-      noun: "component",
-      paths: ["component/react", "component/svelte", "component/lit"],
-      summary: "Scaffold a React, Svelte, or Lit component.",
-      useWhen:
-        "when asked to start a new React, Svelte or Lit component with its tests, stories and styles",
-      example: { framework: "react", componentPath: "src/components/Button" },
+      noun: "note",
+      paths: ["note/plain", "note/fancy"],
+      summary: "Write a plain or fancy note.",
+      useWhen: "when asked to jot a note down",
+      example: { style: "plain", notePath: "notes/today" },
       examples: [
-        {
-          args: "create component react src/components/Button",
-          note: "React component with tests, stories, and styles",
-        },
-        {
-          args: "create component svelte src/lib/Card --dry-run",
-          note: "preview the files without writing",
-        },
+        { args: "create note plain notes/today", note: "a plain note" },
+        { args: "create note fancy notes/today --shout" },
       ],
-      choice: {
-        name: "framework",
-        doc: "Component framework — the tree segment (`create component <framework>`).",
-      },
-      output: { param: "componentPath" },
-    },
-    {
-      noun: "package",
-      paths: ["package"],
-      summary: "Scaffold a new npm package for the monorepo.",
-      useWhen: "when asked to start a new npm package inside the monorepo",
-      example: { name: "@canonical/my-lib", type: "library" },
-      examples: [
-        { args: "create package --name @canonical/my-lib --type library" },
-        { args: "create package --name @canonical/my-tool --no-run-install" },
-      ],
-    },
-    {
-      noun: "playground",
-      paths: ["playground"],
-      summary:
-        "Scaffold a Storybook playground with the design system installed, to prototype components in.",
-      useWhen:
-        "when asked for a quick place to prototype or experiment with design-system components in Storybook, in React or Svelte",
-      example: { playgroundPath: "my-prototype", framework: "react" },
-      examples: [
-        {
-          args: "create playground my-prototype",
-          note: "React, with ds-global and ds-global-form",
-        },
-        {
-          args: "create playground my-prototype --framework svelte --packages ds-global,ds-app",
-        },
-      ],
-      output: { param: "playgroundPath" },
-    },
-    {
-      noun: "desk",
-      paths: ["desk"],
-      summary:
-        "Start a desk: plain HTML pages, one tab per subject of a product's design.",
-      useWhen:
-        "when asked for one place to keep a product's design and its decisions",
-      example: { deskPath: "desk", name: "Adoption tracker" },
-      examples: [
-        {
-          args: 'create desk docs/desk --name "Adoption tracker"',
-          note: "Info, with journeys, domain, frames and studio, each empty and saying what fills it",
-        },
-        { args: "create desk desk --tabs journeys,domain,studio" },
-      ],
-      output: { param: "deskPath" },
-    },
-    {
-      noun: "application",
-      paths: ["application/react", "application/svelte"],
-      summary:
-        "Scaffold a React or Svelte application with server rendering or a client-only SPA.",
-      useWhen:
-        "when asked to start a new React or Svelte application, server-rendered or client-only, with or without an application shell",
-      example: { appPath: "my-app" },
-      examples: [
-        { args: "create application react my-app" },
-        { args: "create application react my-app --relay" },
-        { args: "create application react my-app --rendering spa" },
-        { args: "create application react my-app --no-app-shell" },
-        { args: "create application svelte my-app" },
-      ],
-      choice: {
-        name: "framework",
-        doc: "Application framework (defaults to React over MCP).",
-        default: "react",
-      },
-      output: { param: "appPath" },
+      choice: { name: "style", doc: "Note style — the tree segment." },
+      output: { param: "notePath" },
       refuse: [
         {
-          path: "application/svelte",
-          param: "relay",
+          path: "note/plain",
+          param: "shout",
           message:
-            "Relay is not supported for Svelte applications. The --relay option is React-only.",
+            "A plain note cannot shout. The --shout option is fancy-only.",
         },
       ],
     },
     {
-      noun: "page",
-      paths: ["page"],
-      summary:
-        "Add a React page to an existing domain or a SvelteKit page to an existing route.",
-      useWhen:
-        "when asked to add a page to an existing domain of an application scaffolded with create application",
-      example: { pagePath: "invoices/detail" },
-      examples: [
-        {
-          args: "create page invoices/detail",
-          note: "writes src/domains/invoices/DetailPage.tsx and prints route examples",
-        },
-        {
-          args: "create page invoices/detail --undo",
-          note: "delete the page again",
-        },
-        {
-          args: "create page invoices/detail --framework svelte",
-          note: "creates src/routes/invoices/detail/+page.svelte",
-        },
-      ],
-      // A page path is two name segments under the framework's root.
+      noun: "card",
+      paths: ["card"],
+      summary: "Write a card beneath its kind's root.",
+      useWhen: "when asked to make a card",
+      example: { cardPath: "menus/brunch" },
+      examples: [{ args: "create card menus/brunch --kind big" }],
       output: {
-        param: "pagePath",
+        param: "cardPath",
         under: {
-          param: "framework",
-          roots: { svelte: "src/routes" },
-          otherwise: "src/domains",
+          param: "kind",
+          roots: { big: "cards/big" },
+          otherwise: "cards",
         },
       },
     },
   ],
-  // `create component --framework` (R1): the framework became a path segment.
   retired: [
     {
-      noun: "component",
-      flag: "--framework",
-      reason: "the framework is now a path segment",
-      replacement: "create component <react|svelte|lit> [component-path]",
+      noun: "note",
+      flag: "--style",
+      reason: "the style is now a path segment",
+      replacement: "create note <plain|fancy> [note-path]",
     },
   ],
 };
@@ -167,22 +189,12 @@ export const exampleGenerators: GeneratorsDeclaration = {
 /**
  * Load the example's generators, by command path.
  *
- * @returns Every generator summon's application, component and package
- *   packages export.
+ * @returns The two example generators, under their three paths.
  */
 export async function loadExampleGenerators(): Promise<
   Readonly<Record<string, GeneratorDefinition>>
 > {
-  const [application, component, packages] = await Promise.all([
-    import("@canonical/summon-application"),
-    import("@canonical/summon-component"),
-    import("@canonical/summon-package"),
-  ]);
-  return {
-    ...application.generators,
-    ...component.generators,
-    ...packages.generators,
-  } as unknown as Readonly<Record<string, GeneratorDefinition>>;
+  return GENERATORS;
 }
 
 /**

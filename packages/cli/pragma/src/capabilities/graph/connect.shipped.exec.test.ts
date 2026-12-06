@@ -31,21 +31,21 @@
  * Exact numbers live in `connect.test.ts`, over a fixture this repo authors.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type {
   ConnectPath,
   ConnectResult,
-} from "../../../../prism/src/capabilities/graph/connect.types.js";
-import { capabilities } from "../../../../prism/src/capabilities/index.js";
-import { verbKey } from "../../../../prism/src/kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
-import { ROSTER_THRESHOLD } from "../../../../prism/src/kernel/runtime/readEntity.js";
-import type {
   PragmaRuntime,
   StoreSession,
-} from "../../../../prism/src/kernel/runtime/types.js";
-import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
-import { TEST_FLAGS } from "../../../../prism/src/testing/helpers/projectCli.js";
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  capabilities,
+  ROSTER_THRESHOLD,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /** The graph noun as this distribution registers it — worded with its examples. */
 const graphModule = capabilities.find(
@@ -365,9 +365,7 @@ describe("graph connect over the shipped pack — invariants (PROTECTED)", () =>
   });
 
   it("builds its index once per session and reuses it", async () => {
-    const { relationIndex } = await import(
-      "../../../../prism/src/capabilities/graph/relationIndex.js"
-    );
+    const { relationIndex } = await import("@canonical/prism-cli/testing");
     const first = await relationIndex({ session, sparql: rt.query.sparql });
     const second = await relationIndex({ session, sparql: rt.query.sparql });
     // The SAME object, not an equal one: a second scan of a 33k-edge graph per

@@ -26,12 +26,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { declaredStories } from "../../prism/src/capabilities/distribution.js";
-import type {
-  PackFilter,
-  PackList,
-} from "../../prism/src/kernel/packs/types.js";
-import { bootRuntime } from "../../prism/src/kernel/runtime/boot.js";
+import type { PackFilter, PackList } from "@canonical/prism-cli/build";
+import { bootRuntime, declaredStories } from "@canonical/prism-cli/build";
 
 const ENTRY = fileURLToPath(new URL("../dist/src/index.js", import.meta.url));
 const env = {

@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict";
 import { capabilities } from "../../../capabilities/index.js";
-import { KITCHEN_MODULES } from "../../behavioral/liveReadSurface.js";
+import { KITCHEN_MODULES } from "../../behavioral/kitchenSurface.js";
 import {
   ALL_VISIBLE_CONFIG,
   type CANONICAL_CONFIG,

@@ -10,13 +10,9 @@
  */
 
 import { capabilities } from "../../capabilities/index.js";
-import { compileStoryModule } from "../../kernel/packs/compile.js";
-import { distributionSource } from "../../kernel/packs/types.js";
 import { verbKey } from "../../kernel/packs/uniqueness.js";
-import { DEFAULT_PREFIX_MAP } from "../../kernel/render/prefixes.js";
 import { emitSurface } from "../../kernel/spec/emitSurface.js";
 import type { CapabilityModule, VerbSpec } from "../../kernel/spec/types.js";
-import { dishPack } from "../fixtures/packs/kitchen.js";
 
 /** One live, non-hidden verb: its emitted facts plus the runnable spec. */
 export interface LiveVerb {
@@ -114,24 +110,3 @@ export const lookupVerbs: readonly LiveVerb[] = installed.lookupVerbs;
 
 /** Read nouns' `list` verbs, MCP-exposed, store-backed. */
 export const listVerbs: readonly LiveVerb[] = installed.listVerbs;
-
-/**
- * The installed capabilities plus the kitchen's `dish` noun
- * (`fixtures/packs/kitchen.ts`), compiled through the same door a declared
- * story takes. The example distribution's own noun declares only a list and a
- * lookup; `dish` declares every part of the read grammar the parameterized
- * suites sweep (graph-read filter vocabulary, search, empty recovery, an extra
- * verb, expanded relations, a disclosure ladder, a sample), so those sweeps
- * cover each part. Boot it over `KITCHEN_TTL`, which carries the recipes too.
- */
-export const KITCHEN_MODULES: readonly CapabilityModule[] = [
-  ...capabilities,
-  compileStoryModule(
-    dishPack,
-    distributionSource("kitchen.ts"),
-    DEFAULT_PREFIX_MAP,
-  ),
-];
-
-/** The read surface of {@link KITCHEN_MODULES}. */
-export const kitchenSurface: ReadSurface = readSurfaceOf(KITCHEN_MODULES);

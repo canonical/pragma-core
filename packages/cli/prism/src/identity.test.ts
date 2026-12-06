@@ -1,7 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { pathToFileURL } from "node:url";
 import chalk from "chalk";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { installDistribution } from "./kernel/distribution/registry.js";
@@ -39,9 +38,7 @@ installDistribution({
     url: import.meta.url,
   },
   // The fork's package ships its own skills directory, at a path of its own.
-  skillsDir: pathToFileURL(
-    `${mkdtempSync(join(tmpdir(), "orchard-skills-"))}/`,
-  ),
+  skillsDir: mkdtempSync(join(tmpdir(), "orchard-skills-")),
   // The fork's domain vocabulary, declared beside its identity. Every read of
   // a domain term must follow from THIS object, which the last case below
   // asserts by capturing the SPARQL the readers actually emit.
