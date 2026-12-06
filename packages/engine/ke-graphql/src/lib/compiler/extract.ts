@@ -53,13 +53,16 @@ import {
   RDFS_DOMAIN,
   RDFS_RANGE,
   RDFS_SUBCLASS_OF,
+  SH_DEACTIVATED,
   SH_IN,
   SH_MAX_COUNT,
   SH_MIN_COUNT,
   SH_OR,
   SH_PATH,
   SH_PROPERTY,
+  SH_SEVERITY,
   SH_TARGET_CLASS,
+  SH_VIOLATION,
   XSD_PATTERN,
 } from "./constants.js";
 import getNamespace from "./getNamespace.js";
@@ -399,6 +402,12 @@ export default async function extract(
   }
 
   // ── Q7a: direct SHACL cardinality constraints ──
+  // Only a shape that is enforced shapes the schema: one at sh:Violation (the
+  // default when none is stated) and not deactivated. A warning or info shape
+  // reports what the data does not meet yet; it states no cardinality.
+  const enforced = (shape: string): string =>
+    `FILTER NOT EXISTS { ${shape} <${SH_DEACTIVATED}> true }
+      FILTER NOT EXISTS { ${shape} <${SH_SEVERITY}> ?severity FILTER(?severity != <${SH_VIOLATION}>) }`;
   const shaclConstraints: RawShaclConstraint[] = [];
   const directShaclRows = await select(
     query,
@@ -406,6 +415,8 @@ export default async function extract(
       ?shape <${SH_TARGET_CLASS}> ?targetClass ;
              <${SH_PROPERTY}> ?propShape .
       ?propShape <${SH_PATH}> ?path .
+      FILTER NOT EXISTS { ?shape <${SH_DEACTIVATED}> true }
+      ${enforced("?propShape")}
       OPTIONAL { ?propShape <${SH_MIN_COUNT}> ?minCount }
       OPTIONAL { ?propShape <${SH_MAX_COUNT}> ?maxCount }
       OPTIONAL { ?propShape <${SH_IN}> ?inList }
@@ -428,6 +439,8 @@ export default async function extract(
              <${SH_PROPERTY}> ?propShape .
       ?propShape <${SH_PATH}> ?path ;
                  <${SH_IN}> ?list .
+      FILTER NOT EXISTS { ?shape <${SH_DEACTIVATED}> true }
+      ${enforced("?propShape")}
       ?list <${RDF_REST}>*/<${RDF_FIRST}> ?value .
     }`,
     diagnostics,
@@ -469,6 +482,7 @@ export default async function extract(
     `SELECT ?targetClass ?path ?minCount ?maxCount WHERE {
       ?shape <${SH_TARGET_CLASS}> ?targetClass ;
              <${SH_OR}> ?orList .
+      ${enforced("?shape")}
       ?orList <${RDF_REST}>*/<${RDF_FIRST}> ?branch .
       ?branch <${SH_PROPERTY}> ?propShape .
       ?propShape <${SH_PATH}> ?path .
