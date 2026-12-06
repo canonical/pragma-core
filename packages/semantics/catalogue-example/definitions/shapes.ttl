@@ -14,9 +14,11 @@
 # per property shape, so a report says exactly what is wrong.
 #
 # Severity: a constraint is a violation unless it says otherwise, and the
-# records in data/ meet every one. One is a warning, advisory and not
-# enforced: a product with no description. Two products have none, on
-# purpose, so the example shows a warning that does not fail validation.
+# records in data/ meet every one. One is a warning, advisory: a product with
+# no description. Two products have none, on purpose. The report on the
+# catalogue then holds two warnings and no violation, so a check that counts
+# violations passes; but under SHACL's rule the report's sh:conforms is false
+# whenever it holds any result, a warning included.
 #
 # The shapes are kept loose where a catalogue extending this one would
 # reasonably differ: a manufacturer is optional, a product may have several
@@ -47,9 +49,10 @@ shape:connections a sh:PropertyGroup ;
 # Every record has a name, at least one in English and at most one per
 # language. A description, where there is one, follows the same rule. The
 # ItemAvailability members take their labels from the vocabulary, not from
-# schema:name, so they are not targeted.
+# schema:name, and a rating is a value inside its review, so neither is
+# targeted.
 shape:NamedShape a sh:NodeShape ;
-    sh:targetClass schema:Product , schema:Brand , schema:Organization , schema:Offer , schema:Review , schema:Rating ;
+    sh:targetClass schema:Product , schema:Brand , schema:Organization , schema:Offer , schema:Review ;
     sh:property [
         sh:path schema:name ;
         sh:name "Name" ;
@@ -67,7 +70,7 @@ shape:NamedShape a sh:NodeShape ;
         sh:message "A record has at most one name per language." ;
     ] , [
         sh:path schema:name ;
-        sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ;
+        sh:qualifiedValueShape shape:English ;
         sh:qualifiedMinCount 1 ;
         sh:message "A record has a name in English." ;
     ] , [
@@ -165,8 +168,8 @@ shape:ProductShape a sh:NodeShape ;
         sh:message "A product has a brand." ;
     ] , [
         sh:path schema:brand ;
-        sh:or ( [ sh:class schema:Brand ] [ sh:class schema:Organization ] ) ;
-        sh:message "A brand is a brand or an organisation." ;
+        sh:class schema:Thing ;
+        sh:message "A brand is a thing: a brand or an organisation." ;
     ] , [
         sh:path schema:manufacturer ;
         sh:name "Manufacturer" ;
@@ -211,8 +214,13 @@ shape:VariantShape a sh:NodeShape ;
         sh:message "A variant has a release date." ;
     ] .
 
+# A group is not a variant of anything: it does not match shape:Variant. The
+# rule is a node constraint, not a maximum count on the property, so the
+# property keeps its place in the compiled schema.
 shape:ProductGroupShape a sh:NodeShape ;
     sh:targetClass schema:ProductGroup ;
+    sh:not shape:Variant ;
+    sh:message "A product group is not a variant of anything." ;
     sh:property [
         sh:path schema:variesBy ;
         sh:name "Varies by" ;
@@ -251,8 +259,8 @@ shape:OrganizationShape a sh:NodeShape ;
         sh:name "Brands" ;
         sh:group shape:connections ;
         sh:order 20 ;
-        sh:or ( [ sh:class schema:Brand ] [ sh:class schema:Organization ] ) ;
-        sh:message "An organisation's brands are brands or organisations." ;
+        sh:class schema:Thing ;
+        sh:message "An organisation's brands are things: brands or organisations." ;
     ] .
 
 shape:OfferShape a sh:NodeShape ;
@@ -281,8 +289,12 @@ shape:OfferShape a sh:NodeShape ;
         sh:message "An offer has at most one price." ;
     ] , [
         sh:path schema:price ;
-        sh:datatype xsd:decimal ;
-        sh:message "A price is a decimal." ;
+        sh:nodeKind sh:Literal ;
+        sh:message "A price is a literal." ;
+    ] , [
+        sh:path schema:price ;
+        sh:pattern "^[0-9]+(\\.[0-9]+)?$" ;
+        sh:message "A price is a number, whole or decimal." ;
     ] , [
         sh:path schema:price ;
         sh:minInclusive 0 ;
@@ -315,8 +327,8 @@ shape:OfferShape a sh:NodeShape ;
         sh:message "An offer has at most one availability." ;
     ] , [
         sh:path schema:availability ;
-        sh:in ( schema:BackOrder schema:Discontinued schema:InStock schema:InStoreOnly schema:LimitedAvailability schema:MadeToOrder schema:OnlineOnly schema:OutOfStock schema:PreOrder schema:PreSale schema:Reserved schema:SoldOut ) ;
-        sh:message "An availability is one of the twelve ItemAvailability values." ;
+        sh:class schema:ItemAvailability ;
+        sh:message "An availability is one of the ItemAvailability values." ;
     ] , [
         sh:path schema:validFrom ;
         sh:name "Valid from" ;
@@ -333,8 +345,8 @@ shape:OfferShape a sh:NodeShape ;
         sh:name "Regions" ;
         sh:group shape:terms ;
         sh:order 14 ;
-        sh:pattern "^[A-Z]{2}(-[A-Z0-9]{1,3})?$" ;
-        sh:message "A region is an ISO 3166-1 or ISO 3166-2 code." ;
+        sh:pattern "^([A-TV-Z][A-Z]|U[A-JL-Z])$" ;
+        sh:message "A region is an ISO 3166-1 alpha-2 code; the United Kingdom is GB, not UK." ;
     ] , [
         sh:path schema:seller ;
         sh:name "Seller" ;
@@ -423,8 +435,8 @@ shape:RatingShape a sh:NodeShape ;
         sh:message "A rating has one value." ;
     ] , [
         sh:path schema:ratingValue ;
-        sh:or ( [ sh:datatype xsd:integer ] [ sh:datatype xsd:decimal ] ) ;
-        sh:message "A rating value is a number." ;
+        sh:datatype xsd:integer ;
+        sh:message "A rating value is a whole number." ;
     ] , [
         sh:path schema:ratingValue ;
         sh:lessThanOrEquals schema:bestRating ;
@@ -438,6 +450,19 @@ shape:RatingShape a sh:NodeShape ;
         sh:message "A rating has at most one best rating." ;
     ] , [
         sh:path schema:bestRating ;
-        sh:or ( [ sh:datatype xsd:integer ] [ sh:datatype xsd:decimal ] ) ;
-        sh:message "A best rating is a number." ;
+        sh:datatype xsd:integer ;
+        sh:message "A best rating is a whole number." ;
+    ] .
+
+# ── Shapes other shapes refer to ──
+
+# A literal in English.
+shape:English a sh:NodeShape ;
+    sh:languageIn ( "en" ) .
+
+# Something that is a variant of something.
+shape:Variant a sh:NodeShape ;
+    sh:property [
+        sh:path schema:isVariantOf ;
+        sh:minCount 1 ;
     ] .

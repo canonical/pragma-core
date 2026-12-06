@@ -51,5 +51,9 @@ schema:Review
     graphql:parentFrom  schema:itemReviewed ;
     graphql:commentFrom schema:reviewBody .
 
+# A rating is a value inside its review, not a record: it has no IRI, no page
+# and no slots of its own, and is shown inline wherever its review is.
+schema:Rating graphql:embeddable true .
+
 # The prefix the engine names Schema.org's types and fields with.
 <https://schema.org/> graphql:prefix "schema" .

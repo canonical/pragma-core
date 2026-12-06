@@ -1,7 +1,9 @@
-@prefix schema: <https://schema.org/> .
-@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix owl:    <http://www.w3.org/2002/07/owl#> .
-@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema:  <https://schema.org/> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix graphql: <https://pragma.canonical.com/graphql#> .
 
 # ═══════════════════════════════════════════════════════════════
 # NARROWINGS FOR THIS CATALOGUE ONLY
@@ -13,29 +15,52 @@
 # uses more than this one does (a person as a seller, an offer for a service)
 # removes the line.
 #
-# A property used on two record classes here (sku, category, brand, review)
-# gets no rdfs:domain even in this file: two rdfs:domain statements would
-# mean the intersection of the classes. The engine reports each as domainless
-# and offers it on every schema: class.
+# sku and brand occur on more than one class of record here (sku on offers
+# and products, brand on products and organisations), so they are not
+# narrowed: engine.ttl gives them the domain Thing, which is true of
+# Schema.org, and the engine offers them on every class.
 # ═══════════════════════════════════════════════════════════════
 
 # ── Typed as text, where Schema.org also allows a class ──
 
-# Schema.org: Text or TextObject.
-schema:description a owl:DatatypeProperty ; rdfs:domain schema:Thing .
-# Schema.org: Text, URL, Thing, CategoryCode or PhysicalActivityCategory.
-schema:category a owl:DatatypeProperty .
+# Schema.org: Text. Every name here is tagged with its language.
+schema:name rdfs:range rdf:langString .
+# Schema.org: Text or TextObject. Every description here is tagged with its
+# language.
+schema:description a owl:DatatypeProperty ; rdfs:range rdf:langString .
+# Schema.org: Text. Every review body here is tagged with its language.
+schema:reviewBody rdfs:range rdf:langString .
+# Schema.org: on Product, Offer, Service, Invoice and five more; Text, URL,
+# Thing, CategoryCode or PhysicalActivityCategory.
+schema:category a owl:DatatypeProperty ; rdfs:domain schema:Product .
 # Schema.org: on Offer, Demand, ActionAccessSpecification or
 # DeliveryChargeSpecification; Text, Place or GeoShape.
 schema:eligibleRegion a owl:DatatypeProperty ; rdfs:domain schema:Offer .
 # Schema.org: Text, PropertyValue or DefinedTerm.
-schema:variesBy a owl:DatatypeProperty ; rdfs:domain schema:ProductGroup .
+schema:variesBy a owl:DatatypeProperty .
 # Schema.org: on Product or CreativeWork; Text, DefinedTerm,
 # QuantitativeValue or SizeSpecification.
 schema:size a owl:DatatypeProperty ; rdfs:domain schema:Product .
 # Schema.org: on Organization, Person, Place, GeoCoordinates or GeoShape;
 # Text or PostalAddress.
 schema:address a owl:DatatypeProperty ; rdfs:domain schema:Organization .
+
+# ── Several values per record ──
+
+# The engine makes a literal-valued field single by default, and a single
+# field returns one value when a record has several. Every literal-valued
+# property that has, or may have, several values on one record is a list:
+# a group varies by several properties, an offer may be taken up in several
+# regions, a product may have several categories, and a name, description
+# or review body may be written in several languages. The language-aware
+# reading of a name or a description is _meta.title(lang) and
+# _meta.comment(lang).
+schema:variesBy       graphql:singular false ; graphql:name "variesBy" .
+schema:eligibleRegion graphql:singular false ; graphql:name "eligibleRegions" .
+schema:category       graphql:singular false .
+schema:name           graphql:singular false .
+schema:description    graphql:singular false .
+schema:reviewBody     graphql:singular false .
 
 # ── Placed on the one class this catalogue uses them on ──
 
@@ -60,8 +85,11 @@ schema:offers rdfs:domain schema:Product ; rdfs:range schema:Offer .
 # Schema.org: on Offer or Demand; a Product, Service, Event, CreativeWork,
 # Trip, MenuItem or AggregateOffer.
 schema:itemOffered rdfs:domain schema:Offer ; rdfs:range schema:Product .
-# Schema.org: a ProductGroup or a ProductModel.
+# Schema.org: a ProductGroup or a ProductModel, both of them Products.
 schema:isVariantOf rdfs:range schema:ProductGroup .
+# Schema.org: on Product, Offer, Brand, Organization, CreativeWork, Event,
+# Place or Service.
+schema:review rdfs:domain schema:Product .
 # Schema.org: on Review or AggregateRating.
 schema:itemReviewed rdfs:domain schema:Review .
 # Schema.org: on Product or Service; a Product or a Service.

@@ -20,7 +20,8 @@ import {
   sparql,
   type Term,
 } from "@canonical/ke";
-import { describe, expect, it } from "vitest";
+import { compile, executeLocal } from "@canonical/ke-graphql";
+import { afterAll, describe, expect, it } from "vitest";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -151,7 +152,11 @@ const typesOf = (quads: Quad[]) => {
   return types;
 };
 const vocabularyTypes = typesOf(vocabulary);
-const recordTypes = typesOf(data);
+/** The records: named subjects. The blank nodes are the embedded ratings. */
+const recordTypes = typesOf(
+  data.filter((quad) => quad.subject.termType === "NamedNode"),
+);
+const embedded = data.filter((quad) => quad.subject.termType === "BlankNode");
 
 const isA = (types: Map<string, Set<string>>, term: string, type: string) =>
   types.get(term)?.has(type) ?? false;
@@ -240,6 +245,9 @@ describe("every Turtle file parses", () => {
 
 describe("the definitions", () => {
   it("hold the Schema.org 30.1 triples they were extracted with", async () => {
+    expect(readFileSync(SCHEMA_TTL, "utf8")).toMatch(
+      /^# Vocabulary terms derived from Schema\.org \(https:\/\/schema\.org\), version 30\.1\n/,
+    );
     const lines = (await quadsOf([SCHEMA_TTL])).map(canonicalLine).sort();
     const hash = createHash("sha256").update(lines.join("\n")).digest("hex");
     expect(lines).toHaveLength(384);
@@ -280,14 +288,15 @@ describe("the definitions", () => {
 });
 
 describe("the rules", () => {
-  const prefix = rules.filter(
-    (quad) => quad.predicate.value === `${GRAPHQL}prefix`,
+  const projection = rules.filter(
+    (quad) => !RULE_TERMS.includes(quad.predicate.value),
   );
-  const slotRules = rules.filter((quad) => !prefix.includes(quad));
+  const slotRules = rules.filter((quad) => !projection.includes(quad));
 
-  it("name the prefix for Schema.org", () => {
-    expect(prefix.map(canonicalLine)).toEqual([
+  it("name the prefix for Schema.org and mark ratings embedded", () => {
+    expect(projection.map(canonicalLine).sort()).toEqual([
       `<${SCHEMA}> <${GRAPHQL}prefix> "schema"^^<${XSD}string> .`,
+      `<${SCHEMA}Rating> <${GRAPHQL}embeddable> "true"^^<${XSD}boolean> .`,
     ]);
   });
 
@@ -326,15 +335,29 @@ describe("the data", () => {
     }
   });
 
-  it("names every record under the example namespace, with no blank node", () => {
-    for (const { subject, object } of data) {
-      expect(subject.termType).toBe("NamedNode");
-      expect(subject.value.startsWith(RECORDS), subject.value).toBe(true);
-      expect(object.termType).not.toBe("BlankNode");
+  it("names every record under the example namespace; only ratings are blank nodes", () => {
+    for (const { subject, predicate, object } of data) {
+      if (subject.termType === "NamedNode") {
+        expect(subject.value.startsWith(RECORDS), subject.value).toBe(true);
+      }
+      if (object.termType === "BlankNode") {
+        expect(predicate.value).toBe(`${SCHEMA}reviewRating`);
+      }
+    }
+    const ratings = new Set(embedded.map((quad) => quad.subject.value));
+    expect(ratings.size).toBe(6);
+    for (const rating of ratings) {
+      const types = embedded
+        .filter(
+          (quad) =>
+            quad.subject.value === rating && quad.predicate.value === TYPE,
+        )
+        .map((quad) => quad.object.value);
+      expect(types).toEqual([`${SCHEMA}Rating`]);
     }
   });
 
-  it("holds 47 records, in these classes", () => {
+  it("holds 41 records, in these classes", () => {
     const counts: Record<string, number> = {};
     for (const types of recordTypes.values()) {
       for (const type of types) {
@@ -349,9 +372,8 @@ describe("the data", () => {
       Product: 15,
       Offer: 12,
       Review: 6,
-      Rating: 6,
     });
-    expect(recordTypes.size).toBe(47);
+    expect(recordTypes.size).toBe(41);
   });
 
   it("gives every record a name in English", () => {
@@ -375,6 +397,10 @@ describe("the data", () => {
   it("points every reference at a record, or at an availability value", () => {
     for (const { subject, predicate, object } of data) {
       if (!OBJECT_PROPERTIES.includes(predicate.value)) {
+        continue;
+      }
+      if (predicate.value === `${SCHEMA}reviewRating`) {
+        expect(object.termType).toBe("BlankNode");
         continue;
       }
       const target = iri(object);
@@ -468,26 +494,161 @@ describe("the shapes", () => {
     });
   });
 
-  it("report a record with no name, and an offer that breaks its terms", async () => {
+  it("report a record with no name, a group that is a variant, and an offer that breaks its terms", async () => {
     const broken = {
       content: `
         @prefix schema: <https://schema.org/> .
-        @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
         <${RECORDS}brand/unnamed> a schema:Brand ;
           schema:description "A brand with no name."@en .
+        <${RECORDS}group/arnvale-kettle> schema:isVariantOf <${RECORDS}group/tolbeck-storage-jar> .
         <${RECORDS}offer/unknown> a schema:Offer ;
           schema:name "An offer of nothing."@en ;
-          schema:price "1.00"^^xsd:decimal ;
+          schema:price 12 ;
           schema:priceCurrency "GBP" ;
+          schema:eligibleRegion "UK" ;
           schema:availability schema:Unknown .
       `,
     };
     const { violations } = await resultsOf([...VOCABULARY, ...DATA, broken]);
+    // A whole-number price is accepted; "UK" is not the code for the United
+    // Kingdom, which is GB.
     expect(violations).toEqual([
       "brand/unnamed: A record has a name.",
       "brand/unnamed: A record has a name in English.",
-      "offer/unknown: An availability is one of the twelve ItemAvailability values.",
+      "group/arnvale-kettle: A product group is not a variant of anything.",
+      "group/arnvale-kettle: A variant has a release date.",
+      "group/arnvale-kettle: A variant has a SKU.",
+      "offer/unknown: An availability is one of the ItemAvailability values.",
+      "offer/unknown: A region is an ISO 3166-1 alpha-2 code; the United Kingdom is GB, not UK.",
       "offer/unknown: An offer names what it offers.",
     ]);
+  });
+});
+
+describe("the compiled schema", async () => {
+  const store = await createStore({
+    sources: [...VOCABULARY, ...RULES, ...SHAPES, ...DATA],
+  });
+  const compiled = await compile(store, {});
+  afterAll(() => store.dispose());
+
+  /** Run a query against the compiled schema; fail on any error. */
+  async function query(source: string) {
+    const result = await executeLocal({
+      schema: compiled.schema,
+      source,
+      contextValue: compiled.createContext(store),
+    });
+    if (!("data" in result)) {
+      throw new Error("expected a single result, not an incremental one");
+    }
+    expect(result.errors).toBeUndefined();
+    // biome-ignore lint/suspicious/noExplicitAny: each test reads the result by the shape of its own query
+    return result.data as Record<string, any>;
+  }
+
+  /** The field a property answers to on a class, and whether it is single. */
+  async function fieldOf(cls: string, property: string) {
+    const data = await query(
+      `{ ontologyClass(uri: "${cls}") { properties { name singular property { uri } } } }`,
+    );
+    return data.ontologyClass.properties.find(
+      (entry: { property: { uri: string } }) => entry.property.uri === property,
+    ) as { name: string; singular: boolean };
+  }
+
+  it("compiles with the shapes loaded and no error-level diagnostic", () => {
+    expect(
+      compiled.diagnostics.filter(
+        (diagnostic) => diagnostic.severity === "error",
+      ),
+    ).toEqual([]);
+  });
+
+  it("returns every value of every literal property a record holds several of", async () => {
+    const counts = new Map<string, number>();
+    for (const { subject, predicate, object } of data) {
+      if (subject.termType === "NamedNode" && object.termType === "Literal") {
+        const key = `${subject.value} ${predicate.value}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    const several = [...counts].filter(([, count]) => count > 1);
+    expect(several.length).toBeGreaterThan(0);
+    for (const [key, count] of several) {
+      const [record, property] = key.split(" ") as [string, string];
+      const cls = [...(recordTypes.get(record) ?? [])][0] as string;
+      const field = await fieldOf(cls, property);
+      expect(field.singular, key).toBe(false);
+      const type = cls.slice(SCHEMA.length);
+      const values = await query(
+        `{ node(id: "${record}") { ... on ${type} { ${field.name} } } }`,
+      );
+      expect(values.node[field.name], key).toHaveLength(count);
+    }
+  });
+
+  it("makes a field a list wherever a record holds several values", async () => {
+    const counts = new Map<string, number>();
+    for (const { subject, predicate } of data) {
+      if (subject.termType === "NamedNode" && predicate.value !== TYPE) {
+        const key = `${subject.value} ${predicate.value}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    for (const [key, count] of counts) {
+      if (count < 2) continue;
+      const [record, property] = key.split(" ") as [string, string];
+      for (const cls of recordTypes.get(record) ?? []) {
+        expect((await fieldOf(cls, property)).singular, key).toBe(false);
+      }
+    }
+  });
+
+  it("returns a brand as a record, not an IRI", async () => {
+    const data = await query(
+      `{ product(uri: "${RECORDS}product/tolbeck-jar-1l") { brands(first: 5) { edges { node { __typename uri } } } } }`,
+    );
+    expect(data.product.brands.edges).toEqual([
+      { node: { __typename: "Brand", uri: `${RECORDS}brand/tolbeck` } },
+    ]);
+  });
+
+  it("returns each review's rating inline, with its value and best value", async () => {
+    const data = await query(
+      `{ reviews(first: 10) { edges { node { uri reviewRating { ratingValue bestRating } } } } }`,
+    );
+    const ratings = data.reviews.edges.map(
+      (edge: { node: { uri: string; reviewRating: unknown } }) => [
+        edge.node.uri.slice(RECORDS.length),
+        edge.node.reviewRating,
+      ],
+    );
+    expect(Object.fromEntries(ratings)).toEqual({
+      "review/arnvale-kettle-1-7l-steel-daily": {
+        ratingValue: 5,
+        bestRating: 5,
+      },
+      "review/arnvale-kettle-1-7l-steel-lid": { ratingValue: 3, bestRating: 5 },
+      "review/arnvale-kettle-1l-steel-compact": {
+        ratingValue: 4,
+        bestRating: 5,
+      },
+      "review/pellory-lamp-brass-reading": { ratingValue: 4, bestRating: 5 },
+      "review/pellory-lamp-sage-cable": { ratingValue: 4, bestRating: 5 },
+      "review/tolbeck-jar-1l-seal": { ratingValue: 5, bestRating: 5 },
+    });
+  });
+
+  it("keeps a product group's variant-of field, which is empty", async () => {
+    const field = await fieldOf(
+      `${SCHEMA}ProductGroup`,
+      `${SCHEMA}isVariantOf`,
+    );
+    expect(field.name).toBe("variantOf");
+    const data = await query(
+      `{ productGroup(uri: "${RECORDS}group/arnvale-kettle") { variantOf { uri } } }`,
+    );
+    expect(data.productGroup.variantOf).toBeNull();
   });
 });
