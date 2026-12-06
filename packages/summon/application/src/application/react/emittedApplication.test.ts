@@ -259,9 +259,19 @@ describe("the emitted message catalogs match the emitted code", () => {
           (key) => !en.includes(key) && code.includes(`"${key}"`),
         ),
       ).toEqual([]);
-      // …and a key in the catalogs must be named by the code somewhere: in a
-      // call, or as data a call reads (`messageKey: "…"`).
-      expect(en.filter((key) => !code.includes(`"${key}"`))).toEqual([]);
+      // …and a key in the catalogs must be named by the application's own
+      // code: in a call, or as data a call reads (`messageKey: "…"`).
+      // Tests and stories do not count: a key only they name ships unused.
+      const shipped = [...files]
+        .filter(
+          ([file]) =>
+            SOURCE.test(file) &&
+            !file.startsWith("src/i18n/") &&
+            !/\.(test|stories)\.tsx?$/.test(file),
+        )
+        .map(([, source]) => source)
+        .join("\n");
+      expect(en.filter((key) => !shipped.includes(`"${key}"`))).toEqual([]);
     });
   }
 });
@@ -285,8 +295,6 @@ describe("every component the #lib barrel exports is used", () => {
         .map(([file, source]) => ({ file, source }));
       const unused = exported.filter(
         (name) =>
-          // A building block the catalog page documents rather than renders.
-          name !== "ClientOnly" &&
           !users.some(
             ({ file, source }) =>
               !file.startsWith(`src/lib/${name}/`) &&

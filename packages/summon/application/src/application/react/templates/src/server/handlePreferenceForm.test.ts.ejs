@@ -1,3 +1,8 @@
+<%
+  // A page of this application to return to, and a path that is not a form.
+  const page = demo && relay ? "/catalog" : "/about";
+  const other = demo && forms ? "/contact" : "/about";
+-%>
 import { describe, expect, it } from "vitest";
 import handlePreferenceForm, {
   respondToPreferenceForm,
@@ -16,9 +21,9 @@ function post(pathname: string, body: string, referer?: string) {
 
 describe("handlePreferenceForm", () => {
   it("stores a pinned theme and returns to the referer", () => {
-    expect(post("/preferences", "theme=dark", `${origin}/catalog`)).toEqual({
+    expect(post("/preferences", "theme=dark", `${origin}<%= page %>`)).toEqual({
       status: 303,
-      location: "/catalog",
+      location: "<%= page %>",
       setCookie: "theme=dark; Path=/; Max-Age=31536000; SameSite=Lax",
     });
   });
@@ -75,7 +80,7 @@ describe("handlePreferenceForm", () => {
   });
 
   it("answers no other path", () => {
-    expect(post("/contact", "theme=dark")).toBeNull();
+    expect(post("<%= other %>", "theme=dark")).toBeNull();
   });
 });
 
@@ -104,11 +109,11 @@ describe("respondToPreferenceForm", () => {
 
   it("returns to a same-origin referer, as a path", async () => {
     const response = await respondToPreferenceForm(
-      request("/preferences", { referer: `${origin}/catalog` }),
+      request("/preferences", { referer: `${origin}<%= page %>` }),
       origin,
     );
 
-    expect(response?.headers.get("location")).toBe("/catalog");
+    expect(response?.headers.get("location")).toBe("<%= page %>");
     expect(response?.headers.get("set-cookie")).toMatch(/^theme=dark/);
   });
 
@@ -123,7 +128,7 @@ describe("respondToPreferenceForm", () => {
 
   it("passes on any other request", async () => {
     await expect(
-      respondToPreferenceForm(request("/catalog", {}), origin),
+      respondToPreferenceForm(request("<%= page %>", {}), origin),
     ).resolves.toBeNull();
   });
 });

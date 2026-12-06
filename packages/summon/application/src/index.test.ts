@@ -493,13 +493,6 @@ describe("application/react generator", () => {
     expect(filePaths).toContain("my-app/src/domains/catalog/routes.ts");
     expect(filePaths).toContain("my-app/src/domains/catalog/routes.test.ts");
 
-    // ClientOnly SSR guard (relay is its only consumer today)
-    expect(filePaths).toContain("my-app/src/lib/ClientOnly/ClientOnly.tsx");
-    expect(filePaths).toContain(
-      "my-app/src/lib/ClientOnly/ClientOnly.test.tsx",
-    );
-    expect(filePaths).toContain("my-app/src/lib/ClientOnly/index.ts");
-
     // Standalone dependency patches applied via patchedDependencies. The
     // relative "my-app" resolves under this package's directory, which no
     // workspace glob of the pragma root covers — so the dry-run takes the
@@ -595,7 +588,7 @@ describe("application/react generator", () => {
     expect(filePaths).not.toContain("my-app/schema.graphql");
   });
 
-  it('includes the server, sitemap and ClientOnly when rendering="ssr"', () => {
+  it('includes the server and sitemap when rendering="ssr"', () => {
     const result = dryRun(
       generators["application/react"].generate({
         appPath: "my-app",
@@ -632,11 +625,9 @@ describe("application/react generator", () => {
     expect(filePaths).toContain(
       "my-app/src/lib/ThemeSelector/ThemeSelector.ssr.test.tsx",
     );
-    // ClientOnly is an SSR-safety wrapper, so it rides --relay AND the SSR arm.
-    expect(filePaths).toContain("my-app/src/lib/ClientOnly/ClientOnly.tsx");
   });
 
-  it('excludes the server, sitemap and ClientOnly when rendering="spa"', () => {
+  it('excludes the server and sitemap when rendering="spa"', () => {
     const result = dryRun(
       generators["application/react"].generate({
         appPath: "my-app",
@@ -845,7 +836,6 @@ describe("application/react generator", () => {
     expect(filePaths).not.toContain(
       "my-app/src/domains/marketing/GuidePage.tsx",
     );
-    expect(filePaths).not.toContain("my-app/src/lib/ClientOnly/ClientOnly.tsx");
     // The home page stays, and so does what the other answers chose: the
     // Relay layer, the app shell's components, the form stylesheet.
     expect(filePaths).toContain("my-app/src/domains/marketing/HomePage.tsx");

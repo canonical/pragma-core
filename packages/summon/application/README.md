@@ -90,8 +90,7 @@ my-app/
 │   │   ├── LoadingMessage/
 │   │   ├── CodeMessage/
 │   │   ├── ExampleComponent/
-│   │   ├── LazyComponent/
-│   │   └── ClientOnly/       # SSR query guard (with the demo's catalog; omitted with --rendering spa)
+│   │   └── LazyComponent/
 │   ├── i18n/                 # Locale config, message catalogs (--intl only)
 │   ├── relay/                # Environments and network on relay-runtime-network, mock schema (--relay only)
 │   ├── styles/
@@ -193,8 +192,8 @@ Omitted:
 - `src/sitemap/` — `/sitemap.xml` is a server-rendered route.
 - `src/types.ts`, `src/client/readInitialData.ts` and the hydration test: the
   browser entry renders with `createRoot` and reads no server records.
-- `src/lib/ClientOnly/` and, under `--relay`, `createServerEnvironment` — the
-  server's halves.
+- Under `--relay`, `createServerEnvironment`, the server's half of the
+  Relay layer.
 - The `dev:*`, `preview:*` and `build:server` scripts, `--ssrManifest` on
   `build:client`, and the `express`, `@canonical/react-ssr`, `@types/express`,
   `tsx` and `bun-types` dependencies.

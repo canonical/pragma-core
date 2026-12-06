@@ -52,7 +52,7 @@ sample, because the user pays it.
 | warm store-backed verb       | < 300 ms        |
 | MCP p95 (warm)               | < 100 ms        |
 | `resources/list` payload     | < 60 KB         |
-| condensed SDL (tool catalog) | ≤ 9625 tokens   |
+| condensed SDL (tool catalog) | ≤ 9600 tokens   |
 
 The `resources/list` ceiling is a SIZE budget, not a latency one, and it is
 enforced where the payload is built rather than by the perf pass:
@@ -1095,17 +1095,3 @@ did not move, and neither did the single-entity lookup ceilings.
 The guard went red on `main` only after the release, because it measures the
 shipped snapshot and the release is what refreshes it: the pull requests that
 added the data ran against the previous one.
-
-## 2026-12-06 — the catalogue ceiling raised by 25 tokens for the application generator's two flags
-
-`create application` gains `--server` (`bun` or `express`) and `--no-demo`,
-each a parameter of the `create_application` tool. Measured the same way as
-above, the catalogue now measures 9 625 tokens (53 tools). The prompt
-texts were first cut to the bone, which fitted under 9 600, but the cut removed
-what an agent cannot learn anywhere else: MCP and `--help` show a select's
-values and nothing more, so `spa` lost "no server layer, no sitemap", `relay`
-lost "with a local mock schema", and `demo` did not say what leaving it out
-removes. Those words are back, and the ceiling moves by exactly what they cost,
-25 tokens (0.26%), from 9 600 to 9 625: the smallest raise that keeps them.
-This raise waits on the owner's confirmation; if it is refused, the texts go
-back to the short form.

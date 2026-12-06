@@ -294,17 +294,6 @@ Present only when the application is scaffolded with `--relay`.
 | A11.7 | One environment per page in the browser; under `--rendering ssr`, one per request on the server, whose captured responses (never the store) are the only data that crosses to the browser | `readRecords()` embedded |
 | A11.8 | The schema is `schema.graphql` at the project root, written by hand | `relay.config.json` points at it |
 
-### ClientOnly (emitted, unused)
-
-`src/lib/ClientOnly/` is emitted (and exported from the lib barrel) with the
-demo's catalog when `--relay` is enabled and `--rendering spa` is not. It
-defers `children` until after hydration. **Nothing in the scaffold renders
-it**: the catalog page guards on `typeof document` plus a store `check()`,
-which lets the server render the subtree when the route's `warm` already
-filled the store. `ClientOnly` remains as a building block for subtrees that
-genuinely cannot render server-side. Under `--rendering spa` it would be a
-guaranteed no-op, so it is not emitted.
-
 ---
 
 ## A12 — i18n

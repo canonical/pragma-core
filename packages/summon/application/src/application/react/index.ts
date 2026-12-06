@@ -68,7 +68,7 @@ const prompts: PromptDefinition[] = [
   {
     name: "forms",
     type: "confirm",
-    message: "Include form components?",
+    message: "Include forms?",
     default: true,
     group: "Application",
   },
@@ -79,14 +79,14 @@ const prompts: PromptDefinition[] = [
   {
     name: "appShell",
     type: "confirm",
-    message: "Include the application shell?",
+    message: "Include the app shell?",
     default: true,
     group: "Application",
   },
   {
     name: "intl",
     type: "confirm",
-    message: "Include internationalisation?",
+    message: "Include translations (i18n)?",
     default: false,
     group: "Application",
   },
@@ -97,8 +97,7 @@ const prompts: PromptDefinition[] = [
   {
     name: "rendering",
     type: "select",
-    message:
-      "Rendering: ssr on a server, or spa in the browser only (no server layer, no sitemap)",
+    message: "Rendering: ssr, or spa (no server, no sitemap)",
     choices: [
       {
         label: "ssr - server-side rendering (a Bun or Express server, sitemap)",
@@ -130,7 +129,7 @@ const prompts: PromptDefinition[] = [
   {
     name: "relay",
     type: "confirm",
-    message: "Include a Relay (GraphQL) data layer with a local mock schema?",
+    message: "Include Relay (GraphQL, mock schema)?",
     default: false,
     group: "Application",
   },
@@ -141,8 +140,7 @@ const prompts: PromptDefinition[] = [
   {
     name: "demo",
     type: "confirm",
-    message:
-      "Include the demo (login and account pages, page guard, catalog, contact and dashboard examples)?",
+    message: "Demo pages: login, page guard, catalog, contact, dashboard?",
     default: true,
     group: "Application",
   },
@@ -711,17 +709,6 @@ flash. A static host will need a history-API fallback.`,
           tpl("src/lib/LazyComponent/LazyComponent.tsx"),
           tpl("src/lib/LazyComponent/LazyComponent.stories.tsx"),
           copy("src/lib/LazyComponent/index.ts"),
-
-          // Lib: ClientOnly (the catalog page's SSR guard: with the demo and
-          // --relay, on the server arm only — in a client-only app deferring
-          // past the first hydration pass is a guaranteed no-op)
-          ...(demo && relay && !spa
-            ? [
-                copy("src/lib/ClientOnly/ClientOnly.tsx"),
-                copy("src/lib/ClientOnly/ClientOnly.test.tsx"),
-                copy("src/lib/ClientOnly/index.ts"),
-              ]
-            : []),
 
           // Lib barrel: one import alias, `#lib`, for every component above
           tpl("src/lib/index.ts"),
