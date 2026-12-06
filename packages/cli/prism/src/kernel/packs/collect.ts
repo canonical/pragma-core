@@ -1,29 +1,31 @@
 /**
  * Assemble the EFFECTIVE capability modules at dispatch.
  *
- * The `--help`/`__complete` fast paths use the STATIC capabilities (the
- * authored modules plus the stories `pragma.conf.ts` declares, compiled at
- * module load) only. When a real command runs, this merges in the stories the
- * PROJECT declares: one may override a story-backed noun (replacing that
- * module) or introduce a new one; one that claims an authored, non-story noun
- * (config, ontology, …) is a hard error, and any surviving `(noun, verb)`
- * collision is caught by uniqueness.
+ * `--help` and `__complete` never evaluate the project config: they read
+ * the static capabilities (the authored modules plus the distribution's
+ * declared stories) and the project's nouns as the last command that ran
+ * recorded them (`projectNouns.ts`, written here). When a real command runs,
+ * this merges in the stories the PROJECT declares. A project noun only ever
+ * ADDS a noun: one that a built-in command (config, ontology, …) or a
+ * distribution's own noun already holds is skipped with a warning naming
+ * both, and the built-in keeps working. Any surviving `(noun, verb)` collision
+ * is caught by uniqueness.
  *
- * Precedence is config > package > static, and within config the closer
- * declaration wins: `packs[].stories` (the story a declared pack supplies) is
- * overridden by the top-level `stories` (the project's own, most specific,
- * statement). PACKAGE stories — the `stories/*.json` the answering pack carries
- * — are third-party data, so they go through {@link validateStories}, which
- * drops a bad one with a reported problem, CANNOT throw, and lets a package
- * ADD a noun but never replace one the CLI ships. Config stories stay fatal and
- * may override: the user owns those, and a broken `pragma.config.ts` already
- * fails every command.
+ * Within config the closer declaration wins: `packs[].stories` (the story a
+ * declared pack supplies) is overridden by the top-level `stories` (the
+ * project's own, most specific, statement). PACKAGE stories — the
+ * `stories/*.json` the answering pack carries — are third-party data, so they
+ * go through {@link validateStories}, which drops a bad one with a reported
+ * problem, CANNOT throw, and lets a package ADD a noun but never replace one
+ * the CLI ships. An invalid config story stays fatal: the user owns it, and a
+ * broken project config already fails every command.
  *
  * zod is reached only through {@link parsePackDefinition} (lazy) — this module
  * is imported at dispatch, never on the fast path, so validating config stories
  * costs nothing on `--help`/`__complete`.
  */
 
+import { BIN_NAME } from "../../constants.js";
 import type { ConfigLayers } from "../config/index.js";
 import { PragmaError } from "../error/index.js";
 import type { PackStoryRecord } from "../runtime/graphpack/stories.js";
@@ -200,15 +202,20 @@ function projectStoryTiers(layers: ConfigLayers): readonly unknown[][] {
  * @param layers - The resolved config layers (its `packs`, `stories`, `prefixes`).
  * @param packageStories - The already-validated stories the answering pack
  *   carries (see {@link validateStories}); weaker than either config tier.
+ * @param skipped - Receives one problem per config story skipped because its
+ *   noun is a built-in command or the distribution's own noun: a project
+ *   noun never replaces either.
  * @returns The effective modules, uniqueness-checked.
- * @throws PragmaError CONFIG_ERROR on an invalid CONFIG story, a config story
- *   claiming an authored non-story noun, a duplicate noun within one config
- *   tier, or a config or shipped story naming a noun no story declares. Package stories were already screened and never throw here.
+ * @throws PragmaError CONFIG_ERROR on an invalid CONFIG story, a duplicate
+ *   noun within one config tier, or a config or shipped story naming a noun
+ *   no story declares. Package stories were already screened and never throw
+ *   here.
  */
 export function assembleEffectiveModules(
   staticModules: readonly CapabilityModule[],
   layers: ConfigLayers,
   packageStories: readonly PackEntry[] = [],
+  skipped: StoryProblem[] = [],
 ): readonly CapabilityModule[] {
   const tiers = projectStoryTiers(layers);
   if (packageStories.length === 0 && tiers.every((tier) => tier.length === 0)) {
@@ -259,15 +266,20 @@ export function assembleEffectiveModules(
           `Duplicate story noun "${definition.noun}" in config.`,
         );
       }
-      if (
-        staticNouns.has(definition.noun) &&
-        !overridable.has(definition.noun)
-      ) {
-        throw PragmaError.configError(
-          `Story noun "${definition.noun}" collides with a built-in command.`,
-        );
-      }
       seen.add(definition.noun);
+      // A project noun never replaces a built-in command or one of the
+      // distribution's nouns: it is skipped, and the built-in keeps working.
+      if (staticNouns.has(definition.noun)) {
+        skipped.push({
+          source: "config",
+          message: `the project noun "${definition.noun}" is skipped: it would replace ${
+            overridable.has(definition.noun)
+              ? `${BIN_NAME}'s own noun "${definition.noun}"`
+              : `the built-in command "${definition.noun}"`
+          }.`,
+        });
+        continue;
+      }
       dynamic.set(
         definition.noun,
         compileStoryModule(
@@ -280,7 +292,7 @@ export function assembleEffectiveModules(
     }
   }
 
-  // Drop the static module for any noun a config story overrides, then append
+  // Drop the static module for any noun a package story overrides, then append
   // the dynamic modules.
   const kept = staticModules
     .filter((module) => !dynamic.has(module.name))
@@ -367,6 +379,7 @@ export function screenPackageStories(effective: readonly CapabilityModule[]): {
  *
  * @param staticModules - The static capabilities (authored + declared stories).
  * @param cwd - The directory to resolve project config against.
+ * @param evaluated - The config layers when the caller already read them.
  * @returns The effective modules, plus the package stories that were ignored —
  *   callers surface those on stderr rather than failing the command.
  * @note Impure — reads the project/global config and the answering pack.
@@ -374,26 +387,59 @@ export function screenPackageStories(effective: readonly CapabilityModule[]): {
 export async function loadEffectiveModules(
   staticModules: readonly CapabilityModule[],
   cwd: string,
+  evaluated?: ConfigLayers,
 ): Promise<{
   readonly modules: readonly CapabilityModule[];
   readonly problems: readonly StoryProblem[];
 }> {
-  const [{ readConfig }, { resolveSources }, { activeStories }] =
-    await Promise.all([
-      import("../config/readConfig.js"),
-      import("../runtime/resolveSources.js"),
-      import("../runtime/graphpack/stories.js"),
-    ]);
-  const layers = await readConfig(cwd);
+  const [
+    { readConfig },
+    { resolveSources },
+    { activeStories },
+    { findProjectConfig },
+    { forgetProjectNouns, writeProjectNouns },
+  ] = await Promise.all([
+    import("../config/readConfig.js"),
+    import("../runtime/resolveSources.js"),
+    import("../runtime/graphpack/stories.js"),
+    import("../config/findProjectConfig.js"),
+    import("./projectNouns.js"),
+  ]);
+  const skipped: StoryProblem[] = [];
+  let layers: ConfigLayers;
+  let assembled: readonly CapabilityModule[];
+  try {
+    layers = evaluated ?? (await readConfig(cwd));
+    assembled = assembleEffectiveModules(staticModules, layers, [], skipped);
+  } catch (error) {
+    // Help must not keep listing what a config that no longer loads declared.
+    const configPath = findProjectConfig(cwd);
+    if (configPath !== undefined) forgetProjectNouns(configPath);
+    throw error;
+  }
+  // Record what the project declared, for help and completion, which never
+  // evaluate the config themselves.
+  if (layers.project.path !== undefined) {
+    writeProjectNouns(
+      layers.project.path,
+      assembled.flatMap((module) => {
+        const story = storyOf(module);
+        return story?.source.origin === "config" ? [story.definition] : [];
+      }),
+      layers.config.prefixes ?? {},
+    );
+  }
   const { entries, problems } = validateStories(
     activeStories(resolveSources(layers, cwd)),
     staticModules,
   );
   const screened = screenPackageStories(
-    assembleEffectiveModules(staticModules, layers, entries),
+    entries.length === 0
+      ? assembled
+      : assembleEffectiveModules(staticModules, layers, entries),
   );
   return {
     modules: screened.modules,
-    problems: [...problems, ...screened.problems],
+    problems: [...problems, ...skipped, ...screened.problems],
   };
 }
