@@ -164,7 +164,7 @@ About `authoreds` — that's the pluralizer being mechanically right and ergonom
 
 ## Annotation-driven binding: the `graphql:` vocabulary
 
-The primary transport for projection intent is the ontology itself. Thirteen annotation terms — declared on the class or property they describe and captured by the extractor from any loaded source — bind the same knobs the config once carried, so every consumer of an ontology resolves it identically:
+The primary transport for projection intent is the ontology itself. Seventeen annotation terms — declared on the class or property they describe and captured by the extractor from any loaded source — bind the same knobs the config once carried, so every consumer of an ontology resolves it identically:
 
 ```turtle
 @prefix graphql: <https://pragma.canonical.com/graphql#> .
@@ -183,7 +183,7 @@ lib:Annotation graphql:embeddable true .          # force embedded shape
 
 > Declare the prefix exactly as above. The extractor matches annotation terms by namespace: assertions under any other IRI — including near-misses like an `http://` form — are ignored without a diagnostic.
 
-The class-side terms are `name`, `abstract`, `embeddable`, `expose`, and the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom` (nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `nonNull`, `inverse`, `searchable`; `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — no root field, no connection, no `OntologyProperty` field — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
+The class-side terms are `name`, `abstract`, `embeddable`, `expose`, the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom`, and the four slot sources `locationFrom`/`parentFrom`/`statusFrom`/`versionFrom` (all eight: nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `nonNull`, `inverse`, `searchable`; `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — no root field, no connection, no `OntologyProperty` field — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
 
 ## Custom mappings (config — deprecated)
 
@@ -527,6 +527,6 @@ The intermediate representations (`RawExtraction`, `OntologyIR`, `MappedIR`) are
 
 A separate, coarser question can be asked of the same emission: does it satisfy `@canonical/prism-contract`, the data contract a documentation-site provider must offer? That is semantic subsumption — `findBreakingChanges` with the contract as the old schema and an emitted SDL as the new one, zero violations meaning the emission is a conformant superset.
 
-**That check does not belong here**, and is not run here. The contract is authored by the documentation site, not by the compiler, and a compiler that vendored its own conformance check would be marking its own homework — so it belongs on the contract's side, published separately and reading the golden SDLs above. One consequence is worth knowing before you regenerate them: those goldens are that check's input, so a change to the emitted shape can turn a suite red in a package you never opened.
+**That check does not belong here**, and is not run here. A compiler that carried its own conformance check would be marking its own homework, so the check lives on the contract's side: `@canonical/prism-contract` (`packages/engine/prism-contract`) compiles a small graph with this package in its own tests, a development dependency, and checks the emission against the contract. A change to the emitted shape can therefore turn that package's suite red.
 
-This package therefore takes no dependency on `packages/prism/*`, not even a devDependency, and carries no `contract.test.ts`. The arrow points one way.
+This package takes no dependency on the contract, not even a devDependency, and carries no `contract.test.ts`. The arrow points one way.

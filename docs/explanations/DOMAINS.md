@@ -107,8 +107,12 @@ a model, not a value), the stylesheets that *consume* the tokens (`@canonical/st
 |---|---|
 | `packages/engine/ke` | `@canonical/ke` |
 | `packages/engine/ke-graphql` | `@canonical/ke-graphql` |
+| `packages/engine/prism-contract` | `@canonical/prism-contract` |
+| `packages/engine/prism-graph-example` | `@canonical/prism-graph-example` (private) |
 
-**Belongs here:** the knowledge-engine compiler and store, and the GraphQL layer that queries it.
+**Belongs here:** the knowledge-engine compiler and store, the GraphQL layer that queries it, and
+the contract a Prism site reads from any provider of that layer, with the example graph it is
+tested against.
 
 **Does not belong here:** the knowledge itself (the models are `semantics`), and the commands that
 read it (`cli`).
@@ -139,6 +143,7 @@ adapter is the package's purpose, not a detail of it.
 | `packages/semantics/code-standards` | `@canonical/code-standards` |
 | `packages/semantics/token-ontology` | `@canonical/token-ontology` |
 | `packages/semantics/product-design` | `@canonical/product-design` |
+| `packages/semantics/catalogue-example` | `@canonical/catalogue-example` (private) |
 
 **Belongs here:** the models that say what a design-system entity *is*, independent of any
 implementation of it: the `ds:` ontology, the component and UI-block specifications synchronised from
@@ -146,7 +151,10 @@ Coda into `data/`, the `collect` library, the agent skills the command-line tool
 (plus validating shapes) for writing a component's anatomy as data, the code-standards corpus (its
 ontology, the generated documentation and the `add-standard` skill), the `dt:` ontology that
 models the design tokens, and the skills for designing a product before it is built (journeys,
-domain model, frames, studio rounds, clips and signage), which carry no ontology yet.
+domain model, frames, studio rounds, clips and signage), which carry no ontology yet. It also holds
+one private example laid out like these models (definitions, data, skills): a small product
+catalogue in a subset of Schema.org, which tools that serve and check such a package are tested and
+documented on. It is not a model of the design system and no command reads it as one.
 
 **Does not belong here:** the *implementation* graph — which React or Svelte component realises
 which specification. That is collected from the annotations in the component packages and lives in

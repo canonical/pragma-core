@@ -38,43 +38,175 @@
 // =============================================================================
 
 import {
+  COMMENT_LOCAL_NAMES,
+  DEFINITION_LOCAL_NAMES,
   type GraphqlClassOverlay,
   getLocalName,
+  LABEL_LOCAL_NAMES,
   type OntologyIR,
   type PropertyNode,
+  RDFS_COMMENT,
+  RDFS_LABEL,
+  SKOS_DEFINITION,
+  SKOS_PREF_LABEL,
   type TripleSet,
 } from "../shared/index.js";
 
-/** The four descriptive-source annotation terms a class may declare. */
-export type DescriptiveSourceField = keyof Pick<
+/**
+ * The class-to-property annotation terms a class may declare: the four
+ * descriptive sources and the four slot sources.
+ */
+export type AnnotatedSourceField = keyof Pick<
   GraphqlClassOverlay,
-  "titleFrom" | "labelFrom" | "commentFrom" | "definitionFrom"
+  | "titleFrom"
+  | "labelFrom"
+  | "commentFrom"
+  | "definitionFrom"
+  | "locationFrom"
+  | "parentFrom"
+  | "statusFrom"
+  | "versionFrom"
 >;
 
+/** Every annotated source term, in one list. */
+const ANNOTATED_SOURCE_FIELDS: readonly AnnotatedSourceField[] = [
+  "titleFrom",
+  "labelFrom",
+  "commentFrom",
+  "definitionFrom",
+  "locationFrom",
+  "parentFrom",
+  "statusFrom",
+  "versionFrom",
+];
+
 /**
- * The class's annotated source predicate for one descriptive field, walking
- * the ancestors nearest-first: the class's own declaration wins, else the
- * closest ancestor's — annotating a root class covers its whole tree, and a
- * subclass re-declaration overrides it (the same nearest-wins rule property
- * inheritance follows). Undefined when nothing up the chain declares one.
- * Pure.
+ * The class's annotated source predicate for one field or slot: the class's
+ * own declaration wins, else the nearest ancestor's — annotating a root class
+ * covers its whole tree, and a subclass re-declaration overrides it. Nearest
+ * is by distance up the superclass graph; two ancestors at the same distance
+ * that both declare one are settled by IRI, the lesser winning, so the answer
+ * does not depend on the order the superclasses were read in. Undefined when
+ * nothing up the chain declares one. Pure.
  */
 export const selectAnnotatedSource = (
   classUri: string | undefined,
   ir: OntologyIR,
-  field: DescriptiveSourceField,
-): string | undefined => {
-  if (classUri === undefined) {
-    return undefined;
+  field: AnnotatedSourceField,
+): string | undefined =>
+  classUri === undefined
+    ? undefined
+    : selectAnnotatedSources(classUri, ir)[field];
+
+/** Every annotated source of a class, found in one walk, by frozen IR. */
+const sourcesByIr = new WeakMap<
+  OntologyIR,
+  Map<string, Partial<Record<AnnotatedSourceField, string>>>
+>();
+
+/**
+ * Every annotated source a class resolves to, by the rule of
+ * {@link selectAnnotatedSource}, in one walk up the superclass graph, kept
+ * per compiled IR: the walk is linear in the class's ancestors, and runs once
+ * per class however many fields read it.
+ */
+const selectAnnotatedSources = (
+  classUri: string,
+  ir: OntologyIR,
+): Partial<Record<AnnotatedSourceField, string>> => {
+  let cache = sourcesByIr.get(ir);
+  if (cache === undefined) {
+    cache = new Map();
+    sourcesByIr.set(ir, cache);
   }
-  const node = ir.classes.get(classUri);
-  for (const uri of [classUri, ...(node?.ancestors ?? [])]) {
-    const value = ir.graphql.classes.get(uri)?.[field];
-    if (value !== undefined) {
-      return value;
+  const cached = cache.get(classUri);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const sources: Partial<Record<AnnotatedSourceField, string>> = {};
+  const seen = new Set<string>([classUri]);
+  let level = [classUri];
+  while (level.length > 0) {
+    for (const uri of [...level].sort()) {
+      const overlay = ir.graphql.classes.get(uri) ?? {};
+      for (const field of ANNOTATED_SOURCE_FIELDS) {
+        const value = overlay[field];
+        if (value !== undefined && sources[field] === undefined) {
+          sources[field] = value;
+        }
+      }
     }
+    const next: string[] = [];
+    for (const uri of level) {
+      for (const parent of ir.classes.get(uri)?.superclasses ?? []) {
+        if (!seen.has(parent)) {
+          seen.add(parent);
+          next.push(parent);
+        }
+      }
+    }
+    level = next;
   }
-  return undefined;
+  cache.set(classUri, sources);
+  return sources;
+};
+
+/** The predicate chains of the four descriptive fields of one class. */
+export interface DescriptiveChains {
+  readonly title: readonly string[];
+  readonly label: readonly string[];
+  readonly comment: readonly string[];
+  readonly definition: readonly string[];
+}
+
+/** A chain headed by an annotated source, when there is one. Pure. */
+export const headChain = (
+  head: string | undefined,
+  chain: readonly string[],
+): readonly string[] => (head ? [...new Set([head, ...chain])] : chain);
+
+/**
+ * The chains `_meta.title`, `label`, `comment` and `definition` read for one
+ * class: the annotated source heads each, then the canonical predicates, then
+ * the class's own String properties matched by local name. `title` builds on
+ * the effective label chain. A class that is undefined gets the canonical
+ * tiers alone. Pure.
+ */
+export const selectDescriptiveChains = (
+  classUri: string | undefined,
+  ir: OntologyIR,
+): DescriptiveChains => {
+  const label = headChain(
+    selectAnnotatedSource(classUri, ir, "labelFrom"),
+    selectDescriptivePredicates(
+      classUri,
+      ir,
+      [RDFS_LABEL, SKOS_PREF_LABEL],
+      LABEL_LOCAL_NAMES,
+    ),
+  );
+  return {
+    title: headChain(selectAnnotatedSource(classUri, ir, "titleFrom"), label),
+    label,
+    comment: headChain(
+      selectAnnotatedSource(classUri, ir, "commentFrom"),
+      selectDescriptivePredicates(
+        classUri,
+        ir,
+        [RDFS_COMMENT],
+        COMMENT_LOCAL_NAMES,
+      ),
+    ),
+    definition: headChain(
+      selectAnnotatedSource(classUri, ir, "definitionFrom"),
+      selectDescriptivePredicates(
+        classUri,
+        ir,
+        [SKOS_DEFINITION],
+        DEFINITION_LOCAL_NAMES,
+      ),
+    ),
+  };
 };
 
 /**
@@ -159,6 +291,18 @@ export const selectLexicals = (
 };
 
 /**
+ * The first predicate in the chain that has any literal: the one
+ * {@link selectLexicals} reads. Undefined when none does. Pure.
+ */
+export const selectSpeakingPredicate = (
+  triples: TripleSet,
+  predicates: readonly string[],
+): string | undefined =>
+  predicates.find((predicate) =>
+    (triples.get(predicate) ?? []).some((value) => value.kind === "literal"),
+  );
+
+/**
  * Tag comparison: case-insensitive and EXACT. `en` does NOT match `en-GB` —
  * BCP 47 fallback is a policy the caller can add, never one this layer
  * silently applies.
@@ -235,10 +379,9 @@ export const resolveText = (
 
 /**
  * `title(lang)` — TOTAL by construction, so the non-null field is safe:
- * `label(lang)`, else the lexicographically least literal of ANY tag, else the
- * IRI's local name, else the whole IRI when that local name is empty, else the
- * GraphQL type name when the value has no IRI at all (an embedded blank node).
- * Pure.
+ * {@link resolveText}, else the IRI's local name, else the whole IRI when
+ * that local name is empty, else the GraphQL type name when the value has no
+ * IRI at all (an embedded blank node). Pure.
  */
 export const resolveTitle = (
   lexicals: readonly Lexical[],
@@ -246,13 +389,9 @@ export const resolveTitle = (
   uri: string | null,
   typename: string,
 ): string => {
-  const label = resolveLabel(lexicals, lang);
-  if (label !== null) {
-    return label;
-  }
-  const anyTag = pickLeastBy(lexicals, getTitleKey);
-  if (anyTag !== undefined) {
-    return anyTag.value;
+  const literal = resolveText(lexicals, lang);
+  if (literal !== null) {
+    return literal;
   }
   if (uri === null) {
     return typename;
