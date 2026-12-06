@@ -8,13 +8,18 @@
 # Every triple the release states about each term below, unchanged: the IRIs,
 # labels and comments as published (escapes included), schema:domainIncludes
 # and schema:rangeIncludes, and the mappings to other vocabularies. Only the
-# terms were selected and the triples regrouped; nothing was reworded. What
-# the knowledge engine needs on top of this is in engine.ttl, so this file can
-# be compared with the release line for line.
+# terms were selected and the triples regrouped; nothing was reworded. Three
+# rdfs:subClassOf statements name classes of the OMG Commons vocabulary
+# (cmns-cls:Classifier for Brand and ProductGroup, cmns-col:Collection for
+# ProductGroup), which the release does not define and neither does this file.
 #
-# Terms: the six record classes and their superclasses (Thing, Intangible,
+# What the knowledge engine needs on top of this is in engine.ttl (statements
+# true of Schema.org) and catalogue.ttl (narrowings for this catalogue only),
+# so this file can be compared with the release line for line.
+#
+# Terms: the seven record classes and their superclasses (Thing, Intangible,
 # CreativeWork, Enumeration), ItemAvailability and its twelve members, and the
-# twenty-one properties the catalogue uses.
+# twenty-nine properties the catalogue uses.
 
 @prefix schema: <https://schema.org/> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -85,6 +90,10 @@ schema:Review a rdfs:Class;
     rdfs:comment "A review of an item - for example, of a restaurant, movie, or store.";
     rdfs:label "Review";
     rdfs:subClassOf schema:CreativeWork.
+schema:Rating a rdfs:Class;
+    rdfs:comment "A rating is an evaluation on a numeric scale, such as 1 to 5 stars.";
+    rdfs:label "Rating";
+    rdfs:subClassOf schema:Intangible.
 schema:ItemAvailability a rdfs:Class;
     rdfs:comment "A list of possible product availability options.";
     rdfs:label "ItemAvailability";
@@ -267,3 +276,53 @@ schema:isSimilarTo a rdf:Property;
     schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
     schema:domainIncludes schema:Product, schema:Service;
     schema:rangeIncludes schema:Product, schema:Service.
+schema:ratingValue a rdf:Property;
+    rdfs:comment "The rating for the content.\\n\\nUsage guidelines:\\n\\n* Use values from 0123456789 (Unicode 'DIGIT ZERO' (U+0030) to 'DIGIT NINE' (U+0039)) rather than superficially similar Unicode symbols.\\n* Use '.' (Unicode 'FULL STOP' (U+002E)) rather than ',' to indicate a decimal point. Avoid using these symbols as a readability separator.";
+    rdfs:label "ratingValue";
+    schema:domainIncludes schema:Rating;
+    schema:rangeIncludes schema:Number, schema:Text.
+schema:bestRating a rdf:Property;
+    rdfs:comment "The highest value allowed in this rating system.";
+    rdfs:label "bestRating";
+    schema:domainIncludes schema:Rating;
+    schema:rangeIncludes schema:Number, schema:Text.
+schema:itemOffered a rdf:Property;
+    rdfs:comment "An item being offered (or demanded). The transactional nature of the offer or demand is documented using [[businessFunction]], e.g. sell, lease etc. While several common expected types are listed explicitly in this definition, others can be used. Using a second type, such as Product or a subtype of Product, can clarify the nature of the offer.";
+    rdfs:label "itemOffered";
+    schema:domainIncludes schema:Demand, schema:Offer;
+    schema:inverseOf schema:offers;
+    schema:rangeIncludes schema:AggregateOffer, schema:CreativeWork, schema:Event, schema:MenuItem, schema:Product, schema:Service, schema:Trip.
+schema:eligibleRegion a rdf:Property;
+    rdfs:comment "The ISO 3166-1 (ISO 3166-1 alpha-2) or ISO 3166-2 code, the place, or the GeoShape for the geo-political region(s) for which the offer or delivery charge specification is valid.\\n\\nSee also [[ineligibleRegion]].\n    ";
+    rdfs:label "eligibleRegion";
+    rdfs:subPropertyOf schema:areaServed;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:ActionAccessSpecification, schema:DeliveryChargeSpecification, schema:Demand, schema:Offer;
+    schema:rangeIncludes schema:GeoShape, schema:Place, schema:Text;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1741>.
+schema:variesBy a rdf:Property;
+    rdfs:comment "Indicates the property or properties by which the variants in a [[ProductGroup]] vary, e.g. their size, color etc. Schema.org properties can be referenced by their short name e.g. \"color\"; terms defined elsewhere can be referenced with their URIs. Variant properties can be provided using [[PropertyValue]] instead of plain [[Text]], to allow specification of the values available for a variant property.";
+    rdfs:label "variesBy";
+    schema:domainIncludes schema:ProductGroup;
+    schema:rangeIncludes schema:DefinedTerm, schema:PropertyValue, schema:Text;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1797>, <https://github.com/schemaorg/schemaorg/issues/4885>.
+schema:size a rdf:Property;
+    rdfs:comment "A standardized size of a product or creative work, specified either through a simple textual string (for example 'XL', '32Wx34L'), a  QuantitativeValue with a unitCode, or a comprehensive and structured [[SizeSpecification]]; in other cases, the [[width]], [[height]], [[depth]] and [[weight]] properties may be more applicable. ";
+    rdfs:label "size";
+    owl:equivalentProperty unece:sizeDescription;
+    schema:domainIncludes schema:CreativeWork, schema:Product;
+    schema:rangeIncludes schema:DefinedTerm, schema:QuantitativeValue, schema:SizeSpecification, schema:Text;
+    schema:source <https://github.com/schemaorg/schemaorg/issues/1797>.
+schema:color a rdf:Property;
+    rdfs:comment "The color of the product.";
+    rdfs:label "color";
+    owl:equivalentProperty unece:colourDescription;
+    schema:contributor <https://schema.org/docs/collab/GoodRelationsTerms>;
+    schema:domainIncludes schema:Product;
+    schema:rangeIncludes schema:Text.
+schema:address a rdf:Property;
+    rdfs:comment "Physical address of the item.";
+    rdfs:label "address";
+    owl:equivalentProperty gs1:address;
+    schema:domainIncludes schema:GeoCoordinates, schema:GeoShape, schema:Organization, schema:Person, schema:Place;
+    schema:rangeIncludes schema:PostalAddress, schema:Text.

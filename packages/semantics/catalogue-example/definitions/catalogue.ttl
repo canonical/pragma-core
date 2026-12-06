@@ -1,0 +1,69 @@
+@prefix schema: <https://schema.org/> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ═══════════════════════════════════════════════════════════════
+# NARROWINGS FOR THIS CATALOGUE ONLY
+# ═══════════════════════════════════════════════════════════════
+#
+# These statements narrow Schema.org terms for this catalogue only, so the
+# engine can place each property on a class. They are not claims about
+# Schema.org. Each line says what Schema.org really allows; a catalogue that
+# uses more than this one does (a person as a seller, an offer for a service)
+# removes the line.
+#
+# A property used on two record classes here (sku, category, brand, review)
+# gets no rdfs:domain even in this file: two rdfs:domain statements would
+# mean the intersection of the classes. The engine reports each as domainless
+# and offers it on every schema: class.
+# ═══════════════════════════════════════════════════════════════
+
+# ── Typed as text, where Schema.org also allows a class ──
+
+# Schema.org: Text or TextObject.
+schema:description a owl:DatatypeProperty ; rdfs:domain schema:Thing .
+# Schema.org: Text, URL, Thing, CategoryCode or PhysicalActivityCategory.
+schema:category a owl:DatatypeProperty .
+# Schema.org: on Offer, Demand, ActionAccessSpecification or
+# DeliveryChargeSpecification; Text, Place or GeoShape.
+schema:eligibleRegion a owl:DatatypeProperty ; rdfs:domain schema:Offer .
+# Schema.org: Text, PropertyValue or DefinedTerm.
+schema:variesBy a owl:DatatypeProperty ; rdfs:domain schema:ProductGroup .
+# Schema.org: on Product or CreativeWork; Text, DefinedTerm,
+# QuantitativeValue or SizeSpecification.
+schema:size a owl:DatatypeProperty ; rdfs:domain schema:Product .
+# Schema.org: on Organization, Person, Place, GeoCoordinates or GeoShape;
+# Text or PostalAddress.
+schema:address a owl:DatatypeProperty ; rdfs:domain schema:Organization .
+
+# ── Placed on the one class this catalogue uses them on ──
+
+# Schema.org: Date. Written as xsd:date here.
+schema:releaseDate rdfs:range xsd:date .
+# Schema.org: on Offer, PriceSpecification, TradeAction or DonateAction.
+schema:price rdfs:domain schema:Offer .
+# Schema.org: on Offer, PriceSpecification, TradeAction, DonateAction,
+# Reservation or Ticket.
+schema:priceCurrency rdfs:domain schema:Offer .
+# Schema.org: on Offer, Demand, PriceSpecification, MonetaryAmount and five
+# more; Date or DateTime.
+schema:validFrom rdfs:domain schema:Offer .
+# Schema.org: on Offer, Demand, BuyAction, Flight or Order; an Organization
+# or a Person.
+schema:seller rdfs:domain schema:Offer ; rdfs:range schema:Organization .
+# Schema.org: on Offer or Demand.
+schema:availability rdfs:domain schema:Offer .
+# Schema.org: on Product, Service, Event, CreativeWork, Trip, MenuItem,
+# AggregateOffer or EducationalOccupationalProgram; an Offer or a Demand.
+schema:offers rdfs:domain schema:Product ; rdfs:range schema:Offer .
+# Schema.org: on Offer or Demand; a Product, Service, Event, CreativeWork,
+# Trip, MenuItem or AggregateOffer.
+schema:itemOffered rdfs:domain schema:Offer ; rdfs:range schema:Product .
+# Schema.org: a ProductGroup or a ProductModel.
+schema:isVariantOf rdfs:range schema:ProductGroup .
+# Schema.org: on Review or AggregateRating.
+schema:itemReviewed rdfs:domain schema:Review .
+# Schema.org: on Product or Service; a Product or a Service.
+schema:isRelatedTo rdfs:domain schema:Product ; rdfs:range schema:Product .
+schema:isSimilarTo rdfs:domain schema:Product ; rdfs:range schema:Product .
