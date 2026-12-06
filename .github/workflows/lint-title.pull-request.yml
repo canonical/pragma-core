@@ -31,7 +31,7 @@ jobs:
       # than the workflow already is; the step below only reads `package.json`
       # files with `jq` and executes nothing from the tree.
       - name: Check out the workspace manifests
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Nothing in this job pushes, so the checkout keeps no credentials.
           persist-credentials: false
@@ -46,7 +46,7 @@ jobs:
         uses: ./ci/actions/compute-title-scopes
 
       - name: Check the title against the conventions
-        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -104,7 +104,7 @@ jobs:
       # this job to `pull_request_target`, where the same two steps would
       # run a pull request's own code against a writable token.
       - name: Check out the label action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Nothing in this job pushes, so the checkout keeps no credentials.
           persist-credentials: false
