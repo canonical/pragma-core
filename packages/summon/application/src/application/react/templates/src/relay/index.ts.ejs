@@ -6,5 +6,8 @@ export { default as createServerEnvironment } from "./createServerEnvironment.js
 <% } -%>
 export { default as readGraphqlUrl } from "./readGraphqlUrl.js";
 <% if (!spa) { -%>
+export { hasServerAnswer } from "./serverAnswers.js";
+<% } -%>
+<% if (!spa) { -%>
 export type { ReplayRecords } from "./types.js";
 <% } -%>

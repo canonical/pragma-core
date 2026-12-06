@@ -18,6 +18,7 @@ import renderBuiltPage from "../../dist/server/renderPage.js";
 // @ts-expect-error — a build artifact with no declarations
 import renderBuiltSitemap from "../../dist/server/renderSitemap.js";
 import { respondToPreferenceForm } from "./handlePreferenceForm.js";
+import isClientAbort from "./isClientAbort.js";
 import readOrigin from "./readOrigin.js";
 
 const render = renderBuiltPage as typeof import("./renderPage.js").default;
@@ -34,8 +35,10 @@ const app = express();
 // Any real file under `dist/client`; other paths fall through to the steps.
 app.use(express.static("dist/client", { index: false }));
 app.use(async (req, res, next) => {
+  let request: Request | undefined;
+
   try {
-    const request = toFetchRequest(req, res, origin);
+    request = toFetchRequest(req, res, origin);
 
     await sendFetchResponse(
       res,
@@ -44,6 +47,9 @@ app.use(async (req, res, next) => {
         (await render(request, htmlString)),
     );
   } catch (error) {
+    // The client went away mid-render: nobody is left to answer or to tell.
+    if (isClientAbort(request, error)) return;
+
     next(error);
   }
 });
@@ -52,17 +58,10 @@ app.use(async (req, res, next) => {
 app.use(
   (
     error: unknown,
-    req: express.Request,
+    _req: express.Request,
     res: express.Response,
     _next: express.NextFunction,
   ) => {
-    // The client went away mid-render: nothing reads an answer, and it is
-    // not the server's error, so it is not logged.
-    if (req.socket.destroyed) {
-      res.destroy();
-      return;
-    }
-
     // A body that failed mid-stream: the status is sent, end the connection.
     if (res.headersSent) {
       res.destroy();
