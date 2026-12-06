@@ -345,7 +345,7 @@ describe("the data", () => {
       }
     }
     const ratings = new Set(embedded.map((quad) => quad.subject.value));
-    expect(ratings.size).toBe(6);
+    expect(ratings.size).toBe(7);
     for (const rating of ratings) {
       const types = embedded
         .filter(
@@ -357,7 +357,7 @@ describe("the data", () => {
     }
   });
 
-  it("holds 41 records, in these classes", () => {
+  it("holds 42 records, in these classes", () => {
     const counts: Record<string, number> = {};
     for (const types of recordTypes.values()) {
       for (const type of types) {
@@ -371,9 +371,9 @@ describe("the data", () => {
       ProductGroup: 3,
       Product: 15,
       Offer: 12,
-      Review: 6,
+      Review: 7,
     });
-    expect(recordTypes.size).toBe(41);
+    expect(recordTypes.size).toBe(42);
   });
 
   it("gives every record a name in English", () => {
@@ -471,8 +471,6 @@ describe("the data", () => {
       releaseDate: `${XSD}date`,
       validFrom: `${XSD}date`,
       price: `${XSD}decimal`,
-      ratingValue: `${XSD}integer`,
-      bestRating: `${XSD}integer`,
     };
     for (const { predicate, object } of data) {
       const expected = datatypes[predicate.value.slice(SCHEMA.length)];
@@ -480,6 +478,18 @@ describe("the data", () => {
         expect(object.termType === "Literal" && object.datatype).toBe(expected);
       }
     }
+    // A rating is written as a decimal: 4.0, or 4.5 for half a star.
+    const ratings = data
+      .filter((quad) =>
+        [`${SCHEMA}ratingValue`, `${SCHEMA}bestRating`].includes(
+          quad.predicate.value,
+        ),
+      )
+      .map(
+        (quad) => quad.object.termType === "Literal" && quad.object.datatype,
+      );
+    expect(ratings).toHaveLength(14);
+    expect(new Set(ratings)).toEqual(new Set([`${XSD}decimal`]));
   });
 });
 
@@ -565,10 +575,26 @@ describe("the compiled schema", async () => {
     ).toEqual([]);
   });
 
-  it("returns every value of every literal property a record holds several of", async () => {
+  /**
+   * Language-tagged text (name, description, review body) holds one value per
+   * language and is read through a lang argument instead, tested below.
+   */
+  const tagged = (property: string) =>
+    data.some(
+      (quad) =>
+        quad.predicate.value === property &&
+        quad.object.termType === "Literal" &&
+        quad.object.language !== undefined,
+    );
+
+  it("returns every value of every untagged literal property a record holds several of", async () => {
     const counts = new Map<string, number>();
     for (const { subject, predicate, object } of data) {
-      if (subject.termType === "NamedNode" && object.termType === "Literal") {
+      if (
+        subject.termType === "NamedNode" &&
+        object.termType === "Literal" &&
+        !tagged(predicate.value)
+      ) {
         const key = `${subject.value} ${predicate.value}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
@@ -588,10 +614,14 @@ describe("the compiled schema", async () => {
     }
   });
 
-  it("makes a field a list wherever a record holds several values", async () => {
+  it("makes a field a list wherever a record holds several untagged values", async () => {
     const counts = new Map<string, number>();
     for (const { subject, predicate } of data) {
-      if (subject.termType === "NamedNode" && predicate.value !== TYPE) {
+      if (
+        subject.termType === "NamedNode" &&
+        predicate.value !== TYPE &&
+        !tagged(predicate.value)
+      ) {
         const key = `${subject.value} ${predicate.value}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
@@ -605,6 +635,33 @@ describe("the compiled schema", async () => {
     }
   });
 
+  it("answers a name, a description and a review body in the language asked, falling back to English", async () => {
+    const data = await query(`{
+      review(uri: "${RECORDS}review/tolbeck-jar-1l-seal") {
+        name
+        fr: name(lang: "fr")
+        de: name(lang: "de")
+        reviewBody
+        bodyFr: reviewBody(lang: "fr")
+      }
+      productGroup(uri: "${RECORDS}group/arnvale-kettle") {
+        description
+        descriptionFr: description(lang: "fr")
+        descriptionDe: description(lang: "de")
+      }
+    }`);
+    expect(data.review.name).toBe("Keeps coffee beans fresh");
+    expect(data.review.fr).toBe("Garde le café en grains frais");
+    expect(data.review.de).toBe("Keeps coffee beans fresh");
+    expect(data.review.reviewBody).toMatch(/^The seal keeps/);
+    expect(data.review.bodyFr).toMatch(/^Le joint garde/);
+    expect(data.productGroup.description).toMatch(
+      /^A cordless electric kettle/,
+    );
+    expect(data.productGroup.descriptionFr).toMatch(/^Bouilloire électrique/);
+    expect(data.productGroup.descriptionDe).toBe(data.productGroup.description);
+  });
+
   it("returns a brand as a record, not an IRI", async () => {
     const data = await query(
       `{ product(uri: "${RECORDS}product/tolbeck-jar-1l") { brands(first: 5) { edges { node { __typename uri } } } } }`,
@@ -614,7 +671,21 @@ describe("the compiled schema", async () => {
     ]);
   });
 
-  it("returns each review's rating inline, with its value and best value", async () => {
+  it("returns each review's rating inline, with its value and best value as numbers", async () => {
+    const type = await query(
+      `{ __type(name: "Rating") { fields { name type { name } } } }`,
+    );
+    const scalars = Object.fromEntries(
+      type.__type.fields.map(
+        (field: { name: string; type: { name: string } }) => [
+          field.name,
+          field.type.name,
+        ],
+      ),
+    );
+    expect(scalars.ratingValue).toBe("Float");
+    expect(scalars.bestRating).toBe("Float");
+
     const data = await query(
       `{ reviews(first: 10) { edges { node { uri reviewRating { ratingValue bestRating } } } } }`,
     );
@@ -629,12 +700,22 @@ describe("the compiled schema", async () => {
         ratingValue: 5,
         bestRating: 5,
       },
-      "review/arnvale-kettle-1-7l-steel-lid": { ratingValue: 3, bestRating: 5 },
+      "review/arnvale-kettle-1-7l-steel-lid": {
+        ratingValue: 3,
+        bestRating: 5,
+      },
       "review/arnvale-kettle-1l-steel-compact": {
         ratingValue: 4,
         bestRating: 5,
       },
-      "review/pellory-lamp-brass-reading": { ratingValue: 4, bestRating: 5 },
+      "review/pellory-lamp-brass-reading": {
+        ratingValue: 4,
+        bestRating: 5,
+      },
+      "review/pellory-lamp-graphite-glare": {
+        ratingValue: 4.5,
+        bestRating: 5,
+      },
       "review/pellory-lamp-sage-cable": { ratingValue: 4, bestRating: 5 },
       "review/tolbeck-jar-1l-seal": { ratingValue: 5, bestRating: 5 },
     });

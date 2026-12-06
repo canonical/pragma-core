@@ -1,6 +1,6 @@
 # @canonical/catalogue-example
 
-A small knowledge-graph package to learn from and test against: a product catalogue of 41 invented records, written in a subset of the [Schema.org](https://schema.org) vocabulary, with the shapes the records meet and the rules that say how each record is shown. It is the graph the documentation and the tutorial for serving and checking a graph package are written on.
+A small knowledge-graph package to learn from and test against: a product catalogue of 42 invented records, written in a subset of the [Schema.org](https://schema.org) vocabulary, with the shapes the records meet and the rules that say how each record is shown. It is the graph the documentation and the tutorial for serving and checking a graph package are written on.
 
 The package is private. It is never published to npm, and it is not one of the packs the `pragma` command-line tool reads its design-system graph from.
 
@@ -37,15 +37,15 @@ Schema.org says where a property is used with `schema:domainIncludes` and `schem
 - `engine.ttl` holds only what is true of Schema.org as a whole. A property's kind is stated when every class in its range is a data type, or every one a class of things. Its `rdfs:domain` and `rdfs:range` are the nearest Schema.org class that covers every published class: `manufacturer` runs from `Product` to `Organization`, `brand` from `Thing` to `Thing` (its range is `Brand` or `Organization`), and `offers` and `itemOffered` are inverses.
 - `catalogue.ttl` narrows terms for this catalogue: a seller is an `Organization` here, though Schema.org also allows a `Person`; `offers` is on a `Product`, though Schema.org lists eight classes; `category` and `review` are on a `Product`. Each line names what Schema.org really allows, and a catalogue that uses more removes the line.
 
-The engine reads one domain and one range per property: with two, it puts the field on both classes and takes whichever range it reads first. So every property has at most one of each across the two files, and where `catalogue.ttl` narrows, `engine.ttl` leaves the statement to it. `sku` and `brand` occur on more than one class of record (offers and products; products and organisations), so they keep the true domain `Thing` and the engine offers them on every class.
+The engine reads one domain and one range per property: with two, it puts the field on both classes and takes whichever range it reads first. So every property has at most one of each across the two files, and where `catalogue.ttl` narrows, `engine.ttl` leaves the statement to it. `sku` and `brand` occur on more than one class of record (offers and products; products and organisations), so they keep the true domain `Thing` and the engine offers them on every class. That is why every class, a brand or a rating included, shows `sku` and `brands` fields: `Thing` is what Schema.org's own domains for them add up to, and narrowing to the two classes used here would take two `rdfs:domain` statements, which mean their intersection.
 
-`catalogue.ttl` also gives `name`, `description` and `reviewBody` the range `rdf:langString`, since every such value here is tagged with its language; the engine does not know that datatype yet and reports it (`B003`) while mapping it to `String`. It also makes a field a list wherever a record holds, or may hold, several values: `name`, `description` and `reviewBody` (several languages), `category`, `variesBy` and `eligibleRegion`. A single field would return one of them. The language-aware reading of a name or description is `_meta.title(lang)` and `_meta.comment(lang)`.
+`catalogue.ttl` also gives `name`, `description` and `reviewBody` the range `rdf:langString`, since every such value here is tagged with its language; the engine does not know that datatype yet and reports it (`B003`) while mapping it to `String`. With that range and the shapes' `sh:datatype rdf:langString` and `sh:uniqueLang true`, the engine gives each of the three fields a `lang` argument: `name` answers in English, `name(lang: "fr")` in French, and a language with no value, such as `name(lang: "de")`, falls back to English. `catalogue.ttl` also makes a field a list wherever a record holds, or may hold, several untagged values: `category`, `variesBy` and `eligibleRegion`. A single field would return only one of them.
 
 ## Slots
 
 Every record answers the same eight questions, its slots: label, category, description, facts, location, parent, status and version. `category` is the label of the record's class. The others are read from the property `rules.ttl` names for the class, with the `graphql:` terms `titleFrom`, `commentFrom`, `locationFrom`, `parentFrom`, `statusFrom` and `versionFrom`. A rule on a class holds for its subclasses, so the two rules on `schema:Thing` give every record its label and description.
 
-`facts` are the record's single-valued literal values other than its label and description; a list field is not a fact. Today they are the first three by field name; once the engine reads shapes, they follow `sh:order` in `shapes.ttl`. A release date is a fact as well as a product's version, and an organisation's address is a fact as well as its location.
+`facts` are the record's single-valued literal values other than its label and description; a list field is not a fact. Today they are the first three by field name; once the contract's slots are available, the facts follow the ordering hints (`sh:order`, `sh:name`, `sh:group`) in `shapes.ttl`. A release date is a fact as well as a product's version, and an organisation's address is a fact as well as its location.
 
 | Class | Label | Description | Location | Parent | Status | Version | Facts by field name (first three) | Facts by shape order |
 |---|---|---|---|---|---|---|---|---|
@@ -60,7 +60,7 @@ A rating has no slots: it is an embedded value (`graphql:embeddable true` on `sc
 
 A dash is an empty slot, shown on purpose. `ProductGroup` inherits the product rules but has neither property, so its parent and version are empty. `Review` states its own `commentFrom`, which wins over the one on `Thing`. A brand fills only its label and description: no core Schema.org term on `Brand` answers a location, parent, status or version.
 
-`graphql:titleFrom` and `graphql:commentFrom` are read by `@canonical/ke-graphql` today. `locationFrom`, `parentFrom`, `statusFrom` and `versionFrom`, and the reading of shape hints into facts, are proposed and not yet read; the compiler reports each of those statements as an unrecognised term (`A004`) and ignores it.
+`graphql:titleFrom` and `graphql:commentFrom` are read by `@canonical/ke-graphql` today. `locationFrom`, `parentFrom`, `statusFrom` and `versionFrom` are proposed and not yet read, and the shapes' ordering hints are read into slots and facts once the contract's slots are available; the compiler reports each of those statements as an unrecognised term (`A004`) and ignores it.
 
 ## The records
 
@@ -71,8 +71,8 @@ A dash is an empty slot, shown on purpose. `ProductGroup` inherits the product r
 | `ProductGroup` | 3, each naming what its variants vary by | `data/groups.ttl` |
 | `Product` | 15, five variants of each group, with a size or a colour | `data/products.ttl` |
 | `Offer` | 12, across eight availability values, in two currencies | `data/offers.ttl` |
-| `Review` | 6 | `data/reviews.ttl` |
-| `Rating` | 6, one inside each review, not counted as records | `data/reviews.ttl` |
+| `Review` | 7 | `data/reviews.ttl` |
+| `Rating` | 7, one inside each review, not counted as records; one is a half star (4.5 out of 5) | `data/reviews.ttl` |
 
 Every name is invented. Every record is named under `https://example.com/catalogue/`, a domain reserved for documentation. The one exception to naming every node is a review's rating, a blank node marked embeddable: a value with no page of its own. Labels are in English; the groups, two products, a review and a brand description also carry French (`@fr`). Two products have no description, on purpose: the shapes report each as a warning. The report then has no violation, so a check that counts violations passes, while its `conforms` is false under SHACL's rule, which counts every result.
 
@@ -109,9 +109,9 @@ const report = await store.validate({ shapes: ["definitions/shapes.ttl"] });
 - the definitions are the stated subset, and type every class and every property exactly once for the engine;
 - the rules join a defined class to a defined property with a rule term, and each rule's property occurs on at least one record of its class;
 - the data uses only defined classes and properties, names every record, gives each an English name, points every reference at a record or an availability value, and states each declared inverse pair both ways;
-- the count per class is as above, and the six ratings are blank nodes typed `Rating`;
+- the count per class is as above, and the seven ratings are blank nodes typed `Rating`, written as decimals;
 - through `store.validate()`, the records meet the shapes with no violation and exactly the two deliberate warnings, while a broken record is reported;
-- through `@canonical/ke-graphql`, the package compiles with its shapes loaded and no error; every value of a field that holds several comes back; a brand comes back as a record; each review returns its rating's value and best value; and a product group keeps its `variantOf` field, empty.
+- through `@canonical/ke-graphql`, the package compiles with its shapes loaded and no error; every value of an untagged field that holds several comes back; a name, a description and a review body answer in the language asked and fall back to English; a brand comes back as a record; each review returns its rating's value and best value as numbers (`Float`), 4.5 for the half-star review; and a product group keeps its `variantOf` field, empty.
 
 The slots themselves are not tested here: the engine will test them once it reads the rules.
 

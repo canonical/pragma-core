@@ -2,7 +2,7 @@
 @prefix product: <https://example.com/catalogue/product/> .
 @prefix review:  <https://example.com/catalogue/review/> .
 
-# Six reviews of five products. Each rating is a value held inside its
+# Seven reviews of six products, one of them rated by half a star. Each rating is a value held inside its
 # review, a blank node with no name and no page of its own: the one place the
 # catalogue uses a blank node, because schema:Rating is marked embeddable in
 # rules.ttl.
@@ -12,8 +12,8 @@ review:arnvale-kettle-1l-steel-compact a schema:Review ;
     schema:reviewBody "Small enough for a narrow worktop and quick to boil. The lid hinge is stiff at first."@en ;
     schema:reviewRating [
         a schema:Rating ;
-        schema:ratingValue 4 ;
-        schema:bestRating 5
+        schema:ratingValue 4.0 ;
+        schema:bestRating 5.0
     ] ;
     schema:itemReviewed product:arnvale-kettle-1l-steel .
 
@@ -22,8 +22,8 @@ review:arnvale-kettle-1-7l-steel-daily a schema:Review ;
     schema:reviewBody "Used twice a day for a year. The filter lifts out for cleaning and the base has not marked the counter."@en ;
     schema:reviewRating [
         a schema:Rating ;
-        schema:ratingValue 5 ;
-        schema:bestRating 5
+        schema:ratingValue 5.0 ;
+        schema:bestRating 5.0
     ] ;
     schema:itemReviewed product:arnvale-kettle-1-7l-steel .
 
@@ -32,8 +32,8 @@ review:arnvale-kettle-1-7l-steel-lid a schema:Review ;
     schema:reviewBody "Boils quickly, but the lid button needs a firm press and the water window is hard to read in low light."@en ;
     schema:reviewRating [
         a schema:Rating ;
-        schema:ratingValue 3 ;
-        schema:bestRating 5
+        schema:ratingValue 3.0 ;
+        schema:bestRating 5.0
     ] ;
     schema:itemReviewed product:arnvale-kettle-1-7l-steel .
 
@@ -42,8 +42,8 @@ review:pellory-lamp-brass-reading a schema:Review ;
     schema:reviewBody "Even light over a full desk at the lowest setting. The brass marks easily with fingerprints."@en ;
     schema:reviewRating [
         a schema:Rating ;
-        schema:ratingValue 4 ;
-        schema:bestRating 5
+        schema:ratingValue 4.0 ;
+        schema:bestRating 5.0
     ] ;
     schema:itemReviewed product:pellory-lamp-brass .
 
@@ -52,17 +52,27 @@ review:pellory-lamp-sage-cable a schema:Review ;
     schema:reviewBody "The arms hold their position without drifting. A longer cable would help on a wide desk."@en ;
     schema:reviewRating [
         a schema:Rating ;
-        schema:ratingValue 4 ;
-        schema:bestRating 5
+        schema:ratingValue 4.0 ;
+        schema:bestRating 5.0
     ] ;
     schema:itemReviewed product:pellory-lamp-sage .
+
+review:pellory-lamp-graphite-glare a schema:Review ;
+    schema:name "No glare, slow to warm up"@en ;
+    schema:reviewBody "The shade keeps the light off the screen. The LED takes a few seconds to reach full brightness."@en ;
+    schema:reviewRating [
+        a schema:Rating ;
+        schema:ratingValue 4.5 ;
+        schema:bestRating 5.0
+    ] ;
+    schema:itemReviewed product:pellory-lamp-graphite .
 
 review:tolbeck-jar-1l-seal a schema:Review ;
     schema:name "Keeps coffee beans fresh"@en , "Garde le café en grains frais"@fr ;
     schema:reviewBody "The seal keeps coffee beans fresh for weeks. Dishwasher safe; a spare seal comes in the box."@en , "Le joint garde le café en grains frais pendant des semaines. Va au lave-vaisselle ; un joint d'étanchéité de rechange est fourni."@fr ;
     schema:reviewRating [
         a schema:Rating ;
-        schema:ratingValue 5 ;
-        schema:bestRating 5
+        schema:ratingValue 5.0 ;
+        schema:bestRating 5.0
     ] ;
     schema:itemReviewed product:tolbeck-jar-1l .
