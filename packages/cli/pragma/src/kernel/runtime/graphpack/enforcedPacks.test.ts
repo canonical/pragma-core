@@ -16,16 +16,18 @@ import {
 } from "@canonical/ke-graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+const require = createRequire(import.meta.url);
+
 /**
- * The packs of this repository the command line builds its store from, each
- * with one file of its `definitions/` to find the package by.
+ * The `definitions/` directory of each pack of this repository the command
+ * line builds its store from, found by one file in it.
  */
-const PACKS: Record<string, string> = {
-  "@canonical/design-system": "ontology.ttl",
-  "@canonical/anatomy-dsl": "ontology.ttl",
-  "@canonical/token-ontology": "dt.ttl",
-  "@canonical/code-standards": "CodeStandard.ttl",
-};
+const DEFINITIONS: readonly string[] = [
+  require.resolve("@canonical/design-system/definitions/ontology.ttl"),
+  require.resolve("@canonical/anatomy-dsl/definitions/ontology.ttl"),
+  require.resolve("@canonical/token-ontology/definitions/dt.ttl"),
+  require.resolve("@canonical/code-standards/definitions/CodeStandard.ttl"),
+].map((file) => dirname(file));
 
 /** Every Turtle file under a directory, sorted. */
 const turtleUnder = (dir: string): string[] =>
@@ -45,20 +47,15 @@ const turtleUnder = (dir: string): string[] =>
  * `data` is false, every pack's data.
  */
 const sources = (data = true, extra: string[] = []): SourceSpec[] =>
-  Object.entries(PACKS)
-    .flatMap(([pack, file]) => {
-      const definitions = dirname(
-        createRequire(import.meta.url).resolve(`${pack}/definitions/${file}`),
-      );
-      return [
-        ...turtleUnder(definitions).map((path) => ({
-          patterns: [path],
-          graph: DEFINITIONS_GRAPH,
-        })),
-        ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
-      ];
-    })
-    .concat(extra.map((content) => ({ content })));
+  DEFINITIONS.flatMap((definitions) => {
+    return [
+      ...turtleUnder(definitions).map((path) => ({
+        patterns: [path],
+        graph: DEFINITIONS_GRAPH,
+      })),
+      ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
+    ];
+  }).concat(extra.map((content) => ({ content })));
 
 /** The SDL compiled from the packs under a validation mode. */
 const sdlUnder = async (
