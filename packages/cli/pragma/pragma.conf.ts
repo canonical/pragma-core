@@ -1,6 +1,6 @@
 /**
  * The pragma distribution — identity, default packs, the read stories those
- * packs supply, and the package, skills and graph snapshot it ships.
+ * packs supply, and the package, skills, graph snapshot and checks it ships.
  *
  * `distribution` (the last export) is what `src/index.ts` hands to the program;
  * the default export is its configuration, which is also the lowest config
@@ -2107,9 +2107,9 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
-  // The ceiling on the MCP tool catalogue: 53 tools measured at about 9,587
+  // The ceiling on the MCP tool catalogue: 54 tools measured at about 9,707
   // estimated tokens. Raise it from measurement, as BUDGETS.md records.
-  catalogueBudget: 9600,
+  catalogueBudget: 9800,
   // What messages call the packs this distribution reads.
   packsLabel: "design-system packs",
   // What an agent is told about this graph when it connects: how tier scope
@@ -2204,6 +2204,10 @@ Made by the Canonical Webteam — https://canonical.com.`,
     },
     "prompt lookup": { example: { name: "build-a-block" } },
     "skill lookup": { example: { name: "specify-component" } },
+    // Shorter than the kernel's own clause, so the handshake's question index
+    // fits its hard ceiling with `check_anatomy` in it; the tool description
+    // still says what the status reports.
+    "sources status": { useWhen: "when results look empty or stale" },
     "sources update": {
       useWhen:
         "when asked to fetch or rebuild the design-system data, or when a read reports that the store is unavailable",
@@ -2455,4 +2459,23 @@ export const distribution: Distribution = {
       ...packages.generators,
     } as unknown as Readonly<Record<string, GeneratorDefinition>>;
   },
+  // The checks `check` runs beside its own: each loads its checker from a
+  // package this one depends on, only when the check runs.
+  checks: [
+    {
+      name: "anatomy",
+      summary: "Check anatomy files against the anatomy language.",
+      doc: "Reports the first problem in each anatomy file: a YAML syntax error, a malformed document or a rejected style value, with its line and column. A folder stands for every .anatomy.yaml file beneath it.",
+      useWhen: "after editing an anatomy",
+      paths: { name: "path", doc: "An anatomy file, or a folder of them" },
+      example: { path: ["button.anatomy.yaml", "card.anatomy.yaml"] },
+      examples: [
+        {
+          args: "check anatomy src/blocks --format json",
+          note: "every anatomy file under a folder, machine-readable",
+        },
+      ],
+      load: async () => (await import("@canonical/anatomy-dsl")).check,
+    },
+  ],
 };

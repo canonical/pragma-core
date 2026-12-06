@@ -159,6 +159,33 @@ pragma capabilities --format json  # the structured map
 
 ## check
 
+### pragma check anatomy
+
+Check anatomy files against the anatomy language.
+
+Reports the first problem in each anatomy file: a YAML syntax error, a malformed document or a rejected style value, with its line and column. A folder stands for every .anatomy.yaml file beneath it.
+
+Use after editing an anatomy.
+
+```
+pragma check anatomy <path...>
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<path...>` | yes | An anatomy file, or a folder of them |
+
+- Store: storeless.
+- MCP: exposed as the `check_anatomy` tool.
+
+**Examples**
+
+```bash
+pragma check anatomy src/blocks --format json  # every anatomy file under a folder, machine-readable
+```
+
 ### pragma check
 
 Check that this project's packages load, parse and serve the site contract.
@@ -1344,7 +1371,7 @@ Report which pack answers reads, and the packs it was built from.
 
 Storeless — reads config and the pack cache without booting the store, so it works even when the store is cold. Reports whether reads are answered by a locally built pack, by the embedded snapshot, or not at all.
 
-Use when results look empty or stale, to see which data pack is answering.
+Use when results look empty or stale.
 
 ```
 pragma sources status

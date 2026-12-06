@@ -160,6 +160,23 @@ describe("pragma is data and one entry (PROTECTED)", () => {
     }
   });
 
+  it("loads code only from packages it depends on", () => {
+    // Its generators and its checks run code from the modules their loaders
+    // import, so each must be a dependency this package ships with, never a
+    // dev dependency or a module a project brings.
+    const { dependencies } = JSON.parse(
+      readFileSync(join(packageRoot, "package.json"), "utf-8"),
+    ) as { dependencies: Record<string, string> };
+    const loaded = moduleReferences(
+      readFileSync(resolve(packageRoot, "pragma.conf.ts"), "utf-8"),
+    )
+      .filter(({ form }) => form === "dynamic")
+      .map(({ target }) => target ?? "")
+      .filter((target) => !target.startsWith("."));
+    expect(loaded).toContain("@canonical/anatomy-dsl");
+    expect(loaded.filter((target) => !(target in dependencies))).toEqual([]);
+  });
+
   it("holds no root script beyond its configuration and declared tooling", () => {
     const strays = scriptFiles()
       .filter((file) => !file.includes("/"))

@@ -52,6 +52,18 @@ Read-only.
 
 _No input parameters._
 
+### check_anatomy
+
+Use after editing an anatomy. Reports the first problem in each anatomy file: a YAML syntax error, a malformed document or a rejected style value, with its line and column. A folder stands for every .anatomy.yaml file beneath it. Example: check_anatomy { path: ["button.anatomy.yaml","card.anatomy.yaml"] }.
+
+Read-only.
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | string[] | yes | An anatomy file, or a folder of them |
+
 ### colophon
 
 Use when asked which packs the data comes from. Storeless — the colophon each active pack declares for its domain. With no pack telling a story, it prints the one pragma declares for itself instead; with neither, it says so. Also available as a condensed Markdown narration for agents, or as a structured JSON projection of the sections.
@@ -484,7 +496,7 @@ Mutation — plan-first (set `confirm: true` to apply). Marked destructive.
 
 ### sources_status
 
-Use when results look empty or stale, to see which data pack is answering. Storeless — reads config and the pack cache without booting the store, so it works even when the store is cold. Reports whether reads are answered by a locally built pack, by the embedded snapshot, or not at all.
+Use when results look empty or stale. Storeless — reads config and the pack cache without booting the store, so it works even when the store is cold. Reports whether reads are answered by a locally built pack, by the embedded snapshot, or not at all.
 
 Read-only.
 

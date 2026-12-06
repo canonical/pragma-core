@@ -54,6 +54,7 @@
     "eval": "bun run scripts/eval.ts"
   },
   "dependencies": {
+    "@canonical/anatomy-dsl": "^0.51.0",
     "@canonical/prism-cli": "^0.51.0",
     "@canonical/summon-application": "^0.51.0",
     "@canonical/summon-component": "^0.51.0",
@@ -61,7 +62,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@canonical/anatomy-dsl": "^0.51.0",
     "@canonical/biome-config": "^0.51.0",
     "@canonical/code-standards": "^0.51.0",
     "@canonical/design-system": "^0.51.0",
