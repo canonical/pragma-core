@@ -130,7 +130,7 @@ pragma check
 ```
 
 - Store: storeless.
-- MCP: exposed as the `check` tool.
+- MCP: not exposed (CLI-only).
 
 **Examples**
 
@@ -573,7 +573,7 @@ Check your environment and every setup target, globally and in this project.
 
 Reports the environment checks first, then one row per setup target — once for your home directory, once for this project. Each row is pass, fail, available (an optional integration you have not set up yet), or skip (nothing to do here, and the row says why), with the next step printed inline. Every row is named after the setup target that repairs it, except `harnesses`: a listing, per scope, of the AI harnesses found on this machine and whether this CLI's MCP server is registered in each — the ones actually found, or every harness it knows about under the verbose global flag. Needs no store; the store check boots lazily and never fails the run.
 
-Use when this tool or this machine misbehaves.
+Use when something is not working, to find out what.
 
 ```
 pragma doctor

@@ -143,8 +143,5 @@ describe("every MCP tool is callable and returns a well-formed envelope (B4)", (
         );
       }
     },
-    // `check` builds and validates a whole store from the fixture's package,
-    // which takes seconds under a loaded full run.
-    30_000,
   );
 });

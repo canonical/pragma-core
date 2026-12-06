@@ -10,7 +10,10 @@
  *
  * It builds its own store from the packages rather than reading the one the
  * project last built, so it needs no `sources update` first: `needsStore` is
- * false. `run` lazily imports the checks.
+ * false. It is withheld from MCP: it takes seconds, may fetch git packages,
+ * and is a gate a terminal or CI runs; an agent runs the command. Exposing
+ * it would also push a distribution's tool catalogue past its token budget.
+ * `run` lazily imports the checks.
  */
 
 import { BIN_NAME } from "../../constants.js";
@@ -40,8 +43,8 @@ const checkVerb: VerbSpec<Record<string, unknown>, CheckData> = {
     mutates: false,
     needsNetwork: true,
     mcp: {
-      expose: true,
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      expose: false,
+      reason: "a project's gate, run from a terminal or CI",
     },
   },
   run: (_params, runtime) =>

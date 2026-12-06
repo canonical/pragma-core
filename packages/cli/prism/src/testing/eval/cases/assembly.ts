@@ -55,7 +55,7 @@ export const assemblyEvalCases: readonly EvalCase[] = [
     id: "content-capabilities-counts-derived-from-categories",
     kind: "content",
     input:
-      "the capabilities counts are derived (total == tools.length; category sizes sum to total; orientation=1, diagnostic=3).",
+      "the capabilities counts are derived (total == tools.length; category sizes sum to total; orientation=1, diagnostic=2).",
     async expect({ mcp }) {
       const result = await mcp.callTool("capabilities");
       const data = result.data as {
@@ -75,7 +75,7 @@ export const assemblyEvalCases: readonly EvalCase[] = [
         counts.total,
       );
       assert.equal(counts.orientation, 1);
-      assert.equal(counts.diagnostic, 3);
+      assert.equal(counts.diagnostic, 2);
     },
   },
   {

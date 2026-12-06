@@ -150,7 +150,7 @@
       "verbs": [
         {
           "v": "check",
-          "mcp": "check"
+          "mcp": false
         }
       ]
     },
@@ -225,7 +225,6 @@
   "mcpSurface": {
     "tools": [
       "capabilities",
-      "check",
       "colophon",
       "config_get",
       "config_set",
