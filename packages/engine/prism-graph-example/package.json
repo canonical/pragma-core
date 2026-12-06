@@ -1,7 +1,7 @@
 {
   "name": "@canonical/prism-graph-example",
   "description": "A hand-written provider of the Prism contract over a fictional metro network, built without the engine, so the contract is proven by an implementation of its own",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "private": true,
   "type": "module",
   "module": "dist/esm/index.js",
@@ -46,14 +46,14 @@
     "test:vitest:watch": "vitest"
   },
   "dependencies": {
-    "@canonical/prism-contract": "^0.50.0",
+    "@canonical/prism-contract": "^0.51.0",
     "graphql": "17.1.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@canonical/biome-config": "^0.50.0",
-    "@canonical/typescript-config": "^0.50.0",
-    "@canonical/webarchitect": "^0.50.0",
+    "@canonical/biome-config": "^0.51.0",
+    "@canonical/typescript-config": "^0.51.0",
+    "@canonical/webarchitect": "^0.51.0",
     "@types/bun": "^1.3.10",
     "@types/node": "^26.0.0",
     "@vitest/coverage-v8": "^5.0.0",
