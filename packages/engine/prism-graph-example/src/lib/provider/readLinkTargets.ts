@@ -26,6 +26,6 @@ const LINK =
 export default function readLinkTargets(text: string, limit: number): string[] {
   return [...text.replace(CODE_SPAN, " ").matchAll(LINK)]
     .slice(0, limit)
-    .map((match) => (match[1] ?? match[2] ?? match[3]) as string)
+    .map((match) => (match.at(1) ?? match.at(2) ?? match.at(3)) as string)
     .filter((target) => target !== "");
 }
