@@ -563,7 +563,12 @@ export default function buildTBoxSchema(
         description:
           "The class's rdfs:label in English, else untagged, else any language; else its local name.",
         resolve: async (c, _args, ctx) =>
-          resolveText(await loadClassLabels(c, ctx), DEFAULT_LANG) ?? c.label,
+          resolveTitle(
+            await loadClassLabels(c, ctx),
+            DEFAULT_LANG,
+            c.uri,
+            "OntologyClass",
+          ),
       },
       definition: { type: GraphQLString, resolve: (c) => c.definition },
       superclass: {

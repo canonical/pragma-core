@@ -153,7 +153,7 @@ type, at compile time.
 | Slot | Reads | Default with no rule |
 |---|---|---|
 | `label(lang)` | `_meta.title(lang)`, so `titleFrom` and `labelFrom` apply | the total title chain |
-| `category(lang)` | the `rdfs:label` of the node's most specific class in the requested language, read from the store (the compiled IR keeps one label per class) | the class's local name |
+| `category(lang)` | the `rdfs:label` of the node's most specific class in the requested language, read from the store for every class of a request in one query (the compiled IR keeps one label per class); an empty or blank label is no label, and a failed query answers the extracted label | the class's local name |
 | `description(lang)` | the comment chain (`commentFrom`), then the definition chain (`definitionFrom`) | `rdfs:comment`, then `skos:definition`, then `dcterms:description`, else null |
 | `facts(first = 3)` | the node's single-valued literal fields, in `_meta.fields` order (SHACL group and `sh:order`, then local name), without the ones that answered label and description | the same |
 | `location` | `locationFrom` | null |

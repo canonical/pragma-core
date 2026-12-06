@@ -636,3 +636,171 @@ ${Object.entries(classes)
     }
   });
 });
+
+describe("a class's labels, read from the store", () => {
+  const CLASSES = Array.from({ length: 10 }, (_, index) => `C${index}`);
+  const ttl = `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+${CLASSES.map((name) => `ex:${name} a owl:Class ; rdfs:label "${name} label" .\nex:i${name} a ex:${name} .`).join("\n")}
+ex:Blank a owl:Class ; rdfs:label ""@en , "   "@fr .
+ex:iBlank a ex:Blank .
+ex:Spaced a owl:Class ; rdfs:label ""@en , "Spaced class" .
+ex:iSpaced a ex:Spaced .
+ex:Unlabelled a owl:Class .
+ex:iUnlabelled a ex:Unlabelled .
+`;
+  const NAMES = `_meta { type { label _meta { title } } slots { category } }`;
+
+  it("reads every class of a request in one query", async () => {
+    const test = await createTestStore({ ttl, prefixes: PREFIXES });
+    try {
+      const result = await compile(test.store);
+      const labelQueries: string[] = [];
+      const counting = new Proxy(test.store, {
+        get: (target, key, receiver) =>
+          key === "query"
+            ? (query: string) => {
+                if (query.includes("VALUES ?class")) {
+                  labelQueries.push(query);
+                }
+                return target.query(query as never);
+              }
+            : Reflect.get(target, key, receiver),
+      });
+      const answer = await graphql({
+        schema: result.schema,
+        contextValue: result.createContext(counting),
+        source: `{ ${CLASSES.map(
+          (name) => `${name}: node(id: "${EX}i${name}") { ${NAMES} }`,
+        ).join(" ")} }`,
+      });
+      expect(answer.errors).toBeUndefined();
+      expect(answer.data?.C7).toEqual({
+        _meta: {
+          type: { label: "C7 label", _meta: { title: "C7 label" } },
+          slots: { category: "C7 label" },
+        },
+      });
+      expect(labelQueries).toHaveLength(1);
+    } finally {
+      test.cleanup();
+    }
+  });
+
+  it("skips empty and whitespace-only labels, falling to the next, then the local name", async () => {
+    const test = await createTestStore({ ttl, prefixes: PREFIXES });
+    try {
+      const result = await compile(test.store);
+      const answer = await graphql({
+        schema: result.schema,
+        contextValue: result.createContext(test.store),
+        source: `{ blank: node(id: "${EX}iBlank") { ${NAMES} }
+                   spaced: node(id: "${EX}iSpaced") { ${NAMES} } }`,
+      });
+      expect(answer.errors).toBeUndefined();
+      expect(answer.data).toEqual({
+        blank: {
+          _meta: {
+            type: { label: "Blank", _meta: { title: "Blank" } },
+            slots: { category: "Blank" },
+          },
+        },
+        spaced: {
+          _meta: {
+            type: { label: "Spaced class", _meta: { title: "Spaced class" } },
+            slots: { category: "Spaced class" },
+          },
+        },
+      });
+    } finally {
+      test.cleanup();
+    }
+  });
+
+  it("answers the extracted label, with no error, when the label query fails, and asks again", async () => {
+    const test = await createTestStore({ ttl, prefixes: PREFIXES });
+    try {
+      const result = await compile(test.store);
+      let failing = true;
+      let attempts = 0;
+      const flaky = new Proxy(test.store, {
+        get: (target, key, receiver) =>
+          key === "query"
+            ? (query: string) => {
+                if (query.includes("VALUES ?class")) {
+                  attempts += 1;
+                  if (failing) {
+                    return Promise.reject(new Error("store unavailable"));
+                  }
+                }
+                return target.query(query as never);
+              }
+            : Reflect.get(target, key, receiver),
+      });
+      const contextValue = result.createContext(flaky);
+      const source = `{ node(id: "${EX}iC3") { _meta {
+        title
+        type { label _meta { title label } }
+        slots { category }
+      } }
+        blank: node(id: "${EX}iBlank") { _meta { slots { category } } }
+        unlabelled: node(id: "${EX}iUnlabelled") { _meta { slots { category } } } }`;
+      const failed = await graphql({
+        schema: result.schema,
+        contextValue,
+        source,
+      });
+      expect(failed.errors).toBeUndefined();
+      // An extracted label that is blank, or none, falls to the local name.
+      expect(failed.data?.blank).toEqual({
+        _meta: { slots: { category: "Blank" } },
+      });
+      expect(failed.data?.unlabelled).toEqual({
+        _meta: { slots: { category: "Unlabelled" } },
+      });
+      expect(failed.data?.node).toEqual({
+        _meta: {
+          title: "iC3",
+          type: {
+            label: "C3 label",
+            _meta: { title: "C3 label", label: "C3 label" },
+          },
+          slots: { category: "C3 label" },
+        },
+      });
+      // The failure was not kept: the next request on this context asks again.
+      failing = false;
+      const before = attempts;
+      await graphql({ schema: result.schema, contextValue, source });
+      expect(attempts).toBeGreaterThan(before);
+    } finally {
+      test.cleanup();
+    }
+  });
+});
+
+describe("a store that never resolves", () => {
+  it("still answers the TBox's structure: only a class's labels wait for the store", async () => {
+    const test = await createTestStore({ ttl: SLOTS_TTL, prefixes: PREFIXES });
+    try {
+      const result = await compile(test.store);
+      const answer = await graphql({
+        schema: result.schema,
+        contextValue: result.createContext(new Promise<never>(() => {})),
+        source: `{ ontologyClass(uri: "ex:Block") {
+          uri isAbstract instanceCount superclass { uri }
+          properties { name property { label } }
+        } }`,
+      });
+      expect(answer.errors).toBeUndefined();
+      expect(answer.data?.ontologyClass).toMatchObject({
+        uri: `${EX}Block`,
+        isAbstract: false,
+      });
+    } finally {
+      test.cleanup();
+    }
+  });
+});

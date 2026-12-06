@@ -118,8 +118,8 @@ type EntitySlots {
   label(lang: String = "en"): String!
   """
   What kind of thing it is: the rdfs:label of its most specific class in the
-  requested language (exact tag, else untagged, else any tag), else that
-  class's local name. TOTAL.
+  requested language (exact tag, else untagged, else any tag; an empty or
+  blank label is no label), else that class's local name. TOTAL.
   """
   category(lang: String = "en"): String!
   """
@@ -133,8 +133,9 @@ type EntitySlots {
   """
   The few properties worth showing: the node's single-valued literal
   properties, in the order of its class's fields (`_meta.fields`, which a
-  provider may order by presentation hints), without the ones that answered
-  `label` and `description`, cut to `first`.
+  provider may order by presentation hints, the same on every request and
+  every load), without the ones that answered `label` and `description`, cut
+  to `first` after that order.
   """
   facts(first: Int = 3): [EntityFact!]!
   "Where it lives: the class's `locationFrom` property. Null with no rule."
