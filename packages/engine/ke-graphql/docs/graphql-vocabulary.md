@@ -42,7 +42,7 @@ resolved, which is why an annotation error cannot break an `auto` compile.
 
 ## The terms
 
-Thirteen terms are minted. Twelve carry a validation contract in `TERM_SPECS`
+Seventeen terms are minted. Sixteen carry a validation contract in `TERM_SPECS`
 (`src/lib/compiler/annotations.ts`); `graphql:prefix` is handled separately because its target is a
 namespace rather than a node.
 
@@ -56,6 +56,10 @@ namespace rather than a node.
 | `graphql:labelFrom` | class | IRI | The predicate the `label` field reads |
 | `graphql:commentFrom` | class | IRI | The predicate the `comment` field reads |
 | `graphql:definitionFrom` | class | IRI | The predicate the `definition` field reads |
+| `graphql:locationFrom` | class | IRI | The predicate the `location` slot reads |
+| `graphql:parentFrom` | class | IRI | The predicate the `parent` slot reads |
+| `graphql:statusFrom` | class | IRI | The predicate the `status` slot reads |
+| `graphql:versionFrom` | class | IRI | The predicate the `version` slot reads |
 | `graphql:nonNull` | property | boolean | Forces the field non-null |
 | `graphql:singular` | property | boolean | Forces a single value rather than a list |
 | `graphql:inverse` | property | IRI | Names the inverse property, pairing with `owl:inverseOf` |
@@ -118,6 +122,66 @@ requested language → any asserted label → the IRI's local name → the whole
 is empty because the IRI ends in a separator → the GraphQL typename, for an embeddable, which has no
 IRI at all. The last two tiers are what make it total; see B.03 R-14.
 
+### `graphql:locationFrom` / `parentFrom` / `statusFrom` / `versionFrom`
+
+```turtle
+ds:UIBlock      graphql:locationFrom ds:tier ;
+                graphql:statusFrom   ds:documentationStage ;
+                graphql:versionFrom  ds:version .
+ds:Subcomponent graphql:parentFrom   ds:parentComponent .
+```
+
+Each names the property that answers one slot for that class, and is read exactly as `titleFrom`
+is: the class's own declaration wins, else the nearest ancestor's, so annotating a root class covers
+its tree and a subclass re-declaration overrides it. Nearest is by distance up the superclass graph;
+two ancestors at the same distance are settled by IRI, the lesser winning. The same rule applies to
+the four descriptive sources. A rule is chosen per class, not per instance: when the nearest rule
+names a property an instance lacks, the slot falls to its default, never to an ancestor's rule. Where
+a slot or a fact reads several literals, the least by lexical form answers, so `"10"` comes before
+`"9"`. The named property heads the slot's chain and
+the slot's default follows it, so an instance that lacks the named property still answers from the
+default.
+
+### Slots
+
+Every `EntityMeta` carries `slots: EntitySlots!` (the slot types are `EntitySlots` and
+`EntityFact`, names the compiler owns like `EntityMeta`: a class whose local name is one of them is
+prefixed, `M004`; a `graphql:name` or a mapping that asks for one is refused, `M001`): the same eight questions answered for every node, so a
+consumer can show any kind of thing without knowing its type. Each slot reads a chain fixed once per
+type, at compile time.
+
+| Slot | Reads | Default with no rule |
+|---|---|---|
+| `label(lang)` | `_meta.title(lang)`, so `titleFrom` and `labelFrom` apply | the total title chain |
+| `category(lang)` | the `rdfs:label` of the node's most specific class in the requested language, read from the store for every class of a request in one query (the compiled IR keeps one label per class); an empty or blank label is no label, and a failed query answers the extracted label | the class's local name |
+| `description(lang)` | the comment chain (`commentFrom`), then the definition chain (`definitionFrom`) | `rdfs:comment`, then `skos:definition`, then `dcterms:description`, else null |
+| `facts(first = 3)` | the node's single-valued literal fields, in `_meta.fields` order (SHACL group and `sh:order`, then local name), without the ones that answered label and description | the same |
+| `location` | `locationFrom` | null |
+| `parent` | `parentFrom` | `skos:broader`, then `dcterms:isPartOf`, else null |
+| `status` | `statusFrom` | null |
+| `version` | `versionFrom` | `owl:versionInfo`, else null |
+
+`description` reads like `title`: the first predicate in its chain that has a literal answers, with
+its best literal for the language. The chains are the ones `_meta` reads, local-name tiers
+included: `name` then `title` for the label, `summary` for the comment, `description` for the
+definition. The local-name tiers are this compiler's convenience; `@canonical/prism-contract`
+requires the rest, and its conformance corpus checks this compiler, local-name tiers included, and
+any other provider against them. The four pointer slots and each fact answer an `EntityFact`: the field
+name of the property on the node's class (as `ClassProperty.name` gives it), a total display
+`value(lang)`, and the `node` the value names. A pointer slot walks its chain in order: a predicate
+with a literal answers with its literals; otherwise its IRIs, never the node's own, are tried in
+code-point order, loaded in one batch through the entity loader, and the first that names a node
+(as `node(id:)` resolves it) answers. An engine limit, not a rule of the contract, stops the batch
+at 1,000 IRIs of one property, so a hostile value list cannot stall a request. Parents may form a cycle; a client walking
+`parent` bounds its walk. An IRI that names no node is skipped,
+so a slot never points at nothing and is null when no predicate answers. A single- and a
+multi-valued property read the same way.
+
+Which properties `facts` shows, and in what order, is chosen in one function,
+`selectFactFields` (`src/lib/slots/selectFactFields.ts`): the class's single-valued scalar fields in
+the order `orderClassFields` gives `_meta.fields`, by SHACL `sh:group` and `sh:order`, then local
+name.
+
 ### `graphql:nonNull` and `graphql:singular`
 
 ```turtle
@@ -177,6 +241,7 @@ Annotation resolution reports in the **A band**; naming and collisions report in
 | `A006` | info | Annotations are present but were not consulted, because the mode is `auto`. |
 | `A007` | info | Under `explicit`, the classes the allowlist excluded — aggregated, one diagnostic. |
 | `A008` | warning | Under `explicit`, a field is **omitted because its range is unexposed** — its range class carries no `graphql:expose`, or no member of its union range does. |
+| `A009` | warning | A `…From` term names a property in the ontology's own namespace that the ontology does not declare as an OWL property (`owl:ObjectProperty`, `owl:DatatypeProperty` or `owl:AnnotationProperty`; a property declared only as `rdf:Property` warns too, since the compiler projects no field for it). The rule is kept and reads whatever triples carry that property. |
 | `M001` | **error** | A naming collision the compiler cannot resolve. |
 | `M002` | warning | A name is not a legal GraphQL name and was sanitized — a class local name, or a `graphql:name` value. Includes the introspection-reserved leading `__`, whose underscore run collapses to one. |
 | `M003` | warning | *(retired with the config-mapping surface it described.)* |
@@ -212,5 +277,7 @@ oversights, and re-proposing one should start from the reason it lost.
 | Validation contract: targets and value types | `src/lib/compiler/annotations.ts` — `TERM_SPECS` |
 | Overlay resolution and the A band | `src/lib/compiler/annotations.ts` |
 | Where the overlay is applied | `src/lib/compiler/build.ts` (Pass 2), `src/lib/compiler/map.ts` (Pass 4) |
+| Nearest-ancestor lookup of the `…From` terms | `src/lib/resolver/descriptive.ts` — `selectAnnotatedSource` |
+| Slots | `src/lib/slots/` |
 | Naming, collisions, the M band | `src/lib/compiler/map.ts` |
 | The rulings behind all of it | `canonical/pragma-adrs` `session/B/B.03.GRAPHQL_RULINGS.md` |

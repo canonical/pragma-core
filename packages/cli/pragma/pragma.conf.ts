@@ -2289,8 +2289,7 @@ Made by the Canonical Webteam — https://canonical.com.`,
         paths: ["application/react", "application/svelte"],
         summary:
           "Scaffold a React or Svelte application with server rendering or a client-only SPA.",
-        useWhen:
-          "when asked to start a new React or Svelte application, server-rendered or client-only, with or without an application shell",
+        useWhen: "when asked to start a new React or Svelte application",
         example: { appPath: "my-app" },
         examples: [
           { args: "create application react my-app" },

@@ -34,7 +34,7 @@ describe("TopBar", () => {
     );
   });
 
-<% if (appShell) { -%>
+<% if (demo && appShell) { -%>
   it("holds the demo navigation, with a link to the dashboard", () => {
     renderWithProviders(<TopBar />);
 
@@ -45,7 +45,7 @@ describe("TopBar", () => {
     ).toHaveAttribute("href", "/dashboard");
   });
 <% } else { -%>
-  it("holds the demo navigation", () => {
+  it("holds the navigation", () => {
     renderWithProviders(<TopBar />);
 
     const navigation = screen.getByRole("navigation", { name: "Main" });
@@ -57,7 +57,11 @@ describe("TopBar", () => {
 <% } -%>
 <% if (forms) { -%>
 
+<% if (intl) { -%>
+  it("holds the theme and language selectors, with the input chrome", () => {
+<% } else { -%>
   it("holds the theme selector, with the input chrome", () => {
+<% } -%>
     renderWithProviders(<TopBar />);
 
     // The input chrome sits on the select's wrapping element.

@@ -377,7 +377,9 @@ describe("projection fidelity — the committed surface IS the live generators (
       "appShell",
       "intl",
       "rendering",
+      "server",
       "relay",
+      "demo",
       "runInstall",
     ]);
     // The generators' own default governs: install is ON unless --no-run-install.

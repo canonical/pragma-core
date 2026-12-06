@@ -1,3 +1,12 @@
+<%
+  // Side-navigation fixtures: the dashboard's pages in the demo, otherwise
+  // URLs of no particular page, since the application has only its home.
+  const first = demo ? "/dashboard" : "/";
+  const second = demo ? "/dashboard/instances" : "/settings";
+  const secondLabel = demo ? "Instances" : "Settings";
+  const footer = demo ? "/guides/router-core" : "/help";
+  const footerLabel = demo ? "Router guide" : "Help";
+-%>
 import type { FooterRoot, NavRoot } from "@canonical/react-ds-app";
 import { screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -16,8 +25,8 @@ const root: NavRoot = {
     {
       key: "pages",
       items: [
-        { url: "/dashboard", label: "Overview" },
-        { url: "/dashboard/instances", label: "Instances" },
+        { url: "<%= first %>", label: "Overview" },
+        { url: "<%= second %>", label: "<%= secondLabel %>" },
       ],
     },
     {
@@ -30,7 +39,7 @@ const root: NavRoot = {
 
 const footerRoot: FooterRoot = {
   key: "footer",
-  items: [{ url: "/guides/router-core", label: "Router guide" }],
+  items: [{ url: "<%= footer %>", label: "<%= footerLabel %>" }],
 };
 
 beforeAll(() => {
@@ -38,7 +47,7 @@ beforeAll(() => {
   installResizeObserver();
 });
 
-function renderShell(path = "/dashboard/instances") {
+function renderShell(path = "<%= second %>") {
   return renderWithProviders(
     <ApplicationShell footerRoot={footerRoot} label="Dashboard" root={root}>
       <h1>Page</h1>
@@ -64,18 +73,25 @@ describe("ApplicationShell", () => {
       screen.getByRole("navigation", { name: "Dashboard" }),
     ).toBeInTheDocument();
     expect(screen.getByText(APP_NAME)).toBeInTheDocument();
+<% if (demo) { -%>
     expect(
       screen.getByRole("link", { name: "Dashboard overview" }),
     ).toHaveAttribute("href", "/dashboard");
+<% } else { -%>
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+<% } -%>
   });
 
   it("marks the item for the current URL as the current page", () => {
-    renderShell("/dashboard/instances");
+    renderShell("<%= second %>");
 
     const navigation = screen.getByRole("navigation", { name: "Dashboard" });
 
     expect(
-      within(navigation).getByRole("link", { name: "Instances" }),
+      within(navigation).getByRole("link", { name: "<%= secondLabel %>" }),
     ).toHaveAttribute("aria-current", "page");
     expect(
       within(navigation).getByRole("link", { name: "Overview" }),
@@ -88,7 +104,7 @@ describe("ApplicationShell", () => {
       <ApplicationShell label="Tableau de bord" root={root}>
         <p>Page</p>
       </ApplicationShell>,
-      "/dashboard",
+      "<%= first %>",
       "fr",
     );
 
@@ -110,9 +126,9 @@ describe("ApplicationShell", () => {
   it("renders the footer rows", () => {
     renderShell();
 
-    expect(screen.getByRole("link", { name: "Router guide" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "<%= footerLabel %>" })).toHaveAttribute(
       "href",
-      "/guides/router-core",
+      "<%= footer %>",
     );
   });
 
