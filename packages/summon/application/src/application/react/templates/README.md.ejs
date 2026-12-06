@@ -393,10 +393,10 @@ path in the tree, so a page never states its own position. `RouterLink` is the
 `LinkComponent` that lets design-system components which render their own links
 navigate through the router.
 <% } else if (appShell) { -%>
-Under the top bar every page takes `publicLayout`: one constrained column.
-`ApplicationShell` in `src/lib` — the design system's `ApplicationLayout` with
-its `SideNavigation` — is ready for a second layout, wrapped around the routes
-that need it with `wrapper()` and `group()`.
+Under the top bar every page takes `applicationLayout`: `ApplicationShell`
+from `src/lib`, the design system's `ApplicationLayout` with its
+`SideNavigation`, whose tree in `src/routes.tsx` has one entry per page — the
+home page, to begin with. Add an entry there for each page you route.
 <% } else { -%>
 Under the top bar every page takes `publicLayout`: one constrained column.
 <% } -%>

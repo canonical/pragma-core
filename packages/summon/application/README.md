@@ -140,7 +140,8 @@ is no separate flag for authentication), and the example domains the other
 answers add — the catalog (`--relay`), the contact form (`--forms`) and the
 dashboard (`--app-shell`). What those answers chose stays: the Relay
 environments, network and mock schema, the form stylesheet and dependency,
-the application shell's components, the translations. The application keeps
+the translations, and the application shell, which then frames the home page
+with one side navigation entry instead of the dashboard. The application keeps
 its home page, the `/home` redirect, the not-found page, and an empty
 `middleware` list in `src/routes.tsx`; the generated README shows how to add a
 page guard there and how to send a token or cookies with requests to the

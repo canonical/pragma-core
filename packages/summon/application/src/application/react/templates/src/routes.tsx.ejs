@@ -35,7 +35,11 @@ import { contactRoutes } from "#domains/contact";
 import { DashboardLayout, dashboardRoutes } from "#domains/dashboard";
 <% } -%>
 import { marketingRoutes } from "#domains/marketing";
+<% if (!demo && appShell) { -%>
+import { ApplicationShell, TopBar } from "#lib";
+<% } else { -%>
 import { TopBar } from "#lib";
+<% } -%>
 <% if (demo) { -%>
 
 const protectedPaths = new Set(["/account"]);
@@ -84,6 +88,40 @@ const topBarLayout = wrapper<ReactElement>({
   ),
 });
 
+<% if (!demo && appShell) { -%>
+/**
+ * The application shell around every page under the top bar, with one side
+ * navigation entry per page: the home page, to begin with. Add an entry here
+ * for each page you route.
+ */
+function ApplicationLayout({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+<% if (intl) { -%>
+  const { t } = useTranslation();
+
+<% } -%>
+  return (
+    <ApplicationShell
+      label=<%- attr("nav.label", "Main") %>
+      root={{
+        key: "application",
+        items: [{ key: "pages", items: [{ url: "/", label: <%- str("nav.home", "Home") %> }] }],
+      }}
+    >
+      {children}
+    </ApplicationShell>
+  );
+}
+
+/** The application's layout: the application shell and its side navigation. */
+const applicationLayout = wrapper<ReactElement>({
+  id: "application-layout",
+  component: ApplicationLayout,
+});
+<% } else { -%>
 /**
  * The public pages' layout: one constrained column under the top bar. It is a
  * `.surface`, the context the design system's components read their colours
@@ -95,6 +133,7 @@ const publicLayout = wrapper<ReactElement>({
     <main className="subgrid public-content surface">{children}</main>
   ),
 });
+<% } -%>
 <% if (demo && appShell) { -%>
 
 /** The dashboard's layout: the application shell and its side navigation. */
@@ -165,6 +204,8 @@ const appRoutes = {
 <% } -%>
     }),
   ),
+<% } else if (appShell) { -%>
+  ...group(topBarLayout, group(applicationLayout, marketingRoutes)),
 <% } else { -%>
   ...group(topBarLayout, group(publicLayout, marketingRoutes)),
 <% } -%>

@@ -855,6 +855,79 @@ describe("application/react generator", () => {
     );
   });
 
+  /** The messages a dry run of the React generator logs at `level`. */
+  const logsFor = (
+    level: string,
+    answers: Partial<
+      Parameters<(typeof generators)["application/react"]["generate"]>[0]
+    >,
+  ) =>
+    dryRun(
+      generators["application/react"].generate({
+        appPath: "my-app",
+        forms: true,
+        appShell: true,
+        intl: false,
+        rendering: "ssr",
+        relay: false,
+        runInstall: false,
+        ...answers,
+      }),
+    ).effects.flatMap((e) =>
+      e._tag === "Log" && (e as { level: string }).level === level
+        ? [(e as { message: string }).message]
+        : [],
+    );
+
+  it("refuses an unknown server stack, whatever the rendering", () => {
+    for (const rendering of ["ssr", "spa"] as const) {
+      expect(() =>
+        dryRun(
+          generators["application/react"].generate({
+            appPath: "my-app",
+            forms: true,
+            appShell: true,
+            intl: false,
+            rendering,
+            server: "deno" as never,
+            relay: false,
+            runInstall: false,
+          }),
+        ),
+      ).toThrow(/Unknown server stack "deno"/);
+    }
+  });
+
+  it("warns that a server stack is ignored without a server", () => {
+    expect(
+      logsFor("warn", { rendering: "spa", server: "express" }).join("\n"),
+    ).toMatch(/--server express is ignored with --rendering spa/);
+    expect(logsFor("warn", { rendering: "ssr", server: "express" })).toEqual(
+      expect.not.arrayContaining([expect.stringMatching(/is ignored/)]),
+    );
+  });
+
+  it("names the page guard in the client-only notice only with the demo", () => {
+    const notice = (demo: boolean) =>
+      logsFor("info", { rendering: "spa", demo }).find((message) =>
+        message.startsWith("Client-only SPA"),
+      );
+
+    expect(notice(true)).toContain("page guard");
+    expect(notice(false)).not.toContain("page guard");
+  });
+
+  it("frames the home page with the application shell without the demo", () => {
+    const filePaths = pathsFor({ demo: false, appShell: true });
+
+    expect(filePaths).toContain(
+      "my-app/src/lib/ApplicationShell/ApplicationShell.tsx",
+    );
+    expect(
+      filePaths.filter((p) => p.includes("/src/domains/dashboard/")),
+    ).toEqual([]);
+  });
+
   it("keeps the demo for a caller that does not answer demo", () => {
     expect(pathsFor({})).toContain("my-app/src/domains/account/routes.ts");
   });

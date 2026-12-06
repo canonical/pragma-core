@@ -48,15 +48,22 @@ interface Combo {
   readonly server: "bun" | "express";
 }
 
+/**
+ * Whether a combination renders as a standalone app (with its own patches)
+ * or as one inside a bun workspace. It gates only the patches block in
+ * package.json and one README paragraph, so it alternates across the
+ * combinations and each side renders under every flag.
+ */
+const standaloneFor = (combo: Combo) =>
+  (combo.forms !== combo.appShell) !== (combo.intl !== combo.relay);
+
 /** The generator's own variable set, minus the parts that do not affect syntax. */
 function varsFor(combo: Combo) {
   return withHelpers({
     name: "my-app",
     ...combo,
     domains: scaffoldedDomains(combo),
-    // `standalone` gates only the patches block in package.json; both arms are
-    // exercised because the combination list below flips it with `relay`.
-    standalone: true,
+    standalone: standaloneFor(combo),
     pragmaVersion: "^0.0.0-test",
     pragmaWebVersion: "^0.0.0-web-test",
     ...textHelpers(combo.intl),
@@ -491,10 +498,11 @@ describe("the rendered Relay layer compiles first and is never committed", () =>
       }
       // The library at its release, with no patch of its own.
       expect(dependencies["relay-runtime-network"]).toBe("0.1.2");
-      expect(Object.keys(patchedDependencies ?? {})).toEqual([
-        "react-relay@21.0.1",
-        "relay-runtime@21.0.1",
-      ]);
+      expect(Object.keys(patchedDependencies ?? {})).toEqual(
+        standaloneFor(combo)
+          ? ["react-relay@21.0.1", "relay-runtime@21.0.1"]
+          : [],
+      );
       // The generated folders, excluded where the application can see it.
       expect(
         JSON.parse(renderFor("biome.json.ejs", combo)).files.includes,
@@ -532,6 +540,10 @@ describe("the rendered demo carries the page guard, and nothing else does", () =
         expect(routes).toContain(
           "export const middleware: readonly RouteMiddleware[] = [];",
         );
+        // An application that asked for the shell gets it, around its pages.
+        expect(
+          routes.includes("group(applicationLayout, marketingRoutes)"),
+        ).toBe(combo.appShell);
       }
     });
   }

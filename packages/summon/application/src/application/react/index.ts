@@ -73,8 +73,9 @@ const prompts: PromptDefinition[] = [
     group: "Application",
   },
   // The application shell: the design system's ApplicationLayout with its
-  // SideNavigation, shown on a dashboard of three pages. On by default;
-  // `--no-app-shell` keeps the public pages only.
+  // SideNavigation. On by default. With the demo it frames a dashboard of
+  // three pages; without it, the home page. `--no-app-shell` keeps the public
+  // pages' column only.
   {
     name: "appShell",
     type: "confirm",
@@ -96,7 +97,8 @@ const prompts: PromptDefinition[] = [
   {
     name: "rendering",
     type: "select",
-    message: "Rendering: ssr (on a server) or spa (client-only)",
+    message:
+      "Rendering: ssr on a server, or spa in the browser only (no server layer, no sitemap)",
     choices: [
       {
         label: "ssr - server-side rendering (a Bun or Express server, sitemap)",
@@ -128,7 +130,7 @@ const prompts: PromptDefinition[] = [
   {
     name: "relay",
     type: "confirm",
-    message: "Include a Relay (GraphQL) data layer?",
+    message: "Include a Relay (GraphQL) data layer with a local mock schema?",
     default: false,
     group: "Application",
   },
@@ -139,7 +141,8 @@ const prompts: PromptDefinition[] = [
   {
     name: "demo",
     type: "confirm",
-    message: "Include the demo pages?",
+    message:
+      "Include the demo (login and account pages, page guard, catalog, contact and dashboard examples)?",
     default: true,
     group: "Application",
   },
@@ -192,8 +195,9 @@ export const generator: GeneratorDefinition<ApplicationReactAnswers> = {
     example domains below)
   - Contact domain with form components (on by default; omit with --no-forms)
   - An application shell — the design system's ApplicationLayout and
-    SideNavigation — with a three-page dashboard at /dashboard (on by
-    default; omit with --no-app-shell)
+    SideNavigation — around a three-page dashboard at /dashboard with the
+    demo, or around the home page without it (on by default; omit with
+    --no-app-shell)
   - Relay (GraphQL) data layer on relay-runtime-network with a local mock
     schema, the router's context environment, catalog example domain, and
     Storybook mocking (when --relay is enabled)
@@ -204,11 +208,10 @@ export const generator: GeneratorDefinition<ApplicationReactAnswers> = {
 
 Routing is always included. Rendering is a choice: ssr (the default) or spa,
 which omits the server layer entirely — no src/server/, no sitemap, no
-express/tsx/bun-types. Under spa the client router still handles the page
-guard's redirect, the /home redirect and the not-found route, but a cold
-request gets no 302/301/404 HTTP status and no server-painted first paint, so
-expect a brief default theme/locale flash. A static host will need a
-history-API fallback.`,
+express/tsx/bun-types. Under spa the client router still handles redirects
+and the not-found route, but a cold request gets no 302/301/404 HTTP status
+and no server-painted first paint, so expect a brief default theme/locale
+flash. A static host will need a history-API fallback.`,
     examples: [
       "summon application/react my-app",
       "summon application/react --no-forms my-app",
@@ -288,6 +291,19 @@ history-API fallback.`,
     // Every write's default undo is a delete, so overwrite-then-`--undo`
     // would destroy files the user owned before the run (the same guard
     // domain/wrapper apply).
+    // `server` is asked only under ssr, so the answer validation skips it
+    // under spa: check it here, whatever the rendering.
+    if (
+      answers.server !== undefined &&
+      answers.server !== "bun" &&
+      answers.server !== "express"
+    ) {
+      return fail({
+        code: "APP_SERVER_INVALID",
+        message: `Unknown server stack "${String(answers.server)}": choose bun or express.`,
+      });
+    }
+
     return flatMap(exists(appPath), (present) => {
       if (present) {
         return fail({
@@ -363,13 +379,23 @@ history-API fallback.`,
                 "install bun to run the app's composite scripts.",
             ),
           ),
+          // A server stack means nothing without a server. Only `express` can
+          // be told apart from the default a host may fill in.
+          when(
+            spa && answers.server === "express",
+            warn(
+              "--server express is ignored with --rendering spa: a " +
+                "client-only application has no server.",
+            ),
+          ),
           // The SPA arm trades away things SSR gives for free. Say so at
           // scaffold time rather than leaving it to the README.
           when(
             spa,
             info(
               "Client-only SPA: no src/server/ and no /sitemap.xml. The router " +
-                "still handles the auth redirect, the /home redirect and the " +
+                `still handles ${demo ? "the page guard's redirect, " : ""}` +
+                "the /home redirect and the " +
                 "not-found route, but a cold request gets no 302/301/404 HTTP " +
                 "status and no server-painted first paint (expect a brief " +
                 "default theme/locale flash). Static hosting needs a " +
@@ -481,7 +507,7 @@ history-API fallback.`,
             ? [
                 tpl("src/lib/ApplicationShell/ApplicationShell.tsx"),
                 tpl("src/lib/ApplicationShell/ApplicationShell.test.tsx"),
-                copy("src/lib/ApplicationShell/ApplicationShell.stories.tsx"),
+                tpl("src/lib/ApplicationShell/ApplicationShell.stories.tsx"),
                 copy("src/lib/ApplicationShell/types.ts"),
                 copy("src/lib/ApplicationShell/styles.css"),
                 copy("src/lib/ApplicationShell/index.ts"),
@@ -629,11 +655,16 @@ history-API fallback.`,
           tpl("src/lib/LoadingMessage/LoadingMessage.test.tsx"),
           copy("src/lib/LoadingMessage/index.ts"),
 
-          // Lib: CodeMessage — a paragraph whose backticked names render as code
-          copy("src/lib/CodeMessage/CodeMessage.tsx"),
-          copy("src/lib/CodeMessage/CodeMessage.test.tsx"),
-          copy("src/lib/CodeMessage/types.ts"),
-          copy("src/lib/CodeMessage/index.ts"),
+          // Lib: CodeMessage — a translated paragraph whose backticked names
+          // render as code (with --intl, the only answer whose pages use it)
+          ...(intl
+            ? [
+                copy("src/lib/CodeMessage/CodeMessage.tsx"),
+                copy("src/lib/CodeMessage/CodeMessage.test.tsx"),
+                copy("src/lib/CodeMessage/types.ts"),
+                copy("src/lib/CodeMessage/index.ts"),
+              ]
+            : []),
 
           // Test helpers: the providers the shell mounts, the route names the
           // app links to, and the browser APIs jsdom lacks
@@ -661,7 +692,7 @@ history-API fallback.`,
                 tpl("src/i18n/fr.ts"),
                 tpl("src/i18n/ar.ts"),
                 copy("src/i18n/index.ts"),
-                copy("src/i18n/negotiation.test.ts"),
+                tpl("src/i18n/negotiation.test.ts"),
               ]
             : []),
 
