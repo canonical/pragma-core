@@ -308,7 +308,9 @@ describe("describeShapes", () => {
         constraints: shape.constraints.map(
           (c) =>
             // A blank parameter's label is load-local; its place is not.
-            `${c.component} ${JSON.stringify(c.parameters).replace(/"value":"[0-9a-f]{32}"/g, '"value":"_"')}`,
+            `${c.component} ${JSON.stringify(c.parameters, (_key, value) =>
+              value?.termType === "BlankNode" ? "_" : value,
+            )}`,
         ),
       }));
     };
