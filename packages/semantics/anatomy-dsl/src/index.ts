@@ -1,7 +1,6 @@
 export {
-  type AnatomyCheckReport,
   type AnatomyFinding,
-  type CheckOptions,
+  type AnatomySource,
   check,
 } from "./check/index.js";
 export { AnatomySyntaxError, parseAnatomyDocument } from "./document/index.js";

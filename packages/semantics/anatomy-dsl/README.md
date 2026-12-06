@@ -289,13 +289,10 @@ The button example above produces:
 ## Checking a file
 
 `anatomy-dsl check` parses each file with `parseAnatomyYAML`, so a file passes
-exactly when every consumer of the anatomy can read it. A path is a file or a
-folder; a folder stands for every `.anatomy.yaml` file beneath it, outside
-hidden folders and `node_modules`:
+exactly when every consumer of the anatomy can read it:
 
 ```sh
 bunx @canonical/anatomy-dsl check Button.anatomy.yaml Card.anatomy.yaml
-bunx @canonical/anatomy-dsl check src/blocks
 ```
 
 ```text
@@ -319,18 +316,19 @@ puts it on the `PATH`.
 It prints one line per file, with the line and column of a YAML syntax error
 (an unclosed `[`, a duplicate key, a second `---` document) or of a rejected
 style value. The exit code is 0 when every file passes, 1 when any fails, and 2 when
-no path is given, a path cannot be read, a file named on its own is not YAML,
-or a folder holds no anatomy file.
+no file is given or a file cannot be read; a file that cannot be read is named
+with the system's error code (`ENOENT`), never its message.
 
-The same check runs in process through `check`, which prints nothing and
-returns what it found. Each finding names the file, the rule it breaks
-(`yaml.syntax`, `anatomy.document`, `value.<rule>` or `file.<reason>`), the
-message and, when the YAML can say, the line and column:
+The same check runs in process through `check`, which reads and prints
+nothing: it takes the text and returns at most one finding, naming the rule it
+breaks (`yaml.syntax`, `anatomy.document` or `value.<rule>`), the message and,
+when the YAML can say, the line and column. A message quotes at most 60
+characters of a rejected value, and never a nested mapping or sequence:
 
 ```ts
 import { check } from "@canonical/anatomy-dsl";
 
-const { files, findings } = await check(["src/blocks"], { cwd: process.cwd() });
+const findings = check({ text: anatomyYaml });
 ```
 
 ## API

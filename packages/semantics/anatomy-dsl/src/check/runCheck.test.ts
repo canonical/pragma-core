@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -76,33 +76,8 @@ describe("runCheck", () => {
     );
     expect(exitCode).toBe(2);
     expect(err).toHaveLength(1);
-    expect(err.at(0)).toBe(`${missing}: cannot be read: ENOENT`);
+    expect(err.at(0)).toBe(`${missing}: cannot be read (ENOENT)`);
     expect(out).toEqual([`${invalidFile}:4:23: ${PRIMITIVE_NOT_LAST_MESSAGE}`]);
-  });
-
-  it("checks every anatomy file under a folder", async () => {
-    const folder = join(dir, "blocks");
-    mkdirSync(folder);
-    writeFileSync(join(folder, "bad.anatomy.yaml"), PRIMITIVE_NOT_LAST);
-    writeFileSync(join(folder, "good.anatomy.yaml"), MINIMAL);
-    expect(await runWith(TERMINAL, "check", folder)).toEqual({
-      exitCode: 1,
-      out: [
-        `${join(folder, "bad.anatomy.yaml")}:4:23: ${PRIMITIVE_NOT_LAST_MESSAGE}`,
-        `${join(folder, "good.anatomy.yaml")}: OK`,
-      ],
-      err: [],
-    });
-  });
-
-  it("exits 2 on a folder that holds no anatomy", async () => {
-    const folder = join(dir, "nothing");
-    mkdirSync(folder);
-    expect(await runWith(TERMINAL, "check", folder)).toEqual({
-      exitCode: 2,
-      out: [],
-      err: [`${folder}: holds no .anatomy.yaml file`],
-    });
   });
 
   it("reads piped text when no file is given", async () => {
@@ -139,6 +114,20 @@ describe("runCheck", () => {
       out: ["<stdin>: An anatomy document is a mapping with one `node` key"],
       err: [],
     });
+  });
+
+  it("names an unreadable file by the error's code alone", async () => {
+    const failing: Stdin = Object.assign(
+      new Readable({
+        read() {
+          this.destroy(new Error("secret text"));
+        },
+      }),
+      { isTTY: false },
+    );
+    const { exitCode, err } = await runWith(failing, "check", "-");
+    expect(exitCode).toBe(2);
+    expect(err).toEqual(["<stdin>: cannot be read (unknown error)"]);
   });
 
   it("exits 2 with the usage when no file or no command is given", async () => {

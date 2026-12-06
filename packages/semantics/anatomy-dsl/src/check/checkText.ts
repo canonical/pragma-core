@@ -4,7 +4,7 @@ import {
   parseAnatomyDocument,
 } from "../document/index.js";
 import { parseAnatomyYAML } from "../parse.js";
-import { AnatomyValueError, RULES } from "../value.js";
+import { AnatomyValueError } from "../value.js";
 import { RULE_IDS } from "./constants.js";
 import locateStyleValue from "./locateStyleValue.js";
 import type { Problem } from "./types.js";
@@ -33,10 +33,7 @@ export default function checkText(text: string): Problem | undefined {
     if (!(error instanceof AnatomyValueError)) {
       return { message, rule: RULE_IDS.document };
     }
-    const key = Object.entries(RULES).find(
-      ([, sentence]) => sentence === error.rule,
-    )?.[0];
-    const rule = `value.${key}`;
+    const rule = `value.${error.ruleId}`;
     const offset = locateStyleValue(document, error);
     return offset === undefined
       ? { message, rule }

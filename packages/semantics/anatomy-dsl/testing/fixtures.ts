@@ -152,3 +152,11 @@ export const SECOND_DOCUMENT = joinLines([
   "node:",
   "  uri: global.component.link",
 ]);
+
+/** A style value holding a mapping, whose contents a message must not quote. */
+export const NESTED_SECRET = joinLines([
+  "node:",
+  "  uri: global.component.button",
+  "  styles:",
+  "    gap: {password: hunter2}",
+]);

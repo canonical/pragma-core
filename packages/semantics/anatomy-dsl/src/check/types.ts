@@ -16,32 +16,24 @@ export interface Problem {
   col?: number;
 }
 
+/** Anatomy text to check, and the file it was read from, if any. */
+export interface AnatomySource {
+  /** The file, as the caller spells it; only the caller uses it. */
+  readonly file?: string;
+  readonly text: string;
+}
+
 /**
- * One thing `check` found. It names the file, the rule and, when the YAML can
- * say, the line and column; it never quotes more of the file than the value
- * the rule rejects.
+ * One thing `check` found: the rule it breaks and, when the YAML can say, the
+ * line and column. Its message quotes at most a short piece of the value the
+ * rule rejects, never a mapping.
  */
 export interface AnatomyFinding {
   /** Every finding fails the check. */
   severity: "failure";
   message: string;
-  /** The rule's id: `file.<reason>`, `yaml.syntax`, `anatomy.document` or `value.<rule>`. */
+  /** The rule's id: `yaml.syntax`, `anatomy.document` or `value.<rule>`. */
   rule: string;
-  /** The file, spelled from the path it was found under. */
-  file: string;
   line?: number;
   column?: number;
-}
-
-/** What `check` reports: the files it read, and what it found in them. */
-export interface AnatomyCheckReport {
-  /** Every file read and checked, in the order it was checked. */
-  files: string[];
-  findings: AnatomyFinding[];
-}
-
-/** How `check` reads the paths it is given. */
-export interface CheckOptions {
-  /** The folder relative paths are read from; the process's own when absent. */
-  cwd?: string;
 }
