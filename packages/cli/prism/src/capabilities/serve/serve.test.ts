@@ -515,6 +515,8 @@ describe("serve — the worker pool", () => {
       size: 1,
       memoryMb: 512,
       maxQueued: 4,
+      timeLimitMs: 10_000,
+      minRunMs: 0,
     });
     try {
       await pool.ready;
@@ -522,12 +524,43 @@ describe("serve — the worker pool", () => {
       expect(JSON.parse(ok.body)).toEqual({
         data: { ontologies: [{ prefix: "schema" }] },
       });
-      const late = await pool.run(served("{ ontologies { prefix } }"), 0);
+      // Introspection takes milliseconds; a 1 ms limit is past before it ends.
+      const late = await pool.run(served(getIntrospectionQuery()), 1);
       expect(late.status).toBe(503);
-      expect(late.body).toContain("did not finish");
+      expect(late.body).toContain("did not finish within the 10 s limit");
       // A fresh worker took the stopped one's place.
       const again = await pool.run(served("{ ontologies { prefix } }"), 10_000);
       expect(again.status).toBe(200);
+    } finally {
+      await pool.close();
+    }
+  }, 60_000);
+
+  it("answers a request that arrived too late without a worker, so slow bodies cause no restart", async () => {
+    const lines: string[] = [];
+    const pool = createWorkerPool({
+      workerUrl: BUILT_WORKER,
+      dir,
+      size: 1,
+      memoryMb: 512,
+      maxQueued: 64,
+      timeLimitMs: 10_000,
+      log: (line) => lines.push(line),
+    });
+    try {
+      await pool.ready;
+      const late = await Promise.all(
+        Array.from({ length: 20 }, () =>
+          pool.run(served("{ ontologies { prefix } }"), 100),
+        ),
+      );
+      expect(late.every((answer) => answer.status === 503)).toBe(true);
+      expect(late[0]?.body).toContain("took most of the 10 s limit to arrive");
+      const started = performance.now();
+      const small = await pool.run(served("{ __typename }"), 10_000);
+      expect(small.status).toBe(200);
+      expect(performance.now() - started).toBeLessThan(500);
+      expect(lines).toEqual([]);
     } finally {
       await pool.close();
     }
@@ -540,6 +573,7 @@ describe("serve — the worker pool", () => {
       size: 2,
       memoryMb: 512,
       maxQueued: 64,
+      timeLimitMs: 10_000,
       limits: { maxResolvedValues: 50 },
     });
     try {
@@ -561,7 +595,7 @@ describe("serve — the worker pool", () => {
     }
   }, 60_000);
 
-  it("answers a generic error for a pack it cannot open, logs why, and gives up past the restart cap", async () => {
+  it("answers a generic error for a pack it cannot open, and logs why", async () => {
     const lines: string[] = [];
     const empty = temp("empty-pack");
     const broken = createWorkerPool({
@@ -571,7 +605,8 @@ describe("serve — the worker pool", () => {
       memoryMb: 256,
       maxQueued: 4,
       log: (line) => lines.push(line),
-      restarts: { max: 2, firstBackoffMs: 10 },
+      timeLimitMs: 10_000,
+      restarts: { firstBackoffMs: 10 },
     });
     await expect(broken.ready).rejects.toThrow(/incomplete/);
     const refused = await broken.run(served("{ __typename }"), 1_000);
@@ -580,9 +615,6 @@ describe("serve — the worker pool", () => {
       JSON.stringify({ errors: [{ message: "The store cannot be opened." }] }),
     );
     expect(lines.join("\n")).toContain(empty);
-    await expect(broken.fatal).rejects.toThrow(
-      /worker restarts within a minute/,
-    );
     await broken.close();
     const stopped = await broken.run(served("{ __typename }"), 1_000);
     expect(stopped.body).toContain("stopping");
@@ -644,6 +676,94 @@ describe("serve — over a socket", () => {
       await server.close();
     }
   });
+
+  it("closes connections whose bodies trickle, so a real request still gets in", async () => {
+    const server = await listen(async () => new Response("answered"), {
+      hostname: "127.0.0.1",
+      port: 0,
+      maxBodyBytes: 1_024,
+      requestTimeoutMs: 10_000,
+      headersTimeoutMs: 5_000,
+      keepAliveTimeoutMs: 5_000,
+      maxConnections: 64,
+    });
+    const slow = await Promise.all(
+      Array.from(
+        { length: 66 },
+        () =>
+          new Promise<Socket>((resolve) => {
+            const socket = connect(server.port, "127.0.0.1", () => {
+              socket.write(
+                "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 100\r\n\r\nx",
+              );
+              resolve(socket);
+            });
+            socket.on("error", () => undefined);
+          }),
+      ),
+    );
+    try {
+      const started = performance.now();
+      const response = await fetch(`http://127.0.0.1:${server.port}/`, {
+        method: "POST",
+        body: "a real body",
+      });
+      expect(await response.text()).toBe("answered");
+      expect(performance.now() - started).toBeLessThan(1_000);
+    } finally {
+      for (const socket of slow) socket.destroy();
+      await server.close();
+    }
+  });
+
+  it("answers a body that stalls past its grace with 408, and accepts a steady one", async () => {
+    const server = await listen(
+      async (request) => new Response(await request.text()),
+      {
+        hostname: "127.0.0.1",
+        port: 0,
+        maxBodyBytes: 4_096,
+        requestTimeoutMs: 10_000,
+        headersTimeoutMs: 5_000,
+        keepAliveTimeoutMs: 5_000,
+        maxConnections: 8,
+      },
+    );
+    try {
+      const stalled = await new Promise<string>((resolve) => {
+        const socket = connect(server.port, "127.0.0.1", () => {
+          socket.write(
+            "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 100\r\n\r\nx",
+          );
+        });
+        let text = "";
+        socket.on("data", (chunk: Buffer) => {
+          text += chunk.toString();
+        });
+        socket.on("close", () => resolve(text));
+        socket.on("error", () => undefined);
+      });
+      expect(stalled).toContain("408");
+      // 300 bytes a second for 3 s: past the grace, above the minimum rate.
+      const steady = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          for (let i = 0; i < 30; i++) {
+            controller.enqueue(new TextEncoder().encode("x".repeat(30)));
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          controller.close();
+        },
+      });
+      const answer = await fetch(`http://127.0.0.1:${server.port}/`, {
+        method: "POST",
+        body: steady,
+        duplex: "half",
+      } as RequestInit);
+      expect((await answer.text()).length).toBe(900);
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
 
   it("prints one ready line, answers, serves a rebuilt store, and exits 0 on SIGTERM", async () => {
     const root = temp("catalogue");

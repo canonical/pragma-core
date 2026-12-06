@@ -13,8 +13,11 @@
  * the worker itself, which keeps serving.
  *
  * Restarts back off (250 ms, doubling to 8 s, reset after a quiet minute),
- * and past {@link MAX_RESTARTS} in a minute the pool gives up and reports
- * itself fatal, so the command exits rather than spin. A worker that cannot
+ * and never stop: a client could otherwise make the server exit. While
+ * restarts run at the longest backoff, one line a minute says so. A request
+ * with less than {@link MIN_RUN_MS} left is answered at once and never
+ * reaches a worker, so a client that sends its body slowly cannot cause a
+ * restart. A worker that cannot
  * open the pack takes no requests while it retries; requests go to the
  * workers that can, and are answered with a generic error only when none
  * can. The reason is written to stderr, never to a client.
@@ -24,8 +27,8 @@ import { Worker } from "node:worker_threads";
 import type { ExecutorLimits } from "./createExecutor.js";
 import type { ServeRequest, ServeResponse } from "./types.js";
 
-/** The most restarts in {@link RESTART_WINDOW_MS} before the pool gives up. */
-export const MAX_RESTARTS = 20;
+/** The least time a request must have left to be given to a worker. */
+export const MIN_RUN_MS = 250;
 
 /** The window restarts are counted in. */
 const RESTART_WINDOW_MS = 60_000;
@@ -51,11 +54,11 @@ export interface WorkerPoolOptions {
   readonly limits?: ExecutorLimits;
   /** Where the reason a worker failed is written (stderr in the command). */
   readonly log?: (line: string) => void;
-  /** Faster restarts, for tests. */
-  readonly restarts?: {
-    readonly max: number;
-    readonly firstBackoffMs: number;
-  };
+  /** The time limit a request had, for the message past it. */
+  readonly timeLimitMs: number;
+  /** Faster restarts and a lower floor, for tests. */
+  readonly restarts?: { readonly firstBackoffMs: number };
+  readonly minRunMs?: number;
 }
 
 /** A running pool. */
@@ -65,8 +68,6 @@ export interface WorkerPool {
    * reason the first one could not.
    */
   readonly ready: Promise<void>;
-  /** Rejects once the pool gives up restarting workers. */
-  readonly fatal: Promise<never>;
   /** Execute a request within `timeoutMs`; always resolves with an answer. */
   run(request: ServeRequest, timeoutMs: number): Promise<ServeResponse>;
   /** Replace every worker with one that opens `dir`. */
@@ -125,11 +126,7 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
     markUnready = reject;
   });
   ready.catch(() => undefined);
-  let markFatal: (error: Error) => void = () => undefined;
-  const fatal = new Promise<never>((_, reject) => {
-    markFatal = reject;
-  });
-  fatal.catch(() => undefined);
+  let lastNotice = 0;
 
   const finish = (job: Job, response: ServeResponse): void => {
     clearTimeout(job.timer);
@@ -250,19 +247,17 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
         restarts.shift();
       }
       restarts.push(now);
-      if (restarts.length > (options.restarts?.max ?? MAX_RESTARTS)) {
-        markFatal(
-          new Error(
-            `${restarts.length} worker restarts within a minute; the server stops rather than keep restarting.`,
-          ),
-        );
-        return;
-      }
       wait = Math.min(
         (options.restarts?.firstBackoffMs ?? FIRST_BACKOFF_MS) *
           2 ** (restarts.length - 1),
         MAX_BACKOFF_MS,
       );
+      if (wait === MAX_BACKOFF_MS && now - lastNotice > RESTART_WINDOW_MS) {
+        lastNotice = now;
+        log(
+          `${restarts.length} worker restarts in the last minute; restarting every ${MAX_BACKOFF_MS / 1000} s`,
+        );
+      }
     }
     setTimeout(() => {
       if (!closed && slot.worker === undefined) start(slot);
@@ -277,11 +272,19 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
 
   return {
     ready,
-    fatal,
     run(request, timeoutMs) {
       return new Promise<ServeResponse>((resolve) => {
         if (closed) {
           resolve(errorAnswer(503, "The server is stopping."));
+          return;
+        }
+        if (timeoutMs < (options.minRunMs ?? MIN_RUN_MS)) {
+          resolve(
+            errorAnswer(
+              503,
+              `The request took most of the ${options.timeLimitMs / 1000} s limit to arrive.`,
+            ),
+          );
           return;
         }
         if (queue.length >= options.maxQueued) {
@@ -299,7 +302,7 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
               job,
               errorAnswer(
                 503,
-                `The query did not finish within ${Math.round(timeoutMs / 1000)} seconds.`,
+                `The query did not finish within the ${options.timeLimitMs / 1000} s limit.`,
               ),
             );
             dispatch();

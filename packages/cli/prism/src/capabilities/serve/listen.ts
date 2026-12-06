@@ -49,17 +49,47 @@ export interface Listening {
 /** Thrown when a request body passes the limit. */
 class BodyTooLarge extends Error {}
 
-/** Read a request body, refusing it once it passes `limit` bytes. */
+/** Thrown when a request body arrives too slowly. */
+class BodyTooSlow extends Error {}
+
+/**
+ * How long a body may take before it must be arriving at
+ * {@link MIN_BODY_RATE} bytes a second, counted from its headers.
+ */
+export const BODY_GRACE_MS = 2_000;
+
+/** The slowest body accepted once its grace has passed, in bytes a second. */
+export const MIN_BODY_RATE = 256;
+
+/**
+ * Read a request body, refusing it once it passes `limit` bytes, or once
+ * its grace has passed and it is arriving slower than the minimum rate.
+ */
 async function readBody(
   request: IncomingMessage,
   limit: number,
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
+  const started = Date.now();
   let size = 0;
-  for await (const chunk of request) {
-    size += (chunk as Buffer).length;
-    if (size > limit) throw new BodyTooLarge();
-    chunks.push(chunk as Buffer);
+  const tooSlow = (): boolean => {
+    const elapsed = Date.now() - started;
+    return elapsed > BODY_GRACE_MS && (size * 1000) / elapsed < MIN_BODY_RATE;
+  };
+  const watch = setInterval(() => {
+    if (tooSlow()) request.emit("error", new BodyTooSlow());
+  }, 250);
+  try {
+    for await (const chunk of request) {
+      size += (chunk as Buffer).length;
+      if (size > limit) throw new BodyTooLarge();
+      chunks.push(chunk as Buffer);
+    }
+  } catch (error) {
+    if (tooSlow()) throw new BodyTooSlow();
+    throw error;
+  } finally {
+    clearInterval(watch);
   }
   return Buffer.concat(chunks);
 }
@@ -90,6 +120,7 @@ async function answer(
   request: IncomingMessage,
   out: ServerResponse,
   maxBodyBytes: number,
+  onBusy: () => void,
 ): Promise<void> {
   const startedAt = Date.now();
   try {
@@ -98,6 +129,9 @@ async function answer(
       method === "GET" || method === "HEAD" || method === "OPTIONS"
         ? undefined
         : await readBody(request, maxBodyBytes);
+    // Only now is the connection busy: one still sending its body can be
+    // closed to make room for another.
+    onBusy();
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
       if (value === undefined) continue;
@@ -111,6 +145,13 @@ async function answer(
     });
     await writeResponse(await handler(platformRequest, startedAt), out);
   } catch (error) {
+    if (error instanceof BodyTooSlow) {
+      out.shouldKeepAlive = false;
+      if (!out.headersSent) {
+        writeError(out, 408, "The request body arrived too slowly.");
+      } else out.destroy();
+      return;
+    }
     if (error instanceof BodyTooLarge) {
       writeError(
         out,
@@ -150,18 +191,20 @@ export function listen(
     },
     (request, out) => {
       const socket = request.socket;
-      busy.add(socket);
       out.once("close", () => {
         busy.delete(socket);
         lastActive.set(socket, Date.now());
       });
-      void answer(handler, request, out, options.maxBodyBytes);
+      void answer(handler, request, out, options.maxBodyBytes, () =>
+        busy.add(socket),
+      );
     },
   );
-  // Past the cap, the connection idle the longest (one with no request in
-  // flight) is closed to make room, so idle or trickling sockets cannot
-  // lock out a client that has something to ask. When every connection is
-  // busy, the new one is closed instead.
+  // Past the cap, the connection idle the longest (one with no request
+  // being answered: idle, or still sending its headers or body) is closed to
+  // make room, so idle or trickling sockets cannot lock out a client that
+  // has something to ask. When every connection is busy, the new one is
+  // closed instead.
   const open: Socket[] = [];
   const busy = new Set<Socket>();
   const lastActive = new WeakMap<Socket, number>();

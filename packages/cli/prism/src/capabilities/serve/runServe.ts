@@ -204,6 +204,7 @@ export async function runServe(
     size: WORKERS,
     memoryMb: WORKER_MEMORY_MB,
     maxQueued: MAX_QUEUED,
+    timeLimitMs: REQUEST_TIMEOUT_MS,
     log: (line) => process.stderr.write(`${line}\n`),
   });
   try {
@@ -286,24 +287,8 @@ export async function runServe(
     }\n`,
   );
 
-  let failure: unknown;
-  await Promise.race([
-    stopped,
-    pool.fatal.catch((error: unknown) => {
-      failure = error;
-    }),
-  ]);
+  await stopped;
   unwatchFile(pointer);
   await Promise.all([server.close(), pool.close()]);
-  if (failure !== undefined) {
-    throw new PragmaError({
-      code: "UNSUPPORTED",
-      message: failure instanceof Error ? failure.message : String(failure),
-      recovery: {
-        message:
-          "The reasons are above; a store that cannot be opened usually needs a sources update.",
-      },
-    });
-  }
   return { url, state: "stopped" };
 }
