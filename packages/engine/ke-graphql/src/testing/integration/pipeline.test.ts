@@ -392,7 +392,7 @@ describe("root-field names", () => {
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 `;
 
-  const rootFields = (result: CompilerResult): string[] =>
+  const listRootFields = (result: CompilerResult): string[] =>
     Object.keys(result.schema.getQueryType()?.getFields() ?? {});
 
   it("gives a class ending in s a list field of its own", async () => {
@@ -408,7 +408,7 @@ ex:r1 a ex:SolutionReadiness .
 ex:b1 a ex:Box .
 `);
     expect(codes(result)).not.toContain("W001");
-    expect(rootFields(result)).toEqual(
+    expect(listRootFields(result)).toEqual(
       expect.arrayContaining([
         "lens",
         "lenses",
@@ -429,10 +429,10 @@ ex:HTTPServer a owl:Class ; rdfs:label "HTTP server" .
 ex:k1 a ex:SKU .
 ex:h1 a ex:HTTPServer .
 `);
-    expect(rootFields(result)).toEqual(
+    expect(listRootFields(result)).toEqual(
       expect.arrayContaining(["sku", "skus", "httpServer", "httpServers"]),
     );
-    expect(rootFields(result)).not.toContain("sKU");
+    expect(listRootFields(result)).not.toContain("sKU");
   });
 
   it("refuses the compile when two classes claim one root field (W001)", async () => {
@@ -483,7 +483,7 @@ ex:b2 a ex:Boxes .
       { mappings: { "http://example.org/Boxes": { graphqlName: "Crate" } } },
     );
     expect(codes(result)).not.toContain("W001");
-    expect(rootFields(result)).toEqual(
+    expect(listRootFields(result)).toEqual(
       expect.arrayContaining(["box", "boxes", "crate", "crates"]),
     );
   });

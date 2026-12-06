@@ -11,7 +11,7 @@ import { toTurtle } from "./turtle.js";
 const EX = "https://example.com/";
 
 /** A one-triple neighbourhood of `subject`, compacted with `prefixes`. */
-function single(
+function buildOneTriple(
   subject: string,
   prefixes: Readonly<Record<string, string>>,
 ): InspectResult {
@@ -65,14 +65,14 @@ describe("toTurtle", () => {
       "@prefix é: <https://example.com/> .",
     ],
   ])("declares %s it writes", async (_, prefixes, declaration) => {
-    const turtle = toTurtle(single(`${EX}s`, prefixes), prefixes);
+    const turtle = toTurtle(buildOneTriple(`${EX}s`, prefixes), prefixes);
     expect(turtle).toContain(declaration);
     expect(await readTriples(turtle)).toEqual([`<${EX}s> <${EX}p> "x"`]);
   });
 
   it("writes the IRI for a prefix label Turtle does not accept", async () => {
     const prefixes = { "c++": EX };
-    const turtle = toTurtle(single(`${EX}s`, prefixes), prefixes);
+    const turtle = toTurtle(buildOneTriple(`${EX}s`, prefixes), prefixes);
     expect(turtle).not.toContain("@prefix");
     expect(await readTriples(turtle)).toEqual([`<${EX}s> <${EX}p> "x"`]);
   });

@@ -6,7 +6,7 @@ const EX = "https://example.com/";
 const PREFIXES = { ex: EX, "ex-sub.v1": `${EX}sub/` };
 
 /** Write `iri` as a subject, parse it back, and return the subject read. */
-async function roundTrip(iri: string): Promise<string | undefined> {
+async function readBack(iri: string): Promise<string | undefined> {
   const header = Object.entries(PREFIXES)
     .map(([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .`)
     .join("\n");
@@ -88,7 +88,7 @@ describe("writeTurtleName", () => {
   ])(
     "writes a name with %s that parses back to the same IRI",
     async (_, iri) => {
-      expect(await roundTrip(iri)).toBe(`<${iri}>`);
+      expect(await readBack(iri)).toBe(`<${iri}>`);
     },
   );
 });
