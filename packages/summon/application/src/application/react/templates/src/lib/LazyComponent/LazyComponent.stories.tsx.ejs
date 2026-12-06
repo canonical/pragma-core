@@ -6,7 +6,11 @@ const meta = {
   title: "LazyComponent",
   component: Component,
   // LazyComponent suspends, so every story renders inside a Suspense boundary —
+<% if (spa) { -%>
   // the same pattern the homepage uses to render it.
+<% } else { -%>
+  // the same pattern the homepage uses to stream it during SSR.
+<% } -%>
   decorators: [
     (Story) => (
       <Suspense fallback={<p>Loading…</p>}>

@@ -6,7 +6,9 @@
  * (Ported from the former app-local `src/lib/i18n` seam.)
  */
 import {
+<% if (demo) { -%>
   createTranslator,
+<% } -%>
   getDirection,
   getDocumentAttributes,
   negotiateLocale,
@@ -64,6 +66,7 @@ describe("message catalogs", () => {
       expect(Object.keys(catalogs[locale] ?? {}).sort()).toEqual(referenceKeys);
     }
   });
+<% if (demo && relay) { -%>
 
   it("pluralizes the catalog count line per locale", () => {
     const english = createTranslator("en", catalogs.en ?? {});
@@ -83,6 +86,8 @@ describe("message catalogs", () => {
       "منتجات",
     );
   });
+<% } -%>
+<% if (demo) { -%>
 
   it("interpolates placeholders", () => {
     const french = createTranslator("fr", catalogs.fr ?? {});
@@ -90,4 +95,5 @@ describe("message catalogs", () => {
       "Contenu du guide pour router-core.",
     );
   });
+<% } -%>
 });

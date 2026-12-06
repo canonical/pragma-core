@@ -1,0 +1,89 @@
+<% if (intl) { -%>
+import { I18nProvider } from "@canonical/i18n-react";
+<% } -%>
+import { HeadProvider } from "@canonical/react-head";
+import type { Router } from "@canonical/router-core";
+import { Outlet, RouterProvider } from "@canonical/router-react";
+import type { ReactElement } from "react";
+<% if (relay) { -%>
+import { RelayEnvironmentProvider } from "react-relay";
+import type { Environment } from "relay-runtime";
+<% } -%>
+<% if (intl) { -%>
+import { catalogs, i18nConfig } from "#i18n";
+<% } -%>
+<% if (spa) { -%>
+import { LoadingMessage } from "#lib";
+<% } else { -%>
+import { LoadingMessage, ServerThemeContext } from "#lib";
+<% } -%>
+import formatDocumentTitle from "./formatDocumentTitle.js";
+import type { AppRoutes, notFoundRoute } from "./routes.js";
+
+export interface ShellProps {
+<% if (relay) { -%>
+  /** The page's Relay environment, the same one the router's `warm` uses. */
+  readonly environment: Environment;
+<% } -%>
+  /** The page's router, already holding the matched route. */
+  readonly router: Router<AppRoutes, typeof notFoundRoute>;
+<% if (intl) { -%>
+  /** The locale to render in. */
+  readonly locale: string;
+<% } -%>
+<% if (!spa) { -%>
+  /** The theme stored in the `theme` cookie, for the server's HTML. */
+  readonly theme: "light" | "dark" | undefined;
+<% } -%>
+}
+
+<% if (spa) { -%>
+/**
+ * The application inside `#root`: its providers and the matched route.
+ */
+<% } else { -%>
+/**
+ * The application inside `#root`: its providers and the matched route. The
+ * server renders it and the browser hydrates it with the same props, which is
+ * what keeps the two renders the same.
+ */
+<% } -%>
+<%
+  // The providers, outermost first; each wraps the next, so the nesting depth
+  // (and with it the indentation) follows from which ones this app has.
+  const providers = [
+    ...(intl
+      ? [["<I18nProvider config={i18nConfig} catalogs={catalogs} locale={locale}>", "</I18nProvider>"]]
+      : []),
+    ["<HeadProvider titleTemplate={formatDocumentTitle}>", "</HeadProvider>"],
+    ...(relay
+      ? [["<RelayEnvironmentProvider environment={environment}>", "</RelayEnvironmentProvider>"]]
+      : []),
+    ...(spa
+      ? []
+      : [["<ServerThemeContext.Provider value={theme}>", "</ServerThemeContext.Provider>"]]),
+    ["<RouterProvider router={router}>", "</RouterProvider>"],
+  ];
+  const props = [relay && "environment", "router", intl && "locale", !spa && "theme"].filter(Boolean);
+  const pad = (depth) => " ".repeat(4 + depth * 2);
+  const signature = `export default function Shell({ ${props.join(", ")} }: ShellProps): ReactElement {`;
+-%>
+<% if (signature.length <= 80) { -%>
+<%- signature %>
+<% } else { -%>
+export default function Shell({
+<% for (const prop of props) { -%>
+  <%- prop %>,
+<% } -%>
+}: ShellProps): ReactElement {
+<% } -%>
+  return (
+<% providers.forEach(([open], depth) => { -%>
+<%- pad(depth) %><%- open %>
+<% }) -%>
+<%- pad(providers.length) %><Outlet fallback={<LoadingMessage />} />
+<% [...providers].reverse().forEach(([, close], index) => { -%>
+<%- pad(providers.length - 1 - index) %><%- close %>
+<% }) -%>
+  );
+}

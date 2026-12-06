@@ -21,6 +21,7 @@ export default function Navigation(): ReactElement {
     <nav aria-label="Main">
       <Link to="home">Home</Link>
 <% } -%>
+<% if (demo) { -%>
       <Link params={{ slug: "router-core" }} to="guide">
 <% if (intl) { -%>
         {t("nav.guide")}
@@ -28,23 +29,25 @@ export default function Navigation(): ReactElement {
         Guide
 <% } -%>
       </Link>
-<% if (relay) { -%>
+<% } -%>
+<% if (demo && relay) { -%>
 <% if (intl) { -%>
       <Link to="catalog">{t("nav.catalog")}</Link>
 <% } else { -%>
       <Link to="catalog">Catalog</Link>
 <% } -%>
 <% } -%>
-<% if (forms) { -%>
+<% if (demo && forms) { -%>
 <% if (intl) { -%>
       <Link to="contact">{t("nav.contact")}</Link>
 <% } else { -%>
       <Link to="contact">Contact</Link>
 <% } -%>
 <% } -%>
-<% if (appShell) { -%>
+<% if (demo && appShell) { -%>
       <Link to="dashboard"><%- msg("nav.dashboard", "Dashboard") %></Link>
 <% } -%>
+<% if (demo) { -%>
       <Link search={{ auth: "1" }} to="account">
 <% if (intl) { -%>
         {t("nav.signIn")}
@@ -52,6 +55,7 @@ export default function Navigation(): ReactElement {
         Demo sign-in
 <% } -%>
       </Link>
+<% } -%>
       <ThemeSelector />
 <% if (intl) { -%>
       <LocaleSelector />

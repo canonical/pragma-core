@@ -69,3 +69,35 @@ export function formatWithBiome(
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+/**
+ * Lint a batch of files, imports sorted included, in ONE Biome process, with
+ * the repository's shared configuration, which scaffolded apps extend too:
+ * what `biome check` reports in such an app, warnings counted.
+ *
+ * @param files - Relative path → source text.
+ * @returns Biome's report when it found anything, otherwise `null`.
+ */
+export function checkWithBiome(
+  files: Readonly<Record<string, string>>,
+): string | null {
+  const root = mkdtempSync(path.join(tmpdir(), "summon-biome-"));
+  try {
+    writeFileSync(
+      path.join(root, "biome.json"),
+      `${JSON.stringify({ extends: [sharedConfig] }, null, 2)}\n`,
+    );
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), content);
+    }
+    const result = spawnSync(
+      process.execPath,
+      [biome, "check", "--error-on-warnings", "."],
+      { cwd: root, encoding: "utf8" },
+    );
+    return result.status === 0 ? null : result.stdout + result.stderr;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
