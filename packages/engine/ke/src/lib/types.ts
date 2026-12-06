@@ -189,13 +189,21 @@ export interface StoreConfig {
  *   default graph. The store serves its data whatever the report says: a
  *   shape the validator cannot read makes a failed run (`error` set, no
  *   results), not an exception. No run ever reads a previous report.
+ * - `"enforce"`: validates exactly as `"report"` does, and declares that
+ *   the store's data may be served only while its latest run completed
+ *   with no result at `sh:Violation`. The store still answers every query
+ *   and still holds its report, so what is broken stays readable; a
+ *   consumer that makes promises about the data (a schema that declares
+ *   required fields non-null) reads `validationMode` and refuses to serve
+ *   them while the run is missing, failed or has a violation. Warnings and
+ *   infos never refuse.
  *
  * Under SHACL 1.2 a run's `conforms` is false as soon as there is any
  * result, a warning or an info included. Only results at `sh:Violation`
  * severity make data invalid; read the severities, not `conforms`, to tell
  * a broken graph from one that only has warnings.
  */
-export type ValidationMode = "off" | "report";
+export type ValidationMode = "off" | "report" | "enforce";
 
 // ---------------------------------------------------------------------------
 // Resolved source (internal, but exposed for plugins)
@@ -453,6 +461,9 @@ export interface PluginContext {
 
   /** Describe the SHACL shapes in the store (same semantics as Store.describeShapes). */
   describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
+
+  /** How the store validates itself (same as Store.validationMode). */
+  readonly validationMode: ValidationMode;
 }
 
 // ---------------------------------------------------------------------------
@@ -603,10 +614,14 @@ export interface Store {
 
   /**
    * The latest validation run when the store validates itself
-   * (`StoreConfig.validation: "report"`); undefined when validation is off.
-   * It is the same run the validation graph holds.
+   * (`StoreConfig.validation` is `"report"` or `"enforce"`); undefined when
+   * validation is off, and while a reload is under way. It is the same run
+   * the validation graph holds.
    */
   readonly validation: ValidationReport | undefined;
+
+  /** How the store validates itself: `StoreConfig.validation`, else `"off"`. */
+  readonly validationMode: ValidationMode;
 
   /**
    * Describe, as plain data, the SHACL shapes in the store: what the

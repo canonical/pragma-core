@@ -324,6 +324,7 @@ A shape's severity is its own: a property shape under a node shape with `sh:seve
 |------|---------------------|
 | `"off"` (default) | Nothing. `store.validation` is undefined and the validation graph is empty. |
 | `"report"` | After every load and reload, once the plugins ran, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
+| `"enforce"` | Validates exactly as `"report"` does, and declares that the data may be served only while the latest run completed with no result at `sh:Violation`. The store itself still answers every query and keeps its report, so what is broken stays readable; a consumer that makes promises about the data reads `store.validationMode` and refuses to serve them while the run is missing (a reload under way), failed, or has a violation. `@canonical/ke-graphql` does: it makes required fields non-null and refuses every operation but the report while the store does not conform. Warnings and infos never refuse. |
 
 A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. Only results at `sh:Violation` make data invalid, so read the severities to tell a broken graph from one that only has warnings.
 
@@ -403,7 +404,8 @@ test("finds components", async () => {
 | `markAsURI(str)` | Mark a string as a URI at runtime |
 | `store.validate(options)` | Validate the store against SHACL shapes |
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
-| `store.validation` | The latest recorded run, under `validation: "report"` |
+| `store.validation` | The latest recorded run, under `validation: "report"` or `"enforce"` |
+| `store.validationMode` | How the store validates itself (also on a plugin's context) |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
 

@@ -62,6 +62,7 @@ import type {
   TermBinding,
   Triple,
   ValidateOptions,
+  ValidationMode,
   ValidationReport,
 } from "./types.js";
 
@@ -515,8 +516,11 @@ function createPluginContext(
   oxStore: OxStore,
   oxNamedNode: (value: string) => OxNamedNode,
   prefixes: PrefixMap,
+  validationMode: ValidationMode,
 ): PluginContext {
   return {
+    validationMode,
+
     async query<Q extends string>(
       sparqlQuery: SPARQL<Q>,
     ): Promise<InferQueryResult<Q>> {
@@ -613,6 +617,10 @@ class KeStore implements Store {
     return this.run;
   }
 
+  get validationMode(): ValidationMode {
+    return this.config.validation ?? "off";
+  }
+
   /**
    * Validate the store as its validation mode says, keep the run, and
    * replace the validation graph with it; with validation off, drop both.
@@ -626,7 +634,7 @@ class KeStore implements Store {
     // The previous report goes first, so the run never reads it.
     this.report.write(undefined);
     this.run = undefined;
-    if ((this.config.validation ?? "off") !== "report") return;
+    if (this.validationMode === "off") return;
     const select = createSelectRunner(this.oxStore);
     let run: ValidationReport;
     try {
@@ -665,6 +673,7 @@ class KeStore implements Store {
       this.oxStore,
       this.oxNamedNode,
       this._prefixes,
+      this.validationMode,
     );
 
     // Step 3: Run onQuery plugin hooks (in array order)
@@ -726,6 +735,7 @@ class KeStore implements Store {
       this.oxStore,
       this.oxNamedNode,
       this._prefixes,
+      this.validationMode,
     );
 
     // Re-resolve sources from disk (files may have changed)
@@ -1007,7 +1017,12 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
 
   // Create plugin context for lifecycle hooks
   const report = createReportGraph(oxStore, oxigraph);
-  const ctx = createPluginContext(oxStore, oxigraph.namedNode, prefixes);
+  const ctx = createPluginContext(
+    oxStore,
+    oxigraph.namedNode,
+    prefixes,
+    config.validation ?? "off",
+  );
 
   // No cache hit — resolve sources, run plugins, load into Oxigraph
   if (!loadedFromCache) {

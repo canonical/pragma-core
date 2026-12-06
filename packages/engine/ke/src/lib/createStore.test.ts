@@ -1778,6 +1778,59 @@ ex:S sh:targetClass ex:C ;
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("validates at load and at every reload under enforce, and still serves", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-validation-enforce-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, SOURCE);
+    const modes: string[] = [];
+    const store = await createStore({
+      sources: [file],
+      validation: "enforce",
+      plugins: [
+        definePlugin({
+          name: "mode",
+          onReady(ctx) {
+            modes.push(ctx.validationMode);
+          },
+          onReload(ctx) {
+            modes.push(ctx.validationMode);
+          },
+        }),
+      ],
+    });
+    expect(store.validationMode).toBe("enforce");
+    expect(store.validation?.results).toHaveLength(1);
+    expect((await store.query(RESULTS)).bindings).toHaveLength(1);
+    // The data stays readable: the store records, its consumers refuse.
+    const data = await store.query(
+      sparql`ASK { <http://example.org/b> a <http://example.org/C> }`,
+    );
+    expect((data as AskResult).result).toBe(true);
+    writeFileSync(
+      file,
+      SOURCE.replace("ex:b a ex:C .", 'ex:b a ex:C ; ex:name "B" .'),
+    );
+    await store.reload();
+    expect(store.validation).toMatchObject({ conforms: true, results: [] });
+    expect(modes).toEqual(["enforce", "enforce"]);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("names its validation mode, off by default", async () => {
+    const off = await createStore({ sources: [{ content: SOURCE }] });
+    const report = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+    });
+    expect([off.validationMode, report.validationMode]).toEqual([
+      "off",
+      "report",
+    ]);
+    off.dispose();
+    report.dispose();
+  });
+
   it("refuses a source in the validation graph and only drops what it wrote", async () => {
     await expect(
       createStore({
