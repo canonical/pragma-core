@@ -141,10 +141,10 @@ legal for a superset provider, and passes.
 
 ### SDL in, never a schema object
 
-The check takes the provider's SDL as a string, never a `GraphQLSchema`. Two graphql majors can
-coexist in one consumer, and a schema object built by one must never reach the other; text is the
-only safe currency across that line, which is why `graphql` is a peer dependency that accepts either
-major.
+The check takes the provider's SDL as a string, never a `GraphQLSchema`. A consumer may hold
+another graphql copy than this package resolves, and a schema object built by one must never reach
+the other; text is the only safe currency across that line, which is why `graphql` is a peer
+dependency that accepts either major.
 
 ### Failure modes
 

@@ -70,7 +70,7 @@ export const readExtensionSdl = (): string =>
 /**
  * The full SDL this provider serves: the contract first, the extension after.
  * Handing callers text rather than a GraphQLSchema keeps every consumer free
- * to build it with THEIR graphql instance — two majors coexist in this repo.
+ * to build it with THEIR graphql instance.
  *
  * @note Impure: reads both this package's extension SDL and the contract's
  * own SDL from the filesystem, on every call.

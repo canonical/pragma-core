@@ -23,9 +23,8 @@ import {
  *
  * Exported for tests, which probe the build and fallback layouts this module
  * cannot occupy at test time. Deliberately absent from the package barrel: a
- * consumer has the `./schema/contract.graphql` subpath export for the file and
- * {@link readContractSdl} for its contents, and neither pins this package's
- * on-disk shape into its public API.
+ * consumer has {@link readContractSdl} for the contents, which does not pin
+ * this package's on-disk shape into its public API.
  *
  * @note Impure: probes the filesystem with `existsSync`. The two layouts are
  * the source tree and the published build, and which one is live is not
@@ -73,9 +72,8 @@ export const CONTRACT_SCHEMA_PATH: string = resolveContractSchemaPath(
  * Read the shipped contract SDL as a string.
  *
  * The SDL is the artifact, not a GraphQLSchema: handing callers text keeps
- * every consumer free to build it with THEIR graphql instance. Two graphql
- * versions coexist in this repo (the app's v16, ke-graphql's pinned v17 RC)
- * and objects must never cross that boundary.
+ * every consumer free to build it with THEIR graphql instance: a schema
+ * object built by one graphql copy must never reach another.
  *
  * @note Impure: reads the filesystem on every call.
  */

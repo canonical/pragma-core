@@ -1,11 +1,9 @@
 /**
  * A fetch-native GraphQL endpoint of this provider's own.
  *
- * DELIBERATELY NOT ke-graphql's createGraphQLHandler. That one is 505 lines
- * and imports the other graphql major pinned in this repo, so reusing it would
- * put two graphql instances in one process — and it would also contradict the
- * premise, which is that implementing this contract does not require pragma's
- * machinery. This is the whole of what the contract needs: POST JSON, execute,
+ * DELIBERATELY NOT ke-graphql's createGraphQLHandler: reusing it would
+ * contradict the premise, which is that implementing this contract does not
+ * require pragma's machinery. This is the whole of what the contract needs: POST JSON, execute,
  * respond. No persisted queries, no depth limiting, no incremental delivery,
  * no error masking.
  */

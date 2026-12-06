@@ -124,9 +124,9 @@ const findRootTypeMismatches = (
 /**
  * Check a provider's SDL against the contract.
  *
- * Takes SDL as a STRING, never a GraphQLSchema. Two graphql versions coexist
- * in this repo and a schema object built by one must never be handed to the
- * other; text is the only safe currency across that boundary.
+ * Takes SDL as a STRING, never a GraphQLSchema. A consumer may hold another
+ * graphql copy than this package resolves, and a schema object built by one
+ * must never be handed to the other; text is the only safe currency.
  *
  * A malformed CONTRACT throws (the contract is ours: that is a programmer
  * error). A provider that does not parse comes back as a single
