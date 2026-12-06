@@ -4,7 +4,7 @@ Standards documentation generated from the code-standards ontology.
 
 ## Categories
 
-- [CI](./ci.md) (4)
+- [CI](./ci.md) (7)
 - [Code](./code.md) (10)
 - [CSS](./css.md) (15)
 - [Git](./git.md) (7)

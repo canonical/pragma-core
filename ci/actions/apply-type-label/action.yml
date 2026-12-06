@@ -1,4 +1,4 @@
-name: Apply type label
+name: Apply the type label
 description: Reconciles a pull request's managed type labels against its title.
 inputs:
   github-token:
