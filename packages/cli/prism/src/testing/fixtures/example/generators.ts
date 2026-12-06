@@ -91,7 +91,10 @@ const note = (style: "plain" | "fancy"): GeneratorDefinition => ({
   },
 });
 
-/** A card: one file named by its path, beneath the root its kind picks. */
+/**
+ * A card: one file named by its path, beneath the root its kind picks; two of
+ * its prompts sit in their own help group.
+ */
 const card: GeneratorDefinition = {
   meta: {
     name: "card",
@@ -126,6 +129,7 @@ const card: GeneratorDefinition = {
       message: "Card style?",
       type: "select",
       default: "plain",
+      group: "Looks",
       choices: [
         { label: "Plain", value: "plain" },
         { label: "Bold", value: "bold" },
@@ -136,6 +140,7 @@ const card: GeneratorDefinition = {
       message: "Tags?",
       type: "multiselect",
       default: [],
+      group: "Looks",
       choices: [
         { label: "Urgent", value: "urgent" },
         { label: "Later", value: "later" },
