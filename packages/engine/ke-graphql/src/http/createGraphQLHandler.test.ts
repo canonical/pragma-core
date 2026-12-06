@@ -237,6 +237,50 @@ describe("request handling", () => {
   });
 });
 
+describe("malformed requests", () => {
+  it.each<[string, unknown, string]>([
+    ["a query that is not a string", { query: 12 }, "query must be a string"],
+    [
+      "variables that are not an object",
+      { query: "{ __typename }", variables: [1] },
+      "variables must be an object",
+    ],
+    [
+      "variables that are a string",
+      { query: "{ __typename }", variables: "x" },
+      "variables must be an object",
+    ],
+    [
+      "an operationName that is not a string",
+      { query: "{ __typename }", operationName: 3 },
+      "operationName must be a string",
+    ],
+    [
+      "a persisted-query extension that is not an object",
+      { query: "{ __typename }", extensions: "x" },
+      "extensions must be an object",
+    ],
+  ])("answers %s with a 400", async (_, body, message) => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(post(body));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ errors: [{ message }] });
+  });
+
+  it("answers GET variables that are not an object with a 400", async () => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(
+      new Request(
+        "http://localhost/graphql?query=%7B__typename%7D&variables=%5B1%5D",
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      errors: [{ message: "variables must be an object" }],
+    });
+  });
+});
+
 describe("hardening seams", () => {
   it("runs consumer validation rules", async () => {
     const rejectAll: ValidationRule = (context) => ({

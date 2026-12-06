@@ -142,6 +142,42 @@ const accepts = (request: Request, mediaType: string): boolean =>
     return q === undefined || Number.parseFloat(q.slice(2)) > 0;
   });
 
+/** Whether a value is a plain JSON object (not null, not an array). */
+const isObject = (value: unknown): boolean =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * What is wrong with a GraphQL-over-HTTP request body, or undefined when
+ * its members have the shapes the protocol gives them: `query` and
+ * `operationName` strings, `variables` and `extensions` objects, each
+ * optional (`null` stands for absent where the protocol allows it).
+ */
+const describeMalformedBody = (
+  body: GraphQLRequestBody,
+): string | undefined => {
+  const { query, variables, operationName, extensions } = body as Record<
+    string,
+    unknown
+  >;
+  if (query !== undefined && typeof query !== "string") {
+    return "query must be a string";
+  }
+  if (variables !== undefined && variables !== null && !isObject(variables)) {
+    return "variables must be an object";
+  }
+  if (
+    operationName !== undefined &&
+    operationName !== null &&
+    typeof operationName !== "string"
+  ) {
+    return "operationName must be a string";
+  }
+  if (extensions !== undefined && !isObject(extensions)) {
+    return "extensions must be an object";
+  }
+  return undefined;
+};
+
 /** Strip the trailing "Did you mean …?" suggestion from an error message. */
 const stripSuggestions = (
   error: GraphQLFormattedError,
@@ -273,6 +309,12 @@ export default function createGraphQLHandler(
       }
     } else {
       return buildErrorResponse("Method not allowed", 405, cors);
+    }
+
+    // ── the request's shape: nothing malformed reaches parsing or execution ──
+    const malformed = describeMalformedBody(body);
+    if (malformed) {
+      return buildErrorResponse(malformed, 400, cors);
     }
 
     // ── persisted queries ──

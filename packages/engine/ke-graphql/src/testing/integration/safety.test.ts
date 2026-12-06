@@ -466,6 +466,26 @@ describe("the refusal's details", () => {
   });
 });
 
+describe("a shape the store cannot run", () => {
+  it("refuses the compile and the enforcing store, naming the shape and the path", async () => {
+    const { store } = await fileStore(`${ONTOLOGY}
+      ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
+      ex:o1 a ex:Owner ; ex:oname "one" .
+      ex:Bad a sh:NodeShape ; sh:targetClass ex:Thing ;
+        sh:property [ sh:path ex:name ; sh:pattern "([" ] .`);
+    const failure = (await compile(store).catch((e: unknown) => e)) as
+      | CompilationError
+      | undefined;
+    expect(failure).toBeInstanceOf(CompilationError);
+    expect(failure?.message).toContain(
+      'the property shape on <http://example.org/name> of <http://example.org/Bad> has an sh:pattern "(["',
+    );
+    expect(await storeRefusal(store, new GraphQLSchema({}))).toMatchObject({
+      reason: "failed",
+    });
+  });
+});
+
 describe("removed knobs fail loudly", () => {
   it("refuses graphql:nonNull, showing the shape to write instead", async () => {
     const store = await createStore({
