@@ -56,6 +56,7 @@ namespace rather than a node.
 | `graphql:labelFrom` | class | IRI | The predicate the `label` field reads |
 | `graphql:commentFrom` | class | IRI | The predicate the `comment` field reads |
 | `graphql:definitionFrom` | class | IRI | The predicate the `definition` field reads |
+| `graphql:nonNull` | property | boolean | Forces the field non-null |
 | `graphql:singular` | property | boolean | Forces a single value rather than a list |
 | `graphql:inverse` | property | IRI | Names the inverse property, pairing with `owl:inverseOf` |
 | `graphql:searchable` | property | boolean | **Captured only — see below** |
@@ -117,17 +118,16 @@ requested language → any asserted label → the IRI's local name → the whole
 is empty because the IRI ends in a separator → the GraphQL typename, for an embeddable, which has no
 IRI at all. The last two tiers are what make it total; see B.03 R-14.
 
-### `graphql:singular`
+### `graphql:nonNull` and `graphql:singular`
 
 ```turtle
+ex:title   graphql:nonNull true .
 ex:author  graphql:singular true .
 ```
 
-`singular` forces one value where the default would emit a list. There is no term for non-null: a
-requirement is a SHACL shape, and it makes a field non-null on a store that enforces its shapes.
-`graphql:nonNull` refuses the compile (`A009`), showing the shape to write instead. A
-SHACL cardinality that already implies the same answer needs no annotation, and where both speak the
-precedence is
+`nonNull` forces `String!` where inference would emit `String`. `singular` forces one value where the
+default would emit a list. Both interact with SHACL: a SHACL cardinality that already implies the
+same answer needs no annotation, and where both speak the precedence is
 custom → `graphql:singular` → `owl:FunctionalProperty` → `owl:cardinality` → SHACL `sh:maxCount` at
 violation severity → kind default.
 
