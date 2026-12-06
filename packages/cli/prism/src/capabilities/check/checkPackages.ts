@@ -8,10 +8,11 @@
  * RDFS, OWL, XSD, SHACL, SKOS, Dublin Core terms, the engine's `graphql:`
  * rule terms) are checked against their own term lists
  * (`standardVocabularies.json`), so `rdfs:lable` or `xsd:strng` is reported
- * wherever it appears. A class or property used in a file under `data/` must
- * be defined in a file under some package's `definitions/` (typed as a class
- * or property, or given a superclass, a superproperty, a domain or a range):
- * data cannot define its own terms. A term finding names the first line of
+ * wherever it appears. A class or property used in a package's data folder
+ * must be defined in some package's definitions folder (typed as a class or
+ * property, or given a superclass, a superproperty, a domain or a range):
+ * data cannot define its own terms. The folders are the ones the build
+ * reads: a package's manifest's for an added package. A term finding names the first line of
  * the file that writes it.
  */
 
@@ -70,6 +71,10 @@ interface ParsedFile {
   readonly file: string;
   readonly content: string;
   readonly quads: readonly Quad[];
+  /** Whether the file is under the package's definitions folder. */
+  readonly isDefinitions: boolean;
+  /** Whether the file is under the package's data folder. */
+  readonly isData: boolean;
 }
 
 /** The first line number a parser message names. */
@@ -125,8 +130,8 @@ export function lineWriting(
 /** The terms the definitions define. */
 function definedTerms(files: readonly ParsedFile[]): Set<string> {
   const defined = new Set<string>();
-  for (const { file, quads } of files) {
-    if (!file.startsWith("definitions/")) continue;
+  for (const { isDefinitions, quads } of files) {
+    if (!isDefinitions) continue;
     for (const quad of quads) {
       if (quad.subject.termType !== "NamedNode") continue;
       if (
@@ -174,6 +179,8 @@ export function checkPackages(
           file,
           content: source.content,
           quads: parse(source.content, { format: "text/turtle" }),
+          isDefinitions: file.startsWith(`${found.folders.definitions}/`),
+          isData: file.startsWith(`${found.folders.data}/`),
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -190,14 +197,13 @@ export function checkPackages(
   }
 
   const defined = definedTerms(files);
-  for (const { packageName, file, content, quads } of files) {
+  for (const { packageName, file, content, quads, isData } of files) {
     const filePrefixes = harvestPrefixes([{ content }]);
     const reported = new Map<string, { message: string; count: number }>();
     const report = (iri: string, message: string): void => {
       const seen = reported.get(iri);
       reported.set(iri, { message, count: (seen?.count ?? 0) + 1 });
     };
-    const isData = file.startsWith("data/");
     for (const quad of quads) {
       for (const iri of irisOf(quad)) {
         const namespace = standardNamespaceOf(iri);

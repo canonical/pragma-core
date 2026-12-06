@@ -2,34 +2,49 @@
  * The third check: what the packages serve satisfies the contract a Prism
  * site reads.
  *
- * The packages are built into a pack the way `sources update` builds one,
- * into the same content-addressed cache (the project is not pointed at it),
- * and the pack is booted the way `serve` boots one. So the schema checked is
- * the schema `serve` would serve, compiled by the same code. Two questions
- * are asked of it:
+ * The packages are built into a pack the way `sources update` builds one and
+ * booted the way a read boots one, so the schema checked is the schema
+ * `serve` serves, compiled by the same code. A pack this check built and the
+ * project does not point at is removed afterwards. Two questions are asked:
  *
  * 1. Does its SDL satisfy the contract (`satisfiesContract`)? Every type,
  *    field and argument the contract names must be there, at least as
  *    permissive, served from the same root type.
- * 2. Does every contract field answer? For one thing of each class that has
- *    any, one operation selects every field of every contract type, slots
- *    included, with that thing, its class, a property and a field name as
- *    the arguments (`checkContractFields`); any error, or a root lookup that
- *    finds nothing, is a failure.
+ * 2. Does every contract field answer? Once, from the query root, every
+ *    field of every contract type (`checkContractFields`). Then, for up to
+ *    {@link INSTANCES_PER_CLASS} things of each class (the first ones the
+ *    class lists), every contract field reachable from that thing and from
+ *    its class, slots included. Any error, or a lookup that finds nothing,
+ *    is a failure. A class with no things is a warning; a graph with no
+ *    things at all is a failure.
+ *
+ * A compile the engine refuses because of a shape is not the contract's
+ * failure: it is handed to the shapes check.
  */
 
+import { rmSync } from "node:fs";
 import { type CompilerContext, executeLocal } from "@canonical/ke-graphql";
-import { satisfiesContract } from "@canonical/prism-contract";
+import { readContractSdl, satisfiesContract } from "@canonical/prism-contract";
 import {
   type ConformanceExecute,
   checkContractFields,
 } from "@canonical/prism-contract/testing";
-import { type GraphQLSchema, printSchema } from "graphql";
+import {
+  buildSchema,
+  type GraphQLSchema,
+  getNamedType,
+  isInterfaceType,
+  isLeafType,
+  isNonNullType,
+  isObjectType,
+  printSchema,
+} from "graphql";
 import { BIN_NAME, VERSION } from "../../constants.js";
 import { compactUri } from "../../kernel/render/index.js";
 import { buildPack } from "../../kernel/runtime/graphpack/build.js";
 import { readPack } from "../../kernel/runtime/graphpack/read.js";
 import type { StoreSession } from "../../kernel/runtime/index.js";
+import { readActivePack } from "../../kernel/runtime/paths.js";
 import {
   buildPackPrefixes,
   classifySourceBuildError,
@@ -37,7 +52,10 @@ import {
 import type { FoundPackage } from "./checkConfiguration.js";
 import type { CheckFinding, CheckStep } from "./types.js";
 
-/** One class to sample, with the arguments the contract makes required. */
+/** How many things of each class are asked every contract field. */
+export const INSTANCES_PER_CLASS = 5;
+
+/** One thing to sample, with the arguments the contract makes required. */
 interface ClassSample {
   readonly ontologyClass: string;
   readonly prefix: string;
@@ -55,7 +73,7 @@ const SAMPLE_QUERY = `{
       uri
       instanceCount
       properties { name property { uri } }
-      instances(first: 1) { edges { node { uri } } }
+      instances(first: 5) { edges { node { uri } } }
     }
   }
 }`;
@@ -103,28 +121,77 @@ function executorFor(
     })) as Awaited<ReturnType<ConformanceExecute>>;
 }
 
-/** One sample per class that has an instance. */
-function samplesOf(answer: SampleAnswer): ClassSample[] {
+/** Up to five samples per class, and the classes with no things. */
+function samplesOf(answer: SampleAnswer): {
+  samples: ClassSample[];
+  empty: string[];
+} {
   const anyProperty = answer.ontologies.flatMap((o) => o.properties)[0]?.uri;
   const samples: ClassSample[] = [];
+  const empty: string[] = [];
   for (const ontology of answer.ontologies) {
     for (const cls of ontology.classes) {
-      const node = cls.instances.edges[0]?.node.uri;
-      if (cls.instanceCount === 0 || node === undefined) continue;
+      const nodes = cls.instances.edges.map((edge) => edge.node.uri);
+      if (cls.instanceCount === 0 || nodes.length === 0) {
+        empty.push(cls.uri);
+        continue;
+      }
       const field = cls.properties[0];
       const ontologyProperty =
         field?.property.uri ?? ontology.properties[0]?.uri ?? anyProperty;
       if (ontologyProperty === undefined) continue;
-      samples.push({
-        ontologyClass: cls.uri,
-        prefix: ontology.prefix,
-        node,
-        ontologyProperty,
-        field: field?.name ?? "",
-      });
+      for (const node of nodes.slice(0, INSTANCES_PER_CLASS)) {
+        samples.push({
+          ontologyClass: cls.uri,
+          prefix: ontology.prefix,
+          node,
+          ontologyProperty,
+          field: field?.name ?? "",
+        });
+      }
     }
   }
-  return samples;
+  return { samples, empty };
+}
+
+/**
+ * A selection of every field of `typeName` in `schema` and of every type
+ * below it; a type already on the path is not expanded again, so the walk
+ * ends. Required arguments come from `required`, by schema coordinate.
+ */
+function selectFrom(
+  schema: GraphQLSchema,
+  typeName: string,
+  required: Readonly<Record<string, string>>,
+  path: readonly string[] = [],
+): string {
+  const type = schema.getType(typeName);
+  if (
+    path.includes(typeName) ||
+    !(isObjectType(type) || isInterfaceType(type))
+  ) {
+    return "{ __typename }";
+  }
+  const fields = Object.values(type.getFields()).map((field) => {
+    const coordinate = `${typeName}.${field.name}`;
+    const needs = field.args.some(
+      (arg) => isNonNullType(arg.type) && arg.defaultValue === undefined,
+    );
+    const args = needs ? (required[coordinate] ?? "") : "";
+    const named = getNamedType(field.type);
+    return isLeafType(named)
+      ? `${field.name}${args}`
+      : `${field.name}${args} ${selectFrom(schema, named.name, required, [...path, typeName])}`;
+  });
+  return `{ ${fields.join(" ")} }`;
+}
+
+/** Every contract field reachable from one thing and from its class. */
+function thingQuery(contract: GraphQLSchema, sample: ClassSample): string {
+  const required = {
+    "EntityMeta.field": `(name: ${JSON.stringify(sample.field)})`,
+  };
+  return `{ node(id: ${JSON.stringify(sample.node)}) ${selectFrom(contract, "Node", required, ["Query"])} ontologyClass(uri: ${JSON.stringify(sample.ontologyClass)}) ${selectFrom(contract, "OntologyClass", required, ["Query"])} }`;
 }
 
 /**
@@ -159,24 +226,78 @@ export async function checkServedSchema(
     severity: "failure",
     message: error.message,
   }));
-  const samples = sampled.data
+  const { samples, empty } = sampled.data
     ? samplesOf(sampled.data as unknown as SampleAnswer)
-    : [];
+    : { samples: [], empty: [] };
+  const name = (iri: string): string => compactUri(iri, prefixes);
+  const first = samples[0];
+  if (sampled.data && first === undefined) {
+    findings.push({
+      severity: "failure",
+      message: "The packages hold no things: no class has an instance.",
+    });
+  }
+  for (const cls of empty) {
+    findings.push({
+      severity: "warning",
+      thing: name(cls),
+      message: "is a class with no things",
+    });
+  }
+  if (first !== undefined) {
+    for (const message of await checkContractFields(execute, first)) {
+      findings.push({ severity: "failure", message });
+    }
+  }
+  const contract = buildSchema(readContractSdl());
   for (const sample of samples) {
-    for (const message of await checkContractFields(execute, sample)) {
+    const answer = await execute(thingQuery(contract, sample));
+    const problems = [
+      ...(answer.errors ?? []).map((error) => error.message),
+      ...(answer.data?.node === null || answer.data?.node === undefined
+        ? ["node(id:) found nothing"]
+        : []),
+    ];
+    for (const message of problems) {
       findings.push({
         severity: "failure",
-        thing: compactUri(sample.node, prefixes),
-        message: `${compactUri(sample.ontologyClass, prefixes)}: ${message}`,
+        thing: name(sample.node),
+        message: `${name(sample.ontologyClass)}: ${message}`,
       });
     }
   }
+  const classes = new Set(samples.map((sample) => sample.ontologyClass)).size;
   return {
     id: "contract",
-    status: findings.length > 0 ? "fail" : "pass",
-    summary: `the schema satisfies the contract; every contract field was asked of one thing in each of ${samples.length} class(es)`,
+    status: findings.some((f) => f.severity === "failure") ? "fail" : "pass",
+    summary: `the schema satisfies the contract; every contract field was asked of ${samples.length} thing(s), up to ${INSTANCES_PER_CLASS} in each of ${classes} class(es)`,
     findings,
   };
+}
+
+/** Whether a compile failure is the engine refusing a shape. */
+function shapeRefusal(error: unknown): string[] | undefined {
+  const diagnostics = (error as { diagnostics?: unknown }).diagnostics;
+  if (!Array.isArray(diagnostics)) return undefined;
+  const errors = (
+    diagnostics as { severity: string; code: string; message: string }[]
+  ).filter((d) => d.severity === "error");
+  const isShape = (d: { code: string; message: string }): boolean =>
+    ["V017", "V018", "V019"].includes(d.code) || /\bshape\b/i.test(d.message);
+  return errors.length > 0 && errors.every(isShape)
+    ? errors.map((d) => `${d.code}: ${d.message}`)
+    : undefined;
+}
+
+/** What the contract check hands on. */
+export interface ContractOutcome {
+  readonly step: CheckStep;
+  /** The booted session, for the shapes check; the caller disposes it. */
+  readonly session?: StoreSession;
+  /** Why the engine refused a shape, when that stopped the build. */
+  readonly shapeRefusal?: readonly string[];
+  /** A pack this check built that nothing points at: remove it after. */
+  readonly discard?: string;
 }
 
 /**
@@ -184,17 +305,20 @@ export async function checkServedSchema(
  *
  * @param packages - The packages the first check found (every file parses).
  * @param configPrefixes - The configuration's prefixes.
- * @returns The check's outcome, and the booted session for the next check
- *   (absent when the packages could not be built). The caller disposes it.
+ * @param cwd - The project directory, to keep the pack it points at.
+ * @returns The check's outcome, the booted session, a shape refusal, and a
+ *   pack to remove.
  * @note Impure — builds a pack into the cache, boots it, runs queries.
  */
 export async function checkContract(
   packages: readonly FoundPackage[],
   configPrefixes: Readonly<Record<string, string>> | undefined,
-): Promise<{ readonly step: CheckStep; readonly session?: StoreSession }> {
+  cwd: string,
+): Promise<ContractOutcome> {
   const inputs = packages.flatMap((found) => found.sources);
   const prefixes = buildPackPrefixes(inputs, configPrefixes);
   let session: StoreSession;
+  let discard: string | undefined;
   try {
     const built = await buildPack(inputs, {
       name: BIN_NAME,
@@ -203,8 +327,26 @@ export async function checkContract(
       prefixes,
       stories: packages.flatMap((found) => found.stories),
     });
+    discard =
+      !built.reused && readActivePack(cwd) !== built.contentHash
+        ? built.dir
+        : undefined;
     session = await readPack(built.dir);
   } catch (error) {
+    if (discard !== undefined)
+      rmSync(discard, { recursive: true, force: true });
+    const refusal = shapeRefusal(error);
+    if (refusal !== undefined) {
+      return {
+        step: {
+          id: "contract",
+          status: "skip",
+          summary: "skipped: the engine cannot compile the shapes",
+          findings: [],
+        },
+        shapeRefusal: refusal,
+      };
+    }
     const classified = await classifySourceBuildError(error, inputs);
     return {
       step: {
@@ -223,5 +365,6 @@ export async function checkContract(
       session.prefixes,
     ),
     session,
+    ...(discard === undefined ? {} : { discard }),
   };
 }

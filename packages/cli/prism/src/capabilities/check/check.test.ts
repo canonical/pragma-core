@@ -3,21 +3,31 @@
  * installed, and on projects broken in each of the four ways.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { readContractSdl } from "@canonical/prism-contract";
+import { runTask } from "@canonical/task/node";
 import { buildSchema, graphql } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import type { PackDeclaration } from "../../kernel/config/types.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
+import { packDir } from "../../kernel/runtime/paths.js";
 import type { GlobalFlags } from "../../kernel/runtime/types.js";
 import type { CapabilityModule } from "../../kernel/spec/index.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
 import { projectMcp } from "../../testing/helpers/projectMcp.js";
+import { runAdd } from "../packages/runVerbs.js";
 import { checkFormatters } from "./check.render.js";
 import { checkModule } from "./check.verb.js";
 import { checkServedSchema } from "./checkContract.js";
@@ -70,6 +80,12 @@ function pkg(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
+/** The packs in the cache. */
+const cachedPacks = (): string[] => {
+  const dir = dirname(packDir("x"));
+  return existsSync(dir) ? readdirSync(dir).sort() : [];
+};
+
 const status = (data: CheckData) =>
   Object.fromEntries(data.steps.map((step) => [step.id, step.status]));
 
@@ -105,7 +121,14 @@ describe("check — the example catalogue", () => {
     expect(data.steps[2]?.summary).toMatch(/in each of 7 class/);
     // Its two deliberate warnings are reported and do not fail it.
     expect(data.steps[3]?.summary).toBe("0 violation(s), 2 warning(s), 0 info");
-    expect(data.warnings).toBe(2);
+    // Five classes have no things of their own: warnings, not failures.
+    expect(data.warnings).toBe(7);
+    expect(
+      data.steps[2]?.findings
+        .filter((f) => f.message === "is a class with no things")
+        .map((f) => f.thing)
+        .sort(),
+    ).toEqual(expect.arrayContaining(["schema:Thing"]));
   }, 60_000);
 });
 
@@ -140,19 +163,141 @@ describe("check — a project broken in each of the four ways", () => {
     expect(empty.steps[0]?.summary).toBe("no packages are configured");
   });
 
-  it("fails a manifest with an unknown key or a missing folder", async () => {
+  it("fails a manifest the package commands' parser refuses", async () => {
     const root = pkg({
-      "prism.json": JSON.stringify({ name: "x", data: "records", extra: 1 }),
+      "prism.json": JSON.stringify({ name: "x", version: "0.1.0", extra: 1 }),
       "definitions/o.ttl": ONTOLOGY,
     });
     const data = await runCheck(
       project([{ name: "x", source: `file://${root}` }]),
     );
+    expect(data.steps[0]?.status).toBe("fail");
+    expect(data.steps[0]?.findings[0]).toMatchObject({
+      package: "x",
+      file: "prism.json",
+      message: expect.stringContaining("extra"),
+    });
+  });
+
+  it("fails a declared pack whose manifest names folders the build does not read", async () => {
+    const root = pkg({
+      "prism.json": JSON.stringify({
+        name: "x",
+        version: "0.1.0",
+        data: "records",
+      }),
+      "definitions/o.ttl": ONTOLOGY,
+      "records/items.ttl": "",
+    });
+    const data = await runCheck(
+      project([{ name: "x", source: `file://${root}` }]),
+    );
     expect(data.steps[0]?.findings.map((f) => f.message)).toEqual([
-      'prism.json has a key it does not define: "extra".',
-      "prism.json names a data folder that does not exist: records.",
+      "names records as its data folder, but a pack the configuration declares is read from data/; add it as a package instead, so its manifest is read",
     ]);
   });
+
+  it("reads an added package through its manifest's folders, at the version the lock pins", async () => {
+    const runtime = project([]);
+    const root = join(runtime.cwd, "pkg");
+    for (const [path, content] of Object.entries({
+      "prism.json": JSON.stringify({
+        name: "fixture",
+        version: "0.1.0",
+        data: "records",
+      }),
+      "definitions/o.ttl": ONTOLOGY,
+      "records/items.ttl": `@prefix fx: <https://fixture.example/> .
+fx:a a fx:Item ; fx:name "A" ; fx:colour "red" .
+`,
+    })) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+    await runTask(await runAdd({ source: "./pkg" }, runtime));
+    const added = await runCheck(bootRuntime(TEST_FLAGS, runtime.cwd));
+    expect(added.steps[0]?.summary).toBe(
+      "1 of 1 package(s) found, at the versions the lock pins",
+    );
+    expect(
+      added.steps[1]?.findings.map((f) => `${f.file} ${f.message}`),
+    ).toEqual([
+      "records/items.ttl fx:colour is a property no package's definitions define (used 1 time)",
+    ]);
+
+    // An edit the lock does not know is refused, as a build refuses it.
+    writeFileSync(join(root, "records", "more.ttl"), "");
+    const drifted = await runCheck(bootRuntime(TEST_FLAGS, runtime.cwd));
+    expect(drifted.steps[0]).toMatchObject({
+      status: "fail",
+      summary: "the packages do not match the lock",
+    });
+  }, 60_000);
+
+  it("fails a graph with no things, and warns of a class with none", async () => {
+    const data = await runCheck(
+      project([
+        {
+          name: "fixture",
+          source: `file://${pkg({ "prism.json": MANIFEST, "definitions/o.ttl": ONTOLOGY })}`,
+        },
+      ]),
+    );
+    expect(data.steps[2]?.status).toBe("fail");
+    expect(data.steps[2]?.findings).toContainEqual({
+      severity: "failure",
+      message: "The packages hold no things: no class has an instance.",
+    });
+    expect(data.steps[2]?.findings).toContainEqual({
+      severity: "warning",
+      thing: "fx:Item",
+      message: "is a class with no things",
+    });
+  }, 60_000);
+
+  it("reports a shape the engine refuses to compile under shapes, not the contract", async () => {
+    const data = await runCheck(
+      project([
+        {
+          name: "fixture",
+          source: `file://${pkg({
+            "prism.json": MANIFEST,
+            "definitions/o.ttl": ONTOLOGY,
+            "definitions/shapes.ttl": `@prefix fx: <https://fixture.example/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+fx:ItemShape a sh:NodeShape ; sh:targetClass fx:Item ;
+  sh:property [ sh:path fx:name ; sh:minCount 2 ; sh:maxCount 1 ] .
+`,
+            "data/items.ttl": `@prefix fx: <https://fixture.example/> .
+fx:a a fx:Item ; fx:name "A" .
+`,
+          })}`,
+        },
+      ]),
+    );
+    expect(status(data)).toMatchObject({ contract: "skip", shapes: "fail" });
+    expect(data.steps[3]?.findings[0]?.message).toMatch(/^V017/);
+  }, 60_000);
+
+  it("leaves no pack of its own in the cache", async () => {
+    const before = cachedPacks();
+    const data = await runCheck(
+      project([
+        {
+          name: "fixture",
+          source: `file://${pkg({
+            "prism.json": MANIFEST,
+            "definitions/o.ttl": ONTOLOGY,
+            "data/items.ttl": `@prefix fx: <https://fixture.example/> .
+fx:unique-${Date.now()} a fx:Item ; fx:name "Only here" .
+`,
+          })}`,
+        },
+      ]),
+    );
+    expect(data.passed).toBe(true);
+    expect(cachedPacks()).toEqual(before);
+  }, 60_000);
 
   it("names the package, file and line of a parse error, and skips the build", async () => {
     const root = pkg({

@@ -12,6 +12,7 @@
  * lands on the help or completion path.
  */
 
+import { rmSync } from "node:fs";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import { buildPackPrefixes } from "../sources/runUpdate.js";
 import { checkConfiguration } from "./checkConfiguration.js";
@@ -77,14 +78,30 @@ export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
     ]);
   }
 
-  const contract = await checkContract(packages, configuration.prefixes);
+  const contract = await checkContract(
+    packages,
+    configuration.prefixes,
+    runtime.cwd,
+  );
   const session = contract.session;
   if (session === undefined) {
+    const shapes: CheckStep =
+      contract.shapeRefusal === undefined
+        ? skipped("shapes", "skipped: there is no store to validate")
+        : {
+            id: "shapes",
+            status: "fail",
+            summary: "the engine cannot compile the shapes",
+            findings: contract.shapeRefusal.map((message) => ({
+              severity: "failure",
+              message,
+            })),
+          };
     return summarize([
       configuration.step,
       wellFormed.step,
       contract.step,
-      skipped("shapes", "skipped: there is no store to validate"),
+      shapes,
     ]);
   }
   try {
@@ -96,5 +113,8 @@ export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
     ]);
   } finally {
     session.store.dispose();
+    if (contract.discard !== undefined) {
+      rmSync(contract.discard, { recursive: true, force: true });
+    }
   }
 }
