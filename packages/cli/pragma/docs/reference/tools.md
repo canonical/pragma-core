@@ -6,7 +6,7 @@ Mutating tools are plan-first: called without `confirm: true` they return the pl
 
 ### add
 
-Use when asked to add a package of definitions, data or skills to the graph. Reads the package's prism.json, pins it in the lock (a commit, an npm version and checksum, or a content hash), checks its dependencies and rebuilds. A package brings definitions, data and skills only; nothing in it is run. Sources: a folder path, a git URL (https://, ssh://, file://), or npm:<name>[@<range>]. Example: add { source: "./packages/my-terms" }.
+Use when asked to add a package to the graph. Pins it in the lock and rebuilds. Nothing in a package runs. Example: add { source: "./packages/my-terms" }.
 
 Mutation — plan-first (set `confirm: true` to apply).
 
@@ -14,12 +14,12 @@ Mutation — plan-first (set `confirm: true` to apply).
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `source` | string | yes | A folder path, a git URL, or npm:<name>[@<version or range>]. |
-| `tag` | string | no | Git: the tag to pin. |
-| `branch` | string | no | Git: the branch to follow. |
-| `rev` | string | no | Git: the full commit to pin. |
-| `subpath` | string | no | Git: the package's folder in the repository. |
-| `global` | boolean | no | Change the packages used outside any project instead of this project's. |
+| `source` | string | yes | Folder, git URL, or npm:<name>[@<range>]. |
+| `tag` | string | no | Git tag. |
+| `branch` | string | no | Git branch. |
+| `rev` | string | no | Git commit. |
+| `subpath` | string | no | Folder in the repository. |
+| `global` | boolean | no | Use the global set, not this project's. |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
@@ -450,7 +450,7 @@ Read-only.
 
 ### remove
 
-Use when asked to remove a package that was added. Drops the package from the lock and rebuilds. Refuses while another added package depends on it. Example: remove { name: "my-terms" }.
+Use when asked to remove an added package. Refuses while another package depends on it. Example: remove { name: "my-terms" }.
 
 Mutation — plan-first (set `confirm: true` to apply). Marked destructive.
 
@@ -458,8 +458,8 @@ Mutation — plan-first (set `confirm: true` to apply). Marked destructive.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `name` | string | yes | The package's name, as its prism.json gives it. |
-| `global` | boolean | no | Change the packages used outside any project instead of this project's. |
+| `name` | string | yes | Package name. |
+| `global` | boolean | no | Use the global set, not this project's. |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
@@ -693,7 +693,7 @@ Read-only.
 
 ### update
 
-Use when asked to update added packages, or when a build says the lock is out of date. Re-reads each source as written (a branch's tip, a tag, an npm range, a folder's content) and pins the result. With a name, moves that pin only. `sources update` builds from the lock and moves nothing.
+Use when asked to update packages, or a build says the lock changed. The only command that moves a pin; `sources update` builds from the lock.
 
 Mutation — plan-first (set `confirm: true` to apply).
 
@@ -701,8 +701,8 @@ Mutation — plan-first (set `confirm: true` to apply).
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `name` | string | no | The package or configured pack to update; all when omitted. |
-| `global` | boolean | no | Change the packages used outside any project instead of this project's. |
+| `name` | string | no | Package or pack; all when omitted. |
+| `global` | boolean | no | Use the global set, not this project's. |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 

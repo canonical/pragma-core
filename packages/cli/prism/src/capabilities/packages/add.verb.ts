@@ -24,33 +24,32 @@ export interface AddParams {
 export const GLOBAL_PARAM = {
   kind: "boolean",
   name: "global",
-  doc: "Change the packages used outside any project instead of this project's.",
+  doc: "Use the global set, not this project's.",
 } as const;
 
 /** The `add` verb spec. */
 export const addVerb: VerbSpec<AddParams, PackagesData> = {
   path: ["add"],
   summary: "Add a package from a path, a git URL or npm, and pin it.",
-  doc: "Reads the package's prism.json, pins it in the lock (a commit, an npm version and checksum, or a content hash), checks its dependencies and rebuilds. A package brings definitions, data and skills only; nothing in it is run. Sources: a folder path, a git URL (https://, ssh://, file://), or npm:<name>[@<range>].",
-  useWhen:
-    "when asked to add a package of definitions, data or skills to the graph",
+  doc: "Pins it in the lock and rebuilds. Nothing in a package runs.",
+  useWhen: "when asked to add a package to the graph",
   example: { source: "./packages/my-terms" },
   params: [
     {
       kind: "string",
       name: "source",
-      doc: "A folder path, a git URL, or npm:<name>[@<version or range>].",
+      doc: "Folder, git URL, or npm:<name>[@<range>].",
       required: true,
       positional: true,
       complete: { kind: "files" },
     },
-    { kind: "string", name: "tag", doc: "Git: the tag to pin." },
-    { kind: "string", name: "branch", doc: "Git: the branch to follow." },
-    { kind: "string", name: "rev", doc: "Git: the full commit to pin." },
+    { kind: "string", name: "tag", doc: "Git tag." },
+    { kind: "string", name: "branch", doc: "Git branch." },
+    { kind: "string", name: "rev", doc: "Git commit." },
     {
       kind: "string",
       name: "subpath",
-      doc: "Git: the package's folder in the repository.",
+      doc: "Folder in the repository.",
     },
     GLOBAL_PARAM,
   ],

@@ -16,14 +16,14 @@ export const removeVerb: VerbSpec<
 > = {
   path: ["remove"],
   summary: "Remove an added package and rebuild.",
-  doc: "Drops the package from the lock and rebuilds. Refuses while another added package depends on it.",
-  useWhen: "when asked to remove a package that was added",
+  doc: "Refuses while another package depends on it.",
+  useWhen: "when asked to remove an added package",
   example: { name: "my-terms" },
   params: [
     {
       kind: "string",
       name: "name",
-      doc: "The package's name, as its prism.json gives it.",
+      doc: "Package name.",
       required: true,
       positional: true,
     },

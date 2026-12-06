@@ -16,16 +16,14 @@ export const updateVerb: VerbSpec<
   PackagesData
 > = {
   path: ["update"],
-  summary:
-    "Move the pins in the lock to what their sources give now, and rebuild.",
-  doc: "Re-reads each source as written (a branch's tip, a tag, an npm range, a folder's content) and pins the result. With a name, moves that pin only. `sources update` builds from the lock and moves nothing.",
-  useWhen:
-    "when asked to update added packages, or when a build says the lock is out of date",
+  summary: "Move pins to what their sources give now, and rebuild.",
+  doc: "The only command that moves a pin; `sources update` builds from the lock.",
+  useWhen: "when asked to update packages, or a build says the lock changed",
   params: [
     {
       kind: "string",
       name: "name",
-      doc: "The package or configured pack to update; all when omitted.",
+      doc: "Package or pack; all when omitted.",
       positional: true,
     },
     GLOBAL_PARAM,

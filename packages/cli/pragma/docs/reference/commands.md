@@ -10,9 +10,9 @@ Global flags apply to every command: `--format <plain|llm|json>` (auto-detected 
 
 Add a package from a path, a git URL or npm, and pin it.
 
-Reads the package's prism.json, pins it in the lock (a commit, an npm version and checksum, or a content hash), checks its dependencies and rebuilds. A package brings definitions, data and skills only; nothing in it is run. Sources: a folder path, a git URL (https://, ssh://, file://), or npm:<name>[@<range>].
+Pins it in the lock and rebuilds. Nothing in a package runs.
 
-Use when asked to add a package of definitions, data or skills to the graph.
+Use when asked to add a package to the graph.
 
 ```
 pragma add <source> [options]
@@ -22,17 +22,17 @@ pragma add <source> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `<source>` | yes | A folder path, a git URL, or npm:<name>[@<version or range>]. |
+| `<source>` | yes | Folder, git URL, or npm:<name>[@<range>]. |
 
 **Flags**
 
 | Flag | Value | Description |
 | --- | --- | --- |
-| `--tag` | `<string>` | Git: the tag to pin. |
-| `--branch` | `<string>` | Git: the branch to follow. |
-| `--rev` | `<string>` | Git: the full commit to pin. |
-| `--subpath` | `<string>` | Git: the package's folder in the repository. |
-| `--global` | — | Change the packages used outside any project instead of this project's. |
+| `--tag` | `<string>` | Git tag. |
+| `--branch` | `<string>` | Git branch. |
+| `--rev` | `<string>` | Git commit. |
+| `--subpath` | `<string>` | Folder in the repository. |
+| `--global` | — | Use the global set, not this project's. |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
@@ -1032,9 +1032,9 @@ pragma prompt lookup <name>
 
 Remove an added package and rebuild.
 
-Drops the package from the lock and rebuilds. Refuses while another added package depends on it.
+Refuses while another package depends on it.
 
-Use when asked to remove a package that was added.
+Use when asked to remove an added package.
 
 ```
 pragma remove <name> [options]
@@ -1044,13 +1044,13 @@ pragma remove <name> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `<name>` | yes | The package's name, as its prism.json gives it. |
+| `<name>` | yes | Package name. |
 
 **Flags**
 
 | Flag | Value | Description |
 | --- | --- | --- |
-| `--global` | — | Change the packages used outside any project instead of this project's. |
+| `--global` | — | Use the global set, not this project's. |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
@@ -1657,11 +1657,11 @@ pragma token values --format llm
 
 ### pragma update
 
-Move the pins in the lock to what their sources give now, and rebuild.
+Move pins to what their sources give now, and rebuild.
 
-Re-reads each source as written (a branch's tip, a tag, an npm range, a folder's content) and pins the result. With a name, moves that pin only. `sources update` builds from the lock and moves nothing.
+The only command that moves a pin; `sources update` builds from the lock.
 
-Use when asked to update added packages, or when a build says the lock is out of date.
+Use when asked to update packages, or a build says the lock changed.
 
 ```
 pragma update [name] [options]
@@ -1671,13 +1671,13 @@ pragma update [name] [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `[name]` | no | The package or configured pack to update; all when omitted. |
+| `[name]` | no | Package or pack; all when omitted. |
 
 **Flags**
 
 | Flag | Value | Description |
 | --- | --- | --- |
-| `--global` | — | Change the packages used outside any project instead of this project's. |
+| `--global` | — | Use the global set, not this project's. |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
