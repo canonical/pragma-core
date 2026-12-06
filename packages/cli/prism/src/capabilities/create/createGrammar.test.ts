@@ -15,6 +15,7 @@ import {
   buildOptionInfo,
   missingExplicitFlags,
 } from "@canonical/summon-core/projection";
+import chalk from "chalk";
 import { CommanderError } from "commander";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BIN_NAME, RECOVERY_CLI_PREFIX } from "../../constants.js";
@@ -32,6 +33,11 @@ import {
   resolveCreateMode,
   topicTree,
 } from "./mount.js";
+
+// Help styling routes through chalk, which colours whenever the environment
+// asks (FORCE_COLOR under a workspace runner, GITHUB_ACTIONS on CI): pin it
+// off so the in-process help pages compare as plain text.
+chalk.level = 0;
 
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "create-grammar-"));
 
