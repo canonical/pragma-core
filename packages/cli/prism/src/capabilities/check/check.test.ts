@@ -464,6 +464,148 @@ fx:a a fx:Item ; fx:name "A" ; fx:colour "red" .
     expect(step.findings[0]?.message).toBe("the ontologies cannot be read");
   });
 
+  describe("reading a provider's paged lists", () => {
+    const schema = buildSchema(readContractSdl());
+    const buildPage = <T>(nodes: T[], endCursor: string | null) => ({
+      edges: nodes.map((node) => ({ node, cursor: "c" })),
+      pageInfo: {
+        hasNextPage: endCursor !== null,
+        hasPreviousPage: false,
+        startCursor: null,
+        endCursor,
+      },
+    });
+    const buildEmptyClass = (
+      uri: string,
+      subclasses = buildPage<unknown>([], null),
+    ) => ({
+      uri,
+      isAbstract: false,
+      instanceCount: 0,
+      subclasses: () => subclasses,
+      properties: () => buildPage([], null),
+      instances: () => buildPage([], null),
+    });
+    const run = (classes: (after: string | null) => unknown, extra = {}) =>
+      checkServedSchema(
+        schema,
+        (source, variables) =>
+          graphql({
+            schema,
+            source,
+            variableValues: variables as never,
+            rootValue: {
+              ontologies: () => [{ prefix: "fx" }],
+              ontology: () => ({
+                properties: () => buildPage([], null),
+                classes: (args: { after: string | null }) =>
+                  classes(args.after),
+              }),
+              ...extra,
+            },
+          }) as never,
+        {},
+      );
+
+    it("stops at a page that repeats an item, and says so", async () => {
+      const step = await run(() =>
+        buildPage([buildEmptyClass("https://fx.example/A")], "again"),
+      );
+      expect(step.findings.map((f) => f.message)).toContain(
+        'ontology(prefix: "fx") classes: a page repeats an item already read; its cursors do not resume',
+      );
+    });
+
+    it("stops after the most pages it reads, and says so", async () => {
+      let turn = 0;
+      const step = await run(() => {
+        turn += 1;
+        return buildPage(
+          [buildEmptyClass(`https://fx.example/C${turn}`)],
+          `c${turn}`,
+        );
+      });
+      expect(step.findings.map((f) => f.message)).toContain(
+        'ontology(prefix: "fx") classes: more than 1000 pages; stopped reading',
+      );
+    }, 60_000);
+
+    it("searches for a sample's label cut to 256 code units, never inside a character", async () => {
+      const sources: string[] = [];
+      const label = "\u{1F600}".repeat(200);
+      await checkServedSchema(
+        schema,
+        (source, variables) => {
+          sources.push(source);
+          return graphql({
+            schema,
+            source,
+            variableValues: variables as never,
+            rootValue: {
+              ontologies: () => [{ prefix: "fx" }],
+              ontology: () => ({
+                properties: () =>
+                  buildPage([{ uri: "https://fx.example/p" }], null),
+                classes: () =>
+                  buildPage(
+                    [
+                      {
+                        ...buildEmptyClass("https://fx.example/A"),
+                        instanceCount: 1,
+                        instances: () =>
+                          buildPage(
+                            [
+                              {
+                                // The contract's one concrete Node type.
+                                __typename: "OntologyClass",
+                                uri: "https://fx.example/a",
+                                _meta: { slots: { label } },
+                              },
+                            ],
+                            null,
+                          ),
+                      },
+                    ],
+                    null,
+                  ),
+              }),
+            },
+          }) as never;
+        },
+        {},
+      );
+      const asked = sources.find((source) => source.includes("search(text:"));
+      expect(asked).toContain(`search(text: "${"\u{1F600}".repeat(128)}")`);
+    });
+
+    it("reads a class's further pages of subclasses", async () => {
+      const step = await run(
+        () =>
+          buildPage(
+            [
+              buildEmptyClass(
+                "https://fx.example/A",
+                buildPage([{ uri: "https://fx.example/B" }], "b"),
+              ),
+              buildEmptyClass("https://fx.example/B"),
+            ],
+            null,
+          ),
+        {
+          ontologyClass: () => ({
+            subclasses: () =>
+              buildPage([{ uri: "https://fx.example/C" }], null),
+          }),
+        },
+      );
+      // Neither class has things, below it or of its own: two warnings.
+      expect(step.findings.map((f) => f.severity)).toEqual([
+        "warning",
+        "warning",
+      ]);
+    });
+  });
+
   it("fails on a shape violation, and reports a warning without failing", async () => {
     const shapes = `@prefix fx: <https://fixture.example/> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .

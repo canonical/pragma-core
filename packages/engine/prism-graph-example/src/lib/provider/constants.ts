@@ -95,5 +95,14 @@ export const DEFAULT_LANG = "en";
 /** Page size used when a connection query supplies neither `first` nor `last`. */
 export const DEFAULT_PAGE_SIZE = 20;
 
+/** Page size of a TBox list or a search when `first` is omitted, per the contract. */
+export const LIST_PAGE_SIZE = 50;
+
+/** The largest page of a TBox list or a search, per the contract. */
+export const MAX_LIST_PAGE_SIZE = 100;
+
+/** How many links of a text are read for its mentions, per the contract. */
+export const MAX_MENTION_LINKS = 100;
+
 /** The single path the demo server answers on. */
 export const GRAPHQL_PATH = "/graphql";

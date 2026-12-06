@@ -83,6 +83,13 @@ describe("the shipped contract SDL", () => {
       "EntityMeta",
       "EntitySlots",
       "EntityFact",
+      "EntityText",
+      "OntologyClassConnection",
+      "OntologyClassEdge",
+      "ClassPropertyConnection",
+      "ClassPropertyEdge",
+      "OntologyPropertyConnection",
+      "OntologyPropertyEdge",
     ]) {
       expect(
         schema.getType(name) ?? null,
@@ -157,7 +164,7 @@ describe("the shipped contract SDL", () => {
     ).toEqual({
       label: "String!",
       category: "String!",
-      description: "String",
+      description: "EntityText",
       facts: "[EntityFact!]!",
       location: "EntityFact",
       parent: "EntityFact",
@@ -189,6 +196,69 @@ describe("the shipped contract SDL", () => {
     expect(String(fields.value?.type)).toBe("String!");
     expect(fields.value?.args.map((arg) => arg.name)).toEqual(["lang"]);
     expect(String(fields.node?.type)).toBe("Node");
+  });
+
+  it("gives a text the things it mentions", () => {
+    const schema = buildSchema(readContractSdl());
+    const text = assertObjectType(schema.getType("EntityText"));
+    const fields = text.getFields();
+    expect(
+      Object.fromEntries(
+        Object.entries(fields).map(([name, field]) => [
+          name,
+          String(field.type),
+        ]),
+      ),
+    ).toEqual({ text: "String!", mentions: "[Node!]!" });
+  });
+
+  it("pages every TBox list as a typed connection by first and after", () => {
+    const schema = buildSchema(readContractSdl());
+    const lists: [string, string, string][] = [
+      ["Ontology", "classes", "OntologyClassConnection!"],
+      ["Ontology", "properties", "OntologyPropertyConnection!"],
+      ["OntologyClass", "superclasses", "OntologyClassConnection!"],
+      ["OntologyClass", "subclasses", "OntologyClassConnection!"],
+      ["OntologyClass", "properties", "ClassPropertyConnection!"],
+    ];
+    for (const [typeName, fieldName, connection] of lists) {
+      const field = assertObjectType(schema.getType(typeName)).getFields()[
+        fieldName
+      ];
+      expect(String(field?.type), `${typeName}.${fieldName}`).toBe(connection);
+      expect(
+        field?.args.map((arg) => `${arg.name}: ${String(arg.type)}`),
+        `${typeName}.${fieldName}`,
+      ).toEqual(["first: Int", "after: String"]);
+    }
+    for (const [base, node] of [
+      ["OntologyClass", "OntologyClass!"],
+      ["ClassProperty", "ClassProperty!"],
+      ["OntologyProperty", "OntologyProperty!"],
+    ]) {
+      const edge = assertObjectType(schema.getType(`${base}Edge`)).getFields();
+      expect(String(edge.node?.type)).toBe(node);
+      expect(String(edge.cursor?.type)).toBe("String!");
+      const connection = assertObjectType(
+        schema.getType(`${base}Connection`),
+      ).getFields();
+      expect(String(connection.edges?.type)).toBe(`[${base}Edge!]!`);
+      expect(String(connection.pageInfo?.type)).toBe("PageInfo!");
+    }
+  });
+
+  it("searches by text into a node connection, paged by first and after, in a language", () => {
+    const schema = buildSchema(readContractSdl());
+    const search = schema.getQueryType()?.getFields().search;
+    expect(String(search?.type)).toBe("NodeConnection!");
+    expect(
+      search?.args.map((arg) => `${arg.name}: ${String(arg.type)}`),
+    ).toEqual(["text: String!", "first: Int", "after: String", "lang: String"]);
+    const fallback = search?.args.find((arg) => arg.name === "lang")?.astNode
+      ?.defaultValue;
+    expect(fallback?.kind === Kind.STRING ? fallback.value : undefined).toBe(
+      "en",
+    );
   });
 
   it("gives ClassProperty the name field(name:) accepts", () => {
@@ -231,6 +301,7 @@ describe("the shipped contract SDL", () => {
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "search",
     ]);
   });
 

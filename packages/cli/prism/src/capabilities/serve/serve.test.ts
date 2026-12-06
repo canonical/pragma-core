@@ -368,6 +368,7 @@ describe("serve — the executor, on the example catalogue", () => {
       ontologyClass: "schema:Product",
       ontologyProperty: "https://schema.org/sku",
       field: "sku",
+      search: "Arnvale",
     });
     expect(fields).toEqual([]);
   });
@@ -440,7 +441,7 @@ describe("serve — the executor, on the example catalogue", () => {
     expect((await execute(served(`{ ${aliases} }`))).body).toContain(
       `more than ${MAX_FIELDS} fields`,
     );
-    const deep = `{ ontologyClass(uri: "schema:Product") { ${"subclasses { ".repeat(25)}uri${" }".repeat(25)} } }`;
+    const deep = `{ ontologyClass(uri: "schema:Product") { ${"subclasses { edges { node { ".repeat(8)}uri${" } } }".repeat(8)} } }`;
     expect((await execute(served(deep))).body).toContain("maximum depth");
   });
 
@@ -579,7 +580,7 @@ describe("serve — the worker pool", () => {
     try {
       await pool.ready;
       const big = served(
-        "{ ontologies { classes { uri properties { name } } } }",
+        "{ ontologies { classes(first: 100) { edges { node { uri properties(first: 100) { edges { node { name } } } } } } } }",
       );
       const flood = Array.from({ length: 30 }, () => pool.run(big, 10_000));
       const started = performance.now();

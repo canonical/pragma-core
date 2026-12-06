@@ -145,10 +145,12 @@ unwrapEntities(results): EntityValue[]  // rethrow batch errors, drop nulls
 isSafeIri(iri: string): boolean
 clampConnectionArgs<T>(args: T, limits?: { defaultPageSize; maxPageSize }): T
 createDepthLimitRule(maxDepth: number): (ctx: ValidationContext) => ASTVisitor   // a graphql ValidationRule
+createSearchLimitRule(maxSearches: number): (ctx: ValidationContext) => ASTVisitor // at most maxSearches `search` selections per query
+serializeSparqlString(value: string): string                                       // a SPARQL string literal that reads back as value
 createBoundedCache<K,V>(maxSize: number): Map<K,V>                                // bounded LRU
 maskError(error: GraphQLError, mask: boolean): GraphQLFormattedError
 ```
-Constants: `DEFAULT_PAGE_SIZE` (50), `MAX_PAGE_SIZE` (100), `DEFAULT_MAX_QUERY_DEPTH` (20), `DEFAULT_PROCESS_CACHE_SIZE` (10000). See the Hardening section of `docs/architecture.md`.
+Constants: `DEFAULT_PAGE_SIZE` (50), `MAX_PAGE_SIZE` (100), `DEFAULT_MAX_QUERY_DEPTH` (20), `DEFAULT_MAX_SEARCHES` (1), `DEFAULT_PROCESS_CACHE_SIZE` (10000). See the Hardening section of `docs/architecture.md`.
 
 ---
 
@@ -186,7 +188,7 @@ createGraphQLHandler(schema: GraphQLSchema, options: GraphQLHandlerOptions): (re
 A framework-free GraphQL-over-HTTP handler: GET (query param) / POST JSON, persisted-query extension, CORS preflight, `Accept` q-values, multipart incremental delivery.
 
 **`GraphQLHandlerOptions`** (every policy seam + the built-in hardening defaults):
-`context` (required, per-request `CompilerContext`), `graphiql`, `cors`, `maxQueryLength`, `maxDepth` (default `DEFAULT_MAX_QUERY_DEPTH`, 0 disables), `validationRules`, `introspection`, `persistedQueries` (`{ get, allowArbitraryQueries? }`), `hideFieldSuggestions`, `formatError`, `maskErrors` (default: production), `onOperation`, `incremental`, `incrementalFormat` (`"graphql17"`|`"relay-legacy"`), `graphiqlHtml`. Defaults are dev-vs-production aware (`NODE_ENV`; hardened where `process` is absent).
+`context` (required, per-request `CompilerContext`), `graphiql`, `cors`, `maxQueryLength`, `maxDepth` (default `DEFAULT_MAX_QUERY_DEPTH`, 0 disables), `maxSearches` (default `DEFAULT_MAX_SEARCHES`, 0 disables), `validationRules`, `introspection`, `persistedQueries` (`{ get, allowArbitraryQueries? }`), `hideFieldSuggestions`, `formatError`, `maskErrors` (default: production), `onOperation`, `incremental`, `incrementalFormat` (`"graphql17"`|`"relay-legacy"`), `graphiqlHtml`. Defaults are dev-vs-production aware (`NODE_ENV`; hardened where `process` is absent).
 
 ### `graphiqlHtml(endpoint)`
 ```ts

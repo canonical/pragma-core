@@ -104,7 +104,7 @@ describe("titles survive a language that names a prototype member", () => {
   // precisely the "no title answer" the chain is documented to make impossible.
   // "zxx" below is the easy half of totality (a MISSING key); these are the
   // half that actually broke it.
-  it.each(["constructor", "toString", "hasOwnProperty", "__proto__"])(
+  it.each(["toString", "valueOf"])(
     "lang=%s still answers with a usable title",
     async (lang) => {
       const uri = exampleDataset.entities[0]?.uri as string;
@@ -118,6 +118,24 @@ describe("titles survive a language that names a prototype member", () => {
       ).node;
       expect(node).not.toBeNull();
       expectUsableTitle(node?._meta.title);
+    },
+  );
+});
+
+describe("a language that is no language tag", () => {
+  // The other prototype members are no language tags (a subtag over eight
+  // letters, an underscore): `lang` refuses them, as every `lang` does.
+  it.each(["constructor", "hasOwnProperty", "__proto__"])(
+    "lang=%s is refused",
+    async (lang) => {
+      const uri = exampleDataset.entities[0]?.uri as string;
+      const result = await execute(
+        `query T($id: ID!, $lang: String) { node(id: $id) { _meta { title(lang: $lang) } } }`,
+        { id: uri, lang },
+      );
+      expect(result.errors?.map((error) => error.message)).toEqual([
+        'Argument "lang" must be a language tag of at most 35 characters',
+      ]);
     },
   );
 });
