@@ -39,3 +39,13 @@ export interface TemplateContext {
   /** Index signature for EJS compatibility */
   [key: string]: unknown;
 }
+
+/** An action repository pinned to one commit. */
+export interface ActionPin {
+  /** The `owner/name` of the repository that holds the action. */
+  readonly repository: string;
+  /** The full commit SHA the action runs at. */
+  readonly sha: string;
+  /** The tag of that commit, written beside the SHA for readers and Renovate. */
+  readonly tag: string;
+}

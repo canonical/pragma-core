@@ -19,4 +19,4 @@ runs:
       env:
         TITLE: ${{ inputs.title }}
         RUN_URL: ${{ inputs.run-url }}
-      run: ${{ github.action_path }}/open-pull-request.sh "$TITLE" "$RUN_URL"
+      run: '"$GITHUB_ACTION_PATH/open-pull-request.sh" "$TITLE" "$RUN_URL"'

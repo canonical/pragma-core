@@ -5,7 +5,7 @@
 # INPUTS:
 # $1: release_type (required) - The type of release to perform. Can be "stable" or a pre-release identifier (alpha, beta, rc, etc.,)
 #   If "stable" is provided, the script will publish current pre-release versions as stable versions.
-#   If a pre-release identifier is provided, updates will be applied s as pre-release versions (e.g., 0.0.1-alpha.0 -> 0.0.1-alpha.1), and will include the pre-release identifier in the tag.
+#   If a pre-release identifier is provided, updates will be applied as pre-release versions (e.g., 0.0.1-alpha.0 -> 0.0.1-alpha.1), and will include the pre-release identifier in the tag.
 # $2: tag_prefix (required, may be empty) - Prefix of the release git tag, used to check for tag collisions.
 # $3: force_publish (required) - "true" bumps every package, changed or not.
 #   For re-releasing after a failed publish, when nothing has changed since the stranded tag.
@@ -27,7 +27,7 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Succeeds when version $1 is strictly greater than version $2 (SemVer 2.0.0 precedence).
-semver_gt() {
+is_version_greater() {
   node "$SCRIPT_DIR/semver.cjs" gt "$1" "$2"
 }
 
@@ -114,7 +114,7 @@ guard_no_unexpected_major_bump() {
 # greater than the version we started from.
 guard_version_is_newer() {
   local new_version="$1" old_version="$2"
-  if ! semver_gt "$new_version" "$old_version"; then
+  if ! is_version_greater "$new_version" "$old_version"; then
     echo "Error: new version $new_version is not strictly greater than the current version $old_version (from lerna.json). Versions must be monotonically increasing; refusing to release."
     return 1
   fi
@@ -170,7 +170,7 @@ guard_registry_not_ahead() {
     echo "Error: could not determine the highest published version from the npm registry data. Refusing to release without a valid registry comparison."
     return 1
   fi
-  if ! semver_gt "$new_version" "$registry_max"; then
+  if ! is_version_greater "$new_version" "$registry_max"; then
     echo "Error: new version $new_version is not strictly greater than the highest version already published to npm ($registry_max). Refusing to release a version that is already taken or would move the registry backwards."
     return 1
   fi

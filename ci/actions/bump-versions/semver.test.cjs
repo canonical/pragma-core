@@ -9,11 +9,11 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const path = require("node:path");
-const { test } = require("node:test");
+const { describe, it } = require("node:test");
 
 const SCRIPT = path.join(__dirname, "semver.cjs");
 
-function zeroMajor(current, proposed, preid) {
+function runZeroMajor(current, proposed, preid) {
   return execFileSync(
     "node",
     [SCRIPT, "zero-major", current, proposed, preid],
@@ -23,71 +23,75 @@ function zeroMajor(current, proposed, preid) {
   ).trim();
 }
 
-test("a BREAKING CHANGE footer at 0.x bumps the minor", () => {
-  assert.equal(
-    zeroMajor("0.49.0", "1.0.0-experimental.0", "experimental"),
-    "0.50.0-experimental.0",
-  );
-});
+describe("semver.cjs", () => {
+  describe("zero-major", () => {
+    it("a BREAKING CHANGE footer at 0.x bumps the minor", () => {
+      assert.equal(
+        runZeroMajor("0.49.0", "1.0.0-experimental.0", "experimental"),
+        "0.50.0-experimental.0",
+      );
+    });
 
-test("a BREAKING CHANGE footer on a minor pre-release takes its next pre-release", () => {
-  assert.equal(
-    zeroMajor("0.50.0-experimental.0", "1.0.0-experimental.0", "experimental"),
-    "0.50.0-experimental.1",
-  );
-});
+    it("a BREAKING CHANGE footer on a minor pre-release takes its next pre-release", () => {
+      assert.equal(
+        runZeroMajor("0.50.0-experimental.0", "1.0.0-experimental.0", "experimental"),
+        "0.50.0-experimental.1",
+      );
+    });
 
-test("a BREAKING CHANGE footer on a patch pre-release bumps the minor", () => {
-  assert.equal(
-    zeroMajor("0.49.1-experimental.2", "1.0.0-experimental.0", "experimental"),
-    "0.50.0-experimental.0",
-  );
-});
+    it("a BREAKING CHANGE footer on a patch pre-release bumps the minor", () => {
+      assert.equal(
+        runZeroMajor("0.49.1-experimental.2", "1.0.0-experimental.0", "experimental"),
+        "0.50.0-experimental.0",
+      );
+    });
 
-test("a BREAKING CHANGE footer under a new identifier restarts the count", () => {
-  assert.equal(
-    zeroMajor("0.50.0-alpha.2", "1.0.0-beta.0", "beta"),
-    "0.50.0-beta.0",
-  );
-});
+    it("a BREAKING CHANGE footer under a new identifier restarts the count", () => {
+      assert.equal(
+        runZeroMajor("0.50.0-alpha.2", "1.0.0-beta.0", "beta"),
+        "0.50.0-beta.0",
+      );
+    });
 
-test("a ! without footer keeps lerna's proposal", () => {
-  // The changelog preset does not parse `type(scope)!:`, so lerna proposes
-  // what the other commits ask for, at least a patch.
-  assert.equal(
-    zeroMajor("0.49.0", "0.49.1-experimental.0", "experimental"),
-    "0.49.1-experimental.0",
-  );
-});
+    it("a ! without footer keeps lerna's proposal", () => {
+      // The changelog preset does not parse `type(scope)!:`, so lerna proposes
+      // what the other commits ask for, at least a patch.
+      assert.equal(
+        runZeroMajor("0.49.0", "0.49.1-experimental.0", "experimental"),
+        "0.49.1-experimental.0",
+      );
+    });
 
-test("a feature keeps lerna's minor proposal", () => {
-  assert.equal(
-    zeroMajor("0.49.0", "0.50.0-experimental.0", "experimental"),
-    "0.50.0-experimental.0",
-  );
-});
+    it("a feature keeps lerna's minor proposal", () => {
+      assert.equal(
+        runZeroMajor("0.49.0", "0.50.0-experimental.0", "experimental"),
+        "0.50.0-experimental.0",
+      );
+    });
 
-test("a fix keeps lerna's patch proposal", () => {
-  assert.equal(
-    zeroMajor("0.50.0-experimental.0", "0.50.0-experimental.1", "experimental"),
-    "0.50.0-experimental.1",
-  );
-});
+    it("a fix keeps lerna's patch proposal", () => {
+      assert.equal(
+        runZeroMajor("0.50.0-experimental.0", "0.50.0-experimental.1", "experimental"),
+        "0.50.0-experimental.1",
+      );
+    });
 
-test("a breaking change from 1.x keeps the major bump", () => {
-  assert.equal(
-    zeroMajor("1.4.0", "2.0.0-experimental.0", "experimental"),
-    "2.0.0-experimental.0",
-  );
-});
+    it("a breaking change from 1.x keeps the major bump", () => {
+      assert.equal(
+        runZeroMajor("1.4.0", "2.0.0-experimental.0", "experimental"),
+        "2.0.0-experimental.0",
+      );
+    });
 
-test("invalid input exits with status 2", () => {
-  assert.throws(
-    () => zeroMajor("0.49.0", "not-a-version", "experimental"),
-    (error) => error.status === 2,
-  );
-  assert.throws(
-    () => zeroMajor("0.49.0", "1.0.0-experimental.0", "bad.id"),
-    (error) => error.status === 2,
-  );
+    it("invalid input exits with status 2", () => {
+      assert.throws(
+        () => runZeroMajor("0.49.0", "not-a-version", "experimental"),
+        (error) => error.status === 2,
+      );
+      assert.throws(
+        () => runZeroMajor("0.49.0", "1.0.0-experimental.0", "bad.id"),
+        (error) => error.status === 2,
+      );
+    });
+  });
 });

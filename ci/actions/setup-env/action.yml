@@ -1,5 +1,5 @@
 name: Set up the environment
-description: Installs build tools, restores caches, starts Nx cache server, and installs dependencies
+description: Installs Node and Bun, restores the caches, installs the dependencies, starts the Nx cache server and runs the build command.
 inputs:
   node-version:
     # Node is required for Storybook and Lerna (Bun is used as package manager only)
@@ -29,12 +29,12 @@ runs:
       run: '"$GITHUB_ACTION_PATH/detect-os-version.sh"'
 
     - name: Set up Node
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: ${{ inputs.node-version }}
 
     - name: Set up Bun
-      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         # The repo pins Bun once, in .bun-version at the root. Renovate reads that
         # file natively, so a bump moves every job together instead of the subset
@@ -42,7 +42,7 @@ runs:
         bun-version-file: .bun-version
 
     - name: Restore the installed dependencies
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules
         # .bun-version is in the key deliberately: the lockfile does not change
@@ -51,7 +51,7 @@ runs:
         key: node-modules-${{ runner.os }}-${{ steps.os.outputs.version }}-${{ inputs.node-version }}-${{ hashFiles('bun.lock', '.bun-version') }}
 
     - name: Restore the package download cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.bun/install/cache
         key: bun-cache-${{ runner.os }}-${{ steps.os.outputs.version }}-${{ hashFiles('bun.lock', '.bun-version') }}
@@ -64,7 +64,7 @@ runs:
       # its inputs match: reuse cannot change an outcome.
     - name: Restore the task cache
       id: nx-cache
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /tmp/nx-remote-cache
         key: nx-remote-cache-${{ runner.os }}-${{ steps.os.outputs.version }}-${{ inputs.node-version }}-${{ github.sha }}
@@ -73,30 +73,14 @@ runs:
 
     - name: Install the dependencies
       shell: bash
-      # NOTE: --frozen-lockfile disabled for now due to a known Bun bug where bun install
-      # always writes the lockfile internally, causing false positives with --frozen-lockfile
-      # even when bun.lock content is unchanged. Tracked in:
-      # https://github.com/oven-sh/bun/issues/16692
-      # https://github.com/oven-sh/bun/issues/19088
-      # run: bun install --frozen-lockfile
-      #
-      # --ignore-scripts prevents the "prepare" lifecycle hook from triggering a full
-      # monorepo build during install. Workflows that need a build invoke it explicitly.
-      run: bun install --ignore-scripts && git diff --exit-code bun.lock
+      run: '"$GITHUB_ACTION_PATH/install-dependencies.sh"'
 
-      # Workaround for https://github.com/oven-sh/bun/issues/19782
-      # Workspace bin symlinks aren't created on first install. Remove after fix is merged.
-    - name: Re-link the workspace binaries
-      shell: bash
-      run: bun install --ignore-scripts
-
-      # Playwright browsers are NOT installed here. This composite is the
-      # FIRST nx-adjacent thing a job runs, and the old in-composite gate's
-      # cold-graph nx query silently resolved an empty project set here while
-      # the test step's own affected calculation, minutes later, still ran
-      # the browser suites (#901 — three days of red with empty logs).
-      # A repository with browser suites installs them in its own workflows,
-      # as named steps AFTER this composite.
+      # Browsers are not installed here: a repository with browser suites
+      # installs them in its own workflow, as a named step after this action.
+      # This action is the first thing a job runs against the project graph,
+      # and a query of a cold graph can resolve an empty project set while the
+      # test step later still runs the browser suites, so an install decided
+      # here could skip silently (#901).
     - name: Start the task cache server
       shell: bash
       run: '"$GITHUB_ACTION_PATH/start-nx-cache-server.sh"'

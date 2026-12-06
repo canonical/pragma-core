@@ -30,7 +30,7 @@
       "customType": "regex",
       "description": "The actions summon-monorepo's generated workflows run, each pinned by commit with its tag beside it; the canonical/pragma-core entry pins the shared CI actions and moves to each new core release",
       "managerFilePatterns": [
-        "/^packages/summon/monorepo/src/shared/ciActions\\.ts$/"
+        "/^packages/summon/monorepo/src/shared/constants\\.ts$/"
       ],
       "matchStrings": [
         "repository: \"(?<depName>[^\"]+)\",\\s*sha: \"(?<currentDigest>[0-9a-f]{40})\",\\s*tag: \"(?<currentValue>[^\"]+)\""

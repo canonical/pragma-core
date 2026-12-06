@@ -5,7 +5,7 @@ inputs:
     description: "The design-system package folder, where the sync runs."
     required: true
   trigger:
-    description: "What started the sync, such as Scheduled or Manual."
+    description: "What started the sync, such as Daily or Manual."
     required: true
 runs:
   using: composite
@@ -15,4 +15,4 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         TRIGGER: ${{ inputs.trigger }}
-      run: ${{ github.action_path }}/summarize-census-diff.sh "$TRIGGER"
+      run: '"$GITHUB_ACTION_PATH/summarize-census-diff.sh" "$TRIGGER"'

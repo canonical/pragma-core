@@ -62,7 +62,7 @@ case "$(uname -s)-$(uname -m)" in
     ;;
 esac
 
-sha256_of() {
+compute_sha256() {
   if command -v sha256sum > /dev/null; then
     sha256sum "$1" | cut -d ' ' -f 1
   else
@@ -80,7 +80,7 @@ fetch() {
     mkdir -p "$dir"
     curl -fsSL --retry 3 -o "$dir/archive.tar.gz" "$url"
     local actual
-    actual="$(sha256_of "$dir/archive.tar.gz")"
+    actual="$(compute_sha256 "$dir/archive.tar.gz")"
     if [ "$actual" != "$expected" ]; then
       echo "check-ci: $name checksum mismatch: expected $expected, got $actual" >&2
       rm -rf "$dir"
