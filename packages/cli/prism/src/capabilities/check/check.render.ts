@@ -127,5 +127,5 @@ export const checkFormatters: Formatters<CheckData> = {
     return JSON.stringify(data);
   },
 
-  failed: (data) => data.failures > 0,
+  failed: (data) => !data.passed,
 };

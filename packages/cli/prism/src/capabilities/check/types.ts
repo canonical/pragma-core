@@ -38,8 +38,14 @@ export interface CheckStep {
   readonly findings: readonly CheckFinding[];
 }
 
-/** What `check` reports: every check, and the counts the exit code follows. */
+/**
+ * What `check` reports: every check, the verdict and the counts. In the JSON
+ * envelope `ok` says the command ran; `passed` says whether the project
+ * passed.
+ */
 export interface CheckData {
+  /** True when no finding is a failure; the exit code follows it. */
+  readonly passed: boolean;
   readonly steps: readonly CheckStep[];
   /** Findings that fail the project. Non-zero exits 1. */
   readonly failures: number;

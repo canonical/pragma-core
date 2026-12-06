@@ -15,7 +15,9 @@ import type { PackDeclaration } from "../../kernel/config/types.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import type { GlobalFlags } from "../../kernel/runtime/types.js";
+import type { CapabilityModule } from "../../kernel/spec/index.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
+import { projectMcp } from "../../testing/helpers/projectMcp.js";
 import { checkFormatters } from "./check.render.js";
 import { checkModule } from "./check.verb.js";
 import { checkServedSchema } from "./checkContract.js";
@@ -99,8 +101,8 @@ describe("check — the example catalogue", () => {
       shapes: "pass",
     });
     expect(data.failures).toBe(0);
-    // Eight classes have records: the seven record classes and ItemAvailability.
-    expect(data.steps[2]?.summary).toMatch(/in each of 8 class/);
+    // Seven classes have records.
+    expect(data.steps[2]?.summary).toMatch(/in each of 7 class/);
     // Its two deliberate warnings are reported and do not fail it.
     expect(data.steps[3]?.summary).toBe("0 violation(s), 2 warning(s), 0 info");
     expect(data.warnings).toBe(2);
@@ -188,13 +190,56 @@ fx:b a fx:Gadget ; fx:name "B" ; fx:colour "blue" .
     );
     expect(data.steps[1]?.status).toBe("fail");
     expect(
-      data.steps[1]?.findings.map((f) => `${f.file} ${f.message}`),
+      data.steps[1]?.findings.map((f) => `${f.file}:${f.line} ${f.message}`),
     ).toEqual([
-      "data/items.ttl uses the property fx:colour, which no package defines (2 times)",
-      "data/items.ttl uses the class fx:Gadget, which no package defines (1 time)",
+      "data/items.ttl:3 fx:colour is a property no package's definitions define (used 2 times)",
+      "data/items.ttl:4 fx:Gadget is a class no package's definitions define (used 1 time)",
     ]);
     // Undefined terms do not stop the build: the contract is still checked.
     expect(data.steps[2]?.status).toBe("pass");
+  }, 60_000);
+
+  it("fails a term a standard vocabulary does not define, wherever it is written", async () => {
+    const root = pkg({
+      "prism.json": MANIFEST,
+      "definitions/o.ttl": `@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+${ONTOLOGY}fx:size a owl:DatatypeProperty ; rdfs:range xsd:strng .
+`,
+      "data/items.ttl": `@prefix fx: <https://fixture.example/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+fx:a rdf:tpye fx:Item ; fx:name "A" ; rdfs:lable "A" .
+fx:b a fx:Item ; rdf:_2 fx:a .
+`,
+    });
+    const data = await runCheck(
+      project([{ name: "fixture", source: `file://${root}` }]),
+    );
+    expect(
+      data.steps[1]?.findings.map((f) => `${f.file}:${f.line} ${f.message}`),
+    ).toEqual([
+      "data/items.ttl:4 rdf:tpye is not a term of its vocabulary (used 1 time)",
+      "data/items.ttl:4 rdfs:lable is not a term of its vocabulary (used 1 time)",
+      "definitions/o.ttl:8 xsd:strng is not a term of its vocabulary (used 1 time)",
+    ]);
+  }, 60_000);
+
+  it("does not let data define the terms it uses", async () => {
+    const root = pkg({
+      "prism.json": MANIFEST,
+      "definitions/o.ttl": ONTOLOGY,
+      "data/items.ttl": `@prefix fx: <https://fixture.example/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+fx:colour a owl:DatatypeProperty .
+fx:a a fx:Item ; fx:name "A" ; fx:colour "red" .
+`,
+    });
+    const data = await runCheck(
+      project([{ name: "fixture", source: `file://${root}` }]),
+    );
+    expect(data.steps[1]?.findings.map((f) => f.message)).toEqual([
+      "fx:colour is a property no package's definitions define (used 1 time)",
+    ]);
   }, 60_000);
 
   it("fails the contract when the served schema lacks a contract field", async () => {
@@ -316,6 +361,7 @@ describe("check — rendering and the exit code", () => {
         })),
       },
     ],
+    passed: false,
     failures: 1,
     warnings: 12,
   };
@@ -334,7 +380,9 @@ describe("check — rendering and the exit code", () => {
 
   it("exits 1 on a failure on every format, with the data rendered", async () => {
     expect(checkFormatters.failed?.(data)).toBe(true);
-    expect(checkFormatters.failed?.({ ...data, failures: 0 })).toBe(false);
+    expect(
+      checkFormatters.failed?.({ ...data, passed: true, failures: 0 }),
+    ).toBe(false);
     const runtime = project(
       [{ name: "gone", source: "file:///nowhere/at/all" }],
       { ...TEST_FLAGS, format: "json" },
@@ -343,7 +391,42 @@ describe("check — rendering and the exit code", () => {
     expect(outcome.exitCode).toBe(1);
     expect(JSON.parse(outcome.stdout ?? "")).toMatchObject({
       ok: true,
-      data: { failures: 1 },
+      data: { passed: false, failures: 1 },
+    });
+  });
+
+  it("marks a failed verdict as an error on MCP, with the data kept", async () => {
+    const verdict = {
+      name: "verdict",
+      verbs: [
+        {
+          path: ["verdict"],
+          summary: "Report a verdict.",
+          params: [],
+          output: {
+            formatters: {
+              plain: () => "",
+              llm: () => "",
+              json: (d: unknown) => JSON.stringify(d),
+              failed: (d: unknown) => !(d as { passed: boolean }).passed,
+            },
+          },
+          capability: {
+            needsStore: false,
+            mutates: false,
+            mcp: { expose: true },
+          },
+          run: async () => ({ passed: false }),
+        },
+      ],
+    } as unknown as CapabilityModule;
+    const mcp = await projectMcp([verdict], temp("mcp"));
+    const result = await mcp.callToolResult("verdict");
+    expect(result.isError).toBe(true);
+    const first = result.content[0] as { text: string };
+    expect(JSON.parse(first.text)).toMatchObject({
+      ok: true,
+      data: { passed: false },
     });
   });
 

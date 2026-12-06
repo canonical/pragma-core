@@ -1,40 +1,37 @@
 /**
  * The second check: each package is well formed. Every Turtle file parses,
- * and the data uses only terms that are defined.
+ * every term it uses from a standard vocabulary is one that vocabulary
+ * defines, and its data uses only classes and properties a package defines.
  *
  * Each file is parsed on its own, so a parse error names its package, its
- * file and the line the parser reports. A term is defined when some file of
- * some configured package states it as a class or a property (typed as one,
- * or given a superclass, a superproperty, a domain or a range), or when it
- * belongs to a standard vocabulary the engine reads without definitions.
- * Only the files under a package's `data/` are held to that; definitions may
- * use terms from anywhere.
+ * file and the line the parser reports. The standard vocabularies (RDF,
+ * RDFS, OWL, XSD, SHACL, SKOS, Dublin Core terms, the engine's `graphql:`
+ * rule terms) are checked against their own term lists
+ * (`standardVocabularies.json`), so `rdfs:lable` or `xsd:strng` is reported
+ * wherever it appears. A class or property used in a file under `data/` must
+ * be defined in a file under some package's `definitions/` (typed as a class
+ * or property, or given a superclass, a superproperty, a domain or a range):
+ * data cannot define its own terms. A term finding names the first line of
+ * the file that writes it.
  */
 
-import { parse, type Quad } from "oxigraph";
+import { parse, type Quad, type Term } from "oxigraph";
 import { compactUri } from "../../kernel/render/index.js";
+import { harvestPrefixes } from "../../kernel/runtime/refs/index.js";
 import type { FoundPackage } from "./checkConfiguration.js";
+import vocabularies from "./standardVocabularies.json" with { type: "json" };
 import type { CheckFinding, CheckStep } from "./types.js";
 
 const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 const OWL = "http://www.w3.org/2002/07/owl#";
 
-/**
- * The vocabularies a package may use without defining them: the W3C ones the
- * engine reads (RDF, RDFS, OWL, XSD, SHACL, SKOS, Dublin Core terms) and the
- * engine's own rule terms.
- */
-const STANDARD_NAMESPACES: readonly string[] = [
-  RDF,
-  RDFS,
-  OWL,
-  "http://www.w3.org/2001/XMLSchema#",
-  "http://www.w3.org/ns/shacl#",
-  "http://www.w3.org/2004/02/skos/core#",
-  "http://purl.org/dc/terms/",
-  "https://pragma.canonical.com/graphql#",
-];
+/** Each standard namespace's terms. */
+const STANDARD: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Object.entries(vocabularies)
+    .filter(([namespace]) => namespace !== "$comment")
+    .map(([namespace, terms]) => [namespace, new Set(terms as string[])]),
+);
 
 /** The types that make their subject a class or a property. */
 const DEFINING_TYPES = new Set([
@@ -71,6 +68,7 @@ interface ParsedFile {
   readonly packageName: string;
   /** Relative to the package's root. */
   readonly file: string;
+  readonly content: string;
   readonly quads: readonly Quad[];
 }
 
@@ -80,10 +78,55 @@ export function lineOf(message: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-/** The terms the parsed files define. */
+/** The standard namespace an IRI is in, if any. */
+function standardNamespaceOf(iri: string): string | undefined {
+  for (const namespace of STANDARD.keys()) {
+    if (iri.startsWith(namespace)) return namespace;
+  }
+  return undefined;
+}
+
+/** Whether an IRI is a term its standard vocabulary defines. */
+function isStandardTerm(iri: string, namespace: string): boolean {
+  const local = iri.slice(namespace.length);
+  return (
+    STANDARD.get(namespace)?.has(local) === true ||
+    (namespace === RDF && /^_[1-9][0-9]*$/.test(local))
+  );
+}
+
+/** Escape a string for use inside a regular expression. */
+const escape = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The first line of `content` that writes `iri`, as `<iri>` or as a prefixed
+ * name under one of the file's own prefixes.
+ */
+export function lineWriting(
+  content: string,
+  iri: string,
+  prefixes: Readonly<Record<string, string>>,
+): number | undefined {
+  const forms = [escape(`<${iri}>`)];
+  for (const [prefix, namespace] of Object.entries(prefixes)) {
+    if (iri.startsWith(namespace) && iri.length > namespace.length) {
+      forms.push(
+        `(?<![\\w:-])${escape(`${prefix}:${iri.slice(namespace.length)}`)}(?![\\w:-])`,
+      );
+    }
+  }
+  const pattern = new RegExp(forms.join("|"));
+  const lines = content.split("\n");
+  const index = lines.findIndex((line) => pattern.test(line));
+  return index < 0 ? undefined : index + 1;
+}
+
+/** The terms the definitions define. */
 function definedTerms(files: readonly ParsedFile[]): Set<string> {
   const defined = new Set<string>();
-  for (const { quads } of files) {
+  for (const { file, quads } of files) {
+    if (!file.startsWith("definitions/")) continue;
     for (const quad of quads) {
       if (quad.subject.termType !== "NamedNode") continue;
       if (
@@ -98,8 +141,18 @@ function definedTerms(files: readonly ParsedFile[]): Set<string> {
   return defined;
 }
 
+/** Every IRI a quad writes, the datatypes of its literals included. */
+function irisOf(quad: Quad): string[] {
+  const iris: string[] = [];
+  for (const term of [quad.subject, quad.predicate, quad.object] as Term[]) {
+    if (term.termType === "NamedNode") iris.push(term.value);
+    else if (term.termType === "Literal") iris.push(term.datatype.value);
+  }
+  return iris;
+}
+
 /**
- * Parse every file of every package and check the data's terms.
+ * Parse every file of every package and check its terms.
  *
  * @param packages - The packages the first check found.
  * @param prefixes - The prefixes to name terms with.
@@ -119,6 +172,7 @@ export function checkPackages(
         files.push({
           packageName: found.name,
           file,
+          content: source.content,
           quads: parse(source.content, { format: "text/turtle" }),
         });
       } catch (error) {
@@ -136,32 +190,46 @@ export function checkPackages(
   }
 
   const defined = definedTerms(files);
-  const known = (iri: string): boolean =>
-    defined.has(iri) ||
-    STANDARD_NAMESPACES.some((namespace) => iri.startsWith(namespace));
-  for (const { packageName, file, quads } of files) {
-    if (!file.startsWith("data/")) continue;
-    const unknown = new Map<string, { kind: string; count: number }>();
-    const note = (iri: string, kind: string): void => {
-      const seen = unknown.get(iri);
-      unknown.set(iri, { kind, count: (seen?.count ?? 0) + 1 });
+  for (const { packageName, file, content, quads } of files) {
+    const filePrefixes = harvestPrefixes([{ content }]);
+    const reported = new Map<string, { message: string; count: number }>();
+    const report = (iri: string, message: string): void => {
+      const seen = reported.get(iri);
+      reported.set(iri, { message, count: (seen?.count ?? 0) + 1 });
     };
+    const isData = file.startsWith("data/");
     for (const quad of quads) {
-      if (!known(quad.predicate.value)) note(quad.predicate.value, "property");
+      for (const iri of irisOf(quad)) {
+        const namespace = standardNamespaceOf(iri);
+        if (namespace !== undefined && !isStandardTerm(iri, namespace)) {
+          report(iri, "is not a term of its vocabulary");
+        }
+      }
+      if (!isData) continue;
+      const predicate = quad.predicate.value;
       if (
-        quad.predicate.value === `${RDF}type` &&
-        quad.object.termType === "NamedNode" &&
-        !known(quad.object.value)
+        standardNamespaceOf(predicate) === undefined &&
+        !defined.has(predicate)
       ) {
-        note(quad.object.value, "class");
+        report(predicate, "is a property no package's definitions define");
+      }
+      if (
+        predicate === `${RDF}type` &&
+        quad.object.termType === "NamedNode" &&
+        standardNamespaceOf(quad.object.value) === undefined &&
+        !defined.has(quad.object.value)
+      ) {
+        report(quad.object.value, "is a class no package's definitions define");
       }
     }
-    for (const [iri, { kind, count }] of unknown) {
+    for (const [iri, { message, count }] of reported) {
+      const line = lineWriting(content, iri, filePrefixes);
       findings.push({
         severity: "failure",
         package: packageName,
         file,
-        message: `uses the ${kind} ${compactUri(iri, prefixes)}, which no package defines (${count} time${count === 1 ? "" : "s"})`,
+        ...(line === undefined ? {} : { line }),
+        message: `${compactUri(iri, prefixes)} ${message} (used ${count} time${count === 1 ? "" : "s"})`,
       });
     }
   }
@@ -170,11 +238,10 @@ export function checkPackages(
     (total, found) => total + found.sources.length,
     0,
   );
-  const failed = findings.length > 0;
   return {
     step: {
       id: "packages",
-      status: failed ? "fail" : "pass",
+      status: findings.length > 0 ? "fail" : "pass",
       summary: `${fileCount} file(s) in ${packages.length} package(s) read`,
       findings,
     },

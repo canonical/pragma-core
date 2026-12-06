@@ -31,10 +31,13 @@ const skipped = (id: CheckStepId, summary: string): CheckStep => ({
 /** Count the findings across the checks. */
 function summarize(steps: readonly CheckStep[]): CheckData {
   const findings = steps.flatMap((step) => step.findings);
+  const failures = findings.filter(
+    (finding) => finding.severity === "failure",
+  ).length;
   return {
+    passed: failures === 0,
     steps,
-    failures: findings.filter((finding) => finding.severity === "failure")
-      .length,
+    failures,
     warnings: findings.filter((finding) => finding.severity === "warning")
       .length,
   };
