@@ -373,7 +373,7 @@ ex:c1 a ex:Category .
       `{
         component(uri: "ds:global.component.button") {
           _meta {
-            type { uri label isAbstract superclasses { label } }
+            type { uri label isAbstract superclasses { edges { node { label } } } }
             field(name: "name") { inherited property { label acceptanceCriteria } }
             fields { property { label } }
           }
@@ -406,7 +406,7 @@ ex:c1 a ex:Category .
           isAbstract
           instanceCount
           instances(first: 5) { edges { node { uri __typename } } }
-          properties { property { label } required singular inherited }
+          properties { edges { node { property { label } required singular inherited } } }
         }
       }`,
     );

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { dryRunWith, type Effect } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import { generator } from "./monorepo/index.js";
-import { PRAGMA_CORE_CI } from "./shared/ciActions.js";
+import { PRAGMA_CORE_CI } from "./shared/constants.js";
 
 /** The root of this repository, where pragma-core's shared actions live. */
 const repoRoot = path.resolve(

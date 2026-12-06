@@ -7,8 +7,9 @@
 // hardening arrives through options (validationRules, persistedQueries,
 // introspection, hideFieldSuggestions, formatError, onOperation). On top of
 // the seams it applies the hardening domain's safe defaults — query-depth
-// limit (maxDepth), connection page-size clamp, IRI-injection guard, and
-// production error masking (maskErrors) — each tunable or disablable.
+// limit (maxDepth), search-count limit (maxSearches), connection page-size
+// clamp, IRI-injection guard, and production error masking (maskErrors) —
+// each tunable or disablable.
 //
 // Incremental delivery: when enabled and the client accepts multipart/mixed,
 // @defer/@stream responses stream as multipart parts (graphql17 or
@@ -37,7 +38,9 @@ import {
 } from "../lib/execution/index.js";
 import {
   createDepthLimitRule,
+  createSearchLimitRule,
   DEFAULT_MAX_QUERY_DEPTH,
+  DEFAULT_MAX_SEARCHES,
   maskError,
 } from "../lib/hardening/index.js";
 import type { CompilerContext } from "../lib/shared/index.js";
@@ -70,6 +73,12 @@ export interface GraphQLHandlerOptions {
    * recursion that cyclic types otherwise allow.
    */
   maxDepth?: number;
+  /**
+   * Maximum `search` selections per operation (hardening). Default:
+   * DEFAULT_MAX_SEARCHES. Set to 0 to disable. One search reads every
+   * instance's label and description, so aliases would multiply its cost.
+   */
+  maxSearches?: number;
   /** Per-request context factory (fresh DataLoaders per call). */
   context: (request: Request) => CompilerContext | Promise<CompilerContext>;
   /** Extra graphql-js validation rules (static or per-request). */
@@ -213,6 +222,9 @@ export default function createGraphQLHandler(
   // Depth-limit rule (hardening): built once, reused across requests. 0 = off.
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_QUERY_DEPTH;
   const depthRule = maxDepth > 0 ? createDepthLimitRule(maxDepth) : undefined;
+  const maxSearches = options.maxSearches ?? DEFAULT_MAX_SEARCHES;
+  const searchRule =
+    maxSearches > 0 ? createSearchLimitRule(maxSearches) : undefined;
   // Mask internal error messages in production (hardening) unless overridden.
   const shouldMaskErrors = options.maskErrors ?? isProduction();
   const allowArbitrary =
@@ -426,6 +438,9 @@ export default function createGraphQLHandler(
     }
     if (depthRule) {
       rules.push(depthRule);
+    }
+    if (searchRule) {
+      rules.push(searchRule);
     }
     const validationErrors = validate(schema, document, rules);
     if (validationErrors.length > 0) {

@@ -7,7 +7,7 @@
  * runners. The build job stores output tars, check/test jobs fetch them.
  *
  * WHY THIS EXISTS
- * Nx 22's local DB cache doesn't store output files — it only tracks
+ * Nx's local DB cache doesn't store output files — it only tracks
  * metadata. When a different runner restores the DB, Nx reports cache
  * hits but doesn't restore dist/ folders. The self-hosted remote cache
  * API (NX_SELF_HOSTED_REMOTE_CACHE_SERVER) is the only built-in way to
@@ -46,14 +46,14 @@
  *   bunx biome check ci/actions/setup-env/nx-cache-server.ts
  */
 
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   readFileSync,
   utimesSync,
   writeFileSync,
-} from "fs";
-import { execSync } from "child_process";
+} from "node:fs";
 
 const CACHE_DIR = process.env.NX_CACHE_SERVER_DIR || "/tmp/nx-remote-cache";
 const PORT = Number(process.env.NX_CACHE_SERVER_PORT || 9876);
@@ -71,10 +71,12 @@ const hashesWithOutputs = new Set<string>();
  * Inspects a gzip tar to determine if it contains actual build outputs.
  * Nx always includes `terminalOutput` and `code` files in every tar.
  * If those are the only entries, the task produced no output files.
+ *
+ * @note Impure — runs `tar` to list the archive on disk.
  */
 function hasOutputFiles(filePath: string): boolean {
   try {
-    const listing = execSync(`tar -tzf ${filePath}`, {
+    const listing = execFileSync("tar", ["-tzf", filePath], {
       encoding: "utf-8",
       timeout: 5000,
     });
@@ -92,14 +94,19 @@ function hasOutputFiles(filePath: string): boolean {
   }
 }
 
+/**
+ * Serves the Nx self-hosted remote cache API from CACHE_DIR.
+ *
+ * @note Impure — reads, writes and touches the cache files on disk.
+ */
 const server = Bun.serve({
   port: PORT,
   async fetch(req) {
     const url = new URL(req.url);
-    const match = url.pathname.match(/^\/v1\/cache\/(.+)$/);
-    if (!match) return new Response("Not found", { status: 404 });
+    // A hash is one path segment, so no request reaches outside CACHE_DIR.
+    const hash = url.pathname.match(/^\/v1\/cache\/([^/]+)$/)?.at(1);
+    if (!hash) return new Response("Not found", { status: 404 });
 
-    const hash = match[1];
     const filePath = `${CACHE_DIR}/${hash}.tar`;
 
     // Store: Nx sends a gzip tar of the task's outputs after a successful build.

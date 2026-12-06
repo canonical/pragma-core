@@ -39,6 +39,7 @@ import {
   type EntityValue,
   LANG_ARGS,
   type MappedIR,
+  resolveLang,
   SH,
 } from "../shared/index.js";
 
@@ -330,7 +331,7 @@ export default function buildValidationSchema(
         resolve: (e, args: { lang?: string | null }) =>
           describeValidationResult(e.result, {
             prefixes,
-            lang: args.lang ?? DEFAULT_LANG,
+            lang: resolveLang(args),
           }).message,
       },
     }),

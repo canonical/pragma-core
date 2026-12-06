@@ -15,4 +15,4 @@ runs:
       id: diff
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: ${{ github.action_path }}/detect-census-diff.sh
+      run: '"$GITHUB_ACTION_PATH/detect-census-diff.sh"'

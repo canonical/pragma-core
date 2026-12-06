@@ -31,5 +31,5 @@ jobs:
     secrets: inherit # zizmor: ignore[secrets-inherit]
     with:
       trigger: Manual
-      allow_shrink: ${{ inputs.allow_shrink }}
-      allow_malformed_rows: ${{ inputs.allow_malformed_rows }}
+      allow-shrink: ${{ inputs.allow_shrink }}
+      allow-malformed-rows: ${{ inputs.allow_malformed_rows }}

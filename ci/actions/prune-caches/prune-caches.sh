@@ -58,7 +58,7 @@ while IFS=$'\t' read -r id size key why; do
   deleted=$((deleted + 1))
 done <<< "$doomed"
 
-gib() { awk -v b="$1" 'BEGIN { printf "%.2f GiB", b / 1073741824 }'; }
+format_gib() { awk -v b="$1" 'BEGIN { printf "%.2f GiB", b / 1073741824 }'; }
 verb="Deleted"
 [ "$dry_run" = "true" ] && verb="Would delete"
-echo "$verb $deleted of $count caches, $(gib "$freed") of $(gib "$total_bytes"); $(gib $((total_bytes - freed))) remain."
+echo "$verb $deleted of $count caches, $(format_gib "$freed") of $(format_gib "$total_bytes"); $(format_gib $((total_bytes - freed))) remain."

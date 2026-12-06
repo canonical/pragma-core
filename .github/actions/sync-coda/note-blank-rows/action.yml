@@ -5,4 +5,4 @@ runs:
   steps:
     - name: Write the note
       shell: bash
-      run: ${{ github.action_path }}/note-blank-rows.sh
+      run: '"$GITHUB_ACTION_PATH/note-blank-rows.sh"'

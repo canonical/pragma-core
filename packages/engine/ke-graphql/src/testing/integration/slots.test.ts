@@ -29,7 +29,7 @@ afterAll(() => cleanup());
 
 const FACT = "name value node { uri }";
 const SLOTS = `slots {
-  label category description
+  label category description { text }
   facts { ${FACT} }
   location { ${FACT} } parent { ${FACT} } status { ${FACT} } version { ${FACT} }
 }`;
@@ -62,7 +62,7 @@ describe("slots from rules in the graph", () => {
     expect(await slotsOf("button")).toEqual({
       label: "Button",
       category: "Block",
-      description: "Starts an action.",
+      description: { text: "Starts an action." },
       // heading and summary answered label and description, alias is
       // multi-valued: what is left, by field name.
       facts: [
@@ -118,13 +118,16 @@ describe("slots from rules in the graph", () => {
   it("reads description and fact values in the requested language", async () => {
     const data = await run(
       `{ node(id: "${EX}button") { _meta { slots {
-          fr: description(lang: "fr")
+          fr: description(lang: "fr") { text }
           location { value(lang: "fr") }
         } } } }`,
     );
     expect(data.node).toEqual({
       _meta: {
-        slots: { fr: "Lance une action.", location: { value: `${EX}global` } },
+        slots: {
+          fr: { text: "Lance une action." },
+          location: { value: `${EX}global` },
+        },
       },
     });
   });
@@ -179,7 +182,7 @@ describe("slots from the defaults alone", () => {
     expect(await slotsOf("first")).toEqual({
       label: "First note",
       category: "Note",
-      description: "Defined, not commented.",
+      description: { text: "Defined, not commented." },
       facts: [],
       location: null,
       parent: {
@@ -194,7 +197,7 @@ describe("slots from the defaults alone", () => {
 
   it("prefers skos:broader, and resolves IRIs that name a class", async () => {
     const second = (await slotsOf("second")) as Record<string, unknown>;
-    expect(second.description).toBe("Described only.");
+    expect(second.description).toEqual({ text: "Described only." });
     expect(second.parent).toEqual({
       name: "broader",
       value: `${EX}Block`,
@@ -267,7 +270,7 @@ describe("slots on values that are not ordinary entities", () => {
         slots: {
           label: "Block",
           category: "Class",
-          description: "A unit of interface.",
+          description: { text: "A unit of interface." },
           facts: [],
           location: null,
           parent: null,
@@ -791,7 +794,7 @@ describe("a store that never resolves", () => {
         contextValue: result.createContext(new Promise<never>(() => {})),
         source: `{ ontologyClass(uri: "ex:Block") {
           uri isAbstract instanceCount superclass { uri }
-          properties { name property { label } }
+          properties { edges { node { name property { label } } } }
         } }`,
       });
       expect(answer.errors).toBeUndefined();

@@ -626,6 +626,7 @@ ex:note rdfs:label "an unrelated triple" .
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "search",
       "validation",
     ]);
     expect(result.sdl).toContain("type EntityMeta");

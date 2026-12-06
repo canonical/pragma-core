@@ -271,7 +271,7 @@ describe("lazy store (the TBox structure needs no store)", () => {
     // TBox: resolves while the store promise is still pending.
     const tbox = await graphql({
       schema: result.schema,
-      source: `{ ontologyClass(uri: "http://example.org/Thing") { isAbstract properties { property { label } } } }`,
+      source: `{ ontologyClass(uri: "http://example.org/Thing") { isAbstract properties { edges { node { property { label } } } } } }`,
       contextValue: ctx,
     });
     expect(tbox.errors).toBeUndefined();
@@ -414,7 +414,7 @@ describe("store-free TBox (tboxLoader removed)", () => {
       schema: result.schema,
       source: `{
         ontologyProperty(uri: "https://ds.canonical.com/name") { acceptanceCriteria }
-        ontologyClass(uri: "https://ds.canonical.com/Component") { isAbstract superclasses { label } }
+        ontologyClass(uri: "https://ds.canonical.com/Component") { isAbstract superclasses { edges { node { label } } } }
       }`,
       contextValue: ctx,
     });

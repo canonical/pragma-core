@@ -23,7 +23,7 @@ import {
 const SLOTS_SELECTION = `slots {
   label
   category
-  description
+  description { text }
   facts { name value node { uri } }
   location { name value node { uri } }
   parent { name value node { uri } }
@@ -70,7 +70,7 @@ describe("the slots, as the network's rules and the defaults give them", () => {
     expect(await slotsOf(MULTILINGUAL_ENTITY_URI)).toEqual({
       label: "Northgate",
       category: "Station",
-      description: "The northern terminus.",
+      description: { text: "The northern terminus." },
       facts: [{ name: "platformCount", value: "4", node: null }],
       location: {
         name: "inZone",
@@ -99,7 +99,7 @@ describe("the slots, as the network's rules and the defaults give them", () => {
     expect(await slotsOf(`${METRO_NAMESPACE}north-line`)).toEqual({
       label: "North Line",
       category: "Line",
-      description: "Northgate to Marsh End, via the old cutting.",
+      description: { text: "Northgate to Marsh End, via the old cutting." },
       facts: [
         { name: "serviceStatus", value: "running", node: null },
         { name: "timetable", value: "2026-12", node: null },
@@ -216,7 +216,7 @@ describe("a class added to the network gets every slot with no code change", () 
   const expected = {
     label: "North Depot",
     category: "Depot",
-    description: "Where the North Line sleeps.",
+    description: { text: "Where the North Line sleeps." },
     facts: [
       { name: "capacity", value: "24", node: null },
       { name: "stage", value: "open", node: null },

@@ -21,7 +21,7 @@ tag_prefix="${2?tag_prefix argument is required}"
 force_publish="${3:?force_publish argument is required}"
 regenerate_command="${4:?regenerate_command argument is required}"
 
-step() {
+start_group() {
   echo "::endgroup::"
   echo "::group::$1"
 }
@@ -44,7 +44,7 @@ version="$(jq -r '.version' lerna.json)"
 # range is. It runs BEFORE the lockfile update so `bun install` resolves
 # against the corrected ranges. Anything it cannot repair — an unparseable
 # range states an intent no rule can infer — survives to fail the guard.
-step "Repair sibling ranges lerna does not rewrite"
+start_group "Repair sibling ranges lerna does not rewrite"
 bun run check:ranges --fix
 
 # `lerna version` updates package numbers, so we must update the root lockfile.
@@ -58,20 +58,20 @@ bun run check:ranges --fix
 # Still true of Bun 1.4.2; the upstream fix is proposed in
 # https://github.com/oven-sh/bun/pull/41931. Drop the second install once
 # the pinned Bun includes it.
-step "Update lockfile"
+start_group "Update lockfile"
 bun install --ignore-scripts
 bun install --ignore-scripts
 
 # Lerna may introduce slight formatting changes to the package.json files.
 # This can be removed once https://github.com/lerna/lerna/issues/4117 is closed.
-step "Apply formatting fixes"
+start_group "Apply formatting fixes"
 bun run check:fix
 
 # The repository's own release data, regenerated for the new version so the
 # tagged commit carries it. The command is the caller's regenerate-command
 # input, written in its own tag.yml: the one step of this action that differs
 # between repositories.
-step "Regenerate release data"
+start_group "Regenerate release data"
 echo "$regenerate_command"
 RELEASE_VERSION="$version" bash -euo pipefail -c "$regenerate_command"
 
@@ -91,9 +91,9 @@ RELEASE_VERSION="$version" bash -euo pipefail -c "$regenerate_command"
 # BEFORE this action, on the pre-bump tree, where every range is still
 # correct. Nor can the pull request checks — this commit is pushed straight to main by
 # release.sh and never sees a pull request.
-step "Verify the bump left every workspace sibling range satisfiable"
+start_group "Verify the bump left every workspace sibling range satisfiable"
 bun run check:ranges
 
-step "Commit and tag ${tag_prefix}${version}"
+start_group "Commit and tag ${tag_prefix}${version}"
 "$SCRIPT_DIR/git-commit.sh" "${tag_prefix}${version}"
 echo "::endgroup::"

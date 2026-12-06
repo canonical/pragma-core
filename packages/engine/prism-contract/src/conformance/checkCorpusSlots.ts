@@ -1,8 +1,3 @@
-/**
- * Checking a provider serving the conformance corpus: does it answer every
- * slot of every node exactly as the corpus expects?
- */
-
 import { CONFORMANCE_CORPUS } from "./corpus.js";
 import type {
   CheckCorpusSlotsOptions,
@@ -21,7 +16,8 @@ const QUERY = `query ConformanceSlots($id: ID!) {
       slots {
         label labelFr: label(lang: "fr")
         category categoryFr: category(lang: "fr")
-        description descriptionFr: description(lang: "fr")
+        description { text mentions { uri } }
+        descriptionFr: description(lang: "fr") { text }
         facts { ${FACT} }
         location { ${FACT} } parent { ${FACT} } status { ${FACT} } version { ${FACT} }
       }
@@ -77,10 +73,10 @@ const localName = (iri: string): string =>
  *
  * @note Impure: runs one operation per node through `execute`.
  */
-export const checkCorpusSlots = async (
+export default async function checkCorpusSlots(
   execute: ConformanceExecute,
   options: CheckCorpusSlotsOptions = {},
-): Promise<string[]> => {
+): Promise<string[]> {
   const expectations: [string, ConformanceSlots][] = [
     ...Object.entries(CONFORMANCE_CORPUS.required),
     ...(options.optional ?? []).flatMap((option) =>
@@ -140,8 +136,17 @@ export const checkCorpusSlots = async (
         labelFr: expected.labelFr,
         category: expected.category,
         categoryFr: expected.categoryFr,
-        description: expected.description,
-        descriptionFr: expected.descriptionFr,
+        description:
+          expected.description === null
+            ? null
+            : {
+                text: expected.description,
+                mentions: expected.mentions.map((uri) => ({ uri })),
+              },
+        descriptionFr:
+          expected.descriptionFr === null
+            ? null
+            : { text: expected.descriptionFr },
         facts,
         location: answer(expected.location),
         parent: answer(expected.parent),
@@ -155,4 +160,4 @@ export const checkCorpusSlots = async (
     }
   }
   return failures;
-};
+}

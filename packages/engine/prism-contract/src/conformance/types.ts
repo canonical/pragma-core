@@ -59,7 +59,16 @@ export interface ConformanceProperty {
 /** A node of the corpus: its class and every value it holds, by predicate. */
 export interface ConformanceNode {
   readonly iri: string;
+  /**
+   * The class it is served as: of the classes it is asserted with, the one
+   * with the most ancestors, then the least IRI in code-point order.
+   */
   readonly type: string;
+  /**
+   * Every class it is asserted with, in the order they are written, when
+   * there is more than `type`.
+   */
+  readonly types?: readonly string[];
   readonly values: Readonly<Record<string, readonly ConformanceValue[]>>;
 }
 
@@ -92,6 +101,8 @@ export interface ConformanceSlots {
   readonly categoryFr: string;
   readonly description: string | null;
   readonly descriptionFr: string | null;
+  /** The IRIs of the things `description` mentions, in order. */
+  readonly mentions: readonly string[];
   readonly facts: readonly ConformanceFact[];
   readonly location: ConformanceFact | null;
   readonly parent: ConformanceFact | null;
@@ -113,6 +124,15 @@ export interface CheckCorpusSlotsOptions {
   readonly optional?: readonly ConformanceOption[];
 }
 
+/** One search and every thing it must find, best match first. */
+export interface ConformanceSearch {
+  readonly text: string;
+  /** `search(lang:)`; the default when absent. */
+  readonly lang?: string;
+  /** The IRIs found, in order, at most one full page. */
+  readonly matches: readonly string[];
+}
+
 /** A small graph, and the slots every provider must answer for each node. */
 export interface ConformanceCorpus {
   /** The namespace every corpus term lives in. */
@@ -124,6 +144,12 @@ export interface ConformanceCorpus {
   readonly nodes: readonly ConformanceNode[];
   /** What every provider must answer, by node. */
   readonly required: Readonly<Record<string, ConformanceSlots>>;
+  /** The superclasses each class lists, in order, by class. */
+  readonly superclasses: Readonly<Record<string, readonly string[]>>;
+  /** The subclasses each class lists, in order, by class. */
+  readonly subclasses: Readonly<Record<string, readonly string[]>>;
+  /** Searches, and the things each finds, in order. */
+  readonly search: readonly ConformanceSearch[];
   /** What a provider that implements an option must answer, by node. */
   readonly optional: Readonly<
     Record<ConformanceOption, Readonly<Record<string, ConformanceSlots>>>
@@ -146,4 +172,21 @@ export interface ContractFieldSample {
   readonly ontologyProperty: string;
   /** A field name of the entity's class, for `EntityMeta.field(name:)`. */
   readonly field: string;
+  /** A text that finds at least one thing, for `search(text:)`. */
+  readonly search: string;
+}
+
+/** How a check reaches one connection: its operation, variables and place. */
+export interface PagedTarget {
+  /** What the failures name. */
+  readonly label: string;
+  /**
+   * An operation that declares `$first: Int` and `$after: String`, passes them
+   * to the connection, and selects it with `PAGE_SELECTION`, or with the same
+   * selection aliasing another key as `uri`.
+   */
+  readonly source: string;
+  readonly variables: Readonly<Record<string, unknown>>;
+  /** The connection in the result's data, or null when it is missing. */
+  readonly read: (data: Readonly<Record<string, unknown>>) => unknown;
 }
