@@ -5,4 +5,5 @@
 ds:global.modifier.contrasted a ds:SurfaceModifier;
     ds:name "Contrasted";
     ds:summary "";
+    ds:sort 4.0;
     ds:modifierFamily ds:global.modifier_family.surface.

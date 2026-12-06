@@ -101,6 +101,15 @@ ds:Group
     ds:sort 2.5 ;
     skos:definition "A set of sibling UIBlocks documented and used together as a collective unit, where the collection itself carries design-system identity distinct from its members (e.g. a coherent icon set, a family of related chips). Distinct from a Layout (which arranges space) and a Pattern (a single situated solution): a Group's identity is the collection." .
 
+# ds:variantOf and ds:hasVariant already say a variant is a UI block (their
+# domain and range are ds:UIBlock); the source data types its variants with
+# this class, which is declared here so they are recognised as blocks.
+ds:Variant
+    a owl:Class ;
+    rdfs:subClassOf ds:UIBlock ;
+    rdfs:label "Variant" ;
+    skos:definition "A UI block that is a variant of a base block, by the '+' naming convention (e.g. Tooltip+Dense is a variant of Tooltip): a modifier-style derivative rather than a prefixed specialisation. See ds:variantOf." .
+
 ###############################################################################
 # 3. OTHER CORE CLASSES
 ###############################################################################

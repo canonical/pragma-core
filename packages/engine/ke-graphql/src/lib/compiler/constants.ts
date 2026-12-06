@@ -64,6 +64,12 @@ export const SH_MAX_COUNT = `${SH}maxCount`;
 export const SH_OR = `${SH}or`;
 /** sh:in predicate IRI. */
 export const SH_IN = `${SH}in`;
+/** sh:severity predicate IRI. */
+export const SH_SEVERITY = `${SH}severity`;
+/** sh:Violation severity IRI, the default when a shape states none. */
+export const SH_VIOLATION = `${SH}Violation`;
+/** sh:deactivated predicate IRI. */
+export const SH_DEACTIVATED = `${SH}deactivated`;
 
 /** xsd:pattern facet IRI (custom datatype restrictions). */
 export const XSD_PATTERN = `${XSD}pattern`;
