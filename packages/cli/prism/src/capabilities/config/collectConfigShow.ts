@@ -9,7 +9,7 @@
 
 import type {
   PackDeclaration,
-  PragmaConfig,
+  ResolvedConfig,
 } from "../../kernel/config/index.js";
 import { readConfig } from "../../kernel/config/index.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
@@ -37,7 +37,7 @@ function nameAndSourceOnly(pack: PackDeclaration): PackDeclaration {
  * ~2.7k tokens of query text: the largest payload in the surface, for its least
  * useful content.
  */
-function withoutStoryBodies(config: PragmaConfig): PragmaConfig {
+function withoutStoryBodies(config: ResolvedConfig): ResolvedConfig {
   const { stories, ...rest } = config;
   return {
     ...rest,

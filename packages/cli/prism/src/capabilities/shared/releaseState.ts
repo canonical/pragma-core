@@ -28,7 +28,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PACKAGE_NAME } from "../../constants.js";
 import type { ConfigLayers } from "../../kernel/config/types.js";
-import { installedDistribution } from "../../kernel/distribution/registry.js";
+import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";
 import {
   type PackageRef,
@@ -173,22 +173,7 @@ function commitsFromSourceRef(sourceRef: string): Record<string, string> {
  * would always report as clean.
  */
 function findCliRoot(): string | undefined {
-  let root: string | undefined;
-  let dir = dirname(fileURLToPath(installedDistribution().package.url));
-  for (;;) {
-    const manifest = join(dir, "package.json");
-    if (existsSync(manifest)) {
-      try {
-        if (JSON.parse(readFileSync(manifest, "utf-8")).name === PACKAGE_NAME)
-          root = dir;
-      } catch {
-        // An unreadable package.json is not ours; keep walking.
-      }
-    }
-    const parent = dirname(dir);
-    if (parent === dir) return root;
-    dir = parent;
-  }
+  return packageRoot();
 }
 
 /** `git -C <dir> …` with a short timeout; `undefined` on any failure. */

@@ -17,15 +17,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { asPragmaError } from "../../kernel/error/fromTaskError.js";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { mapExitCode } from "../../kernel/project/cli/exitCodes.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
-import { projectMcp } from "../../testing/helpers/projectMcp.js";
-import { createVerbs } from "./create.verb.js";
-import { createModule } from "./index.js";
+import { createVerbs } from "../../../../prism/src/capabilities/create/create.verb.js";
+import { createModule } from "../../../../prism/src/capabilities/create/index.js";
+import { asPragmaError } from "../../../../prism/src/kernel/error/fromTaskError.js";
+import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
+import { mapExitCode } from "../../../../prism/src/kernel/project/cli/exitCodes.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
+import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
+import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
 
 const FLAGS: GlobalFlags = {
   llm: false,

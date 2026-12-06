@@ -9,6 +9,7 @@
  * test that passes here passes on the machinery alone.
  */
 
+import { fileURLToPath } from "node:url";
 import pkg from "../../package.json" with { type: "json" };
 import type {
   Distribution,
@@ -85,7 +86,10 @@ export const testDistribution: Distribution = {
     engines: { node: ">=24" },
     url: import.meta.url,
   },
-  skillsDir: new URL("./fixtures/example/bundled-skills/", import.meta.url),
+  // Absolute: the example is no installed package with a root of its own.
+  skillsDir: fileURLToPath(
+    new URL("./fixtures/example/bundled-skills", import.meta.url),
+  ),
   ...(() => {
     const embedded = exampleSnapshot();
     return embedded === undefined ? {} : { embedded };

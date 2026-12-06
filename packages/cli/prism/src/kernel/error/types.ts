@@ -32,7 +32,7 @@ interface Recovery {
 }
 
 /** Raw data payload used to construct a {@link PragmaError}. */
-interface PragmaErrorData {
+interface ErrorData {
   /** Machine-readable error classification. */
   code: ErrorCode;
   /** Human-readable error message. */
@@ -80,4 +80,4 @@ interface ErrorPayload {
   readonly filters?: Record<string, string>;
 }
 
-export type { ErrorCode, ErrorPayload, PragmaErrorData, Recovery };
+export type { ErrorCode, ErrorData, ErrorPayload, Recovery };

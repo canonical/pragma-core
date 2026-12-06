@@ -14,7 +14,7 @@ export type {
   Channel,
   PackDeclaration,
   PackSource,
-  PragmaConfig,
+  ResolvedConfig,
 } from "./kernel/config/types.js";
 // — Distribution authoring ——————————————————————————————————————————————————
 export type {
@@ -37,8 +37,8 @@ export type {
 // — Error model —————————————————————————————————————————————————————————————
 export type {
   ErrorCode,
+  ErrorData,
   ErrorPayload,
-  PragmaErrorData,
   Recovery,
 } from "./kernel/error/types.js";
 // — Spec grammar ———————————————————————————————————————————————————————————

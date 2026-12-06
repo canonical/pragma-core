@@ -33,12 +33,12 @@ import {
   type TreeSnapshot,
 } from "@canonical/summon-core/testing";
 import { describe, expect, it } from "vitest";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
-import { blankCanonicalRanges } from "../../testing/helpers/blankCanonicalRanges.js";
-import { createVerbs } from "./create.verb.js";
+import { createVerbs } from "../../../../prism/src/capabilities/create/create.verb.js";
+import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
+import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
+import { blankCanonicalRanges } from "../../../../prism/src/testing/helpers/blankCanonicalRanges.js";
 
 const FLAGS: GlobalFlags = {
   llm: false,
@@ -82,7 +82,9 @@ async function produceSummon(
   framework: string,
   answers: Readonly<Record<string, unknown>>,
 ): Promise<TreeSnapshot> {
-  const { pickGenerator } = await import("./pickGenerator.js");
+  const { pickGenerator } = await import(
+    "../../../../prism/src/capabilities/create/pickGenerator.js"
+  );
   // pickGenerator is keyed by FULL COMMAND PATH now; this surface still
   // thinks in kind+framework, so map first (exactly as runCreate does).
   const commandPath =

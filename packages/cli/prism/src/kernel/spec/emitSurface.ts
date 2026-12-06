@@ -9,6 +9,7 @@
  */
 
 import { BIN_NAME, PROJECT_CONFIG_FILENAME } from "../../constants.js";
+import { installedDistribution } from "../distribution/registry.js";
 import type { CapabilityModule, ParamSpec, VerbSpec } from "./types.js";
 
 /** kebab-case a camelCase param name for its flag form (`allTiers` -> `all-tiers`). */
@@ -18,11 +19,13 @@ export function kebabCase(name: string): string {
 
 /**
  * The ceiling on the whole MCP tool catalogue (name + description + input
- * schema per tool, ~4 characters a token). ONE constant: the emitted surface
- * states it, the covenant freezes it, and the eval case enforces it. Set from
- * measurement plus about a tenth — `BUDGETS.md` records each raise.
+ * schema per tool, ~4 characters a token): the distribution's
+ * `catalogueBudget`, or 9600. ONE value: the emitted surface states it, the
+ * covenant freezes it, and the eval case enforces it against the
+ * distribution's own catalogue.
  */
-export const CONDENSED_SDL_TOKEN_BUDGET = 9600;
+export const CONDENSED_SDL_TOKEN_BUDGET: number =
+  installedDistribution().config.catalogueBudget ?? 9600;
 
 /** The MCP tool name for a verb path (`["config","show"]` -> `config_show`). */
 export function toolName(path: readonly [string, string?]): string {

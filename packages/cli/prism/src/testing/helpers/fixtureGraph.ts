@@ -35,7 +35,7 @@ import { PROJECT_CONFIG_FILENAME, VERSION } from "../../constants.js";
 import type {
   ConfigLayers,
   PackDeclaration,
-  PragmaConfig,
+  ResolvedConfig,
 } from "../../kernel/config/types.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import { createQueryFacade } from "../../kernel/runtime/facade.js";
@@ -59,7 +59,7 @@ export interface FixtureGraphOptions {
    * `{ tier: "apps/lxd", channel: "prerelease" }`. `packs` is always set by
    * this helper (to the fixture package) — do not override it here.
    */
-  readonly config?: Omit<Partial<PragmaConfig>, "packs">;
+  readonly config?: Omit<Partial<ResolvedConfig>, "packs">;
   /**
    * `stories/*.json` the fixture PACKAGE ships, as raw text keyed by file name
    * — deliberately raw, so a test can ship malformed or schema-invalid content

@@ -78,7 +78,6 @@ import {
   resolve,
   sep,
 } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   deleteFile,
   mkdir,
@@ -296,7 +295,7 @@ export function withinAnyRoot(
  */
 const BUNDLED_DIR_SEGMENT: string | undefined = (() => {
   const declared = installedDistribution().skillsDir;
-  return declared === undefined ? undefined : basename(fileURLToPath(declared));
+  return declared === undefined ? undefined : basename(declared);
 })();
 
 /**

@@ -29,7 +29,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative, sep } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execute } from "@canonical/summon-core";
 import { collectUndos, dryRun, type Effect, type Task } from "@canonical/task";
@@ -42,6 +42,7 @@ import {
   VERSION,
 } from "../../constants.js";
 import { emitScripts } from "../../kernel/completion/emitScripts.js";
+import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { asPragmaError } from "../../kernel/error/fromTaskError.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
@@ -209,7 +210,7 @@ afterEach(() => {
  * the distribution's own.
  */
 const BUNDLED_DIR = basename(
-  fileURLToPath(installedDistribution().skillsDir ?? new URL("file:///")),
+  resolve(packageRoot() ?? "/", installedDistribution().skillsDir ?? ""),
 );
 
 describe("setup completions", () => {

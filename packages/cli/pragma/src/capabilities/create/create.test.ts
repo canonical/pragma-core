@@ -19,16 +19,22 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import chalk from "chalk";
 import { describe, expect, it } from "vitest";
-import { PragmaError } from "../../kernel/error/PragmaError.js";
+import {
+  CREATE_BINDINGS,
+  CREATE_SURFACE,
+} from "../../../../prism/src/capabilities/create/constants.js";
+import {
+  createVerbs,
+  isModuleNotFound,
+} from "../../../../prism/src/capabilities/create/create.verb.js";
+import { createModule } from "../../../../prism/src/capabilities/create/index.js";
+import { PragmaError } from "../../../../prism/src/kernel/error/PragmaError.js";
 import {
   executeVerb,
   type MutationFlags,
-} from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import { CREATE_BINDINGS, CREATE_SURFACE } from "./constants.js";
-import { createVerbs, isModuleNotFound } from "./create.verb.js";
-import { createModule } from "./index.js";
+} from "../../../../prism/src/kernel/project/cli/dispatch.js";
+import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
+import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
 
 const FLAGS: GlobalFlags = {
   llm: false,
@@ -595,7 +601,7 @@ describe("projection fidelity — the committed surface IS the live generators (
   it("every committed entry deep-equals projectGenerator over the live generator", async () => {
     const [{ projectGenerator }, { pickGenerator }] = await Promise.all([
       import("@canonical/summon-core/projection"),
-      import("./pickGenerator.js"),
+      import("../../../../prism/src/capabilities/create/pickGenerator.js"),
     ]);
     const declaredPaths = CREATE_BINDINGS.flatMap((binding) => binding.paths);
     expect(Object.keys(CREATE_SURFACE).sort()).toEqual(
@@ -621,7 +627,9 @@ describe("projection fidelity — the committed surface IS the live generators (
     // exit 0) with every suite green. This cell ties the claim to the
     // DECLARATION: every `positional: true` text prompt on the declared
     // bindings' live generators must reject both escape classes.
-    const { pickGenerator } = await import("./pickGenerator.js");
+    const { pickGenerator } = await import(
+      "../../../../prism/src/capabilities/create/pickGenerator.js"
+    );
     const declaredPaths = CREATE_BINDINGS.flatMap((binding) => binding.paths);
     const audited: string[] = [];
     for (const commandPath of declaredPaths) {
@@ -802,7 +810,9 @@ describe("declared generator bindings (PROTECTED)", () => {
   // generator maps — is checked here.
 
   it("every declared path resolves to a generator whose meta.name IS the path", async () => {
-    const { pickGenerator } = await import("./pickGenerator.js");
+    const { pickGenerator } = await import(
+      "../../../../prism/src/capabilities/create/pickGenerator.js"
+    );
     // `meta.name` is the generator's OWN identity, so a swapped path or a
     // path the map does not carry turns this red — which `toBeDefined()`
     // on a non-nullable return could not.
