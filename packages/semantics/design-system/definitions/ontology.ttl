@@ -4,7 +4,6 @@
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
 @prefix ds:    <https://ds.canonical.com/> .
-@prefix graphql: <https://pragma.canonical.com/graphql#> .
 
 # Ontology Declaration
 ds: a owl:Ontology ;
@@ -48,20 +47,17 @@ ds:SemverString
 
 ds:Entity
     a owl:Class ;
-    graphql:abstract true ;
     rdfs:label "Entity" ;
     skos:definition "Abstract root class for all design system entities. Provides common properties (name, summary) inherited by all classes." .
 
 ds:UIElement
     a owl:Class ;
-    graphql:abstract true ;
     rdfs:subClassOf ds:Entity ;
     rdfs:label "UI Element" ;
     skos:definition "Base class for all visual and interactive design system elements" .
 
 ds:UIBlock
     a owl:Class ;
-    graphql:abstract true ;
     rdfs:subClassOf ds:UIElement ;
     rdfs:label "UI Block" ;
     skos:definition "A category of visual or abstract entity that fulfills a particular role in composing user interfaces" .
@@ -120,7 +116,6 @@ ds:Variant
 
 ds:Modifier
     a owl:Class ;
-    graphql:abstract true ;
     rdfs:subClassOf ds:UIElement ;
     rdfs:label "Modifier" ;
     skos:definition "An intentional, non-essential (without altering its identity) variation in how a UI block is perceived or understood, without changing what users can do with it." .
@@ -167,7 +162,6 @@ ds:SemanticModifier
 
 ds:Property
     a owl:Class ;
-    graphql:embeddable true ;
     rdfs:subClassOf ds:Entity ;
     rdfs:label "Property" ;
     skos:definition "A configurable property of a UI Block" .
@@ -204,7 +198,6 @@ ds:TagCategory
 
 ds:ChangeLogEntry
     a owl:Class ;
-    graphql:embeddable true ;
     rdfs:subClassOf ds:Entity ;
     rdfs:label "Change Log Entry" ;
     skos:definition "A single dated record of a change to a UIBlock, with a timestamp, the change description, an owner, an optional GitHub link, and a change type." .
@@ -713,7 +706,6 @@ ds:libraryTier
 
 ds:TokenBinding
     a owl:Class ;
-    graphql:embeddable true ;
     rdfs:label "Token Binding" ;
     skos:definition "One symbol a UIBlock consumes, at one node of one tree, for one style key, in one interaction state, at one rank of the fallback order. A record is a blank node in the block's own per-instance file; its identity is the six-tuple (block, viaBlock, node, styleKey, styleState, rank) and ds:consumesSymbol is functionally determined by it." ;
     ds:acceptanceCriteria "Derived by deriveTokenBindings from the block's ds:anatomyDsl literal and the transitive closure of its uri: references. Never hand-asserted." .

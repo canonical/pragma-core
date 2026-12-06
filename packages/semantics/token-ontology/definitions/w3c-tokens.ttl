@@ -8,7 +8,6 @@
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix w3c-tokens: <https://dt.canonical.com/w3c-tokens/> .
-@prefix graphql: <https://pragma.canonical.com/graphql#> .
 
 # Ontology Declaration
 w3c-tokens: a owl:Ontology ;
@@ -221,7 +220,6 @@ w3c-tokens:defs
 
 w3c-tokens:TokenType
     a owl:Class ;
-    graphql:abstract false ;
     rdfs:label "Token Type" ;
     skos:definition "A value type the specification defines for design tokens." .
 
