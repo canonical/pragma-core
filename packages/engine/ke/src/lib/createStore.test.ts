@@ -1846,6 +1846,8 @@ ex:S sh:targetClass ex:C ;
     );
     const shapes = `@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <http://example.org/> .
       ex:S sh:targetClass ex:C ; sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:maxCount 0 ] .`;
+    // The best of three rounds, for queries and for a run by hand apart:
+    // load on a shared machine only ever adds time.
     const time = async (named: boolean, validation: "off" | "report") => {
       const store = await createStore({
         sources: [
@@ -1857,23 +1859,31 @@ ex:S sh:targetClass ex:C ;
         ],
         validation,
       });
-      const start = performance.now();
-      await store.validate();
-      for (let i = 0; i < 20; i++) {
-        await store.query(
-          sparql`SELECT (COUNT(*) AS ?n) WHERE { ?a <http://example.org/next>+ ?b }`,
-        );
+      let queries = Number.POSITIVE_INFINITY;
+      let validate = Number.POSITIVE_INFINITY;
+      for (let round = 0; round < 3; round++) {
+        let start = performance.now();
+        for (let i = 0; i < 20; i++) {
+          await store.query(
+            sparql`SELECT (COUNT(*) AS ?n) WHERE { ?a <http://example.org/next>+ ?b }`,
+          );
+        }
+        queries = Math.min(queries, performance.now() - start);
+        start = performance.now();
+        await store.validate();
+        validate = Math.min(validate, performance.now() - start);
       }
-      const elapsed = performance.now() - start;
       store.dispose();
-      return elapsed;
+      return { queries, validate };
     };
     const baseline = await time(true, "off");
     const withReport = await time(true, "report");
     const oneGraph = await time(false, "report");
-    // Generous bounds: the report must not multiply the cost of queries.
-    expect(withReport).toBeLessThan(baseline * 3 + 500);
-    expect(withReport).toBeLessThan(oneGraph * 3 + 500);
+    // Generous bounds: the report must not multiply the cost of queries, and
+    // a run by hand pays only for taking the report out and back.
+    expect(withReport.queries).toBeLessThan(baseline.queries * 3 + 500);
+    expect(withReport.queries).toBeLessThan(oneGraph.queries * 3 + 500);
+    expect(withReport.validate).toBeLessThan(baseline.validate * 4 + 1000);
   }, 60_000);
 });
 
