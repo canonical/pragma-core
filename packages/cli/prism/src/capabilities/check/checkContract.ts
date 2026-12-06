@@ -66,38 +66,70 @@ interface ClassSample {
   readonly search: string;
 }
 
-/** The longest text the engine searches for. */
+/** The longest text the engine searches for, in UTF-16 code units. */
 const MAX_SEARCH_TEXT = 256;
+
+/**
+ * The most pages one list is read in: 1,000 pages of 100, far beyond any
+ * graph a site serves, so a provider whose cursors never end stops here.
+ */
+const MAX_PAGES = 1_000;
+
+/** The selection of a page's flags. */
+const PAGE_INFO = "pageInfo { hasNextPage endCursor }";
 
 /** The namespaces the provider serves. */
 const PREFIXES_QUERY = "{ ontologies { prefix } }";
 
+/** A namespace's first property, for a sample with no field of its own. */
+const PROPERTY_QUERY = `query ($prefix: String!) {
+  ontology(prefix: $prefix) { properties(first: 1) { edges { node { uri } } } }
+}`;
+
 /**
  * One page of a namespace's classes, with their first instances and the
- * names the samples need. Each list is a connection: the classes are walked
- * page by page, and a class's subclasses and properties read as one page of
- * the largest size.
+ * names the samples need: the first page of each class's subclasses and
+ * properties, whose further pages {@link CLASS_LIST_QUERY} reads.
  */
 const CLASSES_QUERY = `query ($prefix: String!, $after: String) {
   ontology(prefix: $prefix) {
-    properties(first: 1) { edges { node { uri } } }
-    classes(first: 100, after: $after) {
+    list: classes(first: 100, after: $after) {
       edges { node {
         uri
         isAbstract
         instanceCount
-        subclasses(first: 100) { edges { node { uri } } }
-        properties(first: 100) { edges { node { name property { uri } } } }
+        subclasses(first: 100) { edges { node { uri } } ${PAGE_INFO} }
+        properties(first: 100) { edges { node { name property { uri } } } ${PAGE_INFO} }
         instances(first: ${INSTANCES_PER_CLASS}) { edges { node { uri _meta { slots { label } } } } }
       } }
-      pageInfo { hasNextPage endCursor }
+      ${PAGE_INFO}
     }
   }
 }`;
 
-/** The edges of a connection, as the queries select them. */
-interface Edges<T> {
+/** One further page of a class's subclasses or properties. */
+const CLASS_LIST_QUERY = (field: "subclasses" | "properties"): string =>
+  `query ($uri: String!, $after: String) {
+  ontologyClass(uri: $uri) {
+    list: ${field}(first: 100, after: $after) { edges { node { ${
+      field === "subclasses" ? "uri" : "name property { uri }"
+    } } } ${PAGE_INFO} }
+  }
+}`;
+
+/** One page of a connection, as the queries select it. */
+interface Page<T> {
   readonly edges: readonly { readonly node: T }[];
+  readonly pageInfo: {
+    readonly hasNextPage: boolean;
+    readonly endCursor: string | null;
+  };
+}
+
+/** A class's property, as the queries select it. */
+interface PropertyAnswer {
+  readonly name: string;
+  readonly property: { readonly uri: string };
 }
 
 /** One class as {@link CLASSES_QUERY} answers it. */
@@ -105,31 +137,86 @@ interface ClassAnswer {
   readonly uri: string;
   readonly isAbstract: boolean;
   readonly instanceCount: number;
-  readonly subclasses: Edges<{ readonly uri: string }>;
-  readonly properties: Edges<{
-    readonly name: string;
-    readonly property: { readonly uri: string };
-  }>;
-  readonly instances: Edges<{
+  readonly subclasses: Page<{ readonly uri: string }>;
+  readonly properties: Page<PropertyAnswer>;
+  readonly instances: Page<{
     readonly uri: string;
     readonly _meta: { readonly slots: { readonly label: string } };
   }>;
+}
+
+/** One class with every subclass and property read. */
+interface ClassRead {
+  readonly uri: string;
+  readonly isAbstract: boolean;
+  readonly instanceCount: number;
+  readonly subclasses: readonly string[];
+  readonly properties: readonly PropertyAnswer[];
+  readonly instances: ClassAnswer["instances"];
 }
 
 /** One namespace: its prefix, its first property, and every class. */
 interface OntologyAnswer {
   readonly prefix: string;
   readonly property: string | undefined;
-  readonly classes: readonly ClassAnswer[];
+  readonly classes: readonly ClassRead[];
 }
 
 /** The nodes of a connection's edges, in order. */
-const readNodes = <T>(connection: Edges<T>): T[] =>
+const readNodes = <T>(connection: Pick<Page<T>, "edges">): T[] =>
   connection.edges.map((edge) => edge.node);
 
 /**
- * Every namespace the provider serves, with all its classes, walked page by
- * page, and the errors any page answered with.
+ * Every item of a list a provider pages, from the page after `after` on,
+ * with the errors the pages answered with and a line when the provider's
+ * paging does not end: a page that starts with an item already read (a
+ * cursor ignored or not held), or more than {@link MAX_PAGES} pages.
+ *
+ * @note Impure — runs operations through `execute`.
+ */
+async function readPages<T>(
+  execute: ConformanceExecute,
+  label: string,
+  source: string,
+  variables: Readonly<Record<string, unknown>>,
+  keyOf: (item: T) => string,
+  after: string | null = null,
+): Promise<{ items: T[]; problems: string[] }> {
+  const items: T[] = [];
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  let cursor = after;
+  for (let turn = 0; ; turn += 1) {
+    if (turn === MAX_PAGES) {
+      problems.push(`${label}: more than ${MAX_PAGES} pages; stopped reading`);
+      break;
+    }
+    const answer = await execute(source, { ...variables, after: cursor });
+    problems.push(...(answer.errors ?? []).map((error) => error.message));
+    const root = answer.data
+      ? (Object.values(answer.data).at(0) as { list: Page<T> } | null)
+      : null;
+    if (!root) break;
+    const page = readNodes(root.list);
+    const first = page.at(0);
+    if (first !== undefined && seen.has(keyOf(first))) {
+      problems.push(
+        `${label}: a page repeats an item already read; its cursors do not resume`,
+      );
+      break;
+    }
+    for (const item of page) seen.add(keyOf(item));
+    items.push(...page);
+    if (!root.list.pageInfo.hasNextPage) break;
+    cursor = root.list.pageInfo.endCursor;
+  }
+  return { items, problems };
+}
+
+/**
+ * Every namespace the provider serves, with all its classes and each class's
+ * subclasses and properties, walked page by page, and the problems the
+ * pages answered with.
  *
  * @note Impure — runs operations through `execute`.
  */
@@ -143,32 +230,70 @@ async function readOntologies(
   ).map((ontology) => ontology.prefix);
   const ontologies: OntologyAnswer[] = [];
   for (const prefix of prefixes) {
-    const classes: ClassAnswer[] = [];
-    let property: string | undefined;
-    let after: string | null = null;
-    do {
-      const page = await execute(CLASSES_QUERY, { prefix, after });
-      errors.push(...(page.errors ?? []).map((error) => error.message));
-      const ontology = page.data?.ontology as
-        | {
-            properties: Edges<{ uri: string }>;
-            classes: Edges<ClassAnswer> & {
-              pageInfo: { hasNextPage: boolean; endCursor: string | null };
-            };
-          }
-        | null
-        | undefined;
-      if (ontology === null || ontology === undefined) break;
-      property ??= readNodes(ontology.properties).at(0)?.uri;
-      classes.push(...readNodes(ontology.classes));
-      after = ontology.classes.pageInfo.hasNextPage
-        ? ontology.classes.pageInfo.endCursor
-        : null;
-    } while (after !== null);
+    const first = await execute(PROPERTY_QUERY, { prefix });
+    errors.push(...(first.errors ?? []).map((error) => error.message));
+    const property = (
+      first.data?.ontology as { properties: Page<{ uri: string }> } | null
+    )?.properties.edges.at(0)?.node.uri;
+    const listedClasses = await readPages<ClassAnswer>(
+      execute,
+      `ontology(prefix: ${JSON.stringify(prefix)}) classes`,
+      CLASSES_QUERY,
+      { prefix },
+      (cls) => cls.uri,
+    );
+    errors.push(...listedClasses.problems);
+    const classes: ClassRead[] = [];
+    for (const cls of listedClasses.items) {
+      const rest = async <T>(
+        field: "subclasses" | "properties",
+        page: Page<T>,
+        keyOf: (item: T) => string,
+      ): Promise<T[]> => {
+        if (!page.pageInfo.hasNextPage) return readNodes(page);
+        const more = await readPages<T>(
+          execute,
+          `ontologyClass(uri: ${JSON.stringify(cls.uri)}) ${field}`,
+          CLASS_LIST_QUERY(field),
+          { uri: cls.uri },
+          keyOf,
+          page.pageInfo.endCursor,
+        );
+        errors.push(...more.problems);
+        return [...readNodes(page), ...more.items];
+      };
+      classes.push({
+        uri: cls.uri,
+        isAbstract: cls.isAbstract,
+        instanceCount: cls.instanceCount,
+        subclasses: (
+          await rest("subclasses", cls.subclasses, (sub) => sub.uri)
+        ).map((sub) => sub.uri),
+        properties: await rest(
+          "properties",
+          cls.properties,
+          (row) => row.property.uri,
+        ),
+        instances: cls.instances,
+      });
+    }
     ontologies.push({ prefix, property, classes });
   }
   return { ontologies, errors };
 }
+
+/**
+ * The longest start of `text` that fits in `limit` UTF-16 code units without
+ * splitting a character.
+ */
+const cutText = (text: string, limit: number): string => {
+  let cut = "";
+  for (const char of text) {
+    if (cut.length + char.length > limit) break;
+    cut += char;
+  }
+  return cut;
+};
 
 /** The provenance label `sources update` records for the same packages. */
 const sourceRefOf = (packages: readonly FoundPackage[]): string =>
@@ -220,7 +345,7 @@ function samplesOf(
     const result =
       cls.instanceCount > 0 ||
       typedInData.has(uri) ||
-      readNodes(cls.subclasses).some((sub) => hasThings(sub.uri, next));
+      cls.subclasses.some((sub) => hasThings(sub, next));
     populated.set(uri, result);
     return result;
   };
@@ -235,7 +360,7 @@ function samplesOf(
         }
         continue;
       }
-      const field = readNodes(cls.properties).at(0);
+      const field = cls.properties.at(0);
       const ontologyProperty =
         field?.property.uri ?? ontology.property ?? anyProperty;
       if (ontologyProperty === undefined) continue;
@@ -246,7 +371,7 @@ function samplesOf(
           node: node.uri,
           ontologyProperty,
           field: field?.name ?? "",
-          search: node._meta.slots.label.slice(0, MAX_SEARCH_TEXT),
+          search: cutText(node._meta.slots.label, MAX_SEARCH_TEXT),
         });
       }
     }
