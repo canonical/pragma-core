@@ -34,6 +34,11 @@ export interface McpHarness {
     name: string,
     args?: Record<string, unknown>,
   ): Promise<Record<string, unknown>>;
+  /** Call a tool and return the whole tool result, `isError` included. */
+  callToolResult(
+    name: string,
+    args?: Record<string, unknown>,
+  ): Promise<CallToolResult>;
   /** List the registered tools. */
   listTools(): Promise<ToolInfo[]>;
   /**
@@ -107,6 +112,12 @@ export async function projectMcp(
         throw new Error(`tool "${name}" returned no text content`);
       }
       return JSON.parse(first.text) as Record<string, unknown>;
+    },
+    async callToolResult(name, args = {}) {
+      return (await client.callTool({
+        name,
+        arguments: args,
+      })) as CallToolResult;
     },
     async listTools() {
       const { tools } = await client.listTools();

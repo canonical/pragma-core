@@ -1,0 +1,53 @@
+/**
+ * Data shapes for `check`.
+ */
+
+/** The four checks, in the order they run. */
+export type CheckStepId = "configuration" | "packages" | "contract" | "shapes";
+
+/** How a check came out: `skip` when an earlier failure left nothing to check. */
+export type CheckStepStatus = "pass" | "fail" | "skip";
+
+/**
+ * One thing a check found. Each names what the tooling knows and nothing it
+ * does not: a parse error has a file and a line; a term has a file; a shape
+ * result has a thing and a property, because the store keeps no record of
+ * which file a statement came from.
+ */
+export interface CheckFinding {
+  /** A `failure` fails the check; a `warning` is reported and does not. */
+  readonly severity: "failure" | "warning";
+  readonly message: string;
+  /** The package, as the configuration names it. */
+  readonly package?: string;
+  /** The file, relative to the package's root. */
+  readonly file?: string;
+  readonly line?: number;
+  /** The thing a shape result is about, as a prefixed name where one fits. */
+  readonly thing?: string;
+  /** The property a shape result is about. */
+  readonly property?: string;
+}
+
+/** One check's outcome. */
+export interface CheckStep {
+  readonly id: CheckStepId;
+  readonly status: CheckStepStatus;
+  /** One line: what was checked, or why it was skipped. */
+  readonly summary: string;
+  readonly findings: readonly CheckFinding[];
+}
+
+/**
+ * What `check` reports: every check, the verdict and the counts. In the JSON
+ * envelope `ok` says the command ran; `passed` says whether the project
+ * passed.
+ */
+export interface CheckData {
+  /** True when no finding is a failure; the exit code follows it. */
+  readonly passed: boolean;
+  readonly steps: readonly CheckStep[];
+  /** Findings that fail the project. Non-zero exits 1. */
+  readonly failures: number;
+  readonly warnings: number;
+}
