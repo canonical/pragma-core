@@ -1,13 +1,8 @@
 /**
  * Build script for the `prism` command line.
  *
- * Two steps: (1) codegen the create surface (`createSurface.generated.ts`),
- * then (2) compile `src/` to `dist/` with `tsc`.
- *
- * A GATE's build sets PRAGMA_BUILD_SKIP_DOCS=1, and the generated module then
- * runs in CHECK mode (`scripts/codegen.ts`): a stale committed module FAILS the
- * build loudly, naming itself and `bun run build` as the repair, so every drift
- * guard compares the bytes git actually holds.
+ * It compiles `src/` to `dist/` with `tsc`. (`scripts/codegen.ts` is the
+ * generator-surface codegen a distribution's own build runs.)
  *
  * WHAT SHIPS is emitted JavaScript on a `node` shebang — `dist/src/bin.js`,
  * the `bin` entry, and `dist/src/run.js`, the entry a distribution built on
@@ -19,19 +14,11 @@
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checkModeFromEnv, generateCreateSurface } from "./codegen.js";
 
 const scriptsUrl = new URL(".", import.meta.url);
 
 /** The emit target, cleared before every build so it holds only this build. */
 const DIST_DIR = fileURLToPath(new URL("../dist/", scriptsUrl));
-
-const { surfaced } = generateCreateSurface({
-  check: checkModeFromEnv(process.env),
-});
-console.log(
-  `Projected ${surfaced} generator binding(s) → createSurface.generated.ts`,
-);
 
 // CLEAR `dist` FIRST. `tsc` writes into `outDir`; it never prunes it, and
 // `files` publishes the whole directory — so outputs for deleted or renamed

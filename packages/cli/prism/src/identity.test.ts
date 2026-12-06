@@ -220,6 +220,8 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
       .map((verb) => verb.path.join(" "));
     expect(paths).toContain("setup mcp");
     expect(paths).not.toContain("setup lsp");
+    // Nor generators: with no `create` declared there is no `create` noun.
+    expect(paths.some((path) => path.startsWith("create "))).toBe(false);
     expect(OFFERED_TARGET_IDS).not.toContain("lsp");
     expect(TARGETS.map((target) => target.id)).not.toContain("lsp");
   });

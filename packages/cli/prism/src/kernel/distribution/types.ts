@@ -13,6 +13,8 @@
  * absence.
  */
 
+import type { GeneratorDefinition } from "@canonical/summon-core";
+import type { SurfaceCommand } from "@canonical/summon-core/projection";
 import type { PackSource, RawConfig } from "../config/types.js";
 import type { PackDefinition } from "../packs/types.js";
 
@@ -113,6 +115,113 @@ export interface EditorExtension {
 }
 
 /**
+ * One `create` noun: the summon generator command paths it runs, and the words
+ * help, the reference and the tool catalogue show for it.
+ */
+export interface GeneratorBinding {
+  /** The noun under `create` (`create <noun>`). */
+  readonly noun: string;
+  /**
+   * The generator command paths it runs (`component/react`). Several paths
+   * share a first segment, and the second is picked by {@link choice}.
+   */
+  readonly paths: readonly string[];
+  readonly summary: string;
+  readonly useWhen: string;
+  /** The verb's example call, as params. */
+  readonly example: Readonly<Record<string, unknown>>;
+  readonly examples?: readonly ExampleDeclaration[];
+  /**
+   * For several paths: the positional that picks one (its values are the
+   * paths' second segments), and over MCP its default, if any.
+   */
+  readonly choice?: {
+    readonly name: string;
+    readonly doc: string;
+    readonly default?: string;
+  };
+  /**
+   * The answer naming the directory the generator writes into, jailed to the
+   * workspace before anything is written. `under` prefixes it by another
+   * answer's value, for a generator that writes beneath a fixed root.
+   */
+  readonly output?: {
+    readonly param: string;
+    readonly under?: {
+      readonly param: string;
+      readonly roots: Readonly<Record<string, string>>;
+      readonly otherwise: string;
+    };
+  };
+  /** Answers one path refuses outright, each with the message it gives. */
+  readonly refuse?: readonly {
+    readonly path: string;
+    readonly param: string;
+    readonly message: string;
+  }[];
+}
+
+/** A flag `create` once took and retired, and the invocation that replaced it. */
+export interface RetiredFlag {
+  /** The binding whose grammar spoke it. */
+  readonly noun: string;
+  readonly flag: string;
+  /** Why it went (`the framework is now a path segment`). */
+  readonly reason: string;
+  /** The replacement invocation, without the binary name. */
+  readonly replacement: string;
+}
+
+/** The `create` noun a distribution offers, as data. */
+export interface CreateDeclaration {
+  /** The noun's one-line summary on the front door. */
+  readonly summary: string;
+  readonly generators: readonly GeneratorBinding[];
+  readonly retired?: readonly RetiredFlag[];
+}
+
+/**
+ * The registered CLI spelling of one generator prompt, captured at build time
+ * so the fast paths read a token instead of importing the registration
+ * machinery to derive it.
+ */
+export interface PromptCliSyntax {
+  /**
+   * The registered flag token (`--component-path`; a default-true confirm
+   * registers ONLY its `--no-<kebab>` form).
+   */
+  readonly flag: string;
+  /** Whether the registered flag takes a value. */
+  readonly takesValue: boolean;
+  /** The prompt name's kebab-case spelling (`componentPath` → `component-path`). */
+  readonly kebabName: string;
+}
+
+/**
+ * The serializable projection of a distribution's generators, written at its
+ * build time: what `create`'s params, CLI tree, completion and MCP schemas
+ * derive from, so no fast path imports a generator.
+ */
+export interface GeneratorSurface {
+  /** Command path → its projected command. */
+  readonly commands: Readonly<Record<string, SurfaceCommand>>;
+  /** Command path → prompt name → its registered spelling. */
+  readonly syntax: Readonly<
+    Record<string, Readonly<Record<string, PromptCliSyntax>>>
+  >;
+}
+
+/** The generators a distribution's `create` runs. */
+export interface DistributionGenerators {
+  readonly surface: GeneratorSurface;
+  /**
+   * Load the generators, by command path. A loader written in the
+   * distribution's own package, so its generator packages resolve from there.
+   */
+  readonly load: () => Promise<Readonly<Record<string, GeneratorDefinition>>>;
+}
+
+/**
  * A distribution's configuration: its identity, its packs and the nouns they
  * declare, and the lowest config layer every read starts from. It is validated
  * by the same `parseRawConfig` as a global or project layer, so `name`,
@@ -133,6 +242,8 @@ export interface DistributionConfig extends RawConfig {
   readonly verbs?: Readonly<Record<string, VerbWording>>;
   /** The editor extension `setup lsp` installs. */
   readonly editorExtension?: EditorExtension;
+  /** The `create` noun. Absent, the distribution has none. */
+  readonly create?: CreateDeclaration;
 }
 
 /**
@@ -200,4 +311,6 @@ export interface Distribution {
   readonly skillsDir?: URL;
   /** The graph snapshot the package ships. Absent when it ships none. */
   readonly embedded?: EmbeddedSnapshot;
+  /** The generators `config.create` binds. Required when it is declared. */
+  readonly generators?: DistributionGenerators;
 }

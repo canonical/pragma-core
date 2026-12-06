@@ -30,19 +30,37 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkModeFromEnv,
-  generateCreateSurface,
+  projectGeneratorSurface,
+  writeGeneratorSurface,
 } from "../../scripts/codegen.js";
+import type { GeneratorSurface } from "../kernel/distribution/types.js";
 import { GATE_BUILD_ENV } from "./build.globalSetup.js";
+import {
+  exampleCreate,
+  loadExampleGenerators,
+} from "./fixtures/example/generators.js";
 
-const SURFACE_COMMITTED = fileURLToPath(
-  new URL("../capabilities/create/createSurface.generated.ts", import.meta.url),
-);
+/** The example's projection, and the module a build commits for it. */
+let surface: GeneratorSurface;
+let SURFACE_COMMITTED: string;
+
+const generateCreateSurface = (options: { check: boolean; out: string }) =>
+  writeGeneratorSurface({ surface, ...options });
+
 describe("the committed-codegen CHECK seam (scripts/codegen.ts)", () => {
   let surfaceOut: string;
   let dir: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), "codegen-check-"));
+    surface = projectGeneratorSurface(
+      exampleCreate.generators.flatMap((binding) => binding.paths),
+      await loadExampleGenerators(),
+    );
+    // A build's commit: the render written once, then copied in as the bytes
+    // git holds.
+    SURFACE_COMMITTED = join(dir, "committed.generated.ts");
+    writeGeneratorSurface({ surface, out: SURFACE_COMMITTED, check: false });
     surfaceOut = join(dir, "createSurface.generated.ts");
     copyFileSync(SURFACE_COMMITTED, surfaceOut);
   });

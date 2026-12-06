@@ -18,7 +18,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BIN_NAME, RECOVERY_CLI_PREFIX, VERSION } from "../../constants.js";
 import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import { CREATE_SURFACE } from "./createSurface.generated.js";
+import { CREATE_SURFACE } from "./constants.js";
 import {
   explicitLeafAnswers,
   leafVerb,

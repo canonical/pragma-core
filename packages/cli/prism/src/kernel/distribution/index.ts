@@ -5,14 +5,20 @@
 
 export { installDistribution, installedDistribution } from "./registry.js";
 export type {
+  CreateDeclaration,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,
+  DistributionGenerators,
   DistributionPack,
   DistributionPackage,
   EditorExtension,
   EmbeddedSnapshot,
   ExampleDeclaration,
+  GeneratorBinding,
+  GeneratorSurface,
   Orientation,
+  PromptCliSyntax,
+  RetiredFlag,
   VerbWording,
 } from "./types.js";

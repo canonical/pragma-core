@@ -1,5 +1,6 @@
 /**
- * Builds the example distribution's graph snapshot once per run, before any
+ * Builds the example distribution's graph snapshot and generator projection
+ * once per run, before any
  * worker starts, and names its directory on the environment the workers
  * inherit (`fixtures/example/snapshot.ts` reads it back).
  *
@@ -8,10 +9,16 @@
  * first). The pack cache it builds through is a throwaway directory of its own.
  */
 
-import { cpSync, mkdirSync, mkdtempSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { projectGeneratorSurface } from "../../scripts/codegen.js";
 import { installDistribution } from "../kernel/distribution/registry.js";
 import { testDistribution } from "./distribution.js";
+import {
+  exampleCreate,
+  GENERATOR_SURFACE_FILE,
+  loadExampleGenerators,
+} from "./fixtures/example/generators.js";
 import { SNAPSHOT_DIR_ENV } from "./fixtures/example/snapshot.js";
 import { RECIPE_PREFIXES, RECIPE_TTL } from "./fixtures/packs/recipe.js";
 import { TEMP_ROOT_ENV } from "./tempRoot.globalSetup.js";
@@ -43,6 +50,17 @@ export default async function setup(): Promise<void> {
   const dir = join(root, "example-snapshot");
   mkdirSync(dir, { recursive: true });
   cpSync(built.dir, dir, { recursive: true });
+  // The projection of the generators the example's `create` binds, as a
+  // distribution's build would commit it.
+  writeFileSync(
+    join(dir, GENERATOR_SURFACE_FILE),
+    JSON.stringify(
+      projectGeneratorSurface(
+        exampleCreate.generators.flatMap((binding) => binding.paths),
+        await loadExampleGenerators(),
+      ),
+    ),
+  );
   process.env[SNAPSHOT_DIR_ENV] = dir;
   if (cacheHome === undefined) delete process.env.XDG_CACHE_HOME;
   else process.env.XDG_CACHE_HOME = cacheHome;

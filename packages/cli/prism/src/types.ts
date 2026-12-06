@@ -18,15 +18,21 @@ export type {
 } from "./kernel/config/types.js";
 // — Distribution authoring ——————————————————————————————————————————————————
 export type {
+  CreateDeclaration,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,
+  DistributionGenerators,
   DistributionPack,
   DistributionPackage,
   EditorExtension,
   EmbeddedSnapshot,
   ExampleDeclaration,
+  GeneratorBinding,
+  GeneratorSurface,
   Orientation,
+  PromptCliSyntax,
+  RetiredFlag,
   VerbWording,
 } from "./kernel/distribution/types.js";
 // — Error model —————————————————————————————————————————————————————————————

@@ -29,7 +29,7 @@ function valueImports(file: string): string[] {
 }
 
 describe("pragma is data and one entry (PROTECTED)", () => {
-  it("holds no source file beyond its entry and its generated snapshot", () => {
+  it("holds no source file beyond its entry and its generated data", () => {
     // Tests and the test support under `src/testing/` assert the data; they
     // are not part of what ships as code.
     const sources = filesUnder(join(packageRoot, "src"))
@@ -38,6 +38,7 @@ describe("pragma is data and one entry (PROTECTED)", () => {
       .filter((file) => !file.startsWith("src/testing/"))
       .sort();
     expect(sources).toEqual([
+      "src/embedded/createSurface.generated.ts",
       "src/embedded/pack.generated.ts",
       "src/embedded/pack.index.generated.ts",
       "src/embedded/pack.manifest.generated.ts",
@@ -56,19 +57,23 @@ describe("pragma is data and one entry (PROTECTED)", () => {
   it("its configuration is inert data — it imports nothing that runs", () => {
     // The entry imports it statically, so anything that ran at its load would
     // run on `--help`, `__complete` and `--version`. Its value imports are
-    // data: its `package.json` and the two small generated snapshot modules.
+    // data: its `package.json`, the generator surface and the two small
+    // generated snapshot modules. (The generators and the graph payload load
+    // through functions, only when a command needs them.)
     expect(valueImports("pragma.conf.ts").sort()).toEqual([
       'import pkg from "./package.json" with { type: "json" };',
+      'import { generatorSurface } from "./src/embedded/createSurface.generated.js";',
       'import { manifestJson } from "./src/embedded/pack.manifest.generated.js";',
       'import { storiesJson } from "./src/embedded/pack.stories.generated.js";',
     ]);
     for (const generated of [
+      "src/embedded/createSurface.generated.ts",
       "src/embedded/pack.manifest.generated.ts",
       "src/embedded/pack.stories.generated.ts",
     ]) {
       expect(
         readFileSync(resolve(packageRoot, generated), "utf-8"),
-      ).not.toMatch(/^import /m);
+      ).not.toMatch(/^import (?!type\b)/m);
     }
   });
 });

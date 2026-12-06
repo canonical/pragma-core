@@ -1,14 +1,20 @@
 /**
  * Build script for the `pragma` distribution.
  *
- * Two steps: (1) emit the reference docs (`docs/reference/`) from the program
- * as this distribution installs it, then (2) compile the entry and the
- * distribution's data to `dist/` with `tsc`.
+ * Three steps: (1) project the generators `create` binds into
+ * `src/embedded/createSurface.generated.ts`, (2) emit the reference docs
+ * (`docs/reference/`) from the program as this distribution installs it, then
+ * (3) compile the entry and the distribution's data to `dist/` with `tsc`.
  *
- * A GATE's build sets PRAGMA_BUILD_SKIP_DOCS=1 and writes no docs: writing them
- * would silently REPAIR a stale committed tree in the same run, before
- * `reference.test.ts` — the drift guard — reads it. `bun run build` and
- * `gen:reference` are the doc writers.
+ * A GATE's build sets PRAGMA_BUILD_SKIP_DOCS=1: the generator surface runs in
+ * CHECK mode (a stale committed module FAILS the build, naming itself) and no
+ * docs are written — writing either would silently REPAIR a stale committed
+ * tree in the same run, before the drift guards read it. `bun run build` and
+ * `gen:reference` are the writers.
+ *
+ * ONE PASS IS SELF-CONSISTENT: when the projection rewrites the surface, this
+ * process's `capabilities` still carry the previous one, so the docs are
+ * emitted by a fresh `scripts/genReference.ts` child instead.
  */
 
 import "./installDistribution.js";
@@ -24,13 +30,24 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  checkModeFromEnv,
+  projectGeneratorSurface,
+  writeGeneratorSurface,
+} from "../../prism/scripts/codegen.js";
 import { capabilities } from "../../prism/src/capabilities/index.js";
 import { emitReference } from "../../prism/src/kernel/spec/emitReference.js";
+import { distribution } from "../pragma.conf.js";
 
 const scriptsUrl = new URL(".", import.meta.url);
 
 /** The emit target, cleared before every build so it holds only this build. */
 const DIST_DIR = fileURLToPath(new URL("../dist/", scriptsUrl));
+
+/** The committed generator surface the projection writes back. */
+const SURFACE_OUT = fileURLToPath(
+  new URL("../src/embedded/createSurface.generated.ts", scriptsUrl),
+);
 
 /** The committed reference tree the generator writes back. */
 const REFERENCE_DIR = fileURLToPath(new URL("../docs/reference/", scriptsUrl));
@@ -66,8 +83,31 @@ function writeReferenceDocs(): number {
 export { writeReferenceDocs };
 
 if (import.meta.main) {
-  if (process.env.PRAGMA_BUILD_SKIP_DOCS === "1") {
+  const check = checkModeFromEnv(process.env);
+  const paths = (distribution.config.create?.generators ?? []).flatMap(
+    (binding) => binding.paths,
+  );
+  const generators = (await distribution.generators?.load()) ?? {};
+  const { surfaced, changed } = writeGeneratorSurface({
+    surface: projectGeneratorSurface(paths, generators),
+    out: SURFACE_OUT,
+    check,
+  });
+  console.log(
+    `Projected ${surfaced} generator binding(s) → createSurface.generated.ts`,
+  );
+
+  if (check) {
     console.log("Skipped reference docs (PRAGMA_BUILD_SKIP_DOCS=1)");
+  } else if (changed) {
+    const docs = spawnSync("bun", ["run", "scripts/genReference.ts"], {
+      cwd: fileURLToPath(new URL("..", scriptsUrl)),
+      stdio: "inherit",
+    });
+    if (docs.error || docs.status !== 0) {
+      console.error("Reference docs emit failed");
+      process.exit(1);
+    }
   } else {
     const changedDocs = writeReferenceDocs();
     console.log(

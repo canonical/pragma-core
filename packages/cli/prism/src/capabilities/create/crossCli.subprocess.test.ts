@@ -52,7 +52,7 @@ import {
 } from "@canonical/summon-core/testing";
 import { describe, expect, it } from "vitest";
 import { blankCanonicalRanges } from "../../testing/helpers/blankCanonicalRanges.js";
-import { CREATE_GENERATORS } from "./constants.js";
+import { CREATE_BINDINGS } from "./constants.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../../..");
@@ -61,7 +61,12 @@ const repoRoot = resolve(here, "../../../../../..");
  * emits JavaScript rather than a self-executing binary — so every call site
  * below passes the entry as the runtime's FIRST argument.
  */
-const pragmaEntry = join(repoRoot, "packages/cli/prism/dist/src/bin.js");
+/**
+ * The program run as the test distribution, which declares summon's
+ * generators — the bare `prism` artifact declares none. (pragma's own
+ * shipped entry runs them compiled, in its own suite.)
+ */
+const pragmaEntry = join(repoRoot, "packages/cli/prism/src/testing/entry.ts");
 const summonBin = join(repoRoot, "packages/cli/summon/src/bin.tsx");
 
 const freshCwd = (prefix: string): string =>
@@ -176,8 +181,9 @@ const generatorsDir = writeGeneratorFixture();
 /** The declared command path a fixture's logical generator id names. */
 function commandPathOf(fixtureGenerator: string): string {
   if (fixtureGenerator.includes("/")) return fixtureGenerator;
-  const binding =
-    CREATE_GENERATORS[fixtureGenerator as keyof typeof CREATE_GENERATORS];
+  const binding = CREATE_BINDINGS.find(
+    (binding) => binding.noun === fixtureGenerator,
+  );
   return (binding?.paths[0] ?? fixtureGenerator) as string;
 }
 
@@ -187,7 +193,7 @@ function producePragma(
   seed?: CrossCliFixture["seed"],
 ): TreeSnapshot {
   const cwd = seededCwd("crosscli-pragma-", seed);
-  execFileSync(process.execPath, [pragmaEntry, "create", ...args], {
+  execFileSync("bun", [pragmaEntry, "create", ...args], {
     cwd,
     stdio: "pipe",
     input: "",
@@ -231,16 +237,12 @@ function helpOf(
   delete env.FORCE_COLOR;
   const result =
     bin === "pragma"
-      ? spawnSync(
-          process.execPath,
-          [pragmaEntry, "create", ...path, "--help"],
-          {
-            cwd,
-            encoding: "utf-8",
-            input: "",
-            env,
-          },
-        )
+      ? spawnSync("bun", [pragmaEntry, "create", ...path, "--help"], {
+          cwd,
+          encoding: "utf-8",
+          input: "",
+          env,
+        })
       : spawnSync(
           "bun",
           [summonBin, "--generators", generatorsDir, ...path, "--help"],
@@ -307,7 +309,7 @@ async function paritySet(commandPath: string): Promise<Set<string>> {
     import("./pickGenerator.js"),
   ]);
   const set = new Set(["--dry-run", "--undo", "--yes"]);
-  for (const prompt of pickGenerator(commandPath).prompts) {
+  for (const prompt of (await pickGenerator(commandPath)).prompts) {
     // EVERY prompt registers a flag — the positional one is accepted both
     // ways (`component react src/X` ≡ `component react --component-path=…`).
     const token = buildOptionInfo(prompt).flags.split(" ")[0] as string;
@@ -352,17 +354,17 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
         ...new Set(FIXTURES.map((fixture) => commandPathOf(fixture.generator))),
       ].sort(),
     ).toEqual(
-      Object.values(CREATE_GENERATORS)
-        .flatMap((binding) => binding.paths as readonly string[])
-        .sort(),
+      CREATE_BINDINGS.flatMap(
+        (binding) => binding.paths as readonly string[],
+      ).sort(),
     );
   });
 
   for (const fixture of FIXTURES) {
-    it(`${fixture.name}: summon bin ≡ pragma compiled binary ≡ the reference`, async () => {
+    it(`${fixture.name}: summon bin ≡ the prism create host ≡ the reference`, async () => {
       const commandPath = commandPathOf(fixture.generator);
       const { pickGenerator } = await import("./pickGenerator.js");
-      const generator = pickGenerator(commandPath);
+      const generator = await pickGenerator(commandPath);
 
       // The one argv, derived from the shared answers.
       const args = [
@@ -394,13 +396,13 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
       const pragmaVsSummon = diffTrees(pragma, summon);
       expect(
         isIdentical(pragmaVsSummon),
-        formatTreeDiff(pragmaVsSummon, "pragma compiled", "summon bin"),
+        formatTreeDiff(pragmaVsSummon, "prism create host", "summon bin"),
       ).toBe(true);
 
       const pragmaVsReference = diffTrees(pragma, reference);
       expect(
         isIdentical(pragmaVsReference),
-        formatTreeDiff(pragmaVsReference, "pragma compiled", "the reference"),
+        formatTreeDiff(pragmaVsReference, "prism create host", "the reference"),
       ).toBe(true);
     }, 120_000);
   }
@@ -456,20 +458,16 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
   const refusalLine = (stderr: string): string | undefined =>
     stderr.split("\n").find((line) => line.startsWith("Refusing to scaffold"));
 
-  for (const commandPath of Object.values(CREATE_GENERATORS).flatMap(
+  for (const commandPath of CREATE_BINDINGS.flatMap(
     (binding) => binding.paths,
   )) {
     it(`${commandPath}: both bins refuse a bare non-TTY leaf with the same bytes, exit 2`, () => {
       const path = commandPath.split("/");
-      const pragma = spawnSync(
-        process.execPath,
-        [pragmaEntry, "create", ...path],
-        {
-          cwd: freshCwd("crosscli-refuse-"),
-          encoding: "utf-8",
-          input: "",
-        },
-      );
+      const pragma = spawnSync("bun", [pragmaEntry, "create", ...path], {
+        cwd: freshCwd("crosscli-refuse-"),
+        encoding: "utf-8",
+        input: "",
+      });
       const summon = spawnSync(
         "bun",
         [summonBin, "--generators", generatorsDir, ...path],
@@ -505,7 +503,7 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
     writeFileSync(join(configHome, "pragma", "config.json"), "{}\n");
     const pragmaCwd = freshCwd("crosscli-guard-");
     const pragma = spawnSync(
-      process.execPath,
+      "bun",
       [
         pragmaEntry,
         "create",
@@ -568,15 +566,11 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
       "--yes",
     ];
     const pragmaCwd = freshCwd("crosscli-invalid-");
-    const pragma = spawnSync(
-      process.execPath,
-      [pragmaEntry, "create", ...args],
-      {
-        cwd: pragmaCwd,
-        encoding: "utf-8",
-        input: "",
-      },
-    );
+    const pragma = spawnSync("bun", [pragmaEntry, "create", ...args], {
+      cwd: pragmaCwd,
+      encoding: "utf-8",
+      input: "",
+    });
     expect(pragma.status).toBe(2);
     expect(pragma.stderr).toContain("INVALID_INPUT");
     const pragmaInvalid = invalidValueLine(pragma.stderr ?? "");
@@ -616,15 +610,11 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
     ];
     const pragmaBase = freshCwd("crosscli-escape-");
     mkdirSync(join(pragmaBase, "inner"));
-    const pragma = spawnSync(
-      process.execPath,
-      [pragmaEntry, "create", ...args],
-      {
-        cwd: join(pragmaBase, "inner"),
-        encoding: "utf-8",
-        input: "",
-      },
-    );
+    const pragma = spawnSync("bun", [pragmaEntry, "create", ...args], {
+      cwd: join(pragmaBase, "inner"),
+      encoding: "utf-8",
+      input: "",
+    });
     expect(pragma.status).toBe(2);
     expect(pragma.stderr).toContain("INVALID_INPUT");
     const pragmaInvalid = invalidValueLine(pragma.stderr ?? "");
@@ -650,15 +640,11 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
     const target = join(freshCwd("crosscli-escape-abs-"), "abs-app");
     const args = ["application", "react", target, "--yes", "--no-run-install"];
     const pragmaCwd = freshCwd("crosscli-escape-");
-    const pragma = spawnSync(
-      process.execPath,
-      [pragmaEntry, "create", ...args],
-      {
-        cwd: pragmaCwd,
-        encoding: "utf-8",
-        input: "",
-      },
-    );
+    const pragma = spawnSync("bun", [pragmaEntry, "create", ...args], {
+      cwd: pragmaCwd,
+      encoding: "utf-8",
+      input: "",
+    });
     expect(pragma.status).toBe(2);
     expect(pragma.stderr).toContain("INVALID_INPUT");
     const pragmaInvalid = invalidValueLine(pragma.stderr ?? "");
@@ -688,7 +674,7 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
     mkdirSync(join(configHome, "pragma"));
     writeFileSync(join(configHome, "pragma", "config.json"), "{}\n");
     const pragma = spawnSync(
-      process.execPath,
+      "bun",
       [pragmaEntry, "create", "component", "react"],
       {
         cwd: freshCwd("crosscli-refuse-"),
@@ -737,16 +723,12 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
       mkdirSync(join(configHome, "pragma"));
       writeFileSync(join(configHome, "pragma", "config.json"), "{}\n");
       const pragmaCwd = freshCwd("crosscli-refuse-");
-      const pragma = spawnSync(
-        process.execPath,
-        [pragmaEntry, "create", ...vector.args],
-        {
-          cwd: pragmaCwd,
-          encoding: "utf-8",
-          input: "",
-          env: { ...process.env, XDG_CONFIG_HOME: configHome },
-        },
-      );
+      const pragma = spawnSync("bun", [pragmaEntry, "create", ...vector.args], {
+        cwd: pragmaCwd,
+        encoding: "utf-8",
+        input: "",
+        env: { ...process.env, XDG_CONFIG_HOME: configHome },
+      });
       const summonCwd = freshCwd("crosscli-refuse-");
       const summon = spawnSync(
         "bun",
@@ -774,16 +756,12 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
     mkdirSync(join(configHome, "pragma"));
     writeFileSync(join(configHome, "pragma", "config.json"), "{}\n");
     const args = ["component", "react", "src/components/Foo", "--bogus"];
-    const pragma = spawnSync(
-      process.execPath,
-      [pragmaEntry, "create", ...args],
-      {
-        cwd: freshCwd("crosscli-unknown-"),
-        encoding: "utf-8",
-        input: "",
-        env: { ...process.env, XDG_CONFIG_HOME: configHome },
-      },
-    );
+    const pragma = spawnSync("bun", [pragmaEntry, "create", ...args], {
+      cwd: freshCwd("crosscli-unknown-"),
+      encoding: "utf-8",
+      input: "",
+      env: { ...process.env, XDG_CONFIG_HOME: configHome },
+    });
     const summon = spawnSync(
       "bun",
       [summonBin, "--generators", generatorsDir, ...args],
@@ -807,7 +785,7 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
     mkdirSync(join(configHome, "pragma"));
     writeFileSync(join(configHome, "pragma", "config.json"), "{}\n");
     const pragma = spawnSync(
-      process.execPath,
+      "bun",
       [pragmaEntry, "create", "component", "reakt"],
       {
         cwd: freshCwd("crosscli-unknown-"),
@@ -825,7 +803,7 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
     expect(summon.status).toBe(2);
     expect(pragma.stderr).toBe(
       "error: unknown command 'reakt'\n" +
-        "Did you mean 'prism create component react'?\n",
+        "Did you mean 'recipes create component react'?\n",
     );
     expect(summon.stderr).toBe(
       "error: unknown command 'reakt'\n" +

@@ -42,78 +42,6 @@
         }
       ]
     },
-    "create": {
-      "verbs": [
-        {
-          "v": "component",
-          "args": ["<framework>", "[component-path]"],
-          "flags": [
-            "--no-with-styles",
-            "--no-with-stories",
-            "--no-with-ssr-tests",
-            "--use-ts-stories"
-          ],
-          "mutates": true,
-          "mcp": "create_component"
-        },
-        {
-          "v": "package",
-          "flags": [
-            "--name",
-            "--type",
-            "--description",
-            "--framework",
-            "--with-react",
-            "--with-storybook",
-            "--with-cli",
-            "--with-pr-template",
-            "--no-run-install"
-          ],
-          "mutates": true,
-          "mcp": "create_package"
-        },
-        {
-          "v": "playground",
-          "args": ["[playground-path]"],
-          "flags": [
-            "--framework",
-            "--packages",
-            "--no-git-init",
-            "--no-run-install"
-          ],
-          "mutates": true,
-          "mcp": "create_playground"
-        },
-        {
-          "v": "desk",
-          "args": ["[desk-path]"],
-          "flags": ["--name", "--tabs"],
-          "mutates": true,
-          "mcp": "create_desk"
-        },
-        {
-          "v": "application",
-          "args": ["<framework>", "[app-path]"],
-          "flags": [
-            "--no-forms",
-            "--no-app-shell",
-            "--intl",
-            "--rendering",
-            "--relay",
-            "--no-run-install"
-          ],
-          "mutates": true,
-          "mcp": "create_application"
-        },
-        {
-          "v": "page",
-          "args": ["[page-path]"],
-          "flags": ["--framework"],
-          "mutates": true,
-          "mcp": "create_page"
-        }
-      ]
-    },
     "sources": {
       "verbs": [
         {
@@ -284,12 +212,6 @@
       "config_set",
       "config_show",
       "config_unset",
-      "create_application",
-      "create_component",
-      "create_desk",
-      "create_package",
-      "create_page",
-      "create_playground",
       "doctor",
       "graph_connect",
       "graph_inspect",

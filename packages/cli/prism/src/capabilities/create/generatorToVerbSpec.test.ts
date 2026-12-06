@@ -8,8 +8,8 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { CREATE_SURFACE } from "./constants.js";
 import { createVerbs } from "./create.verb.js";
-import { CREATE_SURFACE } from "./createSurface.generated.js";
 import {
   declarativeDoc,
   generatorToParams,

@@ -1,64 +1,67 @@
 /**
- * The command-path ALLOWLIST of the `create` surface — the one list the
- * surface's mechanical copies derive from: the `CreateKind` union
- * (`types.ts`) and the generator lookup (`pickGenerator.ts`). Prose is NOT
- * derived: the verb summaries and `useWhen` sentences in `create.verb.ts`
- * still name the frameworks by hand.
+ * The `create` bindings — read from the installed distribution, which
+ * declares which summon generator command paths each `create` noun runs
+ * (`DistributionConfig.create`) and ships their build-time projection
+ * (`Distribution.generators.surface`). Nothing here names a generator: a
+ * distribution that declares none has no `create` noun at all.
  *
- * This table is the SINGLE authoring point for which generator packages the
- * distribution ships: it binds each `create` noun to the command PATHS it
- * runs (the generator-map keys, `component/react` … `application/react`).
- * Templates are NOT this package's concern — each generator package ships
- * its own under its `dist/esm` tree and loads them itself. The binding is
- * hand-written because it cannot be discovered:
- *  - surfacing a noun also needs prose and examples in `create.verb.ts`, so
- *    the surface is a deliberate SUBSET — `@canonical/summon-application`
- *    ships `application/react`, `domain`, `page` and `wrapper`, and `create`
- *    exposes `application/react` and `page`;
- *  - `pickGenerator` imports all three generator packages STATICALLY. A computed
- *    `import(name)` is opaque to every bundler and analyser; the historical
- *    cost was measured under `bun build --compile`, which left the
- *    generators out of the artifact entirely.
- *
- * Every declared path RUNS from a published install. `create.test.ts` pins
- * what is checkable: every declared path resolves to a generator whose
- * `meta.name` equals the path.
- *
- * Deliberately free of any import: `create.verb.ts` reads this on the
- * `--help` / `__complete` fast path (`capabilities/lazy.test.ts`).
+ * Inert: `create.verb.ts` reads this on the `--help` / `__complete` fast path
+ * (`capabilities/lazy.test.ts`), so it reaches the registry and types only.
  */
-export const CREATE_GENERATORS = {
-  component: {
-    /** The command paths this binding runs (generator-map keys). */
-    paths: ["component/react", "component/svelte", "component/lit"],
-  },
-  package: {
-    paths: ["package"],
-  },
-  playground: {
-    paths: ["playground"],
-  },
-  desk: {
-    paths: ["desk"],
-  },
-  application: {
-    paths: ["application/react", "application/svelte"],
-  },
-  page: {
-    paths: ["page"],
-  },
-} as const;
+
+import { installedDistribution } from "../../kernel/distribution/registry.js";
+import type {
+  GeneratorBinding,
+  PromptCliSyntax,
+} from "../../kernel/distribution/types.js";
+
+const distribution = installedDistribution();
+
+/** The `create` nouns the distribution declares, in its order. */
+export const CREATE_BINDINGS: readonly GeneratorBinding[] =
+  distribution.config.create?.generators ?? [];
+
+/** Declared command path → its projected command surface. */
+export const CREATE_SURFACE = distribution.generators?.surface.commands ?? {};
+
+/** Declared command path → prompt name → its registered CLI spelling. */
+export const CREATE_CLI_SYNTAX: Readonly<
+  Record<string, Readonly<Record<string, PromptCliSyntax>>>
+> = distribution.generators?.surface.syntax ?? {};
 
 /**
- * The component frameworks, DERIVED from the declared tree segments — the
- * second path segment of each `component/<framework>` binding.
+ * The binding a `create` noun names.
+ *
+ * @param noun - The noun under `create`.
+ * @returns The binding, or `undefined` when none declares that noun.
  */
-export const COMPONENT_FRAMEWORKS: readonly string[] =
-  CREATE_GENERATORS.component.paths.map(
-    (commandPath) => commandPath.split("/")[1] as string,
-  );
+export function bindingOf(noun: string): GeneratorBinding | undefined {
+  return CREATE_BINDINGS.find((binding) => binding.noun === noun);
+}
 
-export const APPLICATION_FRAMEWORKS: readonly string[] =
-  CREATE_GENERATORS.application.paths.map(
-    (commandPath) => commandPath.split("/")[1] as string,
+/**
+ * The binding that declares a command path.
+ *
+ * @param commandPath - A declared command path (`component/react`).
+ * @returns The binding.
+ * @throws Error for an undeclared path — callers map validated input to paths.
+ */
+export function bindingFor(commandPath: string): GeneratorBinding {
+  const binding = CREATE_BINDINGS.find((candidate) =>
+    candidate.paths.includes(commandPath),
   );
+  if (binding === undefined) {
+    throw new Error(`undeclared command path ${commandPath}`);
+  }
+  return binding;
+}
+
+/**
+ * The values a binding's choice takes: the second segment of each path.
+ *
+ * @param binding - A binding with several paths.
+ * @returns The segments, in declared order.
+ */
+export function choiceValues(binding: GeneratorBinding): readonly string[] {
+  return binding.paths.map((commandPath) => commandPath.split("/")[1] ?? "");
+}

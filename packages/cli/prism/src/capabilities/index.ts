@@ -40,7 +40,7 @@ const authored: readonly CapabilityModule[] = wordModules([
   infoModule,
   versionModule,
   configModule,
-  createModule,
+  ...(createModule === undefined ? [] : [createModule]),
   sourcesModule,
   ontologyModule,
   skillModule,

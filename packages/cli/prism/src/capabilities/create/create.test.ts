@@ -26,9 +26,8 @@ import {
 } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import { CREATE_GENERATORS } from "./constants.js";
+import { CREATE_BINDINGS, CREATE_SURFACE } from "./constants.js";
 import { createVerbs, isModuleNotFound } from "./create.verb.js";
-import { CREATE_SURFACE } from "./createSurface.generated.js";
 import { createModule } from "./index.js";
 
 const FLAGS: GlobalFlags = {
@@ -598,15 +597,16 @@ describe("projection fidelity — the committed surface IS the live generators (
       import("@canonical/summon-core/projection"),
       import("./pickGenerator.js"),
     ]);
-    const declaredPaths = Object.values(CREATE_GENERATORS).flatMap(
-      (binding) => binding.paths,
-    );
+    const declaredPaths = CREATE_BINDINGS.flatMap((binding) => binding.paths);
     expect(Object.keys(CREATE_SURFACE).sort()).toEqual(
       [...declaredPaths].sort(),
     );
     for (const commandPath of declaredPaths) {
       expect(
-        projectGenerator(commandPath.split("/"), pickGenerator(commandPath)),
+        projectGenerator(
+          commandPath.split("/"),
+          await pickGenerator(commandPath),
+        ),
         `projection drift for ${commandPath} — rerun scripts/build.ts`,
       ).toEqual(CREATE_SURFACE[commandPath]);
     }
@@ -622,12 +622,10 @@ describe("projection fidelity — the committed surface IS the live generators (
     // DECLARATION: every `positional: true` text prompt on the declared
     // bindings' live generators must reject both escape classes.
     const { pickGenerator } = await import("./pickGenerator.js");
-    const declaredPaths = Object.values(CREATE_GENERATORS).flatMap(
-      (binding) => binding.paths,
-    );
+    const declaredPaths = CREATE_BINDINGS.flatMap((binding) => binding.paths);
     const audited: string[] = [];
     for (const commandPath of declaredPaths) {
-      for (const prompt of pickGenerator(commandPath).prompts) {
+      for (const prompt of (await pickGenerator(commandPath)).prompts) {
         if (prompt.positional !== true || prompt.type !== "text") continue;
         audited.push(`${commandPath}:${prompt.name}`);
         expect(
@@ -720,9 +718,9 @@ describe("projection fidelity — the committed surface IS the live generators (
       kind: "enum",
       required: true,
       positional: true,
-      values: CREATE_GENERATORS.component.paths.map(
-        (path) => path.split("/")[1],
-      ),
+      values: (
+        CREATE_BINDINGS.find((b) => b.noun === "component")?.paths ?? []
+      ).map((path) => path.split("/")[1]),
     });
     // Summon has no default framework; neither does the projection of it.
     expect(framework?.default).toBeUndefined();
@@ -808,9 +806,9 @@ describe("declared generator bindings (PROTECTED)", () => {
     // `meta.name` is the generator's OWN identity, so a swapped path or a
     // path the map does not carry turns this red — which `toBeDefined()`
     // on a non-nullable return could not.
-    for (const binding of Object.values(CREATE_GENERATORS)) {
+    for (const binding of CREATE_BINDINGS) {
       for (const commandPath of binding.paths) {
-        expect(pickGenerator(commandPath).meta.name).toBe(commandPath);
+        expect((await pickGenerator(commandPath)).meta.name).toBe(commandPath);
       }
     }
   });

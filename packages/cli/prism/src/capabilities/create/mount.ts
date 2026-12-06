@@ -37,6 +37,7 @@ import {
   missingExplicitFlags,
   type ProjectedPrompt,
   refusalMessage,
+  toKebabCase,
 } from "@canonical/summon-core/projection";
 import {
   type CommanderHost,
@@ -60,11 +61,9 @@ import {
   helpUsage,
 } from "../../kernel/project/cli/helpFormat.js";
 import type { CliMountHost, VerbSpec } from "../../kernel/spec/types.js";
-import { CREATE_GENERATORS } from "./constants.js";
+import { bindingFor, CREATE_BINDINGS, CREATE_SURFACE } from "./constants.js";
 import { CREATE_CAPABILITY, CREATE_OUTPUT, runCreate } from "./create.verb.js";
 import { renderCreateHelp } from "./createHelp.js";
-import { CREATE_SURFACE } from "./createSurface.generated.js";
-import type { CreateKind } from "./types.js";
 
 /** A projected runnable entry: the surface data plus its command path. */
 interface SurfaceEntry {
@@ -91,7 +90,7 @@ const MOUNT_FLAG_HELP: HostFlags = [
 function surfaceBarrel(): CommandEntry<SurfaceEntry>[] {
   const entries: CommandEntry<SurfaceEntry>[] = [];
   const namespaces = new Set<string>();
-  for (const binding of Object.values(CREATE_GENERATORS)) {
+  for (const binding of CREATE_BINDINGS) {
     for (const commandPath of binding.paths) {
       const segments = commandPath.split("/");
       if (segments.length > 1) namespaces.add(segments[0] as string);
@@ -100,12 +99,12 @@ function surfaceBarrel(): CommandEntry<SurfaceEntry>[] {
   for (const namespace of namespaces) {
     entries.push({ path: [namespace], description: `${namespace} generators` });
   }
-  for (const binding of Object.values(CREATE_GENERATORS)) {
+  for (const binding of CREATE_BINDINGS) {
     for (const commandPath of binding.paths) {
       const surface = CREATE_SURFACE[commandPath];
       if (!surface) {
         throw new Error(
-          `createSurface.generated.ts carries no entry for "${commandPath}" — rerun the build`,
+          `the generator surface carries no entry for "${commandPath}" — rerun the distribution's build`,
         );
       }
       entries.push({
@@ -119,16 +118,6 @@ function surfaceBarrel(): CommandEntry<SurfaceEntry>[] {
     }
   }
   return entries.sort((a, b) => a.path.length - b.path.length);
-}
-
-/** The create noun that declares a command path. */
-function kindOf(commandPath: string): CreateKind {
-  for (const [kind, binding] of Object.entries(CREATE_GENERATORS)) {
-    if ((binding.paths as readonly string[]).includes(commandPath)) {
-      return kind as CreateKind;
-    }
-  }
-  throw new Error(`undeclared command path ${commandPath}`);
 }
 
 /**
@@ -145,7 +134,7 @@ function kindOf(commandPath: string): CreateKind {
 export function leafVerb(commandPath: string): VerbSpec {
   const surface = CREATE_SURFACE[commandPath];
   return {
-    path: ["create", kindOf(commandPath)],
+    path: ["create", bindingFor(commandPath).noun],
     summary: surface?.description ?? commandPath,
     params: [],
     output: CREATE_OUTPUT,
@@ -364,10 +353,19 @@ export function mountCreateTree(parent: Command, host: CliMountHost): void {
   };
 
   registerGeneratorCommands(parent, surfaceBarrel(), cliHost);
-  parent.commands
-    .find((cmd) => cmd.name() === "application")
-    ?.commands.find((cmd) => cmd.name() === "svelte")
-    ?.addOption(new Option("--relay").hideHelp());
+  // An answer a path refuses is still REGISTERED on it, hidden, so passing it
+  // reaches the refusal's own message instead of an unknown-option error.
+  for (const binding of CREATE_BINDINGS) {
+    for (const refusal of binding.refuse ?? []) {
+      let command: Command | undefined = parent;
+      for (const segment of refusal.path.split("/")) {
+        command = command?.commands.find((cmd) => cmd.name() === segment);
+      }
+      command?.addOption(
+        new Option(`--${toKebabCase(refusal.param)}`).hideHelp(),
+      );
+    }
+  }
 }
 
 /**
@@ -378,7 +376,7 @@ export function mountCreateTree(parent: Command, host: CliMountHost): void {
  * (`formatNounHelp`).
  */
 export function topicTree(programName: string): string {
-  const rows = Object.values(CREATE_GENERATORS).flatMap((binding) =>
+  const rows = CREATE_BINDINGS.flatMap((binding) =>
     binding.paths.map(
       (commandPath) =>
         [

@@ -16,6 +16,7 @@
 
 import type { ProjectedPrompt } from "@canonical/summon-core/projection";
 import { BIN_NAME } from "../../constants.js";
+import type { PromptCliSyntax } from "../../kernel/distribution/types.js";
 import type {
   CliMountHost,
   CliProjection,
@@ -24,12 +25,13 @@ import type {
   ReferenceCliSyntax,
   VerbSpec,
 } from "../../kernel/spec/types.js";
-import { CREATE_GENERATORS } from "./constants.js";
 import {
+  bindingOf,
+  CREATE_BINDINGS,
   CREATE_CLI_SYNTAX,
   CREATE_SURFACE,
-} from "./createSurface.generated.js";
-import type { CreateKind, PromptCliSyntax } from "./types.js";
+  choiceValues,
+} from "./constants.js";
 
 /** Build the mount (the module-level CLI projection hook). */
 export function createCliProjection(): CliProjection {
@@ -72,7 +74,7 @@ function syntaxFor(
     if (syntax) return syntax;
   }
   throw new Error(
-    `createSurface.generated.ts bakes no CLI syntax for prompt "${promptName}" — rerun the build`,
+    `the generator surface bakes no CLI syntax for prompt "${promptName}" — rerun the distribution's build`,
   );
 }
 
@@ -111,19 +113,22 @@ function unionPrompts(paths: readonly string[]): ProjectedPrompt[] {
 function referenceSyntax(
   verbPath: VerbSpec["path"],
 ): ReferenceCliSyntax | undefined {
-  const kind = verbPath[1] as CreateKind | undefined;
-  const binding = kind ? CREATE_GENERATORS[kind] : undefined;
-  if (verbPath[0] !== "create" || !binding) return undefined;
-  const paths = binding.paths as readonly string[];
+  const binding =
+    verbPath[0] === "create" && verbPath[1] !== undefined
+      ? bindingOf(verbPath[1])
+      : undefined;
+  if (binding === undefined) return undefined;
+  const paths = binding.paths;
   const first = paths[0] as string;
+  const choice = binding.choice;
 
-  const tokens: string[] = ["create", kind as string];
-  if (paths.length > 1) tokens.push("<framework>");
+  const tokens: string[] = ["create", binding.noun];
+  if (choice !== undefined) tokens.push(`<${choice.name}>`);
   else if (first.includes("/")) tokens.push(first.split("/")[1] as string);
   const prompts = unionPrompts(paths);
   const positional = prompts.find((prompt) => prompt.positional === true);
   const positionalTokens: Record<string, string> = {};
-  if (paths.length > 1) positionalTokens.framework = "<framework>";
+  if (choice !== undefined) positionalTokens[choice.name] = `<${choice.name}>`;
   if (positional) {
     const token = `[${syntaxFor(paths, positional.name).kebabName}]`;
     tokens.push(token);
@@ -187,10 +192,11 @@ function promptFlag(
  */
 function completionChildren(): Readonly<Record<string, CompletionChildSpec>> {
   const record: Record<string, CompletionChildSpec> = {};
-  for (const [kind, binding] of Object.entries(CREATE_GENERATORS)) {
-    const paths = binding.paths as readonly string[];
+  for (const binding of CREATE_BINDINGS) {
+    const kind = binding.noun;
+    const paths = binding.paths;
     const first = paths[0] as string;
-    if (paths.length === 1 && !first.includes("/")) {
+    if (binding.choice === undefined && !first.includes("/")) {
       record[kind] = leafChild(kind, first);
       continue;
     }
@@ -204,7 +210,7 @@ function completionChildren(): Readonly<Record<string, CompletionChildSpec>> {
       flags: [],
       positionals: [
         {
-          name: "framework",
+          name: binding.choice?.name ?? "",
           required: true,
           values: children.map((child) => child.label),
         },
@@ -216,12 +222,22 @@ function completionChildren(): Readonly<Record<string, CompletionChildSpec>> {
   return record;
 }
 
+/** The bindings whose tree segments are subcommands, quoted as examples. */
+const SEGMENT_EXAMPLES = CREATE_BINDINGS.filter(
+  (binding) => binding.choice !== undefined,
+)
+  .map(
+    (binding) =>
+      `\`create ${binding.noun} ${choiceValues(binding).join("|")}\``,
+  )
+  .join(", ");
+
 /** The generated-reference intro under the `create` heading (the pointer). */
 const REFERENCE_INTRO =
   "The `create` surface is a PROJECTION of the summon generator tree: " +
   `\`${BIN_NAME} create <path...>\` ≡ \`summon <path...>\` over the declared bindings — ` +
   "same grammar, same flags, same wizard, byte-identical trees. Tree segments are " +
-  "subcommands (`create component react|svelte|lit`, `create application react|svelte`), and " +
+  `subcommands (${SEGMENT_EXAMPLES}), and ` +
   "every flag derives from the generators' own prompts (a default-on confirm registers " +
   "only its `--no-` form). The contract is EXECUTED, not written down: " +
   "`crossCli.subprocess.test.ts` runs both CLIs over the same argv and compares " +

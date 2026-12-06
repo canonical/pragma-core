@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildOptionInfo } from "@canonical/summon-core/projection";
 import { describe, expect, it } from "vitest";
-import { CREATE_GENERATORS } from "../../../prism/src/capabilities/create/constants.js";
-import { CREATE_SURFACE } from "../../../prism/src/capabilities/create/createSurface.generated.js";
+import {
+  bindingOf,
+  CREATE_SURFACE,
+} from "../../../prism/src/capabilities/create/constants.js";
 import { capabilities } from "../../../prism/src/capabilities/index.js";
 import { MCP_SERVER_NAME, VERSION } from "../../../prism/src/constants.js";
 import { emitSurface } from "../../../prism/src/kernel/spec/emitSurface.js";
@@ -302,10 +304,9 @@ describe("surface conformance — capabilities ⊆ covenant (PROTECTED)", () => 
     // non-positional prompt (`page`, whose one prompt is positional, carries
     // none) — checked per verb against the projected surface.
     for (const verb of emitted.nouns.create?.verbs ?? []) {
-      const binding =
-        CREATE_GENERATORS[verb.v as keyof typeof CREATE_GENERATORS];
+      const binding = bindingOf(verb.v);
       expect(binding, `no binding for create ${verb.v}`).toBeDefined();
-      const hasFlagPrompt = (binding.paths as readonly string[]).some(
+      const hasFlagPrompt = (binding?.paths ?? []).some(
         (commandPath) =>
           CREATE_SURFACE[commandPath]?.prompts.some(
             (prompt) => prompt.positional !== true,
