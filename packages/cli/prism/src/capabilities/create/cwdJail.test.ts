@@ -16,18 +16,14 @@
 import { existsSync, mkdtempSync, readdirSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createModule, projectMcp } from "@canonical/prism-cli/testing";
 import { afterEach, describe, expect, it } from "vitest";
+import { projectMcp } from "../../testing/helpers/projectMcp.js";
+import { createModule } from "./index.js";
 
 const freshDir = (tag: string): string =>
-  mkdtempSync(join(tmpdir(), `pragma-cwdjail-${tag}-`));
+  mkdtempSync(join(tmpdir(), `create-cwdjail-${tag}-`));
 
-const COMPONENT_ARGS = {
-  framework: "react",
-  withStyles: false,
-  withStories: false,
-  withSsrTests: false,
-} as const;
+const NOTE_ARGS = { style: "plain", title: "Hi" } as const;
 
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -42,16 +38,16 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
     const mcp = await projectMcp([createModule], serverDir);
     cleanup = mcp.cleanup;
 
-    const result = await mcp.callTool("create_component", {
-      ...COMPONENT_ARGS,
-      componentPath: "src/Widget",
+    const result = await mcp.callTool("create_note", {
+      ...NOTE_ARGS,
+      notePath: "src/Widget",
       cwd: projA,
       confirm: true,
     });
 
     expect(result.ok).toBe(true);
     // Files land under the injected cwd…
-    expect(existsSync(join(projA, "src/Widget/Widget.tsx"))).toBe(true);
+    expect(existsSync(join(projA, "src/Widget/NOTE.md"))).toBe(true);
     // …and NOT under the server's launch dir.
     expect(existsSync(join(serverDir, "src"))).toBe(false);
     expect(readdirSync(serverDir)).toEqual([]);
@@ -70,9 +66,9 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
     const mcp = await projectMcp([createModule], serverDir);
     cleanup = mcp.cleanup;
 
-    const result = await mcp.callTool("create_component", {
-      ...COMPONENT_ARGS,
-      componentPath: "link/Bad",
+    const result = await mcp.callTool("create_note", {
+      ...NOTE_ARGS,
+      notePath: "link/Bad",
       cwd: projA,
       confirm: true,
     });
@@ -88,7 +84,7 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
     // field — were the jail handed the ambient process cwd instead of the
     // injected one, `link` would not resolve there and the run would write
     // into the sibling.
-    expect(error.message).toBe('Invalid componentPath "link/Bad".');
+    expect(error.message).toBe('Invalid notePath "link/Bad".');
     expect(error.recovery?.message).toBe(
       "The path resolves outside the workspace.",
     );
@@ -102,9 +98,9 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
     const mcp = await projectMcp([createModule], serverDir);
     cleanup = mcp.cleanup;
 
-    const result = await mcp.callTool("create_component", {
-      ...COMPONENT_ARGS,
-      componentPath: "Widget",
+    const result = await mcp.callTool("create_note", {
+      ...NOTE_ARGS,
+      notePath: "Widget",
       cwd: join(projA, "does-not-exist"),
       confirm: true,
     });
@@ -118,9 +114,9 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
     const mcp = await projectMcp([createModule], serverDir);
     cleanup = mcp.cleanup;
 
-    const result = await mcp.callTool("create_component", {
-      ...COMPONENT_ARGS,
-      componentPath: "Widget",
+    const result = await mcp.callTool("create_note", {
+      ...NOTE_ARGS,
+      notePath: "Widget",
       cwd: "relative/dir",
       confirm: true,
     });
@@ -135,13 +131,13 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
     const mcp = await projectMcp([createModule], serverDir);
     cleanup = mcp.cleanup;
 
-    const result = await mcp.callTool("create_component", {
-      ...COMPONENT_ARGS,
-      componentPath: "src/Widget",
+    const result = await mcp.callTool("create_note", {
+      ...NOTE_ARGS,
+      notePath: "src/Widget",
       confirm: true,
     });
 
     expect(result.ok).toBe(true);
-    expect(existsSync(join(serverDir, "src/Widget/Widget.tsx"))).toBe(true);
+    expect(existsSync(join(serverDir, "src/Widget/NOTE.md"))).toBe(true);
   });
 });

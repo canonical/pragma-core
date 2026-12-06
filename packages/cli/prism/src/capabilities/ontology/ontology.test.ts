@@ -1,5 +1,5 @@
 /**
- * Ontology inspection (list + lookup) over the block fixture graph.
+ * Ontology inspection (list + lookup) over the example graph.
  *
  * Asserts the TBox exception: namespaces are grouped with class/property counts,
  * a namespace's class hierarchy carries per-class instance counts from the pack
@@ -11,11 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { verbKey } from "../../kernel/packs/uniqueness.js";
 import type { PragmaRuntime } from "../../kernel/runtime/types.js";
 import type { VerbSpec } from "../../kernel/spec/types.js";
-import {
-  BLOCK_PREFIXES,
-  BLOCK_TTL,
-} from "../../testing/fixtures/blockGraph.js";
-import { CANONICAL_TTL } from "../../testing/fixtures/graph/canonical.js";
+import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
+import { RECIPE_PREFIXES } from "../../testing/fixtures/packs/recipe.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
@@ -35,8 +32,8 @@ const lookupVerb = ontologyModule.verbs.find(
 let rt: PragmaRuntime;
 beforeAll(async () => {
   ({ rt } = await buildFixtureRuntime({
-    ttl: BLOCK_TTL,
-    prefixes: BLOCK_PREFIXES,
+    ttl: KITCHEN_TTL,
+    prefixes: RECIPE_PREFIXES,
   }));
 });
 afterAll(async () => {
@@ -44,26 +41,26 @@ afterAll(async () => {
 });
 
 describe("ontology list", () => {
-  it("groups the ds namespace with class and property counts", async () => {
+  it("groups the ex namespace with class and property counts", async () => {
     const rows = (await listVerb.run({}, rt)) as OntologySummary[];
-    const ds = rows.find((r) => r.prefix === "ds");
-    expect(ds).toBeDefined();
-    expect(ds?.namespace).toBe("https://ds.canonical.com/");
-    expect(ds?.classCount).toBeGreaterThan(0);
-    expect(ds?.propertyCount).toBeGreaterThan(0);
+    const ex = rows.find((r) => r.prefix === "ex");
+    expect(ex).toBeDefined();
+    expect(ex?.namespace).toBe("https://example.com/recipes#");
+    expect(ex?.classCount).toBeGreaterThan(0);
+    expect(ex?.propertyCount).toBeGreaterThan(0);
   });
 });
 
 describe("ontology lookup (primary by-name read)", () => {
   it("renders the class hierarchy with per-class instance counts from the index", async () => {
     const data = (await lookupVerb.run(
-      { prefix: "ds" },
+      { prefix: "ex" },
       rt,
     )) as OntologyShowData;
-    const component = data.classes.find((c) => c.uri.endsWith("Component"));
-    expect(component?.superclass).toBe("https://ds.canonical.com/UIBlock");
-    // Two Component individuals (Button, Modal) in the fixture.
-    expect(component?.instanceCount).toBe(2);
+    const bread = data.classes.find((c) => c.uri.endsWith("#Bread"));
+    expect(bread?.superclass).toBe("https://example.com/recipes#Bake");
+    // Two Bread individuals (Sourdough, Focaccia) in the example graph.
+    expect(bread?.instanceCount).toBe(2);
     expect(data.properties).toEqual([]);
   });
 
@@ -75,7 +72,7 @@ describe("ontology lookup (primary by-name read)", () => {
       globalFlags: { ...rt.globalFlags, detail: "detailed" as const },
     };
     const data = (await lookupVerb.run(
-      { prefix: "ds" },
+      { prefix: "ex" },
       detailed,
     )) as OntologyShowData;
     expect(data.properties.length).toBeGreaterThan(0);
@@ -87,7 +84,7 @@ describe("ontology lookup (primary by-name read)", () => {
       globalFlags: { ...rt.globalFlags, detail: "summary" as const },
     };
     const data = (await lookupVerb.run(
-      { prefix: "ds" },
+      { prefix: "ex" },
       summary,
     )) as OntologyShowData;
     expect(data.properties).toEqual([]);
@@ -95,30 +92,30 @@ describe("ontology lookup (primary by-name read)", () => {
 
   it("--class focuses on one class and its properties", async () => {
     const data = (await lookupVerb.run(
-      { prefix: "ds", class: "BlockProperty" },
+      { prefix: "ex", class: "Trait" },
       rt,
     )) as OntologyShowData;
     expect(data.classes.map((c) => c.uri.split(/[#/]/).pop())).toEqual([
-      "BlockProperty",
+      "Trait",
     ]);
-    // The focus pulls in properties whose domain is BlockProperty.
+    // The focus pulls in properties whose domain is Trait.
     expect(
       data.properties.every(
-        (p) => p.domain === "https://ds.canonical.com/BlockProperty",
+        (p) => p.domain === "https://example.com/recipes#Trait",
       ),
     ).toBe(true);
     expect(data.properties.length).toBeGreaterThan(0);
-    expect(data.focus).toBe("BlockProperty");
+    expect(data.focus).toBe("Trait");
   });
 
   it("--full-uris flag rides on the payload for the renderer", async () => {
     const data = (await lookupVerb.run(
-      { prefix: "ds", fullUris: true },
+      { prefix: "ex", fullUris: true },
       rt,
     )) as OntologyShowData;
     expect(data.fullUris).toBe(true);
     const llm = lookupVerb.output.formatters.llm(data);
-    expect(llm).toContain("https://ds.canonical.com/Component");
+    expect(llm).toContain("https://example.com/recipes#Bread");
   });
 
   it("rejects an unknown prefix with recovery", async () => {
@@ -144,7 +141,7 @@ describe("ontology lookup (primary by-name read)", () => {
 
   it("a class the namespace does not define recovers to the namespace list", async () => {
     await expect(
-      lookupVerb.run({ prefix: "ds", class: "NoSuchClass" }, rt),
+      lookupVerb.run({ prefix: "ex", class: "NoSuchClass" }, rt),
     ).rejects.toMatchObject({
       code: "ENTITY_NOT_FOUND",
       recovery: LIST_RECOVERY,
@@ -214,7 +211,7 @@ describe("ontology_lookup honours detail over MCP (B5)", () => {
     // Ambient config detail=standard → origins.detail === "project", so it
     // outranks the verb's `summary` default inside resolvePackDetail.
     fixture = await bootFixtureRuntime({
-      ttl: CANONICAL_TTL,
+      ttl: KITCHEN_TTL,
       config: { detail: "standard" },
     });
     mcp = await projectMcp(capabilities, fixture.cwd);
@@ -237,7 +234,7 @@ describe("ontology_lookup honours detail over MCP (B5)", () => {
 
   it("ontology_lookup honours a per-call detail=summary despite the ambient standard", async () => {
     const result = await mcp.callTool("ontology_lookup", {
-      prefix: "ds",
+      prefix: "ex",
       detail: "summary",
     });
     expect(result.ok).toBe(true);
@@ -249,7 +246,7 @@ describe("ontology_lookup honours detail over MCP (B5)", () => {
   it("honours the ambient detail=standard config when no per-call detail is set", async () => {
     // Proves the ambient level really is standard, so the summary case below is
     // a genuine per-call override rather than merely the spec default.
-    const result = await mcp.callTool("ontology_lookup", { prefix: "ds" });
+    const result = await mcp.callTool("ontology_lookup", { prefix: "ex" });
     expect(result.ok).toBe(true);
     const data = result.data as { properties: unknown[] };
     expect(data.properties.length).toBeGreaterThan(0);
@@ -257,7 +254,7 @@ describe("ontology_lookup honours detail over MCP (B5)", () => {
 
   it("an explicit detail=detailed overrides upward to include properties", async () => {
     const result = await mcp.callTool("ontology_lookup", {
-      prefix: "ds",
+      prefix: "ex",
       detail: "detailed",
     });
     expect(result.ok).toBe(true);

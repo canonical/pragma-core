@@ -1,15 +1,13 @@
 /**
  * GraphQL source (PROTECTED): the source-rule zod refinements (§3), the ported
  * document generator, injection safety, and graphql==sparql PackEntity shape
- * parity — all against the block fixture graph, compiled through the same kernel
+ * parity — all against the example graph's bakery, compiled through the same kernel
  * as every pack.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  BLOCK_PREFIXES,
-  BLOCK_TTL,
-} from "../../testing/fixtures/blockGraph.js";
+import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
+import { RECIPE_PREFIXES } from "../../testing/fixtures/packs/recipe.js";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import type { PragmaRuntime, StoreSession } from "../runtime/types.js";
 import { compilePack } from "./compile.js";
@@ -21,48 +19,48 @@ import type { PackDefinition, PackLookup } from "./types.js";
 import { distributionSource } from "./types.js";
 import { verbKey } from "./uniqueness.js";
 
-const DS = "https://ds.canonical.com/";
+const EX = "https://example.com/recipes#";
 
-/** A graphql-sourced block pack over the UIBlock interface (nested + scoped). */
-const GBLOCK: PackDefinition = {
-  noun: "gblock",
+/** A graphql-sourced bake pack over the Bake interface (nested + scoped). */
+const GBAKE: PackDefinition = {
+  noun: "gbake",
   lookup: {
     source: "graphql",
-    by: "ds:name",
-    types: ["ds:Component", "ds:Pattern", "ds:Subcomponent"],
-    graphqlType: "UIBlock",
+    by: "ex:bakeName",
+    types: ["ex:Bread", "ex:Cake", "ex:Filling"],
+    graphqlType: "Bake",
     fields: [
-      { name: "summary", property: "ds:summary" },
-      { name: "tier", property: "ds:tier" },
+      { name: "blurb", property: "ex:blurb" },
+      { name: "oven", property: "ex:oven" },
     ],
     sections: [
       {
-        name: "anatomyDsl",
-        property: "ds:anatomyDsl",
+        name: "shape",
+        property: "ex:shape",
         kind: "code",
         level: "detailed",
       },
     ],
     expand: [
       {
-        name: "modifierFamilies",
-        relation: "ds:hasModifierFamily",
+        name: "ingredientGroups",
+        relation: "ex:hasIngredientGroup",
         level: "detailed",
         select: [
-          { name: "name", property: "ds:name" },
+          { name: "name", property: "ex:bakeName" },
           {
             name: "values",
-            relation: "ds:hasModifier",
-            select: [{ name: "name", property: "ds:name" }],
+            relation: "ex:hasIngredient",
+            select: [{ name: "name", property: "ex:bakeName" }],
           },
         ],
       },
       {
-        name: "subcomponents",
-        relation: "ds:hasSubcomponent",
+        name: "fillings",
+        relation: "ex:hasFilling",
         select: [
-          { name: "name", property: "ds:name" },
-          { name: "uri", property: "ds:name", graphqlField: "uri" },
+          { name: "bakeName", property: "ex:bakeName" },
+          { name: "uri", property: "ex:bakeName", graphqlField: "uri" },
         ],
       },
     ],
@@ -72,9 +70,9 @@ const GBLOCK: PackDefinition = {
 
 describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTECTED)", () => {
   it("accepts a well-formed graphql lookup (round-trips)", () => {
-    expect(
-      parsePackDefinition(JSON.parse(JSON.stringify(GBLOCK)), "t"),
-    ).toEqual(GBLOCK);
+    expect(parsePackDefinition(JSON.parse(JSON.stringify(GBAKE)), "t")).toEqual(
+      GBAKE,
+    );
   });
 
   it("rejects `type` and `types` together (mutually exclusive)", () => {
@@ -83,9 +81,9 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
         {
           noun: "x",
           lookup: {
-            by: "ds:name",
-            type: "ds:Component",
-            types: ["ds:Pattern"],
+            by: "ex:bakeName",
+            type: "ex:Bread",
+            types: ["ex:Cake"],
           },
         },
         "t",
@@ -96,7 +94,7 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
   it("rejects a graphql lookup with no fragment target", () => {
     expect(() =>
       parsePackDefinition(
-        { noun: "x", lookup: { source: "graphql", by: "ds:name" } },
+        { noun: "x", lookup: { source: "graphql", by: "ex:bakeName" } },
         "t",
       ),
     ).toThrow(/graphqlType/);
@@ -109,17 +107,17 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
           noun: "x",
           lookup: {
             source: "sparql",
-            by: "ds:name",
-            type: "ds:Component",
+            by: "ex:bakeName",
+            type: "ex:Bread",
             expand: [
               {
                 name: "f",
-                relation: "ds:hasModifierFamily",
+                relation: "ex:hasIngredientGroup",
                 select: [
                   {
                     name: "v",
-                    relation: "ds:hasModifier",
-                    select: [{ name: "n", property: "ds:name" }],
+                    relation: "ex:hasIngredient",
+                    select: [{ name: "n", property: "ex:bakeName" }],
                   },
                 ],
               },
@@ -132,7 +130,7 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
   });
 
   it("accepts a SPARQL-lane expand inside a graphql lookup", () => {
-    // The two lanes are not interchangeable and the block lookup needs both:
+    // The two lanes are not interchangeable and a lookup can need both:
     // a nested expand only a document can make, beside a table whose columns
     // the compiled schema has no field for. So the lane is per-expand, and the
     // rules that follow are about the lane that will actually resolve it.
@@ -140,24 +138,24 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
       noun: "x",
       lookup: {
         source: "graphql",
-        by: "ds:name",
-        type: "ds:Component",
-        graphqlType: "Component",
+        by: "ex:bakeName",
+        type: "ex:Bread",
+        graphqlType: "Bread",
         expand: [
           {
             name: "t",
-            relation: "ds:hasTokenBinding",
+            relation: "ex:hasPairing",
             source: "sparql",
-            orderBy: ["node"],
+            orderBy: ["moment"],
             note: "How to read the rows.",
             select: [
-              { name: "symbol", property: "ds:consumesSymbol/rdfs:label" },
+              { name: "drink", property: "ex:pairsWith/rdfs:label" },
               {
                 name: "via",
-                property: "ds:viaBlock/ds:name",
+                property: "ex:viaBake/ex:bakeName",
                 blankWhenSelf: true,
               },
-              { name: "node", property: "ds:node" },
+              { name: "moment", property: "ex:moment" },
             ],
           },
         ],
@@ -178,19 +176,19 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
           noun: "x",
           lookup: {
             source: "graphql",
-            by: "ds:name",
-            type: "ds:Component",
-            graphqlType: "Component",
+            by: "ex:bakeName",
+            type: "ex:Bread",
+            graphqlType: "Bread",
             expand: [
               {
                 name: "f",
-                relation: "ds:hasModifierFamily",
+                relation: "ex:hasIngredientGroup",
                 source: "sparql",
                 select: [
                   {
                     name: "v",
-                    relation: "ds:hasModifier",
-                    select: [{ name: "n", property: "ds:name" }],
+                    relation: "ex:hasIngredient",
+                    select: [{ name: "n", property: "ex:bakeName" }],
                   },
                 ],
               },
@@ -211,9 +209,9 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
       noun: "x",
       lookup: {
         source: "graphql",
-        by: "ds:name",
-        type: "ds:Component",
-        graphqlType: "Component",
+        by: "ex:bakeName",
+        type: "ex:Bread",
+        graphqlType: "Bread",
       },
     };
     expect(() =>
@@ -225,9 +223,9 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
             expand: [
               {
                 name: "t",
-                relation: "ds:hasTokenBinding",
-                orderBy: ["node"],
-                select: [{ name: "node", property: "ds:node" }],
+                relation: "ex:hasPairing",
+                orderBy: ["moment"],
+                select: [{ name: "moment", property: "ex:moment" }],
               },
             ],
           },
@@ -244,9 +242,9 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
             expand: [
               {
                 name: "t",
-                relation: "ds:hasTokenBinding",
+                relation: "ex:hasPairing",
                 select: [
-                  { name: "via", property: "ds:viaBlock", blankWhenSelf: true },
+                  { name: "via", property: "ex:viaBake", blankWhenSelf: true },
                 ],
               },
             ],
@@ -266,14 +264,14 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
         {
           noun: "x",
           lookup: {
-            by: "ds:name",
-            type: "ds:Component",
+            by: "ex:bakeName",
+            type: "ex:Bread",
             expand: [
               {
                 name: "t",
-                relation: "ds:hasTokenBinding",
+                relation: "ex:hasPairing",
                 orderBy: ["rank"],
-                select: [{ name: "node", property: "ds:node" }],
+                select: [{ name: "moment", property: "ex:moment" }],
               },
             ],
           },
@@ -290,10 +288,10 @@ describe("source rule — zod refinements reject dual/ill-sourced lookups (PROTE
           noun: "x",
           lookup: {
             source: "graphql",
-            by: "ds:name",
-            type: "ds:Component",
-            graphqlType: "Component",
-            fields: [{ name: "c", property: "ds:a/ds:b" }],
+            by: "ex:bakeName",
+            type: "ex:Bread",
+            graphqlType: "Bread",
+            fields: [{ name: "c", property: "ex:a/ex:b" }],
           },
         },
         "t",
@@ -308,8 +306,8 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
 
   beforeAll(async () => {
     ({ rt } = await buildFixtureRuntime({
-      ttl: BLOCK_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: KITCHEN_TTL,
+      prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     }));
     schema = (await rt.store.get()).schema;
@@ -319,7 +317,7 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     (await rt.store.get()).store.dispose();
   });
 
-  const lookup = GBLOCK.lookup as PackLookup;
+  const lookup = GBAKE.lookup as PackLookup;
 
   /** The fixture runtime with its GraphQL executor replaced by a canned answer. */
   const answering = (answer: unknown): PragmaRuntime =>
@@ -331,10 +329,10 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     fetchGraphqlLookup(
       answering(answer),
       lookup,
-      "https://ds.canonical.com/x",
+      `${EX}x`,
       "X",
       "t",
-      BLOCK_PREFIXES,
+      RECIPE_PREFIXES,
     );
 
   it("an execution error recovers to the namespace list, in both spellings", async () => {
@@ -353,10 +351,10 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     await expect(fetchWith({ data: { node: null } })).rejects.toMatchObject({
       code: "ENTITY_NOT_FOUND",
       recovery: {
-        cli: "recipes graph inspect https://ds.canonical.com/x",
+        cli: `recipes graph inspect '${EX}x'`,
         mcp: {
           tool: "graph_inspect",
-          params: { uri: "https://ds.canonical.com/x" },
+          params: { uri: `${EX}x` },
         },
       },
     });
@@ -365,45 +363,45 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
   it("generates one document with derived names, Relay envelopes, subtype scoping", () => {
     const plan = buildLookupDocument(lookup, schema, "t");
     expect(plan.source).toContain("query PackLookup($uri: ID!)");
-    expect(plan.source).toContain("... on UIBlock");
-    expect(plan.source).toContain("tier { uri }");
+    expect(plan.source).toContain("... on Bake");
+    expect(plan.source).toContain("oven { uri }");
     expect(plan.source).toMatch(
-      /modifierFamilies\(first: \d+\) \{ edges \{ node \{/,
+      /ingredientGroups\(first: \d+\) \{ edges \{ node \{/,
     );
-    expect(plan.source).toMatch(/values: modifiers\(first: \d+\)/);
+    expect(plan.source).toMatch(/values: ingredients\(first: \d+\)/);
     expect(plan.source).toMatch(
-      /\.\.\. on Component \{ subcomponents\(first: \d+\) \{ edges \{ node \{ name uri \} \} \} \}/,
+      /\.\.\. on Bread \{ fillings\(first: \d+\) \{ edges \{ node \{ bakeName uri \} \} \} \}/,
     );
   });
 
   it("drops level-gated selections below their level (fetch-gating)", () => {
     const plan = buildLookupDocument(lookup, schema, "t", "summary");
-    expect(plan.source).not.toContain("anatomyDsl");
-    expect(plan.source).not.toContain("modifierFamilies");
-    expect(plan.source).toContain("summary");
+    expect(plan.source).not.toContain("shape");
+    expect(plan.source).not.toContain("ingredientGroups");
+    expect(plan.source).toContain("blurb");
   });
 
   it("honors and validates the graphqlField escape hatch", () => {
     const plan = buildLookupDocument(
       {
         source: "graphql",
-        by: "ds:name",
-        graphqlType: "Component",
+        by: "ex:bakeName",
+        graphqlType: "Bread",
         fields: [
-          { name: "blurb", property: "ds:none", graphqlField: "summary" },
+          { name: "teaser", property: "ex:none", graphqlField: "blurb" },
         ],
       },
       schema,
       "t",
     );
-    expect(plan.source).toContain("blurb: summary");
+    expect(plan.source).toContain("teaser: blurb");
     expect(() =>
       buildLookupDocument(
         {
           source: "graphql",
-          by: "ds:name",
-          graphqlType: "Component",
-          fields: [{ name: "x", property: "ds:x", graphqlField: "notAField" }],
+          by: "ex:bakeName",
+          graphqlType: "Bread",
+          fields: [{ name: "x", property: "ex:x", graphqlField: "notAField" }],
         },
         schema,
         "t",
@@ -415,19 +413,19 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     const plan = buildLookupDocument(
       {
         source: "graphql",
-        by: "ds:name",
-        graphqlType: "Component",
+        by: "ex:bakeName",
+        graphqlType: "Bread",
         fields: [
-          { name: "summary", property: "ds:summary" },
-          { name: "ghost", property: "ds:definitelyNotAProperty" },
+          { name: "blurb", property: "ex:blurb" },
+          { name: "ghost", property: "ex:definitelyNotAProperty" },
         ],
       },
       schema,
       "t",
     );
-    expect(plan.source).toContain("summary");
+    expect(plan.source).toContain("blurb");
     expect(plan.source).not.toContain("ghost");
-    expect(plan.projections.map((p) => p.name)).toEqual(["summary"]);
+    expect(plan.projections.map((p) => p.name)).toEqual(["blurb"]);
   });
 
   it("rejects cardinality mismatches and an unknown fragment", () => {
@@ -435,9 +433,9 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
       buildLookupDocument(
         {
           source: "graphql",
-          by: "ds:name",
-          graphqlType: "Component",
-          fields: [{ name: "f", property: "ds:hasModifierFamily" }],
+          by: "ex:bakeName",
+          graphqlType: "Bread",
+          fields: [{ name: "f", property: "ex:hasIngredientGroup" }],
         },
         schema,
         "t",
@@ -447,13 +445,13 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
       buildLookupDocument(
         {
           source: "graphql",
-          by: "ds:name",
-          graphqlType: "Component",
+          by: "ex:bakeName",
+          graphqlType: "Bread",
           expand: [
             {
               name: "t",
-              relation: "ds:tier",
-              select: [{ name: "n", property: "ds:name" }],
+              relation: "ex:oven",
+              select: [{ name: "n", property: "ex:bakeName" }],
             },
           ],
         },
@@ -463,7 +461,7 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     ).toThrow(/singular/);
     expect(() =>
       buildLookupDocument(
-        { source: "graphql", by: "ds:name", graphqlType: "Nonesuch" },
+        { source: "graphql", by: "ex:bakeName", graphqlType: "Nonesuch" },
         schema,
         "t",
       ),
@@ -476,8 +474,8 @@ describe("GraphQL lookup end to end + shape parity with SPARQL (PROTECTED)", () 
 
   beforeAll(async () => {
     ({ rt } = await buildFixtureRuntime({
-      ttl: BLOCK_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: KITCHEN_TTL,
+      prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     }));
   });
@@ -490,57 +488,56 @@ describe("GraphQL lookup end to end + shape parity with SPARQL (PROTECTED)", () 
     const verb = compilePack(
       definition,
       distributionSource("t"),
-      BLOCK_PREFIXES,
+      RECIPE_PREFIXES,
     ).find((v) => verbKey(v.path) === `${definition.noun} lookup`);
     if (!verb) throw new Error("no lookup verb");
     return verb.run({ name: [name] }, rt) as Promise<LookupOutput>;
   };
 
   it("resolves the nested inverse-union and subtype-scoped identity fields", async () => {
-    const out = await lookupVia(GBLOCK, "Button");
+    const out = await lookupVia(GBAKE, "Sourdough");
     expect(out.errors).toEqual([]);
     const entity = out.results.at(0) as Record<string, unknown>;
-    expect(entity.uri).toBe(`${DS}button`);
-    expect(entity.summary).toBe(
-      "Primary action trigger with optional icon and label.",
+    expect(entity.uri).toBe(`${EX}sourdough`);
+    expect(entity.blurb).toBe(
+      "A slow loaf with an open crumb and a dark crust.",
     );
-    expect(entity.tier).toBe(`${DS}global`);
-    const families = entity.modifierFamilies as {
+    expect(entity.oven).toBe(`${EX}stone`);
+    const families = entity.ingredientGroups as {
       name: string;
       values: string[];
     }[];
-    expect(families.map((f) => f.name).sort()).toEqual([
-      "density",
-      "importance",
-    ]);
-    const importance = families.find((f) => f.name === "importance");
-    expect(importance?.values.sort()).toEqual(["primary", "secondary"]);
-    expect(entity.subcomponents).toEqual([
-      { name: "Button Icon", uri: `${DS}button.icon` },
+    expect(families.map((f) => f.name).sort()).toEqual(["flour", "seeds"]);
+    const flour = families.find((f) => f.name === "flour");
+    expect(flour?.values.sort()).toEqual(["rye", "wheat"]);
+    expect(entity.fillings).toEqual([
+      { bakeName: "Walnut Filling", uri: `${EX}sourdough.walnut` },
     ]);
   });
 
   it("matches names case-insensitively via the SPARQL resolve", async () => {
-    const out = await lookupVia(GBLOCK, "bUTTOn");
-    expect((out.results.at(0) as Record<string, unknown>).name).toBe("Button");
+    const out = await lookupVia(GBAKE, "sOURdough");
+    expect((out.results.at(0) as Record<string, unknown>).name).toBe(
+      "Sourdough",
+    );
   });
 
   it("produces a PackEntity shape-identical to the SPARQL path (single-hop)", async () => {
     const commonExpand = {
-      name: "properties",
-      relation: "ds:hasProperty",
-      select: [{ name: "name", property: "ds:name" }],
+      name: "traits",
+      relation: "ex:hasTrait",
+      select: [{ name: "name", property: "ex:bakeName" }],
     };
     const graphqlPack: PackDefinition = {
       noun: "gc",
       lookup: {
         source: "graphql",
-        by: "ds:name",
-        type: "ds:Component",
-        graphqlType: "Component",
+        by: "ex:bakeName",
+        type: "ex:Bread",
+        graphqlType: "Bread",
         fields: [
-          { name: "summary", property: "ds:summary" },
-          { name: "tier", property: "ds:tier" },
+          { name: "blurb", property: "ex:blurb" },
+          { name: "oven", property: "ex:oven" },
         ],
         expand: [commonExpand],
       },
@@ -549,31 +546,33 @@ describe("GraphQL lookup end to end + shape parity with SPARQL (PROTECTED)", () 
       noun: "sc",
       lookup: {
         source: "sparql",
-        by: "ds:name",
-        type: "ds:Component",
+        by: "ex:bakeName",
+        type: "ex:Bread",
         fields: [
-          { name: "summary", property: "ds:summary" },
-          { name: "tier", property: "ds:tier" },
+          { name: "blurb", property: "ex:blurb" },
+          { name: "oven", property: "ex:oven" },
         ],
         expand: [commonExpand],
       },
     };
-    const viaGraphql = (await lookupVia(graphqlPack, "Button")).results.at(0);
-    const viaSparql = (await lookupVia(sparqlPack, "Button")).results.at(0);
+    const viaGraphql = (await lookupVia(graphqlPack, "Sourdough")).results.at(
+      0,
+    );
+    const viaSparql = (await lookupVia(sparqlPack, "Sourdough")).results.at(0);
     expect(viaGraphql).toEqual(viaSparql);
     expect(viaGraphql).toEqual({
-      uri: `${DS}button`,
-      name: "Button",
-      summary: "Primary action trigger with optional icon and label.",
-      tier: `${DS}global`,
-      properties: [{ name: "disabled" }],
+      uri: `${EX}sourdough`,
+      name: "Sourdough",
+      blurb: "A slow loaf with an open crumb and a dark crust.",
+      oven: `${EX}stone`,
+      traits: [{ name: "scored" }],
     });
   });
 
   it("escapes an injection-shaped name in the resolve (no crash, clean miss)", async () => {
     // The `"` and `#` are escaped into the SPARQL literal, so the query stays
     // valid and simply matches nothing — a clean ENTITY_NOT_FOUND, not a crash.
-    await expect(lookupVia(GBLOCK, 'Button" } INJECT #')).rejects.toThrow(
+    await expect(lookupVia(GBAKE, 'Sourdough" } INJECT #')).rejects.toThrow(
       /not found/i,
     );
   });

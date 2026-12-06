@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixtureModule } from "../../testing/fixtures/fixtureCapability.js";
+import { fixtureModule } from "../../testing/fixtures/syntheticModules.js";
 import {
   emitSurface,
   FIXED_SURFACE,

@@ -1,8 +1,10 @@
 /**
- * The kernel's scoping and ranking features, run end to end on the suite's
- * own distribution (the example's `menu` noun, `fixtures/example/menus.ts`):
- * tier scope with a base, scope-weighted lookup, a fixed-count sample, and an
- * expand cell blank on the entity's own row.
+ * Kernel features run end to end on the suite's own distribution. The
+ * example's `menu` noun (`fixtures/example/menus.ts`): tier scope with a base,
+ * scope-weighted lookup, a fixed-count sample, and an expand cell blank on the
+ * entity's own row. Its `bake` noun (`fixtures/example/bakery.ts`): a GraphQL
+ * lookup over an interface, names derived from the IRI, an expand's declared
+ * order, and a cell holding a set of values.
  */
 
 import { describe, expect, it } from "vitest";
@@ -73,5 +75,81 @@ describe("the example distribution's menus (PROTECTED)", () => {
     expect(result.exitCode, result.stderr).toBe(0);
     const extra = runCli(["menu", "sample", "3"]);
     expect(extra.exitCode).toBe(2);
+  });
+});
+
+/** One bake, looked up at a level, as its JSON entity. */
+const bake = (name: string, detail: string): Record<string, unknown> => {
+  const data = json(["bake", "lookup", name, "--detail", detail]) as {
+    results: Record<string, unknown>[];
+  };
+  expect(data.results).toHaveLength(1);
+  return data.results[0] as Record<string, unknown>;
+};
+
+/** The pairings rows of sourdough's detailed lookup. */
+type Pairing = Record<string, string | undefined>;
+
+describe("the example distribution's bakes (PROTECTED)", () => {
+  it("resolves a lookup through the GraphQL interface its graphqlType names", () => {
+    // `ex:hasIngredient` is asserted only in reverse (`ex:inGroup`), so the
+    // nested items arrive only through the compiled inverse-union resolver,
+    // on the `Bake` interface the lookup's three classes share.
+    const entity = bake("Sourdough", "standard");
+    expect(entity.oven).toBe("https://example.com/recipes#stone");
+    expect(entity.ingredients).toEqual([
+      { group: "flour", items: ["rye", "wheat"] },
+      { group: "seeds", items: ["sesame"] },
+    ]);
+    // Below its level the SPARQL-lane expand is not fetched at all.
+    expect(entity.pairings).toBeUndefined();
+  });
+
+  it("lists a bake with no name under its IRI-derived name, and looks it up by it", () => {
+    const rows = json(["bake", "list"]) as { uri: string; name: string }[];
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        uri: "https://example.com/recipes#cake.carrot.spiced",
+        name: "cake/carrot/spiced",
+      }),
+    );
+    // The two halves of the grammar answer over ONE population: every name
+    // the list publishes resolves.
+    for (const row of rows) {
+      expect(bake(row.name, "summary").uri).toBe(row.uri);
+    }
+  });
+
+  it("orders an expand's rows by its declared orderBy, not the store's order", () => {
+    // Declared out of reading order in the graph; moment, then serving, then
+    // rank is what the story asks for.
+    const rows = bake("Sourdough", "detailed").pairings as Pairing[];
+    expect(
+      rows.map((row) => `${row.moment}/${row.serving}/${row.rank}`),
+    ).toEqual([
+      "afters/glass/1",
+      "dinner/glass/1",
+      "dinner/glass/2",
+      "dinner/pint/1",
+    ]);
+  });
+
+  it("folds a property's several values into one cell where the field is many", () => {
+    const rows = bake("Sourdough", "detailed").pairings as Pairing[];
+    // Red wine is served in two vessels: one row, both names, sorted.
+    expect(rows.filter((row) => row.drink === "red wine")).toEqual([
+      expect.objectContaining({ glasses: "goblet tumbler" }),
+    ]);
+    expect(rows).toHaveLength(4);
+  });
+
+  it("blanks the via cell on the bake's own pairings and prints it otherwise", () => {
+    const rows = bake("Sourdough", "detailed").pairings as Pairing[];
+    expect(rows.find((row) => row.drink === "port")?.via).toBe(
+      "Walnut Filling",
+    );
+    expect(
+      rows.filter((row) => row.drink !== "port").map((row) => row.via),
+    ).toEqual([undefined, undefined, undefined]);
   });
 });

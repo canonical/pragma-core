@@ -23,10 +23,7 @@ import { capabilities } from "../../capabilities/index.js";
 import { readPackIndex } from "../../kernel/completion/entitySource.js";
 import type { PackIndex } from "../../kernel/runtime/graphpack/types.js";
 import { resolveSources } from "../../kernel/runtime/resolveSources.js";
-import {
-  ALL_VISIBLE_CONFIG,
-  CANONICAL_TTL,
-} from "../fixtures/graph/canonical.js";
+import { KITCHEN_TTL } from "../fixtures/packs/kitchen.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
@@ -47,10 +44,7 @@ let registeredTools: Awaited<ReturnType<typeof mcp.listTools>>;
 let activeIndex: PackIndex | undefined;
 
 beforeAll(async () => {
-  fixture = await bootFixtureRuntime({
-    ttl: CANONICAL_TTL,
-    config: ALL_VISIBLE_CONFIG,
-  });
+  fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
   mcp = await projectMcp(capabilities, fixture.cwd);
   registeredTools = await mcp.listTools();
   activeIndex = await readPackIndex(
@@ -91,7 +85,7 @@ function representativeValue(
     const prefix = Object.keys(activeIndex?.prefixes ?? {}).find(
       (p) => p !== "owl" && p !== "rdfs" && p !== "rdf" && p !== "xsd",
     );
-    return prefix ?? "ds";
+    return prefix ?? "ex";
   }
   if (param.name === "uri") {
     const entity = activeIndex?.entities.find((e) => e.box === "abox");

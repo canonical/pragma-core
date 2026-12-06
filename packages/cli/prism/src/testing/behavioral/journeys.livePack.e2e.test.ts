@@ -10,26 +10,29 @@
  * (or flakes) in the ordinary `bun test` pass. Set `PRAGMA_LIVE_PACK=1` to run
  * it (a dedicated, non-required CI job).
  *
- * The assertions here run against the VENDORED default pack as a faithful local
- * proxy for the shipped one, so a maintainer who flips the gate gets real signal
- * today. Each carries a TODO for wiring the ACTUAL network pack fetch — the one
+ * The assertions here run against the example graph (with a multilingual label
+ * overlaid) as a local proxy for a shipped pack, so a maintainer who flips the
+ * gate gets real signal today. Each carries a TODO for wiring the ACTUAL network pack fetch — the one
  * piece this environment cannot provide.
  *
- * TODO(AV-231/E3): resolve the real shipped default pack (git/npm source) here
- * instead of the vendored TTL, so ordering/truncation are asserted against the
+ * TODO(AV-231/E3): resolve a real shipped pack (git/npm source) here
+ * instead of the example TTL, so ordering/truncation are asserted against the
  * bytes agents actually receive.
  */
 
 import { describe, expect, it } from "vitest";
 import { buildPack } from "../../kernel/runtime/graphpack/build.js";
-import {
-  DEFAULT_PACK_PREFIXES,
-  DEFAULT_PACK_TTL,
-} from "../fixtures/graph/defaultPack.js";
+import { KITCHEN_TTL } from "../fixtures/packs/kitchen.js";
+import { RECIPE_PREFIXES } from "../fixtures/packs/recipe.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,
 } from "../helpers/fixtureGraph.js";
+
+/** Two same-predicate labels in two languages, whose store order is arbitrary. */
+const MULTILINGUAL_TTL = `${KITCHEN_TTL}
+ex:crepe rdfs:label "Pancake"@en, "Crêpe"@fr .
+`;
 
 /** Non-blocking gate: skipped unless a maintainer opts in (or CI's live job). */
 const liveGate = process.env.PRAGMA_LIVE_PACK ? describe : describe.skip;
@@ -38,10 +41,10 @@ liveGate(
   "live-pack journey — real oxigraph ordering + build re-entrancy (E3)",
   () => {
     it("a SELECT ... ORDER BY returns a STABLE, deterministic ordering (A3/A9)", async () => {
-      const fixture = await bootFixtureRuntime({ ttl: DEFAULT_PACK_TTL });
+      const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
       try {
         const query =
-          "SELECT ?name WHERE { ?c a ds:Component ; ds:name ?name } ORDER BY ?name";
+          "SELECT ?name WHERE { ?r a ex:Recipe ; ex:title ?name } ORDER BY ?name";
         const first = await fixture.runtime.query.sparql(query);
         const second = await fixture.runtime.query.sparql(query);
         const names = (result: typeof first): string[] =>
@@ -50,7 +53,7 @@ liveGate(
             : [];
         // Repeated evaluation is identical, and ORDER BY is honoured.
         expect(names(first)).toEqual(names(second));
-        expect(names(first)).toEqual(["Beta Badge", "Button", "Orphan Widget"]);
+        expect(names(first)).toEqual(["Gazpacho", "Paella", "Pancakes"]);
       } finally {
         await fixture.dispose();
       }
@@ -60,16 +63,16 @@ liveGate(
       // TODO(AV-231/E3): against the live pack, pin the EXACT language the store
       // yields first, so the index-label choice is a confirmed contract rather than
       // the store-order accident it is today (see the A7 note in the E1 journey).
-      const fixture = await bootFixtureRuntime({ ttl: DEFAULT_PACK_TTL });
+      const fixture = await bootFixtureRuntime({ ttl: MULTILINGUAL_TTL });
       try {
         const result = await fixture.runtime.query.sparql(
-          "SELECT ?l WHERE { ds:button rdfs:label ?l } ORDER BY ?l",
+          "SELECT ?l WHERE { ex:crepe rdfs:label ?l } ORDER BY ?l",
         );
         const labels =
           result.type === "select"
             ? result.bindings.map((binding) => String(binding.l))
             : [];
-        expect(labels).toEqual(["Bouton", "Button"]);
+        expect(labels).toEqual(["Crêpe", "Pancake"]);
       } finally {
         await fixture.dispose();
       }
@@ -79,14 +82,12 @@ liveGate(
       // buildIndex fans out four bulk SPARQL queries under Promise.all, and buildPack
       // publishes atomically; N concurrent builds of identical sources must converge
       // on ONE content hash with every pack complete (no half-written cache).
-      const inputs = [
-        { path: "concurrent/pack.ttl", content: DEFAULT_PACK_TTL },
-      ];
+      const inputs = [{ path: "concurrent/pack.ttl", content: KITCHEN_TTL }];
       const options = {
-        name: "pragma",
+        name: "recipes",
         version: "0.0.0-e3",
         sourceRef: "e3-reentrancy",
-        prefixes: DEFAULT_PACK_PREFIXES,
+        prefixes: RECIPE_PREFIXES,
       };
       const results = await Promise.all(
         Array.from({ length: 5 }, () => buildPack(inputs, options)),
@@ -102,17 +103,18 @@ liveGate(
       // TODO(AV-231/E3): confirm against the live pack, whose real summaries/guidelines
       // are long enough to trip any downstream ke truncation (A7/A9 tail).
       const longText = "x".repeat(20_000);
-      const ttl = `@prefix ds: <https://ds.canonical.com/> .
+      const ttl = `@prefix ex: <https://example.com/recipes#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-ds:Component a owl:Class .
-ds:summary a owl:DatatypeProperty ; rdfs:range xsd:string .
-ds:big a ds:Component ; ds:summary "${longText}" .`;
+ex:Recipe a owl:Class .
+ex:summary a owl:DatatypeProperty ; rdfs:range xsd:string .
+ex:big a ex:Recipe ; ex:summary "${longText}" .`;
       let fixture: FixtureGraph | undefined;
       try {
         fixture = await bootFixtureRuntime({ ttl });
         const result = await fixture.runtime.query.sparql(
-          "SELECT ?s WHERE { ds:big ds:summary ?s }",
+          "SELECT ?s WHERE { ex:big ex:summary ?s }",
         );
         const value =
           result.type === "select"

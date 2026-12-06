@@ -1,8 +1,9 @@
 /**
- * A synthetic capability module used only by tests (D8 — never listed in
- * `src/capabilities/index.ts`). It exercises every emit path: a read verb, a
- * mutating verb with a positional + a camelCase flag, and a hidden verb the
- * emitter must drop.
+ * Synthetic capability modules, used only by tests and never listed in
+ * `src/capabilities/index.ts`. They belong to no graph: each carries a verb
+ * shape a pack cannot declare (a mutating verb, an effectful Task, a hidden
+ * verb, a verb withheld from MCP, a non-tool MCP surface), so the spec emitters
+ * and the CLI and MCP projectors run over every path they have.
  */
 
 import { tmpdir } from "node:os";
@@ -101,7 +102,7 @@ export const fixtureModule: CapabilityModule = {
  */
 export function touchPath(name: string): string {
   const base = process.env.XDG_STATE_HOME ?? tmpdir();
-  return join(base, "pragma-touch", name);
+  return join(base, "prism-touch", name);
 }
 
 const passthroughFormatters = {
@@ -115,7 +116,7 @@ const passthroughFormatters = {
  * (`probe echo`) that returns its input, and a mutating Task verb (`probe
  * touch`) that writes a file under the isolated tmp. Used by the CLI/MCP
  * projector tests for envelope parity and MCP plan-first/confirm. Test-only
- * (D8) — never listed in `capabilities/index.ts`.
+ * — never listed in `capabilities/index.ts`.
  */
 export const fixtureEffectsModule: CapabilityModule = {
   name: "fixture-effects",
@@ -175,13 +176,13 @@ export const fixtureEffectsModule: CapabilityModule = {
 };
 
 /**
- * A synthetic module for the HONEST-preview guards (PR7). `probe graft` READS a
+ * A synthetic module for the honest-preview guards. `probe graft` READS a
  * file before writing beside it, so a run whose source is missing dies on its
  * first effect. The mock previewer answered that read with a placeholder string
  * and reported a confident plan with exit 0 — the structural false positive
- * PRA-104 indicts. Under `runPreview` the read is real, so `--dry-run` (and the
- * MCP plan-first twin) fail exactly where and how the run would. Test-only (D8)
- * — never listed in `capabilities/index.ts`.
+ * the guards exist for. Under `runPreview` the read is real, so `--dry-run`
+ * (and the MCP plan-first twin) fail exactly where and how the run would.
+ * Test-only — never listed in `capabilities/index.ts`.
  */
 export const fixturePreviewModule: CapabilityModule = {
   name: "fixture-preview",
@@ -219,8 +220,8 @@ export const fixturePreviewModule: CapabilityModule = {
 };
 
 /**
- * A synthetic module that exercises every RENDER path of `emitReference` (D8 —
- * never listed in `src/capabilities/index.ts`). Distinct from `fixtureModule`,
+ * A synthetic module that exercises every RENDER path of `emitReference`
+ * (never listed in `src/capabilities/index.ts`). Distinct from `fixtureModule`,
  * which only exercises `emitSurface`: this one carries the doc-only shapes the
  * reference generator reads and the machine surface ignores — a rich `doc`,
  * examples with and without notes, a {@link DisclosureSpec}, every param kind
@@ -261,8 +262,8 @@ export const fixtureReferenceModule: CapabilityModule = {
       ],
       output: { formatters: passthroughFormatters },
       examples: [
-        { cmd: "pragma gizmo scan", note: "scan everything" },
-        { cmd: "pragma gizmo scan alpha --mode slow" },
+        { cmd: "recipes gizmo scan", note: "scan everything" },
+        { cmd: "recipes gizmo scan alpha --mode slow" },
       ],
       disclosure: { levels: ["summary", "detailed"], default: "summary" },
       capability: {

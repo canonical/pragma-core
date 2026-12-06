@@ -12,6 +12,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { VerbSpec } from "@canonical/prism-cli/testing";
 import {
@@ -31,24 +32,24 @@ import {
 } from "../fixtures/graph/canonical.js";
 import { extractPragmaCommands } from "../helpers/extractSnippets.js";
 
+/** The package root, which the docs below are named from. */
+const PACKAGE_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
 /** Read a shipped doc exactly as a reader (or lychee) would. */
 function readDoc(relPath: string): string {
-  return readFileSync(
-    fileURLToPath(new URL(relPath, import.meta.url)),
-    "utf-8",
-  );
+  return readFileSync(join(PACKAGE_ROOT, relPath), "utf-8");
 }
 
 /** Every hand-written doc whose fenced `pragma` examples must be real grammar. */
 const HAND_WRITTEN_DOCS = [
-  "../../../README.md",
-  "../../../docs/getting-started.md",
-  "../../../docs/design-system.md",
-  "../../../docs/setup.md",
-  "../../../docs/mcp-integration.md",
-  "../../../docs/config-model.md",
-  "../../../docs/architecture.md",
-  "../../../docs/skills.md",
+  "README.md",
+  "docs/getting-started.md",
+  "docs/design-system.md",
+  "docs/setup.md",
+  "docs/mcp-integration.md",
+  "docs/config-model.md",
+  "docs/architecture.md",
+  "docs/skills.md",
 ];
 
 const commands = HAND_WRITTEN_DOCS.flatMap((doc) =>

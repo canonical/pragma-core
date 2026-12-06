@@ -1,7 +1,7 @@
 import chalk from "chalk";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../../../constants.js";
-import { fixtureModule } from "../../../testing/fixtures/fixtureCapability.js";
+import { fixtureModule } from "../../../testing/fixtures/syntheticModules.js";
 import { projectCli } from "../../../testing/helpers/projectCli.js";
 import type { GlobalFlags } from "../../runtime/index.js";
 import type { CapabilityModule, VerbSpec } from "../../spec/types.js";
