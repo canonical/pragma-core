@@ -5,4 +5,5 @@
 ds:global.modifier.destructive a ds:SemanticModifier;
     ds:name "Destructive";
     ds:summary "";
+    ds:sort 3.0;
     ds:modifierFamily ds:global.modifier_family.anticipation.

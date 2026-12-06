@@ -5,4 +5,5 @@
 ds:global.modifier.alpha a ds:SemanticModifier;
     ds:name "Alpha";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.release.

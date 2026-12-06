@@ -5,4 +5,5 @@
 ds:global.modifier.beta a ds:SemanticModifier;
     ds:name "Beta";
     ds:summary "";
+    ds:sort 3.0;
     ds:modifierFamily ds:global.modifier_family.release.

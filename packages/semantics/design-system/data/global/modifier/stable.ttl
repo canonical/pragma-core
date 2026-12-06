@@ -5,4 +5,5 @@
 ds:global.modifier.stable a ds:SemanticModifier;
     ds:name "Stable";
     ds:summary "";
+    ds:sort 4.0;
     ds:modifierFamily ds:global.modifier_family.release.
