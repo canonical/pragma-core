@@ -87,6 +87,7 @@ the compiler emits the following (fields lightly reordered for reading, Relay bo
 # validated-store: false
 # revision: 0
 # prefixing: none
+# shacl-profile: shacl-1.2
 
 interface Node {           # identity + self-description, and nothing else
   uri: ID!
@@ -174,8 +175,7 @@ lib:Book     graphql:name "Publication" ;         # verbatim type name
              graphql:titleFrom lib:heading .      # _meta.title reads lib:heading first
 lib:authored graphql:name "works" .               # verbatim field name — never pluralized/prefixed
 lib:hasPublisher graphql:singular true .          # cardinality without owl/SHACL markers
-lib:title    graphql:nonNull true ;               # promote to String!
-             graphql:searchable true .            # search-index membership (IR capture only — see below)
+lib:title    graphql:searchable true .            # search-index membership (IR capture only — see below)
 lib:cites    graphql:inverse lib:citedBy .        # declared pair, same semantics as owl:inverseOf
 lib:Annotation graphql:embeddable true .          # force embedded shape
 <https://example.org/library/> graphql:prefix "lib" .  # namespace prefix, ahead of the registered map
@@ -183,7 +183,7 @@ lib:Annotation graphql:embeddable true .          # force embedded shape
 
 > Declare the prefix exactly as above. The extractor matches annotation terms by namespace: assertions under any other IRI — including near-misses like an `http://` form — are ignored without a diagnostic.
 
-The class-side terms are `name`, `abstract`, `embeddable`, `expose`, and the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom` (nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `nonNull`, `inverse`, `searchable`; `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — no root field, no connection, no `OntologyProperty` field — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
+The class-side terms are `name`, `abstract`, `embeddable`, `expose`, and the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom` (nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `inverse`, `searchable` (there is no `nonNull`: a requirement is a shape, see below); `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — no root field, no connection, no `OntologyProperty` field — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
 
 ## Custom mappings (config — deprecated)
 
@@ -228,7 +228,30 @@ Precedence, highest first:
 4. SHACL `sh:maxCount` — per *(class, property)* pair, so the same property can be singular on one class and a list on another. Every shape on the class and its ancestors applies together (the smallest maximum wins: 1 is singular, more is a list); a shape that states no maximum leaves the default below as it is. `sh:or` branches merge to the most permissive interpretation. Only active, unconditional constraints at `sh:Violation` severity count: a warning or an info never changes a field
 5. kind default: **datatype and annotation properties are singular; object properties are lists.** (Multi-valued literals are the exception in RDF practice; opt a datatype property back into a list with `graphql:singular false` or `{ singular: false }`.)
 
-Nullability is deliberate and honest: `uri` and `_meta` are non-null, list and connection fields are non-null with empty defaults — and *everything else is nullable*, because OWL ontologies don't promise completeness. SHACL `sh:minCount` at violation severity is **recorded** (queryable as `ClassProperty.required`) but never auto-promoted to GraphQL non-null: a single missing value would take down whole responses. An ontology that knows its data promotes a field with `graphql:nonNull true`; the deprecated `nonNullOverrides: { Book: ["title"] }` config keeps working and OR-merges with it (both only ever promote).
+Nullability is deliberate and honest: `uri` and `_meta` are non-null, list and connection fields are non-null with empty defaults — and *everything else is nullable*, unless the store enforces its shapes. SHACL `sh:minCount` at violation severity is always **recorded** (queryable as `ClassProperty.required`); it makes a field non-null only on a store created with `validation: "enforce"` (next section), never from configuration or an annotation.
+
+## Required fields on a store that enforces its shapes
+
+Create the store with `validation: "enforce"` and the schema promises its required fields: a singular field is `T!` when every one of these holds (the rule is the exported pure function `decidePromotion`):
+
+| Clause | What it takes |
+|---|---|
+| Required | A property shape at `sh:Violation`, active, attached directly (`sh:property`) to a node shape with a class target (`sh:targetClass`, or the shape being the class) on the field's class or an ancestor, with the property as its whole path, states `sh:minCount 1` or more. Warnings, infos, `sh:deactivated` shapes, `sh:condition`, `sh:or`/`sh:xone`/`sh:not`, qualified shapes, node targets and inverse or complex paths never require |
+| No stand-in | That shape states no `sh:defaultValue` and no `sh:values`: under SHACL 1.2 they satisfy the minimum with no triple, and the field serves no default |
+| Validated as its type | The field is not on an embeddable type: an untyped blank node takes the field's range without being validated as it |
+| Kind pinned | **Scalars**: an `sh:datatype` the scalar reads with no coercion that can fail, through the XSD derivation tree and `owl:onDatatype`: `Int` from `xsd:int`, `xsd:unsignedShort` or narrower (an `xsd:integer` may not fit in 32 bits), `Float` from `xsd:long`, `xsd:unsignedLong` or narrower (`xsd:double` admits NaN and INF, an `xsd:decimal` has no bound), `Boolean` from `xsd:boolean`, `String` from any datatype. A value-per-language field (`rdf:langString` with `sh:uniqueLang`) qualifies: it falls back to any language. **Objects**: `sh:nodeKind sh:IRI` and an `sh:class` of the field's type or a subclass whose every class below is declared `owl:Class`, concrete and projected. **Embedded**: `sh:nodeKind sh:BlankNode` and a concrete range. A union-typed field never qualifies. A list names no class or datatype |
+| Interfaces | An interface field is `T!` only when every type and interface that implements it is |
+
+Lists stay `[T!]!`. Every required field that stays nullable gets an info diagnostic, `M007`, saying what to add to the shape. Such a schema reads nothing from the data either: a class with subclasses is an interface and no class is embeddable unless `graphql:abstract` or `graphql:embeddable` says otherwise, so the SDL is a function of the definitions, the shapes and the options, the same from an empty store. Its header says `validated-store: true`.
+
+The store keeps answering SPARQL and keeps its report. The executor (`executeLocal`, and so the HTTP handler) serves such a schema only while the store's latest run completed with no result at `sh:Violation`: otherwise, and while a reload is under way, any operation that reads more than `validation` and introspection, or selects a promoted field anywhere, answers one error and no data:
+
+```json
+{ "errors": [{ "message": "The store does not conform to its shapes: 1 violation, the first on ex:d2, ex:title: A document needs a title. Query `validation` for the report.",
+  "extensions": { "code": "STORE_NOT_CONFORMING", "reason": "violations", "violations": 1 } }] }
+```
+
+`reason` is `violations`, `failed` (the run could not complete), `validating` (a reload is under way), `unvalidated` (the store does not validate itself), `reloaded` (the store reloaded while the operation ran) or `schema-changed` (a reload compiled the plugin's schema to a different SDL than the one serving; serve the new one). Warnings and infos never refuse, and the next reload free of violations serves again. With `@defer`/`@stream`, the payloads are drained into one result before it is checked. At boot, `storeRefusal(store)` gives the same reason as data: a server logs its `message` and serves the report; a command line prints it and exits non-zero.
 
 ## Shapes: what they add to the schema
 
@@ -242,7 +265,7 @@ The compiler reads SHACL through the knowledge engine (`store.describeShapes()`)
 
 ## The validation report
 
-Create the store with `validation: "report"` and it validates itself after every load and reload. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, shape targets name no unexposed class and no node, a failed run's reason is withheld, and `violationFree` and `conforms` are null whenever a result is hidden, since the schema cannot vouch for what it does not show; in every other mode they are never null. A public deployment of a store that validates itself should set `validationReport: false`.
+Create the store with `validation: "report"` (or `"enforce"`) and it validates itself after every load and reload. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, shape targets name no unexposed class and no node, a failed run's reason is withheld, and `violationFree` and `conforms` are null whenever a result is hidden, since the schema cannot vouch for what it does not show; in every other mode they are never null. A public deployment of a store that validates itself should set `validationReport: false`.
 
 ```graphql
 {
@@ -326,7 +349,6 @@ createSchemaPlugin({
   sdlOutput: "./schema.graphql",     // write the SDL on every compile that prints one — feed
                                      // relay-compiler (artifact boots skip printing and leave
                                      // the file untouched)
-  nonNullOverrides: { Book: ["title"] },  // DEPRECATED — prefer graphql:nonNull (OR-merged)
   prefixing: "none",                 // or "all" — namespace-prefix EVERY field name
   mode: "annotated",                 // "auto" (ignore annotations) | "annotated" (bind them)
                                      // | "explicit" (graphql:expose allowlist)
@@ -481,7 +503,7 @@ The ladder to zero: a warm process answers in microseconds; Lambda-style contain
 
 | Entry | Exports | Dependencies |
 |---|---|---|
-| `@canonical/ke-graphql` | `createSchemaPlugin`, `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `extractStatic`, `mergeIncremental`, `relayFormatAdapter`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
+| `@canonical/ke-graphql` | `createSchemaPlugin`, `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`, `STORE_NOT_CONFORMING`, `decidePromotion`, `extractStatic`, `mergeIncremental`, `relayFormatAdapter`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
 | `@canonical/ke-graphql/http` | `createGraphQLHandler`, `graphiqlHtml` | the root, plus platform-native fetch |
 
 Consumers that never serve — static extraction in CI, SSR-only processes, tests — never load a byte of HTTP or GraphiQL code.

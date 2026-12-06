@@ -116,7 +116,7 @@ export interface ComposeOptions {
  * The terminators are ESCAPED, not rejected. A stray newline in a CI variable
  * is a cosmetic mistake, and refusing the compile over one would be out of
  * proportion when the header stays complete, honest and diffable once the
- * value is escaped — the seven-line block is preserved either way, and the
+ * value is escaped — the eight-line block is preserved either way, and the
  * operator can still read what was configured. The backslash is escaped
  * FIRST so the encoding stays unambiguous: a revision containing a literal
  * two-character `\n` reads back as `\\n`, distinct from an encoded newline.
