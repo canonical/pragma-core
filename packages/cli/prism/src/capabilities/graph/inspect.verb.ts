@@ -49,10 +49,6 @@ const inspectVerb: VerbSpec<Record<string, unknown>, InspectResult> = {
     {
       cmd: `${BIN_NAME} graph inspect http://www.w3.org/2002/07/owl#Class`,
     },
-    {
-      cmd: `${BIN_NAME} graph inspect owl:Class --format json`,
-      note: "as JSON: `prefixes` is the map compacted names come from; keys of `nested` and its records are absolute IRIs; a literal carries `datatypeIri` beside its compacted `datatype`",
-    },
   ],
   capability: {
     needsStore: true,

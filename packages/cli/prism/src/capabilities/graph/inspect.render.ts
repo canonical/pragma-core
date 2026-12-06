@@ -3,11 +3,10 @@
  *
  * Terms arrive ALREADY compacted and named: the reader does it against the
  * store's own merged prefix map, which is the map the graph was actually built
- * with. The keys of the inlined records are absolute IRIs, so the plain form
- * compacts them for display with the same map, which the payload carries.
+ * with, so these formatters neither carry a prefix map nor re-derive one. They
+ * choose between the forms the reader supplies and nothing more.
  */
 
-import { compactUri } from "../../kernel/render/index.js";
 import { toTurtle } from "../../kernel/render/turtle.js";
 import type {
   InboundGroup,
@@ -59,15 +58,12 @@ export const inspectFormatters: Formatters<InspectResult> = {
       for (const object of group.objects) lines.push(`    ${named(object)}`);
     }
     for (const [via, rows] of Object.entries(data.nested)) {
-      lines.push("", `  ${compactUri(via, data.prefixes)}:`);
+      lines.push("", `  ${via}:`);
       for (const row of rows) {
         // Values are TERMS; `String(term)` rendered every nested field as
         // `[object Object]`, which made the whole plain-format record unreadable.
         const fields = Object.entries(row)
-          .map(
-            ([key, value]) =>
-              `${key === "type" ? key : compactUri(key, data.prefixes)}=${named(value)}`,
-          )
+          .map(([key, value]) => `${key}=${named(value)}`)
           .join("  ");
         lines.push(`    ${fields}`);
       }
@@ -84,10 +80,12 @@ export const inspectFormatters: Formatters<InspectResult> = {
     return lines.join("\n").trimEnd();
   },
   /**
-   * The agent-facing format IS Turtle — same bytes the `pragma:{+uri}` resource
-   * read serves, which is what keeps the mirror contract meaningful now that the
-   * two are no longer both JSON. Measured on one button: 15.8 KB of JSON against
-   * 4.5 KB of Turtle for the same neighbourhood.
+   * The `llm` format is Turtle — the same bytes the `pragma:{+uri}` resource
+   * read serves, so the command line's `--format llm` and the resource mirror
+   * each other. Measured on one button: 15.8 KB of JSON against 4.5 KB of
+   * Turtle for the same neighbourhood. The MCP `graph_inspect` tool answers with
+   * the `json` format instead, like every read tool, so the JSON's size is what
+   * a tool call costs an agent.
    *
    * `prefixes` comes from the reader, not from this formatter: it compacted the
    * terms against the store's own merged map, so re-deriving a map here could

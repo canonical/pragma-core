@@ -42,28 +42,25 @@ export const TURTLE_NEIGHBOURHOOD: InspectResult = {
           termType: "Literal",
           value: "4",
           datatype: "ex:unit/cm",
-          datatypeIri: `${EX}unit/cm`,
         },
         {
           termType: "Literal",
           value: "5",
-          datatype: "urn:isbn:1",
-          datatypeIri: "urn:isbn:1",
+          datatype: "<urn:isbn:1>",
         },
         {
           termType: "Literal",
           value: "6",
           datatype: "urn:isbn:1",
-          datatypeIri: `${EX}urn-namespace/isbn:1`,
         },
       ],
     },
   ],
   nested: {
-    [`${EX}has/dish`]: [
+    "ex:has/dish": [
       {
         type: { termType: "NamedNode", value: `${EX}Dish` },
-        [`${EX}made/of`]: { termType: "NamedNode", value: `${EX}a×b` },
+        "ex:made/of": { termType: "NamedNode", value: `${EX}a×b` },
       },
     ],
   },

@@ -697,7 +697,6 @@ pragma graph inspect <uri>
 ```bash
 pragma graph inspect ds:global.component.button
 pragma graph inspect https://ds.canonical.com/global.component.button
-pragma graph inspect ds:global.component.button --format json  # as JSON: `prefixes` is the map compacted names come from; keys of `nested` and its records are absolute IRIs; a literal carries `datatypeIri` beside its compacted `datatype`
 ```
 
 ### pragma graph query

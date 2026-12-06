@@ -107,13 +107,13 @@ describe("graph inspect", () => {
     // Record VALUES are terms, not strings: a record's members are as much part
     // of the graph as the subject's own, and flattening them would reintroduce
     // the IRI-versus-literal ambiguity the term projection exists to close.
-    const changes = result.nested[`${EX}note`] ?? [];
+    const changes = result.nested["ex:note"] ?? [];
     expect(changes).toHaveLength(2);
-    expect(changes.map((row) => row[`${EX}noteType`]?.value).sort()).toEqual([
+    expect(changes.map((row) => row["ex:noteType"]?.value).sort()).toEqual([
       "decision",
       "revision",
     ]);
-    expect(changes[0]?.[`${EX}noteType`]?.termType).toBe("Literal");
+    expect(changes[0]?.["ex:noteType"]?.termType).toBe("Literal");
     // `rdf:type` is hoisted to `type` rather than repeated as a field, and stays
     // a NamedNode — so the Turtle serializer can write it back as `a ex:X`.
     expect(changes[0]?.type).toMatchObject({
@@ -284,8 +284,8 @@ describe("bounds and losslessness the review surfaced", () => {
       { uri: "ex:doubleLinked" },
       rt,
     )) as InspectResult;
-    expect(result.nested[`${EX}note`]).toHaveLength(1);
-    expect(result.nested[`${EX}tastingNote`]).toHaveLength(1);
+    expect(result.nested["ex:note"]).toHaveLength(1);
+    expect(result.nested["ex:tastingNote"]).toHaveLength(1);
   });
 
   it("says nothing about addressability at a level that exhibits none", async () => {
@@ -374,7 +374,7 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
     expect(group(result, "uses")?.objects).toHaveLength(10);
     // The inlined records follow the objects that survived the cut.
     expect(group(result, "binds")?.count).toBe(12);
-    expect(result.nested[`${EX}binds`]).toHaveLength(10);
+    expect(result.nested["ex:binds"]).toHaveLength(10);
     // A predicate under the cap carries neither marker.
     expect(group(result, "bakeName")).not.toHaveProperty("truncated");
     expect(group(result, "bakeName")).not.toHaveProperty("count");
@@ -388,7 +388,7 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
     const result = await readAt("detailed");
     expect(group(result, "uses")?.objects).toHaveLength(14);
     expect(group(result, "uses")).not.toHaveProperty("truncated");
-    expect(result.nested[`${EX}binds`]).toHaveLength(12);
+    expect(result.nested["ex:binds"]).toHaveLength(12);
   });
 
   it("prints the count in the plain and the Turtle forms", async () => {
@@ -409,9 +409,9 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
 
 describe("graph inspect keeps IRIs that compact to one name apart", () => {
   // Under a prefix `urn` bound to `https://example.com/urn/`, the absolute IRI
-  // `urn:isbn:1` and `https://example.com/urn/isbn:1` both compact to
-  // `urn:isbn:1`. The read carries each IRI, so the Turtle it prints asserts
-  // exactly the triples the graph holds.
+  // `urn:isbn:1` reads as the prefixed name of `https://example.com/urn/isbn:1`.
+  // The read writes the second as `urn:isbn:1` and the first as `<urn:isbn:1>`,
+  // so the Turtle it prints asserts exactly the triples the graph holds.
   const URN = "https://example.com/urn/";
   const TTL = `
 @prefix ex: <https://example.com/recipes#> .
@@ -438,15 +438,22 @@ ex:clash ex:edition "5"^^<urn:isbn:1>, "6"^^<${URN}isbn:1> ;
     expect(await readTriples(turtle)).toEqual(await readTriples(TTL));
   });
 
-  it("keys the inlined records by each predicate's IRI", async () => {
+  it("writes the IRI that reads as a prefixed name in angle brackets", async () => {
     const result = (await inspectVerb.run(
       { uri: "ex:clash" },
       clashRt,
     )) as InspectResult;
-    const rows = result.nested[`${EX}note`] ?? [];
+    const rows = result.nested["ex:note"] ?? [];
     expect(rows.map((row) => Object.keys(row)).sort()).toEqual([
-      [`${URN}isbn:1`],
+      ["<urn:isbn:1>"],
       ["urn:isbn:1"],
+    ]);
+    const edition = result.groups.find(
+      (g) => g.predicate.value === `${EX}edition`,
+    );
+    expect(edition?.objects.map((o) => o.datatype).sort()).toEqual([
+      "<urn:isbn:1>",
+      "urn:isbn:1",
     ]);
   });
 });

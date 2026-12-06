@@ -2150,10 +2150,6 @@ Made by the Canonical Webteam — https://canonical.com.`,
         {
           args: "graph inspect https://ds.canonical.com/global.component.button",
         },
-        {
-          args: "graph inspect ds:global.component.button --format json",
-          note: "as JSON: `prefixes` is the map compacted names come from; keys of `nested` and its records are absolute IRIs; a literal carries `datatypeIri` beside its compacted `datatype`",
-        },
       ],
     },
     "graph query": {

@@ -56,7 +56,7 @@
 import type { DetailLevel } from "../../constants.js";
 import { callRecovery, PragmaError } from "../error/index.js";
 import { resolveUri } from "../packs/iri.js";
-import { compactUri, resolveDetail } from "../render/index.js";
+import { compactName, compactUri, resolveDetail } from "../render/index.js";
 import type { PackIndex } from "./graphpack/types.js";
 import type { PragmaRuntime } from "./types.js";
 
@@ -166,14 +166,12 @@ export interface ReadTerm {
   readonly prefixed?: string;
   /** Human name from the pack index — `NamedNode` only, when the index knows it. */
   readonly title?: string;
-  /** Literal datatype, compacted; absent for plain `xsd:string` (ke's convention). */
-  readonly datatype?: string;
   /**
-   * The literal datatype's absolute IRI, beside its compacted {@link datatype}.
-   * A compacted name cannot be read back: `urn:isbn:1` may be an absolute IRI
-   * or `isbn:1` under a prefix named `urn`.
+   * Literal datatype, as a name `expandName` turns back into its IRI (see
+   * {@link InspectResult.nested}); absent for plain `xsd:string` (ke's
+   * convention).
    */
-  readonly datatypeIri?: string;
+  readonly datatype?: string;
   /** Literal language tag, when the literal carries one. */
   readonly language?: string;
   /**
@@ -194,10 +192,7 @@ export interface ReadTerm {
   readonly addressable?: false;
 }
 
-/**
- * One inlined blank node: its fields as terms, keyed by the predicate's
- * absolute IRI, with `rdf:type` hoisted to the key `type`.
- */
+/** One inlined blank node: its fields, keyed by predicate, as terms. */
 export type NestedRecord = Record<string, ReadTerm>;
 
 /** All objects asserted for one predicate on the subject. */
@@ -251,11 +246,15 @@ export interface InspectResult {
   /** Predicate groups asserted ABOUT the subject, ordered by predicate. */
   readonly inbound: InboundGroup[];
   /**
-   * Blank-node objects inlined one level, keyed by the absolute IRI of the
-   * predicate that reaches them. Omitted at `summary`. Keys are IRIs, not
-   * compacted names, because two different IRIs can compact to the same name
-   * (`urn:isbn:1`, and `isbn:1` under a prefix named `urn`); a reader compacts
-   * them for display with {@link prefixes}.
+   * Blank-node objects inlined one level, keyed by the predicate that reaches
+   * them. Omitted at `summary`.
+   *
+   * These keys, the keys of each record and a literal's `datatype` carry no
+   * IRI beside them, so each is written as a name that turns back into exactly
+   * one IRI with {@link prefixes}: `prefix:local` when that expands back to
+   * the IRI, else the absolute IRI, or `<iri>` when the IRI itself reads as a
+   * prefixed name (`urn:isbn:1` beside a prefix named `urn`). Two different
+   * IRIs therefore never share a key.
    *
    * Field values are TERMS, not strings: a record's members are as much a part
    * of the graph as the subject's own, and flattening them would reintroduce
@@ -349,10 +348,7 @@ function toReadTerm(
       ? { truncated: true as const, length: term.value.length }
       : {}),
     ...(term.datatype
-      ? {
-          datatype: compactUri(term.datatype, prefixes),
-          datatypeIri: term.datatype,
-        }
+      ? { datatype: compactName(term.datatype, prefixes) }
       : {}),
     ...(term.language ? { language: term.language } : {}),
     ...(term.direction ? { direction: term.direction } : {}),
@@ -435,7 +431,11 @@ export async function readEntity(
   const nested =
     detail === "summary" || !hasBlankObject
       ? {}
-      : capNested(await readNested(rt, resolved, term), groups);
+      : capNested(
+          await readNested(rt, resolved, session.prefixes, term),
+          groups,
+          session.prefixes,
+        );
 
   const prefixed = compactUri(resolved, session.prefixes);
   const label = session.index.entities.find((e) => e.uri === resolved)?.label;
@@ -461,12 +461,13 @@ export async function readEntity(
 function capNested(
   nested: Record<string, NestedRecord[]>,
   groups: readonly PredicateGroup[],
+  prefixes: Readonly<Record<string, string>>,
 ): Record<string, NestedRecord[]> {
   const kept = new Map(
     groups
       .filter((group) => group.truncated)
       .map((group) => [
-        group.predicate.value,
+        compactName(group.predicate.value, prefixes),
         group.objects.filter((object) => object.termType === "BlankNode")
           .length,
       ]),
@@ -562,6 +563,7 @@ async function readInbound(
 async function readNested(
   rt: Pick<PragmaRuntime, "query">,
   resolved: string,
+  prefixes: Readonly<Record<string, string>>,
   term: (value: Term) => ReadTerm,
 ): Promise<Record<string, NestedRecord[]>> {
   const result = await rt.query.sparql(
@@ -578,7 +580,7 @@ async function readNested(
     const nodePredicate = binding.nodePredicate;
     const nodeObject = binding.nodeObject;
     if (!predicate || !node || !nodePredicate || !nodeObject) continue;
-    const via = predicate.value;
+    const via = compactName(predicate.value, prefixes);
     // Keyed by predicate AND node. Keyed by node alone, a blank node linked from
     // two predicates kept only whichever `via` arrived first and the second edge
     // silently disappeared — and in Turtle the ordinary blank object is filtered
@@ -586,7 +588,9 @@ async function readNested(
     const key = `${predicate.value}\u0000${node.value}`;
     const record = records.get(key) ?? { via, row: {} };
     const field =
-      nodePredicate.value === RDF_TYPE ? "type" : nodePredicate.value;
+      nodePredicate.value === RDF_TYPE
+        ? "type"
+        : compactName(nodePredicate.value, prefixes);
     record.row[field] = term(nodeObject);
     records.set(key, record);
   }

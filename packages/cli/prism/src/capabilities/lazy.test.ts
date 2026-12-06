@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -239,10 +239,29 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
   });
 
   // That subpath stays light only while its own module graph does: walked
-  // through the files the package actually serves, it must reach no module
-  // of the package outside `naming/`, and no other package at all.
+  // through the files the package actually serves (its built `dist`, which is
+  // what the export resolves to), it must reach no module of the package
+  // outside `naming/`, and no other package at all. A `dist` older than the
+  // source it was built from would prove nothing, so that fails first.
   it("the naming subpath reaches no other module of ke-graphql (PROTECTED)", () => {
     const entry = fileURLToPath(import.meta.resolve(NAMING));
+    const packageRoot = entry.slice(0, entry.lastIndexOf("/dist/"));
+    const sourceDir = resolve(packageRoot, "src/naming");
+    if (existsSync(sourceDir)) {
+      const stale = readdirSync(sourceDir)
+        .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+        .filter((name) => {
+          const built = resolve(dirname(entry), name.replace(/\.ts$/, ".js"));
+          return (
+            !existsSync(built) ||
+            statSync(built).mtimeMs < statSync(resolve(sourceDir, name)).mtimeMs
+          );
+        });
+      expect(
+        stale,
+        "ke-graphql's dist is older than src/naming: run `bun run build` in packages/engine/ke-graphql",
+      ).toEqual([]);
+    }
     const graph = servedImportGraph(entry);
     const root = dirname(entry);
     // The barrel and the rules it re-exports: the walk followed the barrel.

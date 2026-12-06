@@ -33,6 +33,7 @@ import type {
   PredicateGroup,
   ReadTerm,
 } from "../runtime/readEntity.js";
+import { expandName } from "./prefixedNames.js";
 import writeTurtleName from "./writeTurtleName.js";
 
 /** A prefix map: prefix label to namespace IRI. */
@@ -42,6 +43,11 @@ type Prefixes = Readonly<Record<string, string>>;
 interface Namer {
   /** Write an absolute IRI as a Turtle name. */
   readonly writeIri: (iri: string) => string;
+  /**
+   * Write a name from the payload (a datatype, a nested key) as a Turtle name,
+   * through the one IRI it expands to.
+   */
+  readonly writeName: (name: string) => string;
   /** The prefix labels the written names use, for the `@prefix` header. */
   readonly used: ReadonlySet<string>;
 }
@@ -95,7 +101,9 @@ function createNamer(prefixes: Prefixes): Namer {
     if (prefix !== undefined) used.add(prefix);
     return name;
   };
-  return { writeIri, used };
+  const writeName = (name: string): string =>
+    writeIri(expandName(name, prefixes));
+  return { writeIri, writeName, used };
 }
 
 /** Render one term in Turtle: a prefixed name, an `<iri>`, or a literal. */
@@ -113,8 +121,7 @@ function renderTerm(term: ReadTerm, namer: Namer): string {
   if (term.language) {
     return `${body}@${term.language}${term.direction ? `--${term.direction}` : ""}`;
   }
-  // The IRI, never the compacted `datatype`, which cannot be read back.
-  if (term.datatypeIri) return `${body}^^${namer.writeIri(term.datatypeIri)}`;
+  if (term.datatype) return `${body}^^${namer.writeName(term.datatype)}`;
   return body;
 }
 
@@ -143,7 +150,7 @@ function renderNested(record: NestedRecord, namer: Namer): string {
   const fields = Object.entries(record).map(([field, value]) => {
     // `type` was hoisted out of the record body on the way in; `a` is Turtle's
     // own shorthand for it, so it goes back exactly where it came from.
-    const predicate = field === "type" ? "a" : namer.writeIri(field);
+    const predicate = field === "type" ? "a" : namer.writeName(field);
     return `${predicate} ${renderTerm(value, namer)}`;
   });
   return `[ ${fields.join(" ; ")} ]`;
@@ -225,14 +232,16 @@ export function toTurtle(result: InspectResult, prefixes: Prefixes): string {
     predicates.push([...notes, `  ${keyword} ${rendered}`].join("\n"));
   }
   for (const [via, records] of Object.entries(result.nested)) {
-    const group = result.groups.find((g) => g.predicate.value === via);
+    const group = result.groups.find(
+      (g) => g.predicate.value === expandName(via, prefixes),
+    );
     const hasNamed = group?.objects.some((o) => o.termType !== "BlankNode");
     // Said once per predicate: a group with named objects too said it above.
     const note = group && !hasNamed ? cutNote(group, namer) : undefined;
     predicates.push(
       [
         ...(note ? [note] : []),
-        `  ${namer.writeIri(via)}\n    ${records.map((r) => renderNested(r, namer)).join(",\n    ")}`,
+        `  ${namer.writeName(via)}\n    ${records.map((r) => renderNested(r, namer)).join(",\n    ")}`,
       ].join("\n"),
     );
   }
