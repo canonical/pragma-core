@@ -634,7 +634,7 @@ describe("serve — over a socket", () => {
     expect(stderr).toContain("serving the rebuilt store");
 
     const exit = new Promise<number | null>((resolve) =>
-      child.once("exit", (code) => resolve(code)),
+      child.once("close", (code) => resolve(code)),
     );
     child.kill("SIGTERM");
     expect(await exit).toBe(0);
@@ -667,7 +667,7 @@ describe("serve — over a socket", () => {
       });
     });
     const exit = new Promise<number | null>((resolve) =>
-      child.once("exit", (code) => resolve(code)),
+      child.once("close", (code) => resolve(code)),
     );
     child.kill("SIGINT");
     expect(await exit).toBe(0);
