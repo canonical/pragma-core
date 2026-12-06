@@ -75,9 +75,9 @@ export const EVERY_TIER = "all";
  * `tier` over MCP).
  *
  * Not in {@link RESERVED_STORY_PARAMS}, because it is reserved CONDITIONALLY:
- * an unscoped noun may still declare a `tier` filter of its own, and one does —
- * `variable list --tier` filters the token graph's `dt:tier`, a different
- * predicate in a different namespace from the `ds:tier` this scope reads. The
+ * an unscoped noun may still declare a `tier` filter of its own — over a
+ * different predicate, in a different namespace, from the one this scope
+ * reads (`ex:region` in the example's menus). The
  * rule that a SCOPED story may not claim it lives in {@link ./storyRules}.
  */
 export const TIER_PARAM = "tier";
@@ -119,7 +119,7 @@ export interface PackColumn extends PackCellLink {
 export interface PackField extends PackCellLink {
   /** Output field name on the looked-up entity. */
   readonly name: string;
-  /** Property to read — a prefixed name (`ds:tier`) or absolute IRI. */
+  /** Property to read — a prefixed name (`ex:region`) or absolute IRI. */
   readonly property: string;
   /** Display label (defaults to the field name). */
   readonly label?: string;
@@ -168,7 +168,7 @@ export interface PackExpandField extends PackCellLink {
    * Leave the cell BLANK when its value repeats the looked-up entity's own
    * `by` value — for a relation an entity can point back at ITSELF along.
    *
-   * The standing case is a block's token bindings: `ds:viaBlock` names the
+   * The standing case is a block's token bindings: `ex:viaBlock` names the
    * anatomy tree a binding was reached through, and the ontology defines it as
    * present on every record and EQUAL to the block on the block's own tree. So
    * a Button lookup printed "Button" in the via column of all 24 of its rows —
@@ -370,7 +370,7 @@ export interface PackFilter {
    * what "the data" means. The rows a list just returned are the wrong answer:
    * they are a POPULATION, and a value can be real while no row carries it — a
    * category the graph declares with zero standards filed under it, a
-   * `ds:ConceptType` no concept uses yet. Validating against rows turns those
+   * `ex:ConceptType` no concept uses yet. Validating against rows turns those
    * into `INVALID_INPUT`, when the honest answer is a calm empty list.
    *
    * So the vocabulary is read from the graph directly, from the same terms the
@@ -557,14 +557,14 @@ export interface PackCompletion {
  * retires is the derivation, and what remains is `via` plus `asserted`.
  */
 export interface PackScopeWeight {
-  /** The entity → scope edge (e.g. `ds:tier`). */
+  /** The entity → scope edge (e.g. `ex:region`). */
   readonly via: string;
   /**
-   * The scope property holding its path-shaped name (e.g. `ds:name`), whose
+   * The scope property holding its path-shaped name (e.g. `ex:name`), whose
    * `/`-separated depth derives the weight.
    *
    * It must be the NAME, not the IRI: the live tiers spell the same scope
-   * `ds:apps_launchpad` and `"Apps/Launchpad"`, and only the name carries the
+   * `ex:europe_spain` and `"Europe/Spain"`, and only the name carries the
    * separator that makes the hierarchy legible.
    */
   readonly by: string;
@@ -605,7 +605,7 @@ export interface PackLookup extends PackGuidance {
    * population: `standard list` synthesizes a name for the ~87% of code
    * standards carrying no `cs:name`, so `standard lookup` must answer to it.
    * Turning it on where the list does NOT publish such a name is the mirror
-   * defect — `token list` requires `ds:tokenId`, so a `ds:Token` without one
+   * defect — `token list` requires `ex:tokenId`, so a `ex:Token` without one
    * would become addressable and sampleable under a name the list never
    * published.
    *
@@ -630,7 +630,7 @@ export interface PackLookup extends PackGuidance {
    * default to 1). Editorial judgement about which of a noun's classes matters
    * most, declared as DATA rather than frozen into the kernel — it feeds the MCP
    * listing's `annotations.priority`, breaks ties in URI-completion ranking, AND
-   * is one factor of the score a name resolve ORDERS BY, so a `ds:Subcomponent`
+   * is one factor of the score a name resolve ORDERS BY, so a `ex:Subcomponent`
    * at 0.6 sinks below every component at equal match.
    *
    * A separate map rather than an entry shape on `types` so `types` keeps its
@@ -810,37 +810,37 @@ export interface PackDefinition extends PackGuidance {
  * The tier hierarchy this noun's entities belong to, and the scope every read
  * of them is narrowed by.
  *
- * DECLARED PER NOUN, because being tiered is a property of the entities: the
- * design system's blocks, modifier families and concepts carry a `ds:tier`, and
- * its token symbols, variables and code standards carry nothing of the kind. A
+ * DECLARED PER NOUN, because being tiered is a property of the entities: in
+ * the example, menus carry an `ex:region` and courses carry nothing of the
+ * kind. A
  * noun that declares this gets the scope compiled into every list it declares
  * and applied to its lookup; a noun that does not is read exactly as before.
  *
  * WHY THE HIERARCHY IS A NAME AND NOT AN EDGE. The shipped graph asserts no
- * parent predicate on a tier — `ds:apps_lxd` is `a ds:Tier` with a
- * `ds:name "Apps/LXD"`, and that slash IS the hierarchy: `Apps/LXD` sits under
- * `Apps`, which sits under nothing. So the parent of a tier is the tier whose
+ * parent predicate on a tier — `ex:europe_spain` is `a ex:Tier` with a
+ * `ex:name "Europe/Spain"`, and that slash IS the hierarchy: `Europe/Spain` sits under
+ * `Europe`, which sits under nothing. So the parent of a tier is the tier whose
  * name is its own name minus the last `/` segment, exactly the derivation
  * {@link PackScopeWeight} already ranks by ("the depth is the `/` count in the
- * tier's OWN `ds:name`, not in its IRI"). Reading the hierarchy from the same
+ * tier's OWN `ex:name`, not in its IRI"). Reading the hierarchy from the same
  * place twice is what keeps the ranking and the scope from disagreeing about
  * which tier is above which. The day a parent edge is asserted upstream, `by`
  * gives way to it and every reader here changes in one place.
  */
 export interface PackTierScope {
-  /** The class whose instances ARE the tiers (e.g. `ds:Tier`). */
+  /** The class whose instances ARE the tiers (e.g. `ex:Tier`). */
   readonly type: string;
-  /** The entity → tier edge (e.g. `ds:tier`), same term as `scopeWeight.via`. */
+  /** The entity → tier edge (e.g. `ex:region`), same term as `scopeWeight.via`. */
   readonly via: string;
   /**
-   * The tier property holding its path-shaped name (e.g. `ds:name`), whose
-   * `/`-separated segments ARE the hierarchy: `Apps/LXD` is a child of `Apps`,
+   * The tier property holding its path-shaped name (e.g. `ex:name`), whose
+   * `/`-separated segments ARE the hierarchy: `Europe/Spain` is a child of `Apps`,
    * and a name with no `/` is top-level.
    */
   readonly by: string;
   /**
    * The tier every other tier builds on, in scope whenever a scope is in force
-   * (e.g. `ds:global`).
+   * (e.g. `ex:global`).
    *
    * DECLARED, not inferred: nothing in the graph says which of the top-level
    * tiers is the base — the design system's own colophon does ("`global` >

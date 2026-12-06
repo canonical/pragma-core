@@ -12,7 +12,7 @@
  * of PR6, with its own SELECT/ASK/CONSTRUCT + parity coverage in
  * `capabilities/graph/query.test.ts`. B2 keeps exercising the escape hatch
  * through `PragmaRuntime.query.sparql` directly — the exact seam the live verb
- * delegates to (see PARITY_GAPS `graph-query-deferred`).
+ * delegates to (see the accepted divergence `graph-query-deferred`).
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

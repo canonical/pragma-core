@@ -43,7 +43,7 @@ the emitted set legitimately grows PR-by-PR.
 | `journeys.cli.test.ts` | The `block list` journey — since L-OPEN-9 it pins that the declared list is UNFILTERED: four tier/channel configs, one answer. |
 | `completion.test.ts` | The THIN main-line `__complete` candidate contract (§6 — see "Completion" below). |
 
-Plus `testing/eval/` (the eval harness + seed cases) and `testing/PARITY_GAPS.ts`
+Plus `testing/eval/` (the eval harness + seed cases) and the divergence ledger (kept with the distribution's suite)
 (the consolidated accepted-divergence ledger) — siblings of this directory,
 same ownership.
 
@@ -102,10 +102,10 @@ await assertCliMcpParity({
 
 v2's MCP envelope IS the CLI `--format json` envelope — this is structural
 deep-equality, not the old condensed-shape byte comparison. Don't reproduce a
-`condensed`/token-count MCP shape; there isn't one (`PARITY_GAPS`
+`condensed`/token-count MCP shape; there isn't one (the divergence ledger
 `no-condensed-mcp-envelope`).
 
-Two things this helper does NOT handle — check `PARITY_GAPS.ts` before
+Two things this helper does NOT handle — check the divergence ledger before
 assuming a mismatch is a bug:
 - A mutating verb's plan-first preview differs in `meta` shape between a CLI
   `--dry-run` and an unconfirmed MCP call by design (`plan-first-meta-differs`).
@@ -127,7 +127,7 @@ assuming a mismatch is a bug:
    file (`EvalCase[]`) under `testing/eval/cases/`, mirroring
    `cases/readNouns.ts`, and wire it into `eval.test.ts`/`report.ts`'s
    `allSeedCases` concat.
-4. **Append to `PARITY_GAPS.ts`**, don't start a second ledger, when you find
+4. **Append to the divergence ledger**, don't start a second ledger, when you find
    (or design in) an intentional divergence from a naive parity/behavior
    expectation.
 5. **Keep the spawn layer thin.** Only reach for `runCli` when the PROCESS
@@ -145,7 +145,7 @@ assuming a mismatch is a bug:
   in-diff coverage: `config/field.test.ts`, `info/info.test.ts`,
   `doctor/doctor.test.ts`, `upgrade/upgrade.test.ts`, `setup/setup.test.ts`,
   `graph/query.test.ts`. `graph query` (tool `graph_query`) is now LIVE
-  (`PARITY_GAPS` `graph-query-deferred` reworded to record its two residual
+  (the divergence ledger `graph-query-deferred` reworded to record its two residual
   divergences); B2's SPARQL-escape-hatch coverage continues to exercise the
   shared `PragmaRuntime.query.sparql` facade the live verb delegates to. Future
   work may re-drive B2 through the tool the way B1-B6 do for the read nouns.
@@ -161,6 +161,6 @@ assuming a mismatch is a bug:
   engine (shell drivers, script goldens, rank/parse/resolve) lands at PR8.
   `completion.test.ts` documents two gaps the fuller engine may want to close
   (verb-level candidates aren't sorted; there's no per-verb flag completion at
-  all today) — see `PARITY_GAPS` `completion-verb-level-not-sorted`. Don't
+  all today) — see the divergence ledger `completion-verb-level-not-sorted`. Don't
   double-port the rich suite; this file's thin candidate-format/set contract
   is all PR4 owns here.

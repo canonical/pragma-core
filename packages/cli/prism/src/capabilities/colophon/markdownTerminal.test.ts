@@ -1,5 +1,5 @@
 /**
- * `markdownTerminal` — the tiny Markdown→terminal styler for `pragma colophon`.
+ * `markdownTerminal` — the tiny Markdown→terminal styler for `colophon`.
  *
  * Forces `chalk.level = 0` for deterministic, color-free assertions. Focuses on
  * the control-char scrub (F4): the colophon body is domain-as-data (pack
