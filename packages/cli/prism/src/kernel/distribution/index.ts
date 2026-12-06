@@ -12,7 +12,7 @@ export type {
   CheckDeclaration,
   Checker,
   CheckerFinding,
-  CheckerReport,
+  CheckerSource,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,

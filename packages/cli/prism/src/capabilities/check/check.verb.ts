@@ -24,6 +24,7 @@ import { BIN_NAME } from "../../constants.js";
 import { installedDistribution } from "../../kernel/distribution/index.js";
 import { asVerb } from "../../kernel/spec/asVerb.js";
 import type { CapabilityModule, VerbSpec } from "../../kernel/spec/index.js";
+import assertCheckNames from "./assertCheckNames.js";
 import { checkFormatters } from "./check.render.js";
 import createCheckVerb from "./createCheckVerb.js";
 import type { CheckData } from "./types.js";
@@ -57,13 +58,14 @@ const checkVerb: VerbSpec<Record<string, unknown>, CheckData> = {
     import("./runCheck.js").then((m) => m.runCheck(runtime)),
 };
 
+const { checks = [], configFile } = installedDistribution();
+assertCheckNames(checks, configFile);
+
 /** The `check` capability module: `check`, then each declared check. */
 export const checkModule: CapabilityModule = {
   name: "check",
   verbs: [
     asVerb(checkVerb),
-    ...(installedDistribution().checks ?? []).map((declaration) =>
-      asVerb(createCheckVerb(declaration)),
-    ),
+    ...checks.map((declaration) => asVerb(createCheckVerb(declaration))),
   ],
 };

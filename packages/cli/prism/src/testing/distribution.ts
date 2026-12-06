@@ -5,8 +5,8 @@
  *
  * An example graph of recipes, in a namespace no shipped distribution uses,
  * declaring every optional part of a distribution — a snapshot, skills, an
- * editor extension, a vocabulary, a check — so each part of the machinery runs, and a
- * test that passes here passes on the machinery alone.
+ * editor extension, a vocabulary, a check — so each part of the machinery
+ * runs, and a test that passes here passes on the machinery alone.
  */
 
 import { fileURLToPath } from "node:url";
@@ -45,7 +45,7 @@ export const testConfig: DistributionConfig = {
   prefixes: { ex: RECIPE_PREFIXES.ex as string },
   channel: "normal",
   detail: "standard",
-  // 32 tools measured at about 4,428 estimated tokens, plus about a tenth.
+  // 32 tools measured at about 4,461 estimated tokens, plus about a tenth.
   catalogueBudget: 4850,
   orientation: {
     model:

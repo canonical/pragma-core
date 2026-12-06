@@ -250,7 +250,8 @@ export async function runCreate(
     // workspace hint to BOTH classes — the jail's `..`-branch message —
     // deliberately NOT reproducing the jail's per-branch hints (its
     // absolute branch says "Use a path relative to the current
-    // directory."; those stay the jail's own, pinned in assertInsideWorkspace.test.ts).
+    // directory."; those stay the jail's own, pinned in
+    // assertInsideWorkspace.test.ts).
     // The message stays the validator's — the shared cross-host line. A
     // non-escape rejection of the same param (e.g. casing) never carried
     // recovery and still does not.

@@ -67,7 +67,7 @@ function escapeCell(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
-/** Flatten every non-hidden verb, sorted by noun ascending then verb-label ascending. */
+/** Flatten every non-hidden verb, sorted by noun, its own command first, then verb-label. */
 function collectDocVerbs(
   modules: readonly CapabilityModule[],
 ): readonly VerbSpec[] {
@@ -81,11 +81,16 @@ function collectDocVerbs(
   return verbs.sort(compareDocVerbs);
 }
 
-/** Order two verbs by noun, then by verb-label — a total, locale-free order. */
+/**
+ * Order two verbs by noun, then the noun's own command first, then by
+ * verb-label — a total, locale-free order.
+ */
 function compareDocVerbs(a: VerbSpec, b: VerbSpec): number {
   const nounA = a.path[0];
   const nounB = b.path[0];
   if (nounA !== nounB) return nounA < nounB ? -1 : 1;
+  const selfA = a.path.length === 1;
+  if (selfA !== (b.path.length === 1)) return selfA ? -1 : 1;
   const labelA = verbLabel(a.path);
   const labelB = verbLabel(b.path);
   /* v8 ignore next -- unreachable: no registered grammar produces a `[noun,

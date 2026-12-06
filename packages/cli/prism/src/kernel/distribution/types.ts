@@ -162,8 +162,11 @@ export interface GeneratorBinding {
 }
 
 /**
- * One thing a declared check found. The kernel adds nothing to it: what it
- * names is what the check knows.
+ * One thing a declared check found in one file. The kernel names the file
+ * and keeps nothing else: what a finding says is what the check knows.
+ *
+ * @experimental The declared-check contract may change while it has one
+ *   distribution using it.
  */
 export interface CheckerFinding {
   /** A `failure` fails the check; a `warning` is reported and does not. */
@@ -171,49 +174,69 @@ export interface CheckerFinding {
   readonly message: string;
   /** The rule the finding breaks, as the check names it. */
   readonly rule?: string;
-  /** The file, spelled from the path it was found under. */
-  readonly file?: string;
+  /** The line, from 1; a column without a line is dropped. */
   readonly line?: number;
   readonly column?: number;
 }
 
-/** What a declared check reports: the files it read, and what it found. */
-export interface CheckerReport {
-  /** Every file it read and checked. */
-  readonly files: readonly string[];
-  readonly findings: readonly CheckerFinding[];
+/**
+ * One file a declared check is handed: its path relative to the workspace,
+ * and its text, already read by the kernel.
+ *
+ * @experimental See {@link CheckerFinding}.
+ */
+export interface CheckerSource {
+  readonly file: string;
+  readonly text: string;
 }
 
 /**
- * The code behind a declared check: it reads the paths it is given, each
- * already confined to the workspace and relative to `cwd`, and returns what
- * it found without printing anything.
+ * The code behind a declared check: it is handed one file's text at a time
+ * and returns what it found in it. It never reads the file system: the
+ * kernel finds, opens and reads every file, so no checker can be led outside
+ * the workspace.
+ *
+ * @experimental See {@link CheckerFinding}.
  */
 export type Checker = (
-  paths: readonly string[],
-  options: { readonly cwd: string },
-) => Promise<CheckerReport>;
+  source: CheckerSource,
+) => readonly CheckerFinding[] | Promise<readonly CheckerFinding[]>;
 
 /**
  * A check the distribution adds under `check` (`check <name> <path...>`): the
- * words help, the reference and the tool catalogue show for it, the paths it
- * takes, and the loader of its code. It reads files in the workspace and
- * reports through `check`'s own result and exit code.
+ * words help, the reference and the tool catalogue show for it, the files it
+ * reads, and the loader of its code. It reports through `check`'s own result
+ * and exit code.
+ *
+ * @experimental See {@link CheckerFinding}.
  */
 export interface CheckDeclaration {
-  /** The word after `check` (`check <name>`), and the `check_<name>` tool. */
+  /**
+   * The word after `check` (`check <name>`), and the `check_<name>` tool:
+   * lowercase words joined by hyphens.
+   */
   readonly name: string;
   readonly summary: string;
   readonly doc?: string;
   readonly useWhen: string;
   /**
-   * The paths it takes: the positional's name and what help says of it. One
-   * or more files or folders, each refused when it leaves the workspace.
+   * The paths it takes: the positional's name, what help says of it, and the
+   * endings a file must have to be read. A file named on its own needs one;
+   * a folder stands for the files beneath it that have one.
    */
-  readonly paths: { readonly name: string; readonly doc: string };
+  readonly paths: {
+    readonly name: string;
+    readonly doc: string;
+    readonly endings: readonly string[];
+  };
   /** The verb's example call, as params. */
   readonly example: Readonly<Record<string, unknown>>;
   readonly examples?: readonly ExampleDeclaration[];
+  /**
+   * How long, in milliseconds, the check may run before it answers a failure
+   * instead; the kernel's default when absent.
+   */
+  readonly deadline?: number;
   /**
    * Load its code — written in the distribution's own package, so the module
    * it imports resolves from there and loads only when the check runs.

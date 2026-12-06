@@ -2,6 +2,8 @@
  * Data shapes for `check`.
  */
 
+import type { CHECK_BOUNDS } from "./constants.js";
+
 /** The four built-in checks, in the order they run. */
 export type CheckStepId = "configuration" | "packages" | "contract" | "shapes";
 
@@ -35,6 +37,11 @@ export interface CheckFinding {
   readonly property?: string;
 }
 
+/** The bounds a declared check runs within, as {@link CHECK_BOUNDS} states them. */
+export type CheckBounds = {
+  readonly [Bound in keyof typeof CHECK_BOUNDS]: number;
+};
+
 /** One check's outcome. */
 export interface CheckStep {
   /** A built-in check's id ({@link CheckStepId}), or a declared check's name. */
@@ -43,6 +50,8 @@ export interface CheckStep {
   /** One line: what was checked, or why it was skipped. */
   readonly summary: string;
   readonly findings: readonly CheckFinding[];
+  /** Findings left out of `findings` by the bound on how many are listed. */
+  readonly omitted?: number;
 }
 
 /**
@@ -57,4 +66,28 @@ export interface CheckData {
   /** Findings that fail the project. Non-zero exits 1. */
   readonly failures: number;
   readonly warnings: number;
+}
+
+/** What reading one file gave: its text, or why it was not read. */
+export type CheckFileRead =
+  | { readonly text: string }
+  | { readonly rule: string; readonly message: string };
+
+/** What gathering found: the files to read, and what stopped it anywhere. */
+export interface GatheredFiles {
+  /** Absolute paths, each once, in a stable order. */
+  readonly files: readonly string[];
+  /** Findings about folders, each naming its path relative to the workspace. */
+  readonly findings: readonly CheckFinding[];
+}
+
+/** The workspace a declared check reads, and the paths it was named. */
+export interface CheckTargets {
+  /** The workspace's real, absolute path. */
+  readonly root: string;
+  /** Each named path, real and absolute, with whether it is a folder. */
+  readonly targets: readonly {
+    readonly path: string;
+    readonly folder: boolean;
+  }[];
 }

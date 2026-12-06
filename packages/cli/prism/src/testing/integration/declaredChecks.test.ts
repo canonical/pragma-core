@@ -5,7 +5,7 @@
  * command line, which declares none, has none.
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,8 +15,9 @@ let cwd: string;
 
 beforeAll(() => {
   cwd = mkdtempSync(join(tmpdir(), "declared-checks-"));
-  writeFileSync(join(cwd, "good.card"), "serves: 2\n");
-  writeFileSync(join(cwd, "bad.card"), "bread\n");
+  mkdirSync(join(cwd, "cards"));
+  writeFileSync(join(cwd, "cards", "good.card"), "serves: 2\n");
+  writeFileSync(join(cwd, "cards", "bad.card"), "bread\n");
 });
 
 afterAll(() => {
@@ -32,13 +33,16 @@ describe("a declared check", () => {
     expect(own.exitCode).toBe(0);
     expect(own.stdout).toMatch(/<card\.\.\.>/);
     expect(own.stdout).toMatch(/after writing or editing a recipe card/);
+    expect(parent.stdout).toMatch(/recipes check <verb> \[flags\]/);
   });
 
   it("checks every path it is given and exits 1 on a failure", async () => {
-    const passed = await runCli(["check", "servings", "good.card"], { cwd });
+    const passed = await runCli(["check", "servings", "cards/good.card"], {
+      cwd,
+    });
     expect(passed.exitCode).toBe(0);
     const failed = await runCli(
-      ["check", "servings", "good.card", "bad.card", "--format", "json"],
+      ["check", "servings", "cards", "--format", "json"],
       { cwd },
     );
     expect(failed.exitCode).toBe(1);
@@ -51,13 +55,12 @@ describe("a declared check", () => {
     });
   });
 
-  it("refuses a path outside the workspace", async () => {
-    const result = await runCli(["check", "servings", "../elsewhere.card"], {
-      cwd,
-    });
-    expect(result.exitCode).not.toBe(0);
-    expect(result.exitCode).not.toBe(1);
-    expect(result.stderr).toMatch(/Invalid card/);
+  it("refuses a path outside the workspace, or missing, as misuse (exit 2)", async () => {
+    for (const path of ["../elsewhere.card", "cards/gone.card"]) {
+      const result = await runCli(["check", "servings", path], { cwd });
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toMatch(/Invalid card/);
+    }
   });
 });
 

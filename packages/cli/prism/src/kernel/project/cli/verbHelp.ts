@@ -41,7 +41,7 @@ function flagDisplay(param: ParamSpec): string {
  * The lines of a verb's help above its footer: usage, summary, doc, question,
  * flags and examples.
  */
-function verbHelpLines(programName: string, verb: VerbSpec): string[] {
+function renderVerbHelpLines(programName: string, verb: VerbSpec): string[] {
   const commandPath = verb.path
     .filter((s): s is string => Boolean(s))
     .join(" ");
@@ -111,7 +111,7 @@ function verbHelpLines(programName: string, verb: VerbSpec): string[] {
  */
 export function formatVerbHelp(programName: string, verb: VerbSpec): string {
   return [
-    ...verbHelpLines(programName, verb),
+    ...renderVerbHelpLines(programName, verb),
     "",
     verbHelpFooter(programName, verb),
   ].join("\n");
@@ -133,10 +133,27 @@ function verbHelpFooter(programName: string, verb: VerbSpec): string {
 }
 
 /**
+ * The help lines of a noun's own command, its usage followed by the form
+ * that runs a verb beneath it.
+ */
+function renderMixedNounLines(
+  programName: string,
+  noun: string,
+  self: VerbSpec,
+): string[] {
+  const [usage, ...rest] = renderVerbHelpLines(programName, self);
+  return [
+    usage as string,
+    `       ${programName} ${noun} <verb> [flags]`,
+    ...rest,
+  ];
+}
+
+/**
  * Render noun-level help — the list of verbs under a noun parent
- * (`pragma config --help`). A noun that also runs on its own (`pragma setup`)
- * opens with that command's own help, so its page still says what the bare
- * noun does, and then lists the verbs beneath it.
+ * (`<bin> config --help`). A noun that also runs on its own opens with that
+ * command's own help, its usage naming both forms, so its page still says
+ * what the bare noun does, and then lists the verbs beneath it.
  *
  * @param programName - The CLI binary name shown in the usage line.
  * @param noun - The noun whose verbs are listed.
@@ -159,7 +176,7 @@ export function formatNounHelp(
   const lines: string[] = [
     ...(self === undefined
       ? [helpUsage(`${programName} ${noun} <verb> [flags]`)]
-      : verbHelpLines(programName, self)),
+      : renderMixedNounLines(programName, noun, self)),
     "",
     helpHeading("Verbs"),
     ...helpColumns(

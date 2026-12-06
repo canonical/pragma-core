@@ -66,13 +66,19 @@ checks: [{
   name: "spelling",
   summary: "Check the spelling of the notes.",
   useWhen: "after writing or editing a note",
-  paths: { name: "path", doc: "A note, or a folder of them" },
+  paths: { name: "path", doc: "A note, or a folder of them", endings: [".md"] },
   example: { path: ["notes/a.md", "notes/b.md"] },
   load: async () => (await import("@acme/spelling")).check,
 }]
 ```
 
-That one declaration gives `<bin> check spelling <path...>`, its help page and reference entry, and the `check_spelling` MCP tool, which is read-only. The checker takes the paths, relative to the workspace, and returns the files it read and its findings (severity, message, and optionally rule, file, line and column) without printing; the report and the exit code are `check`'s own (1 on a failure). Every path is refused before the checker loads when it leaves the workspace, a symbolic link included, and the loader runs only when the check does, never on `--help` or completion. Only the distribution declares checks: a project or global config that sets `checks` is a configuration error, and a package's `prism.json` cannot name one, so nothing outside the distribution's own dependencies runs. The bare `prism` declares none.
+That one declaration gives `<bin> check spelling <path...>`, its help page and reference entry, and the `check_spelling` MCP tool, which is read-only. The report and the exit code are `check`'s own: 1 when a finding is a failure, 2 when a named path is refused.
+
+The kernel, not the checker, reads the files. The workspace is the working directory (over MCP, the server's), and a check refuses to run when that is the filesystem root. A named path must stay inside the workspace (a link included), exist, and be a folder or a regular file with one of the declared `endings`; anything else is refused before the checker loads. A folder stands for every regular file beneath it with one of the endings; links are never followed at any level, hidden folders and `node_modules` are not entered, and a folder that cannot be read is one finding while the rest is still checked. Each file is opened without following a link and without blocking, and the open file is verified (a regular file, its real path inside the workspace) before it is read, so a file or folder swapped for a link after the path was checked is refused. A hard link to a file outside the workspace cannot be told apart from the file itself, and is read. The checker is handed one file at a time, `{ file, text }`, and returns its findings (severity, message, and optionally rule, line and column); anything else it returns fails the check.
+
+Every declared check runs within the same bounds: a file over 1 MiB is reported and not read; reading stops after 1,000 files, 16 MiB, or 10,000 folder entries, and below 32 folders; at most 100 findings are listed, with the number left out; and a check still running after 30 s (or its declared `deadline`) answers a failure. A checker that blocks without yielding is not interrupted; the size bound keeps each file short.
+
+Only the distribution declares checks: a project or global config that sets `checks` is a configuration error, and a package's `prism.json` cannot name one, so nothing outside the distribution's own dependencies runs. The bare `prism` declares none.
 
 ### `prism serve`
 

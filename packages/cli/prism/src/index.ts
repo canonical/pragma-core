@@ -16,7 +16,7 @@ export type {
   CheckDeclaration,
   Checker,
   CheckerFinding,
-  CheckerReport,
+  CheckerSource,
   DeclaredVocabulary,
   DetailLevel,
   DisclosureSpec,

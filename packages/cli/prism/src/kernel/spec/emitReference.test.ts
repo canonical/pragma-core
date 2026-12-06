@@ -62,6 +62,21 @@ describe("emitReference", () => {
       expect(commands).not.toContain("hidden");
     });
 
+    it("puts a noun's own command before the verbs beneath it", () => {
+      const [first] = fixtureReferenceModule.verbs;
+      const crate = {
+        name: "crate",
+        verbs: [
+          { ...first, path: ["crate", "alpha"] },
+          { ...first, path: ["crate"] },
+        ],
+      } as typeof fixtureReferenceModule;
+      const page = emitReference([crate]).get("commands.md") ?? "";
+      expect(page.indexOf("### recipes crate\n")).toBeLessThan(
+        page.indexOf("### recipes crate alpha"),
+      );
+    });
+
     it("renders a read verb's usage, args, flags, attributes, and examples", () => {
       expect(commands).toContain("### recipes gizmo scan");
       expect(commands).toContain("recipes gizmo scan [targets...] [options]");

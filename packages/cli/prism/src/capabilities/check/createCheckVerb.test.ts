@@ -8,7 +8,6 @@ import type { CapabilityModule } from "../../kernel/spec/index.js";
 import { servingsCheck } from "../../testing/fixtures/example/checks.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
 import { projectMcp } from "../../testing/helpers/projectMcp.js";
-import { checkModule } from "./check.verb.js";
 import createCheckVerb from "./createCheckVerb.js";
 
 const NO_MUTATION = { dryRun: false, undo: false, yes: false };
@@ -31,24 +30,25 @@ function workspace(): string {
 describe("createCheckVerb", () => {
   const verb = createCheckVerb(servingsCheck);
 
-  it("projects the declaration as a read-only diagnostic verb beneath check", () => {
+  it("projects the declaration as a read-only verb beneath check", () => {
     expect(verb).toMatchObject({
       path: ["check", "servings"],
       summary: servingsCheck.summary,
-      doc: servingsCheck.doc,
       useWhen: servingsCheck.useWhen,
       example: servingsCheck.example,
       params: [
         {
           kind: "string[]",
           name: "card",
-          doc: "A recipe card file",
+          doc: "A recipe card, or a folder of them",
           required: true,
           positional: true,
           complete: { kind: "files" },
         },
       ],
-      examples: [{ cmd: "recipes check servings cards/pancakes.card" }],
+      examples: [
+        { cmd: "recipes check servings cards", note: "every card in a folder" },
+      ],
       capability: {
         needsStore: false,
         mutates: false,
@@ -60,27 +60,30 @@ describe("createCheckVerb", () => {
     });
   });
 
-  it("omits doc and examples the declaration leaves out", () => {
-    const { doc: _doc, examples: _examples, ...bare } = servingsCheck;
-    const plain = createCheckVerb(bare);
-    expect(plain.doc).toBeUndefined();
-    expect(plain.examples).toEqual([]);
+  it("ends the doc with the bounds it reads within", () => {
+    expect(verb.doc).toBe(
+      `${servingsCheck.doc} Reads at most 1000 files of up to 1 MiB each inside the workspace, and lists at most 100 findings.`,
+    );
   });
 
-  it("is registered on the check module after check itself", () => {
-    expect(checkModule.verbs.map((v) => v.path.join(" "))).toEqual([
-      "check",
-      "check servings",
-    ]);
+  it("says only the bounds when the declaration has no doc, and no examples", () => {
+    const { doc: _doc, examples: _examples, ...bare } = servingsCheck;
+    const plain = createCheckVerb(bare);
+    expect(plain.doc).toMatch(/^Reads at most 1000 files/);
+    expect(plain.examples).toEqual([]);
+    const noted = createCheckVerb({
+      ...bare,
+      examples: [{ args: "check servings a.card" }],
+    });
+    expect(noted.examples).toEqual([{ cmd: "recipes check servings a.card" }]);
   });
 
   it("exits 1 on a failure and renders each finding with its rule", async () => {
-    const cwd = workspace();
     const outcome = await executeVerb(
       verb as never,
       { card: ["good.card", "bad.card"] },
       NO_MUTATION,
-      bootRuntime(TEST_FLAGS, cwd),
+      bootRuntime(TEST_FLAGS, workspace()),
     );
     expect(outcome.exitCode).toBe(1);
     expect(outcome.stdout).toContain(
@@ -98,26 +101,12 @@ describe("createCheckVerb", () => {
     );
   });
 
-  it("exits 0 when every card passes, headed by its command", async () => {
-    const cwd = workspace();
-    const outcome = await executeVerb(
-      verb as never,
-      { card: ["good.card"] },
-      NO_MUTATION,
-      bootRuntime({ ...TEST_FLAGS, format: "plain" }, cwd),
-    );
-    expect(outcome.exitCode).toBe(0);
-    expect(outcome.stdout).toContain("recipes check servings");
-    expect(outcome.stdout).toContain("1 file(s) checked");
-  });
-
   it("is a tool that reports failure as an error and refuses a path outside the workspace", async () => {
-    const cwd = workspace();
     const module = {
       name: "check",
       verbs: [verb],
     } as unknown as CapabilityModule;
-    const mcp = await projectMcp([module], cwd);
+    const mcp = await projectMcp([module], workspace());
     const tools = await mcp.listTools();
     expect(tools.map((tool) => tool.name)).toContain("check_servings");
 
@@ -126,12 +115,8 @@ describe("createCheckVerb", () => {
     });
     expect(failed.isError).toBe(true);
 
-    const escaped = await mcp.callTool("check_servings", {
-      card: ["../outside.card"],
-    });
-    expect(escaped).toMatchObject({
-      ok: false,
-      error: { code: "INVALID_INPUT" },
-    });
+    expect(
+      await mcp.callTool("check_servings", { card: ["../outside.card"] }),
+    ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   });
 });
