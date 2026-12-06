@@ -66,7 +66,8 @@ export async function readConfig(
   const completion = pick("completion");
 
   const config: PragmaConfig = {
-    channel: (channel.value ?? defaults.channel) as Channel,
+    // A distribution that declares no channel follows the normal one.
+    channel: (channel.value ?? defaults.channel ?? "normal") as Channel,
     ...(tier.value !== undefined ? { tier: tier.value } : {}),
     ...(detail.value !== undefined ? { detail: detail.value } : {}),
     ...(packs.value !== undefined ? { packs: packs.value } : {}),
