@@ -53,7 +53,13 @@ import { PragmaError } from "../../kernel/error/index.js";
 import { callRecovery } from "../../kernel/error/recovery.js";
 import { isPackageName } from "./manifest.js";
 import { parseRange, parseVersion } from "./range.js";
-import { checkGitUrl, checkSubpath, type PackageSource } from "./source.js";
+import {
+  checkGitUrl,
+  checkRelativeFileUrl,
+  checkSubpath,
+  isRelativeFileUrl,
+  type PackageSource,
+} from "./source.js";
 
 /** The format this program writes and reads. */
 export const LOCKFILE_VERSION = 1;
@@ -195,7 +201,14 @@ function readSource(
     case "git": {
       p.keys(where, record, ["kind", "url", "tag", "branch", "rev", "subpath"]);
       const raw = p.string(`${where}.url`, record.url);
-      const url = raw === undefined ? undefined : guard(() => checkGitUrl(raw));
+      const url =
+        raw === undefined
+          ? undefined
+          : guard(() =>
+              isRelativeFileUrl(raw)
+                ? checkRelativeFileUrl(raw)
+                : checkGitUrl(raw),
+            );
       if (url === undefined) return undefined;
       const refs = ["tag", "branch", "rev"].filter(
         (k) => record[k] !== undefined,
@@ -347,7 +360,16 @@ export function parseLock(text: string, path: string): Lockfile {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
+    // JSON.parse keeps the last of two equal keys and says nothing, so a
+    // hand-added second pin would win unseen: refuse it instead.
+    const duplicate = duplicateKey(text);
+    if (duplicate !== undefined) {
+      throw lockError(path, [
+        `the key ${JSON.stringify(duplicate)} appears twice in one object`,
+      ]);
+    }
   } catch (error) {
+    if (error instanceof PragmaError) throw error;
     throw lockError(path, [
       `it is not valid JSON (${(error as Error).message})`,
     ]);
@@ -378,6 +400,40 @@ export function parseLock(text: string, path: string): Lockfile {
   }
   if (p.list.length > 0) throw lockError(path, p.list);
   return { lockfileVersion: LOCKFILE_VERSION, packages, configPacks };
+}
+
+/**
+ * The first key that appears twice in one object of a JSON text already known
+ * to parse, or `undefined`.
+ */
+function duplicateKey(text: string): string | undefined {
+  const stack: { keys: Set<string>; expectKey: boolean }[] = [];
+  let at = 0;
+  while (at < text.length) {
+    const char = text[at] as string;
+    if (char === '"') {
+      let end = at + 1;
+      while (text[end] !== '"') end += text[end] === "\\" ? 2 : 1;
+      const top = stack[stack.length - 1];
+      if (top?.expectKey) {
+        const key = JSON.parse(text.slice(at, end + 1)) as string;
+        if (top.keys.has(key)) return key;
+        top.keys.add(key);
+        top.expectKey = false;
+      }
+      at = end + 1;
+      continue;
+    }
+    if (char === "{") stack.push({ keys: new Set(), expectKey: true });
+    else if (char === "[") stack.push({ keys: new Set(), expectKey: false });
+    else if (char === "}" || char === "]") stack.pop();
+    else if (char === ",") {
+      const top = stack[stack.length - 1];
+      if (top !== undefined && top.keys.size > 0) top.expectKey = true;
+    }
+    at += 1;
+  }
+  return undefined;
 }
 
 /** Sort an object's keys, for a byte-stable file. */

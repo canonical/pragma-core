@@ -213,7 +213,7 @@ describe("add from git", () => {
     expect(entry.commit).toBe(git(work, ["rev-parse", "HEAD"]));
     expect(entry.source).toEqual({
       kind: "git",
-      url,
+      url: expect.stringMatching(/^file:repo-[^/]+\/terms\.git$/),
       tag: "v1.0.0",
       subpath: "packages/terms",
     });

@@ -242,7 +242,7 @@ describe("only pinned files load", () => {
     }
   });
 
-  it("refuses a cached checkout or tarball edited after it was fetched", async () => {
+  it("discards a cached copy edited after it was fetched, and fetches it again", async () => {
     const cwd = project();
     const work = mkdtempSync(join(cwd, "repo-"));
     const git = (args: string[]) =>
@@ -269,12 +269,29 @@ describe("only pinned files load", () => {
     );
     const [repo] = readdirSync(checkouts);
     const [commit] = readdirSync(join(checkouts, repo as string));
+    const cached = join(
+      checkouts,
+      repo as string,
+      commit as string,
+      "definitions",
+      "a.ttl",
+    );
+    const original = readFileSync(cached, "utf-8");
     writeFileSync(
-      join(checkouts, repo as string, commit as string, "definitions", "a.ttl"),
+      cached,
       "<https://ex.test/#tampered> a <https://ex.test/#T> .\n",
     );
+    await runTask(await buildUpdateTask(rt(cwd)));
+    expect(readFileSync(cached, "utf-8")).toBe(original);
+    // The source gone too: the edited copy is discarded, and refetching fails
+    // with the source's own reason rather than leaving a stuck cache.
+    writeFileSync(
+      cached,
+      "<https://ex.test/#tampered> a <https://ex.test/#T> .\n",
+    );
+    rmSync(work, { recursive: true, force: true });
     expect((await failure(buildUpdateTask(rt(cwd)))).message).toMatch(
-      /differs from what the lock pins; it was edited after it was fetched/,
+      /Cannot fetch/,
     );
   });
 });

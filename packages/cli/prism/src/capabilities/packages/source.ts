@@ -12,7 +12,9 @@
  * - everything else is a path to a folder.
  */
 
+import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, posix, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PragmaError } from "../../kernel/error/index.js";
 import { ALLOWED_GIT_PROTOCOLS } from "../../kernel/runtime/refs/gitOps.js";
 import { redactUrl } from "../../kernel/runtime/refs/index.js";
@@ -80,21 +82,23 @@ function refuse(message: string): never {
  * @returns It normalised.
  */
 export function checkSubpath(subpath: string): string {
-  const normal = posix.normalize(subpath).replace(/\/+$/, "");
+  const segments = subpath.replace(/\/+$/, "").split("/");
   if (
     subpath.length === 0 ||
-    subpath.includes("\\") ||
-    subpath.includes("\0") ||
-    posix.isAbsolute(subpath) ||
-    normal === "." ||
-    normal === ".." ||
-    normal.startsWith("../")
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: the check IS for control characters.
+    /[\u0000-\u001f\u007f\\*?[\]!{}]/.test(subpath) ||
+    subpath.startsWith(":") ||
+    subpath.startsWith("-") ||
+    subpath.startsWith("/") ||
+    segments.some(
+      (segment) => segment === "" || segment === "." || segment === "..",
+    )
   ) {
     refuse(
-      `--subpath "${subpath}" must be a folder inside the repository, written relative to its root`,
+      `--subpath "${subpath}" must be a folder inside the repository, written relative to its root: plain segments, no ".", "..", glob characters (* ? [ ] ! { }), leading ":" or "-", or control characters`,
     );
   }
-  return normal;
+  return segments.join("/");
 }
 
 /**
@@ -180,7 +184,14 @@ export function parseSource(
   }
   if (spec.startsWith("npm:")) return parseNpm(spec.slice("npm:".length));
   if (isGit) {
-    const url = checkGitUrl(spec.startsWith("git+") ? spec.slice(4) : spec);
+    const checked = checkGitUrl(spec.startsWith("git+") ? spec.slice(4) : spec);
+    // A local repository in a project is recorded relative to the lock's
+    // folder (`file:<path>`), like a path source, so the lock means the same
+    // on every machine that checks the project out.
+    const url =
+      root !== undefined && checked.startsWith("file://")
+        ? relativeFileUrl(checked, root)
+        : checked;
     const refs = (["tag", "branch", "rev"] as const).filter(
       (key) => git[key] !== undefined,
     );
@@ -211,6 +222,79 @@ export function parseSource(
   if (root === undefined) return { kind: "path", path: absolute };
   const rel = relative(root, absolute);
   return { kind: "path", path: rel === "" ? "." : rel.split(sep).join("/") };
+}
+
+/**
+ * A `file://` URL as the project records it: `file:` and the path relative to
+ * the lock's folder, which must contain it.
+ *
+ * @param url - A `file://` URL.
+ * @param root - The lock's folder.
+ */
+function relativeFileUrl(url: string, root: string): string {
+  const absolute = fileURLToPath(url);
+  const real = (path: string) =>
+    existsSync(path) ? realpathSync(path) : resolve(path);
+  const rel = relative(real(root), real(absolute));
+  if (
+    rel === "" ||
+    rel === ".." ||
+    rel.startsWith(`..${sep}`) ||
+    isAbsolute(rel)
+  ) {
+    refuse(
+      `the repository ${url} lies outside the project at ${root}, and a lock cannot name it on another machine; add it from its https:// or ssh:// URL, or vendor it into the project`,
+    );
+  }
+  return `file:${rel.split(sep).join("/")}`;
+}
+
+/**
+ * Whether a git URL is a project-relative local repository (`file:<path>`).
+ *
+ * @param url - The recorded URL.
+ */
+export function isRelativeFileUrl(url: string): boolean {
+  return url.startsWith("file:") && !url.startsWith("file://");
+}
+
+/**
+ * Check a project-relative repository URL read from a lock.
+ *
+ * @param url - `file:<path>`.
+ * @returns It unchanged.
+ */
+export function checkRelativeFileUrl(url: string): string {
+  const path = url.slice("file:".length);
+  const normal = posix.normalize(path);
+  if (
+    path.length === 0 ||
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: the check IS for control characters.
+    /[\u0000-\u001f\u007f\\]/.test(path) ||
+    posix.isAbsolute(path) ||
+    normal === ".." ||
+    normal.startsWith("../") ||
+    path.startsWith("-")
+  ) {
+    refuse(`the repository ${url} must be a folder inside the project`);
+  }
+  return url;
+}
+
+/**
+ * The URL git is given for a source: a project-relative local repository
+ * resolved against the lock's folder; any other URL as recorded.
+ *
+ * @param source - A git source.
+ * @param root - The lock's folder.
+ */
+export function remoteUrl(
+  source: Extract<PackageSource, { kind: "git" }>,
+  root: string,
+): string {
+  return isRelativeFileUrl(source.url)
+    ? `file://${resolve(root, source.url.slice("file:".length))}`
+    : source.url;
 }
 
 /**

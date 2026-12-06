@@ -18,7 +18,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PackDeclaration } from "../../kernel/config/types.js";
@@ -42,7 +42,12 @@ import { fetchGit, type GitSource, gitPackageRoot, resolveGit } from "./git.js";
 import type { LockedConfigPack, LockedPackage, Lockfile } from "./lockfile.js";
 import { fetchNpm, resolveNpm } from "./npm.js";
 import { type PackageSkill, packageSkills } from "./skills.js";
-import { describeSource, type PackageSource, pathSourceDir } from "./source.js";
+import {
+  describeSource,
+  type PackageSource,
+  pathSourceDir,
+  remoteUrl,
+} from "./source.js";
 
 /** A resolved package with the kind of source it came from. */
 export type ResolvedWithKind = ResolvedPackage & {
@@ -146,9 +151,12 @@ function checkIdentity(
  * Refuse a `file://` repository outside the project: like a path, the lock
  * could not name it on another machine.
  */
-function checkGitScope(source: GitSource, scope: LockScope): void {
-  if (scope.kind !== "project" || !source.url.startsWith("file://")) return;
-  const path = fileURLToPath(source.url);
+function checkGitScope(source: GitSource, scope: LockScope): GitSource {
+  const url = remoteUrl(source, scope.root);
+  if (scope.kind !== "project" || !url.startsWith("file://")) {
+    return { ...source, url };
+  }
+  const path = fileURLToPath(url);
   // A repository that is gone still names a place; a locked commit already
   // in the cache builds without it.
   const dir = existsSync(path) ? realpathSync(path) : resolve(path);
@@ -163,6 +171,7 @@ function checkGitScope(source: GitSource, scope: LockScope): void {
       },
     );
   }
+  return { ...source, url };
 }
 
 /** The resolved form the build reads, with the package's skills. */
@@ -210,9 +219,9 @@ export async function pinSource(
       };
     }
     case "git": {
-      checkGitScope(source, scope);
-      const { commit, dir } = resolveGit(source);
-      const contents = readPackage(gitPackageRoot(source, dir));
+      const remote = checkGitScope(source, scope);
+      const { commit, dir } = resolveGit(remote);
+      const contents = readPackage(gitPackageRoot(remote, dir));
       return {
         entry: { ...common(contents), source, commit },
         resolved: toResolved(contents, source, commit),
@@ -251,40 +260,61 @@ export async function readLocked(
   entry: LockedPackage,
   scope: LockScope,
 ): Promise<ResolvedWithKind> {
-  let contents: PackageContents;
-  let resolved: string;
-  if ("commit" in entry) {
-    checkGitScope(entry.source, scope);
-    const checkout = fetchGit(entry.source, entry.commit);
-    contents = readPackage(gitPackageRoot(entry.source, checkout));
-    resolved = entry.commit;
-  } else if ("integrity" in entry) {
-    const folder = await fetchNpm(entry.source.name, {
-      version: entry.version,
-      tarball: entry.tarball,
-      integrity: entry.integrity,
-    });
-    contents = readPackage(folder);
-    resolved = entry.version;
-  } else {
-    contents = readPackage(pathRoot(entry.source, scope));
-    resolved = entry.contentHash;
+  // Fetch (or take from the cache) and read. A cached copy is a folder
+  // anyone can edit, so one whose content is not the pinned content is
+  // discarded and fetched again, once, before anything is refused.
+  const read = async (): Promise<{
+    contents: PackageContents;
+    cache?: string;
+    resolved: string;
+  }> => {
+    if ("commit" in entry) {
+      const remote = checkGitScope(entry.source, scope);
+      const checkout = fetchGit(remote, entry.commit);
+      return {
+        contents: readPackage(gitPackageRoot(remote, checkout)),
+        cache: checkout,
+        resolved: entry.commit,
+      };
+    }
+    if ("integrity" in entry) {
+      const folder = await fetchNpm(entry.source.name, {
+        version: entry.version,
+        tarball: entry.tarball,
+        integrity: entry.integrity,
+      });
+      return {
+        contents: readPackage(folder),
+        cache: folder,
+        resolved: entry.version,
+      };
+    }
+    return {
+      contents: readPackage(pathRoot(entry.source, scope)),
+      resolved: entry.contentHash,
+    };
+  };
+  let result = await read();
+  if (
+    contentHash(result.contents.files) !== entry.contentHash &&
+    result.cache !== undefined
+  ) {
+    rmSync(result.cache, { recursive: true, force: true });
+    result = await read();
   }
+  const { contents, resolved } = result;
   if (contentHash(contents.files) !== entry.contentHash) {
     throw PragmaError.configError(
       entry.source.kind === "path"
         ? `The package ${name} at ${entry.source.path} has changed since it was locked.`
-        : `The cached copy of ${name} (${contents.root}) differs from what the lock pins; it was edited after it was fetched.`,
+        : `The source of ${name} now serves content other than what the lock pins, even fetched afresh.`,
       {
-        recovery:
+        recovery: updateRecovery(
+          name,
           entry.source.kind === "path"
-            ? updateRecovery(
-                name,
-                "Pin its new content, or restore the files the lock names.",
-              )
-            : {
-                message: `Delete ${contents.root} so the pinned revision is fetched again.`,
-              },
+            ? "Pin its new content, or restore the files the lock names."
+            : "Pin what the source serves now, after checking why it changed.",
+        ),
       },
     );
   }

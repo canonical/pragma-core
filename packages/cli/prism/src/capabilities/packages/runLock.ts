@@ -165,8 +165,9 @@ function previewTask(scope: LockScope, mode: LockMode): Task<PackagesData> {
           ? `Move the pin${mode.name === undefined ? "s of every package" : ` of ${mode.name}`} and rebuild`
           : "Build from the lock";
   return gen(function* () {
-    yield* $(info(what));
-    yield* $(writeFile(scope.lockPath, "(the lock, on execute)"));
+    // Named, not written: the lock's bytes exist only once the sources are
+    // fetched, and a placeholder write would preview a size it will not have.
+    yield* $(info(`${what}; then write ${scope.lockPath}`));
     return {
       lockPath: scope.lockPath,
       scope: scope.kind,
