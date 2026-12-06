@@ -14,10 +14,18 @@ const en = {
   "app.loading": "Loading…",
   "nav.label": "Main",
   "nav.home": "Home",
+<% if (demo) { -%>
   "nav.guide": "Guide",
+<% } -%>
+<% if (demo && relay) { -%>
   "nav.catalog": "Catalog",
+<% } -%>
+<% if (demo && forms) { -%>
   "nav.contact": "Contact",
+<% } -%>
+<% if (demo) { -%>
   "nav.signIn": "Demo sign-in",
+<% } -%>
   "theme.label": "Color theme",
   "theme.system": "System",
   "theme.light": "Light",
@@ -28,10 +36,11 @@ const en = {
   "notFound.body": "The page you are looking for does not exist.",
   "home.title": "Home",
   "home.heading": "Home",
-  "home.tagline": "Welcome to the pragma router boilerplate.",
+  "home.tagline": "Welcome to your pragma application.",
   "home.exampleHeading": "Example component",
   "home.streamingHeading": "Streaming with Suspense",
   "home.streamFallback": "Loading streamed content…",
+<% if (demo) { -%>
   "guide.body": "Guide content for {slug}.",
   "account.title": "Account",
   "account.heading": "Account",
@@ -41,6 +50,8 @@ const en = {
   "login.hintBefore": "Demo login. Add",
   "login.hintAfter": "to any protected URL to simulate authentication.",
   "login.redirect": "You will be redirected to {from} after login.",
+<% } -%>
+<% if (demo && forms) { -%>
   "contact.title": "Contact",
   "contact.heading": "Contact",
   "contact.name": "Full name",
@@ -53,6 +64,8 @@ const en = {
   "contact.message": "Message",
   "contact.messageHint": "Maximum 500 characters",
   "contact.send": "Send message",
+<% } -%>
+<% if (demo && relay) { -%>
   "catalog.title": "Catalog",
   "catalog.heading": "Catalog",
   "catalog.loading": "Loading catalog…",
@@ -67,16 +80,21 @@ const en = {
   "catalog.rating": "rated {rating} / 5",
   "catalog.inStock": "in stock",
   "catalog.outOfStock": "out of stock",
+<% } -%>
   "home.exampleBody":
     "A plain component scaffolded alongside the app. It ships with a Storybook story (`ExampleComponent.stories.tsx`) and a test — the starting point for your own components.",
   "home.exampleGreeting": "Hello from ExampleComponent",
   "home.streamingBody":
     "`LazyComponent` reads a synthetic delayed fetch with React 19 `use()`, so it suspends. Inside this `Suspense` boundary the fallback shows first, then the resolved content streams in.",
   "home.streamed": "Streamed in after a delay",
+<% if (demo && relay) { -%>
   "catalog.intro":
     "This page demonstrates the Relay data layer. `ProductList` issues a `useLazyLoadQuery`, each `ProductCard` reads its own `useFragment`, and the environment resolves operations against the local mock schema in `src/relay/schema.ts` — set `VITE_GRAPHQL_URL` to point it at a real endpoint instead.",
-<% if (appShell) { -%>
+<% } -%>
+<% if (demo && appShell) { -%>
   "nav.dashboard": "Dashboard",
+<% } -%>
+<% if (appShell) { -%>
   "shell.skipToContent": "Skip to main content",
   "shell.collapseNavigation": "Collapse navigation",
   "shell.expandNavigation": "Expand navigation",
@@ -84,6 +102,8 @@ const en = {
   "shell.expand": "Expand",
   "shell.openMenu": "Menu",
   "shell.closeMenu": "Close menu",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.nav.label": "Dashboard",
   "dashboard.nav.home": "Dashboard overview",
   "dashboard.nav.overview": "Overview",
@@ -139,6 +159,8 @@ const en = {
   "dashboard.instances.address": "IPv4 address",
   "dashboard.instances.memory": "Memory",
   "dashboard.instances.memoryValue": "{value} GiB",
+<% } -%>
+<% if (demo && appShell && forms) { -%>
   "dashboard.instances.closePanel": "Close panel",
   "dashboard.instances.name": "Instance name",
   "dashboard.instances.nameRequired": "Instance name is required",
@@ -148,8 +170,12 @@ const en = {
   "dashboard.instances.cloudInit": "Cloud-init user data",
   "dashboard.instances.cloudInitDescription":
     "Configuration to run on first boot: packages to install, users to create, commands to run.",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.settings.title": "Settings",
   "dashboard.settings.heading": "Settings",
+<% } -%>
+<% if (demo && appShell && forms) { -%>
   "dashboard.settings.project": "Project",
   "dashboard.settings.bridge": "Default bridge",
   "dashboard.settings.ipv6": "IPv6",
@@ -158,6 +184,8 @@ const en = {
   "dashboard.settings.snapshots": "Nightly snapshots",
   "dashboard.settings.snapshotsControl": "Enabled",
   "dashboard.settings.save": "Save changes",
+<% } -%>
+<% if (demo && appShell) { -%>
   "dashboard.settings.danger": "Danger zone",
   "dashboard.settings.dangerBody": "These actions cannot be undone.",
   "dashboard.settings.delete": "Delete project",

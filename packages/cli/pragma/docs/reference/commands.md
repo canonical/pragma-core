@@ -369,7 +369,7 @@ The `create` surface is a PROJECTION of the summon generator tree: `pragma creat
 
 Scaffold a React or Svelte application with server rendering or a client-only SPA.
 
-Use when asked to start a new React or Svelte application, server-rendered or client-only, with or without an application shell.
+Use when asked to start a new React or Svelte application.
 
 ```
 pragma create application <framework> [app-path] [options]
@@ -386,11 +386,13 @@ pragma create application <framework> [app-path] [options]
 
 | Flag | Value | Description |
 | --- | --- | --- |
-| `--no-forms` | — | Include form components. (default: true) |
-| `--no-app-shell` | — | Include the application shell and its dashboard. (default: true) |
-| `--intl` | — | Include internationalisation (locale negotiation, translated UI, locale switcher). (default: false) |
-| `--rendering` | `<ssr\|spa>` | Rendering — ssr keeps the server layer (SSR servers and sitemap), spa is client-only. (one of: ssr, spa) (default: ssr) |
-| `--relay` | — | Include a Relay (GraphQL) data layer with a local mock schema. (frameworks: react) (default: false) |
+| `--no-forms` | — | Include forms. (default: true) |
+| `--no-app-shell` | — | Include the app shell. (default: true) |
+| `--intl` | — | Include translations (i18n). (default: false) |
+| `--rendering` | `<ssr\|spa>` | Rendering: ssr, or spa (no server, no sitemap). (one of: ssr, spa) (default: ssr) |
+| `--server` | `<bun\|express>` | Server stack. (frameworks: react) (one of: bun, express) (default: bun) |
+| `--relay` | — | Include Relay (GraphQL, mock schema). (frameworks: react) (default: false) |
+| `--no-demo` | — | Demo pages: login, page guard, catalog, contact, dashboard. (frameworks: react) (default: true) |
 | `--no-run-install` | — | Install dependencies now. (default: true) |
 
 - Store: storeless.

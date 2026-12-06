@@ -19,6 +19,6 @@ A url with a :param segment; the page takes the params it declares:
 Typed search parameters: add `search: <a Standard Schema>` to the route and read `search` in the page.
 
 In src/routes.tsx, put the route in a group() and list it in appRoutes:
-  import <%= domainRoutes %> from "#domains/<%= domain %>/routes.js";
+  import <%= domainRoutes %> from "./domains/<%= domain %>/routes.js";
   const [<%= key %>] = group(/* your wrapper() */, [<%= domainRoutes %>.<%= key %>] as const);
   const appRoutes = { /* …the routes already listed */ <%= key %> } as const;

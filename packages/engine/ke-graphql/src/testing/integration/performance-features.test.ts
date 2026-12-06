@@ -256,8 +256,8 @@ describe("extraction artifact (DMMF-style boot)", () => {
   });
 });
 
-describe("lazy store (TBox needs no store)", () => {
-  it("answers TBox queries before the store resolves; ABox waits for it", async () => {
+describe("lazy store (the TBox structure needs no store)", () => {
+  it("answers TBox structure before the store resolves; ABox and class labels wait for it", async () => {
     const store = await boot(MINIMAL_TTL);
     const result = await compile(store);
 
@@ -270,12 +270,21 @@ describe("lazy store (TBox needs no store)", () => {
     // TBox: resolves while the store promise is still pending.
     const tbox = await graphql({
       schema: result.schema,
-      source: `{ ontologyClass(uri: "http://example.org/Thing") { label isAbstract properties { property { label } } } }`,
+      source: `{ ontologyClass(uri: "http://example.org/Thing") { isAbstract properties { property { label } } } }`,
       contextValue: ctx,
     });
     expect(tbox.errors).toBeUndefined();
     assertData(tbox);
-    expect((tbox.data.ontologyClass as { label: string }).label).toBe("Thing");
+    expect(
+      (tbox.data.ontologyClass as { isAbstract: boolean }).isAbstract,
+    ).toBe(false);
+
+    // A class's label is read from the store, in every language: it waits.
+    const label = graphql({
+      schema: result.schema,
+      source: `{ ontologyClass(uri: "http://example.org/Thing") { label } }`,
+      contextValue: ctx,
+    });
 
     // ABox: blocked until the store arrives.
     const abox = graphql({
@@ -284,12 +293,18 @@ describe("lazy store (TBox needs no store)", () => {
       contextValue: ctx,
     });
     const raced = await Promise.race([
-      abox.then(() => "resolved"),
+      Promise.all([abox, label]).then(() => "resolved"),
       new Promise((r) => setTimeout(() => r("pending"), 50)),
     ]);
     expect(raced).toBe("pending");
 
     releaseStore(store);
+    const labelled = await label;
+    expect(labelled.errors).toBeUndefined();
+    assertData(labelled);
+    expect((labelled.data.ontologyClass as { label: string }).label).toBe(
+      "Thing",
+    );
     const resolved = await abox;
     expect(resolved.errors).toBeUndefined();
     assertData(resolved);

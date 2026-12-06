@@ -77,6 +77,8 @@ describe("getCommentStyle", () => {
     [".py", "#"],
     [".rb", "#"],
     [".pl", "#"],
+    [".graphql", "#"],
+    [".gql", "#"],
   ])("returns hash comment style for %s", (ext, single) => {
     const style = getCommentStyle(`file${ext}`);
     expect(style).not.toBeNull();
@@ -106,6 +108,17 @@ describe("getCommentStyle", () => {
 
   it("returns null for extensionless files", () => {
     expect(getCommentStyle("Makefile")).toBeNull();
+  });
+
+  it.each([".gitignore", ".browserslistrc", "app/.gitignore"])(
+    "returns hash comment style for the dotfile %s",
+    (file) => {
+      expect(getCommentStyle(file)?.single).toBe("#");
+    },
+  );
+
+  it("returns null for a dotfile with no known comment syntax", () => {
+    expect(getCommentStyle(".gitkeep")).toBeNull();
   });
 
   it("handles uppercase extensions via lowercase normalization", () => {
