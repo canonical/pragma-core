@@ -11,10 +11,10 @@
   // registers, and what they import. The tests and example fixtures do not.
   "files": [
     "src/testing/index.ts",
-    "src/testing/setupXdgIsolation.ts",
-    "src/testing/setupCallChecking.ts",
-    "src/testing/setupOfflineRegistry.ts",
-    "src/testing/tempRoot.globalSetup.ts",
-    "src/testing/build.globalSetup.ts"
+    "src/testing/setup/xdg.ts",
+    "src/testing/setup/calls.ts",
+    "src/testing/setup/offline-registry.ts",
+    "src/testing/setup/temp-root.ts",
+    "src/testing/setup/build.ts"
   ]
 }
