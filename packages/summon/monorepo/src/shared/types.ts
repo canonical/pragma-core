@@ -9,7 +9,7 @@ export interface MonorepoAnswers {
   typescriptConfig: string;
   /** GitHub repository URL */
   repository: string;
-  /** Pinned Bun version for CI */
+  /** Bun version pinned in `.bun-version` */
   bunVersion: string;
   /** Run bun install after creation */
   runInstall: boolean;
@@ -30,10 +30,12 @@ export interface TemplateContext {
   author: string;
   /** Repository URL */
   repository: string;
-  /** Bun version for CI */
+  /** Bun version written to `.bun-version` */
   bunVersion: string;
   /** Version line for the @canonical/* config dependencies */
   canonicalVersion: string;
+  /** The pinned `uses:` value of every action the workflows call, by camel-case name */
+  actions: Record<string, string>;
   /** Index signature for EJS compatibility */
   [key: string]: unknown;
 }

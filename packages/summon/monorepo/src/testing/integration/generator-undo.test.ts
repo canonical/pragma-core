@@ -22,8 +22,8 @@ describe("monorepo generator undo plan", () => {
     const task = generator.generate(defaultAnswers);
     const undos = collectUndos(task);
 
-    // 10 mkdirs + 21 templates × 2 = 52
-    expect(undos.length).toBe(52);
+    // 5 mkdirs + 17 templates × 2 = 39
+    expect(undos.length).toBe(39);
   });
 
   it("exec effects (initGit, runInstall, chmod) produce no undos", () => {
