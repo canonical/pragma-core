@@ -83,18 +83,21 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
   }
 
   const classes = [...new Set(direct.flatMap((c) => c.classes ?? []))];
-  // Whose hints win: a violation-severity shape before any other, then the
-  // lower sh:order, then the shape's identity; plain shapes before branches.
-  const hintOrder = (row: RawShaclConstraint): string =>
-    [
-      row.fromOr ? "1" : "0",
-      row.severity === `${SH}Violation` ? "0" : "1",
-      String(row.order ?? Number.MAX_VALUE).padStart(24, "0"),
-      row.shape,
-    ].join("\u0000");
+  // Whose hints win: plain shapes before branches, a violation-severity
+  // shape before any other, then the lower sh:order as a number (no order
+  // last), then the shape's identity.
+  const hintKey = (
+    row: RawShaclConstraint,
+  ): [number, number, number, string] => [
+    row.fromOr ? 1 : 0,
+    row.severity === `${SH}Violation` ? 0 : 1,
+    row.order ?? Number.MAX_VALUE,
+    row.shape,
+  ];
   const hinted = [...constraints].sort((a, b) => {
-    const [left, right] = [hintOrder(a), hintOrder(b)];
-    return Number(left > right) - Number(left < right);
+    const [fa, sa, oa, ia] = hintKey(a);
+    const [fb, sb, ob, ib] = hintKey(b);
+    return fa - fb || sa - sb || oa - ob || Number(ia > ib) - Number(ia < ib);
   });
   const spec: ShapeSpec = {
     singular: maxCount === 1,

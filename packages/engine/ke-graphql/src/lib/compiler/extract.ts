@@ -1,15 +1,16 @@
 // =============================================================================
 // Pass 1 — Extract: ke store → RawExtraction
 //
-// The only pass that touches the store. Fourteen SPARQL queries — eight TBox
+// The only pass that touches the store. Fifteen SPARQL queries — nine TBox
 // queries plus six ABox probes — and one description of the SHACL shapes
 // from the knowledge engine, which is what keeps Passes 2–7 pure.
 //
 // The Q1…Q12 markers below number the extraction STEPS, not the queries: Q6
 // (namespace discovery) runs in code and issues none, Q7 asks the engine to
-// describe the shapes and issues no SPARQL of its own, Q8 issues two, and the
+// describe the shapes and issues no SPARQL of its own, Q5 and Q8 issue two
+// each, and the
 // graphql-vocabulary, annotation, and depth-guard probes carry no Q number at
-// all. Two of the fourteen are conditional — Q11 runs only when the TBox
+// all. Two of the fifteen are conditional — Q11 runs only when the TBox
 // declares an owl:FunctionalProperty, the annotation probe only when it
 // declares an annotation property.
 //
@@ -55,6 +56,7 @@ import {
   OWL_WITH_RESTRICTIONS,
   RDF_FIRST,
   RDF_REST,
+  RDFS_DATATYPE,
   RDFS_DOMAIN,
   RDFS_RANGE,
   RDFS_SUBCLASS_OF,
@@ -190,7 +192,7 @@ const getIntValue = (term: Term | undefined): number | undefined => {
  * Extract the TBox structure and ABox probes from a ke store as a
  * RawExtraction (Pass 1) — the only pipeline step that queries the store.
  *
- * @note Impure — executes the extraction SPARQL queries (fourteen; two of
+ * @note Impure — executes the extraction SPARQL queries (fifteen; two of
  * them conditional) against the store and asks it to describe its shapes.
  */
 export default async function extract(
@@ -348,6 +350,31 @@ export default async function extract(
     const entry = datatypeMap.get(uri) ?? { uri };
     entry.baseType ??= getNamedValue(row.base);
     entry.pattern ??= getLiteralValue(row.pattern);
+    datatypeMap.set(uri, entry);
+  }
+
+  // Union datatypes (an rdfs:Datatype with owl:unionOf), whose members the
+  // datatype check of Pass 3 weighs one by one.
+  const unionDatatypeRows = await select(
+    query,
+    `SELECT ?dt ?member WHERE {
+      ?dt <${RDF_TYPE}> <${RDFS_DATATYPE}> ;
+          <${OWL_UNION_OF}> ?list .
+      FILTER(isIRI(?dt))
+      ?list <${RDF_REST}>*/<${RDF_FIRST}> ?member .
+      FILTER(isIRI(?member))
+    }`,
+    diagnostics,
+    "Q5 union datatypes",
+  );
+  for (const row of unionDatatypeRows) {
+    const uri = getNamedValue(row.dt) as string;
+    const entry = datatypeMap.get(uri) ?? { uri };
+    // Sorted: the store returns list members in no stable order here.
+    entry.members = [
+      ...(entry.members ?? []),
+      getNamedValue(row.member) as string,
+    ].sort();
     datatypeMap.set(uri, entry);
   }
 

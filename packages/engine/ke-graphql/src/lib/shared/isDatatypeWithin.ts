@@ -56,26 +56,50 @@ const ancestry = (
   return chain;
 };
 
+/** What a datatype stands for: the members of a union datatype, transitively, else itself. */
+const membersOf = (
+  datatype: string,
+  unions: ReadonlyMap<string, readonly string[]>,
+  seen: readonly string[] = [],
+): string[] => {
+  const members = unions.get(datatype);
+  if (!members || seen.includes(datatype)) return [datatype];
+  return members.flatMap((member) =>
+    membersOf(member, unions, [...seen, datatype]),
+  );
+};
+
+/** The custom datatypes of an ontology, as `isDatatypeWithin` reads them. */
+export interface CustomDatatypes {
+  /** Each restriction's `owl:onDatatype` base. */
+  bases: ReadonlyMap<string, string>;
+  /** Each union datatype's `owl:unionOf` members. */
+  unions: ReadonlyMap<string, readonly string[]>;
+}
+
 /**
- * Whether a shape's `sh:datatype` can hold together with a range: equal to
- * it, derived from it (the shape narrows the range: `xsd:nonNegativeInteger`
- * on `xsd:integer`, or a custom datatype restricting the range), or a base
- * of it (the shape is weaker than the range: `xsd:integer` on `xsd:int`,
- * which is also how the store keeps every derived integer, since it
- * rewrites them to `xsd:integer`). `custom` maps each custom datatype to
- * its `owl:onDatatype` base. Anything else is a contradiction: no literal
- * satisfies both (`xsd:string` on `xsd:anyURI`; `rdf:langString` on
- * `xsd:string`, since a tagged literal is not an `xsd:string`). The rule
- * that decides whether a shape pins a field's kind reads the same
- * derivation.
+ * Whether a shape's `sh:datatype` can hold together with a range: some
+ * value can satisfy both. Each side stands for its members when it is a
+ * union datatype; two datatypes hold together when one is the other, is
+ * derived from it (the shape narrows the range: `xsd:nonNegativeInteger`
+ * on `xsd:integer`, or a restriction of the range) or is a base of it (the
+ * shape is weaker: `xsd:integer` on `xsd:int`, which is also how the store
+ * keeps every derived integer). Anything else is a contradiction
+ * (`xsd:string` on `xsd:anyURI`; `rdf:langString` against `xsd:string`,
+ * since a tagged literal is not an `xsd:string`). The rule that decides
+ * whether a shape pins a field's kind reads the same derivation.
  */
 export default function isDatatypeWithin(
   datatype: string,
   range: string,
-  custom: ReadonlyMap<string, string> = new Map(),
+  custom: CustomDatatypes = { bases: new Map(), unions: new Map() },
 ): boolean {
-  return (
-    ancestry(datatype, custom).includes(range) ||
-    ancestry(range, custom).includes(datatype)
+  const ranges = membersOf(range, custom.unions);
+  return membersOf(datatype, custom.unions).some((member) =>
+    ranges.some(
+      (other) =>
+        ancestry(member, custom.bases).includes(other) ||
+        ancestry(other, custom.bases).includes(member),
+    ),
   );
 }

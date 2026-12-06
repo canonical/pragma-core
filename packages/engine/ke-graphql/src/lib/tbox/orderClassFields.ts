@@ -18,8 +18,8 @@ const UNORDERED = 1e300;
  * fields that follow, by the field's `sh:order` (unordered after ordered),
  * then by the property's local name, then its IRI. Annotation properties
  * are left out; a property the IR does not know sorts as unordered. A field's group and order are the winning shape's
- * (`resolveShapeSpec`: violation-severity shapes before others, then the
- * lower `sh:order`, then the shape's identity), so the order is total and
+ * (violation-severity shapes before others, then the lower `sh:order`
+ * compared as a number, then the shape's identity), so the order is total and
  * the same on every compile. Pure.
  */
 export default function orderClassFields(

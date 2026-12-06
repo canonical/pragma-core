@@ -335,6 +335,37 @@ describe("the validation report in GraphQL", () => {
     });
   });
 
+  it("serves a run that failed though the shapes could be read, from the same store", async () => {
+    const compiled = await setup(
+      "report",
+      {},
+      `${TTL}\nex:Fails sh:targetNode ex:card ; sh:sparql [ sh:select "SELECT $this ?failure WHERE { BIND(true AS ?failure) }" ] .`,
+    );
+    const data = await run(
+      compiled,
+      `{ validation { error violationFree conforms } }`,
+    );
+    expect(data.validation).toEqual({
+      error: "SHACL: a SPARQL constraint reported a failure",
+      violationFree: false,
+      conforms: false,
+    });
+  });
+
+  it("never serves violationFree or conforms as null outside mode explicit", async () => {
+    for (const mode of ["auto", "annotated"] as const) {
+      const compiled = await setup("report", { mode });
+      const data = await run(
+        compiled,
+        `{ validation { violationFree conforms } }`,
+      );
+      expect(data.validation).toEqual({
+        violationFree: false,
+        conforms: false,
+      });
+    }
+  });
+
   it("does not claim a store is violation-free when mode explicit hides violations", async () => {
     const compiled = await setup(
       "report",

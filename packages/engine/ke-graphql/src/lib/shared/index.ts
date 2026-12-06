@@ -38,6 +38,9 @@ export {
   XSD_SCALARS,
 } from "./constants.js";
 export { default as getLocalName } from "./getLocalName.js";
-export { default as isDatatypeWithin } from "./isDatatypeWithin.js";
+export {
+  type CustomDatatypes,
+  default as isDatatypeWithin,
+} from "./isDatatypeWithin.js";
 export { default as resolveShapeSpec } from "./resolveShapeSpec.js";
 export type * from "./types.js";

@@ -149,6 +149,8 @@ export interface RawDatatype {
   baseType?: string;
   /** xsd:pattern restriction value, when present. */
   pattern?: string;
+  /** The members of a union datatype (owl:unionOf), when it is one. */
+  members?: string[];
 }
 
 /** A literal as a [lexical form, language tag] pair; the tag is "" when absent. */

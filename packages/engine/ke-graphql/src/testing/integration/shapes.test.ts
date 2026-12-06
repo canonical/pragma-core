@@ -12,6 +12,7 @@ import {
   compile,
   type SchemaPluginOptions,
 } from "../../lib/compiler/index.js";
+import { getLocalName } from "../../lib/shared/index.js";
 import { PREFIXES } from "../index.js";
 
 const HEAD = `
@@ -429,6 +430,58 @@ ex:Bad a sh:NodeShape ; sh:targetClass ex:Nothing ;
     expect((error as CompilationError).message).toContain(
       "the property shape on <http://example.org/p> of <http://example.org/Bad> has a non-constant node expression in sh:defaultValue",
     );
+  });
+
+  it("gives a field the hints of the shape with the lowest sh:order, compared as numbers", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class .
+ex:p a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:t a ex:Thing .
+ex:S sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:p ; sh:name "B" ; sh:order 2 ] ;
+  sh:property [ sh:path ex:p ; sh:name "A" ; sh:order 1.5 ] ;
+  sh:property [ sh:path ex:p ; sh:name "C" ; sh:order 10 ] .`);
+    const data = await run(
+      compiled,
+      `{ thing(uri: "ex:t") { _meta { field(name: "p") { label order } } } }`,
+    );
+    expect(data.thing).toEqual({
+      _meta: { field: { label: "A", order: 1.5 } },
+    });
+  });
+
+  it("weighs a union datatype by its members, on either side, and warns on tagged text both ways", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class .
+ex:IntOrString a rdfs:Datatype ; owl:unionOf ( xsd:integer xsd:string ) .
+ex:count a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:integer .
+ex:code a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range ex:IntOrString .
+ex:tagged a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range rdf:langString .
+ex:t a ex:Thing .
+ex:S sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:count ; sh:datatype ex:IntOrString ] ;
+  sh:property [ sh:path ex:code ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path ex:tagged ; sh:datatype xsd:string ] .`);
+    const v018 = compiled.result.diagnostics
+      .filter((d) => d.code === "V018")
+      .map((d) => `${d.severity} ${getLocalName(d.source ?? "")}`);
+    expect(v018).toEqual(["warning tagged"]);
+    const store = await boot(`
+ex:Thing a owl:Class .
+ex:IntOrString a rdfs:Datatype ; owl:unionOf ( xsd:integer xsd:string ) .
+ex:code a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range ex:IntOrString .
+ex:t a ex:Thing .
+ex:either a owl:DatatypeProperty ; rdfs:domain ex:Thing ;
+  rdfs:range [ owl:unionOf ( xsd:integer xsd:string ) ] .
+ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:code ; sh:datatype xsd:boolean ] ;
+  sh:property [ sh:path ex:either ; sh:datatype xsd:boolean ] .`);
+    const error = await compile(store).catch((e: unknown) => e);
+    expect(
+      (error as CompilationError).diagnostics
+        .filter((d) => d.code === "V018")
+        .map((d) => getLocalName(d.source ?? ""))
+        .sort(),
+    ).toEqual(["code", "either"]);
   });
 
   it("answers a value-per-language field when no value has the language asked for", async () => {

@@ -242,12 +242,13 @@ The compiler reads SHACL through the knowledge engine (`store.describeShapes()`)
 
 ## The validation report
 
-Create the store with `validation: "report"` and it validates itself after every load and reload. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, shape targets name no unexposed class and no node, a failed run's reason is withheld, and `violationFree` and `conforms` are null whenever a result is hidden, since the schema cannot vouch for what it does not show. A public deployment of a store that validates itself should set `validationReport: false`.
+Create the store with `validation: "report"` and it validates itself after every load and reload. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, shape targets name no unexposed class and no node, a failed run's reason is withheld, and `violationFree` and `conforms` are null whenever a result is hidden, since the schema cannot vouch for what it does not show; in every other mode they are never null. A public deployment of a store that validates itself should set `validationReport: false`.
 
 ```graphql
 {
   validation {
-    error                    # why the run could not complete, else null
+    error                    # why the run failed though the shapes were read (e.g. a
+                             # SPARQL constraint reporting ?failure); null when it completed
     violationFree            # no result at sh:Violation: the data is valid
     conforms                 # SHACL's verdict: false on any warning, too
     violations: resultCount(severity: VIOLATION)

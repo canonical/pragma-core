@@ -7,6 +7,7 @@
 
 import {
   type ClassNode,
+  type CustomDatatypes,
   type Diagnostic,
   getLocalName,
   isDatatypeWithin,
@@ -34,11 +35,18 @@ const isBlankOnly = (ir: OntologyIR, classUri: string): boolean => {
  */
 export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
   const diagnostics: Diagnostic[] = [];
-  const customBases = new Map(
-    ir.extraction.datatypes.flatMap((datatype) =>
-      datatype.baseType ? [[datatype.uri, datatype.baseType] as const] : [],
+  const custom: CustomDatatypes = {
+    bases: new Map(
+      ir.extraction.datatypes.flatMap((datatype) =>
+        datatype.baseType ? [[datatype.uri, datatype.baseType] as const] : [],
+      ),
     ),
-  );
+    unions: new Map(
+      ir.extraction.datatypes.flatMap((datatype) =>
+        datatype.members ? [[datatype.uri, datatype.members] as const] : [],
+      ),
+    ),
+  };
   const push = (d: Omit<Diagnostic, "phase">) =>
     diagnostics.push({ ...d, phase: PHASE });
 
@@ -233,33 +241,40 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
       }
       const range = property.range;
       // A literal's datatype against a literal range: a contradiction only
-      // when neither derives from the other, custom datatypes followed to
-      // their base. Against an object range: a literal is never an instance.
-      // A tagged literal against an xsd:string range satisfies neither
-      // strictly, but ontologies routinely type labels so: a warning.
-      const rangeDatatype =
+      // when no value can satisfy both, custom datatypes followed to their
+      // base and union datatypes (either side, or an anonymous union range
+      // of datatypes) to their members. Against an object range: a literal
+      // is never an instance. A tagged literal against xsd:string, either
+      // way round, satisfies neither strictly, but labels are routinely
+      // typed so: a warning.
+      const rangeDatatypes =
         range.kind === "scalar"
-          ? (range.customDatatype ?? range.xsd)
-          : undefined;
-      const pair = new Set([spec.datatype, rangeDatatype]);
+          ? [range.customDatatype ?? range.xsd]
+          : range.kind === "union" &&
+              !range.members.some((member) => ir.classes.has(member))
+            ? range.members
+            : range.kind === "unknown"
+              ? [range.raw]
+              : [];
+      const pair = new Set([spec.datatype, ...rangeDatatypes]);
       const tagged = pair.has(`${RDF}langString`) && pair.has(`${XSD}string`);
+      const checked =
+        (range.kind === "scalar" && !range.assumed) ||
+        (range.kind === "union" && rangeDatatypes.length > 0);
       const datatypeContradicts =
         spec.datatype !== undefined &&
         !tagged &&
         (range.kind === "class" ||
-          range.kind === "union" ||
-          (range.kind === "scalar" &&
-            !range.assumed &&
-            !isDatatypeWithin(
-              spec.datatype,
-              rangeDatatype as string,
-              customBases,
+          (range.kind === "union" && rangeDatatypes.length === 0) ||
+          (checked &&
+            !rangeDatatypes.some((datatype) =>
+              isDatatypeWithin(spec.datatype as string, datatype, custom),
             )));
       if (tagged) {
         push({
           severity: "warning",
           code: "V018",
-          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} against the range ${getLocalName(rangeDatatype as string)}: a language-tagged literal is not an xsd:string, so no value satisfies both strictly — the field stays a String`,
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} against the range ${rangeDatatypes.map(getLocalName).join(" | ")}: a language-tagged literal is not an xsd:string, so no value satisfies both strictly — the field stays a String`,
           source: property.uri,
         });
       }
@@ -267,7 +282,7 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
         push({
           severity: "error",
           code: "V018",
-          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} contradicts the range ${range.kind === "scalar" ? getLocalName(range.customDatatype ?? range.xsd) : "of class values"}: no value can satisfy both — make the shape and the ontology agree`,
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} contradicts the range ${rangeDatatypes.length > 0 ? rangeDatatypes.map(getLocalName).join(" | ") : "of class values"}: no value can satisfy both — make the shape and the ontology agree`,
           source: property.uri,
         });
       }

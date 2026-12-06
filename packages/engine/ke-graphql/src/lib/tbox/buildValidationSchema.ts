@@ -412,17 +412,12 @@ export default function buildValidationSchema(
 
   /** Broken shapes in report order: most results first, then the most severe, then by identity. */
   const sortShapes = (shapes: BrokenShape[]): BrokenShape[] =>
-    shapes
-      .map((s) => ({
-        s,
-        key: [
-          String(1e9 - s.entries.length).padStart(10, "0"),
-          String(rank(worstOf(s))),
-          s.id,
-        ].join("\u0000"),
-      }))
-      .sort((a, b) => Number(a.key > b.key) - Number(a.key < b.key))
-      .map(({ s }) => s);
+    [...shapes].sort(
+      (a, b) =>
+        b.entries.length - a.entries.length ||
+        rank(worstOf(a)) - rank(worstOf(b)) ||
+        Number(a.id > b.id) - Number(a.id < b.id),
+    );
 
   const validationShape = new GraphQLObjectType<BrokenShape, CompilerContext>({
     name: "ValidationShape",
@@ -481,7 +476,7 @@ export default function buildValidationSchema(
       error: {
         type: GraphQLString,
         description:
-          'Why the run could not complete (an ill-formed or recursive shape); null when it completed. A failed run has no results, is not violation-free and does not conform. Under mode "explicit" the reason is withheld, since it names shapes.',
+          'Why the run could not complete; null when it completed. It is non-null when the shapes could be read but the run failed (a SPARQL constraint reporting ?failure, a query the store refuses), or when this schema serves a store other than the one it was compiled from. A shape that cannot be read at all refuses the compile instead, so no schema compiled from that store serves its failure. A failed run has no results, is not violation-free and does not conform. Under mode "explicit" the reason is withheld, since it names shapes.',
         resolve: (r) =>
           r.run.error === undefined
             ? null
@@ -492,7 +487,7 @@ export default function buildValidationSchema(
       violationFree: {
         type: GraphQLBoolean,
         description:
-          'True when the run completed and no result is at sh:Violation. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid. Null under mode "explicit" when results are hidden: the schema does not claim a store is free of what it does not show.',
+          'True when the run completed and no result is at sh:Violation. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid. Null only under mode "explicit", when a result is hidden: the schema does not claim a store is free of what it does not show. Never null in any other mode.',
         resolve: (r) =>
           r.hidden
             ? null
@@ -502,7 +497,7 @@ export default function buildValidationSchema(
       conforms: {
         type: GraphQLBoolean,
         description:
-          'SHACL\'s own verdict: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. See `violationFree`. Null under mode "explicit" when results are hidden.',
+          'SHACL\'s own verdict: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. See `violationFree`. Null only under mode "explicit", when a result is hidden; never null in any other mode.',
         resolve: (r) =>
           r.hidden ? null : r.run.error === undefined && r.entries.length === 0,
       },
