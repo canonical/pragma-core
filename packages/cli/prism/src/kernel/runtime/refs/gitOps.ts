@@ -30,7 +30,7 @@
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, posix, resolve, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import { canPrompt } from "../../interactivity.js";
 
 /** The transports git may use. */
@@ -232,7 +232,14 @@ export function fetchRevision(
   const objects = `${dest}.objects`;
   mkdirSync(objects, { recursive: true });
   try {
-    git(objects, ["init", "--bare", "--quiet", "--", objects]);
+    git(objects, [
+      "init",
+      "--bare",
+      "--quiet",
+      `--object-format=${objectFormat(objects, url, want)}`,
+      "--",
+      objects,
+    ]);
     const repo = [`--git-dir=${objects}`];
     git(objects, [...repo, "remote", "add", "--", "origin", url]);
     const fetch = (limit?: number): void => {
@@ -245,6 +252,12 @@ export function fetchRevision(
               "-c",
               `remote.origin.partialclonefilter=blob:limit=${limit}`,
             ]),
+        // Check every object received: git refuses a tree whose entry names
+        // `..`, `.git` or another path a checkout could be steered by.
+        "-c",
+        "fetch.fsckObjects=true",
+        "-c",
+        "transfer.fsckObjects=true",
         ...repo,
         "fetch",
         "--quiet",
@@ -289,6 +302,7 @@ export function fetchRevision(
         return { mode, type, oid, path: line.slice(tab + 1) };
       })
       .filter((entry) => options.include?.(entry.path) ?? true);
+    for (const entry of listed) checkTreePath(entry.path);
     const blobs = listed.filter((entry) => entry.type === "blob");
     const sizes = new Map<string, number>();
     if (blobs.length > 0) {
@@ -328,6 +342,53 @@ export function fetchRevision(
   }
 }
 
+/**
+ * Refuse a tree path that is not plain segments: an empty segment, `.`, `..`,
+ * `.git` in any case, a backslash, or a control character (newline and NUL
+ * included). A path is refused, never normalised, so no entry can be steered
+ * onto another's place (`a/../prism.json`).
+ *
+ * @param path - The path as the tree names it.
+ * @throws Error naming it.
+ */
+export function checkTreePath(path: string): void {
+  const bad =
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: the check IS for control characters.
+    /[\u0000-\u001f\u007f\\]/.test(path) ||
+    path
+      .split("/")
+      .some(
+        (segment) =>
+          segment === "" ||
+          segment === "." ||
+          segment === ".." ||
+          segment.toLowerCase() === ".git",
+      );
+  if (bad) {
+    throw new Error(
+      `the tree path ${JSON.stringify(path)} is not a plain relative path (no empty, ".", ".." or ".git" segment, backslash or control character)`,
+    );
+  }
+}
+
+/**
+ * The object format of the remote's revision: `sha256` when the commit asked
+ * for, or the ref the remote advertises, is a 64-hex name; `sha1` otherwise.
+ * The bare store is initialised to match, since git cannot fetch across
+ * formats.
+ */
+function objectFormat(
+  cwd: string,
+  url: string,
+  want: string,
+): "sha1" | "sha256" {
+  if (/^[0-9a-f]{64}$/.test(want)) return "sha256";
+  if (/^[0-9a-f]{40}$/.test(want)) return "sha1";
+  const advertised =
+    git(cwd, ["ls-remote", "--", url, want]).split(/\s/)[0] ?? "";
+  return advertised.length === 64 ? "sha256" : "sha1";
+}
+
 /** Read the blobs in one `cat-file --batch` and write each to its path. */
 function writeBlobs(
   objects: string,
@@ -352,14 +413,12 @@ function writeBlobs(
       throw new Error(`git cannot read ${blob.path}`);
     const content = out.subarray(eol + 1, eol + 1 + length);
     at = eol + 1 + length + 1;
-    const normal = posix.normalize(blob.path);
-    const target = resolve(root, normal);
-    if (
-      posix.isAbsolute(normal) ||
-      normal.startsWith("../") ||
-      !target.startsWith(`${root}${sep}`)
-    ) {
-      throw new Error(`the tree path ${blob.path} leaves the package`);
+    checkTreePath(blob.path);
+    const target = resolve(root, ...blob.path.split("/"));
+    if (!target.startsWith(`${root}${sep}`)) {
+      throw new Error(
+        `the tree path ${JSON.stringify(blob.path)} leaves the package`,
+      );
     }
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, content, { mode: 0o644, flag: "wx" });
