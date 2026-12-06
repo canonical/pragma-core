@@ -101,7 +101,7 @@ function isStandardTerm(iri: string, namespace: string): boolean {
 }
 
 /** Escape a string for use inside a regular expression. */
-const escape = (text: string): string =>
+const escapeRegExp = (text: string): string =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
@@ -113,11 +113,11 @@ export function lineWriting(
   iri: string,
   prefixes: Readonly<Record<string, string>>,
 ): number | undefined {
-  const forms = [escape(`<${iri}>`)];
+  const forms = [escapeRegExp(`<${iri}>`)];
   for (const [prefix, namespace] of Object.entries(prefixes)) {
     if (iri.startsWith(namespace) && iri.length > namespace.length) {
       forms.push(
-        `(?<![\\w:-])${escape(`${prefix}:${iri.slice(namespace.length)}`)}(?![\\w:-])`,
+        `(?<![\\w:-])${escapeRegExp(`${prefix}:${iri.slice(namespace.length)}`)}(?![\\w:-])`,
       );
     }
   }
