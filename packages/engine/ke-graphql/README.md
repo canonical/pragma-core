@@ -503,6 +503,7 @@ The ladder to zero: a warm process answers in microseconds; Lambda-style contain
 |---|---|---|
 | `@canonical/ke-graphql` | `createSchemaPlugin`, `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`/`STORE_NOT_CONFORMING`, `extractStatic`, `mergeIncremental`, `relayFormatAdapter`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
 | `@canonical/ke-graphql/http` | `createGraphQLHandler`, `graphiqlHtml` | the root, plus platform-native fetch |
+| `@canonical/ke-graphql/naming` | `camelize`, `pluralize`, `pluralizeSingular`, `sanitizeGraphQLName`, `stripVerbPrefix` | none |
 
 Consumers that never serve — static extraction in CI, SSR-only processes, tests — never load a byte of HTTP or GraphiQL code.
 
