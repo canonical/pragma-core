@@ -103,7 +103,7 @@ export const exampleDataset: ExampleDataset = {
       uri: STATION,
       labels: { "": "Station", fr: "Gare" },
       definitions: { "": "A staffed stop with platforms." },
-      superclass: STOP,
+      superclasses: [STOP],
       isAbstract: false,
       properties: [
         { property: PLATFORM_COUNT, required: false, singular: true },
@@ -116,7 +116,7 @@ export const exampleDataset: ExampleDataset = {
       uri: INTERCHANGE,
       labels: { "": "Interchange" },
       definitions: { "": "A station where two or more lines meet." },
-      superclass: STATION,
+      superclasses: [STATION],
       isAbstract: false,
       properties: [
         { property: TRANSFER_MINUTES, required: false, singular: true },

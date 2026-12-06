@@ -897,7 +897,8 @@ describe("_meta.slots", () => {
         } } } }`,
     );
     expect(data.node).toEqual({
-      _meta: { slots: { fr: "Une gare", en: "Une gare" } },
+      // No English and no untagged text: the least tag answers, "de".
+      _meta: { slots: { fr: "Une gare", en: "Ein Bahnhof" } },
     });
   });
 
@@ -1150,13 +1151,13 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
         classes: [
           {
             uri: "urn:A",
-            superclass: "urn:B",
+            superclasses: ["urn:B"],
             isAbstract: false,
             properties: [],
           },
           {
             uri: "urn:B",
-            superclass: "urn:A",
+            superclasses: ["urn:A"],
             isAbstract: false,
             properties: [],
           },
@@ -1178,7 +1179,7 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
         classes: [
           {
             uri: "urn:A",
-            superclass: "urn:Gone",
+            superclasses: ["urn:Gone"],
             isAbstract: false,
             properties: [],
           },

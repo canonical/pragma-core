@@ -1,25 +1,37 @@
 // =============================================================================
 // The gate of record: this provider's SDL must subsume the authored contract,
-// AND its runtime views must actually answer what that SDL promises.
+// its runtime views must answer every field the contract declares, and it
+// must answer the conformance corpus exactly as the engine does.
 //
 // The contract half of the SDL is read live from @canonical/prism-contract on
 // every run, and `readProviderSdl()` prepends it, so the schema half of this
 // gate can only ever fail on the extension: a field added to the contract
 // tomorrow is in this provider's schema the moment it lands, with nothing
-// behind it. So the second half EXECUTES: every field of every type the
-// contract declares, selected from the contract's own schema rather than from
-// a list, run against this provider with no error.
+// behind it. So the rest EXECUTES.
 // =============================================================================
 
-import { readContractSdl, satisfiesContract } from "@canonical/prism-contract";
-import { buildSchema, graphql } from "graphql";
+import {
+  CONFORMANCE_CORPUS,
+  checkContractFields,
+  checkCorpusSlots,
+  satisfiesContract,
+} from "@canonical/prism-contract";
+import { graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
   createExampleProvider,
+  type ExampleDataset,
   MULTILINGUAL_ENTITY_URI,
   readProviderSdl,
 } from "../../lib/provider/index.js";
-import { listCoordinates, selectEverything } from "../selectEverything.js";
+import { corpusToDataset } from "../corpusDataset.js";
+
+/** Run operations against a provider over `dataset`. */
+const executor = (dataset?: ExampleDataset) => {
+  const { schema, rootValue } = createExampleProvider(dataset);
+  return (source: string, variableValues?: Readonly<Record<string, unknown>>) =>
+    graphql({ schema, source, rootValue, variableValues });
+};
 
 describe("satisfiesContract(readProviderSdl())", () => {
   it("reports zero violations", () => {
@@ -47,25 +59,23 @@ describe("the extension is a superset, not a redefinition", () => {
 });
 
 describe("every contract field answers", () => {
-  const contract = buildSchema(readContractSdl());
-  const { query, coordinates } = selectEverything(contract, {
-    "Query.node": `(id: "${MULTILINGUAL_ENTITY_URI}")`,
-    "Query.ontology": `(prefix: "metro")`,
-    "Query.ontologyClass": `(uri: "metro:Station")`,
-    "Query.ontologyProperty": `(uri: "metro:servesLine")`,
-    "EntityMeta.field": `(name: "platformCount")`,
+  it("executes a selection of every field with no error", async () => {
+    expect(
+      await checkContractFields(executor(), {
+        node: MULTILINGUAL_ENTITY_URI,
+        prefix: "metro",
+        ontologyClass: "metro:Station",
+        ontologyProperty: "metro:servesLine",
+        field: "platformCount",
+      }),
+    ).toEqual([]);
   });
+});
 
-  it("selects every field of every type the contract declares", () => {
-    expect([...coordinates].sort()).toEqual(listCoordinates(contract).sort());
-  });
-
-  it("executes the whole selection with no error", async () => {
-    const { schema, rootValue } = createExampleProvider();
-    const result = await graphql({ schema, source: query, rootValue });
-    expect(result.errors?.map((error) => error.message) ?? []).toEqual([]);
-    expect(result.data?.node).not.toBeNull();
-    expect(result.data?.ontologyClass).not.toBeNull();
-    expect(result.data?.ontologyProperty).not.toBeNull();
+describe("the conformance corpus", () => {
+  it("serves every slot of every node exactly as the corpus expects", async () => {
+    expect(
+      await checkCorpusSlots(executor(corpusToDataset(CONFORMANCE_CORPUS))),
+    ).toEqual([]);
   });
 });

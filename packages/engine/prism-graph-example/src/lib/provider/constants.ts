@@ -71,6 +71,9 @@ export const RDFS_COMMENT = `${RDFS_NAMESPACE}comment`;
 /** skos:definition: an entity's `definitions`. */
 export const SKOS_DEFINITION = "http://www.w3.org/2004/02/skos/core#definition";
 
+/** skos:prefLabel: the label after rdfs:label. */
+export const SKOS_PREF_LABEL = "http://www.w3.org/2004/02/skos/core#prefLabel";
+
 /** skos:broader: the first default of the `parent` slot. */
 export const SKOS_BROADER = "http://www.w3.org/2004/02/skos/core#broader";
 

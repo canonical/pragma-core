@@ -17,6 +17,7 @@ import {
   RDFS_LABEL,
   SKOS_BROADER,
   SKOS_DEFINITION,
+  SKOS_PREF_LABEL,
 } from "./constants.js";
 import { localName } from "./descriptive.js";
 import type {
@@ -25,6 +26,7 @@ import type {
   ExampleProperty,
   ExampleRef,
   ExampleRuleName,
+  ExampleText,
   ExampleValue,
   LangMap,
 } from "./types.js";
@@ -49,9 +51,13 @@ export type Described = Pick<
   "labels" | "comments" | "definitions" | "values"
 >;
 
-/** A literal value, as opposed to a reference or an embedded point. */
-export const isLiteral = (value: ExampleValue): value is string | number =>
-  typeof value === "string" || typeof value === "number";
+/** A literal value: a plain string or number (untagged), or a tagged text. */
+export const isLiteral = (
+  value: ExampleValue,
+): value is string | number | ExampleText =>
+  typeof value === "string" ||
+  typeof value === "number" ||
+  (typeof value === "object" && "text" in value);
 
 /** A reference to another entity. */
 export const isRef = (value: ExampleValue): value is ExampleRef =>
@@ -59,7 +65,8 @@ export const isRef = (value: ExampleValue): value is ExampleRef =>
 
 /**
  * The rule a class states for `name`: its own, else the nearest ancestor's.
- * `lineage` is the class followed by its ancestors, nearest first.
+ * `lineage` is the class followed by its ancestors, nearest first and, at one
+ * distance, by IRI, so the first that states the rule is the one that wins.
  */
 export const selectRule = (
   lineage: readonly ExampleClass[],
@@ -83,12 +90,51 @@ const headed = (
     ? chain
     : [rule, ...chain.filter((predicate) => predicate !== rule)];
 
+/**
+ * The lineage's String properties whose lower-cased local name is in
+ * `names`, in the order of `names`: the tier a chain falls to when a node
+ * asserts none of its standard predicates (a class's own `name` property
+ * names its instances).
+ */
+const selectNamedProperties = (
+  lineage: readonly ExampleClass[],
+  propertyByUri: ReadonlyMap<string, ExampleProperty>,
+  names: readonly string[],
+): string[] => {
+  const ranked = new Map<string, number>();
+  for (const cp of lineage.flatMap((cls) => cls.properties)) {
+    const property = propertyByUri.get(cp.property);
+    const rank = names.indexOf(localName(cp.property).toLowerCase());
+    if (property?.range === "String" && rank !== -1) {
+      ranked.set(cp.property, rank);
+    }
+  }
+  return [...ranked.entries()]
+    .sort((a, b) => a[1] - b[1])
+    .map(([predicate]) => predicate);
+};
+
 /** Every chain of a class, from the rules its lineage states. */
-export const selectChains = (lineage: readonly ExampleClass[]): Chains => {
+export const selectChains = (
+  lineage: readonly ExampleClass[],
+  propertyByUri: ReadonlyMap<string, ExampleProperty>,
+): Chains => {
   const rule = (name: ExampleRuleName) => selectRule(lineage, name);
-  const label = headed(rule("labelFrom"), [RDFS_LABEL]);
-  const comment = headed(rule("commentFrom"), [RDFS_COMMENT]);
-  const definition = headed(rule("definitionFrom"), [SKOS_DEFINITION]);
+  const named = (names: readonly string[]) =>
+    selectNamedProperties(lineage, propertyByUri, names);
+  const label = headed(rule("labelFrom"), [
+    RDFS_LABEL,
+    SKOS_PREF_LABEL,
+    ...named(["name", "title"]),
+  ]);
+  const comment = headed(rule("commentFrom"), [
+    RDFS_COMMENT,
+    ...named(["summary"]),
+  ]);
+  const definition = headed(rule("definitionFrom"), [
+    SKOS_DEFINITION,
+    ...named(["description"]),
+  ]);
   return {
     title: headed(rule("titleFrom"), label),
     label,
@@ -109,10 +155,31 @@ const asserted = (literals: LangMap | undefined): LangMap | undefined =>
     : undefined;
 
 /**
+ * The literals among some values, keyed by language: the least of each
+ * language, by lexical form ("10" before "9"), so a multi-valued property
+ * answers the same on every request. Undefined when there is none.
+ */
+export const toLangMap = (
+  values: readonly ExampleValue[],
+): LangMap | undefined => {
+  const map: Record<string, string> = {};
+  for (const value of values.filter(isLiteral)) {
+    const [lang, text] =
+      typeof value === "object"
+        ? [value.lang, value.text]
+        : ["", String(value)];
+    const current = map[lang];
+    if (current === undefined || text < current) {
+      map[lang] = text;
+    }
+  }
+  return asserted(map);
+};
+
+/**
  * The literals a node asserts for one predicate, keyed by language. The three
  * descriptive predicates are the node's own language maps; any other answers
- * its least literal value, untagged, so a multi-valued property answers the
- * same value on every request.
+ * from its values.
  */
 export const selectLiterals = (
   node: Described,
@@ -125,13 +192,8 @@ export const selectLiterals = (
       return asserted(node.comments);
     case SKOS_DEFINITION:
       return asserted(node.definitions);
-    default: {
-      const least = (node.values?.[predicate] ?? [])
-        .filter(isLiteral)
-        .map(String)
-        .sort()[0];
-      return least === undefined ? undefined : { "": least };
-    }
+    default:
+      return toLangMap(node.values?.[predicate] ?? []);
   }
 };
 
@@ -150,7 +212,7 @@ export const selectSpeaking = (
 };
 
 /**
- * What a pointer slot can show for one predicate: its literals, least first,
+ * What a pointer slot can show for one predicate: its literals by language,
  * or, when it holds none, the IRIs it references in code-point order. Never
  * an embedded point.
  */
@@ -158,12 +220,12 @@ export const selectShown = (
   node: Described,
   predicate: string,
 ): {
-  readonly literals: readonly string[];
+  readonly literals: LangMap | undefined;
   readonly refs: readonly string[];
 } => {
   const values = node.values?.[predicate] ?? [];
   return {
-    literals: values.filter(isLiteral).map(String).sort(),
+    literals: toLangMap(values),
     refs: [...new Set(values.filter(isRef).map((value) => value.ref))].sort(),
   };
 };

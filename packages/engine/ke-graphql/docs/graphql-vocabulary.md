@@ -159,7 +159,10 @@ type, at compile time.
 | `version` | `versionFrom` | `owl:versionInfo`, else null |
 
 `description` reads like `title`: the first predicate in its chain that has a literal answers, with
-its best literal for the language. The four pointer slots and each fact answer a `EntityFact`: the field
+its best literal for the language. The chains are the ones `_meta` reads, local-name tiers
+included: `name` then `title` for the label, `summary` for the comment, `description` for the
+definition. `@canonical/prism-contract` states the same rules, and its conformance corpus checks
+this compiler and any other provider against them. The four pointer slots and each fact answer a `EntityFact`: the field
 name of the property on the node's class (as `ClassProperty.name` gives it), a total display
 `value(lang)`, and the `node` the value names. A pointer slot walks its chain in order: a predicate
 with a literal answers with its literals; otherwise its IRIs, never the node's own, are tried in

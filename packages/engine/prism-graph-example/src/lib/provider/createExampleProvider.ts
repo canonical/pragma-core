@@ -67,6 +67,7 @@ import type {
   ExampleProperty,
   ExampleProvider,
   ExampleRef,
+  LangMap,
 } from "./types.js";
 
 /**
@@ -183,20 +184,36 @@ export const createExampleProvider = (
       : `${match.prefix}:${uri.slice(match.namespace.length)}`;
   };
 
-  const superclassOf = (cls: ExampleClass): ExampleClass | undefined =>
-    cls.superclass === undefined ? undefined : classByUri.get(cls.superclass);
-
-  /** The transitive superclass chain, nearest first. `seen` breaks cycles. */
-  const ancestorsOf = (
-    cls: ExampleClass,
-    seen: Set<string> = new Set([cls.uri]),
-  ): ExampleClass[] => {
-    const parent = superclassOf(cls);
-    if (parent === undefined || seen.has(parent.uri)) {
-      return [];
+  /**
+   * The transitive superclasses, nearest first: by distance, and at one
+   * distance by IRI, so the first that states a rule is the nearest with the
+   * lesser IRI winning a tie. `seen` breaks cycles; an undeclared superclass
+   * is skipped.
+   */
+  const ancestorsOf = (cls: ExampleClass): ExampleClass[] => {
+    const seen = new Set([cls.uri]);
+    const ancestors: ExampleClass[] = [];
+    let level = [cls];
+    while (level.length > 0) {
+      const next: ExampleClass[] = [];
+      for (const member of level) {
+        for (const uri of member.superclasses ?? []) {
+          const parent = classByUri.get(uri);
+          if (parent !== undefined && !seen.has(uri)) {
+            seen.add(uri);
+            next.push(parent);
+          }
+        }
+      }
+      // Code-unit order, as every other IRI order here.
+      const sorted = next
+        .map((parent) => parent.uri)
+        .sort()
+        .map((uri) => classByUri.get(uri) as ExampleClass);
+      ancestors.push(...sorted);
+      level = sorted;
     }
-    seen.add(parent.uri);
-    return [parent, ...ancestorsOf(parent, seen)];
+    return ancestors;
   };
 
   /**
@@ -278,10 +295,20 @@ export const createExampleProvider = (
     };
   }
 
-  /** A fact: the name its property answers to, its value and its node. */
-  const factView = (name: string, value: string, node: View | null): View => ({
+  /**
+   * A fact: the name its property answers to, its value — its literal for
+   * the language asked for, else the IRI it holds — and the node it names.
+   */
+  const factView = (
+    name: string,
+    value: LangMap | string,
+    node: View | null,
+  ): View => ({
     name,
-    value,
+    value: (args: LangArgs) =>
+      typeof value === "string"
+        ? value
+        : (resolveText(value, args.lang) as string),
     node,
   });
 
@@ -299,9 +326,8 @@ export const createExampleProvider = (
   ): View | null => {
     for (const predicate of chain) {
       const { literals, refs } = selectShown(source, predicate);
-      const literal = literals[0];
-      if (literal !== undefined) {
-        return factView(localName(predicate), literal, null);
+      if (literals !== undefined) {
+        return factView(localName(predicate), literals, null);
       }
       for (const iri of refs
         .filter((ref) => ref !== source.uri)
@@ -324,8 +350,10 @@ export const createExampleProvider = (
   /** `_meta.title`: the label slot reads the same chain. */
   const titleOf = (source: MetaSource, lang: string): string =>
     resolveTitle(
-      selectSpeaking(source, selectChains(lineageOf(source.cls)).title)
-        ?.literals,
+      selectSpeaking(
+        source,
+        selectChains(lineageOf(source.cls), propertyByUri).title,
+      )?.literals,
       lang,
       source.uri,
       source.typename,
@@ -333,7 +361,7 @@ export const createExampleProvider = (
 
   function slotsView(source: MetaSource): View {
     const lineage = lineageOf(source.cls);
-    const chains = selectChains(lineage);
+    const chains = selectChains(lineage, propertyByUri);
     const pointer = (chain: readonly string[]) => pointerOf(source, chain);
     return {
       label: (args: LangArgs) => titleOf(source, args.lang),
@@ -357,10 +385,10 @@ export const createExampleProvider = (
         return selectFactProperties(lineage, propertyByUri)
           .filter((property) => !used.has(property.uri))
           .flatMap((property) => {
-            const literal = selectShown(source, property.uri).literals[0];
-            return literal === undefined
+            const { literals } = selectShown(source, property.uri);
+            return literals === undefined
               ? []
-              : [factView(localName(property.uri), literal, null)];
+              : [factView(localName(property.uri), literals, null)];
           })
           .slice(0, Math.max(0, args.first ?? DEFAULT_FACT_COUNT));
       },
@@ -372,7 +400,7 @@ export const createExampleProvider = (
   }
 
   function metaView(source: MetaSource): View {
-    const chains = selectChains(lineageOf(source.cls));
+    const chains = selectChains(lineageOf(source.cls), propertyByUri);
     const literals = (chain: readonly string[]) =>
       selectSpeaking(source, chain)?.literals;
     return {
@@ -431,11 +459,11 @@ export const createExampleProvider = (
         }),
       label: resolveLabel(cls.labels, DEFAULT_LANG),
       definition: resolveLabel(cls.definitions, DEFAULT_LANG),
-      superclass: () => nullableClassView(cls.superclass),
+      superclass: () => nullableClassView(cls.superclasses?.[0]),
       superclasses: () => ancestorsOf(cls).map(classView),
       subclasses: () =>
         dataset.classes
-          .filter((other) => other.superclass === cls.uri)
+          .filter((other) => other.superclasses?.includes(cls.uri))
           .map(classView),
       properties: () => fieldsOf(cls).map((field) => field.view),
       instances: (args: ConnectionArgs) =>

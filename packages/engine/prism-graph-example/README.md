@@ -247,7 +247,8 @@ tier is also the tail `_meta.title` falls back to, so the two agree.
 Every node answers the same eight questions — `label`, `category`, `description`, `facts`,
 `location`, `parent`, `status`, `version` — from rules kept in the data. A class states them in
 `rules`, each naming a property by IRI, exactly as a graph states them with the `graphql:…From`
-terms; a subclass inherits them and the nearest class wins. A rule heads its slot's chain and a
+terms; a subclass inherits them and the nearest class wins, by distance through `superclasses`,
+the lesser IRI winning a tie. A rule heads its slot's chain and a
 standard-vocabulary default follows it (`skos:broader` then `dcterms:isPartOf` for `parent`,
 `owl:versionInfo` for `version`, `rdfs:comment`, `skos:definition` and `dcterms:description` for
 `description`).
@@ -263,8 +264,9 @@ order.
 ## The gate
 
 - `src/testing/integration/contract.test.ts` checks the provider's SDL with `satisfiesContract`,
-  then selects every field of every type the contract declares, from the contract's own schema,
-  and executes the whole selection.
+  runs `checkContractFields` (every field of every contract type, executed), and serves the
+  contract's conformance corpus, converted to a dataset, through `checkCorpusSlots`: the engine
+  answers the same corpus identically in the contract's own tests.
 - `src/testing/integration/slots.test.ts` asks every entity for every slot, pins the answers the
   network's rules and the defaults give, and adds a class to the dataset to show it gets all
   eight slots with no code change.

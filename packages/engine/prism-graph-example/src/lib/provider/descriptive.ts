@@ -49,7 +49,12 @@ export const resolveText = (
   if (labelled !== null && labelled !== "") {
     return labelled;
   }
-  return Object.values(labels ?? {}).find((value) => value !== "") ?? null;
+  // Any other language: the least tag's, so the answer never depends on the
+  // order the map was written in.
+  const tag = Object.keys(labels ?? {})
+    .sort()
+    .find((key) => labels?.[key] !== "");
+  return tag === undefined ? null : (labels?.[tag] as string);
 };
 
 /**

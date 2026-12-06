@@ -69,8 +69,11 @@ export interface ExampleClass {
   readonly labels?: LangMap;
   readonly definitions?: LangMap;
   readonly comments?: LangMap;
-  /** IRI of the direct superclass, if any. */
-  readonly superclass?: string;
+  /**
+   * IRIs of the direct superclasses, if any. `OntologyClass.superclass` is
+   * the first.
+   */
+  readonly superclasses?: readonly string[];
   readonly isAbstract: boolean;
   /** Cardinality declared ON this class; ancestors' arrive as inherited. */
   readonly properties: readonly ExampleClassProperty[];
@@ -95,8 +98,19 @@ export interface ExampleRef {
   readonly ref: string;
 }
 
+/** A literal in a language. A plain string or number is untagged. */
+export interface ExampleText {
+  readonly text: string;
+  readonly lang: string;
+}
+
 /** One value of a property: a literal, a reference, or an embedded point. */
-export type ExampleValue = string | number | ExampleRef | ExampleGeoPoint;
+export type ExampleValue =
+  | string
+  | number
+  | ExampleText
+  | ExampleRef
+  | ExampleGeoPoint;
 
 /** One instance-level record. */
 export interface ExampleEntity {

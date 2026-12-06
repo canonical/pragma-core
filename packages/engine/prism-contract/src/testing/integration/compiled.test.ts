@@ -14,9 +14,15 @@ import { createTestStore } from "@canonical/ke/testing";
 import { compile, createStoreQueryFn } from "@canonical/ke-graphql";
 import { buildSchema, graphql } from "graphql";
 import { describe, expect, it } from "vitest";
+import { selectEverything } from "../../lib/conformance/checkContractFields.js";
+import {
+  CONFORMANCE_CORPUS,
+  checkContractFields,
+  checkCorpusSlots,
+} from "../../lib/conformance/index.js";
 import { readContractSdl } from "../../lib/contractSdl.js";
 import { satisfiesContract } from "../../lib/satisfiesContract.js";
-import { listCoordinates, selectEverything } from "../selectEverything.js";
+import { corpusToTurtle } from "../corpusTurtle.js";
 
 const SHELF = "https://shelf.example/onto#";
 const PREFIXES = { shelf: SHELF };
@@ -96,32 +102,76 @@ describe("the engine's emission subsumes the contract", () => {
 });
 
 describe("every contract field answers on the engine", () => {
-  const contract = buildSchema(readContractSdl());
-  const { query, coordinates } = selectEverything(contract, {
-    "Query.node": `(id: "${SHELF}atlas")`,
-    "Query.ontology": `(prefix: "shelf")`,
-    "Query.ontologyClass": `(uri: "shelf:Book")`,
-    "Query.ontologyProperty": `(uri: "shelf:room")`,
-    "EntityMeta.field": `(name: "pages")`,
-  });
-
   it("selects every field of every type the contract declares", () => {
-    expect([...coordinates].sort()).toEqual(listCoordinates(contract).sort());
+    const contract = buildSchema(readContractSdl());
+    const { coordinates } = selectEverything(contract, {});
+    const declared = Object.values(contract.getTypeMap()).flatMap((type) =>
+      !type.name.startsWith("__") && "getFields" in type
+        ? Object.keys(type.getFields()).map((field) => `${type.name}.${field}`)
+        : [],
+    );
+    expect([...coordinates].sort()).toEqual(declared.sort());
   });
 
-  it("executes the whole selection with no error, slots included", async () => {
+  it("executes the whole selection with no error", async () => {
     const { result, store, cleanup } = await compileGraph();
     try {
       const contextValue = result.createContext(store);
-      const all = await graphql({
-        schema: result.schema,
-        source: query,
-        contextValue,
-      });
-      expect(all.errors?.map((error) => error.message) ?? []).toEqual([]);
+      expect(
+        await checkContractFields(
+          (source, variableValues) =>
+            graphql({
+              schema: result.schema,
+              source,
+              variableValues,
+              contextValue,
+            }),
+          {
+            node: `${SHELF}atlas`,
+            prefix: "shelf",
+            ontologyClass: "shelf:Book",
+            ontologyProperty: "shelf:room",
+            field: "pages",
+          },
+        ),
+      ).toEqual([]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("reports a sample that names nothing, rather than passing vacuously", async () => {
+    const { result, store, cleanup } = await compileGraph();
+    try {
+      const contextValue = result.createContext(store);
+      expect(
+        await checkContractFields(
+          (source) => graphql({ schema: result.schema, source, contextValue }),
+          {
+            node: `${SHELF}nothing`,
+            prefix: "nothing",
+            ontologyClass: "shelf:Nothing",
+            ontologyProperty: "shelf:nothing",
+            field: "nothing",
+          },
+        ),
+      ).toEqual([
+        "Query.node found nothing for the sample",
+        "Query.ontology found nothing for the sample",
+        "Query.ontologyClass found nothing for the sample",
+        "Query.ontologyProperty found nothing for the sample",
+      ]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("answers the slots its rules and defaults give", async () => {
+    const { result, store, cleanup } = await compileGraph();
+    try {
       const slots = await graphql({
         schema: result.schema,
-        contextValue,
+        contextValue: result.createContext(store),
         source: `{ node(id: "${SHELF}atlas") { _meta { slots {
           label category description facts { name value }
           location { name node { uri } } parent { name value }
@@ -150,5 +200,75 @@ describe("every contract field answers on the engine", () => {
     } finally {
       cleanup();
     }
+  });
+});
+
+describe("the engine answers the conformance corpus", () => {
+  const compileCorpus = async () => {
+    const prefixes = {
+      [CONFORMANCE_CORPUS.prefix]: CONFORMANCE_CORPUS.namespace,
+    };
+    const { store, cleanup } = await createTestStore({
+      ttl: corpusToTurtle(CONFORMANCE_CORPUS),
+      prefixes,
+    });
+    const result = await compile(createStoreQueryFn(store), prefixes);
+    return { result, store, cleanup };
+  };
+
+  it("serves every slot of every node exactly as the corpus expects", async () => {
+    const { result, store, cleanup } = await compileCorpus();
+    try {
+      const contextValue = result.createContext(store);
+      expect(
+        await checkCorpusSlots((source, variableValues) =>
+          graphql({
+            schema: result.schema,
+            source,
+            variableValues,
+            contextValue,
+          }),
+        ),
+      ).toEqual([]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("names the node and both answers when a slot differs", async () => {
+    const failures = await checkCorpusSlots(async (_source, variables) =>
+      variables?.id === `${CONFORMANCE_CORPUS.namespace}a`
+        ? { errors: [{ message: "boom" }] }
+        : variables?.id === `${CONFORMANCE_CORPUS.namespace}b`
+          ? { data: { node: null } }
+          : {
+              data: {
+                node: {
+                  _meta: {
+                    fields: [],
+                    slots: {
+                      label: "wrong",
+                      labelFr: "wrong",
+                      category: "wrong",
+                      categoryFr: "wrong",
+                      description: null,
+                      descriptionFr: null,
+                      facts: [],
+                      location: null,
+                      parent: null,
+                      status: null,
+                      version: null,
+                    },
+                  },
+                },
+              },
+            },
+    );
+    expect(failures[0]).toBe(`${CONFORMANCE_CORPUS.namespace}a: boom`);
+    expect(failures[1]).toBe(`${CONFORMANCE_CORPUS.namespace}b: no node`);
+    expect(failures[2]).toContain('"label":"wrong"');
+    expect(failures).toHaveLength(
+      Object.keys(CONFORMANCE_CORPUS.expected).length,
+    );
   });
 });

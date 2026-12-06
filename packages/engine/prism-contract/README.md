@@ -161,6 +161,31 @@ Match on `code`, not on `message`. `code` is typed as `ContractViolationCode`: g
 `BreakingChangeType` members, identical in v16 and v17, plus `ARG_DEFAULT_VALUE_CHANGE`,
 `INVALID_SDL`, `INVALID_SCHEMA` and `ROOT_TYPE_MISMATCH`. The message is graphql-js's own prose and differs between majors.
 
+## The conformance corpus
+
+Two providers that each satisfy the schema can still answer different slots for the same node.
+`CONFORMANCE_CORPUS` is a small graph — classes with rules, properties, nodes — and the slots every
+provider must answer for each node: the label and description tiers, languages, the
+nearest-ancestor rule and its IRI tie-break, a subclass rule that yields nothing falling back to
+the default, a node naming itself, a reference naming nothing, multi-valued properties and lexical
+order. A provider loads it in its own form and runs:
+
+```ts
+import {
+  CONFORMANCE_CORPUS,
+  checkContractFields,
+  checkCorpusSlots,
+} from "@canonical/prism-contract";
+
+await checkCorpusSlots(execute); // [] when every slot matches
+await checkContractFields(execute, sample); // [] when every contract field answers
+```
+
+`execute` takes an operation's text and variables and returns the execution result. A fact's name
+is the one thing left to the provider: the corpus compares it with the provider's own
+`ClassProperty.name` for the property. The engine (`@canonical/ke-graphql`, compiled from the corpus
+as Turtle) and the hand-written example both run it in their tests.
+
 ## Where the check runs
 
 On the provider's side, never in the compiler: a compiler that carried its own conformance check

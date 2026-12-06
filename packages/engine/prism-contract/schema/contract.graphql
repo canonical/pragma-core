@@ -107,7 +107,13 @@ nearest ancestor — and from a standard-vocabulary default where no rule is
 stated.
 """
 type EntitySlots {
-  "What it is called: exactly `_meta.title(lang)`. TOTAL."
+  """
+  What it is called: exactly `_meta.title(lang)`. The first of the class's
+  `titleFrom` property, its `labelFrom` property, rdfs:label, skos:prefLabel,
+  then the class's own String property named `name`, then one named `title`,
+  that has a literal: its literal in the requested language, else untagged,
+  else the least tag's; else the local name, else the IRI. TOTAL.
+  """
   label(lang: String = "en"): String!
   """
   What kind of thing it is: the rdfs:label of its most specific class in the
@@ -117,9 +123,10 @@ type EntitySlots {
   category(lang: String = "en"): String!
   """
   A sentence or two: the first of the class's `commentFrom` property,
-  rdfs:comment, its `definitionFrom` property, skos:definition and
-  dcterms:description that has a literal, in the best language available.
-  Null when none has one.
+  rdfs:comment, its own String property named `summary`, its
+  `definitionFrom` property, skos:definition, its own String property named
+  `description`, and dcterms:description, that has a literal; read in the
+  language like `label`. Null when none has one.
   """
   description(lang: String = "en"): String
   """
@@ -152,11 +159,15 @@ nothing and is null when no property answers. A single- and a multi-valued
 property read the same way.
 """
 type EntityFact {
-  "The name the property answers to on this node's class, as `ClassProperty.name`."
+  """
+  The name the property answers to on this node's class, exactly as
+  `ClassProperty.name` gives it (else its local name): provider-defined, as
+  that name is — a compiled provider may pluralize or prefix it.
+  """
   name: String!
   """
-  The display value: the best literal for the language, else the IRI of the
-  node it names.
+  The display value: the property's literal in the requested language, else
+  untagged, else the least tag's; else the IRI of the node it names.
   """
   value(lang: String = "en"): String!
   "The node the value names. Null for a literal."
