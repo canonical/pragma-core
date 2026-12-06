@@ -382,6 +382,7 @@ const NOUNS = [
   "graph",
   "info",
   "mcp",
+  "menu",
   "ontology",
   "prompt",
   "recipe",
