@@ -23,6 +23,7 @@ import {
 } from "graphql";
 import {
   type DescriptiveChains,
+  headChain,
   type Lexical,
   resolveLiteral,
   resolveTitle,
@@ -102,12 +103,6 @@ interface SlotChains {
 /** A null or omitted `lang` means the default, as everywhere on EntityMeta. */
 const resolveLang = (args: LangArgs): string => args.lang ?? DEFAULT_LANG;
 
-/** A chain headed by an annotated source, when there is one. */
-const headed = (
-  head: string | undefined,
-  chain: readonly string[],
-): readonly string[] => (head ? [...new Set([head, ...chain])] : chain);
-
 /** The display value of a fact: its best literal, else the IRI it holds. */
 const resolveFactValue = (
   values: readonly TripleValue[],
@@ -154,13 +149,16 @@ export default function buildSlotsSchema(
           DCTERMS_DESCRIPTION,
         ]),
       ],
-      location: headed(selectAnnotatedSource(classUri, ir, "locationFrom"), []),
-      parent: headed(
+      location: headChain(
+        selectAnnotatedSource(classUri, ir, "locationFrom"),
+        [],
+      ),
+      parent: headChain(
         selectAnnotatedSource(classUri, ir, "parentFrom"),
         PARENT_DEFAULTS,
       ),
-      status: headed(selectAnnotatedSource(classUri, ir, "statusFrom"), []),
-      version: headed(
+      status: headChain(selectAnnotatedSource(classUri, ir, "statusFrom"), []),
+      version: headChain(
         selectAnnotatedSource(classUri, ir, "versionFrom"),
         VERSION_DEFAULTS,
       ),

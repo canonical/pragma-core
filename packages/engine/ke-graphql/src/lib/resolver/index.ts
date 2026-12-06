@@ -20,6 +20,7 @@ export {
 export {
   type AnnotatedSourceField,
   type DescriptiveChains,
+  headChain,
   type Lexical,
   resolveLabel,
   resolveLiteral,

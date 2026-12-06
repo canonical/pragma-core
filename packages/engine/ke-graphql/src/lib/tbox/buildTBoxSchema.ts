@@ -29,34 +29,29 @@ import {
 import { toPrefixed } from "../dataloader/uris.js";
 import {
   connectionFromPage,
+  type DescriptiveChains,
   emptyConnection,
   paginateUriWindow,
   resolveLabel,
   resolveTitle,
-  selectAnnotatedSource,
-  selectDescriptivePredicates,
+  selectDescriptiveChains,
   selectLexicals,
   toConnection,
   unwrapEntities,
 } from "../resolver/index.js";
 import {
   type ClassNode,
-  COMMENT_LOCAL_NAMES,
   CONNECTION_ARGS,
   type CompilerContext,
   DEFAULT_LANG,
-  DEFINITION_LOCAL_NAMES,
   type EntityValue,
   getLocalName,
-  LABEL_LOCAL_NAMES,
   LANG_ARGS,
   type MappedIR,
   type NamespaceInfo,
   type PropertyNode,
-  RDFS_COMMENT,
   RDFS_LABEL,
   SKOS_DEFINITION,
-  SKOS_PREF_LABEL,
   type TripleSet,
 } from "../shared/index.js";
 import { buildSlotsSchema } from "../slots/index.js";
@@ -79,11 +74,6 @@ interface ClassPropertyValue {
   graphqlName?: string;
 }
 
-/** The canonical (universal) predicate tier of each descriptive field. */
-const LABEL_UNIVERSAL = [RDFS_LABEL, SKOS_PREF_LABEL];
-const COMMENT_UNIVERSAL = [RDFS_COMMENT];
-const DEFINITION_UNIVERSAL = [SKOS_DEFINITION];
-
 /** The argument shape every descriptive resolver receives. */
 interface LangArgs {
   lang?: string | null;
@@ -97,36 +87,6 @@ interface LangArgs {
  * Null and undefined both mean "the default chain", exactly as omission does.
  */
 const resolveLang = (args: LangArgs): string => args.lang ?? DEFAULT_LANG;
-
-/**
- * The four predicate chains a single GraphQL type resolves through. `title`
- * is a chain of its own so graphql:titleFrom can head it independently; for
- * an unannotated class it IS the label chain, keeping the historical
- * title-reads-label behavior byte-identical.
- */
-interface DescriptiveChains {
-  title: readonly string[];
-  label: readonly string[];
-  comment: readonly string[];
-  definition: readonly string[];
-}
-
-/**
- * The chains used when a parent's typename resolves to no compiled class at
- * all — the reserved TBox typenames ("OntologyClass") and the defensive
- * arms. Every name that DOES resolve, concrete type or interface, gets its
- * own chain below: an interface name is reachable (resolveEmbeddedTypename
- * maps a blank node's rdf:type through the global name map, which also holds
- * abstract classes), and its owlUri is knowable, so dropping the annotated
- * head there would silently break "annotate a root class to cover its tree"
- * for exactly the values that need it most.
- */
-const FALLBACK_CHAINS: DescriptiveChains = {
-  title: LABEL_UNIVERSAL,
-  label: LABEL_UNIVERSAL,
-  comment: COMMENT_UNIVERSAL,
-  definition: DEFINITION_UNIVERSAL,
-};
 
 /**
  * Get an annotation value on a property by the annotation property's local
@@ -176,68 +136,28 @@ export default function buildTBoxSchema(
 ): TBoxSchema {
   const { ir } = mapped;
 
-  // Descriptive chains are computed ONCE per GraphQL type, here at build time.
-  // selectDescriptivePredicates walks a class's whole allProperties list, so
+  // Descriptive chains are computed ONCE per GraphQL type, here at build time:
+  // selectDescriptiveChains walks a class's whole allProperties list, so
   // calling it inside a resolver would repeat that walk for every descriptive
-  // field of every node of every page.
-  //
-  // An annotated source predicate (graphql:*From, nearest ancestor wins)
-  // HEADS its chain — it must beat rdfs:label, or the override is useless
-  // exactly when both exist. Absence on an instance still falls through the
-  // fixed tiers, so `title` stays total. The title chain builds on the
-  // EFFECTIVE label chain (labelFrom included): title's first tier is label
-  // resolution, annotated or not.
-  const headed = (
-    head: string | undefined,
-    chain: readonly string[],
-  ): readonly string[] => (head ? [...new Set([head, ...chain])] : chain);
-
-  // Interfaces are chained alongside concrete types: an embedded blank node
-  // typed only as an abstract class carries that INTERFACE name on its
-  // EntityValue, and the embedded path applies no abstractness filter (only
-  // the named-entity loader does). Its declared field type is concrete, so
-  // graphql-js never runs resolveType to catch it — the value is served, and
-  // without a chain of its own it would lose the tree's annotated heads while
-  // `_meta.type` on the same parent happily resolved the class.
+  // field of every node of every page. Interfaces are chained alongside
+  // concrete types: an embedded blank node typed only as an abstract class
+  // carries that INTERFACE name on its EntityValue, and without a chain of its
+  // own it would lose the tree's annotated heads. A typename that resolves to
+  // no compiled class at all (the reserved "OntologyClass", the defensive
+  // arms) reads the canonical tiers alone.
   const chainsByType = new Map<string, DescriptiveChains>();
   for (const type of [
     ...mapped.types.values(),
     ...mapped.interfaces.values(),
   ]) {
-    const label = headed(
-      selectAnnotatedSource(type.owlUri, ir, "labelFrom"),
-      selectDescriptivePredicates(
-        type.owlUri,
-        ir,
-        LABEL_UNIVERSAL,
-        LABEL_LOCAL_NAMES,
-      ),
+    chainsByType.set(
+      type.graphqlName,
+      selectDescriptiveChains(type.owlUri, ir),
     );
-    chainsByType.set(type.graphqlName, {
-      title: headed(selectAnnotatedSource(type.owlUri, ir, "titleFrom"), label),
-      label,
-      comment: headed(
-        selectAnnotatedSource(type.owlUri, ir, "commentFrom"),
-        selectDescriptivePredicates(
-          type.owlUri,
-          ir,
-          COMMENT_UNIVERSAL,
-          COMMENT_LOCAL_NAMES,
-        ),
-      ),
-      definition: headed(
-        selectAnnotatedSource(type.owlUri, ir, "definitionFrom"),
-        selectDescriptivePredicates(
-          type.owlUri,
-          ir,
-          DEFINITION_UNIVERSAL,
-          DEFINITION_LOCAL_NAMES,
-        ),
-      ),
-    });
   }
+  const fallbackChains = selectDescriptiveChains(undefined, ir);
   const getChainsFor = (typename: string): DescriptiveChains =>
-    chainsByType.get(typename) ?? FALLBACK_CHAINS;
+    chainsByType.get(typename) ?? fallbackChains;
 
   // ── OntologyClass as a Node ──
   // The identity set behind Node.resolveType's TBox branch: exactly this
@@ -272,7 +192,7 @@ export default function buildTBoxSchema(
   // (title fallback, exact-tag-else-untagged language handling) treats them
   // exactly like asserted data. "OntologyClass" is a reserved type name, so
   // the typename can never collide with a generated type's chain entry — the
-  // canonical FALLBACK_CHAINS tier answers, which is precisely right here.
+  // canonical fallback chains answer, which is precisely right here.
   // Minted values are remembered by identity so `_meta.type` can answer the
   // meta-class without trusting anything spoofable.
   const tboxMetaParents = new WeakSet<EntityValue>();

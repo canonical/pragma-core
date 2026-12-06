@@ -149,6 +149,31 @@ describe("slots from rules in the graph", () => {
   });
 });
 
+describe("the label slot and _meta.title read one chain", () => {
+  it.each(["button", "icon", "label", "bare", "first", "second"])(
+    "for %s, in two languages",
+    async (local) => {
+      const data = await run(
+        `query ($id: ID!) { node(id: $id) { _meta {
+        title fr: title(lang: "fr")
+        slots { label fr: label(lang: "fr") }
+      } } }`,
+        { id: `${EX}${local}` },
+      );
+      const meta = (
+        data.node as {
+          _meta: {
+            title: string;
+            fr: string;
+            slots: { label: string; fr: string };
+          };
+        }
+      )._meta;
+      expect(meta.slots).toEqual({ label: meta.title, fr: meta.fr });
+    },
+  );
+});
+
 describe("slots from the defaults alone", () => {
   it("reads skos:definition, dcterms:isPartOf and owl:versionInfo with no rule", async () => {
     expect(await slotsOf("first")).toEqual({

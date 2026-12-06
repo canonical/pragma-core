@@ -116,8 +116,8 @@ export interface DescriptiveChains {
   readonly definition: readonly string[];
 }
 
-/** A chain headed by an annotated source, when there is one. */
-const headed = (
+/** A chain headed by an annotated source, when there is one. Pure. */
+export const headChain = (
   head: string | undefined,
   chain: readonly string[],
 ): readonly string[] => (head ? [...new Set([head, ...chain])] : chain);
@@ -133,7 +133,7 @@ export const selectDescriptiveChains = (
   classUri: string | undefined,
   ir: OntologyIR,
 ): DescriptiveChains => {
-  const label = headed(
+  const label = headChain(
     selectAnnotatedSource(classUri, ir, "labelFrom"),
     selectDescriptivePredicates(
       classUri,
@@ -143,9 +143,9 @@ export const selectDescriptiveChains = (
     ),
   );
   return {
-    title: headed(selectAnnotatedSource(classUri, ir, "titleFrom"), label),
+    title: headChain(selectAnnotatedSource(classUri, ir, "titleFrom"), label),
     label,
-    comment: headed(
+    comment: headChain(
       selectAnnotatedSource(classUri, ir, "commentFrom"),
       selectDescriptivePredicates(
         classUri,
@@ -154,7 +154,7 @@ export const selectDescriptiveChains = (
         COMMENT_LOCAL_NAMES,
       ),
     ),
-    definition: headed(
+    definition: headChain(
       selectAnnotatedSource(classUri, ir, "definitionFrom"),
       selectDescriptivePredicates(
         classUri,
