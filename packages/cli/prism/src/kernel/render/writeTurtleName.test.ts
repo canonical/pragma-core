@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import readTriples from "../../testing/helpers/readTriples.js";
-import turtleName from "./turtleName.js";
+import writeTurtleName from "./writeTurtleName.js";
 
 const EX = "https://example.com/";
 const PREFIXES = { ex: EX, "ex-sub.v1": `${EX}sub/` };
@@ -11,54 +11,70 @@ async function roundTrip(iri: string): Promise<string | undefined> {
     .map(([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .`)
     .join("\n");
   const triples = await readTriples(
-    `${header}\n${turtleName(iri, PREFIXES)} <${EX}p> "x" .`,
+    `${header}\n${writeTurtleName(iri, PREFIXES).name} <${EX}p> "x" .`,
   );
   return triples.at(0)?.split(" ").at(0);
 }
 
-describe("turtleName", () => {
+describe("writeTurtleName", () => {
   it("writes a plain local part as it is", () => {
-    expect(turtleName(`${EX}Product`, PREFIXES)).toBe("ex:Product");
+    expect(writeTurtleName(`${EX}Product`, PREFIXES).name).toBe("ex:Product");
   });
 
   it("uses the longest matching namespace", () => {
-    expect(turtleName(`${EX}sub/thing`, PREFIXES)).toBe("ex-sub.v1:thing");
+    expect(writeTurtleName(`${EX}sub/thing`, PREFIXES).name).toBe(
+      "ex-sub.v1:thing",
+    );
   });
 
   it("escapes the characters the grammar allows behind a backslash", () => {
-    expect(turtleName(`${EX}product/anbox`, PREFIXES)).toBe(
-      "ex:product\\/anbox",
+    expect(writeTurtleName(`${EX}menu/lunch`, PREFIXES).name).toBe(
+      "ex:menu\\/lunch",
     );
-    expect(turtleName(`${EX}a#b`, PREFIXES)).toBe("ex:a\\#b");
-    expect(turtleName(`${EX}end.`, PREFIXES)).toBe("ex:end\\.");
-    expect(turtleName(`${EX}-lead`, PREFIXES)).toBe("ex:\\-lead");
-    expect(turtleName(`${EX}a.b`, PREFIXES)).toBe("ex:a.b");
+    expect(writeTurtleName(`${EX}a#b`, PREFIXES).name).toBe("ex:a\\#b");
+    expect(writeTurtleName(`${EX}end.`, PREFIXES).name).toBe("ex:end\\.");
+    expect(writeTurtleName(`${EX}-lead`, PREFIXES).name).toBe("ex:\\-lead");
+    expect(writeTurtleName(`${EX}a.b`, PREFIXES).name).toBe("ex:a.b");
   });
 
   it("keeps percent-encoding verbatim", () => {
-    expect(turtleName(`${EX}a%20b`, PREFIXES)).toBe("ex:a%20b");
+    expect(writeTurtleName(`${EX}a%20b`, PREFIXES).name).toBe("ex:a%20b");
   });
 
   it("keeps a leading digit and letters outside ASCII", () => {
-    expect(turtleName(`${EX}1st`, PREFIXES)).toBe("ex:1st");
-    expect(turtleName(`${EX}café`, PREFIXES)).toBe("ex:café");
+    expect(writeTurtleName(`${EX}1st`, PREFIXES).name).toBe("ex:1st");
+    expect(writeTurtleName(`${EX}café`, PREFIXES).name).toBe("ex:café");
   });
 
   it("falls back to the full IRI when no escape can save the local part", () => {
-    expect(turtleName(`${EX}a×b`, PREFIXES)).toBe(`<${EX}a×b>`);
-    expect(turtleName(`${EX}a b`, PREFIXES)).toBe(`<${EX}a\\u0020b>`);
+    expect(writeTurtleName(`${EX}a×b`, PREFIXES).name).toBe(`<${EX}a×b>`);
+    expect(writeTurtleName(`${EX}a b`, PREFIXES).name).toBe(`<${EX}a\\u0020b>`);
+  });
+
+  it("reports the prefix a prefixed name uses, and none for an IRI", () => {
+    expect(writeTurtleName(`${EX}a`, PREFIXES)).toEqual({
+      name: "ex:a",
+      prefix: "ex",
+    });
+    expect(writeTurtleName(`${EX}a`, { "": EX })).toEqual({
+      name: ":a",
+      prefix: "",
+    });
+    expect(writeTurtleName(`${EX}a×b`, PREFIXES)).toEqual({
+      name: `<${EX}a×b>`,
+    });
   });
 
   it("falls back to the full IRI when no namespace matches", () => {
-    expect(turtleName("urn:x:y", PREFIXES)).toBe("<urn:x:y>");
+    expect(writeTurtleName("urn:x:y", PREFIXES).name).toBe("<urn:x:y>");
   });
 
   it("falls back to the full IRI when the prefix label is not a Turtle prefix", () => {
-    expect(turtleName(`${EX}x`, { "1bad": EX })).toBe(`<${EX}x>`);
+    expect(writeTurtleName(`${EX}x`, { "1bad": EX }).name).toBe(`<${EX}x>`);
   });
 
   it.each([
-    ["a slash", `${EX}product/anbox`],
+    ["a slash", `${EX}menu/lunch`],
     ["a hash", `${EX}a#b`],
     ["a trailing dot", `${EX}end.`],
     ["a leading dot", `${EX}.hidden`],

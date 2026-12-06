@@ -83,26 +83,30 @@ function escapeLocal(local: string): string | undefined {
  * and its local part can be written as a valid name, else `<iri>`.
  *
  * The longest matching namespace is used, as in {@link compactUri}. The local
- * part is escaped the way the Turtle grammar allows, so `canonical:product/anbox`
- * is written `canonical:product\/anbox`, which a Turtle parser reads back to the
- * same IRI. A local part no escape can save, or a prefix label the grammar does
- * not accept, falls back to the full `<iri>`, with characters an IRI reference
+ * part is escaped the way the Turtle grammar allows, so `ex:menu/lunch` is
+ * written `ex:menu\/lunch`, which a Turtle parser reads back to the same IRI.
+ * A local part no escape can save, or a prefix label the grammar does not
+ * accept, falls back to the full `<iri>`, with characters an IRI reference
  * cannot hold literally written as `\uXXXX`.
  *
  * @param iri - The absolute IRI to write.
  * @param prefixes - A map of prefix to namespace IRI.
- * @returns A Turtle `PrefixedName` or `IRIREF` that parses back to `iri`.
+ * @returns `name`, a Turtle `PrefixedName` or `IRIREF` that parses back to
+ *   `iri`, and `prefix`, the label it uses, which a document must declare;
+ *   absent for an `IRIREF`.
  */
-export default function turtleName(
+export default function writeTurtleName(
   iri: string,
   prefixes: Readonly<Record<string, string>>,
-): string {
+): { readonly name: string; readonly prefix?: string } {
   const compact = compactUri(iri, prefixes);
   if (compact !== iri) {
     const colon = compact.indexOf(":");
     const prefix = compact.slice(0, colon);
     const local = escapeLocal(compact.slice(colon + 1));
-    if (local !== undefined && PREFIX.test(prefix)) return `${prefix}:${local}`;
+    if (local !== undefined && PREFIX.test(prefix)) {
+      return { name: `${prefix}:${local}`, prefix };
+    }
   }
-  return `<${Array.from(iri, escapeIriChar).join("")}>`;
+  return { name: `<${Array.from(iri, escapeIriChar).join("")}>` };
 }

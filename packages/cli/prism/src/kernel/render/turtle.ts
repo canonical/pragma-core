@@ -33,10 +33,23 @@ import type {
   PredicateGroup,
   ReadTerm,
 } from "../runtime/readEntity.js";
-import turtleName from "./turtleName.js";
+import writeTurtleName from "./writeTurtleName.js";
 
 /** A prefix map: prefix label to namespace IRI. */
 type Prefixes = Readonly<Record<string, string>>;
+
+/** Writes the names of one document and collects the prefixes they use. */
+interface Namer {
+  /** Write an absolute IRI as a Turtle name. */
+  readonly writeIri: (iri: string) => string;
+  /**
+   * Write a compacted name from the payload (a datatype or a nested key) as a
+   * Turtle name, through the IRI the reader recorded for it.
+   */
+  readonly writeKey: (key: string) => string;
+  /** The prefix labels the written names use, for the `@prefix` header. */
+  readonly used: ReadonlySet<string>;
+}
 
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
@@ -80,28 +93,29 @@ function escapeLong(value: string): string {
 }
 
 /**
- * Write a name the reader handed over in display form, as a Turtle name.
+ * Create the {@link Namer} for one document.
  *
- * A datatype, a nested record's key and a nested predicate arrive compacted
- * (`ex:local`) when a namespace matched and as the absolute IRI when none did.
- * The display form is not Turtle: its local part is unescaped, so
- * `ex:product/anbox` is not a name a parser accepts. A compacted value is
- * expanded back against the same map it was compacted with and written again
- * through {@link turtleName}; anything else is the IRI itself.
+ * A compacted name is not Turtle (its local part is unescaped) and cannot be
+ * read back by parsing: `urn:isbn:1` may be an absolute IRI or `isbn:1` under a
+ * prefix named `urn`. So a key is written through the IRI the reader recorded
+ * for it in `iris`; a key the reader recorded nothing for is the IRI itself.
  */
-function asName(value: string, prefixes: Prefixes): string {
-  const colon = value.indexOf(":");
-  const namespace = prefixes[value.slice(0, colon)];
-  const iri =
-    colon > 0 && namespace !== undefined
-      ? `${namespace}${value.slice(colon + 1)}`
-      : value;
-  return turtleName(iri, prefixes);
+function createNamer(
+  prefixes: Prefixes,
+  iris: Readonly<Record<string, string>>,
+): Namer {
+  const used = new Set<string>();
+  const writeIri = (iri: string): string => {
+    const { name, prefix } = writeTurtleName(iri, prefixes);
+    if (prefix !== undefined) used.add(prefix);
+    return name;
+  };
+  return { writeIri, writeKey: (key) => writeIri(iris[key] ?? key), used };
 }
 
 /** Render one term in Turtle: a prefixed name, an `<iri>`, or a literal. */
-function renderTerm(term: ReadTerm, prefixes: Prefixes): string {
-  if (term.termType === "NamedNode") return turtleName(term.value, prefixes);
+function renderTerm(term: ReadTerm, namer: Namer): string {
+  if (term.termType === "NamedNode") return namer.writeIri(term.value);
   if (term.termType === "BlankNode") {
     // A bare `[]` — the label is store-local and re-minted on every load, so
     // writing it would publish an identifier that means nothing on the next read.
@@ -114,7 +128,7 @@ function renderTerm(term: ReadTerm, prefixes: Prefixes): string {
   if (term.language) {
     return `${body}@${term.language}${term.direction ? `--${term.direction}` : ""}`;
   }
-  if (term.datatype) return `${body}^^${asName(term.datatype, prefixes)}`;
+  if (term.datatype) return `${body}^^${namer.writeKey(term.datatype)}`;
   return body;
 }
 
@@ -132,41 +146,40 @@ function truncationNote(predicate: string, term: ReadTerm): string | undefined {
 }
 
 /** `# ds:hasTokenBinding — 24 objects, showing 10` — a cut group, stated as one. */
-function cutNote(
-  group: PredicateGroup,
-  prefixes: Prefixes,
-): string | undefined {
+function cutNote(group: PredicateGroup, namer: Namer): string | undefined {
   if (!group.truncated || group.count === undefined) return undefined;
   const total = group.count.toLocaleString("en-US");
-  return `  # ${renderTerm(group.predicate, prefixes)} — ${total} objects, showing ${group.objects.length}`;
+  return `  # ${renderTerm(group.predicate, namer)} — ${total} objects, showing ${group.objects.length}`;
 }
 
 /** Render one inlined blank node as a Turtle `[ … ]` record. */
-function renderNested(record: NestedRecord, prefixes: Prefixes): string {
+function renderNested(record: NestedRecord, namer: Namer): string {
   const fields = Object.entries(record).map(([field, value]) => {
     // `type` was hoisted out of the record body on the way in; `a` is Turtle's
     // own shorthand for it, so it goes back exactly where it came from.
-    const predicate = field === "type" ? "a" : asName(field, prefixes);
-    return `${predicate} ${renderTerm(value, prefixes)}`;
+    const predicate = field === "type" ? "a" : namer.writeKey(field);
+    return `${predicate} ${renderTerm(value, namer)}`;
   });
   return `[ ${fields.join(" ; ")} ]`;
 }
 
-/** The prefixes a rendering actually uses, so the header declares no more. */
-function usedPrefixes(text: string, prefixes: Prefixes): string[] {
-  return Object.entries(prefixes)
-    .filter(([prefix]) => new RegExp(`\\b${prefix}:`).test(text))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .`);
+/** `@prefix` lines for the labels a document uses, so it declares no more. */
+function declarePrefixes(
+  used: ReadonlySet<string>,
+  prefixes: Prefixes,
+): string[] {
+  return [...used]
+    .sort((a, b) => a.localeCompare(b))
+    .map((prefix) => `@prefix ${prefix}: <${prefixes[prefix]}> .`);
 }
 
 /** `# rdf:type — 330 total, sample of 5` and the triples under it. */
 function renderInbound(
   subject: string,
   group: InboundGroup,
-  prefixes: Prefixes,
+  namer: Namer,
 ): string[] {
-  const predicate = renderTerm(group.predicate, prefixes);
+  const predicate = renderTerm(group.predicate, namer);
   const total = group.count.toLocaleString("en-US");
   // An empty `subjects` means two different things, and conflating them told a
   // lie: at `summary` EVERY group is empty because the level exhibits none, so
@@ -185,7 +198,7 @@ function renderInbound(
   return [
     note,
     ...group.subjects.map(
-      (s) => `${renderTerm(s, prefixes)} ${predicate} ${subject} .`,
+      (s) => `${renderTerm(s, namer)} ${predicate} ${subject} .`,
     ),
   ];
 }
@@ -199,13 +212,14 @@ function renderInbound(
  *   blank nodes, then the edges pointing at it.
  */
 export function toTurtle(result: InspectResult, prefixes: Prefixes): string {
-  const subject = turtleName(result.uri, prefixes);
+  const namer = createNamer(prefixes, result.iris);
+  const subject = namer.writeIri(result.uri);
   const body: string[] = [];
 
   // The subject's own triples, one predicate per line.
   const predicates: string[] = [];
   for (const group of result.groups) {
-    const predicate = renderTerm(group.predicate, prefixes);
+    const predicate = renderTerm(group.predicate, namer);
     // Blank objects are written as their inlined records instead, so they are
     // skipped here — emitting both would assert the same edge twice.
     const objects = group.objects.filter((o) => o.termType !== "BlankNode");
@@ -218,10 +232,10 @@ export function toTurtle(result: InspectResult, prefixes: Prefixes): string {
     // would each take a separator of their own — into a comment, which runs to
     // end of line and eats it.
     const notes = [
-      cutNote(group, prefixes),
+      cutNote(group, namer),
       ...objects.map((o) => truncationNote(keyword, o)),
     ].filter((n): n is string => n !== undefined);
-    const rendered = objects.map((o) => renderTerm(o, prefixes)).join(", ");
+    const rendered = objects.map((o) => renderTerm(o, namer)).join(", ");
     predicates.push([...notes, `  ${keyword} ${rendered}`].join("\n"));
   }
   for (const [via, records] of Object.entries(result.nested)) {
@@ -230,11 +244,11 @@ export function toTurtle(result: InspectResult, prefixes: Prefixes): string {
     );
     const hasNamed = group?.objects.some((o) => o.termType !== "BlankNode");
     // Said once per predicate: a group with named objects too said it above.
-    const note = group && !hasNamed ? cutNote(group, prefixes) : undefined;
+    const note = group && !hasNamed ? cutNote(group, namer) : undefined;
     predicates.push(
       [
         ...(note ? [note] : []),
-        `  ${asName(via, prefixes)}\n    ${records.map((r) => renderNested(r, prefixes)).join(",\n    ")}`,
+        `  ${namer.writeKey(via)}\n    ${records.map((r) => renderNested(r, namer)).join(",\n    ")}`,
       ].join("\n"),
     );
   }
@@ -245,11 +259,11 @@ export function toTurtle(result: InspectResult, prefixes: Prefixes): string {
   if (result.inbound.length > 0) {
     body.push("", "# ── referenced by ──");
     for (const group of result.inbound) {
-      body.push(...renderInbound(subject, group, prefixes));
+      body.push(...renderInbound(subject, group, namer));
     }
   }
 
   const text = body.join("\n");
-  const header = usedPrefixes(text, prefixes);
+  const header = declarePrefixes(namer.used, prefixes);
   return [...header, "", text].join("\n").trimEnd();
 }

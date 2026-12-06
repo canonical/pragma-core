@@ -264,6 +264,15 @@ export interface InspectResult {
    * invalid Turtle. The reader knows the real map; it should say so.
    */
   readonly prefixes: Readonly<Record<string, string>>;
+  /**
+   * The absolute IRI behind each compacted name that travels without one: a
+   * literal's `datatype` and the keys of {@link nested} and its records.
+   *
+   * A compacted name cannot be read back by parsing it: `urn:isbn:1` may be an
+   * absolute IRI no namespace matched, or `isbn:1` under a prefix named `urn`.
+   * A writer that needs the IRI looks it up here instead of guessing.
+   */
+  readonly iris: Readonly<Record<string, string>>;
 }
 
 /**
@@ -305,10 +314,16 @@ export function nameIndex(index: PackIndex): ReadonlyMap<string, string> {
   return names;
 }
 
-/** Project one ke term into a {@link ReadTerm}, previewing long literals. */
+/**
+ * Project one ke term into a {@link ReadTerm}, previewing long literals.
+ *
+ * `compactKey` compacts a datatype, which travels without its IRI, and records
+ * the pair for {@link InspectResult.iris}.
+ */
 function toReadTerm(
   term: Term,
   prefixes: Readonly<Record<string, string>>,
+  compactKey: (iri: string) => string,
   names: ReadonlyMap<string, string>,
   detail: DetailLevel,
 ): ReadTerm {
@@ -336,7 +351,7 @@ function toReadTerm(
     ...(overlong
       ? { truncated: true as const, length: term.value.length }
       : {}),
-    ...(term.datatype ? { datatype: compactUri(term.datatype, prefixes) } : {}),
+    ...(term.datatype ? { datatype: compactKey(term.datatype) } : {}),
     ...(term.language ? { language: term.language } : {}),
     ...(term.direction ? { direction: term.direction } : {}),
   };
@@ -384,8 +399,14 @@ export async function readEntity(
     config: (await rt.loadConfig()).config.detail,
   });
   const names = nameIndex(session.index);
+  const iris: Record<string, string> = {};
+  const compactKey = (iri: string): string => {
+    const name = compactUri(iri, session.prefixes);
+    iris[name] = iri;
+    return name;
+  };
   const term = (value: Term): ReadTerm =>
-    toReadTerm(value, session.prefixes, names, detail);
+    toReadTerm(value, session.prefixes, compactKey, names, detail);
 
   const groupMap = new Map<string, ReadTerm[]>();
   const predicates = new Map<string, ReadTerm>();
@@ -418,10 +439,7 @@ export async function readEntity(
   const nested =
     detail === "summary" || !hasBlankObject
       ? {}
-      : capNested(
-          await readNested(rt, resolved, session.prefixes, term),
-          groups,
-        );
+      : capNested(await readNested(rt, resolved, compactKey, term), groups);
 
   const prefixed = compactUri(resolved, session.prefixes);
   const label = session.index.entities.find((e) => e.uri === resolved)?.label;
@@ -434,6 +452,7 @@ export async function readEntity(
     nested,
     detail,
     prefixes: session.prefixes,
+    iris,
   };
 }
 
@@ -548,7 +567,7 @@ async function readInbound(
 async function readNested(
   rt: Pick<PragmaRuntime, "query">,
   resolved: string,
-  prefixes: Readonly<Record<string, string>>,
+  compactKey: (iri: string) => string,
   term: (value: Term) => ReadTerm,
 ): Promise<Record<string, NestedRecord[]>> {
   const result = await rt.query.sparql(
@@ -565,7 +584,7 @@ async function readNested(
     const nodePredicate = binding.nodePredicate;
     const nodeObject = binding.nodeObject;
     if (!predicate || !node || !nodePredicate || !nodeObject) continue;
-    const via = compactUri(predicate.value, prefixes);
+    const via = compactKey(predicate.value);
     // Keyed by predicate AND node. Keyed by node alone, a blank node linked from
     // two predicates kept only whichever `via` arrived first and the second edge
     // silently disappeared — and in Turtle the ordinary blank object is filtered
@@ -575,7 +594,7 @@ async function readNested(
     const field =
       nodePredicate.value === RDF_TYPE
         ? "type"
-        : compactUri(nodePredicate.value, prefixes);
+        : compactKey(nodePredicate.value);
     record.row[field] = term(nodeObject);
     records.set(key, record);
   }
