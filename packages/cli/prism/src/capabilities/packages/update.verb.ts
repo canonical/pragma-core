@@ -1,6 +1,8 @@
 /**
- * The `update` verb — move pins: one package's, or every package's and every
- * configured pack's. The only command that moves a pin.
+ * The `update` verb — move pins: one package's, or, with `--all`, every
+ * package's and every configured pack's. The only command that moves a pin.
+ * Without a name it moves nothing unless `--all` says so, so a bare `update`
+ * cannot overwrite the pins a teammate committed.
  */
 
 import type { Task } from "@canonical/task";
@@ -12,34 +14,41 @@ import type { PackagesData } from "./types.js";
 
 /** The `update` verb spec. */
 export const updateVerb: VerbSpec<
-  { name?: string; global?: boolean },
+  { name?: string; all?: boolean; global?: boolean },
   PackagesData
 > = {
   path: ["update"],
-  summary: "Move pins to what their sources give now, and rebuild.",
-  doc: "The only command that moves a pin; `sources update` builds from the lock.",
-  useWhen: "when asked to update packages, or a build says the lock changed",
+  summary:
+    "Move a package's pin, or every pin with --all, to what its source gives now.",
+  doc: "The only command that moves a pin. When a build says the lock changed, run `sources update` instead: it builds from the lock and moves nothing.",
+  useWhen: "when asked to move a package to its newest revision",
   params: [
     {
       kind: "string",
       name: "name",
-      doc: "Package or pack; all when omitted.",
+      doc: "The package or configured pack whose pin moves.",
       positional: true,
+    },
+    {
+      kind: "boolean",
+      name: "all",
+      doc: "Move every pin; required when no name is given.",
     },
     GLOBAL_PARAM,
   ],
   output: { formatters: packagesFormatters("update") },
   examples: [
-    { cmd: `${BIN_NAME} update`, note: "move every pin" },
     { cmd: `${BIN_NAME} update my-terms`, note: "move one pin" },
+    { cmd: `${BIN_NAME} update --all`, note: "move every pin" },
   ],
   capability: {
     needsStore: false,
     mutates: true,
     needsNetwork: true,
     mcp: {
-      expose: true,
-      annotations: { readOnlyHint: false, openWorldHint: true },
+      expose: false,
+      reason:
+        "It fetches new revisions of packages; an agent must not fetch untrusted packages on a prompt.",
     },
   },
   run: (params, runtime) =>

@@ -37,8 +37,8 @@ export const removeVerb: VerbSpec<
     needsNetwork: true,
     destructive: true,
     mcp: {
-      expose: true,
-      annotations: { readOnlyHint: false, openWorldHint: true },
+      expose: false,
+      reason: "It changes the packages a project loads; a person runs it.",
     },
   },
   run: (params, runtime) =>

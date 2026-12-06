@@ -4,25 +4,6 @@ Every tool the pragma MCP server exposes, plus its non-tool surface. Generated f
 
 Mutating tools are plan-first: called without `confirm: true` they return the plan they WOULD apply; called with `confirm: true` they execute. A mutating tool also accepts an optional absolute `cwd`.
 
-### add
-
-Use when asked to add a package to the graph. Pins it in the lock and rebuilds. Nothing in a package runs. Example: add { source: "./packages/my-terms" }.
-
-Mutation — plan-first (set `confirm: true` to apply).
-
-**Input**
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `source` | string | yes | Folder, git URL, or npm:<name>[@<range>]. |
-| `tag` | string | no | Git tag. |
-| `branch` | string | no | Git branch. |
-| `rev` | string | no | Git commit. |
-| `subpath` | string | no | Folder in the repository. |
-| `global` | boolean | no | Use the global set, not this project's. |
-| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
-| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
-
 ### block_list
 
 Use when asked which components, patterns, layouts or subcomponents exist — all four are blocks, and every one of them is read through the block tools. List all design system blocks with their type, tier, and modifier families. Example: block_list { tier: "all" }.
@@ -448,21 +429,6 @@ Read-only.
 | --- | --- | --- | --- |
 | `name` | string | yes | The prompt name, as `prompt list` reports it. |
 
-### remove
-
-Use when asked to remove an added package. Refuses while another package depends on it. Example: remove { name: "my-terms" }.
-
-Mutation — plan-first (set `confirm: true` to apply). Marked destructive.
-
-**Input**
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Package name. |
-| `global` | boolean | no | Use the global set, not this project's. |
-| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
-| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
-
 ### setup
 
 Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension. Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed. Example: setup { scope: "project" }.
@@ -690,21 +656,6 @@ Read-only.
 | `search` | string | no | Search symbol, value, derivation. |
 | `limit` | number | no | Maximum rows to return, 1 to 40000 (default 300). |
 | `after` | string | no | Continue from a previous page: the cursor that page reported. |
-
-### update
-
-Use when asked to update packages, or a build says the lock changed. The only command that moves a pin; `sources update` builds from the lock.
-
-Mutation — plan-first (set `confirm: true` to apply).
-
-**Input**
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Package or pack; all when omitted. |
-| `global` | boolean | no | Use the global set, not this project's. |
-| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
-| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
 ### upgrade
 

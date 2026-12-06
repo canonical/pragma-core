@@ -21,6 +21,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { asPragmaError } from "../../error/fromTaskError.js";
 import { PragmaError } from "../../error/index.js";
+import { bootRuntime } from "../../runtime/boot.js";
 import type { InteractionRuntime, PragmaRuntime } from "../../runtime/types.js";
 import { describeTool } from "../../spec/guidance.js";
 import type { McpAnnotations, ParamSpec, VerbSpec } from "../../spec/index.js";
@@ -119,14 +120,22 @@ export function buildZodSchema(params: readonly ParamSpec[]): z.ZodRawShape {
   return shape;
 }
 
-/** Derive the MCP annotations for a verb from its capability. */
-function annotationsFor(verb: VerbSpec): McpAnnotations {
+/**
+ * The MCP annotations for a verb: derived from its capability, then whatever
+ * the verb declares on top — a verb that reaches the network says
+ * `openWorldHint: true`, and that must reach the client.
+ */
+export function annotationsFor(verb: VerbSpec): McpAnnotations {
+  const declared = verb.capability.mcp.expose
+    ? verb.capability.mcp.annotations
+    : undefined;
   return {
     readOnlyHint: !verb.capability.mutates,
     ...(verb.capability.destructive !== undefined
       ? { destructiveHint: verb.capability.destructive }
       : {}),
     openWorldHint: false,
+    ...declared,
   };
 }
 
@@ -228,7 +237,6 @@ function mutateHandler(verb: VerbSpec, runtime: PragmaRuntime) {
       // and threaded as `rt.cwd`, so the SEC-2 jail and the interpreter's
       // effect-path base are literally the same value — no jail bypass.
       const effectiveCwd = resolveEffectiveCwd(args.cwd, runtime.cwd);
-      if (verb.capability.needsStore) await runtime.store.get();
       const params = paramsFromArgs(verb, args);
       // Without `confirm`, this is a plan-only preview: tell the verb so a
       // network-touching mutation stays offline and never fetches on discovery.
@@ -241,12 +249,20 @@ function mutateHandler(verb: VerbSpec, runtime: PragmaRuntime) {
         transport: "mcp",
         yes: args.confirm === true,
       };
+      // A call naming another project gets that project's configuration and
+      // store, not the server's: the config memo and the lazy store are bound
+      // to the directory they were made for.
+      const base =
+        effectiveCwd === runtime.cwd
+          ? runtime
+          : { ...runtime, ...bootRuntime(runtime.globalFlags, effectiveCwd) };
       const mutationRuntime: PragmaRuntime = {
-        ...runtime,
+        ...base,
         cwd: effectiveCwd,
         mutation: { preview, undo: false },
         interaction,
       };
+      if (verb.capability.needsStore) await mutationRuntime.store.get();
       const task = await Promise.resolve(
         verb.run(params, mutationRuntime) as
           | Task<unknown>

@@ -73,8 +73,9 @@ export const addVerb: VerbSpec<AddParams, PackagesData> = {
     mutates: true,
     needsNetwork: true,
     mcp: {
-      expose: true,
-      annotations: { readOnlyHint: false, openWorldHint: true },
+      expose: false,
+      reason:
+        "It fetches from a source a person names; an agent must not fetch untrusted packages on a prompt.",
     },
   },
   // `Promise<Task<R>>` through the `Task<R>` arm — see `sources update`.

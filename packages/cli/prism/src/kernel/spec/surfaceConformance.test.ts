@@ -102,10 +102,10 @@ describe("surface conformance (PROTECTED)", () => {
     expect(emitted.mcpSurface.tools).toEqual(golden.mcpSurface.tools);
   });
 
-  it("freezes exactly 25 designed MCP tools including info, the config family, colophon and the package verbs, and no create tool", () => {
-    expect(golden.mcpSurface.tools).toHaveLength(25);
-    for (const tool of ["add", "remove", "update"]) {
-      expect(golden.mcpSurface.tools).toContain(tool);
+  it("freezes exactly 22 designed MCP tools including info, the config family and colophon, and no create or package tool", () => {
+    expect(golden.mcpSurface.tools).toHaveLength(22);
+    for (const tool of ["add", "remove", "update", "init"]) {
+      expect(golden.mcpSurface.tools).not.toContain(tool);
     }
     expect(golden.mcpSurface.tools).toContain("info");
     expect(golden.mcpSurface.tools).toContain("config_show");

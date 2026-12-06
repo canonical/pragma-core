@@ -36,7 +36,7 @@ pragma add <source> [options]
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
-- MCP: exposed as the `add` tool.
+- MCP: not exposed (CLI-only).
 
 **Examples**
 
@@ -1054,7 +1054,7 @@ pragma remove <name> [options]
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
-- MCP: exposed as the `remove` tool.
+- MCP: not exposed (CLI-only).
 
 **Examples**
 
@@ -1657,11 +1657,11 @@ pragma token values --format llm
 
 ### pragma update
 
-Move pins to what their sources give now, and rebuild.
+Move a package's pin, or every pin with --all, to what its source gives now.
 
-The only command that moves a pin; `sources update` builds from the lock.
+The only command that moves a pin. When a build says the lock changed, run `sources update` instead: it builds from the lock and moves nothing.
 
-Use when asked to update packages, or a build says the lock changed.
+Use when asked to move a package to its newest revision.
 
 ```
 pragma update [name] [options]
@@ -1671,23 +1671,24 @@ pragma update [name] [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `[name]` | no | Package or pack; all when omitted. |
+| `[name]` | no | The package or configured pack whose pin moves. |
 
 **Flags**
 
 | Flag | Value | Description |
 | --- | --- | --- |
+| `--all` | — | Move every pin; required when no name is given. |
 | `--global` | — | Use the global set, not this project's. |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
-- MCP: exposed as the `update` tool.
+- MCP: not exposed (CLI-only).
 
 **Examples**
 
 ```bash
-pragma update  # move every pin
 pragma update my-terms  # move one pin
+pragma update --all  # move every pin
 ```
 
 ## upgrade

@@ -268,7 +268,7 @@
           "args": ["<source>"],
           "flags": ["--tag", "--branch", "--rev", "--subpath", "--global"],
           "mutates": true,
-          "mcp": "add"
+          "mcp": false
         }
       ]
     },
@@ -279,7 +279,7 @@
           "args": ["<name>"],
           "flags": ["--global"],
           "mutates": true,
-          "mcp": "remove"
+          "mcp": false
         }
       ]
     },
@@ -288,9 +288,9 @@
         {
           "v": "update",
           "args": ["[name]"],
-          "flags": ["--global"],
+          "flags": ["--all", "--global"],
           "mutates": true,
-          "mcp": "update"
+          "mcp": false
         }
       ]
     },
@@ -452,7 +452,6 @@
   },
   "mcpSurface": {
     "tools": [
-      "add",
       "block_list",
       "block_lookup",
       "block_sample",
@@ -484,7 +483,6 @@
       "ontology_lookup",
       "prompt_list",
       "prompt_lookup",
-      "remove",
       "setup",
       "skill_list",
       "skill_lookup",
@@ -502,7 +500,6 @@
       "token_lookup",
       "token_sample",
       "token_values",
-      "update",
       "upgrade",
       "variable_chain",
       "variable_list",
