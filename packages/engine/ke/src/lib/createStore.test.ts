@@ -2088,6 +2088,31 @@ ex:S sh:targetClass ex:C ;
     rmSync(dir, { recursive: true, force: true });
   }, 120_000);
 
+  it("keeps memory bounded across fifty reloads of a store that validates itself", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-reload-validated-memory-"));
+    const file = join(dir, "data.ttl");
+    const lines = [
+      "@prefix ex: <http://example.org/> . @prefix sh: <http://www.w3.org/ns/shacl#> .",
+      'ex:S a sh:NodeShape ; sh:targetClass ex:C ; sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:message "a name is required"@en ] .',
+    ];
+    for (let i = 0; i < 800; i++) lines.push(`ex:s${i} a ex:C .`);
+    writeFileSync(file, lines.join("\n"));
+    const store = await createStore({ sources: [file], validation: "report" });
+    expect(store.validation?.results).toHaveLength(800);
+    for (let i = 0; i < 4; i++) await store.reload({ force: true });
+    // The WebAssembly memory counts as external memory.
+    const settled = process.memoryUsage().external;
+    // Back to back, with no turn of the event loop for finalizers to run:
+    // every term a run reads, and every report quad, is freed as it goes.
+    for (let i = 0; i < 46; i++) await store.reload({ force: true });
+    expect(process.memoryUsage().external - settled).toBeLessThan(
+      32 * 1024 * 1024,
+    );
+    expect(store.validation?.results).toHaveLength(800);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  }, 240_000);
+
   it("names its validation mode, off by default", async () => {
     const off = await createStore({ sources: [{ content: SOURCE }] });
     const report = await createStore({

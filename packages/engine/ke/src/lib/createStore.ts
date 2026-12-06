@@ -272,6 +272,7 @@ function parseRawResult(rawResult: unknown): QueryResult {
       for (const [key, value] of binding) {
         obj[key] = termToString(value);
         termObj[key] = toTerm(value);
+        freeTerm(value);
       }
       mappedBindings.push(obj);
       termBindings.push(termObj);
@@ -290,16 +291,21 @@ function parseRawResult(rawResult: unknown): QueryResult {
   const triples: Triple[] = [];
   const quads: Quad[] = [];
   for (const quad of oxQuads) {
+    // Each accessor returns a new WebAssembly term: read each once.
+    const subject = quad.subject;
+    const predicate = quad.predicate;
+    const object = quad.object;
     triples.push({
-      subject: termToString(quad.subject),
-      predicate: termToString(quad.predicate),
-      object: termToString(quad.object),
+      subject: termToString(subject),
+      predicate: termToString(predicate),
+      object: termToString(object),
     });
     quads.push({
-      subject: toTerm(quad.subject),
-      predicate: toTerm(quad.predicate),
-      object: toTerm(quad.object),
+      subject: toTerm(subject),
+      predicate: toTerm(predicate),
+      object: toTerm(object),
     });
+    for (const term of [subject, predicate, object, quad]) freeTerm(term);
   }
   return { type: "construct", triples, quads } satisfies ConstructResult;
 }
@@ -341,6 +347,19 @@ function expandPrefixes(queryStr: string, prefixes: PrefixMap): string {
 // ---------------------------------------------------------------------------
 
 /**
+ * Free the WebAssembly memory behind an Oxigraph term or quad once it has
+ * been read into a plain value. Oxigraph frees an object it handed out
+ * only when a finalizer runs, which waits for a turn of the event loop:
+ * the thousands of terms a validation run reads would otherwise pile up
+ * across back-to-back reloads.
+ *
+ * @note Impure — the term must not be read again.
+ */
+function freeTerm(term: unknown): void {
+  (term as { free(): void }).free();
+}
+
+/**
  * Convert an Oxigraph RDF/JS term to its string representation.
  * - NamedNode → the IRI string (e.g., "http://schema.org/name")
  * - Literal → the lexical value (e.g., "Alice", "42")
@@ -372,7 +391,10 @@ function toTerm(term: OxTerm): Term {
   }
   if (term.termType === "Literal") {
     const literal: Term = { termType: "Literal", value: term.value };
-    const datatype = (term as { datatype?: OxNamedNode }).datatype?.value;
+    // Every Oxigraph literal has a datatype, read as a new term.
+    const datatypeTerm = (term as { datatype: OxNamedNode }).datatype;
+    const datatype = datatypeTerm.value;
+    freeTerm(datatypeTerm);
     // xsd:string, rdf:langString and rdf:dirLangString are implied by the
     // language/direction tags — omit them to keep the term canonical.
     if (
@@ -425,20 +447,48 @@ interface ReportGraph {
   readonly size: number;
 }
 
-/** Convert ke's term form to an Oxigraph term. */
-function toOxTerm(oxigraph: Oxigraph, term: Term) {
-  if (term.termType === "NamedNode") return oxigraph.namedNode(term.value);
-  if (term.termType === "BlankNode") return oxigraph.blankNode(term.value);
+/** An RDF/JS term or quad as a plain object, which Oxigraph reads as one of its own. */
+type PlainTerm = {
+  termType: string;
+  value: string;
+  language?: string;
+  direction?: string;
+  datatype?: PlainTerm;
+};
+
+/** A named node as a plain RDF/JS object. */
+const plainNamedNode = (value: string): PlainTerm => ({
+  termType: "NamedNode",
+  value,
+});
+
+/**
+ * Convert ke's term form to an RDF/JS term as a plain object. Oxigraph
+ * reads a plain object field by field, while one of its own terms or quads
+ * makes it allocate a WebAssembly copy of every part it reads, which only
+ * a finalizer frees: the report is added and removed as plain objects.
+ */
+function toPlainTerm(term: Term): PlainTerm {
+  if (term.termType !== "Literal") {
+    return { termType: term.termType, value: term.value };
+  }
   if (term.language) {
-    return oxigraph.literal(term.value, {
+    return {
+      termType: "Literal",
+      value: term.value,
       language: term.language,
       ...(term.direction ? { direction: term.direction } : {}),
-    });
+      datatype: plainNamedNode(
+        term.direction ? RDF_DIR_LANG_STRING : RDF_LANG_STRING,
+      ),
+    };
   }
-  return oxigraph.literal(
-    term.value,
-    oxigraph.namedNode(term.datatype ?? XSD_STRING),
-  );
+  return {
+    termType: "Literal",
+    value: term.value,
+    language: "",
+    datatype: plainNamedNode(term.datatype ?? XSD_STRING),
+  };
 }
 
 /**
@@ -446,9 +496,9 @@ function toOxTerm(oxigraph: Oxigraph, term: Term) {
  *
  * @note Impure — writes the validation graph of the store.
  */
-function createReportGraph(oxStore: OxStore, oxigraph: Oxigraph): ReportGraph {
+function createReportGraph(oxStore: OxStore): ReportGraph {
   let quads: OxQuad[] = [];
-  const graph = oxigraph.namedNode(VALIDATION_GRAPH);
+  const graph = plainNamedNode(VALIDATION_GRAPH);
   return {
     without(read) {
       for (const quad of quads) oxStore.delete(quad);
@@ -460,13 +510,16 @@ function createReportGraph(oxStore: OxStore, oxigraph: Oxigraph): ReportGraph {
     },
     write(run) {
       // A graph is validated once, when it is built: its report is new.
-      quads = createReportTriples(run).map((triple) =>
-        oxigraph.quad(
-          toOxTerm(oxigraph, triple.subject) as OxNamedNode,
-          toOxTerm(oxigraph, triple.predicate) as OxNamedNode,
-          toOxTerm(oxigraph, triple.object),
-          graph,
-        ),
+      quads = createReportTriples(run).map(
+        (triple) =>
+          ({
+            termType: "Quad",
+            value: "",
+            subject: toPlainTerm(triple.subject),
+            predicate: toPlainTerm(triple.predicate),
+            object: toPlainTerm(triple.object),
+            graph,
+          }) as unknown as OxQuad,
       );
       for (const quad of quads) oxStore.add(quad);
     },
@@ -805,7 +858,7 @@ class KeStore implements Store {
     if (generation !== this.generation) return;
     const previous = this.oxStore;
     this.oxStore = next;
-    this.report = createReportGraph(next, this.oxigraph);
+    this.report = createReportGraph(next);
     for (const [name, api] of apis) {
       this.pluginApis.set(name, api);
     }
@@ -820,9 +873,12 @@ class KeStore implements Store {
     // Shapes run their queries straight on Oxigraph: plugin query hooks and
     // registered prefixes apply to consumer queries, not to compiled shapes.
     const data = createSelectRunner(this.oxStore);
-    let shapes = data;
-    if (options.shapes) {
-      const shapesStore = new this.oxigraph.Store();
+    if (!options.shapes) {
+      // validateGraph is synchronous, so no query can see the report missing.
+      return this.report.without(() => validateGraph(data, data, options));
+    }
+    const shapesStore = new this.oxigraph.Store();
+    try {
       const sources = resolveSources(
         options.shapes,
         this.config.cwd ?? process.cwd(),
@@ -830,10 +886,11 @@ class KeStore implements Store {
       for (const source of sources) {
         loadSource(shapesStore, this.oxNamedNode, source);
       }
-      shapes = createSelectRunner(shapesStore);
+      const shapes = createSelectRunner(shapesStore);
+      return this.report.without(() => validateGraph(data, shapes, options));
+    } finally {
+      release(shapesStore);
     }
-    // validateGraph is synchronous, so no query can see the report missing.
-    return this.report.without(() => validateGraph(data, shapes, options));
   }
 
   async describeShapes(
@@ -1058,7 +1115,7 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   }
 
   // Create plugin context for lifecycle hooks
-  const report = createReportGraph(oxStore, oxigraph);
+  const report = createReportGraph(oxStore);
   // The boot context follows the store's current graph, across reloads.
   let current: () => OxStore = () => oxStore;
   const ctx = createPluginContext(
