@@ -27,7 +27,7 @@ type Item implements Node {
   _meta: EntityMeta!
   extends(first: Int, after: String, last: Int, before: String): ItemConnection!
   rank: Int
-  modes: [String!]!
+  mode: String
   summary: String
   ver: String
   label: String

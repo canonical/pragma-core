@@ -38,11 +38,12 @@ const PHASE = "build";
 /**
  * Merge SHACL constraints for one (class, property) pair. Plain constraints
  * intersect (most specific wins); sh:or branches union to the most
- * permissive interpretation across alternatives.
+ * permissive interpretation across alternatives. `singular` is undefined when
+ * no maximum is stated: the property then keeps its default cardinality.
  */
 const mergeConstraints = (
   constraints: RawShaclConstraint[],
-): { singular: boolean; required: boolean; omit: boolean } => {
+): { singular: boolean | undefined; required: boolean; omit: boolean } => {
   const direct = constraints.filter((c) => !c.fromOr);
   const branches = constraints.filter((c) => c.fromOr);
 
@@ -75,7 +76,7 @@ const mergeConstraints = (
   }
 
   return {
-    singular: maxCount === 1,
+    singular: maxCount === undefined ? undefined : maxCount === 1,
     required: (minCount ?? 0) >= 1,
     omit: maxCount === 0,
   };
@@ -411,7 +412,7 @@ export default function build(
 
   const properties = new Map<string, PropertyNode>();
   for (const raw of extraction.properties) {
-    const classCardinality = new Map<string, CardinalitySpec>();
+    const shaped = new Map<string, ReturnType<typeof mergeConstraints>>();
     let shaclSingularAnywhere = false;
     for (const [key, constraints] of constraintsByPair) {
       const [targetClass, property] = key.split(" ");
@@ -419,16 +420,11 @@ export default function build(
         continue;
       }
       const merged = mergeConstraints(constraints);
-      shaclSingularAnywhere ||= merged.singular;
+      shaclSingularAnywhere ||= merged.singular === true;
       if (!targetClass) {
         continue;
       }
-      classCardinality.set(targetClass, {
-        singular: merged.singular,
-        required: merged.required,
-        omit: merged.omit,
-        source: "shacl",
-      });
+      shaped.set(targetClass, merged);
     }
 
     // Cardinality precedence: custom > graphql:singular annotation >
@@ -449,6 +445,15 @@ export default function build(
       (extraction.functionals.has(raw.uri) ||
         shaclSingularAnywhere ||
         raw.kind !== "object");
+    const classCardinality = new Map<string, CardinalitySpec>();
+    for (const [targetClass, merged] of shaped) {
+      classCardinality.set(targetClass, {
+        singular: merged.singular ?? functional,
+        required: merged.required,
+        omit: merged.omit,
+        source: "shacl",
+      });
+    }
 
     properties.set(raw.uri, {
       uri: raw.uri,
