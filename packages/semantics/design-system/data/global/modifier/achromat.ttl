@@ -5,4 +5,5 @@
 ds:global.modifier.achromat a ds:ModeModifier;
     ds:name "Achromat";
     ds:summary "";
+    ds:sort 5.0;
     ds:modifierFamily ds:global.modifier_family.color_vision.

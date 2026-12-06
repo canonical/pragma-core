@@ -64,9 +64,9 @@ const localName = (iri: string): string =>
  * corpus requires, and with what each option in `options.optional` adds.
  *
  * A fact's name is the provider's own: the one `_meta.fields` gives for the
- * property, else the property's local name. So the facts are compared as the
- * rule states them — the expected facts, ordered by the provider's names —
- * not in any one provider's order.
+ * property, else the property's local name; and facts come in the order of
+ * `_meta.fields`. So the facts are compared as the rule states them, in the
+ * provider's own names and field order, not in any one provider's.
  *
  * Returns one line per node that answers differently, naming the node, what
  * was expected and what came back; an empty list means the provider
@@ -108,14 +108,19 @@ export const checkCorpusSlots = async (
             valueFr: fact.valueFr,
             node: fact.node === null ? null : { uri: fact.node },
           };
-    // By field name, in code-unit order: the rule, whatever the names are.
-    const byName = new Map(
-      expected.facts.map((fact) => {
-        const answered = answer(fact) as AnsweredFact;
-        return [answered.name, answered];
-      }),
+    // In the order of the class's fields, as `_meta.fields` gives them: the
+    // rule, whatever the provider's names and order are.
+    const position = new Map(
+      fields.map((field, index) => [field.property.uri, index]),
     );
-    const facts = [...byName.keys()].sort().map((name) => byName.get(name));
+    // A fact's property is one of the class's fields.
+    const facts = [...expected.facts]
+      .sort(
+        (a, b) =>
+          (position.get(a.property) as number) -
+          (position.get(b.property) as number),
+      )
+      .map(answer);
     // In the order the operation selects, so the two serialize alike.
     const want = JSON.stringify({
       type: {

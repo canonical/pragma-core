@@ -155,7 +155,7 @@ type, at compile time.
 | `label(lang)` | `_meta.title(lang)`, so `titleFrom` and `labelFrom` apply | the total title chain |
 | `category(lang)` | the `rdfs:label` of the node's most specific class in the requested language, read from the store (the compiled IR keeps one label per class) | the class's local name |
 | `description(lang)` | the comment chain (`commentFrom`), then the definition chain (`definitionFrom`) | `rdfs:comment`, then `skos:definition`, then `dcterms:description`, else null |
-| `facts(first = 3)` | the node's single-valued literal fields, by field name, without the ones that answered label and description | the same |
+| `facts(first = 3)` | the node's single-valued literal fields, in `_meta.fields` order (SHACL group and `sh:order`, then local name), without the ones that answered label and description | the same |
 | `location` | `locationFrom` | null |
 | `parent` | `parentFrom` | `skos:broader`, then `dcterms:isPartOf`, else null |
 | `status` | `statusFrom` | null |
@@ -166,7 +166,7 @@ its best literal for the language. The chains are the ones `_meta` reads, local-
 included: `name` then `title` for the label, `summary` for the comment, `description` for the
 definition. The local-name tiers are this compiler's convenience; `@canonical/prism-contract`
 requires the rest, and its conformance corpus checks this compiler, local-name tiers included, and
-any other provider against them. The four pointer slots and each fact answer a `EntityFact`: the field
+any other provider against them. The four pointer slots and each fact answer an `EntityFact`: the field
 name of the property on the node's class (as `ClassProperty.name` gives it), a total display
 `value(lang)`, and the `node` the value names. A pointer slot walks its chain in order: a predicate
 with a literal answers with its literals; otherwise its IRIs, never the node's own, are tried in
@@ -178,9 +178,9 @@ so a slot never points at nothing and is null when no predicate answers. A singl
 multi-valued property read the same way.
 
 Which properties `facts` shows, and in what order, is chosen in one function,
-`selectFactFields` (`src/lib/slots/selectFactFields.ts`). SHACL presentation hints (`sh:order`, `sh:name`,
-`sh:group`) are read there once the compiler reads shapes; the slot's arguments and result type do
-not change when they are.
+`selectFactFields` (`src/lib/slots/selectFactFields.ts`): the class's single-valued scalar fields in
+the order `orderClassFields` gives `_meta.fields`, by SHACL `sh:group` and `sh:order`, then local
+name.
 
 ### `graphql:nonNull` and `graphql:singular`
 
@@ -192,7 +192,8 @@ ex:author  graphql:singular true .
 `nonNull` forces `String!` where inference would emit `String`. `singular` forces one value where the
 default would emit a list. Both interact with SHACL: a SHACL cardinality that already implies the
 same answer needs no annotation, and where both speak the precedence is
-custom → `graphql:singular` → `owl:FunctionalProperty` → `owl:cardinality` → SHACL → kind default.
+custom → `graphql:singular` → `owl:FunctionalProperty` → `owl:cardinality` → SHACL `sh:maxCount` at
+violation severity → kind default.
 
 ### `graphql:inverse`
 

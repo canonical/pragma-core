@@ -9,14 +9,21 @@
  *    the same directory and a
  *    changed source is a new directory (free invalidation). Hashing the sorted
  *    TTL *inputs* — never the `data.nq` dump, whose n-quads line order is not
- *    canonical — keeps it deterministic.
+ *    canonical — keeps it deterministic. The extraction artifact's format
+ *    version is hashed with them: a CLI whose ke-graphql reads a new artifact
+ *    format builds a new directory instead of reusing a `schema.json` it can
+ *    no longer read.
  * 2. `hashSources` (re-exported from ke-graphql) — an order-independent FNV-1a
  *    64 fingerprint stored *inside* `schema.json` as the extraction's freshness
  *    token. ke-graphql compares it against the loaded sources to detect a stale
  *    artifact. It is a staleness signal, not a cache key.
  */
 
-import { hashSources, sha256Hex } from "@canonical/ke-graphql";
+import {
+  ARTIFACT_VERSION,
+  hashSources,
+  sha256Hex,
+} from "@canonical/ke-graphql";
 
 /** A single source input: a stable path label and its raw text content. */
 export interface HashInput {
@@ -37,10 +44,12 @@ const RECORD_SEP = "\n<<<pragma-pack:next>>>\n";
  * @note Async — SHA-256 via Web Crypto.
  */
 export function contentHash(inputs: readonly HashInput[]): Promise<string> {
-  const canonical = [...inputs]
-    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-    .map((input) => `${input.path}${FIELD_SEP}${input.content}`)
-    .join(RECORD_SEP);
+  const canonical = [
+    `ke-graphql-artifact${FIELD_SEP}${ARTIFACT_VERSION}`,
+    ...[...inputs]
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+      .map((input) => `${input.path}${FIELD_SEP}${input.content}`),
+  ].join(RECORD_SEP);
   return sha256Hex(canonical);
 }
 

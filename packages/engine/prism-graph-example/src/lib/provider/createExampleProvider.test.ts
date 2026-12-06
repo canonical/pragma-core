@@ -913,9 +913,10 @@ describe("_meta.slots", () => {
     expect(data.node).toEqual({
       _meta: {
         slots: {
-          one: [{ name: "platformCount" }],
+          // The class's own field first, then its ancestors': _meta.fields order.
+          one: [{ name: "transferMinutes" }],
           none: [],
-          unset: [{ name: "platformCount" }, { name: "transferMinutes" }],
+          unset: [{ name: "transferMinutes" }, { name: "platformCount" }],
         },
       },
     });

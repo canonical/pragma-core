@@ -18,6 +18,7 @@ import {
   GraphQLBoolean,
   GraphQLEnumType,
   type GraphQLFieldConfigMap,
+  GraphQLFloat,
   GraphQLID,
   GraphQLInt,
   type GraphQLInterfaceType,
@@ -34,7 +35,7 @@ import {
   type Lexical,
   paginateUriWindow,
   resolveLabel,
-  resolveLiteral,
+  resolveText,
   resolveTitle,
   selectDescriptiveChains,
   selectLexicals,
@@ -52,13 +53,19 @@ import {
   type MappedIR,
   type NamespaceInfo,
   type PropertyNode,
+  type RawText,
+  RDFS_COMMENT,
   RDFS_LABEL,
+  resolveShapeSpec,
+  type ShapeSpec,
   SKOS_DEFINITION,
   type TripleSet,
 } from "../shared/index.js";
 import { buildSlotsSchema } from "../slots/index.js";
+import buildValidationSchema from "./buildValidationSchema.js";
 import createClassLabelLoader from "./createClassLabelLoader.js";
 import { OWL_CLASS_NODE, OWL_CLASS_PREFIXED } from "./metaClass.js";
+import orderClassFields from "./orderClassFields.js";
 
 interface ClassPropertyValue {
   propertyUri: string;
@@ -136,6 +143,7 @@ export default function buildTBoxSchema(
   mapped: MappedIR,
   nodeInterface: GraphQLInterfaceType,
   nodeConnection: () => GraphQLObjectType,
+  options: { pageInfo: GraphQLObjectType; explicit: boolean; report: boolean },
 ): TBoxSchema {
   const { ir } = mapped;
   const loadClassLabels = createClassLabelLoader();
@@ -298,25 +306,59 @@ export default function buildTBoxSchema(
   });
 
   /**
-   * Per-class cardinality, consulting the class then its ancestors. Mirrors
-   * the mapper's isSingularOn exactly, including the explicit-tier rule: a
-   * custom mapping or graphql:singular outranks a per-class shape on the
-   * SINGULAR axis, so the browsable TBox reports the same cardinality the
-   * emitted ABox field carries. `required` stays the shape's.
+   * What the shapes say about a property on a class: the conjunction over
+   * the class and its ancestors — the same resolveShapeSpec the mapper
+   * reads, so the browsable TBox reports what the emitted ABox field
+   * carries.
    */
-  const resolveCardinality = (property: PropertyNode, classUri: string) => {
-    const node = ir.classes.get(classUri);
-    for (const uri of [classUri, ...(node?.ancestors ?? [])]) {
-      const spec = property.classCardinality.get(uri);
-      if (spec) {
-        return {
-          ...spec,
-          singular: property.explicitSingular ?? spec.singular,
-        };
-      }
+  const specOf = (cp: ClassPropertyValue): ShapeSpec => {
+    const property = ir.properties.get(cp.propertyUri);
+    if (!property) {
+      return { singular: false, required: false, omit: false };
     }
-    return { singular: property.functional, required: false, omit: false };
+    return resolveShapeSpec(
+      property,
+      cp.classUri,
+      ir.classes.get(cp.classUri)?.ancestors ?? [],
+    );
   };
+
+  /** Shape texts as the descriptive resolvers read literals. */
+  const asLexicals = (texts: readonly RawText[] | undefined) =>
+    (texts ?? []).map(([value, lang]) => ({ value, lang }));
+
+  const groupsByUri = new Map(
+    ir.extraction.shapeGroups.map((group) => [group.uri, group]),
+  );
+
+  const propertyGroup = new GraphQLObjectType<
+    { uri: string; labels: readonly RawText[]; order?: number },
+    CompilerContext
+  >({
+    name: "PropertyGroup",
+    description:
+      "A sh:PropertyGroup: a set of fields a form or a card shows together.",
+    fields: () => ({
+      uri: {
+        type: new GraphQLNonNull(GraphQLID),
+        resolve: (g) => g.uri,
+      },
+      label: {
+        type: new GraphQLNonNull(GraphQLString),
+        args: LANG_ARGS,
+        description:
+          "The group's rdfs:label — exact language tag, else untagged — else the IRI local name.",
+        resolve: (g, args: LangArgs) =>
+          resolveLabel(asLexicals(g.labels), resolveLang(args)) ??
+          getLocalName(g.uri),
+      },
+      order: {
+        type: GraphQLFloat,
+        description: "The group's sh:order.",
+        resolve: (g) => g.order ?? null,
+      },
+    }),
+  });
 
   const ontologyProperty: GraphQLObjectType = new GraphQLObjectType<
     PropertyNode,
@@ -393,21 +435,88 @@ export default function buildTBoxSchema(
       },
       required: {
         type: new GraphQLNonNull(GraphQLBoolean),
-        resolve: (cp) => {
-          const property = ir.properties.get(cp.propertyUri);
-          return property
-            ? resolveCardinality(property, cp.classUri).required
-            : false;
-        },
+        description:
+          "Whether validation enforces a value: sh:minCount 1 or more at sh:Violation severity, on an active, unconditional shape of this class or an ancestor.",
+        resolve: (cp) => specOf(cp).required,
       },
       singular: {
         type: new GraphQLNonNull(GraphQLBoolean),
+        resolve: (cp) => specOf(cp).singular,
+      },
+      label: {
+        type: new GraphQLNonNull(GraphQLString),
+        args: LANG_ARGS,
+        description:
+          "What to call this field: the shape's sh:name — exact language tag, else untagged — else the property's own label.",
+        resolve: (cp, args: LangArgs) =>
+          resolveLabel(asLexicals(specOf(cp).names), resolveLang(args)) ??
+          ir.properties.get(cp.propertyUri)?.label ??
+          getLocalName(cp.propertyUri),
+      },
+      description: {
+        type: GraphQLString,
+        args: LANG_ARGS,
+        description:
+          "The shape's sh:description — exact language tag, else untagged — else the property's definition.",
+        resolve: (cp, args: LangArgs) =>
+          resolveLabel(
+            asLexicals(specOf(cp).descriptions),
+            resolveLang(args),
+          ) ??
+          ir.properties.get(cp.propertyUri)?.definition ??
+          null,
+      },
+      order: {
+        type: GraphQLFloat,
+        description:
+          "The shape's sh:order. `_meta.fields` and `OntologyClass.properties` list grouped fields first, by the group's order then IRI, then by this, then by the property's local name.",
+        resolve: (cp) => specOf(cp).order ?? null,
+      },
+      group: {
+        type: propertyGroup,
+        description: "The shape's sh:group.",
+        // Every group a shape names is described with the shapes.
         resolve: (cp) => {
-          const property = ir.properties.get(cp.propertyUri);
-          return property
-            ? resolveCardinality(property, cp.classUri).singular
-            : false;
+          const uri = specOf(cp).group;
+          return uri === undefined ? null : groupsByUri.get(uri);
         },
+      },
+      defaultValue: {
+        type: GraphQLString,
+        description:
+          "The shape's sh:defaultValue, as its lexical form or IRI. A hint: the field does not serve it.",
+        resolve: (cp) => specOf(cp).defaultValue ?? null,
+      },
+      minCount: {
+        type: GraphQLInt,
+        description: "The largest sh:minCount the shapes enforce.",
+        resolve: (cp) => specOf(cp).minCount ?? null,
+      },
+      maxCount: {
+        type: GraphQLInt,
+        description: "The smallest sh:maxCount the shapes enforce.",
+        resolve: (cp) => specOf(cp).maxCount ?? null,
+      },
+      pattern: {
+        type: GraphQLString,
+        description: "The sh:pattern a value must match.",
+        resolve: (cp) => specOf(cp).pattern ?? null,
+      },
+      minLength: {
+        type: GraphQLInt,
+        description: "The sh:minLength of a value.",
+        resolve: (cp) => specOf(cp).minLength ?? null,
+      },
+      maxLength: {
+        type: GraphQLInt,
+        description: "The sh:maxLength of a value.",
+        resolve: (cp) => specOf(cp).maxLength ?? null,
+      },
+      oneOf: {
+        type: new GraphQLList(new GraphQLNonNull(GraphQLString)),
+        description:
+          "The sh:in values a value must be one of, as lexical forms or IRIs.",
+        resolve: (cp) => specOf(cp).oneOf ?? null,
       },
       inherited: {
         type: new GraphQLNonNull(GraphQLBoolean),
@@ -421,10 +530,12 @@ export default function buildTBoxSchema(
     }),
   });
 
+  /** A class's properties, in the order `orderClassFields` defines. */
   const listClassProperties = (node: ClassNode): ClassPropertyValue[] =>
-    node.allProperties
-      .filter((uri) => !(ir.properties.get(uri)?.isAnnotation ?? false))
-      .map((propertyUri) => ({ propertyUri, classUri: node.uri }));
+    orderClassFields(ir, node).map((propertyUri) => ({
+      propertyUri,
+      classUri: node.uri,
+    }));
 
   const ontologyClass: GraphQLObjectType = new GraphQLObjectType<
     ClassNode,
@@ -452,8 +563,7 @@ export default function buildTBoxSchema(
         description:
           "The class's rdfs:label in English, else untagged, else any language; else its local name.",
         resolve: async (c, _args, ctx) =>
-          resolveLiteral(await loadClassLabels(c, ctx), DEFAULT_LANG) ??
-          c.label,
+          resolveText(await loadClassLabels(c, ctx), DEFAULT_LANG) ?? c.label,
       },
       definition: { type: GraphQLString, resolve: (c) => c.definition },
       superclass: {
@@ -570,6 +680,15 @@ export default function buildTBoxSchema(
   });
 
   const slots = buildSlotsSchema(mapped, nodeInterface, loadClassLabels);
+  const validation = options.report
+    ? buildValidationSchema(mapped, {
+        nodeInterface,
+        classProperty,
+        pageInfo: options.pageInfo,
+        explicit: options.explicit,
+        isProjected,
+      })
+    : undefined;
 
   const entityMeta = new GraphQLObjectType<EntityValue, CompilerContext>({
     name: "EntityMeta",
@@ -691,10 +810,12 @@ export default function buildTBoxSchema(
           "The same eight questions answered for every node: label, category, description, facts, location, parent, status, version.",
         resolve: (parent) => parent,
       },
+      ...(validation ? { violations: validation.violationsField } : {}),
     }),
   });
 
   const queryFields: GraphQLFieldConfigMap<unknown, CompilerContext> = {
+    ...(validation ? { validation: validation.queryField } : {}),
     ontologies: {
       type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(ontology))),
       resolve: () => [...mapped.namespaces.values()],

@@ -11,7 +11,7 @@
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
-import { compile, createStoreQueryFn } from "@canonical/ke-graphql";
+import { compile } from "@canonical/ke-graphql";
 import { buildSchema, graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import { selectEverything } from "../../conformance/checkContractFields.js";
@@ -63,12 +63,12 @@ shelf:atlas a shelf:Book ;
   dcterms:isPartOf shelf:reading-room .
 `;
 
-const compileGraph = async (options: Parameters<typeof compile>[2] = {}) => {
+const compileGraph = async (options: Parameters<typeof compile>[1] = {}) => {
   const { store, cleanup } = await createTestStore({
     ttl: GRAPH,
     prefixes: PREFIXES,
   });
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   return { result, store, cleanup };
 };
 
@@ -81,6 +81,13 @@ describe("the engine's emission subsumes the contract", () => {
   it("in the compiler's default configuration", async () => {
     const { result, cleanup } = await compileGraph();
     cleanup();
+    expect(describeViolations(result.sdl)).toEqual([]);
+  });
+
+  it("without the validation report's types", async () => {
+    const { result, cleanup } = await compileGraph({ validationReport: false });
+    cleanup();
+    expect(result.sdl).not.toContain("type ValidationReport");
     expect(describeViolations(result.sdl)).toEqual([]);
   });
 
@@ -204,7 +211,7 @@ describe("every contract field answers on the engine", () => {
 });
 
 describe("the engine answers the conformance corpus", () => {
-  const compileCorpus = async () => {
+  const compileCorpus = async (options: Parameters<typeof compile>[1] = {}) => {
     const prefixes = {
       [CONFORMANCE_CORPUS.prefix]: CONFORMANCE_CORPUS.namespace,
     };
@@ -212,30 +219,35 @@ describe("the engine answers the conformance corpus", () => {
       ttl: corpusToTurtle(CONFORMANCE_CORPUS),
       prefixes,
     });
-    const result = await compile(createStoreQueryFn(store), prefixes);
+    const result = await compile(store, options);
     return { result, store, cleanup };
   };
 
-  it("serves every slot of every node exactly as the corpus expects, local-name tiers included", async () => {
-    const { result, store, cleanup } = await compileCorpus();
-    try {
-      const contextValue = result.createContext(store);
-      expect(
-        await checkCorpusSlots(
-          (source, variableValues) =>
-            graphql({
-              schema: result.schema,
-              source,
-              variableValues,
-              contextValue,
-            }),
-          { optional: ["localNameTiers"] },
-        ),
-      ).toEqual([]);
-    } finally {
-      cleanup();
-    }
-  });
+  it.each([true, false])(
+    "serves every slot of every node exactly as the corpus expects, local-name tiers included (report types: %s)",
+    async (validationReport) => {
+      const { result, store, cleanup } = await compileCorpus({
+        validationReport,
+      });
+      try {
+        const contextValue = result.createContext(store);
+        expect(
+          await checkCorpusSlots(
+            (source, variableValues) =>
+              graphql({
+                schema: result.schema,
+                source,
+                variableValues,
+                contextValue,
+              }),
+            { optional: ["localNameTiers"] },
+          ),
+        ).toEqual([]);
+      } finally {
+        cleanup();
+      }
+    },
+  );
 
   it("names the node and both answers when a slot differs", async () => {
     const failures = await checkCorpusSlots(async (_source, variables) =>

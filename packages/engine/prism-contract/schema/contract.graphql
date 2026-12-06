@@ -131,9 +131,10 @@ type EntitySlots {
   """
   description(lang: String = "en"): String
   """
-  The few properties worth showing. With no presentation hints: the node's
-  single-valued literal properties, by field name, without the ones that
-  answered `label` and `description`, cut to `first`.
+  The few properties worth showing: the node's single-valued literal
+  properties, in the order of its class's fields (`_meta.fields`, which a
+  provider may order by presentation hints), without the ones that answered
+  `label` and `description`, cut to `first`.
   """
   facts(first: Int = 3): [EntityFact!]!
   "Where it lives: the class's `locationFrom` property. Null with no rule."

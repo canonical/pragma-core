@@ -19,7 +19,6 @@ import {
   CompilationError,
   type CompilerResult,
   compile,
-  createStoreQueryFn,
 } from "../../lib/compiler/index.js";
 import { GRAPHQL } from "../../lib/shared/index.js";
 import {
@@ -41,14 +40,14 @@ afterEach(() => {
 
 const compileFixture = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<{
   result: CompilerResult;
   run: (source: string) => Promise<unknown>;
 }> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   const context = result.createContext(store);
   return {
     result,
@@ -103,6 +102,7 @@ describe("mode matrix — unannotated input", () => {
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "validation",
     ]);
     const a007 = result.diagnostics.find((d) => d.code === "A007");
     expect(a007?.severity).toBe("info");

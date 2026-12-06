@@ -27,25 +27,26 @@ export interface FactField {
 }
 
 /**
- * Code-unit order, so the result does not depend on the runtime's locale.
- * Field names are unique within a type, so two names never compare equal.
+ * The fact candidates of one type, in the order a node shows them: its
+ * single-valued scalar fields, in `order` — the class's fields as
+ * `orderClassFields` orders them (by SHACL group and `sh:order`, then local
+ * name), the order `_meta.fields` gives. A property in `order` with no such
+ * field on the type is skipped. Pure.
  */
-const compareNames = (a: FactField, b: FactField): number =>
-  a.name < b.name ? -1 : 1;
-
-/**
- * The fact candidates of one type, in the order a node shows them: every
- * single-valued scalar field, by field name.
- *
- * This is the seam for presentation hints. When the shapes of a class carry
- * `sh:order`, the order is read here and nowhere else; the slot, its
- * arguments and its result type stay as they are. Pure.
- */
-export const selectFactFields = (fields: Iterable<MappedField>): FactField[] =>
-  [...fields]
-    .filter((field) => !field.list && field.type.kind === "scalar")
-    .map((field) => ({ predicate: field.propertyUri, name: field.graphqlName }))
-    .sort(compareNames);
+export const selectFactFields = (
+  order: readonly string[],
+  fields: Iterable<MappedField>,
+): FactField[] => {
+  const byProperty = new Map(
+    [...fields]
+      .filter((field) => !field.list && field.type.kind === "scalar")
+      .map((field) => [field.propertyUri, field.graphqlName]),
+  );
+  return order.flatMap((predicate) => {
+    const name = byProperty.get(predicate);
+    return name === undefined ? [] : [{ predicate, name }];
+  });
+};
 
 /** The literals among a slot's values, as descriptive candidates. Pure. */
 export const toLexicals = (values: readonly TripleValue[]): Lexical[] =>

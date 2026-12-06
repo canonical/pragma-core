@@ -28,7 +28,7 @@ const mapped = {
     classes: new Map(),
     properties: new Map(),
     namespaces: new Map(),
-    extraction: {} as MappedIR["ir"]["extraction"],
+    extraction: { shapeGroups: [] } as unknown as MappedIR["ir"]["extraction"],
   },
 } as unknown as MappedIR;
 

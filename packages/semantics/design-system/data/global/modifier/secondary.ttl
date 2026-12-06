@@ -5,4 +5,5 @@
 ds:global.modifier.secondary a ds:SemanticModifier;
     ds:name "Secondary";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.importance.

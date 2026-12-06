@@ -9,7 +9,7 @@ import {
 } from "graphql";
 import { describe, expect, it, vi } from "vitest";
 import { MINIMAL_TTL, PREFIXES } from "../../testing/index.js";
-import { compile, createStoreQueryFn } from "../compiler/index.js";
+import { compile } from "../compiler/index.js";
 import type { CompilerContext, EntityValue } from "../shared/index.js";
 import createClassLabelLoader from "../tbox/createClassLabelLoader.js";
 import buildSlotsSchema from "./buildSlotsSchema.js";
@@ -21,7 +21,7 @@ describe("buildSlotsSchema", () => {
       prefixes: PREFIXES,
     });
     try {
-      const { mapped } = await compile(createStoreQueryFn(store), PREFIXES);
+      const { mapped } = await compile(store);
       const nodeInterface = new GraphQLInterfaceType({
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
@@ -74,7 +74,7 @@ describe("buildSlotsSchema", () => {
       prefixes: PREFIXES,
     });
     try {
-      const { mapped } = await compile(createStoreQueryFn(store), PREFIXES);
+      const { mapped } = await compile(store);
       const nodeInterface = new GraphQLInterfaceType({
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },

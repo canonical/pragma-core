@@ -5,4 +5,5 @@
 ds:global_dataviews.modifier.inclusion a ds:SemanticModifier;
     ds:name "Inclusion";
     ds:summary "The record's value is one of the given values.";
+    ds:sort 1.0;
     ds:modifierFamily ds:global_dataviews.modifier_family.condition.

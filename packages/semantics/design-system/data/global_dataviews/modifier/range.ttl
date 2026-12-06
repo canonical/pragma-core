@@ -5,4 +5,5 @@
 ds:global_dataviews.modifier.range a ds:SemanticModifier;
     ds:name "Range";
     ds:summary "The record's value lies at or beyond one bound, or between two.";
+    ds:sort 4.0;
     ds:modifierFamily ds:global_dataviews.modifier_family.condition.

@@ -18,7 +18,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertData, MINIMAL_TTL, PREFIXES } from "../testing/index.js";
 import {
   compile,
-  createStoreQueryFn,
   hashSources,
   type SchemaPluginApi,
   serializeExtraction,
@@ -113,7 +112,7 @@ describe("createSchemaPlugin", () => {
     });
     cleanups.push(probe.cleanup);
     const artifactJson = serializeExtraction(
-      (await compile(createStoreQueryFn(probe.store), PREFIXES)).extraction,
+      (await compile(probe.store)).extraction,
       hashSources([MINIMAL_TTL]),
     );
     const dir = mkdtempSync(join(tmpdir(), "ke-graphql-"));
@@ -342,7 +341,7 @@ describe("createSchemaPlugin", () => {
     });
     cleanups.push(probe.cleanup);
     const artifactJson = serializeExtraction(
-      (await compile(createStoreQueryFn(probe.store), PREFIXES)).extraction,
+      (await compile(probe.store)).extraction,
       hashSources([MINIMAL_TTL]),
     );
     const dir = mkdtempSync(join(tmpdir(), "ke-graphql-"));
@@ -369,7 +368,7 @@ describe("createSchemaPlugin", () => {
     });
     cleanups.push(probe.cleanup);
     const artifactJson = serializeExtraction(
-      (await compile(createStoreQueryFn(probe.store), PREFIXES)).extraction,
+      (await compile(probe.store)).extraction,
       hashSources([MINIMAL_TTL]),
     );
     const dir = mkdtempSync(join(tmpdir(), "ke-graphql-"));

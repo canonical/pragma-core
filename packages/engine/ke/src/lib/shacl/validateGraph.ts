@@ -8,21 +8,47 @@ import type {
 } from "../types.js";
 import compilePath from "./compilePath.js";
 import compileValidation from "./compileValidation.js";
-import { DEFAULT_DISALLOWED, VARIABLE_PREFIX } from "./constants.js";
-import formatTerm from "./formatTerm.js";
+import { DEFAULT_DISALLOWED, SH, VARIABLE_PREFIX } from "./constants.js";
+import readResultKey from "./readResultKey.js";
+import readShapeIds from "./readShapeIds.js";
 import readShapes from "./readShapes.js";
 import readShapesGraph from "./readShapesGraph.js";
 import resolveProfile from "./resolveProfile.js";
 import type { CompiledQuery, ConstraintModel, SelectRunner } from "./types.js";
 
-/** Replaces `{?name}` and `{$name}` in a message with the row's values; `this` is the focus node. */
-function fillMessage(message: Term, row: TermBinding, focus: Term): Term {
+/**
+ * Fill the `{?name}` and `{$name}` placeholders of a message: `this` is the
+ * focus node, `value` the value and `path` the path; any other name is the
+ * row's variable (SPARQL constraints) or the constraint's parameter of that
+ * local name (core constraints, as `{$minCount}`). A placeholder with no
+ * value is removed, so no message is served with one unfilled.
+ */
+function fillMessage(
+  message: Term,
+  lookup: (name: string) => string | undefined,
+): Term {
   const value = message.value.replace(
     /\{[?$]([A-Za-z_]\w*)\}/g,
-    (whole, name: string) =>
-      (name === "this" ? focus : row[name])?.value ?? whole,
+    (_whole, name: string) => lookup(name) ?? "",
   );
   return { ...message, value };
+}
+
+/** The lookup of a core result's message placeholders. */
+function coreLookup(
+  constraint: ConstraintModel,
+  focus: Term,
+  value: Term | undefined,
+  path: ShaclPath | undefined,
+): (name: string) => string | undefined {
+  return (name) => {
+    if (name === "this") return focus.value;
+    if (name === "value") return value?.value;
+    if (name === "path") return path ? compilePath(path) : undefined;
+    return constraint.triples.find(
+      ({ predicate }) => predicate === `${SH}${name}`,
+    )?.object.value;
+  };
 }
 
 /** The path a result reports: an IRI the row names, or the shape's path. */
@@ -39,6 +65,7 @@ function readResultPath(
 function readResults(
   compiled: CompiledQuery,
   rows: TermBinding[],
+  sourceShapeId: string,
 ): ValidationResult[] {
   const { shape } = compiled;
   if (compiled.kind === "failure" && rows.length > 0) {
@@ -62,48 +89,41 @@ function readResults(
           component: constraint.component,
           severity: constraint.severity,
           sourceShape: shape.term,
+          sourceShapeId,
           sourceConstraint: constraint.source,
           messages: row.message
             ? [row.message]
             : constraint.messages.map((message) =>
-                fillMessage(message, row, focus),
+                fillMessage(message, (name) =>
+                  name === "this" ? focus.value : row[name]?.value,
+                ),
               ),
         },
       ];
     }
     const value = row[`${VARIABLE_PREFIX}value`];
+    const path = readResultPath(row[`${VARIABLE_PREFIX}path`], shape.path);
+    const lookup = coreLookup(constraint, focus, value, path);
     return [
       {
         focus,
-        path: readResultPath(row[`${VARIABLE_PREFIX}path`], shape.path),
+        path,
         ...(value ? { value } : {}),
         component: constraint.component,
         severity: constraint.severity,
         sourceShape: shape.term,
-        messages: constraint.messages,
+        sourceShapeId,
+        messages: constraint.messages.map((message) =>
+          fillMessage(message, lookup),
+        ),
       },
     ];
   });
 }
 
-/** The fields a result is ordered by, most significant first. */
-function readSortKey(result: ValidationResult): string[] {
-  const term = (value: Term | undefined) => (value ? formatTerm(value) : "");
-  return [
-    term(result.focus),
-    result.path ? compilePath(result.path) : "",
-    result.component,
-    term(result.value),
-    term(result.sourceShape),
-    term(result.sourceConstraint),
-    result.severity,
-    result.messages.map(formatTerm).join(" "),
-  ];
-}
-
 /** Orders results by focus node, path, component, value and source shape. */
 function compareResults(a: ValidationResult, b: ValidationResult): number {
-  const [left, right] = [readSortKey(a), readSortKey(b)];
+  const [left, right] = [readResultKey(a), readResultKey(b)];
   const index = left.findIndex(
     (field, position) => field !== right.at(position),
   );
@@ -127,13 +147,21 @@ export default function validateGraph(
 ): ValidationReport {
   const profile = resolveProfile(options.profile);
   const disallowed = profile.resolveDisallowed(options.conformanceDisallows);
-  const model = readShapes(readShapesGraph(shapes), profile);
+  const graph = readShapesGraph(shapes);
+  const model = readShapes(graph, profile);
+  const ids = readShapeIds(graph, model);
   const queries = compileValidation(model, {
     disallowed,
     focus: options.focus,
   });
   const results = queries
-    .flatMap((compiled) => readResults(compiled, data(compiled.query)))
+    .flatMap((compiled) =>
+      readResults(
+        compiled,
+        data(compiled.query),
+        ids.get(compiled.shape.key) as string,
+      ),
+    )
     .sort(compareResults);
   const requested = options.conformanceDisallows;
   const custom =

@@ -19,19 +19,29 @@ const field = (name: string, over: Partial<MappedField> = {}): MappedField => ({
 });
 
 describe("selectFactFields", () => {
-  it("keeps single-valued scalar fields, ordered by field name", () => {
+  it("keeps single-valued scalar fields, in the class's field order", () => {
     expect(
-      selectFactFields([
-        field("version"),
-        field("tags", { list: true }),
-        field("owner", { type: { kind: "type", name: "Person" } }),
-        field("Tier"),
-        field("count", { type: { kind: "scalar", name: "Int" } }),
-      ]),
+      selectFactFields(
+        [
+          uri("version"),
+          uri("tags"),
+          uri("owner"),
+          uri("Tier"),
+          uri("gone"),
+          uri("count"),
+        ],
+        [
+          field("count", { type: { kind: "scalar", name: "Int" } }),
+          field("tags", { list: true }),
+          field("owner", { type: { kind: "type", name: "Person" } }),
+          field("Tier"),
+          field("version"),
+        ],
+      ),
     ).toEqual([
+      { predicate: uri("version"), name: "version" },
       { predicate: uri("Tier"), name: "Tier" },
       { predicate: uri("count"), name: "count" },
-      { predicate: uri("version"), name: "version" },
     ]);
   });
 });

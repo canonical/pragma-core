@@ -15,3 +15,4 @@ export {
   OWL_CLASS_NODE,
   OWL_CLASS_PREFIXED,
 } from "./metaClass.js";
+export { default as orderClassFields } from "./orderClassFields.js";

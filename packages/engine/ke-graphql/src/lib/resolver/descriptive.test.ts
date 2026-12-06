@@ -23,7 +23,6 @@ import {
 import {
   type Lexical,
   resolveLabel,
-  resolveLiteral,
   resolveTitle,
   selectAnnotatedSource,
   selectDescriptivePredicates,
@@ -60,7 +59,7 @@ const propertyNode = (
   range: { kind: "scalar", xsd: `${XSD}string`, graphqlScalar: "String" },
   domains: [],
   functional: true,
-  classCardinality: new Map(),
+  classShapes: new Map(),
   isAnnotation: false,
   annotations: new Map(),
   ...over,
@@ -489,20 +488,5 @@ describe("selectSpeakingPredicate", () => {
 
   it("answers undefined when no predicate in the chain speaks", () => {
     expect(selectSpeakingPredicate(new Map(), [uri("a")])).toBeUndefined();
-  });
-});
-
-describe("resolveLiteral", () => {
-  it("prefers the language's literal, then falls back to any tag", () => {
-    const lexicals: Lexical[] = [
-      { value: "Porte", lang: "fr" },
-      { value: "Gate", lang: "en" },
-    ];
-    expect(resolveLiteral(lexicals, "en")).toBe("Gate");
-    expect(resolveLiteral(lexicals, "de")).toBe("Gate");
-  });
-
-  it("answers null for no literals at all", () => {
-    expect(resolveLiteral([], "en")).toBeNull();
   });
 });
