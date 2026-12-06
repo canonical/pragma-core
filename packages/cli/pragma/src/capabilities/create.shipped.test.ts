@@ -4,8 +4,8 @@
  * param, flag, completion and MCP schema.
  */
 
+import { projectGeneratorSurface } from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { projectGeneratorSurface } from "../../../prism/scripts/codegen.js";
 import { distribution } from "../../pragma.conf.js";
 
 describe("pragma's create declaration (PROTECTED)", () => {

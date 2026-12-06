@@ -6,12 +6,14 @@
  */
 
 import "./installDistribution.js";
-import { capabilities } from "../../prism/src/capabilities/index.js";
-import { bootRuntime } from "../../prism/src/kernel/runtime/boot.js";
-import { stableEvalCases } from "../../prism/src/testing/eval/cases/stable.js";
-import { runEvals } from "../../prism/src/testing/eval/harness.js";
-import { TEST_FLAGS } from "../../prism/src/testing/helpers/projectCli.js";
-import { projectMcp } from "../../prism/src/testing/helpers/projectMcp.js";
+import {
+  bootRuntime,
+  capabilities,
+  projectMcp,
+  runEvals,
+  stableEvalCases,
+  TEST_FLAGS,
+} from "@canonical/prism-cli/testing";
 import { readNounEvalCases } from "../src/testing/eval/cases/readNouns.js";
 
 const mcp = await projectMcp(capabilities);

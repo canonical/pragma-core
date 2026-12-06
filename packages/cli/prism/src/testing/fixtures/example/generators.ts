@@ -110,12 +110,20 @@ const card: GeneratorDefinition = {
         { label: "Big", value: "big" },
       ],
     },
+    {
+      name: "stamp",
+      message: "Stamp the card with its kind?",
+      type: "confirm",
+      default: true,
+    },
   ],
   generate: (answers) => {
     const root = answers.kind === "big" ? "cards/big" : "cards";
     return writeFile(
       join(root, `${String(answers.cardPath)}.card`),
-      `${String(answers.cardPath)}\n`,
+      answers.stamp === false
+        ? `${String(answers.cardPath)}\n`
+        : `${String(answers.cardPath)} (${String(answers.kind ?? "small")})\n`,
     );
   },
 };

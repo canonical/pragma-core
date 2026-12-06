@@ -11,7 +11,7 @@
 
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { projectGeneratorSurface } from "../../scripts/codegen.js";
+import { projectGeneratorSurface } from "../build/generatorSurface.js";
 import { installDistribution } from "../kernel/distribution/registry.js";
 import { testDistribution } from "./distribution.js";
 import {

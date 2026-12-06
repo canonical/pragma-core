@@ -31,12 +31,12 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  capabilities,
   checkModeFromEnv,
+  emitReference,
   projectGeneratorSurface,
   writeGeneratorSurface,
-} from "../../prism/scripts/codegen.js";
-import { capabilities } from "../../prism/src/capabilities/index.js";
-import { emitReference } from "../../prism/src/kernel/spec/emitReference.js";
+} from "@canonical/prism-cli/build";
 import { distribution } from "../pragma.conf.js";
 
 const scriptsUrl = new URL(".", import.meta.url);

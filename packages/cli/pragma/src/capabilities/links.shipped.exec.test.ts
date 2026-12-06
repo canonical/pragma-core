@@ -11,32 +11,32 @@
  * A cell that declares no `noun` is unseen. Each half has a negative control.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { declaredStories } from "../../../prism/src/capabilities/distribution.js";
-import { compileStoryModule } from "../../../prism/src/kernel/packs/compile.js";
-import { MAX_LIST_WINDOW } from "../../../prism/src/kernel/packs/paging.js";
+import type {
+  CapabilityModule,
+  PragmaRuntime,
+} from "@canonical/prism-cli/testing";
 import {
-  type LookupOutput,
-  listEntityNames,
-  resolveEntityIris,
-} from "../../../prism/src/kernel/packs/resolveEntity.js";
-import { nounsNamed } from "../../../prism/src/kernel/packs/storyRules.js";
-import {
+  bootRuntime,
+  buildFixtureRuntime,
+  compileStoryModule,
+  declaredStories,
   distributionSource,
   isNestedExpand,
+  type LookupOutput,
+  listEntityNames,
+  MAX_LIST_WINDOW,
   type NounLookups,
+  nounsNamed,
   type PackCellLink,
   type PackDefinition,
   type PackEntity,
   type PackList,
   type PackPage,
-} from "../../../prism/src/kernel/packs/types.js";
-import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
-import type { CapabilityModule } from "../../../prism/src/kernel/spec/types.js";
-import { buildFixtureRuntime } from "../../../prism/src/testing/helpers/packRuntime.js";
-import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
+  resolveEntityIris,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SOURCE = distributionSource("pragma.conf.ts");
 

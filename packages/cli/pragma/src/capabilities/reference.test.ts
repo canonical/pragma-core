@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { capabilities, emitReference } from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { capabilities } from "../../../prism/src/capabilities/index.js";
-import { emitReference } from "../../../prism/src/kernel/spec/emitReference.js";
 
 /** Read a committed reference page exactly as a consumer (or lychee) would. */
 function readCommitted(relPath: string): string {

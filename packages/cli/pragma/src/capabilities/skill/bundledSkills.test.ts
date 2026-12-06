@@ -29,26 +29,24 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dryRun } from "@canonical/task";
-import { runTask } from "@canonical/task/node";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { scopedChecks } from "../../../../prism/src/capabilities/doctor/checks/targetHealth.js";
+import type { GlobalFlags } from "@canonical/prism-cli/testing";
 import {
+  BIN_NAME,
+  bootRuntime,
+  bundledSkillsDir,
   composeSkills,
   detectSkills,
-  staleSkillLinks,
-} from "../../../../prism/src/capabilities/setup/operations/setupSkills.js";
-import {
-  bundledSkillsDir,
   discoverSkills,
   globalSkillRoots,
   installedSkillsDir,
   parseFrontmatter,
-} from "../../../../prism/src/capabilities/skill/discover.js";
-import { BIN_NAME } from "../../../../prism/src/constants.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
-import { runCli } from "../../../../prism/src/testing/helpers/runCli.js";
+  runCli,
+  scopedChecks,
+  staleSkillLinks,
+} from "@canonical/prism-cli/testing";
+import { dryRun } from "@canonical/task";
+import { runTask } from "@canonical/task/node";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
 

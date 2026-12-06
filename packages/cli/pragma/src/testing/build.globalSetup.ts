@@ -4,7 +4,7 @@
  */
 
 import { fileURLToPath } from "node:url";
-import { buildPackageDist } from "../../../prism/src/testing/build.globalSetup.js";
+import { buildPackageDist } from "@canonical/prism-cli/testing/global-setup/build";
 
 export default function setup(): void {
   buildPackageDist(

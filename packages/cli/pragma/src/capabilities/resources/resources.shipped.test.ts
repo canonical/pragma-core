@@ -5,17 +5,17 @@
  * prism over an example graph; these cases pin what pragma ships.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../../../prism/src/capabilities/index.js";
+import type { McpListable } from "@canonical/prism-cli/testing";
 import {
   buildResourceList,
+  capabilities,
   collectListable,
   completionWeights,
+  projectMcp,
   rankUriCompletions,
-} from "../../../../prism/src/capabilities/resources/provider.js";
-import { readPackIndex } from "../../../../prism/src/kernel/completion/entitySource.js";
-import type { McpListable } from "../../../../prism/src/kernel/spec/types.js";
-import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
+  readPackIndex,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * An abox individual of the shipped graph and the tbox class it instantiates,

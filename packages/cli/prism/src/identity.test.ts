@@ -1,7 +1,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { pathToFileURL } from "node:url";
 import chalk from "chalk";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { installDistribution } from "./kernel/distribution/registry.js";

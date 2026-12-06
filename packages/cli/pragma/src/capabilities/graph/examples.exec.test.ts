@@ -12,14 +12,18 @@
  * that reads it as one.
  */
 
+import type {
+  InspectResult,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  capabilities,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../../../prism/src/capabilities/index.js";
-import { verbKey } from "../../../../prism/src/kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
-import type { InspectResult } from "../../../../prism/src/kernel/runtime/readEntity.js";
-import type { PragmaRuntime } from "../../../../prism/src/kernel/runtime/types.js";
-import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
-import { TEST_FLAGS } from "../../../../prism/src/testing/helpers/projectCli.js";
 
 /** The graph noun as this distribution registers it — worded with its examples. */
 const graphModule = capabilities.find(

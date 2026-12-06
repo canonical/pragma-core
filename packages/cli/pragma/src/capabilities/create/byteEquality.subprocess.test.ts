@@ -22,14 +22,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../../..");
 const pragmaBin = join(repoRoot, "packages/cli/pragma/src/index.ts");
 const summonCore = join(repoRoot, "packages/summon/core/dist/esm/index.js");
-const pickGen = join(
-  here,
-  "../../../../prism/src/capabilities/create/pickGenerator.ts",
-);
-const installDistribution = join(
-  here,
-  "../../../scripts/installDistribution.ts",
-);
+/**
+ * prism's entries and pragma's configuration, resolved here so the spawned
+ * script loads ONE copy of the program: the one these tests resolve.
+ */
+const prismRun = import.meta.resolve("@canonical/prism-cli/run");
+const prismTesting = import.meta.resolve("@canonical/prism-cli/testing");
+const pragmaConf = new URL("../../../pragma.conf.ts", import.meta.url).href;
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-xbin-"));
 
 function snapshot(dir: string): Map<string, string> {
@@ -68,8 +67,10 @@ describe("cross-binary byte-equality (PROTECTED)", () => {
     writeFileSync(
       script,
       `
-import ${JSON.stringify(`file://${installDistribution}`)};
-import { pickGenerator } from ${JSON.stringify(`file://${pickGen}`)};
+import { installDistribution } from ${JSON.stringify(prismRun)};
+import { distribution } from ${JSON.stringify(pragmaConf)};
+installDistribution(distribution);
+const { pickGenerator } = await import(${JSON.stringify(prismTesting)});
 import { execute, autoPrompt, runGeneratorTask, createGeneratorStamp, createStampOnEffectStart } from ${JSON.stringify(`file://${summonCore}`)};
 const dir = process.argv[2];
 const answers = { componentPath: "src/components/Button", withStyles: true, withStories: true, withSsrTests: true };

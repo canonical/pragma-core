@@ -11,16 +11,20 @@
  * "did you mean?" suggestions like every declared lookup.
  */
 
+import type {
+  LookupOutput,
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  buildFixtureRuntime,
+  compilePack,
+  DEFAULT_PREFIX_MAP,
+  declaredStories,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { declaredStories } from "../../../prism/src/capabilities/distribution.js";
-import { compilePack } from "../../../prism/src/kernel/packs/compile.js";
-import type { LookupOutput } from "../../../prism/src/kernel/packs/resolveEntity.js";
-import type { PackPage } from "../../../prism/src/kernel/packs/types.js";
-import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
-import { DEFAULT_PREFIX_MAP } from "../../../prism/src/kernel/render/prefixes.js";
-import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
-import type { VerbSpec } from "../../../prism/src/kernel/spec/types.js";
-import { buildFixtureRuntime } from "../../../prism/src/testing/helpers/packRuntime.js";
 
 const tierPack = declaredStories.get("tier");
 if (!tierPack) {

@@ -105,6 +105,32 @@ describe("create over declared generators (PROTECTED)", () => {
     });
   });
 
+  it("asks for a reinstall when a generator package is missing", async () => {
+    const { installedDistribution } = await import(
+      "../../kernel/distribution/registry.js"
+    );
+    const distribution = installedDistribution() as {
+      loadGenerators?: () => Promise<unknown>;
+    };
+    const original = distribution.loadGenerators;
+    distribution.loadGenerators = () =>
+      Promise.reject(
+        Object.assign(new Error("Cannot find package '@example/notes'"), {
+          code: "ERR_MODULE_NOT_FOUND",
+        }),
+      );
+    try {
+      await expect(pickGenerator("note/plain")).rejects.toMatchObject({
+        code: "UNSUPPORTED",
+        recovery: {
+          message: "Reinstall recipes to restore its generator packages.",
+        },
+      });
+    } finally {
+      distribution.loadGenerators = original;
+    }
+  });
+
   it("writes the chosen leaf, dropping the choice from the answers", async () => {
     const cwd = freshCwd();
     await create(

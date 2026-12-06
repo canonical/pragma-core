@@ -13,38 +13,34 @@
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { configModule } from "../../../../prism/src/capabilities/config/index.js";
-import { capabilities } from "../../../../prism/src/capabilities/index.js";
-import { infoModule } from "../../../../prism/src/capabilities/info/index.js";
-import { sourcesModule } from "../../../../prism/src/capabilities/sources/index.js";
-import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
-import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
+import type { VerbSpec } from "@canonical/prism-cli/testing";
 import {
+  assertCliMcpParity,
+  bootFixtureRuntime,
+  bootRuntime,
+  capabilities,
+  configModule,
+  executeVerb,
+  type FixtureGraph,
+  infoModule,
+  JSON_FLAGS,
   listVerbs,
   liveVerbs,
   lookupVerbs,
-} from "../../../../prism/src/testing/behavioral/liveReadSurface.js";
+  NO_MUTATION,
+  noticeOf,
+  projectMcp,
+  sourcesModule,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   fixtureEffectsModule,
   touchPath,
-} from "../../../../prism/src/testing/fixtures/fixtureCapability.js";
+} from "../fixtures/fixtureCapability.js";
 import {
   ALL_VISIBLE_CONFIG,
   CANONICAL_TTL,
-} from "../../../../prism/src/testing/fixtures/graph/canonical.js";
-import {
-  bootFixtureRuntime,
-  type FixtureGraph,
-} from "../../../../prism/src/testing/helpers/fixtureGraph.js";
-import {
-  assertCliMcpParity,
-  JSON_FLAGS,
-  NO_MUTATION,
-  noticeOf,
-} from "../../../../prism/src/testing/helpers/parity.js";
-import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
+} from "../fixtures/graph/canonical.js";
 
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-parity-"));
 

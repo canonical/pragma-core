@@ -70,5 +70,5 @@ function comparePrerelease(candidate: string, baseline: string): number {
 function prereleaseIdentifiers(version: string): readonly string[] {
   const match =
     /-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)(?:\+[0-9A-Za-z-]+)?$/.exec(version);
-  return match === null ? [] : match[1]!.split(".");
+  return match === null ? [] : (match[1] ?? "").split(".");
 }

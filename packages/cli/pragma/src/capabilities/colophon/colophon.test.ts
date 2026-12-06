@@ -16,28 +16,26 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { collectColophon } from "../../../../prism/src/capabilities/colophon/collectColophon.js";
-import { colophonFormatters } from "../../../../prism/src/capabilities/colophon/colophon.render.js";
-import { colophonModule } from "../../../../prism/src/capabilities/colophon/index.js";
-import type { ColophonData } from "../../../../prism/src/capabilities/colophon/types.js";
-import { PragmaError } from "../../../../prism/src/kernel/error/PragmaError.js";
-import { parsePackDefinition } from "../../../../prism/src/kernel/packs/schema.js";
-import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
-import {
-  emitSurface,
-  emitVerb,
-} from "../../../../prism/src/kernel/spec/emitSurface.js";
-import {
-  assertConforms,
-  type Covenant,
-} from "../../../../prism/src/kernel/spec/surfaceConformance.js";
 import type {
+  ColophonData,
   GlobalFlags,
   VerbSpec,
-} from "../../../../prism/src/kernel/spec/types.js";
-import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
+} from "@canonical/prism-cli/testing";
+import {
+  assertConforms,
+  bootRuntime,
+  type Covenant,
+  collectColophon,
+  colophonFormatters,
+  colophonModule,
+  emitSurface,
+  emitVerb,
+  executeVerb,
+  PragmaError,
+  parsePackDefinition,
+  projectMcp,
+} from "@canonical/prism-cli/testing";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 /** The committed covenant, read from disk exactly as a consumer would. */
 const golden = JSON.parse(

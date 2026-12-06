@@ -333,14 +333,7 @@ const STRUCTURE = [
     at: "create <TAB>",
     words: [BIN_NAME, "create", ""],
     cword: 2,
-    offers: [
-      "application",
-      "component",
-      "desk",
-      "package",
-      "page",
-      "playground",
-    ],
+    offers: ["card", "note"],
   },
   {
     at: "--format <TAB>",
@@ -543,14 +536,7 @@ describe.skipIf(!hasShell("fish"))(
       },
       {
         line: `${BIN_NAME} create `,
-        offers: [
-          "application",
-          "component",
-          "desk",
-          "package",
-          "page",
-          "playground",
-        ],
+        offers: ["card", "note"],
       },
       // fish's own inline convention: it returns the whole `--flag=value` word,
       // not the bare value bash offers. Assert what fish returns.

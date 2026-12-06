@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { embeddedManifest } from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { embeddedManifest } from "../../../../prism/src/kernel/runtime/graphpack/embedded.js";
 
 /**
  * The store-boot path at the PROCESS BOUNDARY: whether oxigraph's WASM and the

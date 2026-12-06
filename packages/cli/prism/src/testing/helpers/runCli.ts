@@ -16,23 +16,21 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { distribution as bareDistribution } from "../../../prism.conf.js";
 import { BIN_NAME } from "../../constants.js";
+import { PRISM_ROOT } from "../prismRoot.js";
 
 /**
  * The shipped entry the perf `globalSetup` guarantees exists before tests run —
  * the `bin` the published package points at, run the way a consumer runs it.
  */
-const SHIPPED_ENTRY = fileURLToPath(
-  new URL("../../../dist/src/bin.js", import.meta.url),
-);
+const SHIPPED_ENTRY = join(PRISM_ROOT, "dist/src/bin.js");
 
 /**
  * The test entry, for fast source-mode spawns (no rebuild): it runs the
  * program as the distribution the suite installs (`testing/distribution.ts`).
  */
-const SOURCE_ENTRY = fileURLToPath(new URL("../entry.ts", import.meta.url));
+const SOURCE_ENTRY = join(PRISM_ROOT, "src/testing/entry.ts");
 
 /** Options for {@link runCli}. */
 export interface RunCliOptions {

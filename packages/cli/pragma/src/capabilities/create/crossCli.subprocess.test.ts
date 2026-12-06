@@ -39,6 +39,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CREATE_BINDINGS } from "@canonical/prism-cli/testing";
 import {
   CONFORMANCE_FIXTURES,
   type ConformanceFixture,
@@ -51,8 +52,7 @@ import {
   type TreeSnapshot,
 } from "@canonical/summon-core/testing";
 import { describe, expect, it } from "vitest";
-import { CREATE_BINDINGS } from "../../../../prism/src/capabilities/create/constants.js";
-import { blankCanonicalRanges } from "../../../../prism/src/testing/helpers/blankCanonicalRanges.js";
+import { blankCanonicalRanges } from "../../testing/helpers/blankCanonicalRanges.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../../..");
@@ -306,7 +306,7 @@ function generatorStructure(help: string): HelpSection[] {
 async function paritySet(commandPath: string): Promise<Set<string>> {
   const [{ buildOptionInfo }, { pickGenerator }] = await Promise.all([
     import("@canonical/summon-core/projection"),
-    import("../../../../prism/src/capabilities/create/pickGenerator.js"),
+    import("@canonical/prism-cli/testing"),
   ]);
   const set = new Set(["--dry-run", "--undo", "--yes"]);
   for (const prompt of (await pickGenerator(commandPath)).prompts) {
@@ -363,9 +363,7 @@ describe("cross-CLI conformance matrix (PROTECTED)", () => {
   for (const fixture of FIXTURES) {
     it(`${fixture.name}: summon bin ≡ pragma compiled binary ≡ the reference`, async () => {
       const commandPath = commandPathOf(fixture.generator);
-      const { pickGenerator } = await import(
-        "../../../../prism/src/capabilities/create/pickGenerator.js"
-      );
+      const { pickGenerator } = await import("@canonical/prism-cli/testing");
       const generator = await pickGenerator(commandPath);
 
       // The one argv, derived from the shared answers.

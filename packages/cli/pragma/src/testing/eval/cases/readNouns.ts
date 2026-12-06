@@ -12,15 +12,17 @@
  */
 
 import assert from "node:assert/strict";
-import { capabilities } from "../../../../../prism/src/capabilities/index.js";
-import type { EvalCase } from "../../../../../prism/src/testing/eval/harness.js";
+import type { EvalCase } from "@canonical/prism-cli/testing";
+import {
+  bootFixtureRuntime,
+  capabilities,
+  projectMcp,
+} from "@canonical/prism-cli/testing";
 import {
   ALL_VISIBLE_CONFIG,
   CANONICAL_CONFIG,
   CANONICAL_TTL,
-} from "../../../../../prism/src/testing/fixtures/graph/canonical.js";
-import { bootFixtureRuntime } from "../../../../../prism/src/testing/helpers/fixtureGraph.js";
-import { projectMcp } from "../../../../../prism/src/testing/helpers/projectMcp.js";
+} from "../../fixtures/graph/canonical.js";
 
 /** Run one case's body against a fresh canonical fixture, always disposing. */
 async function withCanonicalFixture(

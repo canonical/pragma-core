@@ -23,10 +23,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { PACKAGE_NAME } from "../../constants.js";
+import { resolve } from "node:path";
 import type { ConfigLayers } from "../../kernel/config/types.js";
 import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";

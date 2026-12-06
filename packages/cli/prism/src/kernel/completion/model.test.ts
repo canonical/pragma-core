@@ -469,26 +469,21 @@ describe("mounted create completion — literal candidate pins (PROTECTED)", () 
   // through the real resolver, shellDrive noun-tier style — the segment
   // descent (parse.ts children walk) and a leaf's registered flags.
 
-  it("segment tier: `create component <TAB>` offers exactly the framework segments", async () => {
+  it("segment tier: `create note <TAB>` offers exactly the style segments", async () => {
     const { runComplete } = await import("./complete.js");
-    expect(
-      await runComplete(["create", "component", ""], capabilities),
-    ).toEqual(["lit", "react", "svelte"]);
-    expect(
-      await runComplete(["create", "application", ""], capabilities),
-    ).toEqual(["react", "svelte"]);
+    expect(await runComplete(["create", "note", ""], capabilities)).toEqual([
+      "fancy",
+      "plain",
+    ]);
   });
 
-  it("namespace flag tier: `create component --<TAB>` offers NO leaf prompt or mutation flags", async () => {
+  it("namespace flag tier: `create note --<TAB>` offers NO leaf prompt or mutation flags", async () => {
     const { runComplete } = await import("./complete.js");
     // Prompt AND mutation flags are registered on the LEAVES; a pre-segment
-    // offer completes orderings Commander rejects (`create component
-    // --use-ts-stories svelte` and `create component --dry-run react` both
-    // exit 2 as unknown options). Until a framework segment is typed, only
-    // the global tier is offered.
-    expect(
-      await runComplete(["create", "component", "--"], capabilities),
-    ).toEqual([
+    // offer completes orderings Commander rejects (`create note --shout
+    // fancy` exits 2 as an unknown option). Until a style segment is typed,
+    // only the global tier is offered.
+    expect(await runComplete(["create", "note", "--"], capabilities)).toEqual([
       "--detail",
       "--format",
       "--help",
@@ -498,50 +493,33 @@ describe("mounted create completion — literal candidate pins (PROTECTED)", () 
     ]);
   });
 
-  it("leaf flag tier: `create component react --<TAB>` offers the REGISTERED flags", async () => {
+  it("leaf flag tier: `create note plain --<TAB>` offers the REGISTERED flags", async () => {
     const { runComplete } = await import("./complete.js");
-    // The leaf's prompt-derived flags in their registered spelling (--no-
-    // forms for default-true confirms, --component-path for the positional
-    // prompt — addPromptOptions registers EVERY prompt as an option), the
-    // mutation trio, and the root globals — as literals, so dropping the
-    // framework positional's values or a leaf prompt flag goes red instead
-    // of silently green.
-    expect(
-      await runComplete(["create", "component", "react", "--"], capabilities),
-    ).toEqual([
-      "--component-path",
+    // The leaf's prompt-derived flags in their registered spelling
+    // (--note-path for the positional prompt — addPromptOptions registers
+    // EVERY prompt as an option), the mutation trio, and the root globals —
+    // as literals, so dropping the style positional's values or a leaf
+    // prompt flag goes red instead of silently green.
+    const plain = [
       "--detail",
       "--dry-run",
       "--format",
       "--help",
       "--no-headers",
-      "--no-with-ssr-tests",
-      "--no-with-stories",
-      "--no-with-styles",
+      "--note-path",
       "--quiet",
+      "--title",
       "--undo",
       "--verbose",
       "--yes",
-    ]);
-    // Svelte's leaf carries its own extra flag — per-leaf, not unioned.
+    ];
     expect(
-      await runComplete(["create", "component", "svelte", "--"], capabilities),
-    ).toEqual([
-      "--component-path",
-      "--detail",
-      "--dry-run",
-      "--format",
-      "--help",
-      "--no-headers",
-      "--no-with-ssr-tests",
-      "--no-with-stories",
-      "--no-with-styles",
-      "--quiet",
-      "--undo",
-      "--use-ts-stories",
-      "--verbose",
-      "--yes",
-    ]);
+      await runComplete(["create", "note", "plain", "--"], capabilities),
+    ).toEqual(plain);
+    // The fancy leaf carries its own extra flag — per-leaf, not unioned.
+    expect(
+      await runComplete(["create", "note", "fancy", "--"], capabilities),
+    ).toEqual([...plain, "--shout"].sort());
   });
 });
 

@@ -21,30 +21,26 @@
  * list budget does it, for the reasons given there.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  declaredStories,
-  storyModules,
-} from "../../../prism/src/capabilities/distribution.js";
-import { graphModule } from "../../../prism/src/capabilities/graph/index.js";
-import {
-  DETAIL_LEVELS,
-  type DetailLevel,
-} from "../../../prism/src/constants.js";
-import { MAX_LIST_WINDOW } from "../../../prism/src/kernel/packs/paging.js";
-import {
-  GLOB_EXPANSION_CAP,
-  type LookupOutput,
-} from "../../../prism/src/kernel/packs/resolveEntity.js";
-import type { PackPage } from "../../../prism/src/kernel/packs/types.js";
-import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
 import type {
   CapabilityModule,
+  PackPage,
+  PragmaRuntime,
   VerbSpec,
-} from "../../../prism/src/kernel/spec/types.js";
-import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
+} from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  DETAIL_LEVELS,
+  type DetailLevel,
+  declaredStories,
+  GLOB_EXPANSION_CAP,
+  graphModule,
+  type LookupOutput,
+  MAX_LIST_WINDOW,
+  storyModules,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The ceiling on ONE looked-up entity, in bytes, per level.
