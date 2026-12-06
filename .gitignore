@@ -83,6 +83,9 @@ env[23]/
 # Project-specific ignores
 js/app.js.map
 static/js/modules
+# Generated from package.json by the package's build:version script, so a
+# build can never leave the release tree dirty.
+packages/tokens/lsp/src/version.json
 
 # NX cache
 .nx/

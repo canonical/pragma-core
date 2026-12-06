@@ -50,18 +50,19 @@
     "dist"
   ],
   "scripts": {
-    "build": "jq '{version}' package.json > src/version.json && bun run build:tsc",
+    "build": "bun run build:version && bun run build:tsc",
+    "build:version": "jq '{version}' package.json > src/version.json",
     "build:all": "bun run build",
     "build:tsc": "tsc -p tsconfig.build.json",
-    "check": "bun run check:biome && bun run check:ts && bun run check:webarchitect",
+    "check": "bun run check:biome && bun run build:version && bun run check:ts && bun run check:webarchitect",
     "check:webarchitect": "webarchitect library",
-    "check:fix": "bun run check:biome:fix && bun run check:ts",
+    "check:fix": "bun run check:biome:fix && bun run build:version && bun run check:ts",
     "check:biome": "biome check",
     "check:biome:fix": "biome check --write",
     "check:ts": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test": "bun run build:version && vitest run",
+    "test:watch": "bun run build:version && vitest",
+    "test:coverage": "bun run build:version && vitest run --coverage"
   },
   "dependencies": {
     "@canonical/token-types": "^0.50.0",

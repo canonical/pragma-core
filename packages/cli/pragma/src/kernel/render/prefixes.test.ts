@@ -1,6 +1,8 @@
+import {
+  DEFAULT_PREFIX_MAP,
+  embeddedManifest,
+} from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { embeddedManifest } from "../runtime/graphpack/embedded.js";
-import { DEFAULT_PREFIX_MAP } from "./prefixes.js";
 
 describe("DEFAULT_PREFIX_MAP", () => {
   it("is the standard RDF vocabulary plus the distribution's declared namespaces", () => {

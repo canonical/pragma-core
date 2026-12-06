@@ -1,34 +1,13 @@
+#!/usr/bin/env node
+
 /**
- * Public, types-only API surface for `@canonical/pragma-cli`.
+ * CLI entry point for `pragma`: hands this distribution's data to the program.
  *
- * Per the tool-ts convention this barrel exports types only — no runtime
- * values cross the package boundary. Consumers (and the surface emitter's
- * golden) depend on the grammar and cross-cutting shapes, never on internal
- * command builders, projectors, or infrastructure.
- *
- * @module
+ * The distribution is inert data (`pragma.conf.ts`); the program loads behind
+ * `run`, after the distribution is installed.
  */
 
-export type {
-  Capability,
-  CapabilityModule,
-  Channel,
-  DetailLevel,
-  DisclosureSpec,
-  ErrorCode,
-  ErrorEnvelope,
-  ErrorPayload,
-  Example,
-  Formatters,
-  McpAnnotations,
-  OutputFormat,
-  PackDeclaration,
-  PackSource,
-  ParamComplete,
-  ParamSpec,
-  PragmaConfig,
-  PragmaErrorData,
-  Recovery,
-  SuccessEnvelope,
-  VerbSpec,
-} from "./types.js";
+import { run } from "@canonical/prism-cli/run";
+import { distribution } from "../pragma.conf.js";
+
+await run(distribution);

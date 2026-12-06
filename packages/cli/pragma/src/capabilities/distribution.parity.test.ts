@@ -9,18 +9,22 @@
  * `detailed` → dos + donts). `cs:extends` stays the raw IRI in data.
  */
 
+import type {
+  LookupOutput,
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  buildFixtureRuntime,
+  compilePack,
+  DEFAULT_PREFIX_MAP,
+  declaredStories,
+  distributionSource,
+  parsePackDefinition,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compilePack } from "../kernel/packs/compile.js";
-import type { LookupOutput } from "../kernel/packs/resolveEntity.js";
-import { parsePackDefinition } from "../kernel/packs/schema.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { distributionSource } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { DEFAULT_PREFIX_MAP } from "../kernel/render/prefixes.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { declaredStories } from "./distribution.js";
 
 const standardPack = declaredStories.get("standard");
 if (!standardPack) {

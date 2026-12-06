@@ -26,15 +26,20 @@
  * upstream, rename one, retire a duplicate, and these assertions follow.
  */
 
+import type {
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  declaredStories,
+  MAX_LIST_WINDOW,
+  storyModules,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
 
 const story = declaredStories.get("block");
 if (!story?.lookup)

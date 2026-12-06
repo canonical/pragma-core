@@ -8,7 +8,7 @@ Read the top-level `.kb/agents.md` file before continuing below.
 
 The design-system knowledge graph is assembled from packs: the design-system, anatomy, token-ontology and code-standards models under `packages/semantics/`, and the implementations pack, which is read from `canonical/pragma-web`. `packages/cli/pragma/pragma.conf.ts` declares which packs the tool uses and where each comes from.
 
-The tool answers store-backed reads offline from a committed snapshot of those packs, the `*.generated.ts` files in `packages/cli/pragma/src/kernel/runtime/graphpack/embedded/`. The snapshot's manifest records where each pack was resolved from. The release workflow rebuilds the snapshot, so a release ships a graph current with its own tag.
+The tool answers store-backed reads offline from a committed snapshot of those packs, the `*.generated.ts` files in `packages/cli/pragma/src/embedded/`, which `pragma.conf.ts` hands to the program as its `embedded` snapshot. The snapshot's manifest records where each pack was resolved from. The release workflow rebuilds the snapshot, so a release ships a graph current with its own tag.
 
 # Important
 

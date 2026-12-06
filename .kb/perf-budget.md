@@ -6,7 +6,7 @@ Read the top-level `.kb/agents.md` file before continuing below.
 
 # Overview
 
-The protected perf tests in `packages/cli/pragma/src/testing/perf/` spawn the shipped entry the way a consumer does (`node dist/src/bin.js`), discard warm-up runs, and assert the median and 95th percentile against the ceilings in `src/testing/perf/budgets.ts`. [`packages/cli/pragma/BUDGETS.md`](../packages/cli/pragma/BUDGETS.md) explains the budgets and how they were derived.
+The protected perf tests in `packages/cli/pragma/src/testing/perf/` spawn the shipped entry the way a consumer does (`node dist/src/index.js`), discard warm-up runs, and assert the median and 95th percentile against the ceilings in `src/testing/perf/budgets.ts`. [`packages/cli/pragma/BUDGETS.md`](../packages/cli/pragma/BUDGETS.md) explains the budgets and how they were derived.
 
 # Important
 

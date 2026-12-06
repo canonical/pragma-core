@@ -21,7 +21,7 @@ Prepares a checked-out Bun and Lerna monorepo for a job: Node, Bun, caches, inst
 - Installs Node (`actions/setup-node`) and the Bun version named in the caller's `.bun-version`.
 - Restores and saves two caches, `node_modules` and Bun's global cache, and restores a third, the Nx cache in `/tmp/nx-remote-cache`: the exact commit's entry, else the newest entry of the branch, then of the base branch and `main`. Keys carry the runner OS release.
 - The Nx cache server touches every entry it serves, so an entry's file time is its last use.
-- Sets `OS_VERSION`, `NX_SELF_HOSTED_REMOTE_CACHE_SERVER` and `NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN` in the job environment.
+- Sets `NX_SELF_HOSTED_REMOTE_CACHE_SERVER` and `NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN` in the job environment.
 - Runs `bun install --ignore-scripts` twice and fails if `bun.lock` changed.
 - Starts a local Nx cache server on port 9876 for the rest of the job.
 - Runs `build-command`.

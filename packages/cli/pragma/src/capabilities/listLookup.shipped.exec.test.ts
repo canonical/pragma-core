@@ -37,23 +37,29 @@
  * FAIL. A guard whose failing case no longer fails is worse than no guard.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compileStoryModule } from "../kernel/packs/compile.js";
-import { DEFAULT_LIST_LIMIT, MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
-import { listEntityNames } from "../kernel/packs/resolveEntity.js";
+import type {
+  CapabilityModule,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  buildFixtureRuntime,
+  compactUri,
+  compileStoryModule,
+  DEFAULT_LIST_LIMIT,
+  DEFAULT_PREFIX_MAP,
+  declaredStories,
   distributionSource,
+  listEntityNames,
+  MAX_LIST_WINDOW,
   type PackDefinition,
   type PackPage,
-} from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { compactUri, DEFAULT_PREFIX_MAP } from "../kernel/render/index.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../kernel/spec/types.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
+  storyModules,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /** The provenance label the distribution's own compiled stories carry. */
 const SOURCE = distributionSource("pragma.conf.ts");
