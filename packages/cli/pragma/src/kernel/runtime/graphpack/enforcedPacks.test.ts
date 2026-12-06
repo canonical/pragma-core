@@ -1,14 +1,20 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { createStore, type Store } from "@canonical/ke";
+import {
+  createStore,
+  DEFINITIONS_GRAPH,
+  type SourceSpec,
+  type Store,
+  type ValidationMode,
+} from "@canonical/ke";
 import {
   type CompilerResult,
   compile,
   executeLocal,
   storeRefusal,
 } from "@canonical/ke-graphql";
-import { type GraphQLField, isObjectType, parse, print, visit } from "graphql";
+import { type GraphQLField, isObjectType } from "graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -34,33 +40,24 @@ const turtleUnder = (dir: string): string[] =>
         })
     : [];
 
-/** The definitions and the data of every pack. */
-const sources = (): string[] =>
+/**
+ * The definitions of every pack, loaded into the definitions graph so the
+ * schema reads its classes and properties from them alone, and, unless
+ * `data` is false, every pack's data.
+ */
+const sources = (data = true): SourceSpec[] =>
   Object.entries(PACKS).flatMap(([pack, file]) => {
     const definitions = dirname(
       createRequire(import.meta.url).resolve(`${pack}/definitions/${file}`),
     );
     return [
-      ...turtleUnder(definitions),
-      ...turtleUnder(join(definitions, "..", "data")),
+      ...turtleUnder(definitions).map((path) => ({
+        patterns: [path],
+        graph: DEFINITIONS_GRAPH,
+      })),
+      ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
     ];
   });
-
-/**
- * An SDL with its descriptions left out. `cs:code` is both a property of
- * the code-standards ontology and a category in its data, so the data adds
- * a definition to the property: a description, never a type, comes from
- * the data there.
- */
-const withoutDescriptions = (sdl: string): string =>
-  print(
-    visit(parse(sdl), {
-      enter: (node) =>
-        "description" in node && node.description
-          ? { ...node, description: undefined }
-          : undefined,
-    }),
-  );
 
 /** Whether a field was made non-null by a requirement. */
 const isPromoted = (field: GraphQLField<unknown, unknown>): boolean =>
@@ -78,8 +75,8 @@ describe("the packs' graph on a store that enforces its shapes", () => {
 
   afterAll(() => store.dispose());
 
-  it("conforms, so it is served", () => {
-    expect(storeRefusal(store)).toBeUndefined();
+  it("conforms and hides no instance, so it is served", async () => {
+    expect(await storeRefusal(store, compiled.schema)).toBeUndefined();
   });
 
   it("answers every promoted field of every instance with a value", async () => {
@@ -137,19 +134,53 @@ describe("the packs' graph on a store that enforces its shapes", () => {
     expect(checked).toBeGreaterThan(100);
   }, 120_000);
 
-  it("prints the same schema from the definitions alone", async () => {
-    const definitionsOnly = await createStore({
-      sources: sources().filter((path) => !/[\\/]data[\\/]/.test(path)),
-      validation: "enforce",
-    });
-    try {
-      const alone = (await compile(definitionsOnly)).sdl;
-      expect(alone.split("\n\n")[0]).toBe(compiled.sdl.split("\n\n")[0]);
-      expect(withoutDescriptions(alone)).toBe(
-        withoutDescriptions(compiled.sdl),
-      );
-    } finally {
-      definitionsOnly.dispose();
+  it.each<ValidationMode>(["enforce", "report"])(
+    "prints the same schema from the definitions alone under %s",
+    async (validation) => {
+      const compileFrom = async (data: boolean) => {
+        const each = await createStore({ sources: sources(data), validation });
+        try {
+          return (await compile(each)).sdl;
+        } finally {
+          each.dispose();
+        }
+      };
+      const alone = await compileFrom(false);
+      expect(alone.length).toBeGreaterThan(0);
+      expect(await compileFrom(true)).toBe(alone);
+    },
+    120_000,
+  );
+
+  it("answers node(id:) for every IRI of the store, every promoted field included", async () => {
+    const subjects = await store.query(
+      "SELECT DISTINCT ?s WHERE { ?s ?p ?o FILTER(isIRI(?s)) }" as never,
+    );
+    const iris =
+      subjects.type === "select"
+        ? subjects.termBindings.flatMap((row) => row.s?.value ?? [])
+        : [];
+    const fragments = [...compiled.mapped.types.values()]
+      .flatMap((type) => {
+        const graphqlType = compiled.schema.getType(type.graphqlName);
+        if (!isObjectType(graphqlType) || type.embeddable) return [];
+        const promoted = Object.values(graphqlType.getFields())
+          .filter(isPromoted)
+          .map((field) => field.name);
+        return promoted.length > 0
+          ? [`... on ${type.graphqlName} { ${promoted.join(" ")} }`]
+          : [];
+      })
+      .join(" ");
+    for (let at = 0; at < iris.length; at += 250) {
+      const batch = iris.slice(at, at + 250);
+      const result = await executeLocal({
+        schema: compiled.schema,
+        source: `{ ${batch.map((iri, i) => `n${i}: node(id: ${JSON.stringify(iri)}) { __typename ${fragments} }`).join(" ")} }`,
+        contextValue: compiled.createContext(store),
+      });
+      expect((result as { errors?: unknown[] }).errors).toBeUndefined();
     }
+    expect(iris.length).toBeGreaterThan(1000);
   }, 120_000);
 });
