@@ -25,5 +25,12 @@ export default defineConfig({
       "../prism/src/testing/setupOfflineRegistry.ts",
     ],
     environment: "node",
+    // Nearly every case here boots pragma's whole shipped graph (the embedded
+    // snapshot, ~30,000 triples), and this suite now runs beside prism's in
+    // the same workspace run, so a cold boot is regularly past vitest's 5 s
+    // default on a busy runner. The ceiling is for the boot, not for slowness:
+    // a case that needs longer still sets its own.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
   },
 });
