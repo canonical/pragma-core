@@ -14,12 +14,12 @@ import { createTestStore } from "@canonical/ke/testing";
 import { compile, createStoreQueryFn } from "@canonical/ke-graphql";
 import { buildSchema, graphql } from "graphql";
 import { describe, expect, it } from "vitest";
-import { selectEverything } from "../../lib/conformance/checkContractFields.js";
+import { selectEverything } from "../../conformance/checkContractFields.js";
 import {
   CONFORMANCE_CORPUS,
   checkContractFields,
   checkCorpusSlots,
-} from "../../lib/conformance/index.js";
+} from "../../conformance/index.js";
 import { readContractSdl } from "../../lib/contractSdl.js";
 import { satisfiesContract } from "../../lib/satisfiesContract.js";
 import { corpusToTurtle } from "../corpusTurtle.js";

@@ -9,7 +9,7 @@
 import type {
   ConformanceCorpus,
   ConformanceValue,
-} from "@canonical/prism-contract";
+} from "@canonical/prism-contract/testing";
 import {
   RDFS_COMMENT,
   RDFS_LABEL,

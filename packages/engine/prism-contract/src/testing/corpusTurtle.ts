@@ -9,7 +9,7 @@
 import type {
   ConformanceCorpus,
   ConformanceValue,
-} from "../lib/conformance/index.js";
+} from "../conformance/index.js";
 
 const GRAPHQL = "https://pragma.canonical.com/graphql#";
 const XSD = "http://www.w3.org/2001/XMLSchema#";

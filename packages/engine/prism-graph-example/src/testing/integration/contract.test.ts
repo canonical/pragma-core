@@ -10,12 +10,12 @@
 // behind it. So the rest EXECUTES.
 // =============================================================================
 
+import { satisfiesContract } from "@canonical/prism-contract";
 import {
   CONFORMANCE_CORPUS,
   checkContractFields,
   checkCorpusSlots,
-  satisfiesContract,
-} from "@canonical/prism-contract";
+} from "@canonical/prism-contract/testing";
 import { graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import {

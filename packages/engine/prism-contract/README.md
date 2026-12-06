@@ -168,14 +168,15 @@ Two providers that each satisfy the schema can still answer different slots for 
 provider must answer for each node: the label and description tiers, languages, the
 nearest-ancestor rule and its IRI tie-break, a subclass rule that yields nothing falling back to
 the default, a node naming itself, a reference naming nothing, multi-valued properties and lexical
-order. A provider loads it in its own form and runs:
+order. They are in the package's `./testing` entry, for a provider's tests; the main entry keeps
+the contract and its check. A provider loads the corpus in its own form and runs:
 
 ```ts
 import {
   CONFORMANCE_CORPUS,
   checkContractFields,
   checkCorpusSlots,
-} from "@canonical/prism-contract";
+} from "@canonical/prism-contract/testing";
 
 await checkCorpusSlots(execute); // [] when every slot matches
 await checkContractFields(execute, sample); // [] when every contract field answers
