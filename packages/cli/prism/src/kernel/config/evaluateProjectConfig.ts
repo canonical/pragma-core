@@ -8,15 +8,22 @@
  * cache hit → `JSON.parse` (sub-ms). Cold path: import → validate → write cache.
  *
  * The cache key is `sha256(path + VERSION)`, and each entry records every
- * file the evaluation loaded from outside `node_modules` — the config and
- * whatever it imports, transitively — with its mtime and size. A hit needs
- * every one of them unchanged, so editing an imported `./stories.ts` misses
- * exactly like editing the config itself, and an upgrade misses on VERSION.
+ * file the evaluation loaded — the config and whatever it imports,
+ * transitively, packages under `node_modules` included — with a hash of its
+ * CONTENT. A hit needs every one of them byte-identical, so editing an
+ * imported `./stories.ts`, or a story module installed from a package,
+ * misses exactly like editing the config itself; an upgrade misses on
+ * VERSION. A hit is parsed again with the same validator as a fresh
+ * evaluation. The folder is 0700, entries 0600, and a symlink is never read.
  *
  * The files are recorded by a module resolve hook (`module.registerHooks`).
  * Where the runtime offers none, or the hook did not see the config's own
  * load (an embedding module runner), nothing is cached and every read
  * evaluates: slower, never stale.
+ *
+ * A config that reads files other than by importing them (with `fs`, say)
+ * cannot be seen this way: run with {@link NO_CONFIG_CACHE_ENV} set to
+ * evaluate it fresh every time.
  *
  * THE CONFIG IS THE CONSUMER'S OWN TYPESCRIPT, and this is the one place the
  * distribution executes code it did not author. `pragma` ships on a `node`
@@ -31,10 +38,12 @@
 
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   renameSync,
-  statSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -54,11 +63,16 @@ function cachePathFor(path: string): string {
   return join(configCacheDir(), `${key}.json`);
 }
 
-/** One file an evaluation loaded, as it was. */
+/**
+ * The environment variable that bypasses the cache: set (to anything but
+ * empty), every read evaluates the config fresh.
+ */
+export const NO_CONFIG_CACHE_ENV = "PRISM_NO_CONFIG_CACHE";
+
+/** One file an evaluation loaded, by the hash of its content. */
 interface LoadedFile {
   readonly path: string;
-  readonly mtimeMs: number;
-  readonly size: number;
+  readonly sha256: string;
 }
 
 /** A cache entry: the validated config and the files it was evaluated from. */
@@ -70,22 +84,38 @@ interface CacheEntry {
 /** The file as it is now, or `undefined` when it is gone. */
 function loaded(path: string): LoadedFile | undefined {
   try {
-    const { mtimeMs, size } = statSync(path);
-    return { path, mtimeMs, size };
+    return {
+      path,
+      sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
+    };
   } catch {
     return undefined;
   }
 }
 
-/** The cached config, when every file it was evaluated from is unchanged. */
-function readCache(cachePath: string): RawConfig | undefined {
+/** Whether `path` exists and is a symlink. */
+function isSymlink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The cached config, when every file it was evaluated from is unchanged and
+ * the config still passes the validator a fresh evaluation runs.
+ */
+function readCache(cachePath: string, path: string): RawConfig | undefined {
+  if (process.env[NO_CONFIG_CACHE_ENV]) return undefined;
+  if (isSymlink(configCacheDir()) || isSymlink(cachePath)) return undefined;
   try {
     const entry = JSON.parse(readFileSync(cachePath, "utf-8")) as CacheEntry;
-    const current = entry.files.every((file) => {
-      const now = loaded(file.path);
-      return now?.mtimeMs === file.mtimeMs && now.size === file.size;
-    });
-    return current && entry.files.length > 0 ? entry.config : undefined;
+    const current =
+      Array.isArray(entry.files) &&
+      entry.files.length > 0 &&
+      entry.files.every((file) => loaded(file.path)?.sha256 === file.sha256);
+    return current ? parseRawConfig(entry.config, path) : undefined;
   } catch {
     return undefined;
   }
@@ -93,10 +123,14 @@ function readCache(cachePath: string): RawConfig | undefined {
 
 /** Best-effort atomic write of the validated config to the cache. */
 function writeCache(cachePath: string, entry: CacheEntry): void {
+  const dir = configCacheDir();
   try {
-    mkdirSync(configCacheDir(), { recursive: true });
+    if (isSymlink(dir)) return;
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    chmodSync(dir, 0o700);
+    if (isSymlink(cachePath)) rmSync(cachePath, { force: true });
     const tempPath = `${cachePath}.${process.pid}.tmp`;
-    writeFileSync(tempPath, JSON.stringify(entry));
+    writeFileSync(tempPath, JSON.stringify(entry), { mode: 0o600 });
     renameSync(tempPath, cachePath);
   } catch {
     // A read-only or racing cache is non-fatal — evaluation still returns.
@@ -124,11 +158,7 @@ function installHook(): void {
   registerHooks?.({
     resolve(specifier, context, next) {
       const result = next(specifier, context);
-      if (
-        recording !== undefined &&
-        result.url.startsWith("file:") &&
-        !result.url.includes("/node_modules/")
-      ) {
+      if (recording !== undefined && result.url.startsWith("file:")) {
         recording.add(result.url.split("?")[0] as string);
       }
       return result;
@@ -146,7 +176,7 @@ function installHook(): void {
  */
 export async function evaluateProjectConfig(path: string): Promise<RawConfig> {
   const cachePath = cachePathFor(path);
-  const cached = readCache(cachePath);
+  const cached = readCache(cachePath, path);
   if (cached !== undefined) return cached;
   // A unique key per evaluation, so the import below is a fresh module.
   const key = `${Date.now()}-${process.pid}-${Math.random()}`;

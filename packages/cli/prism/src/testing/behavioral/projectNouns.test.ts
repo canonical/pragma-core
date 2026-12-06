@@ -125,6 +125,10 @@ describe("a project's own nouns (PROTECTED)", () => {
     write("spice");
     expect(run(cwd, "spice", "list").status).toBe(3);
     expect(run(cwd, "herb", "list").status).toBe(2);
+    // An unknown word in a project names the cache bypass.
+    expect(run(cwd, "herb", "list").stderr).toContain(
+      "PRISM_NO_CONFIG_CACHE=1",
+    );
     // Help and completion caught up on that run.
     expect(complete(cwd, "sp")).toContain("spice");
     expect(complete(cwd, "he")).not.toContain("herb");

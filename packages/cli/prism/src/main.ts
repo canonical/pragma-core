@@ -464,8 +464,24 @@ async function handleProgramError(
         const suggestions = curated
           ? [...curated]
           : suggestNames(unknown.token, [...unknown.candidates]);
+        // In a project whose config declares nouns, a noun the config reads
+        // from a file it does not import may be missing from a cached
+        // evaluation: name the bypass.
+        const { findProjectConfig } = await import(
+          "./kernel/config/findProjectConfig.js"
+        );
+        const { NO_CONFIG_CACHE_ENV } = await import(
+          "./kernel/config/evaluateProjectConfig.js"
+        );
         const unknownError = PragmaError.unknownVerb(unknown.token, {
           suggestions,
+          ...(findProjectConfig(process.cwd()) === undefined
+            ? {}
+            : {
+                recovery: {
+                  message: `If ${unknown.token} is one of this project's own commands, its config may read a file it does not import: run again with ${NO_CONFIG_CACHE_ENV}=1 to evaluate it fresh.`,
+                },
+              }),
         });
         process.stderr.write(
           `${renderErrorForFormat(unknownError, format) ?? renderErrorPlain(unknownError)}\n`,
