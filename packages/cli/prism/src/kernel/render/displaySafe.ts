@@ -53,3 +53,28 @@ export function displaySafeFields<T>(value: T): T {
     ]),
   ) as T;
 }
+
+/**
+ * A copy of a command's data with every string made safe, for the formats a
+ * terminal prints (plain and llm). JSON keeps the exact data: it escapes
+ * control characters itself.
+ *
+ * @param value - A command's result data.
+ * @returns The same shape, every string stripped.
+ */
+export function displaySafeData<T>(value: T): T {
+  if (typeof value === "string") return displaySafe(value) as T;
+  if (Array.isArray(value)) {
+    return value.map((item) => displaySafeData(item)) as T;
+  }
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, field]) => [key, displaySafeData(field)]),
+  ) as T;
+}

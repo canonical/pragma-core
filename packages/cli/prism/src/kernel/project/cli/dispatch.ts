@@ -28,6 +28,7 @@ import {
 } from "../../error/index.js";
 import { canPrompt, stdoutIsCaptured } from "../../interactivity.js";
 import type { RenderContext } from "../../render/contracts.js";
+import { displaySafeData } from "../../render/displaySafe.js";
 import { successEnvelope, writeStdout } from "../../render/index.js";
 import { bootRuntime } from "../../runtime/index.js";
 import type {
@@ -196,8 +197,12 @@ function renderData(
       exitCode: 0,
     };
   }
+  // Graph data and echoed input are third-party text on their way to a
+  // terminal: the printed formats render a copy with control characters
+  // stripped (JSON above keeps the exact data, escaped).
+  const shown = displaySafeData(data);
   if (flags.llm) {
-    const text = verb.output.formatters.llm(data);
+    const text = verb.output.formatters.llm(shown);
     return { stdout: text ? `${text}\n` : "", exitCode: 0 };
   }
   const context: RenderContext = {
@@ -205,12 +210,12 @@ function renderData(
     stdoutIsTty: !stdoutIsCaptured(),
     verbose: flags.verbose,
   };
-  const text = verb.output.formatters.plain(data, context);
+  const text = verb.output.formatters.plain(shown, context);
   // The calm notice is success-path guidance — `--quiet` mutes it.
   const notice =
     flags.quiet === true
       ? undefined
-      : verb.output.formatters.notice?.(data, "cli");
+      : verb.output.formatters.notice?.(shown, "cli");
   return {
     stdout: text ? `${text}\n` : "",
     ...(notice ? { stderr: `${notice}\n` } : {}),
