@@ -30,28 +30,28 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
       {
         "name": "forms",
         "type": "confirm",
-        "message": "Include form components?",
+        "message": "Include forms?",
         "default": true,
         "group": "Application"
       },
       {
         "name": "appShell",
         "type": "confirm",
-        "message": "Include the application shell?",
+        "message": "Include the app shell?",
         "default": true,
         "group": "Application"
       },
       {
         "name": "intl",
         "type": "confirm",
-        "message": "Include internationalisation?",
+        "message": "Include translations (i18n)?",
         "default": false,
         "group": "Application"
       },
       {
         "name": "rendering",
         "type": "select",
-        "message": "Rendering: ssr on a server, or spa in the browser only (no server layer, no sitemap)",
+        "message": "Rendering: ssr, or spa (no server, no sitemap)",
         "default": "ssr",
         "choices": [
           {
@@ -86,14 +86,14 @@ export const CREATE_SURFACE: Readonly<Record<string, SurfaceCommand>> = {
       {
         "name": "relay",
         "type": "confirm",
-        "message": "Include a Relay (GraphQL) data layer with a local mock schema?",
+        "message": "Include Relay (GraphQL, mock schema)?",
         "default": false,
         "group": "Application"
       },
       {
         "name": "demo",
         "type": "confirm",
-        "message": "Include the demo (login and account pages, page guard, catalog, contact and dashboard examples)?",
+        "message": "Demo pages: login, page guard, catalog, contact, dashboard?",
         "default": true,
         "group": "Application"
       },

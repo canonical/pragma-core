@@ -155,13 +155,13 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | --- | --- | --- | --- |
 | `framework` | enum(react, svelte) | no | Application framework (defaults to React over MCP). (one of: react, svelte) (default: react) |
 | `appPath` | string | no | Application directory name. (default: my-app) |
-| `forms` | boolean | no | Include form components. (default: true) |
-| `appShell` | boolean | no | Include the application shell. (default: true) |
-| `intl` | boolean | no | Include internationalisation. (default: false) |
-| `rendering` | enum(ssr, spa) | no | Rendering: ssr on a server, or spa in the browser only (no server layer, no sitemap). (one of: ssr, spa) (default: ssr) |
+| `forms` | boolean | no | Include forms. (default: true) |
+| `appShell` | boolean | no | Include the app shell. (default: true) |
+| `intl` | boolean | no | Include translations (i18n). (default: false) |
+| `rendering` | enum(ssr, spa) | no | Rendering: ssr, or spa (no server, no sitemap). (one of: ssr, spa) (default: ssr) |
 | `server` | enum(bun, express) | no | Server stack. (frameworks: react) (one of: bun, express) (default: bun) |
-| `relay` | boolean | no | Include a Relay (GraphQL) data layer with a local mock schema. (frameworks: react) (default: false) |
-| `demo` | boolean | no | Include the demo (login and account pages, page guard, catalog, contact and dashboard examples). (frameworks: react) (default: true) |
+| `relay` | boolean | no | Include Relay (GraphQL, mock schema). (frameworks: react) (default: false) |
+| `demo` | boolean | no | Demo pages: login, page guard, catalog, contact, dashboard. (frameworks: react) (default: true) |
 | `runInstall` | boolean | no | Install dependencies now. (default: true) |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |

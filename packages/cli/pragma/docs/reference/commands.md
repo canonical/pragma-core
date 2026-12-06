@@ -344,13 +344,13 @@ pragma create application <framework> [app-path] [options]
 
 | Flag | Value | Description |
 | --- | --- | --- |
-| `--no-forms` | — | Include form components. (default: true) |
-| `--no-app-shell` | — | Include the application shell. (default: true) |
-| `--intl` | — | Include internationalisation. (default: false) |
-| `--rendering` | `<ssr\|spa>` | Rendering: ssr on a server, or spa in the browser only (no server layer, no sitemap). (one of: ssr, spa) (default: ssr) |
+| `--no-forms` | — | Include forms. (default: true) |
+| `--no-app-shell` | — | Include the app shell. (default: true) |
+| `--intl` | — | Include translations (i18n). (default: false) |
+| `--rendering` | `<ssr\|spa>` | Rendering: ssr, or spa (no server, no sitemap). (one of: ssr, spa) (default: ssr) |
 | `--server` | `<bun\|express>` | Server stack. (frameworks: react) (one of: bun, express) (default: bun) |
-| `--relay` | — | Include a Relay (GraphQL) data layer with a local mock schema. (frameworks: react) (default: false) |
-| `--no-demo` | — | Include the demo (login and account pages, page guard, catalog, contact and dashboard examples). (frameworks: react) (default: true) |
+| `--relay` | — | Include Relay (GraphQL, mock schema). (frameworks: react) (default: false) |
+| `--no-demo` | — | Demo pages: login, page guard, catalog, contact, dashboard. (frameworks: react) (default: true) |
 | `--no-run-install` | — | Install dependencies now. (default: true) |
 
 - Store: storeless.
