@@ -3,7 +3,7 @@
  * Embedded-pack parity gate
  *
  * Fails when the graph snapshot the CLI ships
- * (`src/kernel/runtime/graphpack/embedded/pack.generated.ts`) cannot be shown
+ * (`src/embedded/pack.generated.ts`) cannot be shown
  * to match the pack sources `pragma.conf.ts` declares.
  *
  * Where it lives, and why: this is ONE package's data-provenance concern — it
