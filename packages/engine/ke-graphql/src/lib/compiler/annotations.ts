@@ -308,7 +308,7 @@ export default function resolveGraphqlAnnotations(
       diagnostics.push({
         severity: "warning",
         code: "A009",
-        message: `graphql:${local} on ${target} names <${value}>, which the compiled ontology does not declare as a property — the rule reads whatever triples carry it`,
+        message: `graphql:${local} on ${target} names <${value}>, which the compiled ontology does not declare as an OWL property (owl:ObjectProperty, owl:DatatypeProperty or owl:AnnotationProperty; rdf:Property alone is not one) — the rule reads whatever triples carry it`,
         source: target,
         phase: PHASE,
       });

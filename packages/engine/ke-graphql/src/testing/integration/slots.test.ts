@@ -553,3 +553,38 @@ ex:leaf a ex:Leaf .
     }
   });
 });
+
+describe("a rule naming a property declared only as rdf:Property", () => {
+  it("still reads the property, and warns that the ontology declares no OWL property", async () => {
+    const test = await createTestStore({
+      ttl: `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix graphql: <${GRAPHQL}> .
+ex:Gadget a owl:Class ; graphql:statusFrom ex:stage .
+ex:stage a rdf:Property .
+ex:g a ex:Gadget ; ex:stage "beta" .
+`,
+      prefixes: PREFIXES,
+    });
+    try {
+      const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+      expect(
+        result.diagnostics
+          .filter((d) => d.code === "A009")
+          .map((d) => d.message),
+      ).toEqual([expect.stringContaining("as an OWL property")]);
+      const answer = await graphql({
+        schema: result.schema,
+        contextValue: result.createContext(test.store),
+        source: `{ node(id: "${EX}g") { _meta { slots { status { value } } } } }`,
+      });
+      expect(answer.data?.node).toEqual({
+        _meta: { slots: { status: { value: "beta" } } },
+      });
+    } finally {
+      test.cleanup();
+    }
+  });
+});
