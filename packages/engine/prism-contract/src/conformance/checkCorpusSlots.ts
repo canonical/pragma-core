@@ -5,6 +5,7 @@
 
 import { CONFORMANCE_CORPUS } from "./corpus.js";
 import type {
+  CheckCorpusSlotsOptions,
   ConformanceExecute,
   ConformanceFact,
   ConformanceSlots,
@@ -16,6 +17,7 @@ const QUERY = `query ConformanceSlots($id: ID!) {
   node(id: $id) {
     _meta {
       fields { name property { uri } }
+      type { _meta { title titleFr: title(lang: "fr") label labelFr: label(lang: "fr") } }
       slots {
         label labelFr: label(lang: "fr")
         category categoryFr: category(lang: "fr")
@@ -35,22 +37,21 @@ interface AnsweredFact {
   readonly node: { readonly uri: string } | null;
 }
 
-/** What one node answers: its class's fields and its slots. */
+/** What one node answers. */
 interface Answer {
   readonly fields: readonly {
     readonly name: string;
     readonly property: { readonly uri: string };
   }[];
-  readonly slots: Omit<
-    ConformanceSlots,
-    "facts" | "location" | "parent" | "status" | "version"
-  > & {
-    readonly facts: readonly AnsweredFact[];
-    readonly location: AnsweredFact | null;
-    readonly parent: AnsweredFact | null;
-    readonly status: AnsweredFact | null;
-    readonly version: AnsweredFact | null;
+  readonly type: {
+    readonly _meta: {
+      readonly title: string;
+      readonly titleFr: string;
+      readonly label: string | null;
+      readonly labelFr: string | null;
+    };
   };
+  readonly slots: Readonly<Record<string, unknown>>;
 }
 
 /** The IRI's local name: everything after the last `#` or `/`. */
@@ -59,19 +60,32 @@ const localName = (iri: string): string =>
 
 /**
  * Check a provider that serves {@link CONFORMANCE_CORPUS}: ask every node for
- * every slot and compare with what the corpus expects. A fact's name is the
- * provider's own name for the property on the node's class, read from
- * `_meta.fields`, else the property's local name. Returns one line per node
- * that answers differently, naming the node, what was expected and what
- * came back; an empty list means the provider conforms.
+ * every slot, and for its class's title and label, and compare with what the
+ * corpus requires, and with what each option in `options.optional` adds.
+ *
+ * A fact's name is the provider's own: the one `_meta.fields` gives for the
+ * property, else the property's local name. So the facts are compared as the
+ * rule states them — the expected facts, ordered by the provider's names —
+ * not in any one provider's order.
+ *
+ * Returns one line per node that answers differently, naming the node, what
+ * was expected and what came back; an empty list means the provider
+ * conforms.
  *
  * @note Impure: runs one operation per node through `execute`.
  */
 export const checkCorpusSlots = async (
   execute: ConformanceExecute,
+  options: CheckCorpusSlotsOptions = {},
 ): Promise<string[]> => {
+  const expectations: [string, ConformanceSlots][] = [
+    ...Object.entries(CONFORMANCE_CORPUS.required),
+    ...(options.optional ?? []).flatMap((option) =>
+      Object.entries(CONFORMANCE_CORPUS.optional[option]),
+    ),
+  ];
   const failures: string[] = [];
-  for (const [iri, expected] of Object.entries(CONFORMANCE_CORPUS.expected)) {
+  for (const [iri, expected] of expectations) {
     const result = await execute(QUERY, { id: iri });
     const errors = result.errors ?? [];
     const node = result.data?.node as { _meta: Answer } | null | undefined;
@@ -81,11 +95,11 @@ export const checkCorpusSlots = async (
       );
       continue;
     }
-    const { fields, slots } = node._meta;
+    const { fields, type, slots } = node._meta;
     const names = new Map(
       fields.map((field) => [field.property.uri, field.name]),
     );
-    const answer = (fact: ConformanceFact | null) =>
+    const answer = (fact: ConformanceFact | null): AnsweredFact | null =>
       fact === null
         ? null
         : {
@@ -94,21 +108,37 @@ export const checkCorpusSlots = async (
             valueFr: fact.valueFr,
             node: fact.node === null ? null : { uri: fact.node },
           };
+    // By field name, in code-unit order: the rule, whatever the names are.
+    const byName = new Map(
+      expected.facts.map((fact) => {
+        const answered = answer(fact) as AnsweredFact;
+        return [answered.name, answered];
+      }),
+    );
+    const facts = [...byName.keys()].sort().map((name) => byName.get(name));
     // In the order the operation selects, so the two serialize alike.
     const want = JSON.stringify({
-      label: expected.label,
-      labelFr: expected.labelFr,
-      category: expected.category,
-      categoryFr: expected.categoryFr,
-      description: expected.description,
-      descriptionFr: expected.descriptionFr,
-      facts: expected.facts.map(answer),
-      location: answer(expected.location),
-      parent: answer(expected.parent),
-      status: answer(expected.status),
-      version: answer(expected.version),
+      type: {
+        title: expected.classTitle,
+        titleFr: expected.classTitleFr,
+        label: expected.classLabel,
+        labelFr: expected.classLabelFr,
+      },
+      slots: {
+        label: expected.label,
+        labelFr: expected.labelFr,
+        category: expected.category,
+        categoryFr: expected.categoryFr,
+        description: expected.description,
+        descriptionFr: expected.descriptionFr,
+        facts,
+        location: answer(expected.location),
+        parent: answer(expected.parent),
+        status: answer(expected.status),
+        version: answer(expected.version),
+      },
     });
-    const got = JSON.stringify(slots);
+    const got = JSON.stringify({ type: type._meta, slots });
     if (want !== got) {
       failures.push(`${iri}: expected ${want}, got ${got}`);
     }

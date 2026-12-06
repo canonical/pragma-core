@@ -12,7 +12,6 @@
 // rules still answers what it honestly can.
 // =============================================================================
 
-import type { SelectResult, SPARQL, Store } from "@canonical/ke";
 import {
   GraphQLInt,
   type GraphQLInterfaceType,
@@ -48,6 +47,7 @@ import {
   SKOS_BROADER,
   type TripleValue,
 } from "../shared/index.js";
+import type { ClassLabelLoader } from "../tbox/createClassLabelLoader.js";
 import { OWL_CLASS, OWL_CLASS_NODE } from "../tbox/metaClass.js";
 import {
   type FactField,
@@ -59,11 +59,12 @@ import {
 const ONTOLOGY_CLASS_TYPENAME = "OntologyClass";
 
 /**
- * How many IRIs of one property a pointer slot examines before it moves on,
- * so a property holding thousands of IRIs that name nothing cannot stall a
- * request.
+ * An engine limit, not a rule of the contract: how many IRIs of one property
+ * a pointer slot loads, in one batch, so a hostile value list cannot stall a
+ * request. Far above any real property's values; past it the IRIs that sort
+ * last are not tried.
  */
-const MAX_POINTER_CANDIDATES = 16;
+const MAX_POINTER_CANDIDATES = 1000;
 
 /** The defaults of the pointer slots that have one. */
 const PARENT_DEFAULTS = [SKOS_BROADER, DCTERMS_IS_PART_OF];
@@ -119,6 +120,7 @@ const resolveFactValue = (
 export default function buildSlotsSchema(
   mapped: MappedIR,
   nodeInterface: GraphQLInterfaceType,
+  loadClassLabels: ClassLabelLoader,
 ): GraphQLObjectType {
   const { ir } = mapped;
 
@@ -188,42 +190,6 @@ export default function buildSlotsSchema(
   const chainsOf = (typename: string): SlotChains =>
     chainsByType.get(typename) ?? unmappedChains;
 
-  // A class's labels in every language, read from the store once per class
-  // per request. The compiled IR keeps one label per class, picked from
-  // whichever row came first, so it can answer neither a language nor the
-  // same label twice; the store holds them all.
-  const labelsByContext = new WeakMap<
-    CompilerContext,
-    Map<string, Promise<Lexical[]>>
-  >();
-  const loadClassLabels = (
-    classUri: string,
-    ctx: CompilerContext,
-  ): Promise<Lexical[]> => {
-    let cache = labelsByContext.get(ctx);
-    if (cache === undefined) {
-      cache = new Map();
-      labelsByContext.set(ctx, cache);
-    }
-    let labels = cache.get(classUri);
-    if (labels === undefined) {
-      labels = Promise.resolve(ctx.store).then(async (store: Store) => {
-        // A SELECT always answers select-shaped.
-        const result = (await store.query(
-          `SELECT ?label WHERE { <${classUri}> <${RDFS_LABEL}> ?label }` as SPARQL<string>,
-        )) as SelectResult;
-        return result.termBindings.flatMap((row) => {
-          const term = row.label;
-          return term?.termType === "Literal"
-            ? [{ value: term.value, lang: term.language ?? "" }]
-            : [];
-        });
-      });
-      cache.set(classUri, labels);
-    }
-    return labels;
-  };
-
   /**
    * The nodes the IRIs name, as `node(id:)` resolves them, in the same order:
    * the entities in one batch through the loader, then the classes.
@@ -249,8 +215,9 @@ export default function buildSlotsSchema(
   /**
    * The fact one pointer slot answers with. The chain is walked in order: a
    * predicate with a literal answers with its literals; otherwise its IRIs,
-   * other than the node's own, are tried in code-point order, at most
-   * MAX_POINTER_CANDIDATES of them, and the first that names a node answers.
+   * other than the node's own, are loaded in one batch (up to the engine's
+   * MAX_POINTER_CANDIDATES) and the first in code-point order that names a
+   * node answers.
    * A predicate whose IRIs name no node is skipped, so the slot never points
    * at nothing, and is null when no predicate answers. A single- and a
    * multi-valued property read the same way.
@@ -363,11 +330,7 @@ export default function buildSlotsSchema(
           if (node === undefined) {
             return parent.typename;
           }
-          // The meta-class is no class of the graph: its label is the IR's.
-          const labels =
-            node === OWL_CLASS_NODE
-              ? [{ value: OWL_CLASS_NODE.label, lang: "" }]
-              : await loadClassLabels(node.uri, ctx);
+          const labels = await loadClassLabels(node, ctx);
           return resolveTitle(
             labels,
             resolveLang(args),

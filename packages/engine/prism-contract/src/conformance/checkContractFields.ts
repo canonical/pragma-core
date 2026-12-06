@@ -13,7 +13,7 @@ import {
   isNonNullType,
   isObjectType,
 } from "graphql";
-import { readContractSdl } from "../contractSdl.js";
+import { readContractSdl } from "../lib/contractSdl.js";
 import type { ConformanceExecute, ContractFieldSample } from "./types.js";
 
 /**

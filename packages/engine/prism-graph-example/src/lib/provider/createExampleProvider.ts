@@ -32,7 +32,6 @@ import {
   LATITUDE,
   LOCATION,
   LONGITUDE,
-  MAX_POINTER_CANDIDATES,
   META_CLASS_URI,
   PART_OF_NETWORK,
   PLATFORM_COUNT,
@@ -315,8 +314,8 @@ export const createExampleProvider = (
   /**
    * The fact one pointer slot answers with: the first predicate in the chain
    * with a literal answers with its least one; otherwise its references are
-   * tried in code-point order, at most MAX_POINTER_CANDIDATES of them and
-   * never the node itself, and the first that names a node answers. A
+   * tried in code-point order, never the node itself, and the first that
+   * names a node answers. A
    * reference that names nothing is skipped, so the slot never points at
    * nothing.
    */
@@ -329,9 +328,7 @@ export const createExampleProvider = (
       if (literals !== undefined) {
         return factView(localName(predicate), literals, null);
       }
-      for (const iri of refs
-        .filter((ref) => ref !== source.uri)
-        .slice(0, MAX_POINTER_CANDIDATES)) {
+      for (const iri of refs.filter((ref) => ref !== source.uri)) {
         const node = viewByUri.get(iri) ?? nullableClassView(iri);
         if (node !== null) {
           return factView(localName(predicate), iri, node);
@@ -350,10 +347,8 @@ export const createExampleProvider = (
   /** `_meta.title`: the label slot reads the same chain. */
   const titleOf = (source: MetaSource, lang: string): string =>
     resolveTitle(
-      selectSpeaking(
-        source,
-        selectChains(lineageOf(source.cls), propertyByUri).title,
-      )?.literals,
+      selectSpeaking(source, selectChains(lineageOf(source.cls)).title)
+        ?.literals,
       lang,
       source.uri,
       source.typename,
@@ -361,7 +356,7 @@ export const createExampleProvider = (
 
   function slotsView(source: MetaSource): View {
     const lineage = lineageOf(source.cls);
-    const chains = selectChains(lineage, propertyByUri);
+    const chains = selectChains(lineage);
     const pointer = (chain: readonly string[]) => pointerOf(source, chain);
     return {
       label: (args: LangArgs) => titleOf(source, args.lang),
@@ -400,7 +395,7 @@ export const createExampleProvider = (
   }
 
   function metaView(source: MetaSource): View {
-    const chains = selectChains(lineageOf(source.cls), propertyByUri);
+    const chains = selectChains(lineageOf(source.cls));
     const literals = (chain: readonly string[]) =>
       selectSpeaking(source, chain)?.literals;
     return {

@@ -10,12 +10,12 @@
 // behind it. So the rest EXECUTES.
 // =============================================================================
 
+import { satisfiesContract } from "@canonical/prism-contract";
 import {
   CONFORMANCE_CORPUS,
   checkContractFields,
   checkCorpusSlots,
-  satisfiesContract,
-} from "@canonical/prism-contract";
+} from "@canonical/prism-contract/testing";
 import { graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
@@ -73,7 +73,7 @@ describe("every contract field answers", () => {
 });
 
 describe("the conformance corpus", () => {
-  it("serves every slot of every node exactly as the corpus expects", async () => {
+  it("serves every slot the corpus requires, with no optional convenience", async () => {
     expect(
       await checkCorpusSlots(executor(corpusToDataset(CONFORMANCE_CORPUS))),
     ).toEqual([]);

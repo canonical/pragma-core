@@ -3,12 +3,14 @@
 // the check that a site's real operations, not only the contract's fields,
 // execute against a provider written without the engine.
 //
-// The documents in src/testing/lensOperations/ are the operation texts the
-// site's Relay compiler emits for its four core lens queries
-// (DefinitionsExplorerQuery, StandardEntityQuery, StandardsIndexQuery,
-// StandardsIndexPaginationQuery). They are copies: when the site changes one
-// of these operations, its copy here is replaced with the new text. The
-// site's own repository runs the live operations against its providers.
+// The documents in src/testing/lensOperations/ are copies of the operation
+// texts the site's Relay compiler emits for its four core lens queries, from
+// canonical/pragma-web, apps/react/pragma-docs/src/relay/__generated__/:
+// DefinitionsExplorerQuery.graphql.ts, StandardEntityQuery.graphql.ts,
+// StandardsIndexQuery.graphql.ts and StandardsIndexPaginationQuery.graphql.ts
+// (the "text" of each). They drift when the site changes an operation; the
+// site's repository is to run its own live operations against this example,
+// and these copies go then.
 // =============================================================================
 
 import { readdirSync, readFileSync } from "node:fs";

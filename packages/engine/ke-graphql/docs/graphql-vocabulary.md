@@ -164,13 +164,15 @@ type, at compile time.
 `description` reads like `title`: the first predicate in its chain that has a literal answers, with
 its best literal for the language. The chains are the ones `_meta` reads, local-name tiers
 included: `name` then `title` for the label, `summary` for the comment, `description` for the
-definition. `@canonical/prism-contract` states the same rules, and its conformance corpus checks
-this compiler and any other provider against them. The four pointer slots and each fact answer a `EntityFact`: the field
+definition. The local-name tiers are this compiler's convenience; `@canonical/prism-contract`
+requires the rest, and its conformance corpus checks this compiler, local-name tiers included, and
+any other provider against them. The four pointer slots and each fact answer a `EntityFact`: the field
 name of the property on the node's class (as `ClassProperty.name` gives it), a total display
 `value(lang)`, and the `node` the value names. A pointer slot walks its chain in order: a predicate
 with a literal answers with its literals; otherwise its IRIs, never the node's own, are tried in
-code-point order, at most sixteen of them in one batch through the entity loader, and the first
-that names a node (as `node(id:)` resolves it) answers. Parents may form a cycle; a client walking
+code-point order, loaded in one batch through the entity loader, and the first that names a node
+(as `node(id:)` resolves it) answers. An engine limit, not a rule of the contract, stops the batch
+at 1,000 IRIs of one property, so a hostile value list cannot stall a request. Parents may form a cycle; a client walking
 `parent` bounds its walk. An IRI that names no node is skipped,
 so a slot never points at nothing and is null when no predicate answers. A single- and a
 multi-valued property read the same way.
@@ -238,7 +240,7 @@ Annotation resolution reports in the **A band**; naming and collisions report in
 | `A006` | info | Annotations are present but were not consulted, because the mode is `auto`. |
 | `A007` | info | Under `explicit`, the classes the allowlist excluded — aggregated, one diagnostic. |
 | `A008` | warning | Under `explicit`, a field is **omitted because its range is unexposed** — its range class carries no `graphql:expose`, or no member of its union range does. |
-| `A009` | warning | A `…From` term names a property in the ontology's own namespace that the ontology does not declare. The rule is kept and reads whatever triples carry that property; most likely a typo. |
+| `A009` | warning | A `…From` term names a property in the ontology's own namespace that the ontology does not declare as an OWL property (`owl:ObjectProperty`, `owl:DatatypeProperty` or `owl:AnnotationProperty`; a property declared only as `rdf:Property` warns too, since the compiler projects no field for it). The rule is kept and reads whatever triples carry that property. |
 | `M001` | **error** | A naming collision the compiler cannot resolve. |
 | `M002` | warning | A name is not a legal GraphQL name and was sanitized — a class local name, or a `graphql:name` value. Includes the introspection-reserved leading `__`, whose underscore run collapses to one. |
 | `M003` | warning | *(retired with the config-mapping surface it described.)* |

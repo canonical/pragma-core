@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MINIMAL_TTL, PREFIXES } from "../../testing/index.js";
 import { compile, createStoreQueryFn } from "../compiler/index.js";
 import type { CompilerContext, EntityValue } from "../shared/index.js";
+import createClassLabelLoader from "../tbox/createClassLabelLoader.js";
 import buildSlotsSchema from "./buildSlotsSchema.js";
 
 describe("buildSlotsSchema", () => {
@@ -25,7 +26,11 @@ describe("buildSlotsSchema", () => {
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
       });
-      const slots = buildSlotsSchema(mapped, nodeInterface);
+      const slots = buildSlotsSchema(
+        mapped,
+        nodeInterface,
+        createClassLabelLoader(),
+      );
       const orphan: EntityValue = {
         uri: null,
         typename: "NotAType",
@@ -63,7 +68,7 @@ describe("buildSlotsSchema", () => {
     }
   });
 
-  it("loads a pointer's candidate IRIs in one batch, at most sixteen of them", async () => {
+  it("loads a pointer's candidate IRIs in one batch, up to the engine's limit", async () => {
     const { store, cleanup } = await createTestStore({
       ttl: MINIMAL_TTL,
       prefixes: PREFIXES,
@@ -74,10 +79,14 @@ describe("buildSlotsSchema", () => {
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
       });
-      const slots = buildSlotsSchema(mapped, nodeInterface);
+      const slots = buildSlotsSchema(
+        mapped,
+        nodeInterface,
+        createClassLabelLoader(),
+      );
       const iris = Array.from(
-        { length: 40 },
-        (_, index) => `urn:gone:${String(index).padStart(2, "0")}`,
+        { length: 1500 },
+        (_, index) => `urn:gone:${String(index).padStart(4, "0")}`,
       );
       const orphan: EntityValue = {
         uri: "urn:orphan",
@@ -110,7 +119,7 @@ describe("buildSlotsSchema", () => {
       expect(result.errors).toBeUndefined();
       expect(result.data?.orphan).toEqual({ parent: null });
       expect(loadMany).toHaveBeenCalledTimes(1);
-      expect(loadMany).toHaveBeenCalledWith(iris.slice(0, 16));
+      expect(loadMany).toHaveBeenCalledWith(iris.slice(0, 1000));
     } finally {
       cleanup();
     }

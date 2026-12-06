@@ -81,6 +81,10 @@ type OntologyClass implements Node {
 
   """Self-describing TBox access for this class."""
   _meta: EntityMeta!
+
+  """
+  The class's rdfs:label in English, else untagged, else any language; else its local name.
+  """
   label: String
   definition: String
   superclass: OntologyClass

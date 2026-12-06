@@ -237,11 +237,14 @@ describe("slots from the defaults alone", () => {
     expect(pong.parent).toMatchObject({ node: { uri: `${EX}ping` } });
   });
 
-  it("examines at most sixteen IRIs of one property before moving on", async () => {
-    // Sixteen IRIs that name nothing sort before the one that names a node,
-    // so the property is given up on and the next default answers.
+  it("finds a real parent behind many IRIs that name nothing", async () => {
+    // Sixteen dangling IRIs sort before the one that names a node: none of
+    // them changes the answer.
     const crowded = (await slotsOf("crowded")) as Record<string, unknown>;
-    expect(crowded.parent).toMatchObject({ name: "isPartOf" });
+    expect(crowded.parent).toMatchObject({
+      name: "broader",
+      node: { uri: `${EX}zz-real` },
+    });
   });
 
   it("skips a blank node and falls through to the next default", async () => {
@@ -500,6 +503,88 @@ ex:north a ex:Station .
       } finally {
         test.cleanup();
       }
+    }
+  });
+});
+
+describe("one name for a class in a language", () => {
+  it("answers the same in category, in the class's own title and label, and in OntologyClass.label", async () => {
+    const test = await createTestStore({
+      ttl: `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:Leaf a owl:Class ; rdfs:label "Leaf"@fr , "Leaf-en"@en , "Leaf-plain" .
+ex:leaf a ex:Leaf .
+`,
+      prefixes: PREFIXES,
+    });
+    try {
+      const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+      const answer = await graphql({
+        schema: result.schema,
+        contextValue: result.createContext(test.store),
+        source: `{ node(id: "${EX}leaf") { _meta {
+          type { label _meta {
+            title fr: title(lang: "fr") de: title(lang: "de")
+            ownLabel: label ownLabelFr: label(lang: "fr")
+          } }
+          slots { category fr: category(lang: "fr") de: category(lang: "de") }
+        } } }`,
+      });
+      expect(answer.errors).toBeUndefined();
+      expect(answer.data?.node).toEqual({
+        _meta: {
+          type: {
+            label: "Leaf-en",
+            _meta: {
+              title: "Leaf-en",
+              fr: "Leaf",
+              de: "Leaf-plain",
+              ownLabel: "Leaf-en",
+              ownLabelFr: "Leaf",
+            },
+          },
+          slots: { category: "Leaf-en", fr: "Leaf", de: "Leaf-plain" },
+        },
+      });
+    } finally {
+      test.cleanup();
+    }
+  });
+});
+
+describe("a rule naming a property declared only as rdf:Property", () => {
+  it("still reads the property, and warns that the ontology declares no OWL property", async () => {
+    const test = await createTestStore({
+      ttl: `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix graphql: <${GRAPHQL}> .
+ex:Gadget a owl:Class ; graphql:statusFrom ex:stage .
+ex:stage a rdf:Property .
+ex:g a ex:Gadget ; ex:stage "beta" .
+`,
+      prefixes: PREFIXES,
+    });
+    try {
+      const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+      expect(
+        result.diagnostics
+          .filter((d) => d.code === "A009")
+          .map((d) => d.message),
+      ).toEqual([expect.stringContaining("as an OWL property")]);
+      const answer = await graphql({
+        schema: result.schema,
+        contextValue: result.createContext(test.store),
+        source: `{ node(id: "${EX}g") { _meta { slots { status { value } } } } }`,
+      });
+      expect(answer.data?.node).toEqual({
+        _meta: { slots: { status: { value: "beta" } } },
+      });
+    } finally {
+      test.cleanup();
     }
   });
 });
