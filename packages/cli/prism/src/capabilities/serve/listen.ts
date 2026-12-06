@@ -15,7 +15,7 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
 
 /** A fetch-style handler, told when the request's first byte arrived. */
 export type Handler = (
@@ -144,12 +144,41 @@ export function listen(
       requestTimeout: options.requestTimeoutMs,
       headersTimeout: options.headersTimeoutMs,
       keepAliveTimeout: options.keepAliveTimeoutMs,
+      // Node enforces the two timeouts above only on this sweep (30 s by
+      // default): every second, so a trickling client is cut on time.
+      connectionsCheckingInterval: 1_000,
     },
     (request, out) => {
+      const socket = request.socket;
+      busy.add(socket);
+      out.once("close", () => {
+        busy.delete(socket);
+        lastActive.set(socket, Date.now());
+      });
       void answer(handler, request, out, options.maxBodyBytes);
     },
   );
-  server.maxConnections = options.maxConnections;
+  // Past the cap, the connection idle the longest (one with no request in
+  // flight) is closed to make room, so idle or trickling sockets cannot
+  // lock out a client that has something to ask. When every connection is
+  // busy, the new one is closed instead.
+  const open: Socket[] = [];
+  const busy = new Set<Socket>();
+  const lastActive = new WeakMap<Socket, number>();
+  server.on("connection", (socket: Socket) => {
+    lastActive.set(socket, Date.now());
+    open.push(socket);
+    socket.once("close", () => {
+      const index = open.indexOf(socket);
+      if (index >= 0) open.splice(index, 1);
+      busy.delete(socket);
+    });
+    if (open.length <= options.maxConnections) return;
+    const idle = open
+      .filter((each) => each !== socket && !busy.has(each))
+      .sort((a, b) => (lastActive.get(a) ?? 0) - (lastActive.get(b) ?? 0))[0];
+    (idle ?? socket).destroy();
+  });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(options.port, options.hostname, () => {

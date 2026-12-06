@@ -5,16 +5,36 @@
  * Validation and execution of a GraphQL query are synchronous stretches of
  * work: a timer on the listening thread cannot interrupt them, and a query
  * that allocates without bound takes the whole process down. In a worker
- * thread, both have a hard bound. Each worker runs with a heap limit
+ * thread both have a hard bound: each worker runs with a heap limit
  * (`resourceLimits`), and the pool terminates a worker whose request passes
- * its deadline, whose request passes its value budget, or that runs out of
- * memory, answers that request with one error, and starts a fresh worker in
- * its place. The listening thread never runs a query, so it keeps answering.
+ * its deadline, or that runs out of memory or exits, answers that request
+ * with one error, and starts a fresh worker in its place. Those are the only
+ * restarts: a query past its value budget or its answer size is refused by
+ * the worker itself, which keeps serving.
+ *
+ * Restarts back off (250 ms, doubling to 8 s, reset after a quiet minute),
+ * and past {@link MAX_RESTARTS} in a minute the pool gives up and reports
+ * itself fatal, so the command exits rather than spin. A worker that cannot
+ * open the pack takes no requests while it retries; requests go to the
+ * workers that can, and are answered with a generic error only when none
+ * can. The reason is written to stderr, never to a client.
  */
 
 import { Worker } from "node:worker_threads";
 import type { ExecutorLimits } from "./createExecutor.js";
 import type { ServeRequest, ServeResponse } from "./types.js";
+
+/** The most restarts in {@link RESTART_WINDOW_MS} before the pool gives up. */
+export const MAX_RESTARTS = 20;
+
+/** The window restarts are counted in. */
+const RESTART_WINDOW_MS = 60_000;
+
+/** The first restart delay; it doubles with each restart in the window. */
+const FIRST_BACKOFF_MS = 250;
+
+/** The longest restart delay. */
+const MAX_BACKOFF_MS = 8_000;
 
 /** How the pool is built. */
 export interface WorkerPoolOptions {
@@ -29,6 +49,13 @@ export interface WorkerPoolOptions {
   readonly maxQueued: number;
   /** Lower executor limits, for tests. */
   readonly limits?: ExecutorLimits;
+  /** Where the reason a worker failed is written (stderr in the command). */
+  readonly log?: (line: string) => void;
+  /** Faster restarts, for tests. */
+  readonly restarts?: {
+    readonly max: number;
+    readonly firstBackoffMs: number;
+  };
 }
 
 /** A running pool. */
@@ -38,6 +65,8 @@ export interface WorkerPool {
    * reason the first one could not.
    */
   readonly ready: Promise<void>;
+  /** Rejects once the pool gives up restarting workers. */
+  readonly fatal: Promise<never>;
   /** Execute a request within `timeoutMs`; always resolves with an answer. */
   run(request: ServeRequest, timeoutMs: number): Promise<ServeResponse>;
   /** Replace every worker with one that opens `dir`. */
@@ -64,13 +93,13 @@ interface Job {
 
 /** One worker and its state. */
 interface Slot {
-  worker: Worker;
+  worker?: Worker;
   ready: boolean;
   job?: Job;
-  /** Why the worker could not open the pack, when it could not. */
-  failed?: string;
+  /** The worker could not open the pack; it is being retried. */
+  failed: boolean;
   /** Opened a pack that has since been replaced: restart once idle. */
-  stale?: boolean;
+  stale: boolean;
 }
 
 /**
@@ -81,19 +110,26 @@ interface Slot {
  * @note Impure — starts worker threads.
  */
 export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
+  const log = options.log ?? (() => undefined);
   let dir = options.dir;
   let nextId = 0;
   let closed = false;
   const queue: Job[] = [];
   const slots: Slot[] = [];
+  const restarts: number[] = [];
+
   let markReady: () => void = () => undefined;
-  let markFailed: (error: Error) => void = () => undefined;
+  let markUnready: (error: Error) => void = () => undefined;
   const ready = new Promise<void>((resolve, reject) => {
     markReady = resolve;
-    markFailed = reject;
+    markUnready = reject;
   });
-  // A rejection nobody awaits must not surface as unhandled.
   ready.catch(() => undefined);
+  let markFatal: (error: Error) => void = () => undefined;
+  const fatal = new Promise<never>((_, reject) => {
+    markFatal = reject;
+  });
+  fatal.catch(() => undefined);
 
   const finish = (job: Job, response: ServeResponse): void => {
     clearTimeout(job.timer);
@@ -102,41 +138,36 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
     const slot = job.slot;
     if (slot?.job === job) {
       slot.job = undefined;
-      if (slot.stale) replace(slot);
+      if (slot.stale) restart(slot, 0);
     }
     job.settle(response);
   };
 
   const dispatch = (): void => {
     for (const slot of slots) {
-      if (slot.failed !== undefined) {
-        for (const job of [...queue]) {
-          finish(
-            job,
-            errorAnswer(503, `The store cannot be opened: ${slot.failed}`),
-          );
-        }
-        return;
-      }
       if (!slot.ready || slot.job !== undefined) continue;
       const job = queue.shift();
       if (job === undefined) return;
       slot.job = job;
       job.slot = slot;
-      slot.worker.postMessage({ id: job.id, request: job.request });
+      slot.worker?.postMessage({ id: job.id, request: job.request });
+    }
+    // No worker can open the pack: nothing queued will ever run.
+    if (slots.every((slot) => slot.failed)) {
+      for (const job of [...queue]) {
+        finish(job, errorAnswer(503, "The store cannot be opened."));
+      }
     }
   };
 
-  const spawn = (slot?: Slot): Slot => {
+  const start = (slot: Slot): void => {
     const worker = new Worker(options.workerUrl, {
       workerData: { dir, limits: options.limits ?? {} },
       resourceLimits: { maxOldGenerationSizeMb: options.memoryMb },
     });
-    const own: Slot = slot ?? { worker, ready: false };
-    own.worker = worker;
-    own.ready = false;
-    own.failed = undefined;
-    own.stale = false;
+    slot.worker = worker;
+    slot.ready = false;
+    slot.stale = false;
     worker.on(
       "message",
       (message: {
@@ -145,42 +176,34 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
         response?: ServeResponse;
         message?: string;
       }) => {
-        if (own.worker !== worker) return;
+        if (slot.worker !== worker) return;
         if (message.kind === "ready") {
-          own.ready = true;
-          if (slots.every((slot) => slot.ready)) markReady();
+          slot.ready = true;
+          slot.failed = false;
+          if (slots.every((each) => each.ready)) markReady();
         } else if (message.kind === "failed") {
-          own.failed = message.message ?? "unknown";
-          markFailed(new Error(own.failed));
+          slot.failed = true;
+          log(`a worker cannot open the store: ${message.message ?? ""}`);
+          markUnready(new Error(message.message ?? "unknown"));
+          restart(slot);
         } else if (
           message.kind === "answer" &&
-          own.job !== undefined &&
-          own.job.id === message.id &&
+          slot.job !== undefined &&
+          slot.job.id === message.id &&
           message.response
         ) {
-          finish(own.job, message.response);
-        } else if (
-          message.kind === "exceeded" &&
-          own.job !== undefined &&
-          own.job.id === message.id
-        ) {
-          const job = own.job;
-          replace(own);
-          finish(
-            job,
-            errorAnswer(
-              400,
-              "The query resolves too many values; ask for fewer.",
-            ),
-          );
+          finish(slot.job, message.response);
         }
         dispatch();
       },
     );
     worker.on("error", (error: Error & { code?: string }) => {
-      if (own.worker !== worker) return;
-      const job = own.job;
-      replace(own);
+      if (slot.worker !== worker) return;
+      const job = slot.job;
+      if (error.code !== "ERR_WORKER_OUT_OF_MEMORY") {
+        log(`a worker stopped: ${error.message}`);
+      }
+      restart(slot);
       if (job !== undefined) {
         finish(
           job,
@@ -195,28 +218,66 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
       dispatch();
     });
     worker.on("exit", () => {
-      if (own.worker !== worker || closed) return;
-      const job = own.job;
-      replace(own);
-      if (job !== undefined)
+      if (slot.worker !== worker || closed) return;
+      const job = slot.job;
+      restart(slot);
+      if (job !== undefined) {
         finish(job, errorAnswer(500, "Internal server error"));
+      }
       dispatch();
     });
-    return own;
   };
 
-  /** Stop a slot's worker and start a fresh one in its place. */
-  const replace = (slot: Slot): void => {
+  /**
+   * Stop a slot's worker and start a fresh one after the backoff, or give
+   * up when restarts come too fast. `delay` overrides the backoff (a reload
+   * is not a failure).
+   */
+  const restart = (slot: Slot, delay?: number): void => {
     const old = slot.worker;
+    slot.worker = undefined;
+    slot.ready = false;
     slot.job = undefined;
-    if (!closed) spawn(slot);
-    void old.terminate();
+    void old?.terminate();
+    if (closed) return;
+    let wait = delay;
+    if (wait === undefined) {
+      const now = Date.now();
+      while (
+        restarts.length > 0 &&
+        now - (restarts[0] as number) > RESTART_WINDOW_MS
+      ) {
+        restarts.shift();
+      }
+      restarts.push(now);
+      if (restarts.length > (options.restarts?.max ?? MAX_RESTARTS)) {
+        markFatal(
+          new Error(
+            `${restarts.length} worker restarts within a minute; the server stops rather than keep restarting.`,
+          ),
+        );
+        return;
+      }
+      wait = Math.min(
+        (options.restarts?.firstBackoffMs ?? FIRST_BACKOFF_MS) *
+          2 ** (restarts.length - 1),
+        MAX_BACKOFF_MS,
+      );
+    }
+    setTimeout(() => {
+      if (!closed && slot.worker === undefined) start(slot);
+    }, wait).unref();
   };
 
-  for (let i = 0; i < options.size; i++) slots.push(spawn());
+  for (let i = 0; i < options.size; i++) {
+    const slot: Slot = { ready: false, failed: false, stale: false };
+    slots.push(slot);
+    start(slot);
+  }
 
   return {
     ready,
+    fatal,
     run(request, timeoutMs) {
       return new Promise<ServeResponse>((resolve) => {
         if (closed) {
@@ -227,14 +288,13 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
           resolve(errorAnswer(503, "The server is busy; try again shortly."));
           return;
         }
-        const id = nextId++;
         const job: Job = {
-          id,
+          id: nextId++,
           request,
           settle: resolve,
           timer: setTimeout(() => {
-            if (job.slot !== undefined && job.slot.job === job)
-              replace(job.slot);
+            const slot = job.slot;
+            if (slot !== undefined && slot.job === job) restart(slot);
             finish(
               job,
               errorAnswer(
@@ -253,19 +313,21 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
       dir = next;
       for (const slot of slots) {
         // A running request finishes on the store it started on.
-        if (slot.job === undefined) replace(slot);
+        if (slot.job === undefined) restart(slot, 0);
         else slot.stale = true;
       }
     },
     async close() {
       closed = true;
-      for (const job of [...queue])
+      for (const job of [...queue]) {
         finish(job, errorAnswer(503, "The server is stopping."));
-      for (const slot of slots) {
-        if (slot.job !== undefined)
-          finish(slot.job, errorAnswer(503, "The server is stopping."));
       }
-      await Promise.all(slots.map((slot) => slot.worker.terminate()));
+      for (const slot of slots) {
+        if (slot.job !== undefined) {
+          finish(slot.job, errorAnswer(503, "The server is stopping."));
+        }
+      }
+      await Promise.all(slots.map((slot) => slot.worker?.terminate()));
     },
   };
 }

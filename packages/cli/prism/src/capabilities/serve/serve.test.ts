@@ -10,6 +10,7 @@
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -156,7 +157,7 @@ describe("serve — flags", () => {
     );
     const everywhere = readServeOptions({
       hostname: "0.0.0.0",
-      allowHost: ["docs.internal", "10.0.0.5:5175"],
+      allowHost: ["docs.internal", "10.0.0.5"],
     });
     expect(allowedHosts(everywhere)).toEqual([
       "localhost",
@@ -187,6 +188,10 @@ describe("serve — flags", () => {
     [{ cors: "http://localhost:5173/docs" }],
     [{ cors: "file:///etc" }],
     [{ allowHost: "a/b" }],
+    [{ allowHost: "*" }],
+    [{ allowHost: "*.example.com" }],
+    [{ allowHost: "user@docs.internal" }],
+    [{ allowHost: "docs.internal:5175" }],
   ])("refuses %j as misuse", (params) => {
     expect(() => readServeOptions(params)).toThrow(PragmaError);
     try {
@@ -391,13 +396,10 @@ describe("serve — the executor, on the example catalogue", () => {
     });
   });
 
-  it("serves the store's own validation report", async () => {
-    const answer = await conformanceOf(execute)(
-      "{ validation { violationFree resultCount } }",
-    );
-    expect(answer.data).toEqual({
-      validation: { violationFree: true, resultCount: 2 },
-    });
+  it("leaves the validation report out: check is where it is read", async () => {
+    const response = await execute(served("{ validation { violationFree } }"));
+    expect(response.status).toBe(400);
+    expect(response.body).toContain("validation");
   });
 
   it("refuses mutations and subscriptions", async () => {
@@ -442,8 +444,7 @@ describe("serve — the executor, on the example catalogue", () => {
     expect((await execute(served(deep))).body).toContain("maximum depth");
   });
 
-  it("stops a request past its value budget, and says so once", async () => {
-    let told = 0;
+  it("answers a request past its value budget with one error, and keeps answering", async () => {
     const schema = buildSchema(
       "type Query { items: [Item!]! } type Item { name: String }",
     );
@@ -455,12 +456,14 @@ describe("serve — the executor, on the example catalogue", () => {
     const tight = createExecutor(schema, () => ({}) as never, {
       maxResolvedValues: 10,
     });
-    const answer = await tight(served("{ items { name } }"), () => {
-      told += 1;
+    const answer = await tight(served("{ items { name } }"));
+    expect(answer.status).toBe(400);
+    expect(JSON.parse(answer.body)).toEqual({
+      errors: [
+        { message: "The query resolves more than 10 values; ask for fewer." },
+      ],
     });
-    expect(answer.status).toBe(200);
-    expect(answer.body).toContain("resolves more than 10 values");
-    expect(told).toBe(1);
+    expect((await tight(served("{ __typename }"))).status).toBe(200);
   });
 
   it("replaces an answer larger than the limit with an error", async () => {
@@ -505,14 +508,13 @@ describe("serve — the worker pool", () => {
     ({ dir } = await builtProject(CATALOGUE));
   }, 60_000);
 
-  it("answers from a worker, and stops a worker past the deadline or the value budget", async () => {
+  it("answers from a worker, and stops a worker past the deadline", async () => {
     const pool = createWorkerPool({
       workerUrl: BUILT_WORKER,
       dir,
       size: 1,
       memoryMb: 512,
       maxQueued: 4,
-      limits: { maxResolvedValues: 50 },
     });
     try {
       await pool.ready;
@@ -523,12 +525,6 @@ describe("serve — the worker pool", () => {
       const late = await pool.run(served("{ ontologies { prefix } }"), 0);
       expect(late.status).toBe(503);
       expect(late.body).toContain("did not finish");
-      const big = await pool.run(
-        served("{ ontologies { classes { uri properties { name } } } }"),
-        10_000,
-      );
-      expect(big.status).toBe(400);
-      expect(big.body).toContain("too many values");
       // A fresh worker took the stopped one's place.
       const again = await pool.run(served("{ ontologies { prefix } }"), 10_000);
       expect(again.status).toBe(200);
@@ -537,17 +533,56 @@ describe("serve — the worker pool", () => {
     }
   }, 60_000);
 
-  it("refuses requests past the queue, and reports a pack it cannot open", async () => {
+  it("keeps its workers through over-budget queries, so others are not slowed", async () => {
+    const pool = createWorkerPool({
+      workerUrl: BUILT_WORKER,
+      dir,
+      size: 2,
+      memoryMb: 512,
+      maxQueued: 64,
+      limits: { maxResolvedValues: 50 },
+    });
+    try {
+      await pool.ready;
+      const big = served(
+        "{ ontologies { classes { uri properties { name } } } }",
+      );
+      const flood = Array.from({ length: 30 }, () => pool.run(big, 10_000));
+      const started = performance.now();
+      const small = await pool.run(served("{ __typename }"), 10_000);
+      const waited = performance.now() - started;
+      const answers = await Promise.all(flood);
+      expect(small.status).toBe(200);
+      expect(waited).toBeLessThan(2_000);
+      expect(answers.every((answer) => answer.status === 400)).toBe(true);
+      expect(answers[0]?.body).toContain("resolves more than 50 values");
+    } finally {
+      await pool.close();
+    }
+  }, 60_000);
+
+  it("answers a generic error for a pack it cannot open, logs why, and gives up past the restart cap", async () => {
+    const lines: string[] = [];
+    const empty = temp("empty-pack");
     const broken = createWorkerPool({
       workerUrl: BUILT_WORKER,
-      dir: temp("empty-pack"),
+      dir: empty,
       size: 1,
       memoryMb: 256,
-      maxQueued: 0,
+      maxQueued: 4,
+      log: (line) => lines.push(line),
+      restarts: { max: 2, firstBackoffMs: 10 },
     });
     await expect(broken.ready).rejects.toThrow(/incomplete/);
     const refused = await broken.run(served("{ __typename }"), 1_000);
     expect(refused.status).toBe(503);
+    expect(refused.body).toBe(
+      JSON.stringify({ errors: [{ message: "The store cannot be opened." }] }),
+    );
+    expect(lines.join("\n")).toContain(empty);
+    await expect(broken.fatal).rejects.toThrow(
+      /worker restarts within a minute/,
+    );
     await broken.close();
     const stopped = await broken.run(served("{ __typename }"), 1_000);
     expect(stopped.body).toContain("stopping");
@@ -575,6 +610,39 @@ describe("serve — over a socket", () => {
     expect(large.status).toBe(413);
     await server.close();
     await expect(fetch(url)).rejects.toThrow();
+  });
+
+  it("closes idle connections at the cap, so a real request still gets in", async () => {
+    const server = await listen(async () => new Response("answered"), {
+      hostname: "127.0.0.1",
+      port: 0,
+      maxBodyBytes: 16,
+      requestTimeoutMs: 5_000,
+      headersTimeoutMs: 2_000,
+      keepAliveTimeoutMs: 1_000,
+      maxConnections: 8,
+    });
+    const idle = await Promise.all(
+      Array.from(
+        { length: 8 },
+        () =>
+          new Promise<Socket>((resolve) => {
+            const socket = connect(server.port, "127.0.0.1", () =>
+              resolve(socket),
+            );
+            socket.on("error", () => undefined);
+          }),
+      ),
+    );
+    try {
+      const started = performance.now();
+      const response = await fetch(`http://127.0.0.1:${server.port}/`);
+      expect(await response.text()).toBe("answered");
+      expect(performance.now() - started).toBeLessThan(1_000);
+    } finally {
+      for (const socket of idle) socket.destroy();
+      await server.close();
+    }
   });
 
   it("prints one ready line, answers, serves a rebuilt store, and exits 0 on SIGTERM", async () => {

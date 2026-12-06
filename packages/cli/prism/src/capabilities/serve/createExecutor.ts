@@ -61,20 +61,20 @@ const errorAnswer = (status: number, message: string): ServeResponse => ({
  * @param schema - The executable schema to answer from.
  * @param context - A fresh execution context per request.
  * @param limits - Lower limits, for tests.
- * @returns `(request, onExceeded) => answer`; `onExceeded` is called once
- *   when the request passes its value budget, so the caller can stop it.
+ * @returns `(request) => answer`. A request past its value budget is
+ *   answered with that one error, never a partial result.
  */
 export function createExecutor(
   schema: GraphQLSchema,
   context: () => CompilerContext,
   limits: ExecutorLimits = {},
-): (request: ServeRequest, onExceeded?: () => void) => Promise<ServeResponse> {
+): (request: ServeRequest) => Promise<ServeResponse> {
   const maxResponseBytes = limits.maxResponseBytes ?? MAX_RESPONSE_BYTES;
   const limit = limitResolvedValues(
     schema,
     limits.maxResolvedValues ?? MAX_RESOLVED_VALUES,
   );
-  const onExceededFor = new WeakMap<Request, () => void>();
+  const contextOf = new WeakMap<Request, object>();
   const cheapRules = [
     NoFragmentCyclesRule,
     createDepthLimitRule(DEFAULT_MAX_QUERY_DEPTH),
@@ -102,7 +102,8 @@ export function createExecutor(
     maxQueryLength: MAX_QUERY_LENGTH,
     context: (request) => {
       const value = context();
-      limit.track(value, onExceededFor.get(request) ?? (() => undefined));
+      limit.track(value);
+      contextOf.set(request, value);
       return value;
     },
     graphiql: false,
@@ -114,7 +115,7 @@ export function createExecutor(
     validationRules: [refuseNonQueries, createFieldLimitRule(MAX_FIELDS)],
   });
 
-  return async (served, onExceeded = () => undefined) => {
+  return async (served) => {
     const problems = cheapProblems(served.body);
     if (problems.length > 0) {
       return {
@@ -128,9 +129,15 @@ export function createExecutor(
       headers: { "content-type": "application/json" },
       body: served.body,
     });
-    onExceededFor.set(request, onExceeded);
     const response = await handler(request);
     const body = await response.text();
+    const context = contextOf.get(request);
+    if (context !== undefined && limit.exceeded(context)) {
+      return errorAnswer(
+        400,
+        `The query resolves more than ${limits.maxResolvedValues ?? MAX_RESOLVED_VALUES} values; ask for fewer.`,
+      );
+    }
     if (Buffer.byteLength(body) > maxResponseBytes) {
       return errorAnswer(
         400,

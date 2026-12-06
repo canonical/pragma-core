@@ -4,10 +4,11 @@
  * A worker thread starts with fresh modules and no installed distribution,
  * so it opens the pack with the engine alone: the store from the pack's
  * n-quads dump and the schema from its extraction, the way every read boots
- * one. Unlike a read, the store validates itself against the shapes it holds
- * and keeps the run (`validation: "report"`), so the schema's report fields
- * (`Query.validation`, `EntityMeta.violations`) answer from it rather than
- * answering null.
+ * one. The store does not validate itself, so a worker opens in well under a
+ * second whatever shapes the pack holds, and a replaced worker repeats no
+ * validation; the schema is compiled without the report types
+ * (`validationReport: false`) rather than serving them always empty. The
+ * validation report is `check`'s to give.
  */
 
 import { readFileSync } from "node:fs";
@@ -37,7 +38,7 @@ export interface OpenedPack {
  * @param dir - A complete pack directory.
  * @returns The opened pack.
  * @throws Error when the pack has no manifest.
- * @note Impure — loads the store and validates it.
+ * @note Impure — loads the store from the pack's dump.
  */
 export async function openPack(dir: string): Promise<OpenedPack> {
   const manifest = readManifest(dir);
@@ -48,11 +49,10 @@ export async function openPack(dir: string): Promise<OpenedPack> {
     sources: [],
     prefixes: manifest.prefixes,
     cache: join(dir, DATA_FILE),
-    validation: "report",
   });
   const compiled = compileFromExtraction(
     readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
-    { loaderCache: "process" },
+    { loaderCache: "process", validationReport: false },
   );
   return {
     store,

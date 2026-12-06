@@ -6,8 +6,10 @@
  * class's subclasses, superclasses, properties) multiply under one another,
  * so a few hundred bytes can ask for millions of values. Every field's
  * resolver is wrapped, once, to count against the request's own budget,
- * kept beside its execution context; past the limit the resolver throws, and
- * the request's `onExceeded` is told, so the caller can stop it outright.
+ * kept beside its execution context. Past the limit the request is
+ * exhausted: every resolver it still reaches throws at once, before doing
+ * any work, so execution unwinds without expanding another list, and the
+ * caller answers with one error instead of the partial result.
  */
 
 import {
@@ -21,13 +23,14 @@ import {
 /** One request's budget. */
 interface Budget {
   remaining: number;
-  readonly onExceeded: () => void;
 }
 
 /** The counting seam a schema gets: a budget per execution context. */
 export interface ResolvedValueLimit {
   /** Give a request's context its budget. */
-  readonly track: (context: object, onExceeded: () => void) => void;
+  readonly track: (context: object) => void;
+  /** Whether the request that owns `context` passed its budget. */
+  readonly exceeded: (context: object) => boolean;
 }
 
 /**
@@ -44,7 +47,7 @@ export function limitResolvedValues(
   max: number,
 ): ResolvedValueLimit {
   const budgets = new WeakMap<object, Budget>();
-  const exceeded = new GraphQLError(
+  const exhausted = new GraphQLError(
     `The query resolves more than ${max} values; ask for fewer.`,
   );
   for (const type of Object.values(schema.getTypeMap())) {
@@ -59,18 +62,16 @@ export function limitResolvedValues(
             : undefined;
         if (budget !== undefined) {
           budget.remaining -= 1;
-          if (budget.remaining < 0) {
-            if (budget.remaining === -1) budget.onExceeded();
-            throw exceeded;
-          }
+          if (budget.remaining < 0) throw exhausted;
         }
         return resolve(source, args, context, info);
       };
     }
   }
   return {
-    track: (context, onExceeded) => {
-      budgets.set(context, { remaining: max, onExceeded });
+    track: (context) => {
+      budgets.set(context, { remaining: max });
     },
+    exceeded: (context) => (budgets.get(context)?.remaining ?? 0) < 0,
   };
 }

@@ -127,17 +127,18 @@ export function readServeOptions(params: ServeParams): ServeOptions {
     return origin;
   });
   const allowHosts = listOf(params.allowHost).map((value) => {
-    let name: string | undefined;
-    try {
-      name = new URL(`http://${value}`).hostname;
-    } catch {
-      name = undefined;
-    }
-    if (name === undefined || name === "" || value.includes("/")) {
+    // A host name or an IP address as a client writes it, and nothing else:
+    // no wildcard, no user, no port, no path.
+    const name = /^\[[0-9a-fA-F:.]+\]$/.test(value)
+      ? value.toLowerCase()
+      : /^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$/.test(value)
+        ? value.toLowerCase()
+        : undefined;
+    if (name === undefined) {
       throw PragmaError.invalidInput("allow-host", value, {
         recovery: {
           message:
-            "--allow-host takes one host name a client uses to reach this server, such as docs.internal; repeat for more.",
+            "--allow-host takes one host name or address a client uses to reach this server, such as docs.internal or 10.0.0.5, with no wildcard, user or port; repeat for more.",
         },
       });
     }
@@ -203,13 +204,14 @@ export async function runServe(
     size: WORKERS,
     memoryMb: WORKER_MEMORY_MB,
     maxQueued: MAX_QUEUED,
+    log: (line) => process.stderr.write(`${line}\n`),
   });
   try {
     await pool.ready;
-  } catch (error) {
+  } catch {
     await pool.close();
     throw PragmaError.storeUnavailable(
-      `The store cannot be opened: ${error instanceof Error ? error.message : String(error)}`,
+      "The store cannot be opened; the reason is above.",
     );
   }
   const hosts = allowedHosts(options);
@@ -284,8 +286,24 @@ export async function runServe(
     }\n`,
   );
 
-  await stopped;
+  let failure: unknown;
+  await Promise.race([
+    stopped,
+    pool.fatal.catch((error: unknown) => {
+      failure = error;
+    }),
+  ]);
   unwatchFile(pointer);
   await Promise.all([server.close(), pool.close()]);
+  if (failure !== undefined) {
+    throw new PragmaError({
+      code: "UNSUPPORTED",
+      message: failure instanceof Error ? failure.message : String(failure),
+      recovery: {
+        message:
+          "The reasons are above; a store that cannot be opened usually needs a sources update.",
+      },
+    });
+  }
   return { url, state: "stopped" };
 }

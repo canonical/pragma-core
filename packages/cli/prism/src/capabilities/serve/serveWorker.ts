@@ -1,11 +1,10 @@
 /**
  * A worker thread of `serve`: it opens the pack it is given, then answers
- * each request it is sent with the executor, and tells the pool when a
- * request passes its value budget so the pool can stop it outright.
+ * each request it is sent with the executor.
  *
  * Messages in: `{ id, request }`. Messages out: `{ kind: "ready" }` once the
- * pack is open, `{ kind: "failed", message }` when it cannot be,
- * `{ kind: "answer", id, response }`, and `{ kind: "exceeded", id }`.
+ * pack is open, `{ kind: "failed", message }` when it cannot be, and
+ * `{ kind: "answer", id, response }`.
  */
 
 import { parentPort, workerData } from "node:worker_threads";
@@ -24,9 +23,7 @@ try {
   const pack = await openPack(dir);
   const execute = createExecutor(pack.schema, pack.context, limits);
   port.on("message", async (message: { id: number; request: ServeRequest }) => {
-    const response = await execute(message.request, () =>
-      port.postMessage({ kind: "exceeded", id: message.id }),
-    );
+    const response = await execute(message.request);
     port.postMessage({ kind: "answer", id: message.id, response });
   });
   port.postMessage({ kind: "ready" });
