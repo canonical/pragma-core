@@ -403,17 +403,24 @@ function toTerm(term: OxTerm): Term {
 //
 // The store's default graph is always the union of its graphs, the
 // validation graph included, so a query reads results beside the data
-// whether or not it names the graph, at no cost to any other query. The
-// validator never reads the report as data: the shapes graph leaves its
-// nodes out, and no report node is ever a focus node. A run replaces the
-// graph in one synchronous step. The engine only ever drops a validation
-// graph it wrote, and a source may not load into it.
+// whether or not it names the graph, at no cost to any other query.
+//
+// No validation run ever sees the report. A recorded run (boot, reload,
+// the cache path of reload) removes the previous report before it
+// validates. A run by hand, store.validate(), takes the report's quads out
+// and puts the same quads back around the validation, which is
+// synchronous: no other code, and so no query, runs between the two, so
+// nothing can observe the missing report. The engine only ever removes
+// triples it wrote in the validation graph, and a source may not load
+// into it.
 // ---------------------------------------------------------------------------
 
 /** The validation graph of a store, as the engine wrote it. */
 interface ReportGraph {
   /** Replace the graph with a run's triples, or drop it (only if the engine wrote it). */
   write(run: ValidationReport | undefined): void;
+  /** Run a synchronous `read` with the report's quads out of the store, then put them back. */
+  without<T>(read: () => T): T;
   /** Note that a write removed every graph. */
   cleared(): void;
   /** The number of quads the report holds. */
@@ -445,6 +452,14 @@ function createReportGraph(oxStore: OxStore, oxigraph: Oxigraph): ReportGraph {
   let quads: OxQuad[] = [];
   const graph = oxigraph.namedNode(VALIDATION_GRAPH);
   return {
+    without(read) {
+      for (const quad of quads) oxStore.delete(quad);
+      try {
+        return read();
+      } finally {
+        for (const quad of quads) oxStore.add(quad);
+      }
+    },
     write(run) {
       // One synchronous step: no query runs between the old report and the new.
       for (const quad of quads) oxStore.delete(quad);
@@ -608,11 +623,10 @@ class KeStore implements Store {
    * @internal — used by createStore() and reload() once the plugins ran.
    */
   recordValidation(): void {
+    // The previous report goes first, so the run never reads it.
+    this.report.write(undefined);
     this.run = undefined;
-    if ((this.config.validation ?? "off") !== "report") {
-      this.report.write(undefined);
-      return;
-    }
+    if ((this.config.validation ?? "off") !== "report") return;
     const select = createSelectRunner(this.oxStore);
     let run: ValidationReport;
     try {
@@ -766,7 +780,8 @@ class KeStore implements Store {
       }
       shapes = createSelectRunner(shapesStore);
     }
-    return validateGraph(data, shapes, options);
+    // validateGraph is synchronous, so no query can see the report missing.
+    return this.report.without(() => validateGraph(data, shapes, options));
   }
 
   async describeShapes(

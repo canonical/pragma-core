@@ -1876,3 +1876,55 @@ ex:S sh:targetClass ex:C ;
     expect(withReport).toBeLessThan(oneGraph * 3 + 500);
   }, 60_000);
 });
+
+describe("No validation run reads the report", () => {
+  const TTL = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+ex:C a <http://www.w3.org/2002/07/owl#Class> . ex:a a ex:C .
+ex:T a sh:NodeShape ; sh:targetObjectsOf rdf:type ; sh:nodeKind sh:BlankNode .
+ex:U a sh:NodeShape ; sh:targetClass ex:C ;
+  sh:property [ sh:path [ sh:inversePath sh:focusNode ] ; sh:maxCount 0 ] .
+ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
+  SELECT $this WHERE { ?r <http://www.w3.org/ns/shacl#focusNode> $this }""" ] .
+`;
+
+  it("gives the same results at boot, by hand twice, and after reloads with and without the cache", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-no-report-"));
+    const cache = join(dir, "store.nq");
+    const store = await createStore({
+      sources: [{ content: TTL }],
+      validation: "report",
+      cache,
+    });
+    const key = (results: { focus: { value: string } }[] | undefined) =>
+      (results ?? []).map((r) => r.focus.value).sort();
+    const recorded = key(store.validation?.results);
+    expect(recorded.length).toBeGreaterThan(0);
+    expect(recorded).not.toContain(
+      "http://www.w3.org/ns/shacl#ValidationReport",
+    );
+    expect(recorded).not.toContain(
+      "http://www.w3.org/ns/shacl#ValidationResult",
+    );
+    const byHand = key((await store.validate()).results);
+    expect(byHand).toEqual(recorded);
+    expect(key((await store.validate()).results)).toEqual(recorded);
+    expect(
+      key((await store.validate({ focus: ["http://example.org/a"] })).results),
+    ).toEqual(recorded.filter((focus) => focus === "http://example.org/a"));
+    // The cache path of reload loads on top of the store and validates again.
+    await store.reload();
+    expect(key(store.validation?.results)).toEqual(recorded);
+    await store.reload({ force: true });
+    expect(key(store.validation?.results)).toEqual(recorded);
+    // The report is back after a run by hand, whole.
+    const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+    const before = (await store.query(count)).bindings;
+    await store.validate();
+    expect((await store.query(count)).bindings).toEqual(before);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

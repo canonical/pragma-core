@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import compilePath from "./compilePath.js";
+import { SH } from "./constants.js";
 import formatTerm from "./formatTerm.js";
 import readList from "./readList.js";
 import type { GraphIndex, ShapeModel, ShapesModel } from "./types.js";
@@ -14,9 +15,11 @@ const byString = (a: string, b: string) => Number(a > b) - Number(a < b);
  * for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents'
  * identities, its path, its targets and its constraints (component and
  * parameters, an RDF list read as its members, a blank node written as
- * `_`), each sorted, so the identity does not depend on blank-node labels
- * or on the order of triples. Identical blank shapes in the same place
- * share a digest and are numbered in key order.
+ * `_`), its messages, severity, deactivation and presentation hints, each
+ * sorted, so the identity does not depend on blank-node labels or on the
+ * order of triples, and changes when what the shape says changes. Blank
+ * shapes that say exactly the same thing in the same place share a digest
+ * and are numbered; being identical, which is which is not observable.
  */
 export default function readShapeIds(
   graph: GraphIndex,
@@ -46,6 +49,7 @@ export default function readShapeIds(
         [
           constraint.component,
           constraint.severity,
+          constraint.messages.map(spell).sort(byString).join(" "),
           ...constraint.triples
             .map(
               ({ predicate, object }) =>
@@ -70,6 +74,28 @@ export default function readShapeIds(
         }
       })
       .sort(byString);
+    // What the shape says besides its constraints: its messages, severity,
+    // deactivation and presentation hints. A change to any of them is a
+    // change of identity.
+    const said = [
+      "message",
+      "severity",
+      "deactivated",
+      "name",
+      "description",
+      "order",
+      "group",
+      "defaultValue",
+    ]
+      .map(
+        (name) =>
+          `${name} ${graph
+            .findObjects(shape.term, `${SH}${name}`)
+            .map(spell)
+            .sort(byString)
+            .join(" ")}`,
+      )
+      .join("\u0003");
     const digest = createHash("sha256")
       .update(
         [
@@ -77,6 +103,7 @@ export default function readShapeIds(
           shape.path ? compilePath(shape.path) : "",
           targets.join(" "),
           constraints.join("\u0002"),
+          said,
         ].join("\u0000"),
       )
       .digest("hex")

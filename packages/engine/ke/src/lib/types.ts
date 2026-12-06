@@ -182,12 +182,13 @@ export interface StoreConfig {
  *
  * - `"off"`: no validation runs; `store.validation` is undefined and the
  *   validation graph is empty.
- * - `"report"`: after every load and reload, before the plugins' `onReady`
- *   and `onReload`, the store validates its graph under SHACL 1.2, keeps the
- *   run as `store.validation`, and writes it as a SHACL validation report
- *   into the named graph `VALIDATION_GRAPH`. The store serves its data
- *   whatever the report says. A shape the validator cannot read fails the
- *   load.
+ * - `"report"`: after every load and reload, once the plugins' `onReady`
+ *   or `onReload` ran, the store validates its graph under SHACL 1.2, keeps
+ *   the run as `store.validation`, and writes it as a SHACL validation
+ *   report into the named graph `VALIDATION_GRAPH`, which is part of the
+ *   default graph. The store serves its data whatever the report says: a
+ *   shape the validator cannot read makes a failed run (`error` set, no
+ *   results), not an exception. No run ever reads a previous report.
  *
  * Under SHACL 1.2 a run's `conforms` is false as soon as there is any
  * result, a warning or an info included. Only results at `sh:Violation`
@@ -535,9 +536,12 @@ export interface Store {
    * - `sparql\`ASK ...\`` → `AskResult`
    *
    * The default graph is the union of the store's graphs, so triples from
-   * every named graph are visible without a GRAPH clause. The one exception
-   * is the validation report: `VALIDATION_GRAPH` is left out of the default
-   * graph and is read with `GRAPH <urn:ke:validation> { … }`.
+   * every named graph are visible without a GRAPH clause — the validation
+   * report of a store that validates itself included (`VALIDATION_GRAPH`;
+   * its subjects are IRIs under `urn:ke:validation#` and the blank nodes of
+   * its result paths). A query that must read the data only excludes it
+   * with `FILTER NOT EXISTS { GRAPH <urn:ke:validation> { ?s ?p ?o } }` on
+   * the subject it counts.
    */
   query<Q extends string>(sparql: SPARQL<Q>): Promise<InferQueryResult<Q>>;
 
@@ -763,10 +767,13 @@ export interface ShapeDescription {
   /**
    * The shape's stable identity. A named shape's is its IRI. A blank-node
    * shape's is `urn:ke:shape:<digest>`, a digest of its parents' identities,
-   * its path, its targets and its constraints, each sorted, so it is the
+   * its path, its targets, its constraints, its messages and its hints,
+   * each sorted, so it is the
    * same on every load of the same shapes whatever the order of their
    * triples. Two blank shapes that say the same thing in the same place
-   * share a digest and are numbered (`-1`, `-2`, …).
+   * share a digest and are numbered (`-1`, `-2`, …); being identical, which
+   * is which cannot be observed. The identity changes when anything the
+   * shape says changes, its messages and hints included.
    */
   id: string;
   /** The path, for a property shape. */

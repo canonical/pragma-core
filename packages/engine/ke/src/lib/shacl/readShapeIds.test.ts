@@ -32,4 +32,18 @@ describe("readShapeIds", () => {
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(`${ids[0]}-1`);
   });
+
+  it("tells apart shapes that differ only in their messages or hints, on every load", async () => {
+    const ttl = `
+      ex:S sh:targetNode ex:a ;
+        sh:property [ sh:path ex:p ; sh:minCount 1 ; sh:message "one" ],
+                    [ sh:path ex:p ; sh:minCount 1 ; sh:message "two" ],
+                    [ sh:path ex:p ; sh:minCount 1 ; sh:name "Pee" ] .`;
+    const first = await blankIds(ttl);
+    expect(new Set(first).size).toBe(3);
+    expect(first.some((id) => id.includes("-"))).toBe(false);
+    for (let load = 0; load < 3; load++) {
+      expect(await blankIds(ttl)).toEqual(first);
+    }
+  });
 });

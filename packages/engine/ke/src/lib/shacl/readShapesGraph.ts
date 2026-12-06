@@ -35,8 +35,8 @@ const REIFICATIONS = `SELECT ?r ?s ?p ?o WHERE {
  * Read the part of a graph SHACL needs as its shapes graph: every triple
  * with a SHACL predicate, the list, subclass and import triples, the type
  * triples that name a class, the labels of property groups, and the
- * reifiers of SHACL triples; never the nodes of the store's validation
- * report.
+ * reifiers of SHACL triples; never the report nodes of a store that
+ * validates itself (its validation graph is part of its default graph).
  *
  * @note Impure — runs queries against the store behind `select`.
  */
