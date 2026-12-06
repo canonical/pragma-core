@@ -14,9 +14,8 @@
  * distribution is inert data and the compiler builds specs without touching the
  * store.
  *
- * Config- and package-declared stories still OVERRIDE these at dispatch; the
- * `story` marker on each module is what tells `assembleEffectiveModules` which
- * modules may be replaced.
+ * A project's own stories never replace these: `assembleEffectiveModules`
+ * skips a project noun that one of them holds, with a warning.
  */
 
 import { BIN_NAME } from "../constants.js";

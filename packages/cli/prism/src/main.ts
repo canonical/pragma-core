@@ -21,6 +21,7 @@ import {
   PROGRAM_DESCRIPTION,
   VERSION,
 } from "./constants.js";
+import type { PackDefinition } from "./kernel/packs/types.js";
 import type { CapabilityModule } from "./kernel/spec/types.js";
 
 /**
@@ -82,7 +83,11 @@ export async function main(): Promise<void> {
       (await withProject(capabilities, project)).modules,
       await indexCompletionEnv(process.cwd()),
     );
-    if (matches.length > 0) process.stdout.write(`${matches.join("\n")}\n`);
+    // A candidate can come from a pack's index or a project's story: third
+    // party text, so it loses its control characters before the shell sees it.
+    const { displaySafe } = await import("./kernel/render/displaySafe.js");
+    const safe = matches.map(displaySafe).filter((match) => match !== "");
+    if (safe.length > 0) process.stdout.write(`${safe.join("\n")}\n`);
     return;
   }
 
@@ -162,9 +167,14 @@ export async function main(): Promise<void> {
   //    the program builder are NOT loaded yet: the bare-invocation branch
   //    below answers `--help` and the front door from the registry alone, so
   //    the help fast path never pays for the parser it will not run.
-  const project = await readProject();
-  const { capabilities } = await import("./capabilities/index.js");
   const args = stripGlobalFlags(argv);
+  const dispatching = !explicitHelp && args.some((arg) => !arg.startsWith("-"));
+  // Help and completion read the project's recorded nouns; a command that
+  // runs evaluates its config, before the program loads, so what reads the
+  // project's stories at load (the tier setting) sees the current ones.
+  const project = await readProject();
+  const evaluated = dispatching ? await evaluateProject() : undefined;
+  const { capabilities } = await import("./capabilities/index.js");
   // Help and the front door list the project's own nouns too; dispatch
   // merges them itself, below.
   const helpTree = await withProject(capabilities, project);
@@ -227,7 +237,7 @@ export async function main(): Promise<void> {
         placedNouns(helpTree.modules),
       )}\n`,
     );
-    writeProjectProblem(helpTree.problem);
+    writeUnrecorded(helpTree.unrecorded);
     // The front door is a read, so it is where the un-set-up hint belongs: the
     // machine's state is the presence of the global config, and nothing is
     // written to discover it.
@@ -244,13 +254,17 @@ export async function main(): Promise<void> {
   // the command carries on (it is third-party data, and failing here would take
   // `sources update` and `doctor` — the only recoveries — down with it).
   let modules = helpTree.modules;
-  if (explicitHelp) writeProjectProblem(helpTree.problem);
+  if (explicitHelp) writeUnrecorded(helpTree.unrecorded);
   else {
     try {
       const { loadEffectiveModules } = await import(
         "./kernel/packs/collect.js"
       );
-      const effective = await loadEffectiveModules(capabilities, process.cwd());
+      const effective = await loadEffectiveModules(
+        capabilities,
+        process.cwd(),
+        evaluated,
+      );
       modules = effective.modules;
       if (globalFlags.quiet !== true) {
         for (const problem of effective.problems) {
@@ -504,11 +518,12 @@ async function handleProgramError(
 }
 
 /**
- * Read the current project's own nouns and record their stories before the
- * program loads (the tier setting reads them at load).
+ * Read the current project's recorded nouns — the cache only, never the
+ * config — and record their stories before the program loads (the tier
+ * setting reads them at load).
  *
- * @returns The project's nouns, from the cache when it is current.
- * @note Impure — reads (and may evaluate) the project config.
+ * @returns The project's recorded nouns.
+ * @note Impure — reads the project-nouns cache.
  */
 async function readProject() {
   const [{ readProjectNouns }, { installProjectStories }] = await Promise.all([
@@ -521,38 +536,64 @@ async function readProject() {
 }
 
 /**
- * The capabilities with the project's nouns compiled in, for help and
- * completion, and why they are absent when they could not be.
+ * The capabilities with the project's recorded nouns compiled in, for help
+ * and completion.
  *
  * @param capabilities - The program's own capabilities.
- * @param project - The project's nouns.
- * @returns The modules, and the problem that kept the project's nouns out.
+ * @param project - The project's recorded nouns.
+ * @returns The modules, and whether the project's nouns are unrecorded.
  */
 async function withProject(
   capabilities: readonly CapabilityModule[],
   project: Awaited<ReturnType<typeof readProject>>,
 ): Promise<{
   readonly modules: readonly CapabilityModule[];
-  readonly problem?: string;
+  readonly unrecorded: boolean;
 }> {
-  if (project.problem !== undefined) {
-    return { modules: capabilities, problem: project.problem };
-  }
   const { projectModules } = await import("./kernel/packs/projectNouns.js");
-  try {
-    return { modules: projectModules(capabilities, project) };
-  } catch (error) {
-    return {
-      modules: capabilities,
-      problem: error instanceof Error ? error.message : String(error),
-    };
-  }
+  return {
+    modules: projectModules(capabilities, project),
+    unrecorded: project.unrecorded === true,
+  };
 }
 
-/** Say on stderr why the project's own commands are not listed. */
-function writeProjectProblem(problem: string | undefined): void {
-  if (problem === undefined) return;
+/** Say on stderr when this project's own commands are not known yet. */
+function writeUnrecorded(unrecorded: boolean): void {
+  if (!unrecorded) return;
   process.stderr.write(
-    `\nThis project's own commands are not listed: ${problem}\n`,
+    "\nThis project's own commands appear after the first command run in this project.\n",
   );
+}
+
+/**
+ * Evaluate the project's config for a command that runs, and record its
+ * stories before the program loads. A failure is left to dispatch, which
+ * reads the config again and reports it.
+ *
+ * @returns The config layers, or `undefined` when they did not load.
+ * @note Impure — evaluates the project config.
+ */
+async function evaluateProject() {
+  const [{ readConfig }, { installProjectStories }] = await Promise.all([
+    import("./kernel/config/readConfig.js"),
+    import("./kernel/distribution/registry.js"),
+  ]);
+  try {
+    const layers = await readConfig(process.cwd());
+    const declared = [
+      ...(layers.origins.packs === "project"
+        ? (layers.config.packs ?? [])
+        : []
+      ).flatMap((pack) =>
+        typeof pack === "string" ? [] : (pack.stories ?? []),
+      ),
+      ...(layers.origins.stories === "project"
+        ? (layers.config.stories ?? [])
+        : []),
+    ] as PackDefinition[];
+    installProjectStories(declared);
+    return layers;
+  } catch {
+    return undefined;
+  }
 }

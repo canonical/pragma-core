@@ -1,12 +1,14 @@
 /**
  * A project's own nouns, end to end through a distribution with none of its
- * own: listed by help and the front door, offered by completion, and — when a
- * project noun is tier-scoped — making `tier` a setting. A config that fails
- * to load leaves help working and says why the project's commands are absent.
+ * own. Help and completion read what the last command that evaluated the
+ * project's config recorded, and never run the config themselves; dispatch
+ * always evaluates it, so an edit (even in a file the config imports) takes
+ * effect on the next command and help catches up after it. A project noun
+ * never replaces a built-in command.
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,10 +30,10 @@ const env = {
   npm_config_registry: "http://127.0.0.1:9",
 };
 
-/** A herb story, tier-scoped when asked. */
-const herb = (tiered: boolean) => ({
-  noun: "herb",
-  description: "List herbs.",
+/** A story for `noun`, tier-scoped when asked. */
+const story = (noun: string, tiered = false) => ({
+  noun,
+  description: `List ${noun}s.`,
   ...(tiered
     ? {
         tierScope: {
@@ -43,7 +45,7 @@ const herb = (tiered: boolean) => ({
       }
     : {}),
   list: {
-    query: "SELECT ?uri ?name WHERE { ?uri a ex:Herb ; ex:name ?name }",
+    query: "SELECT ?uri ?name WHERE { ?uri a ex:Thing ; ex:name ?name }",
     columns: [{ field: "uri" }, { field: "name" }],
   },
 });
@@ -56,6 +58,9 @@ const project = (body: string): string => {
   return cwd;
 };
 
+const declaring = (...stories: object[]) =>
+  project(`export default ${JSON.stringify({ stories })};\n`);
+
 const run = (cwd: string, ...args: string[]) =>
   spawnSync("bun", [entry, ...args], {
     cwd,
@@ -64,45 +69,104 @@ const run = (cwd: string, ...args: string[]) =>
     timeout: 30_000,
   });
 
-const declaring = (tiered: boolean) =>
-  project(`export default ${JSON.stringify({ stories: [herb(tiered)] })};\n`);
+const complete = (cwd: string, word: string): string[] =>
+  run(cwd, "__complete", "--", word).stdout.split("\n").filter(Boolean);
 
 describe("a project's own nouns (PROTECTED)", () => {
-  it("are listed by the front door and by --help, cold and warm", () => {
-    const cwd = declaring(false);
-    for (const pass of ["cold", "warm"]) {
-      const front = run(cwd);
-      expect(front.status, pass).toBe(0);
-      expect(front.stdout, pass).toMatch(/\bherb\b/);
-      const help = run(cwd, "herb", "--help");
-      expect(help.status, pass).toBe(0);
-      expect(help.stdout, pass).toMatch(/list\s+List herbs\./);
+  it("help and completion never run the config; a command that runs does", () => {
+    const marker = join(home, `ran-${Date.now()}`);
+    const cwd = project(
+      `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(marker)}, "ran");\nexport default {};\n`,
+    );
+    for (const args of [
+      [],
+      ["--help"],
+      ["config", "--help"],
+      ["__complete", "--", "co"],
+    ]) {
+      expect(run(cwd, ...args).status, args.join(" ")).toBe(0);
+      expect(existsSync(marker), args.join(" ")).toBe(false);
     }
+    expect(run(cwd, "config", "show").status).toBe(0);
+    expect(existsSync(marker)).toBe(true);
   });
 
-  it("are offered by completion", () => {
-    const result = run(declaring(false), "__complete", "--", "he");
-    expect(result.stdout.split("\n")).toContain("herb");
-  });
-
-  it("make tier a setting when one is tier-scoped", () => {
-    expect(run(declaring(true), "config", "set", "tier", "world").status).toBe(
-      0,
+  it("appear in help and completion after the first command that runs", () => {
+    const cwd = declaring(story("herb"));
+    const first = run(cwd);
+    expect(first.status).toBe(0);
+    expect(first.stdout).not.toMatch(/\bherb\b/);
+    expect(first.stderr).toContain(
+      "This project's own commands appear after the first command run in this project.",
     );
-    const untiered = run(declaring(false), "config", "set", "tier", "world");
-    expect(untiered.status).not.toBe(0);
-  });
+    expect(complete(cwd, "he")).not.toContain("herb");
 
-  it("leave help working, and say why, when the config does not load", () => {
-    const cwd = project("export default { stories: [ ;\n");
+    expect(run(cwd, "config", "show").status).toBe(0);
     const front = run(cwd);
-    expect(front.status).toBe(0);
-    expect(front.stdout).toContain("Usage");
-    expect(front.stderr).toMatch(
-      /This project's own commands are not listed: Cannot load project config/,
+    expect(front.stdout).toMatch(/\bherb\b/);
+    expect(front.stderr).not.toContain("appear after");
+    expect(run(cwd, "herb", "--help").stdout).toMatch(/list\s+List herbs\./);
+    expect(complete(cwd, "he")).toContain("herb");
+  });
+
+  it("dispatch takes a renamed noun at once, from a file the config imports", () => {
+    const cwd = project(
+      'import { stories } from "./stories.ts";\nexport default { stories };\n',
     );
-    const help = run(cwd, "config", "--help");
-    expect(help.status).toBe(0);
-    expect(help.stderr).toMatch(/own commands are not listed/);
+    const write = (noun: string) =>
+      writeFileSync(
+        join(cwd, "stories.ts"),
+        `export const stories = ${JSON.stringify([story(noun)])};\n`,
+      );
+    write("herb");
+    // No store is built: a known noun fails on the store (3), an unknown one
+    // on the grammar (2).
+    expect(run(cwd, "herb", "list").status).toBe(3);
+    write("spice");
+    expect(run(cwd, "spice", "list").status).toBe(3);
+    expect(run(cwd, "herb", "list").status).toBe(2);
+    // Help and completion caught up on that run.
+    expect(complete(cwd, "sp")).toContain("spice");
+    expect(complete(cwd, "he")).not.toContain("herb");
+  });
+
+  it("never replace a built-in command, and say so on a command that runs", () => {
+    const cwd = declaring(story("config"), story("herb"));
+    const get = run(cwd, "config", "get", "channel");
+    expect(get.status).toBe(0);
+    expect(get.stdout.trim()).toBe("normal");
+    expect(get.stderr).toContain(
+      'the project noun "config" is skipped: it would replace the built-in command "config".',
+    );
+    expect(
+      complete(cwd, "co").filter((word) => word === "config"),
+    ).toHaveLength(1);
+    expect(run(cwd, "config", "--help").stdout).toMatch(
+      /show\s+Show the resolved config/,
+    );
+  });
+
+  it("make tier a setting when one is tier-scoped, on the first command", () => {
+    expect(
+      run(declaring(story("herb", true)), "config", "set", "tier", "world")
+        .status,
+    ).toBe(0);
+    expect(
+      run(declaring(story("herb")), "config", "set", "tier", "world").status,
+    ).not.toBe(0);
+  });
+
+  it("are forgotten when the config stops loading; help still works", () => {
+    const cwd = declaring(story("herb"));
+    expect(run(cwd, "config", "show").status).toBe(0);
+    expect(complete(cwd, "he")).toContain("herb");
+    writeFileSync(
+      join(cwd, "bare.config.ts"),
+      "export default { stories: [ ;\n",
+    );
+    expect(run(cwd, "config", "show").status).not.toBe(0);
+    expect(complete(cwd, "he")).not.toContain("herb");
+    expect(run(cwd).status).toBe(0);
+    rmSync(cwd, { recursive: true, force: true });
   });
 });

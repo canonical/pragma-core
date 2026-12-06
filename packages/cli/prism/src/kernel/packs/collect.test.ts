@@ -137,10 +137,24 @@ describe("assembleEffectiveModules (PROTECTED)", () => {
     expect(plain.find((m) => m.name === "stew")?.colophon).toBeUndefined();
   });
 
-  it("rejects a story claiming an authored non-story noun", () => {
-    expect(() =>
-      assembleEffectiveModules(STATIC, layers([validPack("config")])),
-    ).toThrow(/built-in command/);
+  it("skips a story claiming a built-in command, with a warning naming both", () => {
+    const skipped: { source: string; message: string }[] = [];
+    const modules = assembleEffectiveModules(
+      STATIC,
+      layers([validPack("config")]),
+      [],
+      skipped,
+    );
+    expect(modules.filter((module) => module.name === "config")).toHaveLength(
+      STATIC.filter((module) => module.name === "config").length,
+    );
+    expect(skipped).toEqual([
+      {
+        source: "config",
+        message:
+          'the project noun "config" is skipped: it would replace the built-in command "config".',
+      },
+    ]);
   });
 
   it("rejects a duplicate story noun within one config tier", () => {
