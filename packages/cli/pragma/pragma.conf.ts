@@ -2428,16 +2428,8 @@ export const distribution: Distribution = {
     engines: pkg.engines,
     url: import.meta.url,
   },
-  // This file runs from the package root as source and from `dist/` once
-  // emitted (`tsconfig.build.json` keeps `rootDir: "."`), so the skills
-  // directory beside `package.json` is one level further up from the emitted
-  // copy.
-  skillsDir: new URL(
-    import.meta.url.endsWith(".ts")
-      ? "./bundled-skills/"
-      : "../bundled-skills/",
-    import.meta.url,
-  ),
+  // Relative to the package root, which prism finds from `package.url`.
+  skillsDir: "bundled-skills",
   // The graph snapshot `bun run bundle` writes. The index and the payload are
   // loaded only by the paths that read them.
   embedded: {

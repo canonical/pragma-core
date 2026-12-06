@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTask } from "@canonical/task/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -29,6 +29,7 @@ import {
   VERSION,
 } from "../../constants.js";
 import type { ConfigLayers } from "../../kernel/config/types.js";
+import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { installedDistribution } from "../../kernel/distribution/registry.js";
 import { executeVerb } from "../../kernel/project/cli/dispatch.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
@@ -143,7 +144,7 @@ const byName = (data: DoctorData, name: string) =>
  * the distribution's own.
  */
 const BUNDLED_DIR = basename(
-  fileURLToPath(installedDistribution().skillsDir ?? new URL("file:///")),
+  resolve(packageRoot() ?? "/", installedDistribution().skillsDir ?? ""),
 );
 
 describe("doctor — shape & spread", () => {

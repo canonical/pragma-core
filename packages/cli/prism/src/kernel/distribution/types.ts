@@ -308,9 +308,10 @@ export interface Distribution {
   readonly package: DistributionPackage;
   /**
    * The directory of skills the package ships, offered after a project's own
-   * and the installed ones. Absent when it ships none.
+   * and the installed ones: a path relative to the package root
+   * (`bundled-skills`), or an absolute one. Absent when it ships none.
    */
-  readonly skillsDir?: URL;
+  readonly skillsDir?: string;
   /** The graph snapshot the package ships. Absent when it ships none. */
   readonly embedded?: EmbeddedSnapshot;
   /**
