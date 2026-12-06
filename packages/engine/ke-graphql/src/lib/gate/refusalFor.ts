@@ -30,10 +30,13 @@ export const UNGATED_ROOTS: ReadonlySet<string> = new Set([
   "ontologyProperty",
 ]);
 
-/** The fields below the root that read the store, as `Type.field`: a class's instances. */
+/**
+ * The fields below the root that read the store, as `Type.field`: a class's
+ * instances. (Its `instanceCount` is a count the compile froze into the
+ * schema; it never reads the store.)
+ */
 export const GATED_FIELDS: ReadonlySet<string> = new Set([
   "OntologyClass.instances",
-  "OntologyClass.instanceCount",
 ]);
 
 /** What the compiler records on a schema's extensions for its gate. */

@@ -348,6 +348,26 @@ describe("the schema reads class and property texts from the definitions", () =>
       expect(await compileFrom(true)).toBe(alone);
     },
   );
+
+  it("reads a class's labels from the definitions alone", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `${ONTOLOGY}\nex:Owner rdfs:label "Owner"@en .`,
+          graph: DEFINITIONS_GRAPH,
+        },
+        { content: `${HEAD}\nex:Owner rdfs:label "Data label"@en .` },
+      ],
+    });
+    cleanups.push(() => store.dispose());
+    const result = await compile(store);
+    const answer = await graphql({
+      schema: result.schema,
+      source: '{ ontologyClass(uri: "http://example.org/Owner") { label } }',
+      contextValue: result.createContext(store),
+    });
+    expect(answer).toEqual({ data: { ontologyClass: { label: "Owner" } } });
+  });
 });
 
 describe("data never changes the schema of a store with a definitions graph", () => {
