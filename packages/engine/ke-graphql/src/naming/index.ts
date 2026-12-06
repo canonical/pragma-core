@@ -1,9 +1,15 @@
 /**
- * @canonical/ke-graphql/naming — the rules the compiler names GraphQL types
- * and fields by. A tool that derives a field name from an RDF property, to
- * find it in a compiled schema, imports them from here instead of copying
- * them, so the names it derives are the names the schema has. The subpath
- * loads these pure string functions alone, never the compiler or a store.
+ * @canonical/ke-graphql/naming — the rules the compiler names GraphQL fields
+ * by, for a tool that derives a name to find it in a compiled schema, so the
+ * names it derives are the names the schema has:
+ *
+ * - `stripVerbPrefix` and `pluralize` give a property's field name, singular
+ *   and list;
+ * - `camelize` gives a class's root lookup name from its type name, and
+ *   `pluralizeSingular` turns that into its root listing name.
+ *
+ * The compiler imports the rules from this barrel too. Their module imports
+ * nothing, so the subpath loads it alone: never the compiler, a store or WASM.
  *
  * @module naming
  */
@@ -12,6 +18,5 @@ export {
   camelize,
   pluralize,
   pluralizeSingular,
-  sanitizeGraphQLName,
   stripVerbPrefix,
-} from "../lib/compiler/nameMap.js";
+} from "./nameMap.js";

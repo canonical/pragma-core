@@ -4,7 +4,7 @@ Three entry points:
 
 - **`@canonical/ke-graphql`** — compiler, schema, resolvers, local execution (no HTTP).
 - **`@canonical/ke-graphql/http`** — the fetch handler and GraphiQL.
-- **`@canonical/ke-graphql/naming`** — the naming rules (`camelize`, `pluralize`, `pluralizeSingular`, `sanitizeGraphQLName`, `stripVerbPrefix`), for a tool that derives a field name to find it in a compiled schema. Pure string functions: loading them loads neither the compiler nor a store.
+- **`@canonical/ke-graphql/naming`** — the naming rules (`camelize`, `pluralize`, `pluralizeSingular`, `stripVerbPrefix`), for a tool that derives a field name to find it in a compiled schema. Pure string functions: loading them loads neither the compiler nor a store.
 
 Exhaustive types ship in the `.d.ts`; this document is the callable surface grouped by domain. See `docs/architecture.md` for the design and rationale.
 

@@ -34,6 +34,30 @@ function staticImportGraph(
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/** The ke-graphql subpath the storeless graph may import. */
+const NAMING = "@canonical/ke-graphql/naming";
+
+/** A static `from "x"` or bare `import "x"` specifier. */
+const IMPORT_SPECIFIER = /(?:\bfrom|(?:^|\n)\s*import)\s*["']([^"']+)["']/g;
+
+/**
+ * Walk the static import graph of a served module (the emitted `.js` a package
+ * export points at), following relative specifiers as written.
+ */
+function servedImportGraph(
+  entry: string,
+  seen = new Set<string>(),
+): Set<string> {
+  if (seen.has(entry) || !existsSync(entry)) return seen;
+  seen.add(entry);
+  for (const match of readFileSync(entry, "utf-8").matchAll(IMPORT_SPECIFIER)) {
+    const spec = match[1] as string;
+    if (spec.startsWith("."))
+      servedImportGraph(resolve(dirname(entry), spec), seen);
+  }
+  return seen;
+}
 const has = (graph: Set<string>, suffix: string): boolean =>
   [...graph].some((file) => file.endsWith(suffix));
 
@@ -183,7 +207,11 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
       const source = readFileSync(file, "utf-8");
       for (const pkg of heavy) {
         const escaped = pkg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const staticImport = new RegExp(`from\\s*["']${escaped}["']`);
+        // `from "pkg"` and a bare side-effect `import "pkg"`; a dynamic
+        // `import("pkg")` has a parenthesis and is allowed.
+        const staticImport = new RegExp(
+          `(?:from|\\bimport)\\s*["']${escaped}["']`,
+        );
         expect(
           staticImport.test(source),
           `${file} statically imports ${pkg}`,
@@ -202,14 +230,32 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     for (const file of graph) {
       const source = readFileSync(file, "utf-8");
       for (const match of source.matchAll(
-        /from\s*["'](@canonical\/ke-graphql[^"']*)["']/g,
+        /(?:from|\bimport)\s*["'](@canonical\/ke-graphql[^"']*)["']/g,
       )) {
         specifiers.add(match[1] as string);
       }
     }
-    expect(
-      [...specifiers].every((s) => s === "@canonical/ke-graphql/naming"),
-    ).toBe(true);
+    expect([...specifiers].filter((s) => s !== NAMING)).toEqual([]);
+  });
+
+  // That subpath stays light only while its own module graph does: walked
+  // through the files the package actually serves, it must reach no module
+  // of the package outside `naming/`, and no other package at all.
+  it("the naming subpath reaches no other module of ke-graphql (PROTECTED)", () => {
+    const entry = fileURLToPath(import.meta.resolve(NAMING));
+    const graph = servedImportGraph(entry);
+    const root = dirname(entry);
+    // The barrel and the rules it re-exports: the walk followed the barrel.
+    expect(graph.size).toBeGreaterThan(1);
+    expect([...graph].filter((file) => !file.startsWith(`${root}/`))).toEqual(
+      [],
+    );
+    const bare = [...graph].flatMap((file) =>
+      [...readFileSync(file, "utf-8").matchAll(IMPORT_SPECIFIER)]
+        .map((match) => match[1] as string)
+        .filter((spec) => !spec.startsWith(".")),
+    );
+    expect(bare).toEqual([]);
   });
 
   // The create surface's registration machinery — summon-core's projection
