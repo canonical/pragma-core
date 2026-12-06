@@ -7,6 +7,7 @@
  */
 
 import { BIN_NAME } from "../../constants.js";
+import { displaySafe } from "../../kernel/render/displaySafe.js";
 import { defaultStyle, type RenderStyle } from "../../kernel/render/style.js";
 import {
   CHECK_GLYPHS,
@@ -60,13 +61,19 @@ function shown(step: CheckStep): {
   };
 }
 
-/** A finding as one line of text. */
+/**
+ * A finding as one line of text. Names, files and messages can come from a
+ * package (a shape's `sh:message`, a package name), so control and bidi
+ * characters are removed before they reach a terminal.
+ */
 function findingText(finding: CheckFinding): string {
   const where = locate(finding);
   const prefix = finding.severity === "warning" ? "warning: " : "";
-  return where === ""
-    ? `${prefix}${finding.message}`
-    : `${prefix}${where}: ${finding.message}`;
+  return displaySafe(
+    where === ""
+      ? `${prefix}${finding.message}`
+      : `${prefix}${where}: ${finding.message}`,
+  );
 }
 
 /** Tint a step's glyph by its status. */
@@ -88,7 +95,7 @@ export const checkFormatters: Formatters<CheckData> = {
     for (const step of data.steps) {
       const name = STEP_NAMES[step.id].padEnd(width);
       lines.push(
-        `  ${glyph(step, style)}  ${step.status === "fail" ? style.red(name) : style.bold(name)}  ${style.dim(step.summary)}`,
+        `  ${glyph(step, style)}  ${step.status === "fail" ? style.red(name) : style.bold(name)}  ${style.dim(displaySafe(step.summary))}`,
       );
       const { findings, hidden } = shown(step);
       for (const finding of findings) {
@@ -113,7 +120,7 @@ export const checkFormatters: Formatters<CheckData> = {
     const lines = ["## Check", ""];
     for (const step of data.steps) {
       lines.push(
-        `- ${CHECK_GLYPHS[step.status]} **${STEP_NAMES[step.id]}**: ${step.summary}`,
+        `- ${CHECK_GLYPHS[step.status]} **${STEP_NAMES[step.id]}**: ${displaySafe(step.summary)}`,
       );
       const { findings, hidden } = shown(step);
       for (const finding of findings) lines.push(`  - ${findingText(finding)}`);

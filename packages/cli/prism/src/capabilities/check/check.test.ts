@@ -569,6 +569,37 @@ describe("check — rendering and the exit code", () => {
     expect(JSON.parse(checkFormatters.json(data))).toEqual(data);
   });
 
+  it("removes control characters a package's text carries before printing it", () => {
+    const hostile: CheckData = {
+      passed: false,
+      steps: [
+        {
+          id: "shapes",
+          status: "fail",
+          summary: "1 violation(s)",
+          findings: [
+            {
+              severity: "failure",
+              thing: "fx:a",
+              message: "\u001b]0;owned\u0007A name is needed\u202e.",
+            },
+          ],
+        },
+      ],
+      failures: 1,
+      warnings: 0,
+    };
+    for (const text of [
+      checkFormatters.plain(hostile),
+      checkFormatters.llm(hostile),
+    ]) {
+      expect(text).toContain("fx:a: ]0;ownedA name is needed.");
+      for (const unsafe of ["\u001b", "\u0007", "\u202e"]) {
+        expect(text.includes(unsafe)).toBe(false);
+      }
+    }
+  });
+
   it("exits 1 on a failure on every format, with the data rendered", async () => {
     expect(checkFormatters.failed?.(data)).toBe(true);
     expect(
