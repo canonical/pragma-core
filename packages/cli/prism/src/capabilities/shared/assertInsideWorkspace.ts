@@ -1,16 +1,3 @@
-/**
- * SEC-2 path jail: an independent guard that a `create` output path stays inside
- * the workspace, run BEFORE any effect. It rejects an absolute path, a `..`
- * escape, and — via `realpath` on the nearest existing ancestor — a symlink that
- * points out of the tree. This is defence in depth: the generators' own prompt
- * validators (`validateComponentPath`, `validateAppPath`) reject absolute/`..`
- * uniformly across the declared path prompts — in BOTH hosts, upstream of this
- * jail — so the jail is pragma's host-level backstop, and its symlink check is
- * the one tier the shared validators do not have (summon relies on the
- * validator tier; hoisting the realpath check into the shared layer is a named
- * follow-up).
- */
-
 import { existsSync, realpathSync } from "node:fs";
 import * as path from "node:path";
 import { PragmaError } from "../../kernel/error/index.js";
@@ -31,16 +18,22 @@ const escapes = (rel: string): boolean =>
   rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
 
 /**
- * Reject a create output path that would escape the workspace root (`cwd`).
+ * Reject a path that would leave the workspace root (`cwd`), before anything
+ * reads or writes it: an absolute path, a `..` escape, and, through
+ * `realpath` on the nearest existing ancestor, a symbolic link that points
+ * out of the tree. `create` jails its output paths with it, behind the
+ * generators' own prompt validators, which reject absolute and `..` paths
+ * but not a link; a declared check jails every path it is handed, so its
+ * tool cannot read a file outside the workspace.
  *
  * @param field - The param name being jailed (for the error message).
- * @param value - The path value (skipped when absent — the generator's own safe
+ * @param value - The path value (skipped when absent — the caller's own safe
  *   default is used instead).
  * @param cwd - The workspace root the path must stay within.
  * @throws PragmaError INVALID_INPUT when the path escapes the workspace.
  * @note Impure — reads the filesystem (`existsSync`/`realpathSync`).
  */
-export function assertInsideWorkspace(
+export default function assertInsideWorkspace(
   field: string,
   value: unknown,
   cwd: string,

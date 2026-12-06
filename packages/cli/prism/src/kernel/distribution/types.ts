@@ -161,6 +161,66 @@ export interface GeneratorBinding {
   }[];
 }
 
+/**
+ * One thing a declared check found. The kernel adds nothing to it: what it
+ * names is what the check knows.
+ */
+export interface CheckerFinding {
+  /** A `failure` fails the check; a `warning` is reported and does not. */
+  readonly severity: "failure" | "warning";
+  readonly message: string;
+  /** The rule the finding breaks, as the check names it. */
+  readonly rule?: string;
+  /** The file, spelled from the path it was found under. */
+  readonly file?: string;
+  readonly line?: number;
+  readonly column?: number;
+}
+
+/** What a declared check reports: the files it read, and what it found. */
+export interface CheckerReport {
+  /** Every file it read and checked. */
+  readonly files: readonly string[];
+  readonly findings: readonly CheckerFinding[];
+}
+
+/**
+ * The code behind a declared check: it reads the paths it is given, each
+ * already confined to the workspace and relative to `cwd`, and returns what
+ * it found without printing anything.
+ */
+export type Checker = (
+  paths: readonly string[],
+  options: { readonly cwd: string },
+) => Promise<CheckerReport>;
+
+/**
+ * A check the distribution adds under `check` (`check <name> <path...>`): the
+ * words help, the reference and the tool catalogue show for it, the paths it
+ * takes, and the loader of its code. It reads files in the workspace and
+ * reports through `check`'s own result and exit code.
+ */
+export interface CheckDeclaration {
+  /** The word after `check` (`check <name>`), and the `check_<name>` tool. */
+  readonly name: string;
+  readonly summary: string;
+  readonly doc?: string;
+  readonly useWhen: string;
+  /**
+   * The paths it takes: the positional's name and what help says of it. One
+   * or more files or folders, each refused when it leaves the workspace.
+   */
+  readonly paths: { readonly name: string; readonly doc: string };
+  /** The verb's example call, as params. */
+  readonly example: Readonly<Record<string, unknown>>;
+  readonly examples?: readonly ExampleDeclaration[];
+  /**
+   * Load its code — written in the distribution's own package, so the module
+   * it imports resolves from there and loads only when the check runs.
+   */
+  readonly load: () => Promise<Checker>;
+}
+
 /** A flag `create` once took and retired, and the invocation that replaced it. */
 export interface RetiredFlag {
   /** The binding whose grammar spoke it. */
@@ -327,4 +387,11 @@ export interface Distribution {
   readonly loadGenerators?: () => Promise<
     Readonly<Record<string, GeneratorDefinition>>
   >;
+  /**
+   * The checks the distribution adds under `check`. Declared here, beside the
+   * other code it loads, rather than in `config`: a config layer can set
+   * neither, so no project and no package can make the command line run code
+   * the distribution did not ship.
+   */
+  readonly checks?: readonly CheckDeclaration[];
 }

@@ -33,6 +33,7 @@ import type { GeneratorBinding } from "../../kernel/distribution/types.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import type { ParamSpec, VerbSpec } from "../../kernel/spec/index.js";
+import { assertInsideWorkspace } from "../shared/index.js";
 import {
   bindingFor,
   CREATE_BINDINGS,
@@ -42,7 +43,6 @@ import {
 import { createFormatters, formatCreatePlan } from "./create.render.js";
 import { generatorToParams, promptToParam } from "./generatorToVerbSpec.js";
 import { isModuleNotFound } from "./moduleNotFound.js";
-import { assertInsideWorkspace } from "./pathJail.js";
 
 export { isModuleNotFound };
 
@@ -250,7 +250,7 @@ export async function runCreate(
     // workspace hint to BOTH classes — the jail's `..`-branch message —
     // deliberately NOT reproducing the jail's per-branch hints (its
     // absolute branch says "Use a path relative to the current
-    // directory."; those stay the jail's own, pinned in pathJail.test.ts).
+    // directory."; those stay the jail's own, pinned in assertInsideWorkspace.test.ts).
     // The message stays the validator's — the shared cross-host line. A
     // non-escape rejection of the same param (e.g. casing) never carried
     // recovery and still does not.

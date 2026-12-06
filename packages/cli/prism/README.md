@@ -34,6 +34,7 @@ Projects add their own packages of definitions, data and skills with `add`, pinn
 | `vocabulary` | no | The terms for alternative names and prompts. Absent: no alternative names, no prompts. |
 | `skillsDir` | no | The skills the package ships. |
 | `embedded` | no | The graph snapshot that answers a fresh install offline: manifest and stories as strings, the index and the graph as loaders. Absent: reads need a built pack. |
+| `checks` | no | Checks added under `check`: each a name, its wording, the paths it takes and a loader of its checker (see below). Absent: `check` runs only its own four. |
 
 ## Serving a graph and checking a project
 
@@ -55,6 +56,23 @@ Checks the project, for its gate, and exits 1 when anything fails:
 4. **shapes**: where the packages declare SHACL shapes, the validation report, counted by severity. A violation fails; a warning is reported and does not (the verdict is "violation-free", never SHACL's `conforms`, which any warning makes false). A result names the thing and the property: the store does not record which file a statement came from. A shape the engine cannot compile is reported here.
 
 A later check is skipped when an earlier one leaves nothing to check. It needs no `sources update` first. On the five design-system packages, with the cache warm and no package fetched, it takes 7 to 12 s and about 0.7 GB, depending on the machine's load. Exit codes: 0 every check passed, 1 a check failed, 2 misuse, 3 the store is unavailable. With `--format json` the envelope's `ok` says the command ran and `data.passed` says whether the project passed. It is not an MCP tool. `prism doctor` checks the machine and the installation; `prism check` checks the project.
+
+#### Checks a distribution adds
+
+A distribution can add checks of its own to `check`, each declared on its `Distribution` as data and a lazy loader:
+
+```ts
+checks: [{
+  name: "spelling",
+  summary: "Check the spelling of the notes.",
+  useWhen: "after writing or editing a note",
+  paths: { name: "path", doc: "A note, or a folder of them" },
+  example: { path: ["notes/a.md", "notes/b.md"] },
+  load: async () => (await import("@acme/spelling")).check,
+}]
+```
+
+That one declaration gives `<bin> check spelling <path...>`, its help page and reference entry, and the `check_spelling` MCP tool, which is read-only. The checker takes the paths, relative to the workspace, and returns the files it read and its findings (severity, message, and optionally rule, file, line and column) without printing; the report and the exit code are `check`'s own (1 on a failure). Every path is refused before the checker loads when it leaves the workspace, a symbolic link included, and the loader runs only when the check does, never on `--help` or completion. Only the distribution declares checks: a project or global config that sets `checks` is a configuration error, and a package's `prism.json` cannot name one, so nothing outside the distribution's own dependencies runs. The bare `prism` declares none.
 
 ### `prism serve`
 

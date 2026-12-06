@@ -2,7 +2,7 @@
  * Data shapes for `check`.
  */
 
-/** The four checks, in the order they run. */
+/** The four built-in checks, in the order they run. */
 export type CheckStepId = "configuration" | "packages" | "contract" | "shapes";
 
 /** How a check came out: `skip` when an earlier failure left nothing to check. */
@@ -20,9 +20,15 @@ export interface CheckFinding {
   readonly message: string;
   /** The package, as the configuration names it. */
   readonly package?: string;
-  /** The file, relative to the package's root. */
+  /**
+   * The file: relative to the package's root, or, for a declared check, as
+   * the path it was found under spells it.
+   */
   readonly file?: string;
   readonly line?: number;
+  readonly column?: number;
+  /** The rule a declared check says the finding breaks. */
+  readonly rule?: string;
   /** The thing a shape result is about, as a prefixed name where one fits. */
   readonly thing?: string;
   /** The property a shape result is about. */
@@ -31,7 +37,8 @@ export interface CheckFinding {
 
 /** One check's outcome. */
 export interface CheckStep {
-  readonly id: CheckStepId;
+  /** A built-in check's id ({@link CheckStepId}), or a declared check's name. */
+  readonly id: string;
   readonly status: CheckStepStatus;
   /** One line: what was checked, or why it was skipped. */
   readonly summary: string;

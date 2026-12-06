@@ -19,6 +19,7 @@ import { checkConfiguration } from "./checkConfiguration.js";
 import { checkContract } from "./checkContract.js";
 import { checkPackages } from "./checkPackages.js";
 import { checkShapes } from "./checkShapes.js";
+import summarizeChecks from "./summarizeChecks.js";
 import type { CheckData, CheckStep, CheckStepId } from "./types.js";
 
 /** A check that did not run, and why. */
@@ -28,21 +29,6 @@ const skipped = (id: CheckStepId, summary: string): CheckStep => ({
   summary,
   findings: [],
 });
-
-/** Count the findings across the checks. */
-function summarize(steps: readonly CheckStep[]): CheckData {
-  const findings = steps.flatMap((step) => step.findings);
-  const failures = findings.filter(
-    (finding) => finding.severity === "failure",
-  ).length;
-  return {
-    passed: failures === 0,
-    steps,
-    failures,
-    warnings: findings.filter((finding) => finding.severity === "warning")
-      .length,
-  };
-}
 
 /**
  * Check the project in the runtime's working directory.
@@ -55,7 +41,7 @@ function summarize(steps: readonly CheckStep[]): CheckData {
 export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
   const configuration = await checkConfiguration(runtime);
   if (configuration.step.status === "fail") {
-    return summarize([
+    return summarizeChecks([
       configuration.step,
       skipped("packages", "skipped: the configuration check failed"),
       skipped("contract", "skipped: the configuration check failed"),
@@ -70,7 +56,7 @@ export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
   );
   const wellFormed = checkPackages(packages, prefixes);
   if (!wellFormed.parsed) {
-    return summarize([
+    return summarizeChecks([
       configuration.step,
       wellFormed.step,
       skipped("contract", "skipped: a file does not parse"),
@@ -98,7 +84,7 @@ export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
               message,
             })),
           };
-    return summarize([
+    return summarizeChecks([
       configuration.step,
       wellFormed.step,
       contract.step,
@@ -106,7 +92,7 @@ export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
     ]);
   }
   try {
-    return summarize([
+    return summarizeChecks([
       configuration.step,
       wellFormed.step,
       contract.step,

@@ -38,13 +38,10 @@ function flagDisplay(param: ParamSpec): string {
 }
 
 /**
- * Render the full verb help block.
- *
- * @param programName - The CLI binary name shown in the usage line.
- * @param verb - The verb whose interface is documented.
- * @returns The formatted help text.
+ * The lines of a verb's help above its footer: usage, summary, doc, question,
+ * flags and examples.
  */
-export function formatVerbHelp(programName: string, verb: VerbSpec): string {
+function verbHelpLines(programName: string, verb: VerbSpec): string[] {
   const commandPath = verb.path
     .filter((s): s is string => Boolean(s))
     .join(" ");
@@ -102,9 +99,22 @@ export function formatVerbHelp(programName: string, verb: VerbSpec): string {
     }
   }
 
-  lines.push("", verbHelpFooter(programName, verb));
+  return lines;
+}
 
-  return lines.join("\n");
+/**
+ * Render the full verb help block.
+ *
+ * @param programName - The CLI binary name shown in the usage line.
+ * @param verb - The verb whose interface is documented.
+ * @returns The formatted help text.
+ */
+export function formatVerbHelp(programName: string, verb: VerbSpec): string {
+  return [
+    ...verbHelpLines(programName, verb),
+    "",
+    verbHelpFooter(programName, verb),
+  ].join("\n");
 }
 
 /**
@@ -124,11 +134,13 @@ function verbHelpFooter(programName: string, verb: VerbSpec): string {
 
 /**
  * Render noun-level help — the list of verbs under a noun parent
- * (`pragma config --help`).
+ * (`pragma config --help`). A noun that also runs on its own (`pragma setup`)
+ * opens with that command's own help, so its page still says what the bare
+ * noun does, and then lists the verbs beneath it.
  *
  * @param programName - The CLI binary name shown in the usage line.
  * @param noun - The noun whose verbs are listed.
- * @param verbs - All registered verbs (filtered to this noun's sub-verbs).
+ * @param verbs - All registered verbs (filtered to this noun's own).
  * @returns The formatted help text.
  */
 export function formatNounHelp(
@@ -140,9 +152,14 @@ export function formatNounHelp(
     (v) => v.path[0] === noun && v.path[1] && !v.hidden,
   );
   if (nounVerbs.length === 0) return `No commands found for "${noun}".`;
+  const self = verbs.find(
+    (v) => v.path[0] === noun && v.path.length === 1 && !v.hidden,
+  );
 
   const lines: string[] = [
-    helpUsage(`${programName} ${noun} <verb> [flags]`),
+    ...(self === undefined
+      ? [helpUsage(`${programName} ${noun} <verb> [flags]`)]
+      : verbHelpLines(programName, self)),
     "",
     helpHeading("Verbs"),
     ...helpColumns(

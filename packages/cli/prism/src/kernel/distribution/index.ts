@@ -9,6 +9,10 @@ export {
   installedDistribution,
 } from "./registry.js";
 export type {
+  CheckDeclaration,
+  Checker,
+  CheckerFinding,
+  CheckerReport,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,

@@ -160,6 +160,16 @@ describe("formatNounHelp", () => {
     `);
   });
 
+  it("opens a noun that also runs on its own with that command's help", () => {
+    const own = { ...list, path: ["block"] as const, summary: "Run blocks." };
+    const help = formatNounHelp("pragma", "block", [own, get]);
+    expect(help).toMatch(/^Usage: pragma block \[flags\]\n\nRun blocks\./);
+    expect(help).toContain("Verbs\n  get  Get a block by name.");
+    expect(help).toMatch(
+      /Run `pragma block <verb> --help` for details on a verb\.$/,
+    );
+  });
+
   it("handles a noun with no verbs", () => {
     expect(formatNounHelp("pragma", "ghost", [])).toBe(
       'No commands found for "ghost".',

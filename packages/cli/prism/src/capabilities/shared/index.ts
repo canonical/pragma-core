@@ -28,6 +28,7 @@ export {
   failPragma,
   guardMissingBinary,
 } from "./assertExecOk.js";
+export { default as assertInsideWorkspace } from "./assertInsideWorkspace.js";
 export type {
   EphemeralRunner,
   GlobalInstall,

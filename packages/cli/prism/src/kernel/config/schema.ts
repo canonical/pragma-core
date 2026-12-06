@@ -10,9 +10,9 @@
  * unknown-key stripping: each is detected before validation and rejected with
  * a loud CONFIG_ERROR naming the file and the fix, so an old config fails
  * telling the user exactly what to change instead of silently ignoring the
- * field. Three today: the `packages` key (renamed to `packs`), and the removed
- * `completion.caseSensitive` and `generators` fields (each validated and read
- * by nothing).
+ * field. Three today: the `packages` key (renamed to `packs`), the removed
+ * `completion.caseSensitive` field, and the distribution-only `generators`
+ * and `checks` fields (which a layer can never set).
  */
 
 import { z } from "zod";
@@ -49,6 +49,15 @@ function declaredCompletion(value: unknown): Record<string, unknown> | null {
     ? (completion as Record<string, unknown>)
     : null;
 }
+
+/**
+ * The fields only a distribution declares, each with what it holds as the
+ * refusal names it.
+ */
+const DISTRIBUTION_ONLY = [
+  ["generators", "the generators `create` runs are"],
+  ["checks", "the checks `check` runs are"],
+] as const;
 
 /**
  * The validator every config layer passes through. EXPORTED for
@@ -91,8 +100,9 @@ export const rawConfigSchema = z.object({
  * @param source - The file path, used in error messages.
  * @returns The validated layer values (only the keys actually present).
  * @throws PragmaError with code `CONFIG_ERROR` on an invalid shape, when the
- *   value declares the legacy `packages` key (renamed to `packs`), or when it
- *   still sets the removed `generators` or `completion.caseSensitive` fields.
+ *   value declares the legacy `packages` key (renamed to `packs`), when it
+ *   sets a distribution-only field (`generators`, `checks`), or when it still
+ *   sets the removed `completion.caseSensitive` field.
  */
 export function parseRawConfig(value: unknown, source: string): RawConfig {
   // Rename detection must precede validation: unknown keys are stripped, so a
@@ -107,20 +117,23 @@ export function parseRawConfig(value: unknown, source: string): RawConfig {
       },
     );
   }
-  // Distribution-only, checked before validation for the same reason: a
-  // project or global layer setting `generators` once changed nothing at all,
-  // and still cannot — the generators `create` runs are the distribution's own
-  // declaration (`DistributionConfig.generators`), with loaders in its package.
-  // A layer still setting it gets a loud error naming the field, not silence.
-  if (typeof value === "object" && value !== null && "generators" in value) {
-    throw PragmaError.configError(
-      `Invalid config in ${source}: "generators" cannot be set in a config layer — the generators \`create\` runs are declared by the distribution itself.`,
-      {
-        recovery: {
-          message: `In ${source}, delete the "generators" field.`,
+  // Distribution-only, checked before validation for the same reason: the
+  // generators `create` runs and the checks `check` adds are the
+  // distribution's own declaration, with loaders in its package. A project
+  // or global layer can set neither — a layer must never make the command
+  // line run code the distribution did not ship — and one that tries gets a
+  // loud error naming the field, not silence.
+  for (const [field, owner] of DISTRIBUTION_ONLY) {
+    if (typeof value === "object" && value !== null && field in value) {
+      throw PragmaError.configError(
+        `Invalid config in ${source}: "${field}" cannot be set in a config layer — ${owner} declared by the distribution itself.`,
+        {
+          recovery: {
+            message: `In ${source}, delete the "${field}" field.`,
+          },
         },
-      },
-    );
+      );
+    }
   }
   if ("caseSensitive" in (declaredCompletion(value) ?? {})) {
     throw PragmaError.configError(

@@ -5,7 +5,7 @@
  *
  * An example graph of recipes, in a namespace no shipped distribution uses,
  * declaring every optional part of a distribution — a snapshot, skills, an
- * editor extension, a vocabulary — so each part of the machinery runs, and a
+ * editor extension, a vocabulary, a check — so each part of the machinery runs, and a
  * test that passes here passes on the machinery alone.
  */
 
@@ -16,6 +16,7 @@ import type {
   DistributionConfig,
 } from "../kernel/distribution/types.js";
 import { bakePack } from "./fixtures/example/bakery.js";
+import { servingsCheck } from "./fixtures/example/checks.js";
 import {
   exampleGeneratorSurface,
   exampleGenerators,
@@ -44,8 +45,8 @@ export const testConfig: DistributionConfig = {
   prefixes: { ex: RECIPE_PREFIXES.ex as string },
   channel: "normal",
   detail: "standard",
-  // 31 tools measured at about 4,324 estimated tokens, plus about a tenth.
-  catalogueBudget: 4750,
+  // 32 tools measured at about 4,428 estimated tokens, plus about a tenth.
+  catalogueBudget: 4850,
   orientation: {
     model:
       "Every recipe is one entity; its cuisine is data on the entity and scopes nothing.",
@@ -93,6 +94,7 @@ export const testDistribution: Distribution = {
   skillsDir: fileURLToPath(
     new URL("./fixtures/example/bundled-skills", import.meta.url),
   ),
+  checks: [servingsCheck],
   ...(() => {
     const embedded = exampleSnapshot();
     return embedded === undefined ? {} : { embedded };

@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PragmaError } from "../../kernel/error/PragmaError.js";
-import { assertInsideWorkspace } from "./pathJail.js";
+import assertInsideWorkspace from "./assertInsideWorkspace.js";
 
 const freshDir = (): string => mkdtempSync(join(tmpdir(), "pragma-pathjail-"));
 
