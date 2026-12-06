@@ -193,10 +193,11 @@ export interface StoreConfig {
  *   the store's data may be served only while its latest run completed
  *   with no result at `sh:Violation`. The store still answers every query
  *   and still holds its report, so what is broken stays readable; a
- *   consumer that makes promises about the data (a schema that declares
- *   required fields non-null) reads `validationMode` and refuses to serve
- *   them while the run is missing, failed or has a violation. Warnings and
- *   infos never refuse.
+ *   consumer that serves the data (a GraphQL schema) reads
+ *   `validationMode` and refuses to serve it while the run failed or has
+ *   a violation. The promise is only "no violation of the shapes loaded":
+ *   the mode makes no field required and needs no particular graph.
+ *   Warnings and infos never refuse.
  *
  * Under SHACL 1.2 a run's `conforms` is false as soon as there is any
  * result, a warning or an info included. Only results at `sh:Violation`
@@ -615,8 +616,9 @@ export interface Store {
   /**
    * The latest validation run when the store validates itself
    * (`StoreConfig.validation` is `"report"` or `"enforce"`); undefined when
-   * validation is off, and while a reload is under way. It is the same run
-   * the validation graph holds.
+   * validation is off. During a reload it is the run of the graph still
+   * served, until the new graph is swapped in with its own run. It is the
+   * same run the validation graph holds.
    */
   readonly validation: ValidationReport | undefined;
 
@@ -724,13 +726,6 @@ export interface ValidationReport {
   profile: ShaclProfileName;
   /** The disallowed severities, present only when they differ from the default. */
   conformanceDisallows?: string[];
-  /**
-   * The `digest` of the shapes the run enforced from DEFINITIONS_GRAPH
-   * (see `ShapesDescription.digest`), on a recorded run of a store that
-   * keeps its definitions apart: a consumer that promised from those shapes
-   * checks it is serving the run of the same ones.
-   */
-  shapesDigest?: string;
   /**
    * Why the run could not complete, on a recorded run only (an ill-formed
    * or recursive shape). A failed run has no results and does not conform.
@@ -855,11 +850,6 @@ export interface PropertyGroupDescription {
 export interface ShapesDescription {
   /** The profile the shapes were read under. */
   profile: ShaclProfileName;
-  /**
-   * The identity of what these shapes make the validator enforce (every
-   * fact but presentation hints), the same on every load of the same shapes.
-   */
-  digest: string;
   /** Every shape, ordered by its stable identity (`id`). */
   shapes: ShapeDescription[];
   /** Every group a shape names: named ones by IRI, then blank ones by their labels and identities. */

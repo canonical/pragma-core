@@ -29,7 +29,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
-import { DEFINITIONS_GRAPH } from "./constants.js";
 import {
   createReportTriples,
   describeShapes,
@@ -487,27 +486,6 @@ function release(graph: OxStore): void {
 }
 
 /**
- * Refuse an enforcing store with nothing in DEFINITIONS_GRAPH: what it
- * promises would depend on everything loaded, data included, and so would
- * be no promise.
- *
- * @throws When the mode is "enforce" and the definitions graph is empty.
- */
-function assertDefinitionsGraph(
-  graph: OxStore,
-  mode: ValidationMode | undefined,
-): void {
-  if (mode !== "enforce") return;
-  if (
-    graph.query(`ASK { GRAPH <${DEFINITIONS_GRAPH}> { ?s ?p ?o } }`) !== true
-  ) {
-    throw new Error(
-      `ke: validation "enforce" needs the store's definitions (ontologies and shapes) in ${DEFINITIONS_GRAPH}: load them with { patterns: [...], graph: DEFINITIONS_GRAPH } (or { content, graph: DEFINITIONS_GRAPH })`,
-    );
-  }
-}
-
-/**
  * Refuse a source that would load into the validation graph, which belongs
  * to the engine.
  *
@@ -681,20 +659,6 @@ class KeStore implements Store {
         error: (error as Error).message,
       };
     }
-    // The identity of the definitions' shapes this run enforced, read the
-    // way the run reads them, for consumers that promised from them.
-    if (
-      !run.error &&
-      this.oxStore.query(
-        `ASK { GRAPH <${DEFINITIONS_GRAPH}> { ?s ?p ?o } }`,
-      ) === true
-    ) {
-      run = {
-        ...run,
-        shapesDigest: describeShapes(select, { graph: DEFINITIONS_GRAPH })
-          .digest,
-      };
-    }
     this.run = mintResultIds(run);
     this.report.write(this.run);
   }
@@ -806,7 +770,6 @@ class KeStore implements Store {
 
         loadSource(next, this.oxNamedNode, source);
       }
-      assertDefinitionsGraph(next, this.validationMode);
 
       // Run onReload plugins after all sources are loaded
       const apis = new Map<string, unknown>();
@@ -1120,7 +1083,6 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
       loadSource(oxStore, oxigraph.namedNode, source);
     }
   }
-  assertDefinitionsGraph(oxStore, config.validation);
 
   // Create the store instance
   const store = new KeStore(

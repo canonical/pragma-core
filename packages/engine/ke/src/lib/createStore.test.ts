@@ -1891,10 +1891,14 @@ ex:S sh:targetClass ex:C ;
     store.dispose();
   });
 
-  it("refuses an enforcing store with nothing in the definitions graph", async () => {
-    await expect(
-      createStore({ sources: [{ content: SOURCE }], validation: "enforce" }),
-    ).rejects.toThrow('validation "enforce" needs the store\'s definitions');
+  it("enforces with no definitions graph: the mode promises only the shapes loaded", async () => {
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "enforce",
+    });
+    expect(store.validationMode).toBe("enforce");
+    expect(store.validation?.results).toHaveLength(1);
+    store.dispose();
   });
 
   it("validates a definitions shape as the definitions state it, whatever the data says about it", async () => {
@@ -1915,7 +1919,6 @@ ex:S sh:targetClass ex:C ;
       "[] rdf:reifies <<( ex:NameShape sh:minCount 1 )>> ; sh:deactivated true .",
       "ex:S sh:property [ sh:path ex:name ; sh:maxCount 9 ] .",
     ];
-    let digest: string | undefined;
     for (const data of ["", ...overrides]) {
       const store = await createStore({
         sources: [
@@ -1931,12 +1934,6 @@ ex:S sh:targetClass ex:C ;
         data,
         violations: 1,
       });
-      // The run records what it enforced from the definitions: the same.
-      digest ??= store.validation?.shapesDigest;
-      expect(store.validation?.shapesDigest).toBe(digest);
-      expect(store.validation?.shapesDigest).toBe(
-        (await store.describeShapes({ graph: DEFINITIONS_GRAPH })).digest,
-      );
       store.dispose();
     }
     // A shape wholly in the data still validates: it adds a requirement.
@@ -1950,7 +1947,6 @@ ex:S sh:targetClass ex:C ;
       validation: "enforce",
     });
     expect(added.validation?.results).toHaveLength(1);
-    expect(added.validation?.shapesDigest).toBe(digest);
     added.dispose();
   });
 
