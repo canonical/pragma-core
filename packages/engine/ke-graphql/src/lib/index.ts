@@ -97,3 +97,4 @@ export {
   type UriPage,
   unwrapEntities,
 } from "./resolver/index.js";
+export { orderClassFields } from "./tbox/index.js";

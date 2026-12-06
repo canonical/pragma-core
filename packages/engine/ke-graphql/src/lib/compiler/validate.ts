@@ -34,6 +34,11 @@ const isBlankOnly = (ir: OntologyIR, classUri: string): boolean => {
  */
 export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
   const diagnostics: Diagnostic[] = [];
+  const customBases = new Map(
+    ir.extraction.datatypes.flatMap((datatype) =>
+      datatype.baseType ? [[datatype.uri, datatype.baseType] as const] : [],
+    ),
+  );
   const push = (d: Omit<Diagnostic, "phase">) =>
     diagnostics.push({ ...d, phase: PHASE });
 
@@ -228,19 +233,36 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
       }
       const range = property.range;
       // A literal's datatype against a literal range: a contradiction only
-      // when neither derives from the other. Against an object range: a
-      // literal can never be an instance.
+      // when neither derives from the other, custom datatypes followed to
+      // their base. Against an object range: a literal is never an instance.
+      // A tagged literal against an xsd:string range satisfies neither
+      // strictly, but ontologies routinely type labels so: a warning.
+      const rangeDatatype =
+        range.kind === "scalar"
+          ? (range.customDatatype ?? range.xsd)
+          : undefined;
+      const pair = new Set([spec.datatype, rangeDatatype]);
+      const tagged = pair.has(`${RDF}langString`) && pair.has(`${XSD}string`);
       const datatypeContradicts =
         spec.datatype !== undefined &&
+        !tagged &&
         (range.kind === "class" ||
           range.kind === "union" ||
           (range.kind === "scalar" &&
             !range.assumed &&
             !isDatatypeWithin(
               spec.datatype,
-              range.customDatatype ?? range.xsd,
-            ) &&
-            !isDatatypeWithin(spec.datatype, range.xsd)));
+              rangeDatatype as string,
+              customBases,
+            )));
+      if (tagged) {
+        push({
+          severity: "warning",
+          code: "V018",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} against the range ${getLocalName(rangeDatatype as string)}: a language-tagged literal is not an xsd:string, so no value satisfies both strictly — the field stays a String`,
+          source: property.uri,
+        });
+      }
       if (datatypeContradicts) {
         push({
           severity: "error",

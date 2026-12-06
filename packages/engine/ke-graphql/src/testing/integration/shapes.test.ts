@@ -384,7 +384,51 @@ ex:S sh:targetClass ex:Thing ;
       .filter((d) => d.severity !== "info")
       .map((d) => `${d.severity} ${d.code}`);
     expect(codes).not.toContain("error V018");
+    // rdf:langString on xsd:string: no value satisfies both strictly, a warning.
+    expect(codes).toContain("warning V018");
     expect(codes).toContain("warning V019");
+  });
+
+  it("follows a custom datatype to its base before it compares", async () => {
+    const compiled = await setup(`
+ex:Thing a owl:Class .
+ex:Percent a rdfs:Datatype ; owl:onDatatype ex:Ratio .
+ex:Ratio a rdfs:Datatype ; owl:onDatatype xsd:integer .
+ex:Loop a rdfs:Datatype ; owl:onDatatype ex:Loop .
+ex:Odd a rdfs:Datatype ; owl:onDatatype [] .
+ex:Slug a rdfs:Datatype ; owl:onDatatype xsd:string ;
+  owl:withRestrictions ( [ xsd:pattern "^[a-z-]+$" ] ) .
+ex:share a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:integer .
+ex:slug a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:t a ex:Thing .
+ex:S sh:targetClass ex:Thing ;
+  sh:property [ sh:path ex:share ; sh:datatype ex:Percent ] ;
+  sh:property [ sh:path ex:slug ; sh:datatype ex:Slug ] .`);
+    expect(
+      compiled.result.diagnostics.filter((d) => d.code === "V018"),
+    ).toEqual([]);
+    const store = await boot(`
+ex:Thing a owl:Class .
+ex:Loop a rdfs:Datatype ; owl:onDatatype ex:Loop .
+ex:n a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:integer .
+ex:t a ex:Thing .
+ex:S sh:targetClass ex:Thing ; sh:property [ sh:path ex:n ; sh:datatype ex:Loop ] .`);
+    const error = await compile(store).catch((e: unknown) => e);
+    expect(
+      (error as CompilationError).diagnostics.map((d) => d.code),
+    ).toContain("V018");
+  });
+
+  it("refuses to compile when one shape cannot be read, naming it", async () => {
+    const store = await boot(`
+ex:Thing a owl:Class . ex:t a ex:Thing .
+ex:Bad a sh:NodeShape ; sh:targetClass ex:Nothing ;
+  sh:property [ sh:path ex:p ; sh:defaultValue [ sh:path ex:q ] ] .`);
+    const error = await compile(store).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CompilationError);
+    expect((error as CompilationError).message).toContain(
+      "the property shape on <http://example.org/p> of <http://example.org/Bad> has a non-constant node expression in sh:defaultValue",
+    );
   });
 
   it("answers a value-per-language field when no value has the language asked for", async () => {

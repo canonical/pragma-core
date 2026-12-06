@@ -293,22 +293,62 @@ describe("the validation report in GraphQL", () => {
     ).toBeUndefined();
   });
 
-  it("reports a run that could not complete", async () => {
+  it("reports a run that could not complete, and withholds its reason under mode explicit", async () => {
+    // The compiler refuses a store whose shapes it cannot read, so the
+    // schema comes from a good store and serves another store's failed run.
+    const good = await setup("report");
+    const broken = await createStore({
+      sources: [
+        {
+          content: `${TTL}\nex:Broken sh:targetNode ex:card ; sh:property [ sh:path ex:tier ; sh:defaultValue [ sh:path ex:x ] ] .`,
+        },
+      ],
+      prefixes: PREFIXES,
+      validation: "report",
+    });
+    stores.push(broken);
+    const ask = async (result: CompilerResult) =>
+      (
+        await graphql({
+          schema: result.schema,
+          source: `{ validation { error violationFree conforms total: resultCount } }`,
+          contextValue: result.createContext(broken),
+        })
+      ).data;
+    expect(await ask(good.result)).toEqual({
+      validation: {
+        error:
+          "SHACL: the property shape on <http://example.org/tier> of <http://example.org/Broken> has a non-constant node expression in sh:defaultValue, which is not supported",
+        violationFree: false,
+        conforms: false,
+        total: 0,
+      },
+    });
+    const explicit = await compile(good.store, { mode: "explicit" });
+    expect(await ask(explicit)).toEqual({
+      validation: {
+        error: "The validation run could not complete.",
+        violationFree: false,
+        conforms: false,
+        total: 0,
+      },
+    });
+  });
+
+  it("does not claim a store is violation-free when mode explicit hides violations", async () => {
     const compiled = await setup(
       "report",
-      {},
-      `${TTL}\nex:Broken sh:targetNode ex:card ; sh:property [ sh:path ex:tier ; sh:defaultValue [ sh:path ex:x ] ] .`,
+      { mode: "explicit" },
+      `${TTL}\nex:HiddenRule sh:targetClass ex:Hidden ; sh:property [ sh:path ex:secret ; sh:minCount 1 ] .\nex:button ex:tier "t" .\n`,
     );
     const data = await run(
       compiled,
-      `{ validation { error violationFree conforms total: resultCount } }`,
+      `{ validation { violationFree conforms violations: resultCount(severity: VIOLATION) } }`,
     );
     expect(data.validation).toEqual({
-      error:
-        "SHACL: the property shape on <http://example.org/tier> of <http://example.org/Broken> has a non-constant node expression in sh:defaultValue, which is not supported",
-      violationFree: false,
-      conforms: false,
-      total: 0,
+      violationFree: null,
+      conforms: null,
+      violations: 0,
     });
   });
 

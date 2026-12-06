@@ -58,6 +58,8 @@ interface BrokenShape {
 /** The results a reader may see, indexed. */
 interface RunIndex {
   run: ValidationReport;
+  /** Whether mode "explicit" hid any result. */
+  hidden: boolean;
   entries: Entry[];
   byFocus: Map<string, Entry[]>;
   byShape: Map<string, BrokenShape>;
@@ -121,7 +123,13 @@ const indexResults = (
     shape.entries.push(entry);
     byShape.set(sourceShapeId, shape);
   }
-  return { run, entries, byFocus, byShape };
+  return {
+    run,
+    hidden: results.length < run.results.length,
+    entries,
+    byFocus,
+    byShape,
+  };
 };
 
 const fullIndexes = new WeakMap<ValidationReport, RunIndex>();
@@ -473,22 +481,30 @@ export default function buildValidationSchema(
       error: {
         type: GraphQLString,
         description:
-          "Why the run could not complete (an ill-formed or recursive shape); null when it completed. A failed run has no results, is not violation-free and does not conform.",
-        resolve: (r) => r.run.error ?? null,
+          'Why the run could not complete (an ill-formed or recursive shape); null when it completed. A failed run has no results, is not violation-free and does not conform. Under mode "explicit" the reason is withheld, since it names shapes.',
+        resolve: (r) =>
+          r.run.error === undefined
+            ? null
+            : options.explicit
+              ? "The validation run could not complete."
+              : r.run.error,
       },
       violationFree: {
-        type: new GraphQLNonNull(GraphQLBoolean),
+        type: GraphQLBoolean,
         description:
-          "True when the run completed and no result is at sh:Violation. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid.",
+          'True when the run completed and no result is at sh:Violation. Warnings and infos never make a store broken; this, not `conforms`, is what decides whether the data is valid. Null under mode "explicit" when results are hidden: the schema does not claim a store is free of what it does not show.',
         resolve: (r) =>
-          r.run.error === undefined &&
-          !r.entries.some((e) => e.result.severity === `${SH}Violation`),
+          r.hidden
+            ? null
+            : r.run.error === undefined &&
+              !r.entries.some((e) => e.result.severity === `${SH}Violation`),
       },
       conforms: {
-        type: new GraphQLNonNull(GraphQLBoolean),
+        type: GraphQLBoolean,
         description:
-          "SHACL's own verdict: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. See `violationFree`.",
-        resolve: (r) => r.run.error === undefined && r.entries.length === 0,
+          'SHACL\'s own verdict: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. See `violationFree`. Null under mode "explicit" when results are hidden.',
+        resolve: (r) =>
+          r.hidden ? null : r.run.error === undefined && r.entries.length === 0,
       },
       profile: {
         type: new GraphQLNonNull(GraphQLString),

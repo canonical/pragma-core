@@ -484,12 +484,14 @@ export default async function extract(
     shaclConstraints = read.constraints;
     shapeGroups = read.groups;
   } catch (error) {
-    // Shapes the engine cannot read are a recorded failure of validation,
-    // not a reason to refuse the data: the schema is compiled without them.
+    // A schema is never built from a partial reading of the shapes: one
+    // shape the engine cannot read refuses the compile, naming it. (A store
+    // that validates itself records the same failure as a failed run and
+    // keeps serving its data; that is the store's concern, not the schema's.)
     diagnostics.push({
-      severity: "warning",
+      severity: "error",
       code: "E001",
-      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)} — the schema is compiled without the shapes`,
+      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)} — the schema is not built from a partial reading of the shapes; fix the shape`,
       phase: PHASE,
     });
   }

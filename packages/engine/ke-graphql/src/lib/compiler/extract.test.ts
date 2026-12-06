@@ -618,7 +618,7 @@ ex:g a sh:PropertyGroup ; sh:order 1 .`,
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
-  it("warns, and compiles without shapes, when the store cannot describe them", async () => {
+  it("refuses, naming the shape, when the store cannot describe its shapes", async () => {
     for (const failure of [new Error("recursive"), "plain"]) {
       const { output, diagnostics } = await extract({
         ...fromQuery(router([]), PREFIXES),
@@ -629,9 +629,9 @@ ex:g a sh:PropertyGroup ; sh:order 1 .`,
       expect(output.shaclConstraints).toEqual([]);
       expect(diagnostics).toContainEqual(
         expect.objectContaining({
-          severity: "warning",
+          severity: "error",
           code: "E001",
-          message: `Q7 shapes: ${failure instanceof Error ? failure.message : failure} — the schema is compiled without the shapes`,
+          message: `Q7 shapes: ${failure instanceof Error ? failure.message : failure} — the schema is not built from a partial reading of the shapes; fix the shape`,
         }),
       );
     }
