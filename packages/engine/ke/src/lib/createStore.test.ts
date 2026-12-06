@@ -18,6 +18,7 @@ import {
 } from "../testing/fixtures.js";
 import { registerMatchers } from "../testing/registerMatchers.js";
 import type { TestStoreResult } from "../testing/types.js";
+import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import definePlugin from "./definePlugin.js";
 import { sparql } from "./sparql.js";
@@ -1815,6 +1816,28 @@ ex:S sh:targetClass ex:C ;
     expect(modes).toEqual(["enforce", "enforce"]);
     store.dispose();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("keeps definitions loaded into the definitions graph apart from the data", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: SOURCE.split("ex:a a ex:C")[0] as string,
+          graph: DEFINITIONS_GRAPH,
+        },
+        { content: '@prefix ex: <http://example.org/> . ex:a ex:name "A" .' },
+      ],
+    });
+    const inDefinitions = await store.query(
+      sparql`ASK { GRAPH <urn:ke:definitions> { ?s ?p "A" } }`,
+    );
+    const anywhere = await store.query(sparql`ASK { ?s ?p "A" }`);
+    expect(DEFINITIONS_GRAPH).toBe("urn:ke:definitions");
+    expect([
+      (inDefinitions as AskResult).result,
+      (anywhere as AskResult).result,
+    ]).toEqual([false, true]);
+    store.dispose();
   });
 
   it("names its validation mode, off by default", async () => {
