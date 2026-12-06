@@ -55,6 +55,13 @@ const notePrompts = (fancy: boolean): PromptDefinition[] => [
           type: "confirm",
           default: false,
         } as PromptDefinition,
+        {
+          name: "exclaim",
+          message: "End the title with an exclamation mark?",
+          type: "confirm",
+          default: false,
+          when: (answers: Record<string, unknown>) => answers.shout === true,
+        } as PromptDefinition,
       ]
     : []),
 ];
@@ -70,7 +77,8 @@ const note = (style: "plain" | "fancy"): GeneratorDefinition => ({
   prompts: notePrompts(style === "fancy"),
   generate: (answers) => {
     const title = String(answers.title ?? "Untitled");
-    const heading = answers.shout === true ? title.toUpperCase() : title;
+    const loud = answers.shout === true ? title.toUpperCase() : title;
+    const heading = answers.exclaim === true ? `${loud}!` : loud;
     return sequence_([
       mkdir(String(answers.notePath)),
       writeFile(
@@ -94,6 +102,7 @@ const card: GeneratorDefinition = {
       name: "cardPath",
       message: "Card name (two segments)?",
       type: "text",
+      default: "menus/today",
       positional: true,
       validate: (value: unknown) =>
         typeof value === "string" && /^[a-z]+\/[a-z]+$/.test(value)
@@ -111,6 +120,26 @@ const card: GeneratorDefinition = {
       ],
     },
     {
+      name: "style",
+      message: "Card style?",
+      type: "select",
+      default: "plain",
+      choices: [
+        { label: "Plain", value: "plain" },
+        { label: "Bold", value: "bold" },
+      ],
+    },
+    {
+      name: "tags",
+      message: "Tags?",
+      type: "multiselect",
+      default: [],
+      choices: [
+        { label: "Urgent", value: "urgent" },
+        { label: "Later", value: "later" },
+      ],
+    },
+    {
       name: "stamp",
       message: "Stamp the card with its kind?",
       type: "confirm",
@@ -121,9 +150,15 @@ const card: GeneratorDefinition = {
     const root = answers.kind === "big" ? "cards/big" : "cards";
     return writeFile(
       join(root, `${String(answers.cardPath)}.card`),
-      answers.stamp === false
-        ? `${String(answers.cardPath)}\n`
-        : `${String(answers.cardPath)} (${String(answers.kind ?? "small")})\n`,
+      [
+        answers.style === "bold"
+          ? String(answers.cardPath).toUpperCase()
+          : String(answers.cardPath),
+        ...(answers.stamp === false
+          ? []
+          : [`(${String(answers.kind ?? "small")})`]),
+        ...(Array.isArray(answers.tags) ? answers.tags.map(String) : []),
+      ].join(" ") + "\n",
     );
   },
 };

@@ -519,7 +519,7 @@ describe("mounted create completion — literal candidate pins (PROTECTED)", () 
     // The fancy leaf carries its own extra flag — per-leaf, not unioned.
     expect(
       await runComplete(["create", "note", "fancy", "--"], capabilities),
-    ).toEqual([...plain, "--shout"].sort());
+    ).toEqual([...plain, "--exclaim", "--shout"].sort());
   });
 });
 
