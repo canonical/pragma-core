@@ -5,9 +5,9 @@
  *
  * Each file is parsed on its own, so a parse error names its package, its
  * file and the line the parser reports. The standard vocabularies (RDF,
- * RDFS, OWL, XSD, SHACL, SKOS, Dublin Core terms, the engine's `graphql:`
- * rule terms) are checked against their own term lists
- * (`standardVocabularies.json`), so `rdfs:lable` or `xsd:strng` is reported
+ * RDFS, OWL, XSD, SHACL, SKOS, Dublin Core terms, and the engine's
+ * `graphql:` terms) are checked against their own term lists
+ * (`standardVocabularies.json`, and the engine's `GRAPHQL_TERMS`), so `rdfs:lable` or `xsd:strng` is reported
  * wherever it appears. A class or property used in a package's data folder
  * must be defined in some package's definitions folder (typed as a class or
  * property, or given a superclass, a superproperty, a domain or a range):
@@ -16,6 +16,7 @@
  * the file that writes it.
  */
 
+import { GRAPHQL_TERMS } from "@canonical/ke-graphql";
 import { parse, type Quad, type Term } from "oxigraph";
 import { compactUri } from "../../kernel/render/index.js";
 import { harvestPrefixes } from "../../kernel/runtime/refs/index.js";
@@ -27,12 +28,27 @@ const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 const OWL = "http://www.w3.org/2002/07/owl#";
 
-/** Each standard namespace's terms. */
-const STANDARD: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  Object.entries(vocabularies)
+/** The engine's rule namespace, whose terms come from the engine itself. */
+const GRAPHQL = "https://pragma.canonical.com/graphql#";
+
+/**
+ * Each standard namespace's terms: the vocabularies' lists, and the
+ * `graphql:` terms the engine binds, read from the engine so they follow it.
+ */
+const STANDARD: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ...Object.entries(vocabularies)
     .filter(([namespace]) => namespace !== "$comment")
-    .map(([namespace, terms]) => [namespace, new Set(terms as string[])]),
-);
+    .map(
+      ([namespace, terms]) =>
+        [namespace, new Set(terms as string[])] as [string, Set<string>],
+    ),
+  [
+    GRAPHQL,
+    new Set(
+      Object.values(GRAPHQL_TERMS).map((iri) => iri.slice(GRAPHQL.length)),
+    ),
+  ],
+]);
 
 /** The types that make their subject a class or a property. */
 const DEFINING_TYPES = new Set([
@@ -106,12 +122,15 @@ const escapeRegExp = (text: string): string =>
 
 /**
  * The first line of `content` that writes `iri`, as `<iri>` or as a prefixed
- * name under one of the file's own prefixes.
+ * name under one of the file's own prefixes. With `use`, a line where it
+ * opens a statement (the subject, so the term is being described rather than
+ * used) is passed over while a line using it exists.
  */
 export function lineWriting(
   content: string,
   iri: string,
   prefixes: Readonly<Record<string, string>>,
+  use = false,
 ): number | undefined {
   const forms = [escapeRegExp(`<${iri}>`)];
   for (const [prefix, namespace] of Object.entries(prefixes)) {
@@ -122,9 +141,27 @@ export function lineWriting(
     }
   }
   const pattern = new RegExp(forms.join("|"));
+  let fallback: number | undefined;
+  // Whether the next line starts a new statement: the previous statement
+  // ended with "." (or nothing came before).
+  let statementEnded = true;
   const lines = content.split("\n");
-  const index = lines.findIndex((line) => pattern.test(line));
-  return index < 0 ? undefined : index + 1;
+  for (const [index, line] of lines.entries()) {
+    const match = pattern.exec(line);
+    if (match !== null) {
+      const opens =
+        statementEnded && match.index === line.length - line.trimStart().length;
+      if (!use || !opens) return index + 1;
+      fallback ??= index + 1;
+    }
+    const code = line
+      .replace(/<[^>]*>/g, "<>")
+      .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+      .replace(/#.*$/, "")
+      .trim();
+    if (code !== "") statementEnded = code.endsWith(".");
+  }
+  return fallback;
 }
 
 /** The terms the definitions define. */
@@ -161,13 +198,18 @@ function irisOf(quad: Quad): string[] {
  *
  * @param packages - The packages the first check found.
  * @param prefixes - The prefixes to name terms with.
- * @returns The check's outcome, and whether every file parsed (the next checks
- *   build a store, which needs every file).
+ * @returns The check's outcome, whether every file parsed (the next checks
+ *   build a store, which needs every file), and the classes the data gives
+ *   things, named or not.
  */
 export function checkPackages(
   packages: readonly FoundPackage[],
   prefixes: Readonly<Record<string, string>>,
-): { readonly step: CheckStep; readonly parsed: boolean } {
+): {
+  readonly step: CheckStep;
+  readonly parsed: boolean;
+  readonly typed: ReadonlySet<string>;
+} {
   const findings: CheckFinding[] = [];
   const files: ParsedFile[] = [];
   for (const found of packages) {
@@ -199,10 +241,13 @@ export function checkPackages(
   const defined = definedTerms(files);
   for (const { packageName, file, content, quads, isData } of files) {
     const filePrefixes = harvestPrefixes([{ content }]);
-    const reported = new Map<string, { message: string; count: number }>();
-    const report = (iri: string, message: string): void => {
+    const reported = new Map<
+      string,
+      { message: string; count: number; use: boolean }
+    >();
+    const report = (iri: string, message: string, use = false): void => {
       const seen = reported.get(iri);
-      reported.set(iri, { message, count: (seen?.count ?? 0) + 1 });
+      reported.set(iri, { message, count: (seen?.count ?? 0) + 1, use });
     };
     for (const quad of quads) {
       for (const iri of irisOf(quad)) {
@@ -217,7 +262,11 @@ export function checkPackages(
         standardNamespaceOf(predicate) === undefined &&
         !defined.has(predicate)
       ) {
-        report(predicate, "is a property no package's definitions define");
+        report(
+          predicate,
+          "is a property no package's definitions define",
+          true,
+        );
       }
       if (
         predicate === `${RDF}type` &&
@@ -225,11 +274,15 @@ export function checkPackages(
         standardNamespaceOf(quad.object.value) === undefined &&
         !defined.has(quad.object.value)
       ) {
-        report(quad.object.value, "is a class no package's definitions define");
+        report(
+          quad.object.value,
+          "is a class no package's definitions define",
+          true,
+        );
       }
     }
-    for (const [iri, { message, count }] of reported) {
-      const line = lineWriting(content, iri, filePrefixes);
+    for (const [iri, { message, count, use }] of reported) {
+      const line = lineWriting(content, iri, filePrefixes, use);
       findings.push({
         severity: "failure",
         package: packageName,
@@ -238,6 +291,21 @@ export function checkPackages(
         message: `${compactUri(iri, prefixes)} ${message} (used ${count} time${count === 1 ? "" : "s"})`,
       });
     }
+  }
+
+  const typed = new Set<string>();
+  for (const file of files) {
+    if (!file.isData) continue;
+    for (const quad of file.quads) {
+      if (quad.predicate.value === `${RDF}type`) typed.add(quad.object.value);
+    }
+  }
+  if (files.length > 0 && typed.size === 0 && findings.length === 0) {
+    findings.push({
+      severity: "failure",
+      message:
+        "The packages hold no records: no file in a data folder says what a thing is.",
+    });
   }
 
   const fileCount = packages.reduce(
@@ -252,5 +320,6 @@ export function checkPackages(
       findings,
     },
     parsed: files.length === fileCount,
+    typed,
   };
 }

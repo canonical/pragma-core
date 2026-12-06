@@ -82,6 +82,7 @@ export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
     packages,
     configuration.prefixes,
     runtime.cwd,
+    wellFormed.typed,
   );
   const session = contract.session;
   if (session === undefined) {

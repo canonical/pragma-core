@@ -16,8 +16,9 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
+import { BIN_NAME, PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import type { ConfigLayers } from "../../kernel/config/types.js";
+import { PragmaError } from "../../kernel/error/index.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import { readLockText } from "../../kernel/runtime/lockState.js";
 import {
@@ -140,9 +141,14 @@ export async function checkConfiguration(
   try {
     result = await resolveAll(layers, runtime.cwd, findings);
   } catch (error) {
+    const recovery = error instanceof PragmaError ? error.recovery : undefined;
+    const hint =
+      recovery === undefined
+        ? `If a source changed on purpose, run \`${BIN_NAME} update <name>\` to move its pin; otherwise restore it, then \`${BIN_NAME} sources update\`.`
+        : `${recovery.message}${recovery.cli === undefined ? "" : ` (\`${recovery.cli}\`)`}`;
     return failed(
       "the packages do not match the lock",
-      messageOf(error),
+      `${messageOf(error)} ${hint}`,
       layers.config.prefixes,
     );
   }

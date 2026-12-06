@@ -15,8 +15,8 @@
  *    {@link INSTANCES_PER_CLASS} things of each class (the first ones the
  *    class lists), every contract field reachable from that thing and from
  *    its class, slots included. Any error, or a lookup that finds nothing,
- *    is a failure. A class with no things is a warning; a graph with no
- *    things at all is a failure.
+ *    is a failure. A concrete class with no things, of its own or below
+ *    it, is a warning. (A graph with no records fails the packages check.)
  *
  * A compile the engine refuses because of a shape is not the contract's
  * failure: it is handed to the shapes check.
@@ -71,7 +71,9 @@ const SAMPLE_QUERY = `{
     properties { uri }
     classes {
       uri
+      isAbstract
       instanceCount
+      subclasses { uri }
       properties { name property { uri } }
       instances(first: 5) { edges { node { uri } } }
     }
@@ -85,7 +87,9 @@ interface SampleAnswer {
     readonly properties: readonly { readonly uri: string }[];
     readonly classes: readonly {
       readonly uri: string;
+      readonly isAbstract: boolean;
       readonly instanceCount: number;
+      readonly subclasses: readonly { readonly uri: string }[];
       readonly properties: readonly {
         readonly name: string;
         readonly property: { readonly uri: string };
@@ -121,19 +125,43 @@ function executorFor(
     })) as Awaited<ReturnType<ConformanceExecute>>;
 }
 
-/** Up to five samples per class, and the classes with no things. */
-function samplesOf(answer: SampleAnswer): {
+/**
+ * Up to five samples per class, and the concrete classes with no things of
+ * their own or below them.
+ */
+function samplesOf(
+  answer: SampleAnswer,
+  typedInData: ReadonlySet<string>,
+): {
   samples: ClassSample[];
   empty: string[];
 } {
   const anyProperty = answer.ontologies.flatMap((o) => o.properties)[0]?.uri;
+  const classes = answer.ontologies.flatMap((o) => o.classes);
+  const byUri = new Map(classes.map((cls) => [cls.uri, cls]));
+  const populated = new Map<string, boolean>();
+  const hasThings = (uri: string, seen: ReadonlySet<string>): boolean => {
+    const known = populated.get(uri);
+    if (known !== undefined) return known;
+    const cls = byUri.get(uri);
+    if (cls === undefined || seen.has(uri)) return false;
+    const next = new Set([...seen, uri]);
+    const result =
+      cls.instanceCount > 0 ||
+      typedInData.has(uri) ||
+      cls.subclasses.some((sub) => hasThings(sub.uri, next));
+    populated.set(uri, result);
+    return result;
+  };
   const samples: ClassSample[] = [];
   const empty: string[] = [];
   for (const ontology of answer.ontologies) {
     for (const cls of ontology.classes) {
       const nodes = cls.instances.edges.map((edge) => edge.node.uri);
       if (cls.instanceCount === 0 || nodes.length === 0) {
-        empty.push(cls.uri);
+        if (!cls.isAbstract && !hasThings(cls.uri, new Set())) {
+          empty.push(cls.uri);
+        }
         continue;
       }
       const field = cls.properties[0];
@@ -200,13 +228,16 @@ function thingQuery(contract: GraphQLSchema, sample: ClassSample): string {
  * @param schema - The schema a provider serves.
  * @param execute - How an operation reaches it.
  * @param prefixes - The prefixes to name things with.
+ * @param typedInData - The classes the data gives things, named or not (a
+ *   blank node of an embeddable class is no instance in the schema).
  * @returns The check's outcome.
- * @note Impure — runs one operation per sampled class through `execute`.
+ * @note Impure — runs one operation per sampled thing through `execute`.
  */
 export async function checkServedSchema(
   schema: GraphQLSchema,
   execute: ConformanceExecute,
   prefixes: Readonly<Record<string, string>>,
+  typedInData: ReadonlySet<string> = new Set(),
 ): Promise<CheckStep> {
   const violations = satisfiesContract(printSchema(schema)).violations;
   if (violations.length > 0) {
@@ -227,16 +258,10 @@ export async function checkServedSchema(
     message: error.message,
   }));
   const { samples, empty } = sampled.data
-    ? samplesOf(sampled.data as unknown as SampleAnswer)
+    ? samplesOf(sampled.data as unknown as SampleAnswer, typedInData)
     : { samples: [], empty: [] };
   const name = (iri: string): string => compactUri(iri, prefixes);
   const first = samples[0];
-  if (sampled.data && first === undefined) {
-    findings.push({
-      severity: "failure",
-      message: "The packages hold no things: no class has an instance.",
-    });
-  }
   for (const cls of empty) {
     findings.push({
       severity: "warning",
@@ -306,6 +331,7 @@ export interface ContractOutcome {
  * @param packages - The packages the first check found (every file parses).
  * @param configPrefixes - The configuration's prefixes.
  * @param cwd - The project directory, to keep the pack it points at.
+ * @param typedInData - The classes the data gives things.
  * @returns The check's outcome, the booted session, a shape refusal, and a
  *   pack to remove.
  * @note Impure — builds a pack into the cache, boots it, runs queries.
@@ -314,6 +340,7 @@ export async function checkContract(
   packages: readonly FoundPackage[],
   configPrefixes: Readonly<Record<string, string>> | undefined,
   cwd: string,
+  typedInData: ReadonlySet<string>,
 ): Promise<ContractOutcome> {
   const inputs = packages.flatMap((found) => found.sources);
   const prefixes = buildPackPrefixes(inputs, configPrefixes);
@@ -363,6 +390,7 @@ export async function checkContract(
       session.schema,
       executorFor(session.schema, () => session.createContext(session.store)),
       session.prefixes,
+      typedInData,
     ),
     session,
     ...(discard === undefined ? {} : { discard }),

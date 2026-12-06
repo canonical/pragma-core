@@ -8,12 +8,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readContractSdl } from "@canonical/prism-contract";
 import { runTask } from "@canonical/task/node";
 import { buildSchema, graphql } from "graphql";
@@ -121,14 +123,11 @@ describe("check — the example catalogue", () => {
     expect(data.steps[2]?.summary).toMatch(/in each of 7 class/);
     // Its two deliberate warnings are reported and do not fail it.
     expect(data.steps[3]?.summary).toBe("0 violation(s), 2 warning(s), 0 info");
-    // Five classes have no things of their own: warnings, not failures.
-    expect(data.warnings).toBe(7);
+    // Its superclasses have things below them: no class is reported empty.
     expect(
-      data.steps[2]?.findings
-        .filter((f) => f.message === "is a class with no things")
-        .map((f) => f.thing)
-        .sort(),
-    ).toEqual(expect.arrayContaining(["schema:Thing"]));
+      data.steps[2]?.findings.filter((f) => f.severity === "warning"),
+    ).toEqual([]);
+    expect(data.warnings).toBe(2);
   }, 60_000);
 });
 
@@ -234,19 +233,25 @@ fx:a a fx:Item ; fx:name "A" ; fx:colour "red" .
     });
   }, 60_000);
 
-  it("fails a graph with no things, and warns of a class with none", async () => {
+  it("fails a graph with no records in its data, and warns of a concrete class with none", async () => {
     const data = await runCheck(
       project([
         {
           name: "fixture",
-          source: `file://${pkg({ "prism.json": MANIFEST, "definitions/o.ttl": ONTOLOGY })}`,
+          source: `file://${pkg({
+            "prism.json": MANIFEST,
+            "definitions/o.ttl": `${ONTOLOGY}fx:Level a owl:Class .
+fx:high a fx:Level .
+`,
+          })}`,
         },
       ]),
     );
-    expect(data.steps[2]?.status).toBe("fail");
-    expect(data.steps[2]?.findings).toContainEqual({
+    // An individual in the definitions is not a record.
+    expect(data.steps[1]?.findings).toContainEqual({
       severity: "failure",
-      message: "The packages hold no things: no class has an instance.",
+      message:
+        "The packages hold no records: no file in a data folder says what a thing is.",
     });
     expect(data.steps[2]?.findings).toContainEqual({
       severity: "warning",
@@ -366,6 +371,47 @@ fx:b a fx:Item ; rdf:_2 fx:a .
       "data/items.ttl:4 rdf:tpye is not a term of its vocabulary (used 1 time)",
       "data/items.ttl:4 rdfs:lable is not a term of its vocabulary (used 1 time)",
       "definitions/o.ttl:8 xsd:strng is not a term of its vocabulary (used 1 time)",
+    ]);
+  }, 60_000);
+
+  it("accepts every term the engine reads, and points a finding at the line that uses it", async () => {
+    const shaclDir = fileURLToPath(
+      new URL(
+        "../../../node_modules/@canonical/ke/dist/esm/lib/shacl",
+        import.meta.url,
+      ),
+    );
+    const engineTerms = new Set<string>();
+    for (const file of readdirSync(shaclDir).filter((f) => f.endsWith(".js"))) {
+      for (const match of readFileSync(join(shaclDir, file), "utf-8").matchAll(
+        /\$\{SH\}([A-Za-z]+)/g,
+      )) {
+        engineTerms.add(`sh:${match[1]}`);
+      }
+    }
+    expect(engineTerms.size).toBeGreaterThan(20);
+    const root = pkg({
+      "prism.json": MANIFEST,
+      "definitions/o.ttl": `${ONTOLOGY}@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix graphql: <https://pragma.canonical.com/graphql#> .
+fx:name graphql:nonNull true ; graphql:searchable true .
+fx:report sh:conformanceDisallows sh:Warning .
+${[...engineTerms].map((term, i) => `fx:s${i} ${term} fx:x .`).join("\n")}
+`,
+      "data/items.ttl": `@prefix fx: <https://fixture.example/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+fx:colour a owl:DatatypeProperty .
+fx:a a fx:Item ; fx:name "A" ;
+  fx:colour "red" .
+`,
+    });
+    const data = await runCheck(
+      project([{ name: "fixture", source: `file://${root}` }]),
+    );
+    expect(
+      data.steps[1]?.findings.map((f) => `${f.file}:${f.line} ${f.message}`),
+    ).toEqual([
+      "data/items.ttl:5 fx:colour is a property no package's definitions define (used 1 time)",
     ]);
   }, 60_000);
 
