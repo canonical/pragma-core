@@ -12,7 +12,6 @@
 // rules still answers what it honestly can.
 // =============================================================================
 
-import type { SelectResult, SPARQL, Store } from "@canonical/ke";
 import {
   GraphQLInt,
   type GraphQLInterfaceType,
@@ -48,6 +47,7 @@ import {
   SKOS_BROADER,
   type TripleValue,
 } from "../shared/index.js";
+import type { ClassLabelLoader } from "../tbox/createClassLabelLoader.js";
 import { OWL_CLASS, OWL_CLASS_NODE } from "../tbox/metaClass.js";
 import {
   type FactField,
@@ -120,6 +120,7 @@ const resolveFactValue = (
 export default function buildSlotsSchema(
   mapped: MappedIR,
   nodeInterface: GraphQLInterfaceType,
+  loadClassLabels: ClassLabelLoader,
 ): GraphQLObjectType {
   const { ir } = mapped;
 
@@ -188,42 +189,6 @@ export default function buildSlotsSchema(
   const unmappedChains = fallbackChains(undefined);
   const chainsOf = (typename: string): SlotChains =>
     chainsByType.get(typename) ?? unmappedChains;
-
-  // A class's labels in every language, read from the store once per class
-  // per request. The compiled IR keeps one label per class, picked from
-  // whichever row came first, so it can answer neither a language nor the
-  // same label twice; the store holds them all.
-  const labelsByContext = new WeakMap<
-    CompilerContext,
-    Map<string, Promise<Lexical[]>>
-  >();
-  const loadClassLabels = (
-    classUri: string,
-    ctx: CompilerContext,
-  ): Promise<Lexical[]> => {
-    let cache = labelsByContext.get(ctx);
-    if (cache === undefined) {
-      cache = new Map();
-      labelsByContext.set(ctx, cache);
-    }
-    let labels = cache.get(classUri);
-    if (labels === undefined) {
-      labels = Promise.resolve(ctx.store).then(async (store: Store) => {
-        // A SELECT always answers select-shaped.
-        const result = (await store.query(
-          `SELECT ?label WHERE { <${classUri}> <${RDFS_LABEL}> ?label }` as SPARQL<string>,
-        )) as SelectResult;
-        return result.termBindings.flatMap((row) => {
-          const term = row.label;
-          return term?.termType === "Literal"
-            ? [{ value: term.value, lang: term.language ?? "" }]
-            : [];
-        });
-      });
-      cache.set(classUri, labels);
-    }
-    return labels;
-  };
 
   /**
    * The nodes the IRIs name, as `node(id:)` resolves them, in the same order:
@@ -365,11 +330,7 @@ export default function buildSlotsSchema(
           if (node === undefined) {
             return parent.typename;
           }
-          // The meta-class is no class of the graph: its label is the IR's.
-          const labels =
-            node === OWL_CLASS_NODE
-              ? [{ value: OWL_CLASS_NODE.label, lang: "" }]
-              : await loadClassLabels(node.uri, ctx);
+          const labels = await loadClassLabels(node, ctx);
           return resolveTitle(
             labels,
             resolveLang(args),

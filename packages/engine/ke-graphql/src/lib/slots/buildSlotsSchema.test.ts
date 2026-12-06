@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MINIMAL_TTL, PREFIXES } from "../../testing/index.js";
 import { compile, createStoreQueryFn } from "../compiler/index.js";
 import type { CompilerContext, EntityValue } from "../shared/index.js";
+import createClassLabelLoader from "../tbox/createClassLabelLoader.js";
 import buildSlotsSchema from "./buildSlotsSchema.js";
 
 describe("buildSlotsSchema", () => {
@@ -25,7 +26,11 @@ describe("buildSlotsSchema", () => {
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
       });
-      const slots = buildSlotsSchema(mapped, nodeInterface);
+      const slots = buildSlotsSchema(
+        mapped,
+        nodeInterface,
+        createClassLabelLoader(),
+      );
       const orphan: EntityValue = {
         uri: null,
         typename: "NotAType",
@@ -74,7 +79,11 @@ describe("buildSlotsSchema", () => {
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
       });
-      const slots = buildSlotsSchema(mapped, nodeInterface);
+      const slots = buildSlotsSchema(
+        mapped,
+        nodeInterface,
+        createClassLabelLoader(),
+      );
       const iris = Array.from(
         { length: 1500 },
         (_, index) => `urn:gone:${String(index).padStart(4, "0")}`,

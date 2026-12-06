@@ -31,8 +31,10 @@ import {
   connectionFromPage,
   type DescriptiveChains,
   emptyConnection,
+  type Lexical,
   paginateUriWindow,
   resolveLabel,
+  resolveLiteral,
   resolveTitle,
   selectDescriptiveChains,
   selectLexicals,
@@ -55,6 +57,7 @@ import {
   type TripleSet,
 } from "../shared/index.js";
 import { buildSlotsSchema } from "../slots/index.js";
+import createClassLabelLoader from "./createClassLabelLoader.js";
 import { OWL_CLASS_NODE, OWL_CLASS_PREFIXED } from "./metaClass.js";
 
 interface ClassPropertyValue {
@@ -135,6 +138,7 @@ export default function buildTBoxSchema(
   nodeConnection: () => GraphQLObjectType,
 ): TBoxSchema {
   const { ir } = mapped;
+  const loadClassLabels = createClassLabelLoader();
 
   // Descriptive chains are computed ONCE per GraphQL type, here at build time:
   // selectDescriptiveChains walks a class's whole allProperties list, so
@@ -196,15 +200,30 @@ export default function buildTBoxSchema(
   // Minted values are remembered by identity so `_meta.type` can answer the
   // meta-class without trusting anything spoofable.
   const tboxMetaParents = new WeakSet<EntityValue>();
-  const classNodeEntityValue = (node: ClassNode): EntityValue => {
+  const classNodeEntityValue = (
+    node: ClassNode,
+    labels: readonly Lexical[],
+  ): EntityValue => {
     const triples: TripleSet = new Map();
-    // ASSERTED label only, exactly like the definition line below. ClassNode
-    // .label carries a local-name fallback for display; minting it as a
-    // triple would report every unlabelled class as curator-labelled and
+    // ASSERTED labels only, every language of them, read from the store by
+    // the same loader `category` reads (the IR keeps one label per class).
+    // ClassNode.label carries a local-name fallback for display; minting it
+    // as a triple would report every unlabelled class as curator-labelled and
     // collapse the label/title distinction the nullability exists to draw.
     // `title` stays total — it falls through to the IRI local name itself.
-    if (node.assertedLabel !== undefined) {
-      triples.set(RDFS_LABEL, [{ kind: "literal", value: node.assertedLabel }]);
+    if (labels.length > 0) {
+      triples.set(
+        RDFS_LABEL,
+        labels.map((label) =>
+          label.lang === ""
+            ? { kind: "literal" as const, value: label.value }
+            : {
+                kind: "literal" as const,
+                value: label.value,
+                language: label.lang,
+              },
+        ),
+      );
     }
     if (node.definition !== undefined) {
       triples.set(SKOS_DEFINITION, [
@@ -425,9 +444,17 @@ export default function buildTBoxSchema(
       _meta: {
         type: new GraphQLNonNull(entityMeta),
         description: "Self-describing TBox access for this class.",
-        resolve: (c) => classNodeEntityValue(c),
+        resolve: async (c, _args, ctx) =>
+          classNodeEntityValue(c, await loadClassLabels(c, ctx)),
       },
-      label: { type: GraphQLString, resolve: (c) => c.label },
+      label: {
+        type: GraphQLString,
+        description:
+          "The class's rdfs:label in English, else untagged, else any language; else its local name.",
+        resolve: async (c, _args, ctx) =>
+          resolveLiteral(await loadClassLabels(c, ctx), DEFAULT_LANG) ??
+          c.label,
+      },
       definition: { type: GraphQLString, resolve: (c) => c.definition },
       superclass: {
         type: ontologyClass,
@@ -542,7 +569,7 @@ export default function buildTBoxSchema(
     }),
   });
 
-  const slots = buildSlotsSchema(mapped, nodeInterface);
+  const slots = buildSlotsSchema(mapped, nodeInterface, loadClassLabels);
 
   const entityMeta = new GraphQLObjectType<EntityValue, CompilerContext>({
     name: "EntityMeta",

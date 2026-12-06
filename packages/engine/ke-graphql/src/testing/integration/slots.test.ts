@@ -506,3 +506,50 @@ ex:north a ex:Station .
     }
   });
 });
+
+describe("one name for a class in a language", () => {
+  it("answers the same in category, in the class's own title and label, and in OntologyClass.label", async () => {
+    const test = await createTestStore({
+      ttl: `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:Leaf a owl:Class ; rdfs:label "Leaf"@fr , "Leaf-en"@en , "Leaf-plain" .
+ex:leaf a ex:Leaf .
+`,
+      prefixes: PREFIXES,
+    });
+    try {
+      const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+      const answer = await graphql({
+        schema: result.schema,
+        contextValue: result.createContext(test.store),
+        source: `{ node(id: "${EX}leaf") { _meta {
+          type { label _meta {
+            title fr: title(lang: "fr") de: title(lang: "de")
+            ownLabel: label ownLabelFr: label(lang: "fr")
+          } }
+          slots { category fr: category(lang: "fr") de: category(lang: "de") }
+        } } }`,
+      });
+      expect(answer.errors).toBeUndefined();
+      expect(answer.data?.node).toEqual({
+        _meta: {
+          type: {
+            label: "Leaf-en",
+            _meta: {
+              title: "Leaf-en",
+              fr: "Leaf",
+              de: "Leaf-plain",
+              ownLabel: "Leaf-en",
+              ownLabelFr: "Leaf",
+            },
+          },
+          slots: { category: "Leaf-en", fr: "Leaf", de: "Leaf-plain" },
+        },
+      });
+    } finally {
+      test.cleanup();
+    }
+  });
+});
