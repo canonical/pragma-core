@@ -10,20 +10,26 @@ const isInside = (root: string, path: string): boolean => {
   return !(rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel));
 };
 
+/** Name the file an open descriptor is, as the system names it. */
+const readDescriptorPath = (fd: number): Promise<string> =>
+  readlink(`/proc/self/fd/${fd}`);
+
 /**
- * The real path of an open file. Where the system names an open descriptor's
- * file (`/proc/self/fd`), that name is the file actually opened; elsewhere
- * the path is resolved again, and accepted only when it is the same file
- * (device and inode) as the descriptor.
+ * Read the real path of an open file. Where the system names an open
+ * descriptor's file (`/proc/self/fd`, on Linux), that name is the file
+ * actually opened. Elsewhere (macOS among them) the path is resolved again
+ * and accepted only when it is the same file, device and inode, as the
+ * descriptor: a narrower guard, since a swap between the open and that
+ * second look is not seen.
  */
-async function realPathOf(
+async function readRealPath(
   fd: number,
   path: string,
   opened: { readonly dev: number; readonly ino: number },
+  readPath: (fd: number) => Promise<string>,
 ): Promise<string | undefined> {
   try {
-    return await readlink(`/proc/self/fd/${fd}`);
-    /* v8 ignore start -- only on systems without /proc, which the suite does not run on */
+    return await readPath(fd);
   } catch {
     const resolved = await realpath(path);
     const now = await stat(resolved);
@@ -31,7 +37,6 @@ async function realPathOf(
       ? resolved
       : undefined;
   }
-  /* v8 ignore stop */
 }
 
 /**
@@ -48,6 +53,8 @@ async function realPathOf(
  * @param path - The file's absolute path.
  * @param root - The workspace's real, absolute path.
  * @param maxBytes - The largest file read.
+ * @param readPath - Names the file an open descriptor is; replaced in tests
+ *   to take the path systems without `/proc` take.
  * @returns The text, or the rule and message saying why it was not read.
  * @note Impure — opens and reads the file.
  */
@@ -55,6 +62,7 @@ export default async function readCheckFile(
   path: string,
   root: string,
   maxBytes: number,
+  readPath: (fd: number) => Promise<string> = readDescriptorPath,
 ): Promise<CheckFileRead> {
   let handle: Awaited<ReturnType<typeof open>>;
   try {
@@ -76,7 +84,7 @@ export default async function readCheckFile(
     if (!opened.isFile()) {
       return { rule: CHECK_RULES.notRegular, message: "is not a regular file" };
     }
-    const real = await realPathOf(handle.fd, path, opened);
+    const real = await readRealPath(handle.fd, path, opened, readPath);
     if (real === undefined || !isInside(root, real)) {
       return {
         rule: CHECK_RULES.outside,

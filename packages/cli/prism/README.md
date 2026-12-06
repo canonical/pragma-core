@@ -34,7 +34,7 @@ Projects add their own packages of definitions, data and skills with `add`, pinn
 | `vocabulary` | no | The terms for alternative names and prompts. Absent: no alternative names, no prompts. |
 | `skillsDir` | no | The skills the package ships. |
 | `embedded` | no | The graph snapshot that answers a fresh install offline: manifest and stories as strings, the index and the graph as loaders. Absent: reads need a built pack. |
-| `checks` | no | Checks added under `check`: each a name, its wording, the paths it takes and a loader of its checker (see below). Absent: `check` runs only its own four. |
+| `checks` | no | Checks added under `check`: each a name, its wording, the paths it takes and where its checker is, as a module and an export (see below). Absent: `check` runs only its own four. |
 
 ## Serving a graph and checking a project
 
@@ -59,7 +59,7 @@ A later check is skipped when an earlier one leaves nothing to check. It needs n
 
 #### Checks a distribution adds
 
-A distribution can add checks of its own to `check`, each declared on its `Distribution` as data and a lazy loader:
+A distribution can add checks of its own to `check`, each declared on its `Distribution` as data:
 
 ```ts
 checks: [{
@@ -68,15 +68,19 @@ checks: [{
   useWhen: "after writing or editing a note",
   paths: { name: "path", doc: "A note, or a folder of them", endings: [".md"] },
   example: { path: ["notes/a.md", "notes/b.md"] },
-  load: async () => (await import("@acme/spelling")).check,
+  checker: { module: "@acme/spelling", export: "check" },
+  maxFileBytes: 262_144, // optional, only ever lower than the kernel's bound
+  deadline: 10_000, // optional, only ever lower than the kernel's default
 }]
 ```
 
-That one declaration gives `<bin> check spelling <path...>`, its help page and reference entry, and the `check_spelling` MCP tool, which is read-only. The report and the exit code are `check`'s own: 1 when a finding is a failure, 2 when a named path is refused.
+That one declaration gives `<bin> check spelling <path...>`, its help page and reference entry, and the `check_spelling` MCP tool, which is read-only. The report and the exit code are `check`'s own: 1 when a finding is a failure, 2 when a named path is refused. Names are lowercase words joined by hyphens, short enough for a 64-character tool name; a declaration that breaks a rule is a configuration error when the program loads.
 
-The kernel, not the checker, reads the files. The workspace is the working directory (over MCP, the server's), and a check refuses to run when that is the filesystem root. A named path must stay inside the workspace (a link included), exist, and be a folder or a regular file with one of the declared `endings`; anything else is refused before the checker loads. A folder stands for every regular file beneath it with one of the endings; links are never followed at any level, hidden folders and `node_modules` are not entered, and a folder that cannot be read is one finding while the rest is still checked. Each file is opened without following a link and without blocking, and the open file is verified (a regular file, its real path inside the workspace) before it is read, so a file or folder swapped for a link after the path was checked is refused. A hard link to a file outside the workspace cannot be told apart from the file itself, and is read. The checker is handed one file at a time, `{ file, text }`, and returns its findings (severity, message, and optionally rule, line and column); anything else it returns fails the check.
+**The checker** is named as a module and an export, resolved as an import written in the distribution's own file would be: a package the distribution's `package.json` lists in `dependencies`, or a `./` path beside that file. It is loaded only when the check runs, in a worker thread with a 256 MB heap, no environment and no output, and is handed one file at a time, `{ file, text }`; it returns findings (severity, message, and optionally rule, line and column), and anything else it returns fails the check. At the deadline, 30 s unless the declaration lowers it, the worker is terminated, whatever it is doing, and the check fails: a checker that blocks or allocates without end holds neither the command line nor the MCP server, and each run starts its own worker. A checker that throws is answered with a fixed message, never its own.
 
-Every declared check runs within the same bounds: a file over 1 MiB is reported and not read; reading stops after 1,000 files, 16 MiB, or 10,000 folder entries, and below 32 folders; at most 100 findings are listed, with the number left out; and a check still running after 30 s (or its declared `deadline`) answers a failure. A checker that blocks without yielding is not interrupted; the size bound keeps each file short.
+**The kernel reads the files.** The workspace is the working directory (over MCP, the server's), and a check refuses to run when that is the filesystem root or the user's home folder itself. A named path must stay inside the workspace (a link included), exist, and be a folder or a regular file with one of the declared `endings`; anything else is refused before the checker loads. A folder stands for every regular file beneath it with one of the endings; a named folder holding none is a failure, so a mistyped folder does not pass. Links are never followed at any level, hidden folders and `node_modules` are not entered, and a folder that cannot be read is one finding while the rest is still checked. A folder is listed only while its real path is the path it was reached by, and each file is opened without following a link and without blocking, then verified on the open descriptor (a regular file, its real path inside the workspace) before it is read; so a file or folder swapped for a link is refused, and nothing reached through a link is named in a finding. Where the system cannot name an open descriptor's file (there is no `/proc`, as on macOS), the path is resolved again and must be the same file as the descriptor, which narrows the window rather than closing it. A hard link to a file outside the workspace cannot be told apart from the file itself, and is read. Findings name each file under the path it was named by.
+
+**Bounds**, the same for every declared check: a file over 1 MiB (or the declaration's lower `maxFileBytes`) is reported and not read; reading stops after 1,000 files, 16 MiB, or 10,000 folder entries, and below 32 folders; findings are kept up to 100 as they arrive and the rest counted, and a message is cut at 1,000 characters.
 
 Only the distribution declares checks: a project or global config that sets `checks` is a configuration error, and a package's `prism.json` cannot name one, so nothing outside the distribution's own dependencies runs. The bare `prism` declares none.
 

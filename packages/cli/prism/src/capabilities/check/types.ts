@@ -2,6 +2,7 @@
  * Data shapes for `check`.
  */
 
+import type { CheckerSource } from "../../kernel/distribution/index.js";
 import type { CHECK_BOUNDS } from "./constants.js";
 
 /** The four built-in checks, in the order they run. */
@@ -73,10 +74,29 @@ export type CheckFileRead =
   | { readonly text: string }
   | { readonly rule: string; readonly message: string };
 
+/** One path a declared check was named. */
+export interface CheckTarget {
+  /** Real and absolute. */
+  readonly path: string;
+  /** As named, normalised, relative to the workspace. */
+  readonly named: string;
+  readonly folder: boolean;
+}
+
+/** One file gathered: where it is, and how findings spell it. */
+export interface GatheredFile {
+  /** Real and absolute. */
+  readonly path: string;
+  /** The named path it was found under, joined with its path below that. */
+  readonly file: string;
+  /** The named path it was found under. */
+  readonly named: string;
+}
+
 /** What gathering found: the files to read, and what stopped it anywhere. */
 export interface GatheredFiles {
-  /** Absolute paths, each once, in a stable order. */
-  readonly files: readonly string[];
+  /** Each file once, in a stable order. */
+  readonly files: readonly GatheredFile[];
   /** Findings about folders, each naming its path relative to the workspace. */
   readonly findings: readonly CheckFinding[];
 }
@@ -85,9 +105,29 @@ export interface GatheredFiles {
 export interface CheckTargets {
   /** The workspace's real, absolute path. */
   readonly root: string;
-  /** Each named path, real and absolute, with whether it is a folder. */
-  readonly targets: readonly {
-    readonly path: string;
-    readonly folder: boolean;
-  }[];
+  /** Each named path: real and absolute, as named, and whether a folder. */
+  readonly targets: readonly CheckTarget[];
+}
+
+/** What the checker's worker answered for one file. */
+export type CheckerAnswer =
+  | {
+      readonly kind: "answer";
+      /** What the checker returned, cut to the bound on findings. */
+      readonly findings: unknown;
+      /** How many findings past the bound it returned. */
+      readonly more: number;
+    }
+  | { readonly kind: "threw" }
+  | { readonly kind: "memory" }
+  | { readonly kind: "stopped" };
+
+/** A started checker worker. */
+export interface CheckerWorker {
+  /** Whether the worker loaded the checker. */
+  ready(): Promise<boolean>;
+  /** Check one file's text. */
+  check(source: CheckerSource): Promise<CheckerAnswer>;
+  /** Terminate the worker at once. */
+  stop(): Promise<void>;
 }

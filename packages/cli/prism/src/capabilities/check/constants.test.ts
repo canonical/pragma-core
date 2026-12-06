@@ -10,6 +10,8 @@ describe("CHECK_BOUNDS", () => {
       entries: 10000,
       depth: 32,
       findings: 100,
+      messageLength: 1000,
+      memoryMb: 256,
       deadline: 30000,
     });
   });

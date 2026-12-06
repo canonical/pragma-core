@@ -5,8 +5,15 @@ import { CHECK_BOUNDS } from "./constants.js";
 import createCheckFormatters from "./createCheckFormatters.js";
 import type { CheckData } from "./types.js";
 
-/** The sentence every declared check's doc ends with: the bounds it reads within. */
-const BOUNDS_SENTENCE = `Reads at most ${CHECK_BOUNDS.files} files of up to ${CHECK_BOUNDS.fileBytes / 1024 / 1024} MiB each inside the workspace, and lists at most ${CHECK_BOUNDS.findings} findings.`;
+/** A byte count as help spells it: in KiB below a MiB, else in MiB. */
+const formatBytes = (bytes: number): string =>
+  bytes < 1024 * 1024
+    ? `${Math.floor(bytes / 1024)} KiB`
+    : `${Math.floor(bytes / 1024 / 1024)} MiB`;
+
+/** The sentence a declared check's doc ends with: the bounds it reads within. */
+const formatBoundsSentence = (declaration: CheckDeclaration): string =>
+  `Reads at most ${CHECK_BOUNDS.files} files of up to ${formatBytes(Math.min(CHECK_BOUNDS.fileBytes, declaration.maxFileBytes ?? Infinity))} each inside the workspace, and lists at most ${CHECK_BOUNDS.findings} findings.`;
 
 /**
  * The verb for one check the distribution declares: `check <name> <path...>`,
@@ -28,8 +35,8 @@ export default function createCheckVerb(
     summary: declaration.summary,
     doc:
       declaration.doc === undefined
-        ? BOUNDS_SENTENCE
-        : `${declaration.doc} ${BOUNDS_SENTENCE}`,
+        ? formatBoundsSentence(declaration)
+        : `${declaration.doc} ${formatBoundsSentence(declaration)}`,
     useWhen: declaration.useWhen,
     example: declaration.example,
     params: [

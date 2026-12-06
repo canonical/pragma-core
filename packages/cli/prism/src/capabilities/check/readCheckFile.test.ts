@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -77,6 +78,30 @@ describe("readCheckFile", () => {
     expect(await readCheckFile(join(root, "a.card"), root, 100)).toEqual({
       rule: "path.too-large",
       message: "is larger than 100 bytes, and was not read",
+    });
+  });
+
+  it("reads through the path systems without /proc take, when the file is still the one opened", async () => {
+    const root = temp("root");
+    writeFileSync(join(root, "a.card"), "serves: 2\n");
+    const noProc = () => Promise.reject(new Error("no /proc"));
+    expect(
+      await readCheckFile(join(root, "a.card"), root, 100, noProc),
+    ).toEqual({ text: "serves: 2\n" });
+  });
+
+  it("refuses on that path a file replaced after it was opened", async () => {
+    const root = temp("root");
+    writeFileSync(join(root, "a.card"), "serves: 2\n");
+    writeFileSync(join(root, "b.card"), "other");
+    // Replace the name while the first file is open: device and inode differ.
+    const swap = async () => {
+      renameSync(join(root, "b.card"), join(root, "a.card"));
+      throw new Error("no /proc");
+    };
+    expect(await readCheckFile(join(root, "a.card"), root, 100, swap)).toEqual({
+      rule: "path.outside",
+      message: "resolves outside the workspace",
     });
   });
 

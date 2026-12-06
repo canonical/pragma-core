@@ -3,6 +3,7 @@
  * held while the program runs.
  */
 
+export { packageRoot } from "./packageRoot.js";
 export {
   distributionScopesTiers,
   installDistribution,

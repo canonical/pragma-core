@@ -192,9 +192,10 @@ export interface CheckerSource {
 
 /**
  * The code behind a declared check: it is handed one file's text at a time
- * and returns what it found in it. It never reads the file system: the
- * kernel finds, opens and reads every file, so no checker can be led outside
- * the workspace.
+ * and returns what it found in it. It runs in a worker thread with a heap
+ * cap, and is stopped at the check's deadline. It never needs the file
+ * system: the kernel finds, opens and reads every file, so no checker can be
+ * led outside the workspace.
  *
  * @experimental See {@link CheckerFinding}.
  */
@@ -205,7 +206,7 @@ export type Checker = (
 /**
  * A check the distribution adds under `check` (`check <name> <path...>`): the
  * words help, the reference and the tool catalogue show for it, the files it
- * reads, and the loader of its code. It reports through `check`'s own result
+ * reads, and where its code is. It reports through `check`'s own result
  * and exit code.
  *
  * @experimental See {@link CheckerFinding}.
@@ -233,15 +234,24 @@ export interface CheckDeclaration {
   readonly example: Readonly<Record<string, unknown>>;
   readonly examples?: readonly ExampleDeclaration[];
   /**
-   * How long, in milliseconds, the check may run before it answers a failure
-   * instead; the kernel's default when absent.
+   * The largest file it reads, in bytes, when smaller than the kernel's own
+   * bound; it can only lower that bound.
+   */
+  readonly maxFileBytes?: number;
+  /**
+   * How long, in milliseconds, the check may run before it is stopped and
+   * answers a failure, when shorter than the kernel's default; it can only
+   * lower that default.
    */
   readonly deadline?: number;
   /**
-   * Load its code — written in the distribution's own package, so the module
-   * it imports resolves from there and loads only when the check runs.
+   * Its code, named as data so it can run in a worker thread: a module and
+   * the {@link Checker} it exports. The module is resolved as an import
+   * written in the distribution's own file would be: a package the
+   * distribution's package depends on, or a path beside that file (`./`).
+   * It loads only when the check runs.
    */
-  readonly load: () => Promise<Checker>;
+  readonly checker: { readonly module: string; readonly export: string };
 }
 
 /** A flag `create` once took and retired, and the invocation that replaced it. */

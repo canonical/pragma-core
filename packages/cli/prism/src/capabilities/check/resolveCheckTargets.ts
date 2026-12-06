@@ -1,9 +1,19 @@
 import { realpathSync, statSync } from "node:fs";
-import { parse, resolve } from "node:path";
+import { homedir } from "node:os";
+import { normalize, parse, resolve } from "node:path";
 import type { CheckDeclaration } from "../../kernel/distribution/index.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { assertInsideWorkspace } from "../shared/index.js";
 import type { CheckTargets } from "./types.js";
+
+/** The user's home folder, real, or undefined when it cannot be resolved. */
+function resolveHome(): string | undefined {
+  try {
+    return realpathSync(homedir());
+  } catch {
+    return undefined;
+  }
+}
 
 /** A refusal of one named path, with the recovery a person can act on. */
 const refuse = (field: string, value: string, message: string): PragmaError =>
@@ -12,7 +22,8 @@ const refuse = (field: string, value: string, message: string): PragmaError =>
 /**
  * Resolve the paths a declared check was named, before anything is read: the
  * workspace is the working directory (over MCP, the server's), and it may not
- * be the filesystem root. Each path must stay inside it (a link included),
+ * be the filesystem root or the user's home folder itself (a project inside
+ * either is fine). Each path must stay inside it (a link included),
  * must exist, and must be a folder or a regular file with one of the
  * declared endings. A refusal is a usage error, so the command exits 2, as
  * for any misuse. The paths returned are real; the files are read later, each
@@ -41,10 +52,10 @@ export default function resolveCheckTargets(
     });
   }
   const root = realpathSync(cwd);
-  if (parse(root).root === root) {
+  if (parse(root).root === root || root === resolveHome()) {
     throw new PragmaError({
       code: "INVALID_INPUT",
-      message: `check ${declaration.name} will not read the whole filesystem: the workspace is "${root}".`,
+      message: `check ${declaration.name} will not read the whole filesystem or a whole home folder: the workspace is "${root}".`,
       recovery: { message: "Run it from inside a project folder." },
     });
   }
@@ -56,8 +67,10 @@ export default function resolveCheckTargets(
     } catch {
       throw refuse(field, path, "Name a file or folder that exists.");
     }
+    // As named, without a trailing separator: `cards/` and `./cards` are `cards`.
+    const named = normalize(path).replace(/(.)[/\\]+$/, "$1");
     const stats = statSync(real);
-    if (stats.isDirectory()) return { path: real, folder: true };
+    if (stats.isDirectory()) return { path: real, folder: true, named };
     if (!stats.isFile()) {
       throw refuse(field, path, "Name a regular file or a folder.");
     }
@@ -68,7 +81,7 @@ export default function resolveCheckTargets(
         `Name a file ending in ${endings.join(" or ")}, or a folder.`,
       );
     }
-    return { path: real, folder: false };
+    return { path: real, folder: false, named };
   });
   return { root, targets };
 }

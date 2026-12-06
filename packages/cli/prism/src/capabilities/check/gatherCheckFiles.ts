@@ -1,39 +1,59 @@
-import { opendir } from "node:fs/promises";
-import { join } from "node:path";
+import { opendir, realpath } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { CHECK_RULES } from "./constants.js";
-import type { CheckBounds, CheckFinding, GatheredFiles } from "./types.js";
+import type {
+  CheckBounds,
+  CheckFinding,
+  CheckTarget,
+  GatheredFile,
+  GatheredFiles,
+} from "./types.js";
 
 /** Compare two names by code unit, the same in every locale. */
-const byCodeUnit = (a: string, b: string): number =>
+const compareCodeUnits = (a: string, b: string): number =>
   Number(a > b) - Number(a < b);
 
+/** Whether a folder is still itself: its real path is the path it was reached by. */
+async function isSameFolder(path: string): Promise<boolean> {
+  try {
+    return (await realpath(path)) === path;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Gather the files a declared check reads from the targets it was named:
- * a file stands for itself, a folder for every file beneath it whose name has
- * one of `endings`. A link is never followed at any level, hidden folders
- * and `node_modules` are not entered, and a folder below `bounds.depth` is
- * reported instead of entered. A folder that cannot be read is one finding;
- * everything else is still gathered. Gathering stops, with a finding, after
- * `bounds.entries` folder entries or `bounds.files` files. A file named twice,
- * or under two named folders, is gathered once.
+ * Gather the files a declared check reads from the paths it was named: a
+ * file stands for itself, a folder for every regular file beneath it whose
+ * name has one of `endings`. A link is never followed at any level, hidden
+ * folders and `node_modules` are not entered, and a folder below
+ * `bounds.depth` is reported instead of entered. A folder is listed only if
+ * its real path is the path it was reached by, before and after the listing,
+ * so a folder swapped for a link gives none of its names; such a folder is
+ * one finding named by the path it was named under. A folder that cannot be
+ * read is one finding, and everything else is still gathered. A named folder
+ * holding no file to read is a finding too, so a mistyped folder does not
+ * pass. Gathering stops, with a finding, after `bounds.entries` folder
+ * entries or `bounds.files` files. A file named twice, or under two named
+ * folders, is gathered once, spelled the first way it was found.
  *
- * @param targets - Each named path, real and absolute, with its kind.
+ * @param targets - The named paths.
  * @param endings - The endings a file in a folder must have.
- * @param spell - Spells an absolute path as findings name it.
  * @param bounds - The bounds it stops at.
- * @returns The files, sorted, and the findings.
+ * @returns The files, sorted by real path, and the findings.
  * @note Impure — reads folders.
  */
 export default async function gatherCheckFiles(
-  targets: readonly { readonly path: string; readonly folder: boolean }[],
+  targets: readonly CheckTarget[],
   endings: readonly string[],
-  spell: (path: string) => string,
   bounds: Pick<CheckBounds, "depth" | "entries" | "files">,
 ): Promise<GatheredFiles> {
-  const files = new Set<string>();
+  const files = new Map<string, GatheredFile>();
   const findings: CheckFinding[] = [];
   let entries = 0;
   let stopped = false;
+  // Files found under the named folder being walked, gathered before or not.
+  let matched = 0;
 
   // Called at most once: every loop that could reach a bound checks
   // `stopped` first.
@@ -45,27 +65,33 @@ export default async function gatherCheckFiles(
       rule: CHECK_RULES.limit,
     });
   };
-  const add = (path: string): void => {
-    if (files.has(path)) return;
+  const add = (file: GatheredFile): void => {
+    if (files.has(file.path)) return;
     if (files.size >= bounds.files) {
       stop(`${bounds.files} files`);
       return;
     }
-    files.add(path);
+    files.set(file.path, file);
   };
 
-  const walk = async (folder: string, depth: number): Promise<void> => {
+  const walk = async (
+    target: CheckTarget,
+    folder: string,
+    depth: number,
+  ): Promise<void> => {
+    const spelled = join(target.named, relative(target.path, folder));
     if (depth > bounds.depth) {
       findings.push({
         severity: "failure",
         message: `is deeper than ${bounds.depth} folders, and was not read`,
         rule: CHECK_RULES.tooDeep,
-        file: spell(folder),
+        file: spelled,
       });
       return;
     }
     const names: { name: string; folder: boolean }[] = [];
     try {
+      if (!(await isSameFolder(folder))) throw new Error("swapped");
       for await (const entry of await opendir(folder)) {
         entries += 1;
         if (entries > bounds.entries) {
@@ -83,28 +109,58 @@ export default async function gatherCheckFiles(
           names.push({ name: entry.name, folder: false });
         }
       }
+      if (!(await isSameFolder(folder))) throw new Error("swapped");
     } catch (error) {
-      findings.push({
-        severity: "failure",
-        message: `cannot be read (${(error as NodeJS.ErrnoException).code})`,
-        rule: CHECK_RULES.unreadable,
-        file: spell(folder),
-      });
+      const { code } = error as NodeJS.ErrnoException;
+      findings.push(
+        code === undefined
+          ? {
+              severity: "failure",
+              message: "a folder under it changed while it was read",
+              rule: CHECK_RULES.outside,
+              file: target.named,
+            }
+          : {
+              severity: "failure",
+              message: `cannot be read (${code})`,
+              rule: CHECK_RULES.unreadable,
+              file: spelled,
+            },
+      );
       return;
     }
-    names.sort((a, b) => byCodeUnit(a.name, b.name));
+    names.sort((a, b) => compareCodeUnits(a.name, b.name));
     for (const { name, folder: isFolder } of names) {
       if (stopped) return;
       const path = join(folder, name);
-      if (isFolder) await walk(path, depth + 1);
-      else add(path);
+      if (isFolder) await walk(target, path, depth + 1);
+      else {
+        matched += 1;
+        add({ path, file: join(spelled, name), named: target.named });
+      }
     }
   };
 
   for (const target of targets) {
     if (stopped) break;
-    if (target.folder) await walk(target.path, 0);
-    else add(target.path);
+    if (!target.folder) {
+      add({ path: target.path, file: target.named, named: target.named });
+      continue;
+    }
+    matched = 0;
+    const found = findings.length;
+    await walk(target, target.path, 0);
+    if (matched === 0 && findings.length === found) {
+      findings.push({
+        severity: "failure",
+        message: `holds no file ending in ${endings.join(" or ")}`,
+        rule: CHECK_RULES.noFiles,
+        file: target.named,
+      });
+    }
   }
-  return { files: [...files].sort(byCodeUnit), findings };
+  return {
+    files: [...files.values()].sort((a, b) => compareCodeUnits(a.path, b.path)),
+    findings,
+  };
 }

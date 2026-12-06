@@ -70,6 +70,8 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     expect(has(graph, "check/runDeclaredCheck.ts")).toBe(false);
     expect(has(graph, "check/readCheckFile.ts")).toBe(false);
     expect(has(graph, "check/gatherCheckFiles.ts")).toBe(false);
+    expect(has(graph, "check/resolveCheckerModule.ts")).toBe(false);
+    expect(has(graph, "check/startCheckerWorker.ts")).toBe(false);
   });
 
   it("the distribution registry is inert — it imports nothing that runs", () => {

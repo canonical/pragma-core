@@ -7,7 +7,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { servingsCheck } from "../../testing/fixtures/example/checks.js";
@@ -34,12 +34,12 @@ describe("resolveCheckTargets", () => {
     mkdirSync(join(root, "cards"));
     writeFileSync(join(root, "a.card"), "");
     expect(
-      resolveCheckTargets(servingsCheck, ["a.card", "cards"], root),
+      resolveCheckTargets(servingsCheck, ["./a.card", "cards/"], root),
     ).toEqual({
       root,
       targets: [
-        { path: join(root, "a.card"), folder: false },
-        { path: join(root, "cards"), folder: true },
+        { path: join(root, "a.card"), folder: false, named: "a.card" },
+        { path: join(root, "cards"), folder: true, named: "cards" },
       ],
     });
     expect(
@@ -89,13 +89,28 @@ describe("resolveCheckTargets", () => {
     }
   });
 
-  it("refuses the filesystem root as the workspace", () => {
-    expect(() => resolveCheckTargets(servingsCheck, ["etc"], "/")).toThrow(
-      expect.objectContaining({
-        code: "INVALID_INPUT",
-        message:
-          'check servings will not read the whole filesystem: the workspace is "/".',
-      }),
-    );
+  it("works when the home folder cannot be resolved", () => {
+    const root = temp("root");
+    writeFileSync(join(root, "a.card"), "");
+    const home = process.env.HOME;
+    process.env.HOME = join(root, "no-such-home");
+    try {
+      expect(resolveCheckTargets(servingsCheck, ["a.card"], root).root).toBe(
+        root,
+      );
+    } finally {
+      process.env.HOME = home;
+    }
+  });
+
+  it("refuses the filesystem root, or the home folder itself, as the workspace", () => {
+    for (const cwd of ["/", homedir()]) {
+      expect(() => resolveCheckTargets(servingsCheck, ["x"], cwd)).toThrow(
+        expect.objectContaining({
+          code: "INVALID_INPUT",
+          message: `check servings will not read the whole filesystem or a whole home folder: the workspace is "${realpathSync(cwd)}".`,
+        }),
+      );
+    }
   });
 });

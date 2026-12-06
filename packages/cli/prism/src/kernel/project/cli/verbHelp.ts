@@ -141,12 +141,10 @@ function renderMixedNounLines(
   noun: string,
   self: VerbSpec,
 ): string[] {
-  const [usage, ...rest] = renderVerbHelpLines(programName, self);
-  return [
-    usage as string,
-    `       ${programName} ${noun} <verb> [flags]`,
-    ...rest,
-  ];
+  const lines = renderVerbHelpLines(programName, self);
+  // The verb form goes right below the usage line, which always comes first.
+  lines.splice(1, 0, `       ${programName} ${noun} <verb> [flags]`);
+  return lines;
 }
 
 /**

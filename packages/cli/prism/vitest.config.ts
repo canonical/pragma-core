@@ -43,6 +43,8 @@ export default defineConfig({
         // `serve`'s worker thread entry: it runs in worker threads the serve
         // tests start, where the in-process instrumentation cannot see it.
         "src/capabilities/serve/serveWorker.ts",
+        // A declared check's worker thread entry, for the same reason.
+        "src/capabilities/check/checkWorker.ts",
         "src/testing/**",
       ],
       // Ratcheted to the measured floor, rounded down. The gate sat at 50

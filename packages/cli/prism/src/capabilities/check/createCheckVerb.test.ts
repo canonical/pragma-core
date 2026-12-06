@@ -68,8 +68,10 @@ describe("createCheckVerb", () => {
 
   it("says only the bounds when the declaration has no doc, and no examples", () => {
     const { doc: _doc, examples: _examples, ...bare } = servingsCheck;
-    const plain = createCheckVerb(bare);
-    expect(plain.doc).toMatch(/^Reads at most 1000 files/);
+    const plain = createCheckVerb({ ...bare, maxFileBytes: 262_144 });
+    expect(plain.doc).toBe(
+      "Reads at most 1000 files of up to 256 KiB each inside the workspace, and lists at most 100 findings.",
+    );
     expect(plain.examples).toEqual([]);
     const noted = createCheckVerb({
       ...bare,
