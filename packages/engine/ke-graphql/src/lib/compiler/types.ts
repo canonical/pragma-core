@@ -74,6 +74,7 @@ export interface SerializedExtraction {
   undeclaredSubclasses: RawExtraction["undeclaredSubclasses"];
   definedInstances: RawExtraction["definedInstances"];
   definitionsGraph: RawExtraction["definitionsGraph"];
+  shapesDigest?: RawExtraction["shapesDigest"];
 }
 
 // ---------------------------------------------------------------------------

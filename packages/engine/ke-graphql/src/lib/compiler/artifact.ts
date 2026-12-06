@@ -76,6 +76,7 @@ export const serializeExtraction = (
       undeclaredSubclasses: extraction.undeclaredSubclasses,
       definedInstances: extraction.definedInstances,
       definitionsGraph: extraction.definitionsGraph,
+      shapesDigest: extraction.shapesDigest,
     } satisfies SerializedExtraction,
     null,
     0,
@@ -128,6 +129,9 @@ export const deserializeExtraction = (
       undeclaredSubclasses: parsed.undeclaredSubclasses,
       definedInstances: parsed.definedInstances,
       definitionsGraph: parsed.definitionsGraph,
+      ...(parsed.shapesDigest === undefined
+        ? {}
+        : { shapesDigest: parsed.shapesDigest }),
     },
   };
 };

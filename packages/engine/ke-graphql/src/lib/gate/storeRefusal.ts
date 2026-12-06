@@ -21,6 +21,8 @@ export interface StoreRefusal {
    * - `"hidden-instances"`: the store holds instances no type of the schema
    *   can serve (a direct instance of a class declared abstract, a blank
    *   node of a class not declared embeddable), which would otherwise vanish.
+   * - `"shapes-changed"`: the run enforced other shapes than the ones the
+   *   schema was promoted from.
    * - `"schema-changed"`: the store reloaded into shapes or definitions that
    *   compile to a different schema than the one serving the operation.
    * - `"reloaded"`: the store reloaded after the operation's context was made,
@@ -32,6 +34,7 @@ export interface StoreRefusal {
     | "failed"
     | "violations"
     | "hidden-instances"
+    | "shapes-changed"
     | "schema-changed"
     | "reloaded";
   /**
@@ -59,6 +62,8 @@ export interface ValidatedStoreMarker {
   validatedStore: true;
   /** The report, and so the refusal's details, may be shown to a client. */
   exposeReport: boolean;
+  /** The digest of the definitions' shapes the schema was promoted from. */
+  shapesDigest?: string;
   served: ServedClasses;
 }
 
@@ -271,6 +276,16 @@ export default async function storeRefusal(
   const marker = readMarker(schema);
   if (!marker) {
     return undefined;
+  }
+  // One source of truth: the facts the schema promoted from must be the
+  // facts the run being served enforced, whatever made them differ.
+  if (marker.shapesDigest !== run.shapesDigest) {
+    return {
+      reason: "shapes-changed",
+      message:
+        "The shapes the store's latest run enforced are not the shapes this schema was promoted from; compile the schema again from the store.",
+      violations: 0,
+    };
   }
   let perRun = hiddenBySchema.get(schema);
   if (!perRun) {

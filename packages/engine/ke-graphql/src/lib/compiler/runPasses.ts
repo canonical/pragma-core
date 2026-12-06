@@ -69,6 +69,7 @@ export default function runPasses(
     prefixing: options.prefixing,
     validationReport: options.validationReport,
     validatedStore: extraction.validationMode === "enforce",
+    shapesDigest: extraction.shapesDigest,
   });
   diagnostics.push(...composed.diagnostics);
 

@@ -8,7 +8,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStore, type Store } from "@canonical/ke";
+import { createStore, DEFINITIONS_GRAPH, type Store } from "@canonical/ke";
 import { type ExecutionResult, execute, parse } from "graphql";
 import { describe, expect, it } from "vitest";
 import createSchemaPlugin from "../../lib/createSchemaPlugin.js";
@@ -83,7 +83,7 @@ describe("a reload inside an operation", () => {
     let k = 0;
     writeFileSync(file, graph(k));
     const store = await createStore({
-      sources: [file],
+      sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
       plugins: [createSchemaPlugin({ loaderCache: "process" })],
     });

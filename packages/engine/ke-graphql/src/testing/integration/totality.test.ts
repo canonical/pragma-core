@@ -12,7 +12,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStore, type Store } from "@canonical/ke";
+import { createStore, DEFINITIONS_GRAPH, type Store } from "@canonical/ke";
 import {
   type GraphQLField,
   type GraphQLNamedType,
@@ -145,15 +145,17 @@ const OBJECT_PINS = [
  * values included), so that served stores carry the values a resolver must
  * not serve under the wrong type; the other half are drawn freely.
  */
-const generate = (pick: Pick): string => {
+const generate = (pick: Pick): { shapes: string; data: string } => {
   const fit = pick([true, false]);
   const shapes: string[] = [];
+  const named: string[] = [];
   const values: Record<string, () => string> = {};
   for (const name of ["title", "count", "ratio", "flag"]) {
     const datatype = pick(DATATYPES[name] as readonly string[]);
     const extra = pick(EXTRAS);
-    shapes.push(
-      `sh:property [ sh:path ex:${name} ; sh:minCount ${pick([0, 1, 1])} ; ${datatype} ${extra} ]`,
+    shapes.push(`sh:property ex:P_${name}`);
+    named.push(
+      `ex:P_${name} sh:path ex:${name} ; sh:minCount ${pick([0, 1, 1])} ; ${datatype} ${extra} .`,
     );
     const constrained = datatype !== "" && extra === "";
     values[name] = () =>
@@ -166,8 +168,9 @@ const generate = (pick: Pick): string => {
   for (const name of ["owner", "keeper", "either"]) {
     const pin = pick(OBJECT_PINS);
     const extra = pick(EXTRAS);
-    shapes.push(
-      `sh:property [ sh:path ex:${name} ; sh:minCount ${pick([0, 1, 1])} ; ${pin} ${extra} ]`,
+    shapes.push(`sh:property ex:P_${name}`);
+    named.push(
+      `ex:P_${name} sh:path ex:${name} ; sh:minCount ${pick([0, 1, 1])} ; ${pin} ${extra} .`,
     );
     const constrained = pin !== "" && extra === "";
     values[name] = () =>
@@ -199,22 +202,58 @@ const generate = (pick: Pick): string => {
       .map(([name, value]) => `ex:${name} ${value}`);
     return `ex:d${n} a ex:Doc${facts.length > 0 ? ` ; ${facts.join(" ; ")}` : ""} .`;
   });
-  return `
-ex:r1 a ex:Ref ; ex:rname "one" .
-ex:s1 a ex:SubRef ; ex:rname "sub" .
-ex:o1 a ex:Other .
-ex:l1 a ex:Left ; ex:bname ${fit ? '"left"' : pick(['"left"', "7"])} .
-${fit ? "" : pick(["", "ex:x1 a ex:Base .", '[] a ex:Ref ; ex:rname "blank" .'])}
+  return {
+    shapes: `
 ex:DocShape a sh:NodeShape ; sh:targetClass ex:Doc ;
   ${shapes.join(" ;\n  ")} .
+${named.join("\n")}
 ex:RefShape a sh:NodeShape ; sh:targetClass ex:Ref ;
   sh:property [ sh:path ex:rname ; sh:minCount ${pick([0, 1])} ; sh:datatype xsd:string ] .
 ex:BaseShape a sh:NodeShape ; sh:targetClass ex:Base ;
   sh:property [ sh:path ex:bname ; sh:minCount ${pick([0, 1])} ; sh:datatype xsd:string ] .
 ex:PartShape a sh:NodeShape ; sh:targetClass ex:Part ;
-  sh:property [ sh:path ex:size ; sh:minCount 1 ; sh:datatype xsd:string ] .
-${docs.join("\n")}`;
+  sh:property [ sh:path ex:size ; sh:minCount 1 ; sh:datatype xsd:string ] .`,
+    data: `
+ex:r1 a ex:Ref ; ex:rname "one" .
+ex:s1 a ex:SubRef ; ex:rname "sub" .
+ex:o1 a ex:Other .
+ex:l1 a ex:Left ; ex:bname ${fit ? '"left"' : pick(['"left"', "7"])} .
+${fit ? "" : pick(["", "ex:x1 a ex:Base .", '[] a ex:Ref ; ex:rname "blank" .'])}
+${docs.join("\n")}`,
+  };
 };
+
+/** The prefixes of DEFINITIONS, for a data file of its own. */
+const PREFIXES = DEFINITIONS.slice(0, DEFINITIONS.indexOf("ex:Doc a"));
+
+/**
+ * What the data may say about a shape of the definitions, to alter what
+ * the validator enforces: each must be ignored by the validator exactly as
+ * by the compiler, or a served store would answer a promoted field null.
+ */
+const OVERRIDES = [
+  (p: string) => `${p} sh:deactivated true .`,
+  () => "ex:DocShape sh:deactivated true .",
+  (p: string) => `${p} sh:severity sh:Warning .`,
+  (p: string) =>
+    `${p} sh:condition ex:Never . ex:Never sh:hasValue ex:nothing .`,
+  (p: string) => `${p} sh:defaultValue "d" .`,
+  (p: string) => `${p} sh:values "v" .`,
+  (p: string) =>
+    `[] rdf:reifies <<( ${p} sh:minCount 1 )>> ; sh:deactivated true .`,
+  (p: string) => `${p} sh:minCount 0 ; sh:maxCount 0 .`,
+  (p: string) => `${p} sh:path ex:elsewhere .`,
+  () => "ex:DocShape sh:property [ sh:path ex:flag ; sh:maxCount 0 ] .",
+];
+const PROPERTY_SHAPES = [
+  "title",
+  "count",
+  "ratio",
+  "flag",
+  "owner",
+  "keeper",
+  "either",
+].map((name) => `ex:P_${name}`);
 
 /** Whether a field was made non-null by a requirement. */
 const isPromoted = (field: GraphQLField<unknown, unknown>): boolean =>
@@ -352,14 +391,22 @@ describe("totality of promoted fields", () => {
   it("answers every root field and every way to an entity without an error whenever a store is served", async () => {
     const pick = createRandom(20261206);
     const dir = mkdtempSync(join(tmpdir(), "ke-graphql-totality-"));
-    const file = join(dir, "data.ttl");
-    const counts = { served: 0, refused: 0, reloadedServed: 0 };
+    const file = join(dir, "definitions.ttl");
+    const dataFile = join(dir, "data.ttl");
+    const counts = { served: 0, refused: 0, reloadedServed: 0, overridden: 0 };
     try {
       for (let round = 0; round < 120; round++) {
-        const graph = `${DEFINITIONS}\n${generate(pick)}`;
-        writeFileSync(file, graph);
+        const { shapes, data } = generate(pick);
+        writeFileSync(file, `${DEFINITIONS}\n${shapes}`);
+        // Half the stores carry a data-side override of a definitions shape.
+        const override = pick([true, false])
+          ? pick(OVERRIDES)(pick(PROPERTY_SHAPES))
+          : "";
+        if (override) counts.overridden++;
+        const graph = `${PREFIXES}\n${data}\n${override}`;
+        writeFileSync(dataFile, graph);
         const store = await createStore({
-          sources: [file],
+          sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }, dataFile],
           validation: "enforce",
           plugins: [createSchemaPlugin({ loaderCache: "process" })],
         }).catch((error: unknown) => {
@@ -383,7 +430,7 @@ describe("totality of promoted fields", () => {
           // first result and through the plugin's new one, a served answer
           // holds no error.
           writeFileSync(
-            file,
+            dataFile,
             graph
               .replace('ex:s1 a ex:SubRef ; ex:rname "sub" .', "")
               .replace('ex:rname "one"', 'ex:rname "changed"'),
@@ -409,6 +456,7 @@ describe("totality of promoted fields", () => {
     expect(counts.served).toBeGreaterThan(10);
     expect(counts.refused).toBeGreaterThan(10);
     expect(counts.reloadedServed).toBeGreaterThan(5);
+    expect(counts.overridden).toBeGreaterThan(30);
   }, 300_000);
 });
 

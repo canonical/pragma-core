@@ -104,6 +104,8 @@ export interface ComposeOptions {
    * executor refuses operations while the store does not conform.
    */
   validatedStore?: boolean;
+  /** The digest of the shapes the schema was promoted from. */
+  shapesDigest?: string;
 }
 
 /**
@@ -186,6 +188,9 @@ const validatedStoreMarker = (
   const types = [...plan.mapped.types.values()];
   return {
     validatedStore: true,
+    ...(options.shapesDigest === undefined
+      ? {}
+      : { shapesDigest: options.shapesDigest }),
     exposeReport:
       options.validationReport !== false && options.mode !== "explicit",
     served: {

@@ -4,7 +4,11 @@
 // field that stays nullable says why (M007). Each case changes one clause.
 // =============================================================================
 
-import { createStore, type ValidationMode } from "@canonical/ke";
+import {
+  createStore,
+  DEFINITIONS_GRAPH,
+  type ValidationMode,
+} from "@canonical/ke";
 import { type GraphQLObjectType, isInterfaceType } from "graphql";
 import { describe, expect, it } from "vitest";
 import { type CompilerResult, compile } from "../../lib/compiler/index.js";
@@ -35,7 +39,7 @@ const compiled = async (
   validation: ValidationMode = "enforce",
 ): Promise<CompilerResult> => {
   const store = await createStore({
-    sources: [{ content: `${HEAD}\n${ttl}` }],
+    sources: [{ graph: DEFINITIONS_GRAPH, content: `${HEAD}\n${ttl}` }],
     validation,
   });
   try {
@@ -138,6 +142,7 @@ describe("promotion on a store that enforces its shapes", () => {
     const store = await createStore({
       sources: [
         {
+          graph: DEFINITIONS_GRAPH,
           content: `${HEAD}\nex:d1 a ex:Doc .\n${docShape(
             'sh:path ex:title ; sh:minCount 1 ; sh:defaultValue "untitled"',
           )}`,
@@ -274,6 +279,7 @@ describe("promotion on a store that enforces its shapes", () => {
         const store = await createStore({
           sources: [
             {
+              graph: DEFINITIONS_GRAPH,
               content: `${HEAD}
                 ex:Doc graphql:expose true .
                 ex:Ref graphql:expose true ; graphql:abstract false .

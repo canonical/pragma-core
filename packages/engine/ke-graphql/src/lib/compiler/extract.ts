@@ -240,8 +240,9 @@ export default async function extract(
   if (separated) {
     const strayRows = await select(
       query,
-      `SELECT DISTINCT ?subject WHERE {
+      `SELECT DISTINCT ?subject ?described WHERE {
         ?subject ?p ?o .
+        BIND(EXISTS { GRAPH <${DEFINITIONS_GRAPH}> { ?subject ?anyP ?anyO } } AS ?described)
         FILTER(?p IN (<${RDFS_SUBCLASS_OF}>, <${RDFS_DOMAIN}>, <${RDFS_RANGE}>, <${OWL_INVERSE_OF}>, <${OWL_ON_DATATYPE}>, <${OWL_UNION_OF}>)
           || STRSTARTS(STR(?p), "${SH}") || STRSTARTS(STR(?p), "${GRAPHQL}")
           || (sameTerm(?p, <${RDF_TYPE}>) && ?o IN (<${OWL_CLASS}>, <${OWL_OBJECT_PROPERTY}>, <${OWL_DATATYPE_PROPERTY}>, <${OWL_ANNOTATION_PROPERTY}>, <${OWL_FUNCTIONAL_PROPERTY}>, <${RDFS_DATATYPE}>)))
@@ -251,15 +252,22 @@ export default async function extract(
       diagnostics,
       "Q0b stray definitions",
     );
-    for (const subject of new Set(
-      strayRows.map((row) =>
-        row.subject?.termType === "NamedNode" ? row.subject.value : "_:",
-      ),
-    )) {
+    const strays = new Map<string, boolean>();
+    for (const row of strayRows) {
+      const subject =
+        row.subject?.termType === "NamedNode" ? row.subject.value : "_:";
+      strays.set(
+        subject,
+        (strays.get(subject) ?? false) || row.described?.value === "true",
+      );
+    }
+    for (const [subject, described] of strays) {
       diagnostics.push({
         severity: "warning",
         code: "V021",
-        message: `${subject === "_:" ? "a blank node" : subject} is described by the definitions vocabulary outside the definitions graph; the schema reads definitions from that graph only, so it ignores this (a shape there still validates the store)`,
+        message: described
+          ? `${subject} is described in the definitions graph and again outside it; what is said outside is ignored, by the schema and by validation alike`
+          : `${subject === "_:" ? "a blank node" : subject} is described by the definitions vocabulary outside the definitions graph; the schema reads definitions from that graph only, so it ignores this (a shape there still validates the store)`,
         ...(subject === "_:" ? {} : { source: subject }),
         phase: PHASE,
       });
@@ -639,14 +647,15 @@ export default async function extract(
   // conditional or below sh:Violation.
   let shaclConstraints: RawShaclConstraint[] = [];
   let shapeGroups: RawShapeGroup[] = [];
+  let shapesDigest: string | undefined;
   try {
     // Shapes found outside the definitions graph never shape the schema
     // (the store still validates with them).
-    const read = readShapeDescription(
-      await source.describeShapes(
-        separated ? { graph: DEFINITIONS_GRAPH } : undefined,
-      ),
+    const description = await source.describeShapes(
+      separated ? { graph: DEFINITIONS_GRAPH } : undefined,
     );
+    const read = readShapeDescription(description);
+    if (separated) shapesDigest = description.digest;
     shaclConstraints = read.constraints;
     shapeGroups = read.groups;
   } catch (error) {
@@ -872,6 +881,7 @@ export default async function extract(
       undeclaredSubclasses,
       definedInstances,
       definitionsGraph: separated,
+      ...(shapesDigest === undefined ? {} : { shapesDigest }),
     },
     diagnostics,
   };

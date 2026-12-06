@@ -337,6 +337,12 @@ export interface RawExtraction {
    * read from that graph alone, and the schema reads nothing from the data.
    */
   definitionsGraph: boolean;
+  /**
+   * The digest of the shapes read from DEFINITIONS_GRAPH (see ke's
+   * `ShapesDescription.digest`); undefined without a definitions graph. A
+   * schema that promises from them serves only a run that enforced the same.
+   */
+  shapesDigest?: string;
 }
 
 /** A subclass axiom whose subject the schema does not project. */

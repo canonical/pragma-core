@@ -75,13 +75,17 @@ const fileStore = async (
   options: {
     validation?: ValidationMode;
     plugin?: SchemaPluginOptions;
+    /** Data apart from the definitions (`ttl` goes to the definitions graph). */
+    data?: string;
   } = {},
 ) => {
   const dir = mkdtempSync(join(tmpdir(), "ke-graphql-safety-"));
   const file = join(dir, "graph.ttl");
+  const dataFile = join(dir, "data.ttl");
   writeFileSync(file, ttl);
+  writeFileSync(dataFile, `${HEAD}\n${options.data ?? ""}`);
   const store = await createStore({
-    sources: [file],
+    sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }, dataFile],
     validation: options.validation ?? "enforce",
     plugins: options.plugin ? [createSchemaPlugin(options.plugin)] : [],
   });
@@ -91,6 +95,14 @@ const fileStore = async (
   });
   return { store, write: (content: string) => writeFileSync(file, content) };
 };
+
+/** The printed type of `Type.field`. */
+const typeOf = (schema: GraphQLSchema, type: string, field: string) =>
+  String(
+    (schema.getType(type) as import("graphql").GraphQLObjectType).getFields()[
+      field
+    ]?.type,
+  );
 
 const run = (
   result: Pick<CompilerResult, "schema" | "createContext">,
@@ -338,9 +350,9 @@ describe("data never silently disappears", () => {
   });
 
   it("refuses a store with a direct instance of a class declared abstract", async () => {
-    const { store } = await fileStore(`${TREE}
-      ex:P graphql:abstract true .
-      ex:p1 a ex:P ; ex:label "p" . ex:q1 a ex:Q ; ex:label "q" .`);
+    const { store } = await fileStore(`${TREE}\nex:P graphql:abstract true .`, {
+      data: 'ex:p1 a ex:P ; ex:label "p" . ex:q1 a ex:Q ; ex:label "q" .',
+    });
     const result = await compile(store);
     const refusal = await storeRefusal(store, result.schema);
     expect(refusal).toMatchObject({ reason: "hidden-instances" });
@@ -357,9 +369,9 @@ describe("data never silently disappears", () => {
   });
 
   it("names a blank node of a class declared abstract", async () => {
-    const { store } = await fileStore(`${TREE}
-      ex:P graphql:abstract true .
-      ex:q1 a ex:Q ; ex:label "q" . [] a ex:P .`);
+    const { store } = await fileStore(`${TREE}\nex:P graphql:abstract true .`, {
+      data: 'ex:q1 a ex:Q ; ex:label "q" . [] a ex:P .',
+    });
     const result = await compile(store);
     expect((await storeRefusal(store, result.schema))?.message).toContain(
       "a blank node is a http://example.org/P",
@@ -534,6 +546,59 @@ describe("data never changes the schema of a store with a definitions graph", ()
     const refusal = await storeRefusal(store, result.schema);
     expect(refusal).toMatchObject({ reason: "hidden-instances" });
     expect(refusal?.message).toContain("http://example.org/Sub");
+  });
+});
+
+describe("one reading of the definitions' shapes, for the schema and the validator", () => {
+  const DEFS = `${HEAD}
+    ex:Thing a owl:Class .
+    ex:name a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+    ex:S a sh:NodeShape ; sh:targetClass ex:Thing ; sh:property ex:NameShape .
+    ex:NameShape sh:path ex:name ; sh:minCount 1 ; sh:datatype xsd:string .`;
+  const OVERRIDES = [
+    "ex:S sh:deactivated true .",
+    "ex:NameShape sh:deactivated true .",
+    "ex:NameShape sh:severity sh:Warning .",
+    "ex:NameShape sh:condition ex:Never . ex:Never sh:hasValue ex:nothing .",
+    'ex:NameShape sh:defaultValue "d" .',
+    'ex:NameShape sh:values "v" .',
+    "[] rdf:reifies <<( ex:NameShape sh:minCount 1 )>> ; sh:deactivated true .",
+  ];
+
+  it.each(OVERRIDES)(
+    "refuses, never answers null, when the data says %s",
+    async (override) => {
+      const { store } = await fileStore(DEFS, {
+        data: `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\nex:t a ex:Thing .\n${override}`,
+      });
+      const result = await compile(store);
+      expect(typeOf(result.schema, "Thing", "name")).toBe("String!");
+      const answer = await graphql({
+        schema: result.schema,
+        source: "{ things { edges { node { name } } } }",
+        contextValue: result.createContext(store),
+      });
+      expect(answer.errors?.[0]?.extensions?.code).toBe("STORE_NOT_CONFORMING");
+      expect(answer.errors?.[0]?.extensions?.reason).toBe("violations");
+    },
+  );
+
+  it("refuses a schema promoted from other shapes than the run enforced", async () => {
+    const a = await fileStore(DEFS, {
+      data: 'ex:t a ex:Thing ; ex:name "t" .',
+    });
+    const b = await fileStore(
+      `${DEFS}\nex:X sh:targetNode ex:nothing ; sh:deactivated true ; sh:property [ sh:path ex:zz ; sh:minCount 1 ] .`,
+      { data: 'ex:t a ex:Thing ; ex:name "t" .' },
+    );
+    const result = await compile(a.store);
+    expect((await compile(b.store)).sdl).toBe(result.sdl);
+    const answer = await run(
+      result,
+      b.store,
+      "{ things { edges { node { name } } } }",
+    );
+    expect(answer.errors?.[0]?.extensions?.reason).toBe("shapes-changed");
   });
 });
 

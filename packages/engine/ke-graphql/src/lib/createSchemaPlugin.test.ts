@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStore } from "@canonical/ke";
+import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { createTestStore } from "@canonical/ke/testing";
 import { GraphQLString, graphql } from "graphql";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -376,7 +376,7 @@ describe("createSchemaPlugin", () => {
     );
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const store = await createStore({
-      sources: [{ content: MINIMAL_TTL }],
+      sources: [{ content: MINIMAL_TTL, graph: DEFINITIONS_GRAPH }],
       prefixes: PREFIXES,
       validation: "enforce",
       plugins: [createSchemaPlugin({ extraction: artifact })],

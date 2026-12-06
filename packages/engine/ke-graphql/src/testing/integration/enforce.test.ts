@@ -9,7 +9,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStore, type Store, type ValidationMode } from "@canonical/ke";
+import {
+  createStore,
+  DEFINITIONS_GRAPH,
+  type Store,
+  type ValidationMode,
+} from "@canonical/ke";
 import { type ExecutionResult, GraphQLSchema } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
 import { createGraphQLHandler } from "../../http/index.js";
@@ -64,7 +69,7 @@ const fileStore = async (ttl: string, validation: ValidationMode) => {
   const file = join(dir, "graph.ttl");
   writeFileSync(file, ttl);
   const store = await createStore({
-    sources: [file],
+    sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }],
     validation,
     plugins: [createSchemaPlugin()],
   });
@@ -184,7 +189,7 @@ describe("a refused store", () => {
 
   it("refuses a schema compiled for an enforcing store over one that does not validate", async () => {
     const enforcing = await createStore({
-      sources: [{ content: GOOD }],
+      sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
     });
     const artifact = serializeExtraction(
@@ -218,6 +223,7 @@ describe("a refused store", () => {
       sources: [
         {
           content: `${GOOD}\nex:Closed sh:targetNode ex:d1 ; sh:class ex:Missing ; sh:message "Not a missing thing" .`,
+          graph: DEFINITIONS_GRAPH,
         },
       ],
       validation: "enforce",
@@ -272,7 +278,7 @@ describe("a store whose schema changed under a running server", () => {
     const dir = mkdtempSync(join(tmpdir(), "ke-graphql-enforce-defer-"));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const store = await createStore({
-      sources: [{ content: GOOD }],
+      sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
       plugins: [createSchemaPlugin({ incremental: true })],
     });
