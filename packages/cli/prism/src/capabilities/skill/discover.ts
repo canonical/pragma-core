@@ -17,6 +17,7 @@ import { BIN_NAME } from "../../constants.js";
 import { baseDir } from "../../kernel/baseDirs.js";
 import { packageRoot } from "../../kernel/distribution/packageRoot.js";
 import { installedDistribution } from "../../kernel/distribution/registry.js";
+import { activeSkillView } from "../../kernel/runtime/lockState.js";
 
 /** Parsed SKILL.md frontmatter. */
 export interface SkillFrontmatter {
@@ -164,6 +165,8 @@ export function bundledSkillsDir(): string | undefined {
  * The conventional roots skills are discovered from, in PRECEDENCE order: the
  * project root (`<cwd>/.<bin>/skills`) FIRST so a project-local skill overrides
  * an installed skill of the same name (`discoverSkills` dedups first-seen-wins),
+ * then the skill view of the scope's added packages (`lockState.activeSkillView`:
+ * the project's inside a project, the global set's outside — never the other's),
  * then installed skills under `$XDG_DATA_HOME/<bin>/skills` (where package
  * skills land on `sources update`), then the BUNDLED snapshot
  * ({@link bundledSkillsDir}).
@@ -176,7 +179,12 @@ export function bundledSkillsDir(): string | undefined {
  * skills instead of an empty list and a two-command recovery.
  */
 export function skillRoots(cwd: string): string[] {
-  return [projectSkillsDir(cwd), ...globalSkillRoots()];
+  const view = activeSkillView(cwd);
+  return [
+    projectSkillsDir(cwd),
+    ...(view === undefined ? [] : [view]),
+    ...globalSkillRoots(),
+  ];
 }
 
 /**

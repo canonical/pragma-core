@@ -102,7 +102,7 @@ export function checkSubpath(subpath: string): string {
  * credential that would be written into a committed lock.
  *
  * @param url - The URL, without a `git+` prefix.
- * @returns The URL unchanged.
+ * @returns The URL, its scheme lowercased.
  */
 export function checkGitUrl(url: string): string {
   if (url.startsWith("-")) refuse(`the git URL "${url}" begins with "-"`);
@@ -128,7 +128,9 @@ export function checkGitUrl(url: string): string {
       `the git URL "${redactUrl(url)}" carries a credential, which the lock file would record; let your git credential helper or ssh key supply it`,
     );
   }
-  return url;
+  // The scheme is case-insensitive; written lowercase so every later check
+  // (the transport allowlist, the file:// scope rule) reads one spelling.
+  return `${scheme}${url.slice(scheme.length)}`;
 }
 
 /**

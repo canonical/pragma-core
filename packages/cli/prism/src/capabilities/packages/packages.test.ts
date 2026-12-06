@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -102,8 +101,16 @@ const git = (cwd: string, args: string[]) =>
     .toString()
     .trim();
 
-/** A bare repository holding a package at `packages/terms`, tagged v1.0.0. */
-function gitRepository(): { url: string; bare: string; work: string } {
+/**
+ * A bare repository holding a package at `packages/terms`, tagged v1.0.0 —
+ * inside `project` (a `file://` repository must lie inside the project that
+ * adds it), or in its own temporary folder.
+ */
+function gitRepository(project?: string): {
+  url: string;
+  bare: string;
+  work: string;
+} {
   const work = tmp("repo-");
   git(work, ["init", "-q", "-b", "main"]);
   writePackage(
@@ -114,7 +121,10 @@ function gitRepository(): { url: string; bare: string; work: string } {
   git(work, ["add", "-A"]);
   git(work, ["commit", "-qm", "one"]);
   git(work, ["tag", "v1.0.0"]);
-  const bare = join(tmp("bare-"), "terms.git");
+  const bare = join(
+    project === undefined ? tmp("bare-") : mkdtempSync(join(project, "repo-")),
+    "terms.git",
+  );
   git(work, ["clone", "-q", "--bare", work, bare]);
   return { url: `file://${bare}`, bare, work };
 }
@@ -195,8 +205,8 @@ describe("add from a path", () => {
 
 describe("add from git", () => {
   it("pins a tag of a package inside a repository to its commit", async () => {
-    const { url, work } = gitRepository();
     const cwd = project();
+    const { url, work } = gitRepository(cwd);
     await add(cwd, url, { tag: "v1.0.0", subpath: "packages/terms" });
     const entry = JSON.parse(readFileSync(join(cwd, lockFileName()), "utf-8"))
       .packages.terms;
@@ -211,17 +221,15 @@ describe("add from git", () => {
   });
 
   it("gives two installs from the same lock the same pack, and needs no network once cached", async () => {
-    const { url, bare } = gitRepository();
     const first = project();
+    const { url, bare } = gitRepository(first);
     await add(first, url, { tag: "v1.0.0", subpath: "packages/terms" });
     const built = readFileSync(join(first, lockFileName()), "utf-8");
 
     // Another machine: its own cache, the same committed files.
     process.env.XDG_CACHE_HOME = tmp("cache-");
-    const second = tmp("clone-");
-    cpSync(first, second, { recursive: true });
-    const again = await runTask(await buildUpdateTask(rt(second)));
-    expect(readFileSync(join(second, lockFileName()), "utf-8")).toBe(built);
+    const again = await runTask(await buildUpdateTask(rt(first)));
+    expect(readFileSync(join(first, lockFileName()), "utf-8")).toBe(built);
 
     process.env.XDG_CACHE_HOME = originalCache;
     const original = await runTask(await buildUpdateTask(rt(first)));
@@ -241,15 +249,20 @@ describe("add from git", () => {
   });
 
   it("refuses a subpath that leaves the repository through a link", async () => {
-    const work = tmp("repo-");
+    const cwd = project();
+    const work = mkdtempSync(join(cwd, "repo-"));
     git(work, ["init", "-q", "-b", "main"]);
     symlinkSync("/", join(work, "up"));
     git(work, ["add", "-A"]);
     git(work, ["commit", "-qm", "link"]);
     const error = await failure(
-      add(project(), `file://${work}`, { subpath: "up/etc" }),
+      add(cwd, `file://${work}`, { subpath: "up/etc" }),
     );
     expect(error.message).toMatch(/leads outside the repository|has no folder/);
+    // Without a subpath the link is in the tree itself, refused before checkout.
+    expect((await failure(add(cwd, `file://${work}`))).message).toMatch(
+      /up is a symbolic link/,
+    );
   });
 });
 
@@ -372,9 +385,9 @@ describe("dependencies and remove", () => {
       { name: "a", version: "1.0.0", dependencies: { b: "*" } },
       "a",
     );
-    expect((await failure(runUpdatePins({}, rt(cwd)))).message).toMatch(
-      /cycle: a → b → a/,
-    );
+    expect(
+      (await failure(runUpdatePins({ all: true }, rt(cwd)))).message,
+    ).toMatch(/cycle: a → b → a/);
   });
 });
 
@@ -530,7 +543,7 @@ describe("add from npm", () => {
       `sha512-${"A".repeat(86)}==`,
     );
     expect((await failure(add(project(), "npm:tampered"))).message).toMatch(
-      /does not match the integrity/,
+      /does not match its integrity/,
     );
   });
 
@@ -568,7 +581,7 @@ describe("add from npm", () => {
       manifest("moving", "1.1.0"),
       { name: "package/definitions/a.ttl", content: ttl("movingTwo") },
     ]);
-    const moved = await runTask(await runUpdatePins({}, rt(cwd)));
+    const moved = await runTask(await runUpdatePins({ all: true }, rt(cwd)));
     expect(moved.changes).toEqual([
       { name: "moving", from: "1.0.0", to: "1.1.0" },
     ]);
@@ -617,7 +630,7 @@ describe("add from npm", () => {
     publish("mismatch", "2.0.0", [manifest("mismatch", "1.0.0")]);
     expect(
       (await failure(add(project(), "npm:mismatch@2.0.0"))).message,
-    ).toMatch(/is version 1.0.0, and the lock says 2.0.0/);
+    ).toMatch(/is version 1.0.0 in its prism\.json, and npm publishes 2\.0\.0/);
   });
 });
 
@@ -665,7 +678,7 @@ describe("packs the configuration declares", () => {
     expect((await failure(buildUpdateTask(rt(cwd)))).message).toMatch(
       /no longer declares/,
     );
-    await runTask(await runUpdatePins({}, rt(cwd)));
+    await runTask(await runUpdatePins({ all: true }, rt(cwd)));
     expect(lock().configPacks).toEqual({});
   });
 
@@ -676,7 +689,7 @@ describe("packs the configuration declares", () => {
       join(cwd, PROJECT_CONFIG_FILENAME),
       `export default { packs: [{ name: "git-pack", source: "git+${url}#main:packages/terms" }] };\n`,
     );
-    await runTask(await runUpdatePins({}, rt(cwd)));
+    await runTask(await runUpdatePins({ all: true }, rt(cwd)));
     const pin = JSON.parse(readFileSync(join(cwd, lockFileName()), "utf-8"))
       .configPacks["git-pack"];
     expect(pin.commit).toBe(git(work, ["rev-parse", "HEAD"]));
@@ -718,6 +731,9 @@ describe("init", () => {
     ).toEqual({
       name: "my-terms",
       version: "0.1.0",
+      definitions: "definitions",
+      data: "data",
+      skills: "skills",
       dependencies: {},
     });
     for (const folder of ["definitions", "data", "skills"]) {
@@ -734,8 +750,8 @@ describe("init", () => {
 
 describe("git pins", () => {
   it("follow a branch on update, and refetch a locked commit missing from the cache", async () => {
-    const { url, work, bare } = gitRepository();
     const cwd = project();
+    const { url, work, bare } = gitRepository(cwd);
     await add(cwd, url, { branch: "main", subpath: "packages/terms" });
     writeFileSync(
       join(work, "packages", "terms", "definitions", "next.ttl"),
@@ -758,13 +774,15 @@ describe("git pins", () => {
   });
 
   it("names an unreachable remote and a missing subpath", async () => {
-    const missing = await failure(add(project(), "file:///nowhere/at/all.git"));
+    const cwd = project();
+    mkdirSync(join(cwd, "empty.git"));
+    const missing = await failure(add(cwd, `file://${join(cwd, "empty.git")}`));
     expect(missing.message).toMatch(
-      /Cannot fetch file:\/\/\/nowhere\/at\/all\.git at HEAD/,
+      /Cannot fetch file:\/\/.*empty\.git at HEAD/,
     );
-    const { url } = gitRepository();
+    const { url } = gitRepository(cwd);
     expect(
-      (await failure(add(project(), url, { subpath: "no/such" }))).message,
+      (await failure(add(cwd, url, { subpath: "no/such" }))).message,
     ).toMatch(/has no folder no\/such/);
   });
 });

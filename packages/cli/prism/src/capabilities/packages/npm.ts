@@ -44,12 +44,35 @@ export function registryVariable(): string {
   return `${ENV_PREFIX}_NPM_REGISTRY`;
 }
 
-/** The registry in use, without a trailing slash. */
+/**
+ * The registry in use, without a trailing slash: HTTPS, or plain HTTP only on
+ * the loopback interface (a local test registry).
+ *
+ * @throws PragmaError CONFIG_ERROR for any other registry URL.
+ */
 export function registryUrl(): string {
-  return (process.env[registryVariable()] ?? DEFAULT_REGISTRY).replace(
+  const url = (process.env[registryVariable()] ?? DEFAULT_REGISTRY).replace(
     /\/+$/,
     "",
   );
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw registryError(`${registryVariable()} "${url}" is not a URL.`);
+  }
+  const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(
+    parsed.hostname,
+  );
+  if (
+    parsed.protocol !== "https:" &&
+    !(parsed.protocol === "http:" && loopback)
+  ) {
+    throw registryError(
+      `The registry ${url} is not HTTPS; only a loopback registry may use plain HTTP.`,
+    );
+  }
+  return url;
 }
 
 /** The error a registry problem raises. */
@@ -95,14 +118,21 @@ async function get(
   const reader = response.body?.getReader();
   if (reader === undefined) return Buffer.alloc(0);
   for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
+    let next: Awaited<ReturnType<typeof reader.read>>;
+    try {
+      next = await reader.read();
+    } catch (error) {
+      throw registryError(
+        `Reading ${url} stopped: ${(error as Error).message}.`,
+      );
+    }
+    if (next.done) break;
+    total += next.value.byteLength;
     if (total > limit) {
       await reader.cancel();
       throw registryError(`${url} is over the ${limit}-byte limit.`);
     }
-    chunks.push(Buffer.from(value));
+    chunks.push(Buffer.from(next.value));
   }
   return Buffer.concat(chunks);
 }
@@ -220,7 +250,7 @@ export async function fetchNpm(name: string, pin: NpmPin): Promise<string> {
   const actual = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
   if (actual !== pin.integrity) {
     throw PragmaError.configError(
-      `The tarball of npm:${name}@${pin.version} does not match the integrity the lock pins (${pin.integrity}); it was not unpacked.`,
+      `The tarball of npm:${name}@${pin.version} does not match its integrity ${pin.integrity}; it was not unpacked.`,
     );
   }
   mkdirSync(npmCacheDir(), { recursive: true });

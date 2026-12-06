@@ -19,6 +19,7 @@ const LOCK: Lockfile = {
       version: "2.1.0",
       source: { kind: "git", url: "https://example.test/a.git", tag: "v2.1.0" },
       commit: "b".repeat(40),
+      contentHash: `sha256-${"e".repeat(64)}`,
       dependencies: {},
     },
     beta: {
@@ -26,6 +27,7 @@ const LOCK: Lockfile = {
       source: { kind: "npm", name: "@org/beta", range: "^3.0.0" },
       tarball: "https://registry.npmjs.org/@org/beta/-/beta-3.0.0.tgz",
       integrity: `sha512-${"A".repeat(86)}==`,
+      contentHash: `sha256-${"f".repeat(64)}`,
       dependencies: {},
     },
   },

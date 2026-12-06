@@ -27,6 +27,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { baseDir } from "../baseDirs.js";
+import { findProjectRoot } from "./findProjectConfig.js";
 import { PACK_INDEX_VERSION } from "./graphpack/types.js";
 
 /**
@@ -78,7 +79,9 @@ export function packDir(contentHash: string): string {
 /**
  * The active-pack pointer for a project: `$XDG_CACHE_HOME/<bin>/projects/<key>`.
  *
- * The key is the SHA-256 of the resolved `cwd` — a hash rather than the path
+ * The key is the SHA-256 of the project root (the folder holding the nearest
+ * project config), or of the resolved `cwd` outside any project, so a command
+ * run from a subfolder reads the store built at the root — a hash rather than the path
  * itself so a deep project directory can never exceed the 255-byte filename
  * limit, and a cryptographic one so two projects can never collide onto each
  * other's graph.
@@ -87,7 +90,9 @@ export function activePackPath(cwd: string): string {
   return join(
     cacheDir(),
     "projects",
-    createHash("sha256").update(resolve(cwd)).digest("hex"),
+    createHash("sha256")
+      .update(findProjectRoot(cwd) ?? resolve(cwd))
+      .digest("hex"),
   );
 }
 
@@ -99,6 +104,24 @@ export function activePackPath(cwd: string): string {
  */
 export function globalPackPath(): string {
   return join(cacheDir(), "projects", "global");
+}
+
+/**
+ * `$XDG_CACHE_HOME/<bin>/skill-views` — the copies of each scope's package
+ * skills, one folder per content hash, which `skill` reads in that scope.
+ */
+export function skillViewsDir(): string {
+  return join(cacheDir(), "skill-views");
+}
+
+/**
+ * Where the skill view a pointer's build made is named: beside the pointer,
+ * as `<pointer>.skills`, holding the view's hash.
+ *
+ * @param pointerPath - An active-pack pointer path.
+ */
+export function skillRecordPath(pointerPath: string): string {
+  return `${pointerPath}.skills`;
 }
 
 /**

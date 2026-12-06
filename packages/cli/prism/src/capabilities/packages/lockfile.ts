@@ -12,6 +12,7 @@
  *       "version": "1.2.0",
  *       "source": { "kind": "git", "url": "https://…", "tag": "v1.2.0", "subpath": "pkgs/a" },
  *       "commit": "<40 or 64 hex>",
+ *       "contentHash": "sha256-<hex>",
  *       "dependencies": { "<name>": "^1.0.0" }
  *     },
  *     "<name>": {
@@ -19,6 +20,7 @@
  *       "source": { "kind": "npm", "name": "@scope/b", "range": "^2.0.0" },
  *       "tarball": "https://registry.npmjs.org/…/b-2.0.1.tgz",
  *       "integrity": "sha512-…",
+ *       "contentHash": "sha256-<hex>",
  *       "dependencies": {}
  *     },
  *     "<name>": {
@@ -35,8 +37,9 @@
  * ```
  *
  * `packages` are the packages `add` brought, keyed by their manifest name;
- * each carries exactly the pin its kind needs (`commit`; `tarball` and
- * `integrity`; `contentHash`), plus the version and dependencies its manifest
+ * each carries the pin its kind needs (`commit`; `tarball` and `integrity`;
+ * nothing more for a path) and the `contentHash` of its files, which every
+ * build checks, plus the version and dependencies its manifest
  * declared, so dependencies are checked without fetching anything.
  * `configPacks` pins the packs the configuration declares: a git pack to its
  * commit, every pack by the hash of what it contributed.
@@ -59,6 +62,12 @@ export const LOCKFILE_VERSION = 1;
 export type LockedPackage = {
   readonly version: string;
   readonly dependencies: Readonly<Record<string, string>>;
+  /**
+   * The hash of the files the package brings (`files.ts`), for every kind: a
+   * path's whole pin, and a check on a git checkout or an unpacked tarball,
+   * which live in a cache anyone can edit.
+   */
+  readonly contentHash: string;
 } & (
   | {
       readonly source: Extract<PackageSource, { kind: "git" }>;
@@ -71,7 +80,6 @@ export type LockedPackage = {
     }
   | {
       readonly source: Extract<PackageSource, { kind: "path" }>;
-      readonly contentHash: string;
     }
 );
 
@@ -186,9 +194,9 @@ function readSource(
     }
     case "git": {
       p.keys(where, record, ["kind", "url", "tag", "branch", "rev", "subpath"]);
-      const url = p.string(`${where}.url`, record.url);
-      if (url === undefined || guard(() => checkGitUrl(url)) === undefined)
-        return undefined;
+      const raw = p.string(`${where}.url`, record.url);
+      const url = raw === undefined ? undefined : guard(() => checkGitUrl(raw));
+      if (url === undefined) return undefined;
       const refs = ["tag", "branch", "rev"].filter(
         (k) => record[k] !== undefined,
       );
@@ -261,16 +269,21 @@ function readPackage(
     }
   }
   if (version === undefined || source === undefined) return undefined;
-  const base = ["version", "source", "dependencies"];
+  const base = ["version", "source", "dependencies", "contentHash"];
+  const contentHash = p.string(
+    `${where}.contentHash`,
+    record.contentHash,
+    (s) => CONTENT_HASH.test(s),
+  );
+  if (contentHash === undefined) return undefined;
+  const common = { version, dependencies, contentHash };
   switch (source.kind) {
     case "git": {
       p.keys(where, record, [...base, "commit"]);
       const commit = p.string(`${where}.commit`, record.commit, (s) =>
         COMMIT.test(s),
       );
-      return commit === undefined
-        ? undefined
-        : { version, dependencies, source, commit };
+      return commit === undefined ? undefined : { ...common, source, commit };
     }
     case "npm": {
       p.keys(where, record, [...base, "tarball", "integrity"]);
@@ -282,16 +295,11 @@ function readPackage(
       );
       return tarball === undefined || integrity === undefined
         ? undefined
-        : { version, dependencies, source, tarball, integrity };
+        : { ...common, source, tarball, integrity };
     }
     case "path": {
-      p.keys(where, record, [...base, "contentHash"]);
-      const hash = p.string(`${where}.contentHash`, record.contentHash, (s) =>
-        CONTENT_HASH.test(s),
-      );
-      return hash === undefined
-        ? undefined
-        : { version, dependencies, source, contentHash: hash };
+      p.keys(where, record, base);
+      return { ...common, source };
     }
   }
 }
@@ -391,10 +399,16 @@ function sorted<T>(record: Readonly<Record<string, T>>): Record<string, T> {
 export function serializeLock(lock: Lockfile): string {
   const packages = Object.fromEntries(
     Object.entries(sorted(lock.packages)).map(([name, entry]) => {
-      const { version, source, dependencies, ...pin } = entry;
+      const { version, source, dependencies, contentHash, ...pin } = entry;
       return [
         name,
-        { version, source, ...pin, dependencies: sorted(dependencies) },
+        {
+          version,
+          source,
+          ...pin,
+          contentHash,
+          dependencies: sorted(dependencies),
+        },
       ];
     }),
   );

@@ -19,7 +19,8 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PackDeclaration } from "../../kernel/config/types.js";
 import { callRecovery, PragmaError } from "../../kernel/error/index.js";
 import type { LockScope } from "../../kernel/runtime/lockState.js";
@@ -37,14 +38,17 @@ import {
   readPackage,
   turtleSources,
 } from "./files.js";
-import { fetchGit, gitPackageRoot, resolveGit } from "./git.js";
+import { fetchGit, type GitSource, gitPackageRoot, resolveGit } from "./git.js";
 import type { LockedConfigPack, LockedPackage, Lockfile } from "./lockfile.js";
 import { fetchNpm, resolveNpm } from "./npm.js";
+import { type PackageSkill, packageSkills } from "./skills.js";
 import { describeSource, type PackageSource, pathSourceDir } from "./source.js";
 
 /** A resolved package with the kind of source it came from. */
 export type ResolvedWithKind = ResolvedPackage & {
   readonly kind: PackageRef["kind"] | PackageSource["kind"];
+  /** The package's skills, from exactly the files it was read with. */
+  readonly skills?: readonly PackageSkill[];
 };
 
 /** Which pins move. */
@@ -78,13 +82,8 @@ function moves(repin: Repin, name: string): boolean {
 }
 
 /** The recovery that moves a pin. */
-function updateRecovery(name: string | undefined, message: string) {
-  return callRecovery(
-    name === undefined
-      ? { verb: "update" }
-      : { verb: "update", params: { name } },
-    message,
-  );
+function updateRecovery(name: string, message: string) {
+  return callRecovery({ verb: "update", params: { name } }, message);
 }
 
 /**
@@ -120,40 +119,67 @@ function pathRoot(
 /** Check that what was read is the package the lock or the source names. */
 function checkIdentity(
   contents: PackageContents,
-  name: string | undefined,
-  version: string | undefined,
+  name: string,
+  version: string,
+  namedBy: "lock" | "npm",
 ): void {
   const { manifest } = contents;
-  if (name !== undefined && manifest.name !== name) {
+  if (manifest.name !== name) {
     throw PragmaError.configError(
-      `The package at ${contents.root} is named ${manifest.name}, and the lock names it ${name}.`,
-      { recovery: updateRecovery(name, "Re-pin it from its source.") },
+      `The package at ${contents.root} is named ${manifest.name} in its prism.json, and ${namedBy === "npm" ? "npm names it" : "the lock names it"} ${name}.`,
+      namedBy === "lock"
+        ? { recovery: updateRecovery(name, "Re-pin it from its source.") }
+        : {},
     );
   }
-  if (version !== undefined && manifest.version !== version) {
+  if (manifest.version !== version) {
     throw PragmaError.configError(
-      `The package ${manifest.name} at ${contents.root} is version ${manifest.version}, and the lock says ${version}.`,
-      { recovery: updateRecovery(manifest.name, "Re-pin it from its source.") },
+      `The package ${manifest.name} at ${contents.root} is version ${manifest.version} in its prism.json, and ${namedBy === "npm" ? "npm publishes" : "the lock says"} ${version}.`,
+      namedBy === "lock"
+        ? { recovery: updateRecovery(name, "Re-pin it from its source.") }
+        : {},
     );
   }
 }
 
-/** The resolved form the build and the skill installer read. */
+/**
+ * Refuse a `file://` repository outside the project: like a path, the lock
+ * could not name it on another machine.
+ */
+function checkGitScope(source: GitSource, scope: LockScope): void {
+  if (scope.kind !== "project" || !source.url.startsWith("file://")) return;
+  const path = fileURLToPath(source.url);
+  // A repository that is gone still names a place; a locked commit already
+  // in the cache builds without it.
+  const dir = existsSync(path) ? realpathSync(path) : resolve(path);
+  if (!isInside(realpathSync(scope.root), dir)) {
+    throw PragmaError.configError(
+      `The repository ${source.url} lies outside the project at ${scope.root}, and a lock cannot name it on another machine.`,
+      {
+        recovery: {
+          message:
+            "Add it from its https:// or ssh:// URL, or vendor it into the project.",
+        },
+      },
+    );
+  }
+}
+
+/** The resolved form the build reads, with the package's skills. */
 function toResolved(
   contents: PackageContents,
   source: PackageSource,
   resolved: string,
-  display: string,
 ): ResolvedWithKind {
   return {
     name: contents.manifest.name,
-    source: display,
+    source: describeSource(source),
     resolved,
     root: contents.root,
-    skillsDir: join(contents.root, contents.manifest.skills),
     sources: turtleSources(contents),
     stories: [],
     kind: source.kind,
+    skills: packageSkills(contents),
   };
 }
 
@@ -169,58 +195,50 @@ export async function pinSource(
   source: PackageSource,
   scope: LockScope,
 ): Promise<{ entry: LockedPackage; resolved: ResolvedWithKind }> {
+  const common = (contents: PackageContents) => ({
+    version: contents.manifest.version,
+    dependencies: contents.manifest.dependencies,
+    contentHash: contentHash(contents.files),
+  });
   switch (source.kind) {
     case "path": {
       const contents = readPackage(pathRoot(source, scope));
-      const hash = contentHash(contents.files);
+      const entry = { ...common(contents), source };
       return {
-        entry: {
-          version: contents.manifest.version,
-          dependencies: contents.manifest.dependencies,
-          source,
-          contentHash: hash,
-        },
-        resolved: toResolved(contents, source, hash, describeSource(source)),
+        entry,
+        resolved: toResolved(contents, source, entry.contentHash),
       };
     }
     case "git": {
+      checkGitScope(source, scope);
       const { commit, dir } = resolveGit(source);
       const contents = readPackage(gitPackageRoot(source, dir));
       return {
-        entry: {
-          version: contents.manifest.version,
-          dependencies: contents.manifest.dependencies,
-          source,
-          commit,
-        },
-        resolved: toResolved(contents, source, commit, describeSource(source)),
+        entry: { ...common(contents), source, commit },
+        resolved: toResolved(contents, source, commit),
       };
     }
     case "npm": {
       const pin = await resolveNpm(source.name, source.range);
       const contents = readPackage(await fetchNpm(source.name, pin));
-      checkIdentity(contents, undefined, pin.version);
+      checkIdentity(contents, source.name, pin.version, "npm");
       return {
         entry: {
-          version: contents.manifest.version,
-          dependencies: contents.manifest.dependencies,
+          ...common(contents),
           source,
           tarball: pin.tarball,
           integrity: pin.integrity,
         },
-        resolved: toResolved(
-          contents,
-          source,
-          pin.version,
-          describeSource(source),
-        ),
+        resolved: toResolved(contents, source, pin.version),
       };
     }
   }
 }
 
 /**
- * Read a locked package at its pin, refusing anything that differs.
+ * Read a locked package at its pin, refusing anything that differs — for
+ * every kind, the content hash of what was read must be the one locked, so a
+ * cached checkout or tarball someone edited is caught as surely as a folder.
  *
  * @param name - Its name in the lock.
  * @param entry - Its lock entry.
@@ -235,26 +253,12 @@ export async function readLocked(
 ): Promise<ResolvedWithKind> {
   let contents: PackageContents;
   let resolved: string;
-  if ("contentHash" in entry) {
-    contents = readPackage(pathRoot(entry.source, scope));
-    const hash = contentHash(contents.files);
-    if (hash !== entry.contentHash) {
-      throw PragmaError.configError(
-        `The package ${name} at ${entry.source.path} has changed since it was locked.`,
-        {
-          recovery: updateRecovery(
-            name,
-            "Pin its new content, or restore the files the lock names.",
-          ),
-        },
-      );
-    }
-    resolved = hash;
-  } else if ("commit" in entry) {
+  if ("commit" in entry) {
+    checkGitScope(entry.source, scope);
     const checkout = fetchGit(entry.source, entry.commit);
     contents = readPackage(gitPackageRoot(entry.source, checkout));
     resolved = entry.commit;
-  } else {
+  } else if ("integrity" in entry) {
     const folder = await fetchNpm(entry.source.name, {
       version: entry.version,
       tarball: entry.tarball,
@@ -262,8 +266,29 @@ export async function readLocked(
     });
     contents = readPackage(folder);
     resolved = entry.version;
+  } else {
+    contents = readPackage(pathRoot(entry.source, scope));
+    resolved = entry.contentHash;
   }
-  checkIdentity(contents, name, entry.version);
+  if (contentHash(contents.files) !== entry.contentHash) {
+    throw PragmaError.configError(
+      entry.source.kind === "path"
+        ? `The package ${name} at ${entry.source.path} has changed since it was locked.`
+        : `The cached copy of ${name} (${contents.root}) differs from what the lock pins; it was edited after it was fetched.`,
+      {
+        recovery:
+          entry.source.kind === "path"
+            ? updateRecovery(
+                name,
+                "Pin its new content, or restore the files the lock names.",
+              )
+            : {
+                message: `Delete ${contents.root} so the pinned revision is fetched again.`,
+              },
+      },
+    );
+  }
+  checkIdentity(contents, name, entry.version, "lock");
   const declared = JSON.stringify(
     Object.entries(contents.manifest.dependencies).sort(),
   );
@@ -274,12 +299,7 @@ export async function readLocked(
       { recovery: updateRecovery(name, "Re-pin it from its source.") },
     );
   }
-  return toResolved(
-    contents,
-    entry.source,
-    resolved,
-    describeSource(entry.source),
-  );
+  return toResolved(contents, entry.source, resolved);
 }
 
 /** The hash of what a configuration pack contributed: its Turtle and stories. */
@@ -354,10 +374,7 @@ async function resolveConfigPacks(request: LockRequest): Promise<{
       throw PragmaError.configError(
         `The lock pins the pack ${name}, which the configuration no longer declares.`,
         {
-          recovery: updateRecovery(
-            undefined,
-            "Re-pin to what the configuration declares.",
-          ),
+          recovery: updateRecovery(name, "Drop its pin from the lock."),
         },
       );
     }
@@ -391,7 +408,7 @@ export async function resolveLocked(request: LockRequest): Promise<LockResult> {
     if (moves(repin, name)) {
       report?.(`Updating ${name} from ${describeSource(entry.source)}`);
       const fresh = await pinSource(entry.source, scope);
-      if (fresh.entry.version === undefined || fresh.resolved.name !== name) {
+      if (fresh.resolved.name !== name) {
         throw PragmaError.configError(
           `${describeSource(entry.source)} now holds the package ${fresh.resolved.name}, not ${name}.`,
         );

@@ -6,6 +6,10 @@
  * the first directory containing `.git` (the repo root), after the home
  * directory, and at the filesystem root — a config outside the repo or home
  * never leaks in. Ported from the v1 `findProjectConfigPath`.
+ *
+ * A LEAF: node builtins and the inert identity module only, so the storeless
+ * `__complete` path can find the project root the built-store pointer is
+ * keyed by.
  */
 
 import { existsSync } from "node:fs";
@@ -43,4 +47,16 @@ export function findProjectConfig(cwd: string): string | undefined {
     }
     dir = parent;
   }
+}
+
+/**
+ * The project root: the folder holding the nearest project config.
+ *
+ * @param cwd - Directory to start the walk from.
+ * @returns The root, or `undefined` outside any project.
+ * @note Impure — probes the filesystem while walking up.
+ */
+export function findProjectRoot(cwd: string): string | undefined {
+  const config = findProjectConfig(cwd);
+  return config === undefined ? undefined : dirname(config);
 }

@@ -185,13 +185,25 @@ export function parseManifest(raw: unknown, where: string): PackageManifest {
 }
 
 /**
- * The manifest `init` writes: the two required keys, and nothing defaulted.
+ * The manifest `init` writes: all six keys, the folders at their defaults, so
+ * a newcomer sees every key there is.
  *
  * @param name - The package name.
  * @returns The file's contents.
  */
 export function manifestTemplate(name: string): string {
-  return `${JSON.stringify({ name, version: "0.1.0", dependencies: {} }, null, 2)}\n`;
+  return `${JSON.stringify(
+    {
+      name,
+      version: "0.1.0",
+      definitions: "definitions",
+      data: "data",
+      skills: "skills",
+      dependencies: {},
+    },
+    null,
+    2,
+  )}\n`;
 }
 
 /** The error a broken manifest raises, with what a valid one looks like. */
@@ -203,7 +215,7 @@ function manifestError(
     `${where} is not a valid package manifest: ${problems.join("; ")}.`,
     {
       recovery: {
-        message: `A manifest holds "name" and "version", and optionally "definitions", "data", "skills" (folder names) and "dependencies": {"name": "version"}. For example: ${manifestTemplate("my-package").replace(/\s+/g, " ").trim()}`,
+        message: `A manifest holds "name" and "version", and optionally "definitions", "data", "skills" (folder names) and "dependencies": {"name": "version"}. For example: {"name": "my-package", "version": "0.1.0"}`,
       },
     },
   );

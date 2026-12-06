@@ -8,12 +8,15 @@
  * checks the arguments and names the lock it would write.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readlinkSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import {
   $,
   deleteFile,
   gen,
   info,
+  sequence_,
+  symlink,
   type Task,
   writeFile,
 } from "@canonical/task";
@@ -32,11 +35,18 @@ import {
   lockScopeFor,
   projectLockScope,
   readLockText,
+  readViewPackages,
 } from "../../kernel/runtime/lockState.js";
-import { lockRecordPath, readPointer } from "../../kernel/runtime/paths.js";
+import {
+  lockRecordPath,
+  readPointer,
+  skillRecordPath,
+  skillViewsDir,
+} from "../../kernel/runtime/paths.js";
 import type { PragmaRuntime } from "../../kernel/runtime/types.js";
 import { buildAndPoint } from "../sources/runUpdate.js";
 import { dependentsOf } from "./dependencies.js";
+import { isInside } from "./files.js";
 import { pinSource, type Repin, resolveLocked } from "./install.js";
 import {
   EMPTY_LOCK,
@@ -45,6 +55,7 @@ import {
   parseLock,
   serializeLock,
 } from "./lockfile.js";
+import { checkSkillNames, configPackSkills, writeSkillView } from "./skills.js";
 import type { PackageSource } from "./source.js";
 import type { PackageChange, PackagesData } from "./types.js";
 
@@ -228,6 +239,7 @@ export async function buildLockTask(
     if (
       mode.name !== undefined &&
       prior.packages[mode.name] === undefined &&
+      prior.configPacks[mode.name] === undefined &&
       !configPacks.some(
         (pack) => (typeof pack === "string" ? pack : pack.name) === mode.name,
       )
@@ -248,6 +260,43 @@ export async function buildLockTask(
     cwd: runtime.cwd,
     ...(runtime.report === undefined ? {} : { report: runtime.report }),
   });
+
+  // The scope's skills, from exactly the files each package was read with;
+  // a pack the configuration declares by the same rule. Seen only in this
+  // scope, through its view; nothing is linked anywhere.
+  const shipped = result.resolved
+    .filter((pkg) => pkg.skills === undefined)
+    .flatMap((pkg) => configPackSkills(pkg.root, pkg.name));
+  const added = result.resolved.flatMap((pkg) => pkg.skills ?? []);
+  checkSkillNames(shipped, added);
+  // Two declared packs shipping one folder: the first declared wins, as
+  // discovery's own first-seen rule does.
+  const seenFolders = new Set<string>();
+  const skills = [...shipped, ...added].filter((skill) => {
+    if (seenFolders.has(skill.folderName)) return false;
+    seenFolders.add(skill.folderName);
+    return true;
+  });
+  const view = writeSkillView(skills);
+  const viewRecord = skillRecordPath(scope.pointerPath);
+  const priorView = readPointer(viewRecord);
+  const unlinks = await unlinkRetiredSkills(
+    runtime,
+    scope,
+    priorView,
+    new Set(skills.map((skill) => skill.folderName)),
+  );
+  const writeView: Task<void> =
+    view === undefined
+      ? priorView === undefined
+        ? sequence_([])
+        : deleteFile(viewRecord, { undo: writeFile(viewRecord, priorView) })
+      : writeFile(viewRecord, view, {
+          undo:
+            priorView === undefined
+              ? deleteFile(viewRecord)
+              : writeFile(viewRecord, priorView),
+        });
 
   const text = serializeLock(result.lock);
   // A build that moves nothing leaves the lock as it is on disk, byte for
@@ -275,6 +324,8 @@ export async function buildLockTask(
             : writeFile(recordPath, priorRecord),
       }),
     );
+    yield* $(writeView);
+    yield* $(unlinks);
   });
   if (
     Object.keys(result.lock.packages).length === 0 &&
@@ -303,6 +354,8 @@ export async function buildLockTask(
           }),
         );
       }
+      yield* $(writeView);
+      yield* $(unlinks);
       return {
         lockPath: scope.lockPath,
         scope: scope.kind,
@@ -318,10 +371,59 @@ export async function buildLockTask(
     configured: result.resolved.length,
     skipInvalid,
     before,
+    linkSkills: false,
   });
   const changes = changesBetween(prior, result.lock);
   return gen(function* () {
     const built = yield* $(task);
     return { ...built, lockPath: scope.lockPath, scope: scope.kind, changes };
   });
+}
+
+/**
+ * Undo `setup skills` for the skills a run drops: in the scope's harness
+ * folders, delete each link this program made into a skill view for a skill
+ * folder the new view no longer holds. A link it does not own, or one to a
+ * skill still present, is left alone.
+ *
+ * @param runtime - The per-invocation runtime.
+ * @param scope - The scope.
+ * @param priorView - The scope's view before this run, if any.
+ * @param kept - The skill folders the new view holds.
+ * @returns The deletions, each undone by putting the link back.
+ * @note Impure — reads the harness folders.
+ */
+async function unlinkRetiredSkills(
+  runtime: PragmaRuntime,
+  scope: LockScope,
+  priorView: string | undefined,
+  kept: ReadonlySet<string>,
+): Promise<Task<void>> {
+  if (priorView === undefined) return sequence_([]);
+  const retired = Object.keys(
+    readViewPackages(join(skillViewsDir(), priorView)),
+  ).filter((folder) => !kept.has(folder));
+  if (retired.length === 0) return sequence_([]);
+  const { detectSkills } = await import("../setup/operations/setupSkills.js");
+  const detection = await detectSkills(
+    runtime,
+    scope.kind === "project" ? "project" : "global",
+  );
+  const views = skillViewsDir();
+  const effects: Task<void>[] = [];
+  for (const { dir } of detection.targets) {
+    for (const folder of retired) {
+      const linkPath = join(dir, folder);
+      let target: string;
+      try {
+        if (!lstatSync(linkPath).isSymbolicLink()) continue;
+        target = readlinkSync(linkPath);
+      } catch {
+        continue;
+      }
+      if (!isInside(views, resolve(dirname(linkPath), target))) continue;
+      effects.push(deleteFile(linkPath, { undo: symlink(target, linkPath) }));
+    }
+  }
+  return sequence_(effects);
 }

@@ -20,7 +20,15 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { BIN_NAME } from "../../constants.js";
 import { baseDir } from "../baseDirs.js";
-import { activePackPath, globalPackPath } from "./paths.js";
+import { findProjectRoot } from "./findProjectConfig.js";
+import {
+  activePackPath,
+  globalPackPath,
+  lockRecordPath,
+  readPointer,
+  skillRecordPath,
+  skillViewsDir,
+} from "./paths.js";
 
 /** Which package set a lock pins, and the files that belong to it. */
 export interface LockScope {
@@ -107,5 +115,70 @@ export function readLockText(path: string): string | undefined {
     return readFileSync(path, "utf-8");
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * The skill view of the scope a command run in `cwd` loads — the project's
+ * inside a project, the global one outside — when that scope was built from
+ * exactly the lock on disk.
+ *
+ * Config-layer-free (it finds the project by the same walk the config layer
+ * uses), so the storeless `__complete` path can offer package skills.
+ *
+ * @param cwd - The working directory.
+ * @returns The view folder, or `undefined` when the scope has none.
+ * @note Impure — reads the lock, its record and the view record.
+ */
+export function activeSkillView(cwd: string): string | undefined {
+  const root = findProjectRoot(cwd);
+  return skillViewOf(
+    root === undefined
+      ? globalLockScope()
+      : projectLockScope(join(root, "_"), cwd),
+  );
+}
+
+/**
+ * The skill view of one scope, when it was built from exactly the lock on
+ * disk.
+ *
+ * @param scope - The scope.
+ * @returns The view folder, or `undefined`.
+ * @note Impure — reads the lock, its record and the view record.
+ */
+export function skillViewOf(scope: LockScope): string | undefined {
+  const text = readLockText(scope.lockPath);
+  if (text === undefined) return undefined;
+  if (readPointer(lockRecordPath(scope.pointerPath)) !== lockDigest(text)) {
+    return undefined;
+  }
+  const view = readPointer(skillRecordPath(scope.pointerPath));
+  return view === undefined ? undefined : join(skillViewsDir(), view);
+}
+
+/** The file in a skill view naming the package each skill folder came from. */
+export const VIEW_PACKAGES_FILE = ".packages.json";
+
+/**
+ * Which package each skill folder of a view came from.
+ *
+ * @param view - The view folder.
+ * @returns Folder name to package name; empty when unreadable.
+ * @note Impure — reads one small file.
+ */
+export function readViewPackages(view: string): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(
+      readFileSync(join(view, VIEW_PACKAGES_FILE), "utf-8"),
+    );
+    if (typeof parsed !== "object" || parsed === null) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+  } catch {
+    return {};
   }
 }

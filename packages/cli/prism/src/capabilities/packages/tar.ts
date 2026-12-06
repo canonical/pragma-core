@@ -144,7 +144,12 @@ export function unpackTarball(
     if (entries > limits.maxEntries)
       refuse(`it holds more than ${limits.maxEntries} entries`);
     const type = String.fromCharCode(header[156] ?? 0);
-    const size = Number(pax.get("size") ?? numeric(header, 124, 12));
+    const paxSize = pax.get("size");
+    if (paxSize !== undefined && !/^\d+$/.test(paxSize)) {
+      refuse("a PAX header holds a malformed size");
+    }
+    const size =
+      paxSize === undefined ? numeric(header, 124, 12) : Number(paxSize);
     if (!Number.isSafeInteger(size) || size < 0)
       refuse("an entry has an invalid size");
     if (size > limits.maxEntryBytes) {
@@ -191,7 +196,11 @@ export function unpackTarball(
       refuse(`the entry "${name}" lands outside the package`);
     }
     if (type === "5") {
-      mkdirSync(target, { recursive: true, mode: 0o755 });
+      try {
+        mkdirSync(target, { recursive: true, mode: 0o755 });
+      } catch {
+        refuse(`the folder "${name}" collides with another entry`);
+      }
       continue;
     }
     try {

@@ -6,9 +6,11 @@
 import { existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { $, gen, mkdir, type Task, writeFile } from "@canonical/task";
-import { PragmaError } from "../../kernel/error/index.js";
+import { callRecovery, PragmaError } from "../../kernel/error/index.js";
+import { readLockText } from "../../kernel/runtime/lockState.js";
 import type { PragmaRuntime } from "../../kernel/runtime/types.js";
 import type { AddParams } from "./add.verb.js";
+import { EMPTY_LOCK, parseLock } from "./lockfile.js";
 import {
   FOLDER_KEYS,
   isPackageName,
@@ -53,13 +55,36 @@ export async function runRemove(
   });
 }
 
-/** `update`: move one pin, or all. */
+/** `update`: move one pin, or every pin with `--all`. */
 export async function runUpdatePins(
-  params: { name?: string; global?: boolean },
+  params: { name?: string; all?: boolean; global?: boolean },
   runtime: PragmaRuntime,
 ): Promise<Task<PackagesData>> {
   const layers = await runtime.loadConfig();
   const scope = targetScope(layers, runtime.cwd, params.global === true);
+  if (params.name !== undefined && params.all === true) {
+    throw PragmaError.invalidInput("arguments", "--all with a name", {
+      recovery: { message: "Name one package, or pass --all, not both." },
+    });
+  }
+  if (params.name === undefined && params.all !== true) {
+    const text = readLockText(scope.lockPath);
+    const lock =
+      text === undefined ? EMPTY_LOCK : parseLock(text, scope.lockPath);
+    const names = [
+      ...Object.keys(lock.packages),
+      ...Object.keys(lock.configPacks),
+    ].sort();
+    throw PragmaError.configError(
+      `update with no name moves every pin${names.length === 0 ? "" : `: ${names.join(", ")}`}. Pass --all to move them all, or name one.`,
+      {
+        recovery: callRecovery(
+          { verb: "sources update" },
+          "To build from a lock someone else changed, build from it instead: that moves nothing.",
+        ),
+      },
+    );
+  }
   return buildLockTask(runtime, {
     scope,
     mode: {

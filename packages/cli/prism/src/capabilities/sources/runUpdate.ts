@@ -208,6 +208,12 @@ export interface PointOptions {
   readonly skipInvalid: boolean;
   /** Effects to run before the pointer is written (the lock, its record). */
   readonly before?: Task<void>;
+  /**
+   * Whether to link the packages' skills into the global skills root and the
+   * harness folders. A build from a lock never does: its skills are seen only
+   * in their scope (`packages/skills.ts`), and linking is `setup skills`.
+   */
+  readonly linkSkills?: boolean;
 }
 
 /**
@@ -382,7 +388,8 @@ export async function buildAndPoint(
   //
   // The two are split, not counted together: a prune is a deletion, so folding
   // it into "Installing N skill(s)" would report a removal as an install.
-  const skillPlan = planSkillInstall(resolved);
+  const linkSkills = options.linkSkills !== false;
+  const skillPlan = linkSkills ? planSkillInstall(resolved) : [];
   const skillLinks = skillPlan.filter(
     (link) => link.action === "created" || link.action === "replaced",
   );
@@ -414,7 +421,7 @@ export async function buildAndPoint(
   // left exactly as found — while a link still pointing at the BUNDLED snapshot
   // for a skill this update just installed is ours, and is moved onto it.
   const harnessPlan = planHarnessSkillLinks(
-    await existingGlobalSkillDirs(runtime.cwd),
+    linkSkills ? await existingGlobalSkillDirs(runtime.cwd) : [],
     globalSkillRoots(),
     skillPlan
       .filter((link) => link.action !== "pruned")
