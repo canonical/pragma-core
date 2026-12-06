@@ -327,7 +327,10 @@ ex:d1 a ex:Doc . ex:r1 a ex:Ref .
     const doc = result.schema.getType("Doc") as GraphQLObjectType;
     expect(String(doc.getFields().refs?.type)).not.toBe("Ref");
     expect(String(doc.getFields().owner?.type)).not.toBe("Ref");
-    expect(cardinality(result, "refs")).not.toMatchObject({ required: true });
+    // A warning shape still names the field (its hints count), but none of
+    // its constraints decide anything; a deactivated shape is not read.
+    expect(cardinality(result, "refs")).toMatchObject({ required: false });
+    expect(cardinality(result, "refs")?.minCount).toBeUndefined();
     expect(cardinality(result, "refs")?.maxCount).toBeUndefined();
     expect(cardinality(result, "owner")).toBeUndefined();
   });
