@@ -78,6 +78,8 @@ export interface ConstraintModel {
   component: string;
   severity: string;
   messages: Term[];
+  /** The shapes-graph triples that declare the constraint, as predicate and object. */
+  triples: Array<{ predicate: string; object: Term }>;
   /** Keys of the shapes this constraint refers to (for the recursion check). */
   references: string[];
   /** The node of a `sh:sparql` constraint. */
@@ -87,7 +89,7 @@ export interface ConstraintModel {
   compile(scope: CompileScope): Violation;
 }
 
-/** How a shape selects its focus nodes. */
+/** How a shape selects its focus nodes; shape references are shape keys. */
 export type TargetModel =
   | { kind: "node"; node: Term }
   | { kind: "class"; class: string }

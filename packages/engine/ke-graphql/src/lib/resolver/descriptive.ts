@@ -220,6 +220,20 @@ export const resolveLabel = (
 };
 
 /**
+ * A value-per-language field: the value tagged `lang`, else the untagged
+ * one, else the least by (tag, value), so a query that names no language
+ * still gets a value whenever there is one. Null only when there is none.
+ * Pure.
+ */
+export const resolveText = (
+  lexicals: readonly Lexical[],
+  lang: string,
+): string | null =>
+  resolveLabel(lexicals, lang) ??
+  pickLeastBy(lexicals, getTitleKey)?.value ??
+  null;
+
+/**
  * `title(lang)` — TOTAL by construction, so the non-null field is safe:
  * `label(lang)`, else the lexicographically least literal of ANY tag, else the
  * IRI's local name, else the whole IRI when that local name is empty, else the

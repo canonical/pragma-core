@@ -144,6 +144,8 @@ export async function readPack(dir: string): Promise<StoreSession> {
   // solution count are the same number even for a triple repeated across
   // graphs. Verified against 0.5.6 rather than assumed — and the guard is `<`,
   // which tolerates the direction a set-semantic union would drift.
+  // `store.size` leaves out ke's validation graph, which a pack store never
+  // has: it does not validate itself.
   const actualQuads = store.size;
   if (manifest.tripleCount !== undefined) {
     if (actualQuads < manifest.tripleCount) {

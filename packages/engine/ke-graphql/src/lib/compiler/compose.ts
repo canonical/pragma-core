@@ -38,6 +38,7 @@ import {
   type CompilerContext,
   type Diagnostic,
   type EntityValue,
+  LANG_ARGS,
   type PassResult,
   STRUCTURAL_META,
   STRUCTURAL_URI,
@@ -85,6 +86,8 @@ export interface ComposeOptions {
   revision?: string;
   /** Field-name prefixing policy, stamped into the SDL provenance header. */
   prefixing?: FieldPrefixing;
+  /** Serve the validation report (default true). */
+  validationReport?: boolean;
 }
 
 /**
@@ -264,6 +267,9 @@ export default function compose(
     if (plan.connectionArgs) {
       Object.assign(args, CONNECTION_ARGS);
     }
+    if (plan.langArgs) {
+      Object.assign(args, LANG_ARGS);
+    }
     for (const [name, spec] of Object.entries(plan.args ?? {})) {
       const scalar = SCALARS[spec.type] ?? GraphQLString;
       args[name] = {
@@ -293,8 +299,15 @@ export default function compose(
   };
 
   // ── TBox (needs the Node interface and the NodeConnection factory) ──
-  const tbox = buildTBoxSchema(plan.mapped, nodeInterface, () =>
-    getConnectionType("Node"),
+  const tbox = buildTBoxSchema(
+    plan.mapped,
+    nodeInterface,
+    () => getConnectionType("Node"),
+    {
+      pageInfo,
+      explicit: (options.mode ?? DEFAULT_MODE) === "explicit",
+      report: options.validationReport ?? true,
+    },
   );
 
   // ── generated interfaces ──
@@ -442,7 +455,7 @@ export default function compose(
           diagnostics.push({
             severity: "error",
             code: "C002",
-            message: `generated root field Query.${name} conflicts with a TBox root field — the generated field is DROPPED. To keep it, rename the class (mappings: { "<iri>": { graphqlName: "…" } })`,
+            message: `generated root field Query.${name} conflicts with a TBox root field, so the compile is refused. Rename the class (mappings: { "<iri>": { graphqlName: "…" } })`,
             phase: PHASE,
           });
           continue;
