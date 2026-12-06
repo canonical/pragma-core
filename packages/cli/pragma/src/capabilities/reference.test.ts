@@ -1,14 +1,17 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { capabilities, emitReference } from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
 
+/** The committed reference pages. */
+const REFERENCE_DIR = fileURLToPath(
+  new URL("../../docs/reference/", import.meta.url),
+);
+
 /** Read a committed reference page exactly as a consumer (or lychee) would. */
 function readCommitted(relPath: string): string {
-  return readFileSync(
-    fileURLToPath(new URL(`../../docs/reference/${relPath}`, import.meta.url)),
-    "utf-8",
-  );
+  return readFileSync(join(REFERENCE_DIR, relPath), "utf-8");
 }
 
 describe("reference docs drift-guard — emitReference == committed (PROTECTED)", () => {
@@ -21,11 +24,7 @@ describe("reference docs drift-guard — emitReference == committed (PROTECTED)"
   });
 
   it("the committed file set matches the generated key set (no orphans, none missing)", () => {
-    const committed = readdirSync(
-      fileURLToPath(
-        new URL("../../../pragma/docs/reference/", import.meta.url),
-      ),
-    )
+    const committed = readdirSync(REFERENCE_DIR)
       .filter((name) => name.endsWith(".md"))
       .sort();
     expect(committed).toEqual([...emitted.keys()].sort());

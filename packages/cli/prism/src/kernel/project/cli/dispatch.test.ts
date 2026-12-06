@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $, fail, gen, log, mkdir, succeed, writeFile } from "@canonical/task";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fixturePreviewModule } from "../../../testing/fixtures/fixtureCapability.js";
+import { fixturePreviewModule } from "../../../testing/fixtures/syntheticModules.js";
 import { PragmaError } from "../../error/PragmaError.js";
 import { canPrompt } from "../../interactivity.js";
 import { bootRuntime } from "../../runtime/boot.js";

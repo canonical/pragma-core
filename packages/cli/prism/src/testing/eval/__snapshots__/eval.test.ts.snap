@@ -113,7 +113,7 @@ exports[`eval harness — seed gate > runs the full seed (stable, effectful, ass
     "passed": true,
   },
   {
-    "id": "tool-graph-query-counts-components",
+    "id": "tool-graph-query-counts-recipes",
     "kind": "tool",
     "passed": true,
   },

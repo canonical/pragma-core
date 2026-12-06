@@ -9,7 +9,7 @@ import {
   fixtureEffectsModule,
   fixtureModule,
   touchPath,
-} from "../../../testing/fixtures/fixtureCapability.js";
+} from "../../../testing/fixtures/syntheticModules.js";
 import { projectMcp } from "../../../testing/helpers/projectMcp.js";
 import { bootRuntime } from "../../runtime/boot.js";
 import type {

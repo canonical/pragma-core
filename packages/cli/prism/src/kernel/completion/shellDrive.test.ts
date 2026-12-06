@@ -368,6 +368,7 @@ const STRUCTURE = [
  */
 const NOUNS = [
   "add",
+  "bake",
   "capabilities",
   "check",
   "colophon",

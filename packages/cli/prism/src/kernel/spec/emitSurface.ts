@@ -20,12 +20,12 @@ export function kebabCase(name: string): string {
 /**
  * The ceiling on the whole MCP tool catalogue (name + description + input
  * schema per tool, ~4 characters a token): the distribution's
- * `catalogueBudget`, or 9600. ONE value: the emitted surface states it, the
- * covenant freezes it, and the eval case enforces it against the
- * distribution's own catalogue.
+ * `catalogueBudget`. ONE value: the emitted surface states it, the covenant
+ * freezes it, and the eval case enforces it against the distribution's own
+ * catalogue.
  */
 export const CONDENSED_SDL_TOKEN_BUDGET: number =
-  installedDistribution().config.catalogueBudget ?? 9600;
+  installedDistribution().config.catalogueBudget;
 
 /** The MCP tool name for a verb path (`["config","show"]` -> `config_show`). */
 export function toolName(path: readonly [string, string?]): string {

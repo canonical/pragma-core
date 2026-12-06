@@ -74,6 +74,7 @@ describe("create over declared generators (PROTECTED)", () => {
       "notePath",
       "title",
       "shout",
+      "exclaim",
     ]);
     const style = params.find((param) => param.name === "style");
     expect(style).toMatchObject({

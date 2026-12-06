@@ -377,6 +377,6 @@
     "projectConfigLoad": "<10ms",
     "warmStoreVerb": "<300ms",
     "mcpP95Warm": "<100ms",
-    "condensedSDL": "<=9600 tokens"
+    "condensedSDL": "<=3500 tokens"
   }
 }

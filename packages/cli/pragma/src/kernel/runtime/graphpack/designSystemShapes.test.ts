@@ -9,25 +9,31 @@ import { describe, expect, it } from "vitest";
 
 const DS = "https://ds.canonical.com/";
 
+const require = createRequire(import.meta.url);
+
 /**
- * The packs of this repository whose definitions the command line builds into its
- * store, each with one file of its `definitions/` to find the directory by (one
- * pack exports only its entry point and `definitions/*`).
+ * The `definitions/` directory of each pack of this repository whose
+ * definitions the command line builds into its store, found by one file in it
+ * (one pack exports only its entry point and `definitions/*`).
  */
-const PACKS: Record<string, string> = {
-  "@canonical/design-system": "ontology.ttl",
-  "@canonical/anatomy-dsl": "ontology.ttl",
-  "@canonical/token-ontology": "dt.ttl",
-  "@canonical/code-standards": "CodeStandard.ttl",
+const DEFINITIONS: Readonly<Record<string, string>> = {
+  "@canonical/design-system": dirname(
+    require.resolve("@canonical/design-system/definitions/ontology.ttl"),
+  ),
+  "@canonical/anatomy-dsl": dirname(
+    require.resolve("@canonical/anatomy-dsl/definitions/ontology.ttl"),
+  ),
+  "@canonical/token-ontology": dirname(
+    require.resolve("@canonical/token-ontology/definitions/dt.ttl"),
+  ),
+  "@canonical/code-standards": dirname(
+    require.resolve("@canonical/code-standards/definitions/CodeStandard.ttl"),
+  ),
 };
 
 /** The `definitions/` directory of an installed pack. */
 function definitionsOf(pack: string): string {
-  return dirname(
-    createRequire(import.meta.url).resolve(
-      `${pack}/definitions/${PACKS[pack]}`,
-    ),
-  );
+  return DEFINITIONS[pack] as string;
 }
 
 /** Every field of every generated object and interface type, as `Type.field: Type`. */
@@ -121,7 +127,7 @@ describe("the schema compiled from the packs' definitions", () => {
     // fields (`providesTypes` and `providesType`) and changes their types, which
     // breaks every query that selects them. This pins all of them; regenerate it
     // with `vitest -u` only for a change that is meant to break those queries.
-    const sources = Object.keys(PACKS).flatMap((pack) => {
+    const sources = Object.keys(DEFINITIONS).flatMap((pack) => {
       const definitions = definitionsOf(pack);
       return readdirSync(definitions)
         .filter((file) => file.endsWith(".ttl"))

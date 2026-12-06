@@ -1,5 +1,6 @@
 /**
- * `graph inspect` over the block fixture graph.
+ * `graph inspect` over the example graph, with the probe overlay the entity
+ * read needs (`fixtures/example/bakery.ts`).
  *
  * Resolves a prefixed name / absolute IRI and returns every predicate/object on
  * the subject, ordered by predicate. (The identical-content mirror with the MCP
@@ -11,14 +12,14 @@ import { verbKey } from "../../kernel/packs/uniqueness.js";
 import type { InspectResult } from "../../kernel/runtime/readEntity.js";
 import type { PragmaRuntime } from "../../kernel/runtime/types.js";
 import type { VerbSpec } from "../../kernel/spec/types.js";
-import {
-  BLOCK_PREFIXES,
-  BLOCK_TTL,
-} from "../../testing/fixtures/blockGraph.js";
+import { BAKERY_PROBES_TTL } from "../../testing/fixtures/example/bakery.js";
+import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
+import { RECIPE_PREFIXES } from "../../testing/fixtures/packs/recipe.js";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import { graphModule } from "./index.js";
 
-const DS = "https://ds.canonical.com/";
+const EX = "https://example.com/recipes#";
+const TTL = KITCHEN_TTL + BAKERY_PROBES_TTL;
 const inspectVerb = graphModule.verbs.find(
   (v) => verbKey(v.path) === "graph inspect",
 ) as VerbSpec;
@@ -26,8 +27,8 @@ const inspectVerb = graphModule.verbs.find(
 let rt: PragmaRuntime;
 beforeAll(async () => {
   ({ rt } = await buildFixtureRuntime({
-    ttl: BLOCK_TTL,
-    prefixes: BLOCK_PREFIXES,
+    ttl: TTL,
+    prefixes: RECIPE_PREFIXES,
   }));
 });
 afterAll(async () => {
@@ -37,69 +38,65 @@ afterAll(async () => {
 describe("graph inspect", () => {
   it("resolves a prefixed name and groups triples by predicate", async () => {
     const result = (await inspectVerb.run(
-      { uri: "ds:button" },
+      { uri: "ex:sourdough" },
       rt,
     )) as InspectResult;
-    expect(result.uri).toBe(`${DS}button`);
-    expect(result.prefixed).toBe("ds:button");
+    expect(result.uri).toBe(`${EX}sourdough`);
+    expect(result.prefixed).toBe("ex:sourdough");
     const rdfType = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
     const typeGroup = result.groups.find((g) => g.predicate.value === rdfType);
     // The object is a NamedNode, so it compacts and stays addressable.
     expect(typeGroup?.objects[0]).toMatchObject({
       termType: "NamedNode",
-      value: `${DS}Component`,
-      prefixed: "ds:Component",
+      value: `${EX}Bread`,
+      prefixed: "ex:Bread",
     });
     const summary = result.groups.find(
-      (g) => g.predicate.value === `${DS}summary`,
+      (g) => g.predicate.value === `${EX}blurb`,
     );
     expect(summary?.objects[0]).toMatchObject({
       termType: "Literal",
-      value: "Primary action trigger with optional icon and label.",
+      value: "A slow loaf with an open crumb and a dark crust.",
     });
   });
 
   it("never compacts a literal, only a named node", async () => {
     // The lossy string view could not tell these apart, so a literal whose text
     // began with a namespace IRI was rewritten into something that read back as
-    // an IRI. Reading ke's term view is what closes that: `ds:figmaLink` here
-    // holds a STRING that starts with the `ds:` namespace.
+    // an IRI. Reading ke's term view is what closes that: `ex:photo` here
+    // holds a STRING that starts with the `ex:` namespace.
     const result = (await inspectVerb.run(
-      { uri: "ds:literalTrap" },
+      { uri: "ex:literalTrap" },
       rt,
     )) as InspectResult;
-    const trap = result.groups.find(
-      (g) => g.predicate.value === `${DS}figmaLink`,
-    );
+    const trap = result.groups.find((g) => g.predicate.value === `${EX}photo`);
     expect(trap?.objects[0]?.termType).toBe("Literal");
-    expect(trap?.objects[0]?.value).toBe(`${DS}not-an-iri`);
+    expect(trap?.objects[0]?.value).toBe(`${EX}not-an-iri`);
     expect(trap?.objects[0]?.prefixed).toBeUndefined();
   });
 
   it("carries inbound relations with a true count, capped by detail", async () => {
-    // `ds:button.icon` is the OBJECT of `ds:hasSubcomponent` — the relation
+    // `ex:sourdough.walnut` is the OBJECT of `ex:hasFilling` — the relation
     // lives on the other side of the arrow, so a subject-only read could never
-    // surface who holds this subcomponent.
+    // surface which bread holds this filling.
     const result = (await inspectVerb.run(
-      { uri: "ds:button.icon" },
+      { uri: "ex:sourdough.walnut" },
       rt,
     )) as InspectResult;
     const held = result.inbound.find(
-      (g) => g.predicate.value === `${DS}hasSubcomponent`,
+      (g) => g.predicate.value === `${EX}hasFilling`,
     );
     expect(held?.count).toBeGreaterThan(0);
-    expect(held?.subjects[0]?.prefixed).toBe("ds:button");
+    expect(held?.subjects[0]?.prefixed).toBe("ex:sourdough");
   });
 
   it("inlines blank nodes as records rather than dead handles", async () => {
     const result = (await inspectVerb.run(
-      { uri: "ds:blankHolder" },
+      { uri: "ex:blankHolder" },
       rt,
     )) as InspectResult;
     // The blank object itself is marked unreachable...
-    const via = result.groups.find(
-      (g) => g.predicate.value === `${DS}changeLog`,
-    );
+    const via = result.groups.find((g) => g.predicate.value === `${EX}note`);
     expect(via?.objects[0]).toMatchObject({
       termType: "BlankNode",
       addressable: false,
@@ -109,18 +106,18 @@ describe("graph inspect", () => {
     // Record VALUES are terms, not strings: a record's members are as much part
     // of the graph as the subject's own, and flattening them would reintroduce
     // the IRI-versus-literal ambiguity the term projection exists to close.
-    const changes = result.nested["ds:changeLog"] ?? [];
+    const changes = result.nested["ex:note"] ?? [];
     expect(changes).toHaveLength(2);
-    expect(changes.map((row) => row["ds:changeType"]?.value).sort()).toEqual([
+    expect(changes.map((row) => row["ex:noteType"]?.value).sort()).toEqual([
       "decision",
       "revision",
     ]);
-    expect(changes[0]?.["ds:changeType"]?.termType).toBe("Literal");
+    expect(changes[0]?.["ex:noteType"]?.termType).toBe("Literal");
     // `rdf:type` is hoisted to `type` rather than repeated as a field, and stays
-    // a NamedNode — so the Turtle serializer can write it back as `a ds:X`.
+    // a NamedNode — so the Turtle serializer can write it back as `a ex:X`.
     expect(changes[0]?.type).toMatchObject({
       termType: "NamedNode",
-      prefixed: "ds:ChangeLogEntry",
+      prefixed: "ex:Note",
     });
   });
 
@@ -128,46 +125,46 @@ describe("graph inspect", () => {
     // The cap is what keeps a hub read bounded — this graph's worst is 335
     // inbound edges. `count` must stay the TRUE total at every level: a sample
     // silently passing for the whole set is how "1 implementation" becomes a
-    // wrong answer. `ds:global` is the tier both fixture blocks point at.
+    // wrong answer. `ex:stone` is the oven both breads point at.
     const summary = await buildFixtureRuntime({
-      ttl: BLOCK_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: TTL,
+      prefixes: RECIPE_PREFIXES,
       detail: "summary",
     });
     const result = (await inspectVerb.run(
-      { uri: "ds:global" },
+      { uri: "ex:stone" },
       summary.rt,
     )) as InspectResult;
     (await summary.rt.store.get()).store.dispose();
 
-    const tier = result.inbound.find((g) => g.predicate.value === `${DS}tier`);
+    const oven = result.inbound.find((g) => g.predicate.value === `${EX}oven`);
     expect(result.detail).toBe("summary");
-    expect(tier?.count).toBe(2);
-    expect(tier?.subjects).toEqual([]);
-    expect(tier?.truncated).toBe(true);
+    expect(oven?.count).toBe(2);
+    expect(oven?.subjects).toEqual([]);
+    expect(oven?.truncated).toBe(true);
     // Blank-node inlining is skipped at summary — it is the expensive half.
     expect(result.nested).toEqual({});
   });
 
   it("samples a roster instead of listing it, keeping the count exact", async () => {
-    // A relation and a roster are not the same kind of edge. `ds:tier` here
+    // A relation and a roster are not the same kind of edge. `ex:oven` here
     // fans in 22 deep — past the threshold — so the read shows exemplars and
     // says so, rather than paging a list verb's job through a resource read.
     // Listing rosters cost a `detailed` read 19.5 KB on one class of the real
     // graph and 20.9 KB on one tier.
     const detailed = await buildFixtureRuntime({
-      ttl: BLOCK_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: TTL,
+      prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     });
     const result = (await inspectVerb.run(
-      { uri: "ds:rosterHub" },
+      { uri: "ex:rosterHub" },
       detailed.rt,
     )) as InspectResult;
     (await detailed.rt.store.get()).store.dispose();
 
     const roster = result.inbound.find(
-      (g) => g.predicate.value === `${DS}tier`,
+      (g) => g.predicate.value === `${EX}oven`,
     );
     expect(roster?.count).toBe(22);
     expect(roster?.sampled).toBe(true);
@@ -178,14 +175,14 @@ describe("graph inspect", () => {
   });
 
   it("lists a narrow relation in full, unsampled", async () => {
-    // The counterpart: `ds:hasSubcomponent` fans in once, so every subject is
+    // The counterpart: `ex:hasFilling` fans in once, so every subject is
     // part of the answer and none of this bounding applies.
     const result = (await inspectVerb.run(
-      { uri: "ds:button.icon" },
+      { uri: "ex:sourdough.walnut" },
       rt,
     )) as InspectResult;
     const held = result.inbound.find(
-      (g) => g.predicate.value === `${DS}hasSubcomponent`,
+      (g) => g.predicate.value === `${EX}hasFilling`,
     );
     expect(held?.sampled).toBeUndefined();
     expect(held?.truncated).toBeUndefined();
@@ -195,13 +192,13 @@ describe("graph inspect", () => {
   it("resolves the level from config when no flag is given", async () => {
     // A resource read carries no params, so config is the level it lands on.
     const configured = await buildFixtureRuntime({
-      ttl: BLOCK_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: TTL,
+      prefixes: RECIPE_PREFIXES,
       configDetail: "summary",
       detailOrigin: "project",
     });
     const result = (await inspectVerb.run(
-      { uri: "ds:global" },
+      { uri: "ex:stone" },
       configured.rt,
     )) as InspectResult;
     (await configured.rt.store.get()).store.dispose();
@@ -212,11 +209,11 @@ describe("graph inspect", () => {
     // Oxigraph re-mints blank-node labels on every load, so ordering by them
     // made two reads of the same unchanged entity disagree.
     const first = (await inspectVerb.run(
-      { uri: "ds:blankHolder" },
+      { uri: "ex:blankHolder" },
       rt,
     )) as InspectResult;
     const second = (await inspectVerb.run(
-      { uri: "ds:blankHolder" },
+      { uri: "ex:blankHolder" },
       rt,
     )) as InspectResult;
     expect(first.nested).toEqual(second.nested);
@@ -224,18 +221,18 @@ describe("graph inspect", () => {
 
   it("resolves an absolute IRI to the same result", async () => {
     const byPrefixed = (await inspectVerb.run(
-      { uri: "ds:button" },
+      { uri: "ex:sourdough" },
       rt,
     )) as InspectResult;
     const byIri = (await inspectVerb.run(
-      { uri: `${DS}button` },
+      { uri: `${EX}sourdough` },
       rt,
     )) as InspectResult;
     expect(byIri).toEqual(byPrefixed);
   });
 
   it("rejects an unknown subject with a not-found error", async () => {
-    await expect(inspectVerb.run({ uri: "ds:nonesuch" }, rt)).rejects.toThrow(
+    await expect(inspectVerb.run({ uri: "ex:nonesuch" }, rt)).rejects.toThrow(
       /not found/i,
     );
   });
@@ -246,7 +243,7 @@ describe("graph inspect", () => {
     // whitespace) BEFORE any SPARQL is built, so the payload never reaches the
     // query text. It must surface as INVALID_INPUT, not a benign not-found.
     await expect(
-      inspectVerb.run({ uri: 'ds:button> } INSERT { ?s ?p "x" } #' }, rt),
+      inspectVerb.run({ uri: 'ex:sourdough> } INSERT { ?s ?p "x" } #' }, rt),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
 });
@@ -259,11 +256,11 @@ describe("bounds and losslessness the review surfaced", () => {
     // after it vanished — while `count` promised the true total. The roster hub
     // here fans in 22 deep, well past what any level exhibits.
     const result = (await inspectVerb.run(
-      { uri: "ds:rosterHub" },
+      { uri: "ex:rosterHub" },
       rt,
     )) as InspectResult;
     const roster = result.inbound.find(
-      (g) => g.predicate.value === `${DS}tier`,
+      (g) => g.predicate.value === `${EX}oven`,
     );
     expect(roster?.count).toBe(22);
     // Counted in full, exhibited in part — the two are now separate questions.
@@ -272,10 +269,10 @@ describe("bounds and losslessness the review surfaced", () => {
     // query, a predicate ordered after one that filled the limit was dropped
     // from the answer entirely.
     const quiet = result.inbound.find(
-      (g) => g.predicate.value === `${DS}hasSubcomponent`,
+      (g) => g.predicate.value === `${EX}hasFilling`,
     );
     expect(quiet?.count).toBe(1);
-    expect(quiet?.subjects[0]?.prefixed).toBe("ds:probe.quiet");
+    expect(quiet?.subjects[0]?.prefixed).toBe("ex:probe.quiet");
   });
 
   it("keeps a blank node reachable from two predicates under both", async () => {
@@ -283,11 +280,11 @@ describe("bounds and losslessness the review surfaced", () => {
     // edge disappeared — and Turtle filters the ordinary blank object out too,
     // so nothing was left to notice the loss by.
     const result = (await inspectVerb.run(
-      { uri: "ds:doubleLinked" },
+      { uri: "ex:doubleLinked" },
       rt,
     )) as InspectResult;
-    expect(result.nested["ds:changeLog"]).toHaveLength(1);
-    expect(result.nested["ds:usageNote"]).toHaveLength(1);
+    expect(result.nested["ex:note"]).toHaveLength(1);
+    expect(result.nested["ex:tastingNote"]).toHaveLength(1);
   });
 
   it("says nothing about addressability at a level that exhibits none", async () => {
@@ -295,18 +292,18 @@ describe("bounds and losslessness the review surfaced", () => {
     // Concluding "none individually addressable" there libels subjects that are
     // perfectly nameable, so the group records what it WOULD have shown.
     const summary = await buildFixtureRuntime({
-      ttl: BLOCK_TTL,
-      prefixes: BLOCK_PREFIXES,
+      ttl: TTL,
+      prefixes: RECIPE_PREFIXES,
       detail: "summary",
     });
     const result = (await inspectVerb.run(
-      { uri: "ds:global" },
+      { uri: "ex:stone" },
       summary.rt,
     )) as InspectResult;
     (await summary.rt.store.get()).store.dispose();
-    const tier = result.inbound.find((g) => g.predicate.value === `${DS}tier`);
-    expect(tier?.exhibits).toBe(0);
-    expect(tier?.count).toBeGreaterThan(0);
+    const oven = result.inbound.find((g) => g.predicate.value === `${EX}oven`);
+    expect(oven?.exhibits).toBe(0);
+    expect(oven?.count).toBeGreaterThan(0);
   });
 
   it("carries the prefix map the payload was compacted against", async () => {
@@ -314,18 +311,20 @@ describe("bounds and losslessness the review surfaced", () => {
     // only by the subject, a nested record key, or a literal datatype — and
     // then emits compact names with no matching `@prefix`, i.e. invalid Turtle.
     const result = (await inspectVerb.run(
-      { uri: "ds:button" },
+      { uri: "ex:sourdough" },
       rt,
     )) as InspectResult;
-    expect(result.prefixes.ds).toBe(DS);
+    expect(result.prefixes.ex).toBe(EX);
   });
 
   it("keeps an RDF 1.2 literal direction rather than flattening it", async () => {
     const result = (await inspectVerb.run(
-      { uri: "ds:directional" },
+      { uri: "ex:directional" },
       rt,
     )) as InspectResult;
-    const label = result.groups.find((g) => g.predicate.value === `${DS}name`);
+    const label = result.groups.find(
+      (g) => g.predicate.value === `${EX}bakeName`,
+    );
     expect(label?.objects[0]).toMatchObject({
       termType: "Literal",
       language: "ar",
@@ -339,12 +338,12 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
   // blank ones that inline as records.
   const indexes = Array.from({ length: 14 }, (_, index) => index);
   const WIDE_TTL = [
-    "@prefix ds: <https://ds.canonical.com/> .",
-    `ds:wide ds:name "Wide" ;`,
-    `  ds:uses ${indexes.map((index) => `ds:part.${index}`).join(", ")} ;`,
-    `  ds:binds ${indexes
+    "@prefix ex: <https://example.com/recipes#> .",
+    `ex:wide ex:bakeName "Wide" ;`,
+    `  ex:uses ${indexes.map((index) => `ex:part.${index}`).join(", ")} ;`,
+    `  ex:binds ${indexes
       .slice(0, 12)
-      .map((index) => `[ ds:rank ${index} ]`)
+      .map((index) => `[ ex:rank ${index} ]`)
       .join(", ")} .`,
   ].join("\n");
 
@@ -353,12 +352,12 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
   ): Promise<InspectResult> => {
     const fixture = await buildFixtureRuntime({
       ttl: WIDE_TTL,
-      prefixes: BLOCK_PREFIXES,
+      prefixes: RECIPE_PREFIXES,
       detail,
     });
     try {
       return (await inspectVerb.run(
-        { uri: "ds:wide" },
+        { uri: "ex:wide" },
         fixture.rt,
       )) as InspectResult;
     } finally {
@@ -366,7 +365,7 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
     }
   };
   const group = (result: InspectResult, local: string) =>
-    result.groups.find((g) => g.predicate.value === `${DS}${local}`);
+    result.groups.find((g) => g.predicate.value === `${EX}${local}`);
 
   it("lists the head and states the true count at standard", async () => {
     const result = await readAt("standard");
@@ -374,10 +373,10 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
     expect(group(result, "uses")?.objects).toHaveLength(10);
     // The inlined records follow the objects that survived the cut.
     expect(group(result, "binds")?.count).toBe(12);
-    expect(result.nested["ds:binds"]).toHaveLength(10);
+    expect(result.nested["ex:binds"]).toHaveLength(10);
     // A predicate under the cap carries neither marker.
-    expect(group(result, "name")).not.toHaveProperty("truncated");
-    expect(group(result, "name")).not.toHaveProperty("count");
+    expect(group(result, "bakeName")).not.toHaveProperty("truncated");
+    expect(group(result, "bakeName")).not.toHaveProperty("count");
   });
 
   it("keeps a few at summary rather than none", async () => {
@@ -388,21 +387,21 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
     const result = await readAt("detailed");
     expect(group(result, "uses")?.objects).toHaveLength(14);
     expect(group(result, "uses")).not.toHaveProperty("truncated");
-    expect(result.nested["ds:binds"]).toHaveLength(12);
+    expect(result.nested["ex:binds"]).toHaveLength(12);
   });
 
   it("prints the count in the plain and the Turtle forms", async () => {
     const result = await readAt("standard");
     const formatters = inspectVerb.output.formatters;
     expect(formatters.plain(result)).toContain(
-      "ds:uses (14 objects, showing 10):",
+      "ex:uses (14 objects, showing 10):",
     );
     const turtle = formatters.llm(result);
     expect(turtle).toContain(
-      "  # ds:uses — 14 objects, showing 10\n  ds:uses ",
+      "  # ex:uses — 14 objects, showing 10\n  ex:uses ",
     );
     expect(turtle).toContain(
-      "  # ds:binds — 12 objects, showing 10\n  ds:binds\n",
+      "  # ex:binds — 12 objects, showing 10\n  ex:binds\n",
     );
   });
 });

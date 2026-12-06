@@ -11,6 +11,7 @@ await run({
     name: "bare",
     help: "Explore a graph",
     issuesUrl: "https://example.invalid/bare/issues",
+    catalogueBudget: 3500,
   },
   configFile: "bare.conf.ts",
   package: {

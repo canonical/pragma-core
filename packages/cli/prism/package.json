@@ -11,43 +11,19 @@
     },
     "./run": {
       "types": "./src/run.ts",
-      "source": "./src/run.ts",
       "default": "./dist/src/run.js"
     },
     "./build": {
       "types": "./src/build/index.ts",
-      "source": "./src/build/index.ts",
       "default": "./dist/src/build/index.js"
     },
     "./testing": {
       "types": "./src/testing/index.ts",
-      "source": "./src/testing/index.ts",
       "default": "./dist/src/testing/index.js"
     },
-    "./testing/setup/xdg": {
-      "types": "./src/testing/setupXdgIsolation.ts",
-      "source": "./src/testing/setupXdgIsolation.ts",
-      "default": "./dist/src/testing/setupXdgIsolation.js"
-    },
-    "./testing/setup/calls": {
-      "types": "./src/testing/setupCallChecking.ts",
-      "source": "./src/testing/setupCallChecking.ts",
-      "default": "./dist/src/testing/setupCallChecking.js"
-    },
-    "./testing/setup/offline-registry": {
-      "types": "./src/testing/setupOfflineRegistry.ts",
-      "source": "./src/testing/setupOfflineRegistry.ts",
-      "default": "./dist/src/testing/setupOfflineRegistry.js"
-    },
-    "./testing/global-setup/temp-root": {
-      "types": "./src/testing/tempRoot.globalSetup.ts",
-      "source": "./src/testing/tempRoot.globalSetup.ts",
-      "default": "./dist/src/testing/tempRoot.globalSetup.js"
-    },
-    "./testing/global-setup/build": {
-      "types": "./src/testing/build.globalSetup.ts",
-      "source": "./src/testing/build.globalSetup.ts",
-      "default": "./dist/src/testing/build.globalSetup.js"
+    "./testing/setup/*": {
+      "types": "./src/testing/setup/*.ts",
+      "default": "./dist/src/testing/setup/*.js"
     },
     "./package.json": "./package.json"
   },
@@ -62,7 +38,10 @@
     "!src/**/__snapshots__",
     "!src/testing/**",
     "src/testing/index.ts",
-    "src/testing/setup*.ts",
+    "src/testing/setup/*.ts",
+    "src/testing/setupXdgIsolation.ts",
+    "src/testing/setupCallChecking.ts",
+    "src/testing/setupOfflineRegistry.ts",
     "src/testing/tempRoot.globalSetup.ts",
     "src/testing/build.globalSetup.ts",
     "src/testing/prismRoot.ts",
@@ -75,8 +54,7 @@
     "src/testing/helpers/runCli.ts",
     "src/testing/eval/harness.ts",
     "src/testing/eval/cases/stable.ts",
-    "src/testing/behavioral/liveReadSurface.ts",
-    "!src/testing/setupDistribution.ts"
+    "src/testing/behavioral/liveReadSurface.ts"
   ],
   "author": {
     "email": "webteam@canonical.com",
@@ -136,5 +114,13 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "peerDependencies": {
+    "vitest": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
   }
 }

@@ -8,10 +8,6 @@ import { configDefaults, defineConfig } from "vitest/config";
  * own beyond its entry, and prism's suite covers the program.
  */
 export default defineConfig({
-  // Run prism from its source (its `source` export condition), as its own
-  // suite does, so a change to prism needs no build before these tests.
-  resolve: { conditions: ["source"] },
-  ssr: { resolve: { conditions: ["source"] } },
   test: {
     globals: true,
     include: ["src/**/*.test.ts"],
@@ -20,7 +16,7 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "src/testing/perf/**"],
     globalSetup: [
       "./src/testing/build.globalSetup.ts",
-      "@canonical/prism-cli/testing/global-setup/temp-root",
+      "@canonical/prism-cli/testing/setup/temp-root",
     ],
     setupFiles: ["./src/testing/setup.ts"],
     environment: "node",

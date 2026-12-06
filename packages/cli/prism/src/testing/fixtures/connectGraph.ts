@@ -11,8 +11,8 @@
  * statement per shape, and if a count moves, the behaviour moved.
  *
  * The roster sizes are GENERATED from the kernel's own threshold rather than
- * written out, for the reason `blockGraph.ts` gives for the same move: the count
- * is the whole point of the case, and a hand-copied number invites someone to
+ * written out (as the entity read's roster probe in `example/bakery.ts` is): the
+ * count is the whole point of the case, and a hand-copied number invites someone to
  * tidy one line away and quietly turn a roster back into a relation. They are
  * also derived from the constant rather than a copy of it, so a change to the
  * threshold moves this fixture with it.

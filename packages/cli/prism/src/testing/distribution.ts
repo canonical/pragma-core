@@ -15,6 +15,7 @@ import type {
   Distribution,
   DistributionConfig,
 } from "../kernel/distribution/types.js";
+import { bakePack } from "./fixtures/example/bakery.js";
 import {
   exampleGeneratorSurface,
   exampleGenerators,
@@ -37,12 +38,14 @@ export const testConfig: DistributionConfig = {
     {
       name: "@example/recipes",
       source: "git+https://example.invalid/recipes.git#main",
-      stories: [recipePack, menuPack],
+      stories: [recipePack, menuPack, bakePack],
     },
   ],
   prefixes: { ex: RECIPE_PREFIXES.ex as string },
   channel: "normal",
   detail: "standard",
+  // 31 tools measured at about 4,324 estimated tokens, plus about a tenth.
+  catalogueBudget: 4750,
   orientation: {
     model:
       "Every recipe is one entity; its cuisine is data on the entity and scopes nothing.",

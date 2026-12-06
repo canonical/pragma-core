@@ -180,7 +180,7 @@ export const PARITY_GAPS: readonly ParityGapEntry[] = [
     id: "mcp-prompts-empty-without-project-prompts",
     area: "mcp/prompts",
     description:
-      "The native MCP `prompts/list` (and the `prompt_list`/`prompt_lookup` content tools) project `ds:Prompt` KG entities read from the ACTIVE pack index (`kernel/project/mcp/prompts/source.ts#listPromptSummaries`) — project-supplied data, NOT shipped in the embedded/bundled pack. A bare install (no project-authored `ds:Prompt`) advertises the prompts capability but lists ZERO prompts, never booting the store on the list path. Non-empty listings are exercised only against the seeded fixture graph (`testing/fixtures/graph/canonical.ts`); the storeless empty-by-default case is pinned by `prompts.test.ts` ('lists zero prompts … when no prompt entities exist').",
+      "The native MCP `prompts/list` (and the `prompt_list`/`prompt_lookup` content tools) project prompt entities (the distribution's `vocabulary.prompt` type) read from the ACTIVE pack index (`kernel/project/mcp/prompts/source.ts#listPromptSummaries`) — project-supplied data, NOT shipped in the embedded/bundled pack. A bare install (no project-authored prompt) advertises the prompts capability but lists ZERO prompts, never booting the store on the list path. Non-empty listings are exercised only against the example graph (`testing/fixtures/packs/kitchen.ts`); the storeless empty-by-default case is pinned by `prompts.test.ts` ('lists zero prompts … when no prompt entities exist').",
   },
   {
     id: "scope-not-band-in-machine-output",

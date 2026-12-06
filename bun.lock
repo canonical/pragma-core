@@ -115,6 +115,12 @@
         "typescript": "^7.0.2",
         "vitest": "^5.0.0",
       },
+      "peerDependencies": {
+        "vitest": "^5.0.0",
+      },
+      "optionalPeers": [
+        "vitest",
+      ],
     },
     "packages/cli/summon": {
       "name": "@canonical/summon",
