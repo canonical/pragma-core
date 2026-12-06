@@ -72,6 +72,18 @@ const TERM_SPECS: Readonly<Record<string, TermSpec>> = {
   [GRAPHQL_TERMS.searchable]: { targets: ["property"], value: "boolean" },
 };
 
+/** The class-to-property terms whose value names a property. */
+const SOURCE_TERMS: ReadonlySet<string> = new Set([
+  GRAPHQL_TERMS.titleFrom,
+  GRAPHQL_TERMS.labelFrom,
+  GRAPHQL_TERMS.commentFrom,
+  GRAPHQL_TERMS.definitionFrom,
+  GRAPHQL_TERMS.locationFrom,
+  GRAPHQL_TERMS.parentFrom,
+  GRAPHQL_TERMS.statusFrom,
+  GRAPHQL_TERMS.versionFrom,
+]);
+
 /**
  * Parse the xsd:boolean lexical space — the same four lexicals the runtime
  * coercion accepts (resolver/coerce.ts), so an annotation and a data literal
@@ -284,6 +296,24 @@ export default function resolveGraphqlAnnotations(
       });
       continue;
     }
+    // ── a source term naming an undeclared property (A009) ──
+    // Kept, because it still reads whatever triples the instances carry, but
+    // a property in the ontology's own namespace that the ontology never
+    // declares is most likely a typo.
+    if (
+      SOURCE_TERMS.has(term) &&
+      !propertyUris.has(value) &&
+      extraction.namespaces.has(getNamespace(value))
+    ) {
+      diagnostics.push({
+        severity: "warning",
+        code: "A009",
+        message: `graphql:${local} on ${target} names <${value}>, which the compiled ontology does not declare as a property — the rule reads whatever triples carry it`,
+        source: target,
+        phase: PHASE,
+      });
+    }
+
     let resolved: string | boolean = value;
     if (spec.value === "boolean") {
       const parsed = parseBoolean(value);

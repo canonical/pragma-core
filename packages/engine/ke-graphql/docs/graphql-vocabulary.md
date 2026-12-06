@@ -135,7 +135,10 @@ Each names the property that answers one slot for that class, and is read exactl
 is: the class's own declaration wins, else the nearest ancestor's, so annotating a root class covers
 its tree and a subclass re-declaration overrides it. Nearest is by distance up the superclass graph;
 two ancestors at the same distance are settled by IRI, the lesser winning. The same rule applies to
-the four descriptive sources. The named property heads the slot's chain and
+the four descriptive sources. A rule is chosen per class, not per instance: when the nearest rule
+names a property an instance lacks, the slot falls to its default, never to an ancestor's rule. Where
+a slot or a fact reads several literals, the least by lexical form answers, so `"10"` comes before
+`"9"`. The named property heads the slot's chain and
 the slot's default follows it, so an instance that lacks the named property still answers from the
 default.
 
@@ -235,6 +238,7 @@ Annotation resolution reports in the **A band**; naming and collisions report in
 | `A006` | info | Annotations are present but were not consulted, because the mode is `auto`. |
 | `A007` | info | Under `explicit`, the classes the allowlist excluded — aggregated, one diagnostic. |
 | `A008` | warning | Under `explicit`, a field is **omitted because its range is unexposed** — its range class carries no `graphql:expose`, or no member of its union range does. |
+| `A009` | warning | A `…From` term names a property in the ontology's own namespace that the ontology does not declare. The rule is kept and reads whatever triples carry that property; most likely a typo. |
 | `M001` | **error** | A naming collision the compiler cannot resolve. |
 | `M002` | warning | A name is not a legal GraphQL name and was sanitized — a class local name, or a `graphql:name` value. Includes the introspection-reserved leading `__`, whose underscore run collapses to one. |
 | `M003` | warning | *(retired with the config-mapping surface it described.)* |
