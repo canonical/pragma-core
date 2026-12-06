@@ -15,8 +15,9 @@ import type {
   DistributionConfig,
 } from "../kernel/distribution/types.js";
 import {
-  exampleCreate,
+  exampleGeneratorSurface,
   exampleGenerators,
+  loadExampleGenerators,
 } from "./fixtures/example/generators.js";
 import { menuPack } from "./fixtures/example/menus.js";
 import { exampleSnapshot } from "./fixtures/example/snapshot.js";
@@ -50,7 +51,7 @@ export const testConfig: DistributionConfig = {
     domainTools: ["recipe_list", "recipe_lookup"],
     exampleEntity: "ex:pancakes",
   },
-  create: exampleCreate,
+  generators: exampleGenerators,
   editorExtension: {
     title: "Recipes LSP extension",
     label: "Recipes extension",
@@ -90,7 +91,9 @@ export const testDistribution: Distribution = {
     return embedded === undefined ? {} : { embedded };
   })(),
   ...(() => {
-    const generators = exampleGenerators();
-    return generators === undefined ? {} : { generators };
+    const generatorSurface = exampleGeneratorSurface();
+    return generatorSurface === undefined
+      ? {}
+      : { generatorSurface, loadGenerators: loadExampleGenerators };
   })(),
 };

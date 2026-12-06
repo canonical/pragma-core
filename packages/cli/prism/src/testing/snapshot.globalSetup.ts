@@ -15,7 +15,7 @@ import { projectGeneratorSurface } from "../../scripts/codegen.js";
 import { installDistribution } from "../kernel/distribution/registry.js";
 import { testDistribution } from "./distribution.js";
 import {
-  exampleCreate,
+  exampleGenerators,
   GENERATOR_SURFACE_FILE,
   loadExampleGenerators,
 } from "./fixtures/example/generators.js";
@@ -60,7 +60,7 @@ export default async function setup(): Promise<void> {
     join(dir, GENERATOR_SURFACE_FILE),
     JSON.stringify(
       projectGeneratorSurface(
-        exampleCreate.generators.flatMap((binding) => binding.paths),
+        exampleGenerators.bindings.flatMap((binding) => binding.paths),
         await loadExampleGenerators(),
       ),
     ),

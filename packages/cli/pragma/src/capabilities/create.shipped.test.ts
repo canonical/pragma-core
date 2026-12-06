@@ -10,18 +10,18 @@ import { distribution } from "../../pragma.conf.js";
 
 describe("pragma's create declaration (PROTECTED)", () => {
   it("commits the projection of exactly the generators it declares", async () => {
-    const paths = (distribution.config.create?.generators ?? []).flatMap(
+    const paths = (distribution.config.generators?.bindings ?? []).flatMap(
       (binding) => binding.paths,
     );
-    const generators = (await distribution.generators?.load()) ?? {};
+    const generators = (await distribution.loadGenerators?.()) ?? {};
     expect(projectGeneratorSurface(paths, generators)).toEqual(
-      distribution.generators?.surface,
+      distribution.generatorSurface,
     );
   });
 
   it("loads a generator whose own name is each declared path", async () => {
-    const generators = (await distribution.generators?.load()) ?? {};
-    for (const binding of distribution.config.create?.generators ?? []) {
+    const generators = (await distribution.loadGenerators?.()) ?? {};
+    for (const binding of distribution.config.generators?.bindings ?? []) {
       for (const commandPath of binding.paths) {
         expect(generators[commandPath]?.meta.name).toBe(commandPath);
       }

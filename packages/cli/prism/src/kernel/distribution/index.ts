@@ -9,11 +9,9 @@ export {
   installedDistribution,
 } from "./registry.js";
 export type {
-  CreateDeclaration,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,
-  DistributionGenerators,
   DistributionPack,
   DistributionPackage,
   EditorExtension,
@@ -21,6 +19,7 @@ export type {
   ExampleDeclaration,
   GeneratorBinding,
   GeneratorSurface,
+  GeneratorsDeclaration,
   Orientation,
   PromptCliSyntax,
   RetiredFlag,

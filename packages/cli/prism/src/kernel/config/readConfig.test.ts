@@ -254,7 +254,7 @@ describe("legacy config shapes — loud rename/removal errors", () => {
     const message = (caught as { message: string }).message;
     expect(message).toContain(path);
     expect(message).toContain('"generators"');
-    expect(message).toContain("removed");
+    expect(message).toContain("declared by the distribution itself");
     expect(
       (caught as { recovery?: { message: string } }).recovery?.message,
     ).toBe(`In ${path}, delete the "generators" field.`);
