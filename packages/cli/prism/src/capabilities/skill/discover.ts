@@ -178,8 +178,8 @@ export function bundledSkillsDir(): string | undefined {
  * install — which has neither of the first two roots — still gets the packs'
  * skills instead of an empty list and a two-command recovery.
  */
-export function skillRoots(cwd: string): string[] {
-  const view = activeSkillView(cwd);
+export function skillRoots(cwd: string, verified = true): string[] {
+  const view = activeSkillView(cwd, verified);
   return [
     projectSkillsDir(cwd),
     ...(view === undefined ? [] : [view]),
@@ -272,9 +272,14 @@ export function discoverSkillsFrom(
  * Discover every skill reachable from the conventional roots.
  *
  * @param cwd - The project directory (project skills root).
+ * @param verified - Read the package skill view only when it was built from
+ *   the lock on disk (`lockState.activeSkillView`); completion passes `false`.
  * @returns Discovered skills, sorted by name; malformed ones are skipped.
  * @note Impure — reads SKILL.md files.
  */
-export function discoverSkills(cwd: string): DiscoveredSkill[] {
-  return discoverSkillsFrom(skillRoots(cwd));
+export function discoverSkills(
+  cwd: string,
+  verified = true,
+): DiscoveredSkill[] {
+  return discoverSkillsFrom(skillRoots(cwd, verified));
 }

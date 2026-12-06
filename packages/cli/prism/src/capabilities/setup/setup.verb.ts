@@ -468,7 +468,7 @@ const setupAllVerb = setupVerb(
       declaredExtension === undefined ? "" : " and the editor extension"
     }`,
     example: { scope: "project" },
-    doc: "Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed.",
+    doc: "Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed. Over MCP, links only the distribution's skills.",
     examples: [
       { cmd: `${BIN_NAME} setup` },
       {

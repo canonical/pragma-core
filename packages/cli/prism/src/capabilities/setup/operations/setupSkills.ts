@@ -703,8 +703,16 @@ export async function detectSkills(
   // drift on which directories the scope is.
   // The scope's package skill view sits after its own root: the project's
   // packages for the project scope, the global set's for the global one.
+  // Over MCP an agent links only the distribution's own skills: handing an
+  // added package's skills to a harness is a person's call, on the command
+  // line. Links already made stay owned (`ownerRoots` below), so removal
+  // still finds them.
   const view =
-    scope === "project" ? activeSkillView(cwd) : skillViewOf(globalLockScope());
+    rt.interaction?.transport === "mcp"
+      ? undefined
+      : scope === "project"
+        ? activeSkillView(cwd)
+        : skillViewOf(globalLockScope());
   const [firstGlobal, ...restGlobal] = globalSkillRoots();
   const viewRoots = view === undefined ? [] : [view];
   const sourceRoots =

@@ -121,8 +121,8 @@ export function buildZodSchema(params: readonly ParamSpec[]): z.ZodRawShape {
 }
 
 /**
- * The MCP annotations for a verb: derived from its capability, then whatever
- * the verb declares on top — a verb that reaches the network says
+ * The MCP annotations for a verb: derived from its capability (a verb that
+ * needs the network is open-world), then whatever the verb declares on top — a verb that reaches the network says
  * `openWorldHint: true`, and that must reach the client.
  */
 export function annotationsFor(verb: VerbSpec): McpAnnotations {
@@ -134,7 +134,7 @@ export function annotationsFor(verb: VerbSpec): McpAnnotations {
     ...(verb.capability.destructive !== undefined
       ? { destructiveHint: verb.capability.destructive }
       : {}),
-    openWorldHint: false,
+    openWorldHint: verb.capability.needsNetwork === true,
     ...declared,
   };
 }
