@@ -20,6 +20,12 @@ import {
   parse,
 } from "graphql";
 import type { CompilerContext } from "../shared/index.js";
+import {
+  isValidatedStoreSchema,
+  refusalError,
+  refusalFor,
+  selectsOnlyTheReport,
+} from "./refusalFor.js";
 import type {
   IncrementalResults,
   LocalExecutionResult,
@@ -94,15 +100,47 @@ export const executeLocal = async (
     contextValue: args.contextValue,
     operationName: args.operationName ?? undefined,
   };
-  if (
+  const run = async (): Promise<LocalExecutionResult> =>
     usesIncrementalDirectives(args.source) ||
     schemaCarriesIncrementalDirectives(args.schema)
-  ) {
-    return (await experimentalExecuteIncrementally(
-      executionArgs,
-    )) as LocalExecutionResult;
+      ? ((await experimentalExecuteIncrementally(
+          executionArgs,
+        )) as LocalExecutionResult)
+      : execute(executionArgs);
+  if (!isValidatedStoreSchema(args.schema)) {
+    return run();
   }
-  return execute(executionArgs);
+  // A schema that promises required fields non-null serves only a store
+  // that conforms now and did not reload while the operation ran: anything
+  // else answers one error and no data, unless the operation reads only the
+  // report and introspection. The result is drained before the second look,
+  // so @defer and @stream payloads arrive together.
+  const store = await args.contextValue.store;
+  const reportOnly = selectsOnlyTheReport(args.schema, document);
+  const before = refusalFor(store, args.schema);
+  if (before && !reportOnly) {
+    return { errors: [refusalError(before)] };
+  }
+  const recorded = store.validation;
+  const executed = await run();
+  const result = isIncrementalResults(executed)
+    ? await mergeIncremental(executed)
+    : executed;
+  if (store.validation !== recorded && !reportOnly) {
+    return {
+      errors: [
+        refusalError(
+          refusalFor(store, args.schema) ?? {
+            reason: "reloaded",
+            message:
+              "The store reloaded while the operation ran, so its answer could mix two graphs; send the operation again.",
+            violations: 0,
+          },
+        ),
+      ],
+    };
+  }
+  return result;
 };
 
 const setAtPath = (
