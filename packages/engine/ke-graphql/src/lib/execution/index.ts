@@ -19,5 +19,4 @@ export {
   relayFormatAdapter,
 } from "./incremental.js";
 export { createPersistedManifest, sha256Hex } from "./persisted.js";
-
 export type * from "./types.js";

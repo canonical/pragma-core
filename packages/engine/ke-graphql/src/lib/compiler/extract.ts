@@ -198,7 +198,7 @@ const getIntValue = (term: Term | undefined): number | undefined => {
  * Extract the TBox structure and ABox probes from a ke store as a
  * RawExtraction (Pass 1) — the only pipeline step that queries the store.
  *
- * @note Impure — executes the extraction SPARQL queries (eighteen; three of
+ * @note Impure — executes the extraction SPARQL queries (seventeen; three of
  * them conditional) against the store and asks it to describe its shapes.
  */
 export default async function extract(
@@ -312,66 +312,6 @@ export default async function extract(
   for (const entry of classMap.values()) {
     applyTexts(entry, classTexts);
   }
-
-  // ── Q1b: subclass axioms on things that are not declared classes ──
-  // sh:class counts an instance of any subclass, declared or not, while the
-  // schema has a type only for a declared class. A blank-node subject is
-  // recorded as "_:" (its label changes from load to load).
-  const undeclaredRows = await select(
-    query,
-    `SELECT DISTINCT ?subject ?superclass WHERE {
-      ${defs(`
-      ?subject <${RDFS_SUBCLASS_OF}> ?superclass .
-      FILTER(isIRI(?superclass))
-      FILTER NOT EXISTS { ?subject <${RDF_TYPE}> <${OWL_CLASS}> }
-    `)}
-    }`,
-    diagnostics,
-    "Q1b undeclared subclasses",
-  );
-  const undeclared = new Map<string, Set<string>>();
-  for (const row of undeclaredRows) {
-    const subject =
-      row.subject?.termType === "NamedNode" ? row.subject.value : "_:";
-    const superclass = row.superclass?.value as string;
-    undeclared.set(
-      subject,
-      (undeclared.get(subject) ?? new Set()).add(superclass),
-    );
-  }
-  const undeclaredSubclasses = [...undeclared]
-    .map(([subject, superclasses]) => ({
-      subject,
-      superclasses: [...superclasses].sort(),
-    }))
-    .sort(
-      (a, b) => Number(a.subject > b.subject) - Number(a.subject < b.subject),
-    );
-
-  // ── Q1c: the instances the definitions themselves state, per class ──
-  const definedRows = separated
-    ? await select(
-        query,
-        `SELECT ?class (COUNT(?instance) AS ?total) (SUM(IF(isBlank(?instance), 0, 1)) AS ?named) WHERE {
-          GRAPH <${DEFINITIONS_GRAPH}> { ?instance <${RDF_TYPE}> ?class }
-          ?class <${RDF_TYPE}> <${OWL_CLASS}> .
-          FILTER(isIRI(?class))
-        } GROUP BY ?class ORDER BY ?class`,
-        diagnostics,
-        "Q1c defined instances",
-      )
-    : [];
-  // The instances the definitions state: with a definitions graph, the
-  // abstract and embeddable heuristics count these, never the data's.
-  const definedInstances: Array<[string, InstanceStats]> = definedRows.map(
-    (row) => [
-      (row.class as Term).value,
-      {
-        total: getIntValue(row.total) as number,
-        named: getIntValue(row.named) as number,
-      },
-    ],
-  );
 
   // ── Q2: properties with kind, domains, ranges ──
   const propertyRows = await select(
@@ -647,7 +587,6 @@ export default async function extract(
   // conditional or below sh:Violation.
   let shaclConstraints: RawShaclConstraint[] = [];
   let shapeGroups: RawShapeGroup[] = [];
-  let shapesDigest: string | undefined;
   try {
     // Shapes found outside the definitions graph never shape the schema
     // (the store still validates with them).
@@ -655,7 +594,6 @@ export default async function extract(
       separated ? { graph: DEFINITIONS_GRAPH } : undefined,
     );
     const read = readShapeDescription(description);
-    if (separated) shapesDigest = description.digest;
     shaclConstraints = read.constraints;
     shapeGroups = read.groups;
   } catch (error) {
@@ -877,11 +815,6 @@ export default async function extract(
       annotations,
       deepBlankNesting,
       graphqlAnnotations,
-      validationMode: source.validationMode,
-      undeclaredSubclasses,
-      definedInstances,
-      definitionsGraph: separated,
-      ...(shapesDigest === undefined ? {} : { shapesDigest }),
     },
     diagnostics,
   };

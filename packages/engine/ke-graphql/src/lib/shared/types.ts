@@ -13,7 +13,7 @@
 // orchestrator.
 // =============================================================================
 
-import type { Store, ValidationMode, ValidationReport } from "@canonical/ke";
+import type { Store, ValidationReport } from "@canonical/ke";
 import type DataLoader from "dataloader";
 
 // ---------------------------------------------------------------------------
@@ -42,7 +42,6 @@ export type DiagnosticCode =
   | "A006" // mode "auto": annotations present but the overlay is not consulted
   | "A007" // mode "explicit": classes outside the expose allowlist not projected
   | "A008" // mode "explicit": field omitted — its range class is not exposed
-  | "A009" // graphql:nonNull or nonNullOverrides: removed — a requirement is a shape
   // Build
   | "B001" // class cycle in subClassOf chain
   | "B002" // property references unknown class in domain
@@ -78,7 +77,6 @@ export type DiagnosticCode =
   | "M004" // type name collision auto-resolved by namespace prefixing
   | "M005" // property claims a structural field name (uri/_meta)
   | "M006" // one union name minted with two different member sets
-  | "M007" // required field kept nullable on a store that enforces its shapes
   // Emission
   | "X002" // union type created for polymorphic range
   | "X003" // union type synthesized from anonymous range
@@ -202,11 +200,6 @@ export interface RawShaclConstraint {
   group?: string;
   /** sh:defaultValue, as its lexical form or IRI. */
   defaultValue?: string;
-  /**
-   * The shape states sh:defaultValue or sh:values: under SHACL 1.2 those
-   * values count towards its sh:minCount when the data has none.
-   */
-  defaulted?: true;
 }
 
 /** A sh:PropertyGroup that a property shape names. */
@@ -310,45 +303,6 @@ export interface RawExtraction {
    * rebuild time; resolution and validation happen in Pass 2.
    */
   graphqlAnnotations: readonly GraphqlAnnotationRow[];
-  /**
-   * How the store the extraction was read from validates itself. Under
-   * `"enforce"` the schema promises required fields non-null, and so reads
-   * nothing from the data: abstract and embeddable come from declarations.
-   */
-  validationMode: ValidationMode;
-  /**
-   * Subjects of `rdfs:subClassOf` that are not declared `owl:Class` (an IRI,
-   * or `_:` and a label for a blank node), with their superclasses. SHACL
-   * `sh:class` counts their instances, the schema has no type for them.
-   */
-  undeclaredSubclasses: readonly RawClassAxiom[];
-  /**
-   * Per declared class, the direct instances the definitions themselves
-   * state, by class; empty unless the store loaded its definitions into
-   * DEFINITIONS_GRAPH. With a definitions graph the abstract and embeddable
-   * heuristics count these, never the data's, so the schema stays a
-   * function of the definitions; a class declared abstract that has one is
-   * a compile error on a store that enforces its shapes.
-   */
-  definedInstances: ReadonlyArray<readonly [string, InstanceStats]>;
-  /**
-   * The store loaded its definitions into DEFINITIONS_GRAPH: every
-   * definition (classes, properties, datatypes, annotations, shapes) was
-   * read from that graph alone, and the schema reads nothing from the data.
-   */
-  definitionsGraph: boolean;
-  /**
-   * The digest of the shapes read from DEFINITIONS_GRAPH (see ke's
-   * `ShapesDescription.digest`); undefined without a definitions graph. A
-   * schema that promises from them serves only a run that enforced the same.
-   */
-  shapesDigest?: string;
-}
-
-/** A subclass axiom whose subject the schema does not project. */
-export interface RawClassAxiom {
-  subject: string;
-  superclasses: readonly string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -409,13 +363,6 @@ export interface ShapeSpec {
   singular: boolean;
   /** sh:minCount >= 1 at sh:Violation severity. */
   required: boolean;
-  /**
-   * How a value is required, when it is: `"plain"` when a property shape
-   * attached directly to the class requires it and states no sh:defaultValue
-   * or sh:values; `"defaulted"` when every such shape states one, so a store
-   * with no value conforms; `"branch"` when only sh:or branches require it.
-   */
-  requirement?: "plain" | "defaulted" | "branch";
   omit: boolean;
   minCount?: number;
   maxCount?: number;
@@ -536,6 +483,8 @@ export interface GraphqlPropertyOverlay {
   name?: string;
   /** graphql:singular — cardinality: config > annotation > functional > SHACL > kind. */
   singular?: boolean;
+  /** graphql:nonNull — OR-merged with the NonNullOverrides config list. */
+  nonNull?: boolean;
   /** graphql:inverse — declared-pair inverse (same semantics as owl:inverseOf). */
   inverse?: string;
   /**
@@ -608,6 +557,10 @@ export interface MappedField {
   propertyUri: string;
   /** For inverse fields: the forward property whose assertions are reversed. */
   inverseOf?: string;
+  /** SHACL sh:minCount >= 1 — informational, not auto-promoted to non-null. */
+  shaclRequired: boolean;
+  /** Consumer-promoted to non-null via the NonNullOverrides option. */
+  nonNull: boolean;
   /**
    * The field's description in the SDL: the shape's sh:description, else the
    * property's definition, then one line of the shape's limits.
@@ -733,9 +686,9 @@ export interface CompilerContext {
   warn: RuntimeWarningHandler;
   /**
    * The validation run the context was made under: recorded when it is made
-   * over a resolved store, else at its first use. A schema that promises
-   * required fields refuses the context once its store has a newer run,
-   * since its loaders hold the older graph.
+   * over a resolved store, else at its first use. Over a store that
+   * enforces its shapes, the context is refused once its store has a newer
+   * run, since its loaders hold the older graph.
    */
   servedRun?: { readonly run: ValidationReport | undefined };
   /** Extension state (search index, back-link index, …) — consumer-owned. */

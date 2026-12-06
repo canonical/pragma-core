@@ -22,12 +22,12 @@ import type { ARTIFACT_VERSION } from "./constants.js";
 
 /**
  * What a compile reads from a store: its query surface, the description of
- * its SHACL shapes, its prefixes and its validation mode. A ke Store and a
- * plugin context both satisfy it.
+ * its SHACL shapes, and its prefixes. A ke Store and a plugin context both
+ * satisfy it.
  */
 export type CompileSource = Pick<
   PluginContext,
-  "query" | "describeShapes" | "prefixes" | "validationMode"
+  "query" | "describeShapes" | "prefixes"
 >;
 
 /**
@@ -70,11 +70,6 @@ export interface SerializedExtraction {
    * declaration could have deferred anything for them.
    */
   deferredSyntheticNamespaces?: RawExtraction["deferredSyntheticNamespaces"];
-  validationMode: RawExtraction["validationMode"];
-  undeclaredSubclasses: RawExtraction["undeclaredSubclasses"];
-  definedInstances: RawExtraction["definedInstances"];
-  definitionsGraph: RawExtraction["definitionsGraph"];
-  shapesDigest?: RawExtraction["shapesDigest"];
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +104,16 @@ export interface CustomMapping {
  * knobs in the ontology; config survives as the workspace-local shadow.
  */
 export type CustomMappings = Record<string, CustomMapping>;
+
+/**
+ * Per GraphQL type name: the field names promoted to non-null.
+ *
+ * @deprecated Declare `graphql:nonNull true` on the ontology property
+ * instead. Both sources only ever promote, so the effective value is the
+ * disjunction (no contradiction is expressible) and the config list keeps
+ * working until removed.
+ */
+export type NonNullOverrides = Record<string, string[]>;
 
 /**
  * How much of the ontology is projected into object types.
@@ -195,11 +200,10 @@ export interface SchemaPluginOptions {
   /** File path for SDL output. */
   sdlOutput?: string;
   /**
-   * Removed: a requirement is a SHACL shape, made non-null on a store
-   * created with `validation: "enforce"`. Passing it refuses the compile
-   * (A009).
+   * @deprecated Prefer `graphql:nonNull` on the ontology property (see
+   * NonNullOverrides). Kept working; OR-merged with the annotations.
    */
-  nonNullOverrides?: never;
+  nonNullOverrides?: NonNullOverrides;
   /**
    * Projection mode — see ProjectionMode for the three behaviors.
    * Default: DEFAULT_MODE ("annotated").

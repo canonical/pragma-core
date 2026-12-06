@@ -32,7 +32,6 @@ import {
 import effectivePrefixes from "./effectivePrefixes.js";
 import getNamespace from "./getNamespace.js";
 import isStandardVocab from "./isStandardVocab.js";
-import removedNonNullMessage from "./removedNonNullMessage.js";
 import type { CustomMappings } from "./types.js";
 
 // The overlay is resolved at the head of the build pass, so its diagnostics
@@ -57,6 +56,7 @@ interface TermSpec {
 const TERM_SPECS: Readonly<Record<string, TermSpec>> = {
   [GRAPHQL_TERMS.name]: { targets: ["class", "property"], value: "string" },
   [GRAPHQL_TERMS.singular]: { targets: ["property"], value: "boolean" },
+  [GRAPHQL_TERMS.nonNull]: { targets: ["property"], value: "boolean" },
   [GRAPHQL_TERMS.abstract]: { targets: ["class"], value: "boolean" },
   [GRAPHQL_TERMS.embeddable]: { targets: ["class"], value: "boolean" },
   [GRAPHQL_TERMS.inverse]: { targets: ["property"], value: "iri" },
@@ -175,21 +175,6 @@ export default function resolveGraphqlAnnotations(
       const list = prefixRowsByNs.get(ns) ?? [];
       list.push(...group.rows);
       prefixRowsByNs.set(ns, list);
-      continue;
-    }
-
-    // ── a removed term (A009) ──
-    if (local === "nonNull") {
-      diagnostics.push({
-        severity: "error",
-        code: "A009",
-        message: removedNonNullMessage(
-          `graphql:nonNull on <${target}>`,
-          `<${target}>`,
-        ),
-        source: target,
-        phase: PHASE,
-      });
       continue;
     }
 
@@ -324,6 +309,9 @@ export default function resolveGraphqlAnnotations(
         break;
       case GRAPHQL_TERMS.singular:
         forProperty(target).singular = resolved as boolean;
+        break;
+      case GRAPHQL_TERMS.nonNull:
+        forProperty(target).nonNull = resolved as boolean;
         break;
       case GRAPHQL_TERMS.searchable:
         // Overlay capture only — nothing schema-visible reads it in this

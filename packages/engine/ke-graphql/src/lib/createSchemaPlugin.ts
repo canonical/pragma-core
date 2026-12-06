@@ -120,18 +120,13 @@ const compileForContext = async (
               readFileSync(options.extraction, "utf-8"),
             ) as SerializedExtraction)
           : options.extraction;
-      const { sourcesHash, extraction } = deserializeExtraction(artifact);
+      const { sourcesHash } = deserializeExtraction(artifact);
       const loadedHash = hashSources(cycleSources);
-      if (
-        sourcesHash === loadedHash &&
-        extraction.validationMode === ctx.validationMode
-      ) {
+      if (sourcesHash === loadedHash) {
         result = compileFromExtraction(artifact, options);
       } else {
-        // The validation mode is an input like the sources: an artifact read
-        // from a store that does not enforce its shapes compiles no promise.
         console.warn(
-          `[ke-graphql] extraction artifact is stale (artifact ${sourcesHash} under validation "${extraction.validationMode}", sources ${loadedHash} under "${ctx.validationMode}") — falling back to a live compile. Regenerate it (pragma graphql build).`,
+          `[ke-graphql] extraction artifact is stale (artifact ${sourcesHash}, sources ${loadedHash}) — falling back to a live compile. Regenerate it (pragma graphql build).`,
         );
       }
     }

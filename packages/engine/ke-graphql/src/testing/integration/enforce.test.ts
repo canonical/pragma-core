@@ -1,9 +1,9 @@
 // =============================================================================
-// A store that enforces its shapes, served: while its latest run is missing,
-// failed or has a violation, every operation but the report and
-// introspection answers one STORE_NOT_CONFORMING error and no data; the next
-// reload free of violations serves again; and no response ever carries a
-// promoted field as null, even while the store reloads under load.
+// A store that enforces its shapes, served: while its latest run failed or
+// has a violation, every operation but the report and introspection answers
+// one STORE_NOT_CONFORMING error and no data; the next reload free of
+// violations serves again; every answer is whole or refused, even while the
+// store reloads under load; and the schema is the same in every mode.
 // =============================================================================
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ import {
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
-import { type ExecutionResult, GraphQLSchema } from "graphql";
+import { type ExecutionResult, GraphQLString, graphql } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
 import { createGraphQLHandler } from "../../http/index.js";
 import {
@@ -128,12 +128,19 @@ describe("a refused store", () => {
     expect(introspection.errors).toBeUndefined();
   });
 
-  it("refuses a promoted field selected through the report", async () => {
+  it("answers the entities the report names, and refuses a data root even through a fragment", async () => {
     const { run } = await fileStore(BROKEN, "enforce");
     const viaFocus = await run(
       "{ validation { results { edges { node { focus { ... on Doc { title } } } } } } }",
     );
-    expect(refusalOf(viaFocus)).toMatchObject({ reason: "violations" });
+    expect(viaFocus.errors).toBeUndefined();
+    expect(viaFocus.data).toEqual({
+      validation: {
+        results: {
+          edges: expect.arrayContaining([{ node: { focus: { title: null } } }]),
+        },
+      },
+    });
     const viaFragment = await run(
       "{ ...Docs } fragment Docs on Query { docs { edges { node { uri } } } }",
     );
@@ -167,8 +174,7 @@ describe("a refused store", () => {
   it("never refuses for warnings", async () => {
     const { store, run } = await fileStore(GOOD, "enforce");
     expect(store.validation?.results.length).toBeGreaterThan(0);
-    const api = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
-    expect(await storeRefusal(store, api.schema)).toBeUndefined();
+    expect(storeRefusal(store)).toBeUndefined();
     expect((await run(DOCS)).errors).toBeUndefined();
   });
 
@@ -187,7 +193,7 @@ describe("a refused store", () => {
     );
   });
 
-  it("refuses a schema compiled for an enforcing store over one that does not validate", async () => {
+  it("serves a store that does not enforce its shapes, whatever store the schema came from", async () => {
     const enforcing = await createStore({
       sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
@@ -197,15 +203,16 @@ describe("a refused store", () => {
       "0",
     );
     enforcing.dispose();
-    const off = await createStore({ sources: [{ content: GOOD }] });
+    const off = await createStore({ sources: [{ content: BROKEN }] });
     cleanups.push(() => off.dispose());
     const result = compileFromExtraction(artifact);
-    const refused = (await executeLocal({
+    const served = (await executeLocal({
       schema: result.schema,
       source: DOCS,
       contextValue: result.createContext(off),
     })) as ExecutionResult;
-    expect(refusalOf(refused)).toMatchObject({ reason: "unvalidated" });
+    expect(served.errors).toBeUndefined();
+    expect(storeRefusal(off)).toBeUndefined();
   });
 
   it("names a reload in progress as its own reason", async () => {
@@ -213,9 +220,7 @@ describe("a refused store", () => {
       validation: undefined,
       validationMode: "enforce",
     } as unknown as Store;
-    expect(await storeRefusal(store, new GraphQLSchema({}))).toMatchObject({
-      reason: "validating",
-    });
+    expect(storeRefusal(store)).toMatchObject({ reason: "validating" });
   });
 
   it("states a message with no property for a constraint on the node itself", async () => {
@@ -229,15 +234,77 @@ describe("a refused store", () => {
       validation: "enforce",
     });
     cleanups.push(() => store.dispose());
-    const { schema } = await compile(store);
-    expect((await storeRefusal(store, schema))?.message).toContain(
+    expect(storeRefusal(store)?.message).toContain(
       "the first on <http://example.org/d1>: Not a missing thing. Query",
     );
   });
 });
 
-describe("a store whose schema changed under a running server", () => {
-  it("refuses operations on the old schema until the new one serves them", async () => {
+describe("what the gate covers", () => {
+  it("answers the ontology roots, and refuses a class's instances", async () => {
+    const { store, api, run } = await fileStore(BROKEN, "enforce");
+    const CLASS = '{ ontologyClass(uri: "http://example.org/Doc") { label }';
+    expect(await run(`${CLASS} }`)).toEqual({
+      data: { ontologyClass: { label: "Doc" } },
+    });
+    const INSTANCES =
+      '{ ontologyClass(uri: "http://example.org/Doc") { instanceCount instances { edges { node { uri } } } } }';
+    expect(refusalOf(await run(INSTANCES))).toMatchObject({
+      reason: "violations",
+    });
+    // Through graphql-js itself, each field that reads the data refuses.
+    const raw = await graphql({
+      schema: api.schema,
+      source: INSTANCES,
+      contextValue: api.createContext(store),
+    });
+    expect(raw.errors?.length).toBeGreaterThan(0);
+    for (const error of raw.errors ?? []) {
+      expect(error.extensions?.code).toBe(STORE_NOT_CONFORMING);
+    }
+  });
+
+  it("counts every violation in the operator's message", async () => {
+    const { store } = await fileStore(
+      BROKEN.replace('ex:d1 a ex:Doc ; ex:title "One" .', "ex:d1 a ex:Doc ."),
+      "enforce",
+    );
+    expect(storeRefusal(store)?.message).toContain("2 violations, the first");
+  });
+
+  it("refuses a root field during which the store reloaded", async () => {
+    const store = await createStore({
+      sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
+      validation: "enforce",
+    });
+    cleanups.push(() => store.dispose());
+    const result = await compile(store, {
+      extensions: {
+        Query: {
+          ping: {
+            type: GraphQLString,
+            resolve: async () => {
+              await store.reload();
+              return "pong";
+            },
+          },
+        },
+      },
+    });
+    const answer = await graphql({
+      schema: result.schema,
+      source: "{ ping }",
+      contextValue: result.createContext(store),
+    });
+    expect(answer.errors?.[0]?.extensions).toMatchObject({
+      code: STORE_NOT_CONFORMING,
+      reason: "reloaded",
+    });
+  });
+});
+
+describe("a store that reloads under a running server", () => {
+  it("serves the new graph through the schema it had before, as a reporting store does", async () => {
     const { store, api, run, write } = await fileStore(GOOD, "enforce");
     const first = api.schema;
     write(
@@ -247,13 +314,9 @@ describe("a store whose schema changed under a running server", () => {
       ),
     );
     await store.reload();
-    expect(refusalOf(await run(DOCS, first))).toMatchObject({
-      reason: "schema-changed",
-    });
     const current = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
-    expect((await run(DOCS, current.schema)).errors).toBeUndefined();
-    // A reload that compiles to the same SDL keeps the old schema serving.
-    await store.reload();
+    expect(current.sdl).toContain("extra: String");
+    expect((await run(DOCS, first)).errors).toBeUndefined();
     expect((await run(DOCS, current.schema)).errors).toBeUndefined();
   });
 
@@ -297,7 +360,7 @@ describe("a store whose schema changed under a running server", () => {
 });
 
 describe("a store that stops conforming while it serves", () => {
-  it("never answers a promoted field as null while it reloads under load", async () => {
+  it("answers whole data or one refusal while it reloads under load", async () => {
     const { store, api, write } = await fileStore(GOOD, "enforce");
     const handler = createGraphQLHandler(api.schema, {
       context: () => api.createContext(store),
@@ -344,4 +407,25 @@ describe("a store that stops conforming while it serves", () => {
     expect(served.length).toBeGreaterThan(0);
     expect(refused.length).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe("the schema is the same in every mode", () => {
+  it("prints the same SDL under off, report and enforce", async () => {
+    const sdlUnder = async (validation: ValidationMode) => {
+      const store = await createStore({
+        sources: [{ content: BROKEN, graph: DEFINITIONS_GRAPH }],
+        validation,
+      });
+      try {
+        return (await compile(store)).sdl;
+      } finally {
+        store.dispose();
+      }
+    };
+    const off = await sdlUnder("off");
+    expect(off).toContain("# validated-store: false");
+    expect(off).toContain("  title: String\n");
+    expect(await sdlUnder("report")).toBe(off);
+    expect(await sdlUnder("enforce")).toBe(off);
+  });
 });

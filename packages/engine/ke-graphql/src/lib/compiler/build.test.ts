@@ -39,10 +39,6 @@ const makeExtraction = (
   annotations: new Map(),
   graphqlAnnotations: [],
   deepBlankNesting: false,
-  validationMode: "off",
-  undeclaredSubclasses: [],
-  definedInstances: [],
-  definitionsGraph: false,
   ...partial,
 });
 
@@ -345,7 +341,6 @@ describe("build — SHACL cardinality merge", () => {
     expect(card?.singular).toBe(false);
     expect(card?.maxCount).toBe(2);
     expect(card?.required).toBe(true);
-    expect(card?.requirement).toBe("plain");
   });
 
   it("merges multiple direct constraints, intersecting their min and max counts", () => {

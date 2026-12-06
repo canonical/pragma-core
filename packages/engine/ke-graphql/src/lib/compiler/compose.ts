@@ -13,6 +13,7 @@ import {
   defaultFieldResolver,
   GraphQLBoolean,
   GraphQLDeferDirective,
+  type GraphQLField,
   type GraphQLFieldConfig,
   type GraphQLFieldConfigArgumentMap,
   type GraphQLFieldConfigMap,
@@ -31,16 +32,16 @@ import {
   GraphQLStreamDirective,
   GraphQLString,
   GraphQLUnionType,
-  isObjectType,
   printSchema,
   specifiedDirectives,
   validateSchema,
 } from "graphql";
 import {
-  isPromotedField,
+  GATED_FIELDS,
+  type GateMarker,
   refusalError,
   refusalFor,
-  type ValidatedStoreMarker,
+  UNGATED_ROOTS,
 } from "../gate/index.js";
 import {
   CONNECTION_ARGS,
@@ -59,7 +60,6 @@ import {
   DEFAULT_PROVIDER,
   DEFAULT_REVISION,
   GRAPHQL_SCHEMA_SPEC,
-  SHACL_PROFILE,
 } from "./constants.js";
 import type { FieldPlan, SchemaPlan, TypeRef } from "./emit.js";
 import type {
@@ -98,14 +98,6 @@ export interface ComposeOptions {
   prefixing?: FieldPrefixing;
   /** Serve the validation report (default true). */
   validationReport?: boolean;
-  /**
-   * The schema serves a store that enforces its shapes: stamped
-   * `validated-store: true`, and recorded on the schema's extensions so the
-   * executor refuses operations while the store does not conform.
-   */
-  validatedStore?: boolean;
-  /** The digest of the shapes the schema was promoted from. */
-  shapesDigest?: string;
 }
 
 /**
@@ -123,7 +115,7 @@ export interface ComposeOptions {
  * The terminators are ESCAPED, not rejected. A stray newline in a CI variable
  * is a cosmetic mistake, and refusing the compile over one would be out of
  * proportion when the header stays complete, honest and diffable once the
- * value is escaped — the eight-line block is preserved either way, and the
+ * value is escaped — the seven-line block is preserved either way, and the
  * operator can still read what was configured. The backslash is escaped
  * FIRST so the encoding stays unambiguous: a revision containing a literal
  * two-character `\n` reads back as `\\n`, distinct from an encoded newline.
@@ -146,16 +138,10 @@ const encodeHeaderValue = (value: string): string =>
  * extra keys after the required block. Independent providers of the same
  * contract emit the same block, so two canonical SDLs diff line-for-line.
  *
- * `validated-store` is `true` only for a store created with
- * `validation: "enforce"`: its required fields are non-null, it reads no
- * abstract or embeddable class from the data, and the executor refuses
- * every operation but the validation report and introspection while the
- * store does not conform. An application that commits its schema reads
- * here which kind it committed.
- *
- * `shacl-profile` is the SHACL version the shapes were read under, which
- * decides what is deactivated or conditional and so which constraints
- * shape the schema.
+ * `validated-store` is constant `false`: this compiler never promotes a
+ * field to non-null from store validation — only the explicit
+ * `nonNullOverrides` list and `graphql:nonNull` widen nullability. The
+ * schema is the same whatever the store's validation mode.
  *
  * `prefixing` is stamped because the same ontology under a different
  * prefixing policy yields different field names — an SDL that omits it
@@ -167,49 +153,25 @@ const buildProvenanceHeader = (options: ComposeOptions): string =>
     `# graphql-schema-spec: ${GRAPHQL_SCHEMA_SPEC}`,
     `# provider: ${encodeHeaderValue(options.provider ?? DEFAULT_PROVIDER)}`,
     `# mode: ${encodeHeaderValue(options.mode ?? DEFAULT_MODE)}`,
-    `# validated-store: ${options.validatedStore === true}`,
+    "# validated-store: false",
     `# revision: ${encodeHeaderValue(options.revision ?? DEFAULT_REVISION)}`,
     `# prefixing: ${encodeHeaderValue(options.prefixing ?? DEFAULT_PREFIXING)}`,
-    `# shacl-profile: ${SHACL_PROFILE}`,
     "",
     "",
   ].join("\n");
 
 /**
- * What a schema that promises required fields records for its gate: that
- * it does, whether its refusals may carry details (only where the report
- * itself is shown), and which classes it serves, so the gate can find the
- * instances it would hide.
- */
-const validatedStoreMarker = (
-  plan: SchemaPlan,
-  options: ComposeOptions,
-): ValidatedStoreMarker => {
-  const types = [...plan.mapped.types.values()];
-  return {
-    validatedStore: true,
-    ...(options.shapesDigest === undefined
-      ? {}
-      : { shapesDigest: options.shapesDigest }),
-    exposeReport:
-      options.validationReport !== false && options.mode !== "explicit",
-    served: {
-      abstract: [...plan.mapped.interfaces.values()].map((i) => i.owlUri),
-      concrete: types.filter((t) => !t.embeddable).map((t) => t.owlUri),
-      embeddable: types.filter((t) => t.embeddable).map((t) => t.owlUri),
-    },
-  };
-};
-
-/**
  * Put the gate in the schema itself, so that any execution of it is gated,
- * not only executeLocal: every root field but `validation`, and every
- * field made non-null by a requirement, first asks whether the store can be
- * served to this context and raises STORE_NOT_CONFORMING when it cannot.
- * A promoted field therefore never resolves on a store that does not
- * conform, has reloaded under the context, or would hide an instance.
+ * not only executeLocal: every field that reads the store's data (each
+ * root field but the report and the ontology roots, and a class's
+ * instances) first asks whether the store can be served to this context,
+ * and raises STORE_NOT_CONFORMING when a store that enforces its shapes
+ * cannot, then asks again once its value is in, so a reload swapped in
+ * while it was being loaded refuses rather than answer from two graphs. A
+ * store in another mode is never refused, and a field that reads only the
+ * definitions never waits for a lazy store.
  *
- * @note Impure — replaces the resolvers of the schema's own field objects.
+ * @note Impure — replaces the resolvers of the gated fields.
  */
 const guardSchema = (schema: GraphQLSchema): void => {
   const guard =
@@ -218,31 +180,34 @@ const guardSchema = (schema: GraphQLSchema): void => {
     ): GraphQLFieldResolver<unknown, CompilerContext> =>
     async (parent, args, ctx, info) => {
       const store = await ctx.store;
-      const before = await refusalFor(store, info.schema, ctx);
+      const before = refusalFor(store, ctx);
       if (before) {
         throw refusalError(before, info.schema);
       }
       const value = await resolve(parent, args, ctx, info);
-      // Checked again once the value is in: a reload swapped in while it
-      // was being loaded refuses rather than answer from two graphs.
-      const after = await refusalFor(store, info.schema, ctx);
+      const after = refusalFor(store, ctx);
       if (after) {
         throw refusalError(after, info.schema);
       }
       return value;
     };
-  for (const type of Object.values(schema.getTypeMap())) {
-    if (!isObjectType(type) || type.name.startsWith("__")) {
-      continue;
+  const query = schema.getQueryType() as GraphQLObjectType;
+  for (const field of Object.values(query.getFields())) {
+    if (!UNGATED_ROOTS.has(field.name)) {
+      field.resolve = guard(field.resolve ?? defaultFieldResolver);
     }
-    const root = type === schema.getQueryType();
-    for (const field of Object.values(type.getFields())) {
-      if (
-        root ? field.name !== "validation" : isPromotedField(field.extensions)
-      ) {
-        field.resolve = guard(field.resolve ?? defaultFieldResolver);
-      }
-    }
+  }
+  for (const gated of GATED_FIELDS) {
+    const [typeName, fieldName] = gated.split(".") as [string, string];
+    // The TBox types are part of every compiled schema.
+    const type = schema.getType(typeName) as GraphQLObjectType;
+    const field = type.getFields()[fieldName] as GraphQLField<
+      unknown,
+      CompilerContext
+    >;
+    field.resolve = guard(
+      field.resolve as GraphQLFieldResolver<unknown, CompilerContext>,
+    );
   }
 };
 
@@ -383,7 +348,6 @@ export default function compose(
     args: buildArgs(plan),
     resolve: plan.resolve,
     description: plan.description,
-    ...(plan.promoted ? { extensions: { keGraphql: { promoted: true } } } : {}),
   });
 
   const buildFieldsConfig = (
@@ -606,13 +570,14 @@ export default function compose(
       query: queryType,
       types: allTypes,
       directives,
-      ...(options.validatedStore
-        ? { extensions: { keGraphql: validatedStoreMarker(plan, options) } }
-        : {}),
+      extensions: {
+        keGraphql: {
+          exposeReport:
+            options.validationReport !== false && options.mode !== "explicit",
+        } satisfies GateMarker,
+      },
     });
-    if (options.validatedStore) {
-      guardSchema(schema);
-    }
+    guardSchema(schema);
     if (!options.skipValidation) {
       const validationErrors = validateSchema(schema);
       for (const error of validationErrors) {

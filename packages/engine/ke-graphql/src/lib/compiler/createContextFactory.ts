@@ -65,11 +65,10 @@ export default function createContextFactory(
   // (hardening) so ID enumeration can't grow them without limit. They hold
   // one graph: the one of the store's current validation run. A context
   // made over a store with a newer run gets new caches, so nothing a
-  // previous graph filled them with is ever served again; the gate of a
-  // schema that promises required fields refuses a context of an older run.
-  // A lazy store (a Promise) gets request-scoped loaders: the run its
-  // context will serve is not known yet.
-  const promised = mapped.ir.extraction.validationMode === "enforce";
+  // previous graph filled them with is ever served again; over a store that
+  // enforces its shapes, the gate refuses a context of an older run. A lazy
+  // store (a Promise) gets request-scoped loaders: the run its context will
+  // serve is not known yet.
   const cacheSize = options.processCacheSize ?? DEFAULT_PROCESS_CACHE_SIZE;
   const createCaches = () => ({
     entity: createBoundedCache<string, Promise<EntityValue | null>>(cacheSize),
@@ -108,14 +107,14 @@ export default function createContextFactory(
         ...(resolved ? { servedRun: { run: resolved.validation } } : {}),
       };
       // Lazy-store gate: ABox loaders await the store at query time; TBox
-      // resolvers read the frozen IR and never touch it. Under a schema that
-      // promises required fields, every answer the store gives is checked to
-      // come from the graph the context serves: a reload swapped in between
+      // resolvers read the frozen IR and never touch it. Over a store that
+      // enforces its shapes, every answer the store gives is checked to come
+      // from the graph the context serves: a reload swapped in between
       // refuses instead of mixing two graphs into one answer.
       const query: QueryFn = async (q) => {
         const live = await Promise.resolve(store);
         const result = await live.query(q as SPARQL<string>);
-        if (promised) {
+        if (live.validationMode === "enforce") {
           context.servedRun ??= { run: live.validation };
           if (live.validation !== context.servedRun.run) {
             throw reloadedError();

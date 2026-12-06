@@ -5,12 +5,11 @@
 // stripping, case convention, pluralization, collision resolution), range →
 // field type specs, resolver template assignment, embeddable/interface
 // interaction, synthetic inverse fields, standard-vocab fields, non-null
-// promotion of required fields on a store that enforces its shapes.
+// promotion (config list OR graphql:nonNull).
 // =============================================================================
 
 import {
   type ClassNode,
-  type CustomDatatypes,
   type Diagnostic,
   EMBEDDABLE_STRUCTURAL_FIELD_NAMES,
   type FieldTypeSpec,
@@ -27,7 +26,6 @@ import {
   RESERVED_TYPE_NAMES,
   type ResolverTemplate,
   resolveShapeSpec,
-  SH,
   type ShapeSpec,
   STRUCTURAL_FIELD_NAMES,
   XSD_SCALARS,
@@ -35,8 +33,6 @@ import {
 import areAllImplementorsEmbeddable from "./areAllImplementorsEmbeddable.js";
 import BidirectionalNameMap from "./BidirectionalNameMap.js";
 import { DEFAULT_MODE, DEFAULT_PREFIXING } from "./constants.js";
-import decidePromotion from "./decidePromotion.js";
-import explainUnpinnedScalar from "./explainUnpinnedScalar.js";
 import {
   camelize,
   pluralize,
@@ -87,9 +83,6 @@ interface MapperState {
   diagnostics: Diagnostic[];
   nameMap: BidirectionalNameMap;
   typeNames: Map<string, string>; // class URI → resolved GraphQL type name
-  /** The store enforces its shapes: required fields may be non-null. */
-  validatedStore: boolean;
-  custom: CustomDatatypes;
 }
 
 /** Find the custom mapping for a URI (full-IRI key first, prefixed key second). */
@@ -468,97 +461,6 @@ const chooseTemplate = (
   return singular ? "object-singular" : "object-list";
 };
 
-const SH_IRI = `${SH}IRI`;
-const SH_BLANK_NODE = `${SH}BlankNode`;
-
-/**
- * Why a value an instance of `classUri` may have no type the schema can
- * return, or undefined when every instance has one: every class under it
- * (itself included) must be concrete and projected, and no subclass axiom
- * may put an undeclared class under it, since SHACL counts an instance of
- * any subclass and the loader resolves only declared, concrete, projected
- * classes.
- */
-const explainUntypable = (
-  state: MapperState,
-  classUri: string,
-): string | undefined => {
-  const under = [...state.ir.classes.values()].filter(
-    (node) => node.uri === classUri || node.ancestors.includes(classUri),
-  );
-  const abstract = under.find((node) => node.isAbstract);
-  if (abstract) {
-    return `${getLocalName(abstract.uri)} is abstract, so a value typed only with it has no type to return; name a concrete class in sh:class`;
-  }
-  const hidden = under.find((node) => !state.typeNames.has(node.uri));
-  if (hidden) {
-    return `${getLocalName(hidden.uri)} is not projected, so a value typed with it has no type to return; name a projected class in sh:class`;
-  }
-  // An undeclared class is never one of `under`, so the first axiom that
-  // reaches into it names the problem; one below another is found as well,
-  // since the upper one is found first.
-  const reached = new Set(under.map((node) => node.uri));
-  const stray = state.ir.extraction.undeclaredSubclasses.find((axiom) =>
-    axiom.superclasses.some((superclass) => reached.has(superclass)),
-  );
-  if (stray) {
-    return `${stray.subject === "_:" ? "a blank node" : getLocalName(stray.subject)} is a subclass of ${getLocalName(classUri)} that is not declared owl:Class, so a value typed with it has no type to return; declare it`;
-  }
-  return undefined;
-};
-
-/**
- * Why the shapes do not pin a singular field's values to a kind its
- * resolver always answers, or undefined when they do. A datatype field
- * needs an sh:datatype its scalar reads without a failing coercion; an
- * object field needs sh:nodeKind sh:IRI and an sh:class whose every
- * instance resolves to a type the field can return; an embedded field
- * needs sh:nodeKind sh:BlankNode and a concrete range.
- */
-const explainUnpinned = (
-  state: MapperState,
-  property: PropertyNode,
-  spec: ShapeSpec,
-  fieldType: FieldTypeSpec,
-  template: ResolverTemplate,
-  lang: boolean,
-): string | undefined => {
-  if (fieldType.kind === "scalar") {
-    return lang && spec.datatype !== undefined
-      ? undefined
-      : explainUnpinnedScalar(fieldType.name, spec.datatype, state.custom);
-  }
-  if (fieldType.kind === "union") {
-    return "a union-typed field stays nullable: its members are decided per value";
-  }
-  /* v8 ignore next -- every type name was registered with its class in the name map, so the reverse lookup always resolves */
-  const rangeUri = state.nameMap.toOWL(fieldType.name) ?? "";
-  const range = state.ir.classes.get(rangeUri) as ClassNode;
-  if (template === "embedded-singular") {
-    if (range.isAbstract) {
-      return `the range ${getLocalName(rangeUri)} is abstract; an embedded value needs a concrete type`;
-    }
-    return spec.nodeKind === SH_BLANK_NODE
-      ? undefined
-      : "add sh:nodeKind sh:BlankNode: the field answers its first blank-node value";
-  }
-  // The line a shape author writes to promote an object field.
-  const line = `sh:property [ sh:path <${property.uri}> ; sh:minCount 1 ; sh:class <${rangeUri}> ; sh:nodeKind sh:IRI ]`;
-  if (spec.nodeKind !== SH_IRI) {
-    return `add sh:nodeKind sh:IRI (a blank node satisfies sh:class but has no IRI to load): ${line}`;
-  }
-  const candidates = (spec.classes ?? []).filter(
-    (uri) =>
-      uri === rangeUri ||
-      (state.ir.classes.get(uri)?.ancestors.includes(rangeUri) ?? false),
-  );
-  if (candidates.length === 0) {
-    return `add sh:class ${getLocalName(rangeUri)} or a subclass of it (without it a value may have no type the field can return): ${line}`;
-  }
-  const problems = candidates.map((uri) => explainUntypable(state, uri));
-  return problems.includes(undefined) ? undefined : problems[0];
-};
-
 /** Build the MappedFields for one class (own + inherited). */
 const buildFields = (
   state: MapperState,
@@ -618,13 +520,19 @@ const buildFields = (
       continue;
     }
     const spec = resolveShapeSpec(property, node.uri, node.ancestors);
-    const { singular, omit } = spec;
+    const { singular, omit, required } = spec;
     if (omit) {
       continue; // SHACL sh:maxCount 0 (V010)
     }
     const embedded = isEmbeddedRange(state, property);
     const list = !singular;
     const name = computeFieldName(state, property, list);
+    // Effective non-null = the consumer's per-type list OR graphql:nonNull —
+    // both only ever promote, so the merge is a plain disjunction (no A005
+    // contradiction is expressible here).
+    const nonNull =
+      (state.options.nonNullOverrides?.[typeName]?.includes(name) ?? false) ||
+      (state.ir.graphql.properties.get(property.uri)?.nonNull ?? false);
     const fieldType = computeShapedFieldType(
       state,
       property,
@@ -663,43 +571,6 @@ const buildFields = (
         continue;
       }
     }
-    // Non-null only on a store that enforces its shapes, by the rule in
-    // decidePromotion; a required field that stays nullable there says why.
-    const lang =
-      singular &&
-      fieldType.kind === "scalar" &&
-      spec.datatype === RDF_LANG_STRING &&
-      spec.uniqueLang === true;
-    const template = chooseTemplate(property, singular, embedded, fieldType);
-    const verdict = list
-      ? undefined
-      : decidePromotion({
-          validatedStore: state.validatedStore,
-          requirement: spec.requirement ?? "none",
-          onEmbeddedType: node.embeddable || embeddableSurface,
-          unpinned: explainUnpinned(
-            state,
-            property,
-            spec,
-            fieldType,
-            template,
-            lang,
-          ),
-        });
-    if (
-      state.validatedStore &&
-      spec.required &&
-      verdict !== undefined &&
-      !verdict.nonNull
-    ) {
-      state.diagnostics.push({
-        severity: "info",
-        code: "M007",
-        message: `${typeName}.${name} is required but stays nullable: ${verdict.reason}`,
-        source: property.uri,
-        phase: PHASE,
-      });
-    }
     // Declared owl:inverseOf pair: the ABox may assert either direction, so
     // each side resolves the union of forward + reverse assertions.
     // List sides switch to the inverse template; singular sides keep their
@@ -712,13 +583,23 @@ const buildFields = (
       owlUri: property.uri,
       graphqlName: name,
       type: fieldType,
-      nullable: !(verdict?.nonNull ?? false),
+      nullable: !nonNull,
       list,
-      resolverTemplate: declaredInverse && list ? "inverse" : template,
+      resolverTemplate:
+        declaredInverse && list
+          ? "inverse"
+          : chooseTemplate(property, singular, embedded, fieldType),
       propertyUri: property.uri,
       inverseOf: declaredInverse,
+      shaclRequired: required,
+      nonNull,
       description: describeField(property, spec, list),
-      ...(lang ? { lang: true } : {}),
+      ...(singular &&
+      fieldType.kind === "scalar" &&
+      spec.datatype === RDF_LANG_STRING &&
+      spec.uniqueLang
+        ? { lang: true }
+        : {}),
     });
   }
 
@@ -755,6 +636,8 @@ const buildFields = (
       resolverTemplate: "inverse",
       propertyUri: property.uri,
       inverseOf: property.uri,
+      shaclRequired: false,
+      nonNull: true,
     });
   }
 
@@ -772,6 +655,8 @@ const buildFields = (
         list: false,
         resolverTemplate: "datatype",
         propertyUri: predicate,
+        shaclRequired: false,
+        nonNull: false,
       });
     }
   }
@@ -795,19 +680,6 @@ export default function map(
     diagnostics,
     nameMap: new BidirectionalNameMap(),
     typeNames: new Map(),
-    validatedStore: ir.extraction.validationMode === "enforce",
-    custom: {
-      bases: new Map(
-        ir.extraction.datatypes.flatMap((datatype) =>
-          datatype.baseType ? [[datatype.uri, datatype.baseType] as const] : [],
-        ),
-      ),
-      unions: new Map(
-        ir.extraction.datatypes.flatMap((datatype) =>
-          datatype.members ? [[datatype.uri, datatype.members] as const] : [],
-        ),
-      ),
-    },
   };
 
   // Report custom mappings that reference nothing (M003).
@@ -883,41 +755,6 @@ export default function map(
       singularName: camelize(typeName),
       pluralName: pluralize(camelize(typeName)),
     });
-  }
-
-  // An interface field is non-null only when every type and interface that
-  // implements it is non-null there too: GraphQL lets an implementor narrow
-  // `T` to `T!`, never widen `T!` to `T`. Repeated until nothing changes,
-  // since an interface is itself an implementor of its parents.
-  for (let changed = state.validatedStore; changed; ) {
-    changed = false;
-    for (const iface of interfaces.values()) {
-      const implementors = [
-        ...[...types.values()].filter((t) =>
-          t.interfaces.includes(iface.graphqlName),
-        ),
-        ...[...interfaces.values()].filter((i) =>
-          i.parentInterfaces.includes(iface.graphqlName),
-        ),
-      ];
-      for (const field of iface.fields.values()) {
-        const loose = implementors.find(
-          (t) => t.fields.get(field.graphqlName)?.nullable !== false,
-        );
-        if (field.nullable || !loose) {
-          continue;
-        }
-        field.nullable = true;
-        changed = true;
-        diagnostics.push({
-          severity: "info",
-          code: "M007",
-          message: `${iface.graphqlName}.${field.graphqlName} is required but stays nullable: ${loose.graphqlName}, which implements it, keeps it nullable`,
-          source: field.propertyUri,
-          phase: PHASE,
-        });
-      }
-    }
   }
 
   // Collect union specs from field types. A union name is single-occupancy

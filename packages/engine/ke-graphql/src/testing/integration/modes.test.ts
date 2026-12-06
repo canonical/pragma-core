@@ -204,12 +204,11 @@ describe("mode matrix — annotated input", () => {
     expect(badgeBlock).toBeDefined();
     expect(badgeBlock).not.toContain("uri: ID!");
     expect(result.sdl).not.toContain("badges(");
-    // forced list cardinality; no field is non-null on a store that does
-    // not enforce its shapes
+    // nonNull + forced list cardinality
     const pubBlock = /type Publication implements [^{]*\{[^}]*\}/.exec(
       result.sdl,
     )?.[0];
-    expect(pubBlock).toContain("title: String\n");
+    expect(pubBlock).toContain("title: String!");
     expect(pubBlock).toContain("tags: [String!]!");
     // verbatim property rename on the Author side
     const authorBlock = /type Author implements Node \{[^}]*\}/.exec(

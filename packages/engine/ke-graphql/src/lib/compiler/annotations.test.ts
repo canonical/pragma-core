@@ -57,10 +57,6 @@ const makeExtraction = (
   undeclaredPredicates: new Set(),
   annotations: new Map(),
   deepBlankNesting: false,
-  validationMode: "off",
-  undeclaredSubclasses: [],
-  definedInstances: [],
-  definitionsGraph: false,
   graphqlAnnotations: [],
   ...partial,
 });
@@ -110,7 +106,7 @@ describe("annotations — overlay application", () => {
       [uri("link"), GRAPHQL_TERMS.inverse, uri("backlink"), "iri"],
       [uri("link"), GRAPHQL_TERMS.singular, "1", "literal"],
       [uri("name"), GRAPHQL_TERMS.name, "displayName", "literal"],
-      [uri("name"), GRAPHQL_TERMS.searchable, "true", "literal"],
+      [uri("name"), GRAPHQL_TERMS.nonNull, "true", "literal"],
       [uri("name"), GRAPHQL_TERMS.singular, "0", "literal"],
     ]);
     expect(diagnostics).toEqual([]);
@@ -120,7 +116,7 @@ describe("annotations — overlay application", () => {
     });
     expect(output.properties.get(uri("name"))).toEqual({
       name: "displayName",
-      searchable: true,
+      nonNull: true,
       singular: false,
     });
   });
@@ -146,11 +142,11 @@ describe("annotations — A001 conflicts (never tiebroken)", () => {
     // the raw lexical — so `true` and "1" arrive as two rows for one fact.
     // R-9 scopes A001 to sources that DISAGREE; there is nothing to pick here.
     const { output, diagnostics } = resolve([
-      [uri("name"), GRAPHQL_TERMS.singular, "1", "literal"],
-      [uri("name"), GRAPHQL_TERMS.singular, "true", "literal"],
+      [uri("name"), GRAPHQL_TERMS.nonNull, "1", "literal"],
+      [uri("name"), GRAPHQL_TERMS.nonNull, "true", "literal"],
     ]);
     expect(diagnostics).toEqual([]);
-    expect(output.properties.get(uri("name"))?.singular).toBe(true);
+    expect(output.properties.get(uri("name"))?.nonNull).toBe(true);
   });
 
   it("treats agreeing false lexicals as one assertion", () => {

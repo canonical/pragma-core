@@ -1,11 +1,11 @@
 // =============================================================================
-// What must hold before a promoted field can be trusted, case by case: an
+// What a store that enforces its shapes can rely on, case by case: an
 // entity served as a type is an instance of it, whatever IRI the client or
 // the data names; no cache outlives the validation run it was filled under;
-// any execution of the schema is gated, not only executeLocal; data never
-// silently disappears from a schema that reads nothing from it; the schema
-// reads class and property texts from the definitions; the refusal leaks
-// nothing the report would withhold; and removed knobs fail loudly.
+// any execution of the schema is gated, not only executeLocal; the schema
+// reads its definitions, texts included, from the definitions graph alone;
+// the validator reads the definitions' shapes as they state them; and the
+// refusal leaks nothing the report would withhold.
 // =============================================================================
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -17,12 +17,7 @@ import {
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
-import {
-  type ExecutionResult,
-  GraphQLSchema,
-  GraphQLString,
-  graphql,
-} from "graphql";
+import { type ExecutionResult, GraphQLString, graphql } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CompilationError,
@@ -127,7 +122,7 @@ describe("an entity served as a type is an instance of it", () => {
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const result = await compile(store);
-    await expect(storeRefusal(store, result.schema)).resolves.toBeUndefined();
+    expect(storeRefusal(store)).toBeUndefined();
     const answer = await run(
       result,
       store,
@@ -212,23 +207,16 @@ describe("no cache outlives the run it was filled under", () => {
     });
   });
 
-  it("refuses a result compiled before a reload, with no plugin to vouch for it", async () => {
+  it("serves the new graph from a result compiled before a reload, with process caches", async () => {
     const { store, write } = await fileStore(FIRST);
     const result = await compile(store, { loaderCache: "process" });
     expect((await run(result, store, LOOKUP)).errors).toBeUndefined();
     write(SECOND);
     await store.reload({ force: true });
-    expect(
-      (await run(result, store, LOOKUP)).errors?.[0]?.extensions,
-    ).toMatchObject({
-      reason: "schema-changed",
+    // The caches filled under the first run are not used under the second.
+    expect((await run(result, store, LOOKUP)).data).toMatchObject({
+      thing: { owner: { oname: "two" } },
     });
-    // Compiled again, it serves the new graph.
-    expect((await run(await compile(store), store, LOOKUP)).data).toMatchObject(
-      {
-        thing: { owner: { oname: "two" } },
-      },
-    );
   });
 
   it("serves one schema to two stores, each from its own run", async () => {
@@ -261,31 +249,33 @@ describe("no cache outlives the run it was filled under", () => {
 });
 
 describe("any execution of the schema is gated", () => {
-  it("refuses through graphql() itself, never answering a promoted field with null", async () => {
+  it("refuses through graphql() itself, and still answers the report", async () => {
     const { store } = await fileStore(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const result = await compile(store);
-    for (const source of [
-      "{ things { edges { node { uri name } } } }",
-      "{ validation { results { edges { node { focus { ... on Thing { name } } } } } } }",
-    ]) {
-      const answer = await graphql({
-        schema: result.schema,
-        source,
-        contextValue: result.createContext(store),
-      });
-      expect(answer.errors?.length).toBeGreaterThan(0);
-      for (const error of answer.errors ?? []) {
-        expect(error.extensions?.code).toBe("STORE_NOT_CONFORMING");
-      }
+    const answer = await graphql({
+      schema: result.schema,
+      source: "{ things { edges { node { uri name } } } }",
+      contextValue: result.createContext(store),
+    });
+    expect(answer.errors?.length).toBeGreaterThan(0);
+    for (const error of answer.errors ?? []) {
+      expect(error.extensions?.code).toBe("STORE_NOT_CONFORMING");
     }
     const report = await graphql({
       schema: result.schema,
-      source: "{ validation { violationFree } }",
+      source:
+        "{ validation { violationFree results { edges { node { focus { ... on Thing { name } } } } } } }",
       contextValue: result.createContext(store),
     });
-    expect(report).toEqual({ data: { validation: { violationFree: false } } });
+    expect(report.errors).toBeUndefined();
+    expect(report.data).toMatchObject({
+      validation: {
+        violationFree: false,
+        results: { edges: [{ node: { focus: { name: null } } }] },
+      },
+    });
   });
 
   it("guards a root field an extension adds without a resolver", async () => {
@@ -314,9 +304,7 @@ describe("any execution of the schema is gated", () => {
         contextValue: served.createContext(healthy.store),
       }),
     ).toEqual({ data: { ping: null } });
-    expect(
-      await storeRefusal(healthy.store, new GraphQLSchema({})),
-    ).toBeUndefined();
+    expect(storeRefusal(healthy.store)).toBeUndefined();
   });
 
   it("validates the document before it runs it", async () => {
@@ -327,82 +315,6 @@ describe("any execution of the schema is gated", () => {
     const answer = await run(result, store, "{ nothingHere }");
     expect(answer.data).toBeUndefined();
     expect(answer.errors?.[0]?.message).toContain("nothingHere");
-  });
-});
-
-describe("data never silently disappears", () => {
-  const TREE = `${HEAD}
-    ex:P a owl:Class . ex:Q a owl:Class ; rdfs:subClassOf ex:P .
-    ex:label a owl:DatatypeProperty ; rdfs:domain ex:P ; rdfs:range xsd:string .`;
-
-  it("keeps a class with subclasses concrete unless it is declared abstract", async () => {
-    const { store } = await fileStore(`${TREE}
-      ex:p1 a ex:P ; ex:label "p" . ex:q1 a ex:Q ; ex:label "q" .`);
-    const result = await compile(store);
-    const answer = await run(
-      result,
-      store,
-      "{ ps { edges { node { uri } } } }",
-    );
-    expect(answer).toEqual({
-      data: { ps: { edges: [{ node: { uri: "http://example.org/p1" } }] } },
-    });
-  });
-
-  it("refuses a store with a direct instance of a class declared abstract", async () => {
-    const { store } = await fileStore(`${TREE}\nex:P graphql:abstract true .`, {
-      data: 'ex:p1 a ex:P ; ex:label "p" . ex:q1 a ex:Q ; ex:label "q" .',
-    });
-    const result = await compile(store);
-    const refusal = await storeRefusal(store, result.schema);
-    expect(refusal).toMatchObject({ reason: "hidden-instances" });
-    expect(refusal?.message).toContain("http://example.org/p1");
-    expect(refusal?.message).toContain("graphql:abstract false");
-    const answer = await run(
-      result,
-      store,
-      "{ qs { edges { node { uri } } } }",
-    );
-    expect(answer.errors?.[0]?.extensions).toMatchObject({
-      reason: "hidden-instances",
-    });
-  });
-
-  it("names a blank node of a class declared abstract", async () => {
-    const { store } = await fileStore(`${TREE}\nex:P graphql:abstract true .`, {
-      data: 'ex:q1 a ex:Q ; ex:label "q" . [] a ex:P .',
-    });
-    const result = await compile(store);
-    expect((await storeRefusal(store, result.schema))?.message).toContain(
-      "a blank node is a http://example.org/P",
-    );
-  });
-
-  it("refuses a store with a blank-node instance of a class that is not embeddable", async () => {
-    const { store } = await fileStore(`${TREE}
-      ex:q1 a ex:Q ; ex:label "q" . [] a ex:Q ; ex:label "hidden" .`);
-    const result = await compile(store);
-    const refusal = await storeRefusal(store, result.schema);
-    expect(refusal).toMatchObject({ reason: "hidden-instances" });
-    expect(refusal?.message).toContain("graphql:embeddable true");
-  });
-
-  it("refuses the compile when the definitions give a class declared abstract a direct instance", async () => {
-    const store = await createStore({
-      sources: [
-        {
-          content: `${TREE}\nex:P graphql:abstract true .\nex:p1 a ex:P .`,
-          graph: DEFINITIONS_GRAPH,
-        },
-      ],
-      validation: "enforce",
-    });
-    cleanups.push(() => store.dispose());
-    const failure = await compile(store).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(CompilationError);
-    expect(
-      (failure as CompilationError).diagnostics.find((d) => d.code === "V015"),
-    ).toMatchObject({ severity: "error" });
   });
 });
 
@@ -501,52 +413,6 @@ describe("data never changes the schema of a store with a definitions graph", ()
       );
     },
   );
-
-  it("infers abstract and embeddable from the instances the definitions state, under report", async () => {
-    const compileWith = async (data: string) => {
-      const store = await createStore({
-        sources: [
-          {
-            content: `${ONTOLOGY}\nex:Part a owl:Class .\n[] a ex:Part .`,
-            graph: DEFINITIONS_GRAPH,
-          },
-          { content: `${HEAD}\n${data}` },
-        ],
-        validation: "report",
-      });
-      try {
-        return (await compile(store)).sdl;
-      } finally {
-        store.dispose();
-      }
-    };
-    const alone = await compileWith("");
-    // Part's only instance in the definitions is a blank node: embeddable.
-    expect(alone).toMatch(/type Part \{[^}]*\}/);
-    expect(/type Part \{[^}]*\}/.exec(alone)?.[0]).not.toContain("uri: ID!");
-    // A named Part in the data changes nothing.
-    expect(await compileWith("ex:p1 a ex:Part .")).toBe(alone);
-  });
-
-  it("refuses a store whose data types an instance with a subclass the definitions do not declare", async () => {
-    const store = await createStore({
-      sources: [
-        { content: ONTOLOGY, graph: DEFINITIONS_GRAPH },
-        {
-          content: `${HEAD}
-            ex:Sub rdfs:subClassOf ex:Owner .
-            ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o2 .
-            ex:o2 a ex:Sub ; ex:oname "two" .`,
-        },
-      ],
-      validation: "enforce",
-    });
-    cleanups.push(() => store.dispose());
-    const result = await compile(store);
-    const refusal = await storeRefusal(store, result.schema);
-    expect(refusal).toMatchObject({ reason: "hidden-instances" });
-    expect(refusal?.message).toContain("http://example.org/Sub");
-  });
 });
 
 describe("one reading of the definitions' shapes, for the schema and the validator", () => {
@@ -566,13 +432,13 @@ describe("one reading of the definitions' shapes, for the schema and the validat
   ];
 
   it.each(OVERRIDES)(
-    "refuses, never answers null, when the data says %s",
+    "refuses the store when the data says %s",
     async (override) => {
       const { store } = await fileStore(DEFS, {
         data: `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\nex:t a ex:Thing .\n${override}`,
       });
       const result = await compile(store);
-      expect(typeOf(result.schema, "Thing", "name")).toBe("String!");
+      expect(typeOf(result.schema, "Thing", "name")).toBe("String");
       const answer = await graphql({
         schema: result.schema,
         source: "{ things { edges { node { name } } } }",
@@ -582,24 +448,6 @@ describe("one reading of the definitions' shapes, for the schema and the validat
       expect(answer.errors?.[0]?.extensions?.reason).toBe("violations");
     },
   );
-
-  it("refuses a schema promoted from other shapes than the run enforced", async () => {
-    const a = await fileStore(DEFS, {
-      data: 'ex:t a ex:Thing ; ex:name "t" .',
-    });
-    const b = await fileStore(
-      `${DEFS}\nex:X sh:targetNode ex:nothing ; sh:deactivated true ; sh:property [ sh:path ex:zz ; sh:minCount 1 ] .`,
-      { data: 'ex:t a ex:Thing ; ex:name "t" .' },
-    );
-    const result = await compile(a.store);
-    expect((await compile(b.store)).sdl).toBe(result.sdl);
-    const answer = await run(
-      result,
-      b.store,
-      "{ things { edges { node { name } } } }",
-    );
-    expect(answer.errors?.[0]?.extensions?.reason).toBe("shapes-changed");
-  });
 });
 
 describe("the refusal leaks nothing the report would withhold", () => {
@@ -647,8 +495,7 @@ describe("the refusal's details", () => {
     const { store } = await fileStore(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 ; ex:keeper [ a ex:Owner ] .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
-    const result = await compile(store);
-    const refusal = await storeRefusal(store, result.schema);
+    const refusal = storeRefusal(store);
     expect(refusal?.details?.first).toMatchObject({ focus: null });
   });
 });
@@ -667,39 +514,6 @@ describe("a shape the store cannot run", () => {
     expect(failure?.message).toContain(
       'the property shape on <http://example.org/name> of <http://example.org/Bad> has an sh:pattern "(["',
     );
-    expect(await storeRefusal(store, new GraphQLSchema({}))).toMatchObject({
-      reason: "failed",
-    });
-  });
-});
-
-describe("removed knobs fail loudly", () => {
-  it("refuses graphql:nonNull, showing the shape to write instead", async () => {
-    const store = await createStore({
-      sources: [{ content: `${ONTOLOGY}\nex:name graphql:nonNull true .` }],
-    });
-    cleanups.push(() => store.dispose());
-    const failure = (await compile(store).catch((e: unknown) => e)) as
-      | CompilationError
-      | undefined;
-    expect(failure).toBeInstanceOf(CompilationError);
-    const diagnostic = failure?.diagnostics.find((d) => d.code === "A009");
-    expect(diagnostic?.severity).toBe("error");
-    expect(diagnostic?.message).toContain(
-      "sh:property [ sh:path <http://example.org/name> ; sh:minCount 1 ]",
-    );
-  });
-
-  it("refuses the nonNullOverrides option with the same advice", async () => {
-    const store = await createStore({ sources: [{ content: ONTOLOGY }] });
-    cleanups.push(() => store.dispose());
-    const options = { nonNullOverrides: { Thing: ["name"] } } as never;
-    const failure = (await compile(store, options).catch((e: unknown) => e)) as
-      | CompilationError
-      | undefined;
-    expect(failure).toBeInstanceOf(CompilationError);
-    expect(
-      failure?.diagnostics.find((d) => d.code === "A009")?.message,
-    ).toContain("sh:minCount 1");
+    expect(storeRefusal(store)).toMatchObject({ reason: "failed" });
   });
 });

@@ -79,16 +79,6 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
         ? maxCount
         : Math.min(maxCount ?? branchMax, branchMax);
   }
-  const requiring = direct.filter((c) => (c.minCount ?? 0) >= 1);
-  const requirement: ShapeSpec["requirement"] = requiring.some(
-    (c) => !c.defaulted,
-  )
-    ? "plain"
-    : requiring.length > 0
-      ? "defaulted"
-      : (minCount ?? 0) >= 1
-        ? "branch"
-        : undefined;
 
   const classes = [...new Set(direct.flatMap((c) => c.classes ?? []))];
   // Whose hints win: plain shapes before branches, a violation-severity
@@ -110,7 +100,6 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
   const spec: ShapeSpec = {
     singular: maxCount === 1,
     required: (minCount ?? 0) >= 1,
-    requirement,
     omit: maxCount === 0,
     minCount: minCount === 0 ? undefined : minCount,
     maxCount,
@@ -374,27 +363,16 @@ export default function build(
 
   // ── 4. abstract + embeddable detection from instance stats ──
   // Tri-state per source: config > annotation > heuristic — an explicit
-  // `false` at either override level forces the heuristic off. A schema
-  // for a store that enforces its shapes is a promise, so it reads nothing
-  // from the data, and loses none of it by default: a class is concrete
-  // and not embeddable unless declared otherwise. A direct instance of a
-  // class declared abstract, or a blank node of a class not declared
-  // embeddable, then refuses the store instead of vanishing from it.
-  // A store that tells its definitions apart (DEFINITIONS_GRAPH) has the
-  // heuristics count the instances its definitions state, never the data's.
-  const promised = extraction.validationMode === "enforce";
-  const counted = extraction.definitionsGraph
-    ? new Map(extraction.definedInstances)
-    : extraction.instanceStats;
+  // `false` at either override level forces the heuristic off.
   for (const node of classes.values()) {
-    const stats = promised ? undefined : counted.get(node.uri);
+    const stats = extraction.instanceStats.get(node.uri);
     const subclasses = subclassesOf.get(node.uri) ?? [];
     const mapping = findMapping(node.uri);
     const classOverlay = overlay.classes.get(node.uri);
     const isAbstract =
       mapping?.abstract ??
       classOverlay?.abstract ??
-      (!promised && (stats?.total ?? 0) === 0 && subclasses.length > 0);
+      ((stats?.total ?? 0) === 0 && subclasses.length > 0);
     // Embeddable: instances exist and none are named, or forced by
     // mapping/annotation.
     const embeddable =

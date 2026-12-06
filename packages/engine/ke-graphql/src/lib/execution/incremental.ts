@@ -20,12 +20,7 @@ import {
   parse,
   validate,
 } from "graphql";
-import {
-  isValidatedStoreSchema,
-  refusalError,
-  refusalFor,
-  selectsOnlyTheReport,
-} from "../gate/index.js";
+import { readsStoreData, refusalError, refusalFor } from "../gate/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import type {
   IncrementalResults,
@@ -73,8 +68,8 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * a plain ExecutionResult. Syntax errors, and a document the schema does not
  * validate, come back as an errors-only result, matching graphql(); a
  * `document` passed in is taken as already validated (the HTTP handler's).
- * A schema that promises required fields non-null answers a store it cannot
- * serve with one STORE_NOT_CONFORMING error and no data (its resolvers
+ * A store that enforces its shapes and cannot be served now is answered
+ * with one STORE_NOT_CONFORMING error and no data (the schema's resolvers
  * refuse too, for any other executor).
  *
  * @note Impure — resolvers read the store through the context's loaders
@@ -116,19 +111,22 @@ export const executeLocal = async (
           executionArgs,
         )) as LocalExecutionResult)
       : execute(executionArgs);
-  if (!isValidatedStoreSchema(args.schema)) {
+  // An operation that reads no data runs as it is, without waiting for a
+  // lazy store: what it reads is the report or the compiled definitions.
+  if (!readsStoreData(args.schema, document)) {
     return run();
   }
-  // A schema that promises required fields non-null serves only a store
-  // that conforms now and did not reload while the operation ran: anything
-  // else answers one error and no data, unless the operation reads only the
-  // report and introspection. The result is drained before the second look,
-  // so @defer and @stream payloads arrive together.
-  const store = await args.contextValue.store;
-  const reportOnly = selectsOnlyTheReport(args.schema, document);
-  const refused = async () =>
-    reportOnly ? undefined : refusalFor(store, args.schema, args.contextValue);
-  const before = await refused();
+  // A store that enforces its shapes is served only while it conforms and
+  // did not reload while the operation ran: anything else answers one error
+  // and no data. The result is drained before the second look, so @defer
+  // and @stream payloads arrive together. A context with no store (a
+  // custom schema) has nothing to gate.
+  const store = await args.contextValue?.store;
+  if (store?.validationMode !== "enforce") {
+    return run();
+  }
+  const refused = () => refusalFor(store, args.contextValue);
+  const before = refused();
   if (before) {
     return { errors: [refusalError(before, args.schema)] };
   }
@@ -136,7 +134,7 @@ export const executeLocal = async (
   const result = isIncrementalResults(executed)
     ? await mergeIncremental(executed)
     : executed;
-  const after = await refused();
+  const after = refused();
   return after ? { errors: [refusalError(after, args.schema)] } : result;
 };
 

@@ -12,7 +12,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { createTestStore } from "@canonical/ke/testing";
 import { GraphQLString, graphql } from "graphql";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -360,35 +359,6 @@ describe("createSchemaPlugin", () => {
     // Artifact boot skips printSchema — empty SDL is the fast-path marker.
     expect(api?.sdl).toBe("");
     expect(api?.schema.getType("Thing")).toBeDefined();
-  });
-
-  it("compiles live when the artifact was read under another validation mode", async () => {
-    const probe = await createTestStore({
-      ttl: MINIMAL_TTL,
-      prefixes: PREFIXES,
-    });
-    cleanups.push(probe.cleanup);
-    const artifact = JSON.parse(
-      serializeExtraction(
-        (await compile(probe.store)).extraction,
-        hashSources([MINIMAL_TTL]),
-      ),
-    );
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const store = await createStore({
-      sources: [{ content: MINIMAL_TTL, graph: DEFINITIONS_GRAPH }],
-      prefixes: PREFIXES,
-      validation: "enforce",
-      plugins: [createSchemaPlugin({ extraction: artifact })],
-    });
-    cleanups.push(() => store.dispose());
-    const api = store.api<SchemaPluginApi>("ke-graphql");
-    // A live compile prints its SDL; the artifact's would be empty.
-    expect(api?.sdl).toContain("# validated-store: true");
-    expect(warn.mock.calls.flat().join(" ")).toContain(
-      'under validation "off"',
-    );
-    warn.mockRestore();
   });
 
   it("keeps using a fresh artifact across a reload (no fingerprint drift)", async () => {

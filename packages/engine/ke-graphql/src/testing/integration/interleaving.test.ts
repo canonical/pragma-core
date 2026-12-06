@@ -1,8 +1,9 @@
 // =============================================================================
 // A reload that lands anywhere inside an operation: before each store call
 // of several queries in turn, on the raw path (graphql-js execute) and
-// through executeLocal. Every answer is complete data from one graph, or
-// the refusal; never a null in a non-null field, never a silent partial.
+// through executeLocal, over a store that enforces its shapes. Every answer
+// is complete data from one graph, or the refusal; never a silent partial
+// answer mixing two graphs.
 // =============================================================================
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -77,7 +78,7 @@ const expectWholeOrRefused = (answer: ExecutionResult) => {
 };
 
 describe("a reload inside an operation", () => {
-  it("never answers a null in a non-null field, nor a silent partial answer", async () => {
+  it("answers from one graph or refuses, never a silent partial answer", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ke-graphql-interleaving-"));
     const file = join(dir, "graph.ttl");
     let k = 0;

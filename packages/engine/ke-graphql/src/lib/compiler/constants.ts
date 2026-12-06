@@ -75,11 +75,11 @@ export const XSD_PATTERN = `${XSD}pattern`;
  * own SHACL queries, which ignored severity, deactivation and implicit class
  * targets: the same sources would compile to a different schema.
  *
- * 4 — the extraction records the store's `validationMode` (under
- * `"enforce"` required fields are non-null and nothing is inferred from
- * data), `undeclaredSubclasses` and `definedInstances`, and a row marks a shape whose
- * sh:defaultValue or sh:values stands in for a missing value. A v3 artifact
- * has none of the three, and would promote fields a v4 one keeps nullable.
+ * 4 — a shape's group is its stable identity (a named group's IRI, a
+ * blank group's `urn:ke:group:<digest>`), and blank groups are kept; with
+ * a definitions graph every definition and shape row is read from that
+ * graph alone. A v3 artifact has no blank group, and may hold definitions
+ * the data stated.
  */
 export const ARTIFACT_VERSION = 4;
 
@@ -101,13 +101,6 @@ export const ARTIFACT_VERSION = 4;
  * only change is this constant.
  */
 export const GRAPHQL_SCHEMA_SPEC = "1";
-
-/**
- * The SHACL version the shapes are read under: the knowledge engine's
- * default, the one a store that validates itself follows. Stamped into the
- * SDL header as `shacl-profile`.
- */
-export const SHACL_PROFILE = "shacl-1.2";
 
 /** Default projection mode (see SchemaPluginOptions.mode). */
 export const DEFAULT_MODE = "annotated";

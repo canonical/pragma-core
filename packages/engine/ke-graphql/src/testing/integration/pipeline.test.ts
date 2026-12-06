@@ -353,6 +353,7 @@ describe("ds-realistic fixture", () => {
         "ds:hasModifier": { graphqlName: "modifiers" },
         "ds:implementsBlock": { inverse: { graphqlName: "implementations" } },
       },
+      nonNullOverrides: { Component: ["name"] },
     });
     expect(result.schema).toBeDefined();
     const component = result.schema.getType("Component") as GraphQLObjectType;
@@ -364,8 +365,8 @@ describe("ds-realistic fixture", () => {
         .map((i) => i.name)
         .sort(),
     ).toEqual(["Entity", "Node", "UIBlock", "UIElement"]);
-    // nullable: the store does not enforce its shapes
-    expect(String(fields.name?.type)).toBe("String");
+    // non-null override
+    expect(String(fields.name?.type)).toBe("String!");
     // custom-mapped names, connection-wrapped
     expect(String(fields.modifierFamilies?.type)).toBe(
       "ModifierFamilyConnection!",
@@ -512,6 +513,7 @@ describe("determinism", () => {
         "ds:hasModifier": { graphqlName: "modifiers" },
         "ds:implementsBlock": { inverse: { graphqlName: "implementations" } },
       },
+      nonNullOverrides: { Component: ["name"] },
     };
     const first = await compileFixture(DS_REALISTIC_TTL, options);
     const second = await compileFixture(DS_REALISTIC_TTL, options);
@@ -627,9 +629,10 @@ describe("graphql: annotation fatality", () => {
     expect(annotated.sdl).toBe(plain.sdl);
   });
 
-  it("binds graphql:name end to end: roots, connection pair, and nullability follow", async () => {
+  it("binds graphql:name and graphql:nonNull end to end: roots, connection pair, and nullability follow", async () => {
     const result = await compileFixture(`${MINIMAL_TTL}
 <http://example.org/Thing> <${GRAPHQL_NS}name> "Item" .
+<http://example.org/name> <${GRAPHQL_NS}nonNull> true .
 `);
     expect(result.schema.getType("Item")).toBeDefined();
     expect(result.schema.getType("Thing")).toBeUndefined();
@@ -638,10 +641,11 @@ describe("graphql: annotation fatality", () => {
     expect(result.sdl).toContain("item(uri: String!): Item");
     expect(result.sdl).toContain("items(");
     expect(result.sdl).toContain("ItemConnection");
+    // graphql:nonNull promoted the field with no config at all.
     const itemBlock = /type Item implements Node \{[^}]*\}/.exec(
       result.sdl,
     )?.[0];
-    expect(itemBlock).toContain("name: String\n");
+    expect(itemBlock).toContain("name: String!");
     expect(itemBlock).toContain("count: Int\n");
   });
 });

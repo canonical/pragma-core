@@ -65,29 +65,12 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
     // resolve and are filtered at runtime — the data contradicts the mapping.
     // (The automatic abstract heuristic can't trigger this: it only marks a
     // class abstract when it has zero instances.)
-    // On a store that enforces its shapes, an instance the definitions
-    // themselves give a class declared abstract would vanish from the
-    // schema: that is known before any data loads, so it refuses the
-    // compile. (An instance in the data refuses the store instead.)
-    if (
-      node.isAbstract &&
-      ir.extraction.validationMode === "enforce" &&
-      ir.extraction.definedInstances.some(([uri]) => uri === node.uri)
-    ) {
-      push({
-        severity: "error",
-        code: "V015",
-        message: `${getLocalName(node.uri)} is declared abstract but the definitions give it a direct instance, which no type of the schema could serve — declare it graphql:abstract false, or give the instance a concrete subclass as its type`,
-        source: node.uri,
-      });
-    } else if (
-      node.isAbstract &&
-      (ir.extraction.instanceStats.get(node.uri)?.total ?? 0) > 0
-    ) {
+    const abstractStats = ir.extraction.instanceStats.get(node.uri);
+    if (node.isAbstract && (abstractStats?.total ?? 0) > 0) {
       push({
         severity: "warning",
         code: "V015",
-        message: `${getLocalName(node.uri)} is marked abstract but has ${ir.extraction.instanceStats.get(node.uri)?.total} direct instance(s) — those instances will not resolve (a store that enforces its shapes refuses to serve them)`,
+        message: `${getLocalName(node.uri)} is marked abstract but has ${abstractStats?.total} direct instance(s) — those instances will not resolve`,
         source: node.uri,
       });
     }

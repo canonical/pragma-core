@@ -48,8 +48,6 @@ export interface FieldPlan {
   args?: Record<string, { type: "String" | "Int" | "ID"; required: boolean }>;
   resolve?: GraphQLFieldResolver<EntityValue, CompilerContext>;
   description?: string;
-  /** A required field made non-null on a store that enforces its shapes. */
-  promoted?: boolean;
 }
 
 /** The plan for one GraphQL object type. */
@@ -93,7 +91,7 @@ const buildTypeRef = (field: MappedField): TypeRef => ({
   base: field.type.name,
   kind: field.type.kind === "scalar" ? "scalar" : "named",
   list: field.list,
-  nonNull: !field.nullable,
+  nonNull: field.nonNull || !field.nullable,
 });
 
 /** Create the resolve function for a mapped field from its template. */
@@ -145,7 +143,6 @@ export default function emit(mapped: MappedIR): PassResult<SchemaPlan> {
         resolve: createResolver(field),
         description,
         ...(field.lang ? { langArgs: true } : {}),
-        ...(!field.nullable && !field.list ? { promoted: true } : {}),
       });
     }
     return plans;

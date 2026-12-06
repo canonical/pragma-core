@@ -44,7 +44,7 @@ export const SH = "http://www.w3.org/ns/shacl#";
 export const GRAPHQL = "https://pragma.canonical.com/graphql#";
 
 /**
- * The twelve `graphql:` vocabulary terms this compiler binds (v1).
+ * The thirteen `graphql:` vocabulary terms this compiler binds (v1).
  * Key = local name, value = absolute term IRI. The extraction probe matches
  * exactly these IRIs; an unrecognized local name in the namespace is
  * captured anyway and diagnosed at resolution (A004).
@@ -52,6 +52,7 @@ export const GRAPHQL = "https://pragma.canonical.com/graphql#";
 export const GRAPHQL_TERMS = {
   name: `${GRAPHQL}name`,
   singular: `${GRAPHQL}singular`,
+  nonNull: `${GRAPHQL}nonNull`,
   abstract: `${GRAPHQL}abstract`,
   embeddable: `${GRAPHQL}embeddable`,
   inverse: `${GRAPHQL}inverse`,

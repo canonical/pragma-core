@@ -1,5 +1,3 @@
-import type { Store } from "@canonical/ke";
-import { bindSchema } from "../gate/index.js";
 import extract from "./extract.js";
 import runPasses from "./runPasses.js";
 import type {
@@ -27,15 +25,7 @@ export default async function compile(
   options: SchemaPluginOptions = {},
 ): Promise<CompilerResult> {
   const extracted = await extract(source);
-  const result = runPasses(extracted.output, options, {
+  return runPasses(extracted.output, options, {
     diagnostics: extracted.diagnostics,
   });
-  // A store (not a plugin hook's context) has its run in sight: the schema
-  // serves that run, and refuses a newer one it was not compiled for.
-  bindSchema(
-    result.schema,
-    source as Store,
-    (source as Partial<Store>).validation,
-  );
-  return result;
 }

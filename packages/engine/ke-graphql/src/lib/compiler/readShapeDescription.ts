@@ -93,10 +93,6 @@ const readFacts = (
     // the same on every load.
     group: shape.group,
     defaultValue: lexical(shape.defaultValues.at(0)),
-    defaulted:
-      shape.defaultValues.length > 0 || shape.values.length > 0
-        ? (true as const)
-        : undefined,
   };
   return Object.fromEntries(
     Object.entries(facts).filter(([, value]) => value !== undefined),

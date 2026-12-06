@@ -5,7 +5,6 @@ import compose from "./compose.js";
 import createContextFactory from "./createContextFactory.js";
 import emit from "./emit.js";
 import map from "./map.js";
-import removedNonNullMessage from "./removedNonNullMessage.js";
 import type { CompilerResult, SchemaPluginOptions } from "./types.js";
 import validate from "./validate.js";
 import wireRelay from "./wireRelay.js";
@@ -32,17 +31,6 @@ export default function runPasses(
   }: { diagnostics?: Diagnostic[]; skipValidation?: boolean } = {},
 ): CompilerResult {
   const diagnostics: Diagnostic[] = [...seed];
-  if ("nonNullOverrides" in options) {
-    diagnostics.push({
-      severity: "error",
-      code: "A009",
-      message: removedNonNullMessage(
-        "The nonNullOverrides option",
-        "<property>",
-      ),
-      phase: "build",
-    });
-  }
 
   const built = build(extraction, options.mappings, options.mode);
   diagnostics.push(...built.diagnostics);
@@ -68,8 +56,6 @@ export default function runPasses(
     revision: options.revision,
     prefixing: options.prefixing,
     validationReport: options.validationReport,
-    validatedStore: extraction.validationMode === "enforce",
-    shapesDigest: extraction.shapesDigest,
   });
   diagnostics.push(...composed.diagnostics);
 

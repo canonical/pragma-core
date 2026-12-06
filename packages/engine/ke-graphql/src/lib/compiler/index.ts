@@ -19,9 +19,4 @@ export { default as compile } from "./compile.js";
 export { default as compileFromExtraction } from "./compileFromExtraction.js";
 export { ARTIFACT_VERSION } from "./constants.js";
 export { default as createContextFactory } from "./createContextFactory.js";
-export {
-  default as decidePromotion,
-  type PromotionFacts,
-  type PromotionVerdict,
-} from "./decidePromotion.js";
 export type * from "./types.js";

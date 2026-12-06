@@ -5,7 +5,6 @@
 # validated-store: false
 # revision: 0
 # prefixing: none
-# shacl-profile: shacl-1.2
 
 type Bar implements Node {
   """The entity's absolute IRI — the primary key."""
