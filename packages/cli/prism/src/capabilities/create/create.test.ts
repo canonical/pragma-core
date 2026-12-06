@@ -176,6 +176,27 @@ describe("create — preview, run and undo", () => {
     expect(existsSync(join(dir, "notes/w/NOTE.md"))).toBe(false);
   });
 
+  it("reports a real run in every output format", async () => {
+    const plain = await runIn(freshCwd(), PLAIN);
+    expect(plain.stdout).toContain("Created with note/plain v1.0.0.");
+    expect(plain.stdout).toContain("  + notes/w/NOTE.md");
+
+    const llm = await runIn(freshCwd(), PLAIN, YES, "note", {
+      ...TEST_FLAGS,
+      llm: true,
+      format: "llm",
+    });
+    expect(llm.stdout).toContain("# create — note/plain");
+    expect(llm.stdout).toContain("- `notes/w/NOTE.md`");
+
+    const json = await runIn(freshCwd(), PLAIN, YES, "note", JSON_FLAGS);
+    expect(JSON.parse(json.stdout ?? "{}").data).toMatchObject({
+      generator: { name: "note/plain", version: "1.0.0" },
+      answers: { notePath: "notes/w", title: "Widget" },
+      warnings: [],
+    });
+  });
+
   it("rejects an unknown or missing choice with INVALID_INPUT", () => {
     const runtime = {
       ...bootRuntime(TEST_FLAGS, freshCwd()),
