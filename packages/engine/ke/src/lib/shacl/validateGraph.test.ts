@@ -47,6 +47,20 @@ describe("validateGraph", () => {
     ]);
   });
 
+  it("orders results that differ only in their shape the same on every load", async () => {
+    const ttl = (first: string, second: string) => `
+      ex:a ex:p 1 .
+      ex:s sh:targetNode ex:a ; sh:property ${first}, ${second} .`;
+    const x = '[ sh:path ex:p ; sh:maxCount 0 ; sh:message "x" ]';
+    const y = '[ sh:path ex:p ; sh:maxCount 0 ; sh:message "y" ]';
+    const orders = new Set<string>();
+    for (let load = 0; load < 6; load++) {
+      const report = await validateTurtle(load % 2 ? ttl(x, y) : ttl(y, x));
+      orders.add(report.results.map((r) => r.sourceShapeId).join(" "));
+    }
+    expect(orders.size).toBe(1);
+  });
+
   it("removes a message placeholder that has no value", async () => {
     const report = await validateTurtle(`
       ex:s sh:targetNode ex:a ; sh:sparql [ sh:message "x{?missing}y" ; sh:select "SELECT $this WHERE {}" ] .`);

@@ -1927,4 +1927,29 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     store.dispose();
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it("keeps the report out of a run restricted to focus nodes", async () => {
+    // ex:W flags ex:a, so the report holds a result whose focus is ex:a.
+    const store = await createStore({
+      sources: [
+        {
+          content: `${TTL}\nex:W a sh:NodeShape ; sh:targetNode ex:a ; sh:class ex:Missing .`,
+        },
+      ],
+      validation: "report",
+    });
+    const focus = "http://example.org/a";
+    const recorded = (store.validation?.results ?? [])
+      .filter((r) => r.focus.value === focus)
+      .map((r) => r.component)
+      .sort();
+    const focused = (await store.validate({ focus: [focus] })).results
+      .map((r) => r.component)
+      .sort();
+    expect(recorded).toEqual([
+      "http://www.w3.org/ns/shacl#ClassConstraintComponent",
+    ]);
+    expect(focused).toEqual(recorded);
+    store.dispose();
+  });
 });

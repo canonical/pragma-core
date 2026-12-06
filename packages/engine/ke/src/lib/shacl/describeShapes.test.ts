@@ -282,6 +282,50 @@ describe("describeShapes", () => {
     expect(report.results.map((r) => r.severity)).toEqual([`${SH}Violation`]);
   });
 
+  it("lists shapes, their properties and constraints in an order no blank-node label decides", async () => {
+    const shapes = (order: string[]) => `
+      ex:S sh:targetClass ex:C ;
+        ${order.join(" ;\n        ")} .`;
+    const a = await describeTurtle(
+      shapes([
+        "sh:property [ sh:path ex:p ; sh:minCount 1 ; sh:class ex:K, ex:L ; sh:node [ sh:datatype xsd:string ] ]",
+        "sh:property [ sh:path ex:q ; sh:maxCount 2 ]",
+        'sh:property [ sh:path ex:r ; sh:name "R" ]',
+      ]),
+    );
+    const b = await describeTurtle(
+      shapes([
+        'sh:property [ sh:path ex:r ; sh:name "R" ]',
+        "sh:property [ sh:path ex:q ; sh:maxCount 2 ]",
+        "sh:property [ sh:node [ sh:datatype xsd:string ] ; sh:class ex:L, ex:K ; sh:minCount 1 ; sh:path ex:p ]",
+      ]),
+    );
+    const view = (d: ShapesDescription) => {
+      const byKey = new Map(d.shapes.map((shape) => [shape.key, shape.id]));
+      return d.shapes.map((shape) => ({
+        id: shape.id,
+        properties: shape.properties.map((key) => byKey.get(key)),
+        constraints: shape.constraints.map(
+          (c) =>
+            // A blank parameter's label is load-local; its place is not.
+            `${c.component} ${JSON.stringify(c.parameters).replace(/"value":"[0-9a-f]{32}"/g, '"value":"_"')}`,
+        ),
+      }));
+    };
+    expect(view(a)).toEqual(view(b));
+  });
+
+  it("lists a blank group after named ones, by its labels", async () => {
+    const description = await describeTurtle(`
+      ex:S sh:targetClass ex:C ;
+        sh:property [ sh:path ex:p ; sh:group [ a sh:PropertyGroup ; rdfs:label "Blank" ] ] ;
+        sh:property [ sh:path ex:q ; sh:group ex:named ] .
+      ex:named a sh:PropertyGroup .`);
+    expect(
+      description.groups.map((group) => group.labels[0]?.value ?? group.key),
+    ).toEqual([`<${EX}named>`, "Blank"]);
+  });
+
   it("refuses what the validator refuses", async () => {
     await expect(
       describeTurtle(`ex:a sh:node ex:b . ex:b sh:node ex:a .`),

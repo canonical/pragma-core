@@ -4,9 +4,10 @@ import formatTerm from "./formatTerm.js";
 
 /**
  * The fields that tell validation results apart, most significant first:
- * focus node, path, component, value, source shape, source constraint,
- * severity and messages. Results are ordered by it, and a result's IRI in
- * the validation graph is minted from it.
+ * focus node, path, component, value, source shape (its stable identity,
+ * never a blank-node label), source constraint, severity and messages.
+ * Results are ordered by it; only results about different blank nodes
+ * that say the same thing are ordered by a label, and they are alike.
  */
 export default function readResultKey(result: ValidationResult): string[] {
   const term = (value: Term | undefined) => (value ? formatTerm(value) : "");
@@ -15,7 +16,7 @@ export default function readResultKey(result: ValidationResult): string[] {
     result.path ? compilePath(result.path) : "",
     result.component,
     term(result.value),
-    term(result.sourceShape),
+    result.sourceShapeId,
     term(result.sourceConstraint),
     result.severity,
     result.messages.map(formatTerm).join(" "),

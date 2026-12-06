@@ -68,6 +68,23 @@ function describeConstraint(
   };
 }
 
+/** Keys in the order of their shapes' identities, which no blank-node label decides. */
+const byId = (keys: string[], ids: Map<string, string>): string[] =>
+  [...keys].sort((a, b) => {
+    const [left, right] = [ids.get(a) as string, ids.get(b) as string];
+    return Number(left > right) - Number(left < right);
+  });
+
+/** A constraint's sort key: its component and parameters, blank nodes read as `_`. */
+const constraintKey = (constraint: ConstraintDescription): string =>
+  `${constraint.component} ${Object.entries(constraint.parameters)
+    .map(
+      ([predicate, terms]) =>
+        `${predicate} ${terms.map((t) => (t.termType === "BlankNode" ? "_" : formatTerm(t))).join(" ")}`,
+    )
+    .sort()
+    .join(" ")}`;
+
 /** One shape as data: the model the validator runs, plus the shape's hints. */
 function describeShape(
   graph: GraphIndex,
@@ -88,13 +105,15 @@ function describeShape(
         ? { kind: target.kind, shape: ids.get(target.shape) as string }
         : target,
     ),
-    properties: shape.properties,
-    conditions: shape.conditions,
+    properties: byId(shape.properties, ids),
+    conditions: byId(shape.conditions, ids),
     deactivated: shape.deactivated,
     severity: values("severity").at(0)?.value ?? SH_VIOLATION,
-    constraints: shape.constraints.map((constraint) =>
-      describeConstraint(graph, constraint),
-    ),
+    constraints: shape.constraints
+      .map((constraint) => describeConstraint(graph, constraint))
+      .map((constraint) => ({ constraint, key: constraintKey(constraint) }))
+      .sort((a, b) => Number(a.key > b.key) - Number(a.key < b.key))
+      .map(({ constraint }) => constraint),
     names: sortTerms(values("name")),
     descriptions: sortTerms(values("description")),
     ...(order === undefined ? {} : { order }),
@@ -135,9 +154,11 @@ export default function describeShapes(
   const graph = readShapesGraph(shapes);
   const model = readShapes(graph, profile);
   const ids = readShapeIds(graph, model);
+  // Shapes in the order of their identities, groups in the order of their
+  // IRIs (a blank group after them, by its labels): never by a load-local label.
   const described = [...model.values()]
     .map((shape) => describeShape(graph, shape, ids))
-    .sort(byKey);
+    .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id));
   const groups = new Map<string, Term>();
   for (const shape of model.values()) {
     const group = graph.findObjects(shape.term, `${SH}group`).at(0);
@@ -148,6 +169,14 @@ export default function describeShapes(
     shapes: described,
     groups: [...groups.values()]
       .map((term) => describeGroup(graph, term))
-      .sort(byKey),
+      .map((group) => ({
+        group,
+        key:
+          group.term.termType === "BlankNode"
+            ? `\uffff${group.labels.map(formatTerm).join(" ")}`
+            : group.key,
+      }))
+      .sort((a, b) => Number(a.key > b.key) - Number(a.key < b.key))
+      .map(({ group }) => group),
   };
 }

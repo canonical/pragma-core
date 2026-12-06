@@ -265,7 +265,15 @@ const report = await store.validate({ shapes: ["./shapes.ttl"] });
 // }]
 ```
 
-Results come in a stable order: by focus node, path, component, value and source shape.
+Results come in a stable order: by focus node, path, component, value and source shape (by its stable identity, so the order is the same on every load).
+
+Validate only some nodes by naming them; every other option keeps its meaning:
+
+```typescript
+const report = await store.validate({
+  focus: ["https://ds.canonical.com/global.component.button"],
+});
+```
 
 The options:
 

@@ -820,9 +820,9 @@ export interface PropertyGroupDescription {
 export interface ShapesDescription {
   /** The profile the shapes were read under. */
   profile: ShaclProfileName;
-  /** Every shape, ordered by key. */
+  /** Every shape, ordered by its stable identity (`id`). */
   shapes: ShapeDescription[];
-  /** Every group a shape names, ordered by key. */
+  /** Every group a shape names, ordered by IRI (blank groups last, by label). */
   groups: PropertyGroupDescription[];
 }
 
