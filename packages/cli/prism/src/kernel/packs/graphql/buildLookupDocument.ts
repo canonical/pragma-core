@@ -4,8 +4,9 @@
  *
  * The compiler — not the pack author — writes the GraphQL: pack declarations
  * name RDF properties, and this module maps each onto the OWL-derived schema
- * using the same naming rules the ke-graphql compiler applied (strip `has`/`is`,
- * pluralize for multi-valued fields — see {@link ./nameMap}).
+ * using the naming rules the ke-graphql compiler applied (strip `has`/`is`,
+ * pluralize for multi-valued fields), imported from the compiler's own
+ * `@canonical/ke-graphql/naming` subpath so the two can never disagree.
  *
  * Missing-name semantics mirror the SPARQL path's OPTIONAL clauses: a DERIVED
  * name that maps onto no schema field anywhere simply drops out of the document
@@ -18,11 +19,13 @@
  * and names read from the compiled schema; the entity IRI travels via
  * `variableValues.uri`, never string interpolation.
  *
- * Ported from #856; retargeted onto graphql-js `GraphQLSchema` (referenced as an
- * inline type — this module has no runtime `graphql`/`ke-graphql` import, so it
- * stays off the storeless fast path).
+ * Retargeted onto graphql-js `GraphQLSchema` (referenced as an inline type). Its
+ * one runtime import from ke-graphql is the `naming` subpath, which holds pure
+ * string functions and loads neither the compiler nor a store, so the module
+ * stays off the storeless fast path.
  */
 
+import { pluralize, stripVerbPrefix } from "@canonical/ke-graphql/naming";
 import { PragmaError } from "../../error/index.js";
 import { activeExpands, activeFields } from "../sparql/buildLookupQuery.js";
 import type {
@@ -32,7 +35,7 @@ import type {
   PackNestedExpand,
 } from "../types.js";
 import { expandIsSparql, isNestedExpand } from "../types.js";
-import { MAX_PAGE_SIZE, pluralize, stripVerbPrefix } from "./nameMap.js";
+import { MAX_PAGE_SIZE } from "./constants.js";
 
 type GraphQLSchema = import("graphql").GraphQLSchema;
 

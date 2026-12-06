@@ -192,6 +192,26 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     }
   });
 
+  // The one ke-graphql entry the static graph may reach is the `naming`
+  // subpath: pure string functions the lookup-document generator shares with
+  // the compiler, so a derived field name is the name the schema has. It
+  // loads no compiler, store or WASM, so it keeps the fast paths light.
+  it("capabilities/index reaches ke-graphql only through its naming subpath (PROTECTED)", () => {
+    const graph = staticImportGraph(resolve(here, "index.ts"));
+    const specifiers = new Set<string>();
+    for (const file of graph) {
+      const source = readFileSync(file, "utf-8");
+      for (const match of source.matchAll(
+        /from\s*["'](@canonical\/ke-graphql[^"']*)["']/g,
+      )) {
+        specifiers.add(match[1] as string);
+      }
+    }
+    expect(
+      [...specifiers].every((s) => s === "@canonical/ke-graphql/naming"),
+    ).toBe(true);
+  });
+
   // The create surface's registration machinery — summon-core's projection
   // helpers, its Commander adapter, and Commander itself — must stay behind
   // the mount's dynamic import: `--help` and `__complete` both import this
