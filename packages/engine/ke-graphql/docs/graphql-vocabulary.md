@@ -124,7 +124,8 @@ ex:author  graphql:singular true .
 ```
 
 `singular` forces one value where the default would emit a list. There is no term for non-null: a
-requirement is a SHACL shape, and it makes a field non-null on a store that enforces its shapes. A
+requirement is a SHACL shape, and it makes a field non-null on a store that enforces its shapes.
+`graphql:nonNull` refuses the compile (`A009`), showing the shape to write instead. A
 SHACL cardinality that already implies the same answer needs no annotation, and where both speak the
 precedence is
 custom → `graphql:singular` → `owl:FunctionalProperty` → `owl:cardinality` → SHACL `sh:maxCount` at
