@@ -1,7 +1,7 @@
 {
   "name": "@canonical/catalogue-example",
   "description": "An example knowledge-graph package: a small product catalogue written in a subset of the Schema.org vocabulary, with its shapes and display rules. Private; never published.",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "private": true,
   "type": "module",
   "author": {
@@ -29,10 +29,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@canonical/biome-config": "^0.50.0",
-    "@canonical/ke": "^0.50.0",
-    "@canonical/ke-graphql": "^0.50.0",
-    "@canonical/typescript-config": "^0.50.0",
+    "@canonical/biome-config": "^0.51.0",
+    "@canonical/ke": "^0.51.0",
+    "@canonical/ke-graphql": "^0.51.0",
+    "@canonical/typescript-config": "^0.51.0",
     "@types/node": "^26.4.1",
     "typescript": "^7.0.2",
     "vitest": "^5.0.0"
