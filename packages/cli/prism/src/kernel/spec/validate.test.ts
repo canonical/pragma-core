@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixtureModule } from "../../testing/fixtures/fixtureCapability.js";
+import { fixtureModule } from "../../testing/fixtures/syntheticModules.js";
 import type { CapabilityModule } from "./types.js";
 import { validateModule } from "./validate.js";
 

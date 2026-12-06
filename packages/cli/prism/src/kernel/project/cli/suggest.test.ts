@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { capabilities } from "../../../capabilities/index.js";
-import { fixtureModule } from "../../../testing/fixtures/fixtureCapability.js";
+import { fixtureModule } from "../../../testing/fixtures/syntheticModules.js";
 import {
   curatedSuggestions,
   nounVerbMap,

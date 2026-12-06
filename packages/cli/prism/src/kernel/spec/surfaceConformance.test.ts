@@ -15,7 +15,7 @@ const [
   { assertConforms, deepEqual },
   { capabilities },
 ] = await Promise.all([
-  import("../../testing/fixtures/fixtureCapability.js"),
+  import("../../testing/fixtures/syntheticModules.js"),
   import("./emitSurface.js"),
   import("./surfaceConformance.js"),
   import("../../capabilities/index.js"),

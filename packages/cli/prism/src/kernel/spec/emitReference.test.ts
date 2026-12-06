@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   fixtureModule,
   fixtureReferenceModule,
-} from "../../testing/fixtures/fixtureCapability.js";
+} from "../../testing/fixtures/syntheticModules.js";
 import { ERROR_CODES } from "../error/constants.js";
 import { emitReference } from "./emitReference.js";
 
@@ -79,8 +79,8 @@ describe("emitReference", () => {
       expect(commands).toContain("- Store: storeless.");
       expect(commands).toContain("- MCP: exposed as the `gizmo_scan` tool.");
       // A note becomes a trailing comment; a noteless example stays bare.
-      expect(commands).toContain("pragma gizmo scan  # scan everything");
-      expect(commands).toContain("pragma gizmo scan alpha --mode slow");
+      expect(commands).toContain("recipes gizmo scan  # scan everything");
+      expect(commands).toContain("recipes gizmo scan alpha --mode slow");
     });
 
     it("marks a store-backed destructive mutation's CLI attributes", () => {
