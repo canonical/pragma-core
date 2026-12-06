@@ -2,12 +2,13 @@
  * The conformance corpus: a small graph, and the slots every provider must
  * answer identically for each of its nodes. Data, not logic.
  *
- * Each node pins one rule of the contract: the label tiers (`rdfs:label`,
- * `skos:prefLabel`, a class's own `name` then `title` property), the
- * description tiers, languages, the nearest-ancestor rule and its IRI
+ * The required part pins the contract's rules: the label tiers (`rdfs:label`,
+ * `skos:prefLabel`), the description tiers, languages, a class named alike in
+ * `category` and in its own title, the nearest-ancestor rule and its IRI
  * tie-break, a subclass rule that yields nothing falling back to the default,
  * a node that names itself, a reference that names nothing, multi-valued
- * properties and lexical order.
+ * properties and lexical order among string literals. The optional part pins
+ * what a provider convenience adds, for a provider that implements it.
  */
 
 import type {
@@ -44,7 +45,9 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
   classes: [
     {
       iri: c("Thing"),
-      labels: { "": "Thing", fr: "Chose" },
+      // English, French and untagged: the class answers each language with
+      // its own label, in category and in its own title alike.
+      labels: { fr: "Chose", en: "Thing", "": "Thing (untagged)" },
       superclasses: [],
       rules: { statusFrom: c("state"), locationFrom: c("place") },
     },
@@ -196,8 +199,12 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       },
     },
   ],
-  expected: {
+  required: {
     [c("a")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
       label: "A",
       labelFr: "Ah",
       category: "Thing",
@@ -216,6 +223,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       version: null,
     },
     [c("b")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
       label: "B",
       labelFr: "B",
       category: "Thing",
@@ -231,6 +242,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       version: null,
     },
     [c("both")]: {
+      classTitle: "Both",
+      classTitleFr: "Both",
+      classLabel: "Both",
+      classLabelFr: "Both",
       label: "Both one",
       labelFr: "Both one",
       category: "Both",
@@ -244,6 +259,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       version: null,
     },
     [c("over")]: {
+      classTitle: "Overrider",
+      classTitleFr: "Overrider",
+      classLabel: "Overrider",
+      classLabelFr: "Overrider",
       label: "Over",
       labelFr: "Over",
       category: "Overrider",
@@ -258,33 +277,11 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       status: null,
       version: null,
     },
-    [c("named")]: {
-      label: "By name",
-      labelFr: "By name",
-      category: "Thing",
-      categoryFr: "Chose",
-      description: "A summary",
-      descriptionFr: "A summary",
-      facts: [fact(c("description"), "A description")],
-      location: null,
-      parent: null,
-      status: null,
-      version: null,
-    },
-    [c("titled")]: {
-      label: "By title",
-      labelFr: "By title",
-      category: "Thing",
-      categoryFr: "Chose",
-      description: null,
-      descriptionFr: null,
-      facts: [],
-      location: null,
-      parent: null,
-      status: null,
-      version: null,
-    },
     [c("pref")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
       label: "Preferred",
       labelFr: "Preferred",
       category: "Thing",
@@ -298,6 +295,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       version: null,
     },
     [c("dangling")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
       label: "Dangling",
       labelFr: "Dangling",
       category: "Thing",
@@ -312,6 +313,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       version: null,
     },
     [c("versioned")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
       label: "versioned",
       labelFr: "versioned",
       category: "Thing",
@@ -325,6 +330,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       version: fact(`${OWL}versionInfo`, "2"),
     },
     [c("defined")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
       label: "defined",
       labelFr: "defined",
       category: "Thing",
@@ -338,6 +347,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       version: null,
     },
     [c("ruled")]: {
+      classTitle: "Ruled",
+      classTitleFr: "Ruled",
+      classLabel: "Ruled",
+      classLabelFr: "Ruled",
       label: "Ruled title",
       labelFr: "Ruled title",
       category: "Ruled",
@@ -349,6 +362,44 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       parent: null,
       status: null,
       version: fact(c("count"), "7"),
+    },
+  },
+  optional: {
+    localNameTiers: {
+      [c("named")]: {
+        classTitle: "Thing",
+        classTitleFr: "Chose",
+        classLabel: "Thing",
+        classLabelFr: "Chose",
+        label: "By name",
+        labelFr: "By name",
+        category: "Thing",
+        categoryFr: "Chose",
+        description: "A summary",
+        descriptionFr: "A summary",
+        facts: [fact(c("description"), "A description")],
+        location: null,
+        parent: null,
+        status: null,
+        version: null,
+      },
+      [c("titled")]: {
+        classTitle: "Thing",
+        classTitleFr: "Chose",
+        classLabel: "Thing",
+        classLabelFr: "Chose",
+        label: "By title",
+        labelFr: "By title",
+        category: "Thing",
+        categoryFr: "Chose",
+        description: null,
+        descriptionFr: null,
+        facts: [],
+        location: null,
+        parent: null,
+        status: null,
+        version: null,
+      },
     },
   },
 };

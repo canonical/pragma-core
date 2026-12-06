@@ -81,14 +81,21 @@ ancestor. Where no rule is stated, a standard-vocabulary default answers.
 
 | Slot | Rule | Default with no rule |
 | --- | --- | --- |
-| `label` | `graphql:titleFrom` | the total `_meta.title` chain |
-| `category` | none | the `rdfs:label` of the node's most specific class in the requested language, else its local name |
+| `label` | `graphql:titleFrom`, `graphql:labelFrom` | `rdfs:label`, then `skos:prefLabel`, then the local name |
+| `category` | none | the `rdfs:label` of the node's most specific class in the requested language, else its local name — the same name the class's own `_meta.title` gives |
 | `description` | `graphql:commentFrom`, `graphql:definitionFrom` | `rdfs:comment`, then `skos:definition`, then `dcterms:description`, else null |
 | `facts` | presentation hints, once providers read them | the single-valued literal properties, by field name, without the ones that answered `label` and `description`, cut to `first` |
 | `location` | `graphql:locationFrom` | null |
 | `parent` | `graphql:parentFrom` | `skos:broader`, then `dcterms:isPartOf`, else null |
 | `status` | `graphql:statusFrom` | null |
 | `version` | `graphql:versionFrom` | `owl:versionInfo`, else null |
+
+These are the contract's **required** rules, with the nearest-ancestor rule and its IRI tie-break,
+language selection (exact tag, else untagged, else the least tag's), null and cycle behaviour, and,
+among several string literals, the least by code-point order of the lexical form. A provider may add
+**optional** conveniences of its own: the compiled provider labels a node with no labelling predicate
+from its class's own String property named `name`, then `title`, and describes it from one named
+`summary`, then `description`.
 
 A slot's rule heads its chain and its default follows, so an instance that lacks the named property
 still answers from the default. `EntityFact.name` is the name the property answers to on the node's class,
@@ -168,7 +175,9 @@ Two providers that each satisfy the schema can still answer different slots for 
 provider must answer for each node: the label and description tiers, languages, the
 nearest-ancestor rule and its IRI tie-break, a subclass rule that yields nothing falling back to
 the default, a node naming itself, a reference naming nothing, multi-valued properties and lexical
-order. They are in the package's `./testing` entry, for a provider's tests; the main entry keeps
+order. The corpus has a required part every provider must answer, and an optional part per
+convenience, which a provider checks only when it implements it (`localNameTiers`). They are in the
+package's `./testing` entry, for a provider's tests; the main entry keeps
 the contract and its check. A provider loads the corpus in its own form and runs:
 
 ```ts
@@ -178,14 +187,16 @@ import {
   checkCorpusSlots,
 } from "@canonical/prism-contract/testing";
 
-await checkCorpusSlots(execute); // [] when every slot matches
+await checkCorpusSlots(execute); // [] when every required slot matches
+await checkCorpusSlots(execute, { optional: ["localNameTiers"] }); // and the option
 await checkContractFields(execute, sample); // [] when every contract field answers
 ```
 
 `execute` takes an operation's text and variables and returns the execution result. A fact's name
-is the one thing left to the provider: the corpus compares it with the provider's own
-`ClassProperty.name` for the property. The engine (`@canonical/ke-graphql`, compiled from the corpus
-as Turtle) and the hand-written example both run it in their tests.
+is the provider's own: the corpus reads it from the provider's `_meta.fields` and checks that the
+facts come by that name, so a provider whose names differ from local names still passes. The engine (`@canonical/ke-graphql`, compiled from the corpus
+as Turtle, with the local-name tiers) and the hand-written example (required part only) both run it
+in their tests.
 
 ## Where the check runs
 

@@ -347,10 +347,8 @@ export const createExampleProvider = (
   /** `_meta.title`: the label slot reads the same chain. */
   const titleOf = (source: MetaSource, lang: string): string =>
     resolveTitle(
-      selectSpeaking(
-        source,
-        selectChains(lineageOf(source.cls), propertyByUri).title,
-      )?.literals,
+      selectSpeaking(source, selectChains(lineageOf(source.cls)).title)
+        ?.literals,
       lang,
       source.uri,
       source.typename,
@@ -358,7 +356,7 @@ export const createExampleProvider = (
 
   function slotsView(source: MetaSource): View {
     const lineage = lineageOf(source.cls);
-    const chains = selectChains(lineage, propertyByUri);
+    const chains = selectChains(lineage);
     const pointer = (chain: readonly string[]) => pointerOf(source, chain);
     return {
       label: (args: LangArgs) => titleOf(source, args.lang),
@@ -397,7 +395,7 @@ export const createExampleProvider = (
   }
 
   function metaView(source: MetaSource): View {
-    const chains = selectChains(lineageOf(source.cls), propertyByUri);
+    const chains = selectChains(lineageOf(source.cls));
     const literals = (chain: readonly string[]) =>
       selectSpeaking(source, chain)?.literals;
     return {

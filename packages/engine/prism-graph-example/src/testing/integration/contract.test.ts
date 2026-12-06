@@ -73,7 +73,7 @@ describe("every contract field answers", () => {
 });
 
 describe("the conformance corpus", () => {
-  it("serves every slot of every node exactly as the corpus expects", async () => {
+  it("serves every slot the corpus requires, with no optional convenience", async () => {
     expect(
       await checkCorpusSlots(executor(corpusToDataset(CONFORMANCE_CORPUS))),
     ).toEqual([]);

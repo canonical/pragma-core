@@ -90,51 +90,12 @@ const headed = (
     ? chain
     : [rule, ...chain.filter((predicate) => predicate !== rule)];
 
-/**
- * The lineage's String properties whose lower-cased local name is in
- * `names`, in the order of `names`: the tier a chain falls to when a node
- * asserts none of its standard predicates (a class's own `name` property
- * names its instances).
- */
-const selectNamedProperties = (
-  lineage: readonly ExampleClass[],
-  propertyByUri: ReadonlyMap<string, ExampleProperty>,
-  names: readonly string[],
-): string[] => {
-  const ranked = new Map<string, number>();
-  for (const cp of lineage.flatMap((cls) => cls.properties)) {
-    const property = propertyByUri.get(cp.property);
-    const rank = names.indexOf(localName(cp.property).toLowerCase());
-    if (property?.range === "String" && rank !== -1) {
-      ranked.set(cp.property, rank);
-    }
-  }
-  return [...ranked.entries()]
-    .sort((a, b) => a[1] - b[1])
-    .map(([predicate]) => predicate);
-};
-
 /** Every chain of a class, from the rules its lineage states. */
-export const selectChains = (
-  lineage: readonly ExampleClass[],
-  propertyByUri: ReadonlyMap<string, ExampleProperty>,
-): Chains => {
+export const selectChains = (lineage: readonly ExampleClass[]): Chains => {
   const rule = (name: ExampleRuleName) => selectRule(lineage, name);
-  const named = (names: readonly string[]) =>
-    selectNamedProperties(lineage, propertyByUri, names);
-  const label = headed(rule("labelFrom"), [
-    RDFS_LABEL,
-    SKOS_PREF_LABEL,
-    ...named(["name", "title"]),
-  ]);
-  const comment = headed(rule("commentFrom"), [
-    RDFS_COMMENT,
-    ...named(["summary"]),
-  ]);
-  const definition = headed(rule("definitionFrom"), [
-    SKOS_DEFINITION,
-    ...named(["description"]),
-  ]);
+  const label = headed(rule("labelFrom"), [RDFS_LABEL, SKOS_PREF_LABEL]);
+  const comment = headed(rule("commentFrom"), [RDFS_COMMENT]);
+  const definition = headed(rule("definitionFrom"), [SKOS_DEFINITION]);
   return {
     title: headed(rule("titleFrom"), label),
     label,

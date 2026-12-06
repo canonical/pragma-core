@@ -76,8 +76,16 @@ export interface ConformanceFact {
   readonly node: string | null;
 }
 
-/** Every slot of one node, as every provider must answer it. */
+/**
+ * Every slot of one node, as every provider must answer it, and the title
+ * and label of the node's class (`_meta.type._meta`), which must name the
+ * class exactly as `category` does.
+ */
 export interface ConformanceSlots {
+  readonly classTitle: string;
+  readonly classTitleFr: string;
+  readonly classLabel: string | null;
+  readonly classLabelFr: string | null;
   readonly label: string;
   readonly labelFr: string;
   readonly category: string;
@@ -91,6 +99,20 @@ export interface ConformanceSlots {
   readonly version: ConformanceFact | null;
 }
 
+/**
+ * A provider convenience the contract does not require. `localNameTiers`:
+ * a node with no labelling predicate is labelled from its class's own String
+ * property named `name`, then `title`, and described from one named
+ * `summary`, then `description`.
+ */
+export type ConformanceOption = "localNameTiers";
+
+/** Options of `checkCorpusSlots`. */
+export interface CheckCorpusSlotsOptions {
+  /** The provider conveniences the provider implements, checked as well. */
+  readonly optional?: readonly ConformanceOption[];
+}
+
 /** A small graph, and the slots every provider must answer for each node. */
 export interface ConformanceCorpus {
   /** The namespace every corpus term lives in. */
@@ -100,7 +122,12 @@ export interface ConformanceCorpus {
   readonly classes: readonly ConformanceClass[];
   readonly properties: readonly ConformanceProperty[];
   readonly nodes: readonly ConformanceNode[];
-  readonly expected: Readonly<Record<string, ConformanceSlots>>;
+  /** What every provider must answer, by node. */
+  readonly required: Readonly<Record<string, ConformanceSlots>>;
+  /** What a provider that implements an option must answer, by node. */
+  readonly optional: Readonly<
+    Record<ConformanceOption, Readonly<Record<string, ConformanceSlots>>>
+  >;
 }
 
 /**

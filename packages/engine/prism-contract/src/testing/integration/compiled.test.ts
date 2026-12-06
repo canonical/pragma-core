@@ -216,18 +216,20 @@ describe("the engine answers the conformance corpus", () => {
     return { result, store, cleanup };
   };
 
-  it("serves every slot of every node exactly as the corpus expects", async () => {
+  it("serves every slot of every node exactly as the corpus expects, local-name tiers included", async () => {
     const { result, store, cleanup } = await compileCorpus();
     try {
       const contextValue = result.createContext(store);
       expect(
-        await checkCorpusSlots((source, variableValues) =>
-          graphql({
-            schema: result.schema,
-            source,
-            variableValues,
-            contextValue,
-          }),
+        await checkCorpusSlots(
+          (source, variableValues) =>
+            graphql({
+              schema: result.schema,
+              source,
+              variableValues,
+              contextValue,
+            }),
+          { optional: ["localNameTiers"] },
         ),
       ).toEqual([]);
     } finally {
@@ -246,6 +248,14 @@ describe("the engine answers the conformance corpus", () => {
                 node: {
                   _meta: {
                     fields: [],
+                    type: {
+                      _meta: {
+                        title: "wrong",
+                        titleFr: "wrong",
+                        label: null,
+                        labelFr: null,
+                      },
+                    },
                     slots: {
                       label: "wrong",
                       labelFr: "wrong",
@@ -267,8 +277,9 @@ describe("the engine answers the conformance corpus", () => {
     expect(failures[0]).toBe(`${CONFORMANCE_CORPUS.namespace}a: boom`);
     expect(failures[1]).toBe(`${CONFORMANCE_CORPUS.namespace}b: no node`);
     expect(failures[2]).toContain('"label":"wrong"');
+    // Only the required part: no option was declared.
     expect(failures).toHaveLength(
-      Object.keys(CONFORMANCE_CORPUS.expected).length,
+      Object.keys(CONFORMANCE_CORPUS.required).length,
     );
   });
 });
