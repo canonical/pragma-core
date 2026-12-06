@@ -31,6 +31,11 @@ export interface ResolvedPackage {
    * `sources update` can also discover a package's `skills/` (U10) from here.
    */
   readonly root: string;
+  /**
+   * The package's skills folder, when it is not `<root>/skills` — a package
+   * whose manifest names its own folder.
+   */
+  readonly skillsDir?: string;
   /** The labelled RDF sources (path label + content). */
   readonly sources: { readonly path: string; readonly content: string }[];
   /**
@@ -390,7 +395,15 @@ export async function resolvePackage(
       const dir = join(refsCacheDir(), sanitize(ref.pkg), sanitize(ref.ref));
       let resolved: string;
       try {
-        if (existsSync(dir)) {
+        // A full commit SHA already checked out is final: reading it again
+        // needs no network, which is what lets a locked build run offline.
+        if (
+          existsSync(dir) &&
+          /^[0-9a-f]{40}$/.test(ref.ref) &&
+          headCommit(dir) === ref.ref
+        ) {
+          resolved = ref.ref;
+        } else if (existsSync(dir)) {
           resolved = fetchRef(ref.url, ref.ref, dir);
         } else {
           cloneRef(ref.url, ref.ref, dir);

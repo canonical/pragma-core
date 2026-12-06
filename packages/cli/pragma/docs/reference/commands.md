@@ -4,6 +4,48 @@ Every `pragma` command, grouped by noun. Generated from the live capability gram
 
 Global flags apply to every command: `--format <plain|llm|json>` (auto-detected — the llm/condensed-Markdown form turns on when output is piped), `--verbose`, `--no-headers`, `--quiet`, and `--detail <summary|standard|detailed>`.
 
+## add
+
+### pragma add
+
+Add a package from a path, a git URL or npm, and pin it.
+
+Pins it in the lock and rebuilds. Nothing in a package runs.
+
+Use when asked to add a package to the graph.
+
+```
+pragma add <source> [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<source>` | yes | Folder, git URL, or npm:<name>[@<range>]. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--tag` | `<string>` | Git tag. |
+| `--branch` | `<string>` | Git branch. |
+| `--rev` | `<string>` | Git commit. |
+| `--subpath` | `<string>` | Folder in the repository. |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma add ./packages/my-terms  # a folder in this project
+pragma add https://github.com/org/terms.git --tag v1.2.0 --subpath packages/terms  # a package inside a repository, pinned to a tag
+pragma add npm:@org/terms@^1.2.0  # from npm, no scripts run
+```
+
 ## block
 
 ### pragma block list
@@ -113,30 +155,6 @@ pragma capabilities
 ```bash
 pragma capabilities  # the annotated tool catalog
 pragma capabilities --format json  # the structured map
-```
-
-## check
-
-### pragma check
-
-Check that this project's packages load, parse and serve the site contract.
-
-Runs four checks in order and reports each, exiting with a failure when any fails, so a project can run it in its gate. First, the configuration loads and every package it names is found. Second, each package is well formed: every Turtle file parses, and its data uses only classes and properties some package defines. Third, the packages are built into a store the way a sources update builds one, and the schema it serves satisfies the contract a Prism site reads: every type and field the contract names is there, and every contract field, slots included, answers for one thing of each class. Fourth, where the packages declare SHACL shapes, the validation report is counted by severity: a violation fails, a warning is reported. A parse error names its package, file and line; a shape result names the thing and the property, since the store does not record which file a statement came from. Later checks are skipped when an earlier one leaves nothing to check.
-
-Use when asked if a project works.
-
-```
-pragma check
-```
-
-- Store: storeless.
-- MCP: not exposed (CLI-only).
-
-**Examples**
-
-```bash
-pragma check
-pragma check --format json  # every finding, machine-readable
 ```
 
 ## colophon
@@ -770,6 +788,42 @@ pragma info  # human-readable summary
 pragma info --format json  # the full {ok,data,meta} envelope
 ```
 
+## init
+
+### pragma init
+
+Start a package of definitions, data and skills in a folder.
+
+Writes prism.json and the definitions/, data/ and skills/ folders. Refuses a folder that already has a prism.json.
+
+Use when asked to create a package to extend the graph with.
+
+```
+pragma init [dir] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[dir]` | no | The folder; the working directory when omitted. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | The package name; the folder's name when omitted. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma init packages/my-terms --name my-terms
+```
+
 ## mcp
 
 ### pragma mcp serve
@@ -972,38 +1026,40 @@ pragma prompt lookup <name>
 - Store: reads the local store (`pragma sources update` builds it).
 - MCP: exposed as the `prompt_lookup` tool.
 
-## serve
+## remove
 
-### pragma serve
+### pragma remove
 
-Serve the graph over GraphQL for a site to read.
+Remove an added package and rebuild.
 
-Answers GraphQL queries over HTTP at /graphql, from the same pack every read uses, until it is stopped with Ctrl-C or a termination signal, and serves a rebuilt store once a sources update points the project at it. It listens on 127.0.0.1, port 5175, unless told otherwise; the address 0.0.0.0 listens on every interface, with a warning, and requests must still address one of its allowed host names. It takes queries only, as a POST with content-type application/json, and refuses mutations and subscriptions. A browser page on another origin may read the answers only when that origin is named, exactly; there is no wildcard. Each query runs in a worker thread with a time, memory and size limit. It prints one line with the address once it listens, and nothing per request. Introspection is on, and nothing is loaded from the network: there is no query explorer.
+Refuses while another package depends on it.
 
-Use when a site or another program needs the graph over GraphQL.
+Use when asked to remove an added package.
 
 ```
-pragma serve [options]
+pragma remove <name> [options]
 ```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<name>` | yes | Package name. |
 
 **Flags**
 
 | Flag | Value | Description |
 | --- | --- | --- |
-| `--hostname` | `<string>` | The address to listen on (default 127.0.0.1; 0.0.0.0 for every interface). (default: 127.0.0.1) |
-| `--port` | `<number>` | The port to listen on (default 5175; 0 picks a free one). (default: 5175) |
-| `--cors` | `<string>` | An origin whose pages may read the answers, such as http://localhost:5173; repeat for more. |
-| `--allow-host` | `<string>` | A host name clients use to reach this server, beyond this machine's own names, such as docs.internal; repeat for more. |
+| `--global` | — | Use the global set, not this project's. |
 
 - Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
 - MCP: not exposed (CLI-only).
 
 **Examples**
 
 ```bash
-pragma serve
-pragma serve --port 4000 --cors http://localhost:5173  # for a site's dev server on another port
-pragma serve --hostname 0.0.0.0  # every interface, for a container
+pragma remove my-terms
 ```
 
 ## setup
@@ -1595,6 +1651,44 @@ pragma token values [options]
 ```bash
 pragma token values
 pragma token values --format llm
+```
+
+## update
+
+### pragma update
+
+Move a package's pin, or every pin with --all, to what its source gives now.
+
+The only command that moves a pin. When a build says the lock changed, run `sources update` instead: it builds from the lock and moves nothing.
+
+Use when asked to move a package to its newest revision.
+
+```
+pragma update [name] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[name]` | no | The package or configured pack whose pin moves. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--all` | — | Move every pin; required when no name is given. |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma update my-terms  # move one pin
+pragma update --all  # move every pin
 ```
 
 ## upgrade

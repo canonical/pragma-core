@@ -39,7 +39,7 @@ import { callRecovery, PragmaError } from "../../kernel/error/index.js";
 // pack's cost to do it.
 import { buildPack } from "../../kernel/runtime/graphpack/build.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
-import { activePackPath, readActivePack } from "../../kernel/runtime/paths.js";
+import { activePackPath, readPointer } from "../../kernel/runtime/paths.js";
 import type { PackageRef } from "../../kernel/runtime/refs/index.js";
 import {
   detectPrefixClashes,
@@ -168,11 +168,19 @@ export async function buildUpdateTask(
   // clone/parse/build below — runs, so the long op is never silent. Unset over
   // MCP (a no-op there); `--verbose` adds a line per source (U11).
   const report = runtime.report;
-  const verbose = runtime.globalFlags.verbose;
-
   const layers = await runtime.loadConfig();
   const entries = layers.config.packs ?? [];
-  const priorHash = readActivePack(runtime.cwd);
+
+  // A lock decides everything that loads: build from it, moving no pin.
+  const locked = await import("../packages/runLock.js");
+  const scope = locked.activeLockScope(layers, runtime.cwd);
+  if (scope !== undefined) {
+    return locked.buildLockTask(
+      runtime,
+      { scope, mode: { kind: "frozen" } },
+      skipInvalid,
+    );
+  }
 
   const resolved: (ResolvedPackage & { readonly kind: PackageRef["kind"] })[] =
     [];
@@ -184,6 +192,51 @@ export async function buildUpdateTask(
       ...(await resolvePackage(ref, { cwd: runtime.cwd })),
     });
   }
+  return buildAndPoint(runtime, resolved, {
+    pointerPath: activePackPath(runtime.cwd),
+    configured: entries.length,
+    skipInvalid,
+  });
+}
+
+/** Where a build points, and what else it records. */
+export interface PointOptions {
+  /** The active-pack pointer to write. */
+  readonly pointerPath: string;
+  /** How many packages were asked for, for the empty-store message. */
+  readonly configured: number;
+  readonly skipInvalid: boolean;
+  /** Effects to run before the pointer is written (the lock, its record). */
+  readonly before?: Task<void>;
+  /**
+   * Whether to link the packages' skills into the global skills root and the
+   * harness folders. A build from a lock never does: its skills are seen only
+   * in their scope (`packages/skills.ts`), and linking is `setup skills`.
+   */
+  readonly linkSkills?: boolean;
+}
+
+/**
+ * Build the pack from resolved packages and produce the Task that points at it
+ * and installs their skills — the tail every build shares.
+ *
+ * @param runtime - The per-invocation runtime.
+ * @param resolved - The packages, with the kind each came from.
+ * @param options - The pointer to write and what runs first.
+ * @returns The pointer-writing Task.
+ * @note Impure — builds the pack eagerly.
+ */
+export async function buildAndPoint(
+  runtime: PragmaRuntime,
+  resolved: readonly (ResolvedPackage & { readonly kind: string })[],
+  options: PointOptions,
+): Promise<Task<SourcesUpdateData>> {
+  const report = runtime.report;
+  const verbose = runtime.globalFlags.verbose;
+  const skipInvalid = options.skipInvalid;
+  const layers = await runtime.loadConfig();
+  const path = options.pointerPath;
+  const priorHash = readPointer(path);
 
   const inputs = resolved.flatMap((pkg) => pkg.sources);
   // The packages' own `stories/*.json`, carried into the pack verbatim (see
@@ -197,9 +250,9 @@ export async function buildUpdateTask(
   // pack (or the prior build) answering reads, instead of pointing at that one.
   if (inputs.length === 0) {
     throw PragmaError.configError(
-      entries.length === 0
+      options.configured === 0
         ? "No packs are configured, so there are no sources to build a store from. The embedded pack answers reads until you add a pack."
-        : `The ${entries.length} configured pack(s) resolved 0 RDF sources (no definitions/**.ttl or data/**.ttl). Refusing to build an empty store.`,
+        : `The ${options.configured} configured pack(s) resolved 0 RDF sources (no definitions/**.ttl or data/**.ttl). Refusing to build an empty store.`,
       {
         recovery: callRecovery(
           VERBOSE_BUILD_CALL,
@@ -240,7 +293,7 @@ export async function buildUpdateTask(
   const sourceRef =
     resolved
       .map((pkg) =>
-        pkg.kind === "file"
+        pkg.kind === "file" || pkg.kind === "path"
           ? pkg.name
           : `${pkg.name}@${pkg.kind}:${pkg.resolved}`,
       )
@@ -312,7 +365,6 @@ export async function buildUpdateTask(
     );
   }
 
-  const path = activePackPath(runtime.cwd);
   const data: SourcesUpdateData = {
     contentHash: built.contentHash,
     reused: built.reused,
@@ -336,7 +388,8 @@ export async function buildUpdateTask(
   //
   // The two are split, not counted together: a prune is a deletion, so folding
   // it into "Installing N skill(s)" would report a removal as an install.
-  const skillPlan = planSkillInstall(resolved);
+  const linkSkills = options.linkSkills !== false;
+  const skillPlan = linkSkills ? planSkillInstall(resolved) : [];
   const skillLinks = skillPlan.filter(
     (link) => link.action === "created" || link.action === "replaced",
   );
@@ -368,7 +421,7 @@ export async function buildUpdateTask(
   // left exactly as found — while a link still pointing at the BUNDLED snapshot
   // for a skill this update just installed is ours, and is moved onto it.
   const harnessPlan = planHarnessSkillLinks(
-    await existingGlobalSkillDirs(runtime.cwd),
+    linkSkills ? await existingGlobalSkillDirs(runtime.cwd) : [],
     globalSkillRoots(),
     skillPlan
       .filter((link) => link.action !== "pruned")
@@ -388,7 +441,9 @@ export async function buildUpdateTask(
       report?.(`  ${link.action} ${link.folderName} in ${link.dirName}`);
 
   report?.(`Pointing ${runtime.cwd} at pack ${built.contentHash.slice(0, 12)}`);
+  const before = options.before;
   return gen(function* () {
+    if (before !== undefined) yield* $(before);
     yield* $(writeFile(path, built.contentHash, { undo }));
     if (skillLinks.length > 0) {
       yield* $(mkdir(installedSkillsDir(), true));
