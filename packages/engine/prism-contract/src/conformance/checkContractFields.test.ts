@@ -7,6 +7,7 @@ const SAMPLE = {
   ontologyClass: "p:C",
   ontologyProperty: "p:q",
   field: "f",
+  search: "s",
 };
 
 describe("checkContractFields", () => {
@@ -22,10 +23,12 @@ describe("checkContractFields", () => {
       "Query.ontology found nothing for the sample",
       "Query.ontologyClass found nothing for the sample",
       "Query.ontologyProperty found nothing for the sample",
+      "Query.search found nothing for the sample",
     ]);
     // The sample reaches the operation as literal arguments.
     expect(asked).toContain('node(id: "urn:n")');
     expect(asked).toContain('field(name: "f")');
+    expect(asked).toContain('search(text: "s")');
     expect(asked).toContain("slots {");
   });
 });

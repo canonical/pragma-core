@@ -10,8 +10,18 @@
 #   - the hand-written TBox (lib/tbox/buildTBoxSchema.ts): Ontology,
 #     OntologyClass, ClassProperty, OntologyProperty, PropertyKind, EntityMeta,
 #     EntitySlots, EntityFact
-#   - root fields ontologies / ontology / ontologyClass / ontologyProperty
-#     (buildTBoxSchema.ts) and node(id:) (compiler/wireRelay.ts)
+#   - the typed connections over the TBox lists: OntologyClassConnection,
+#     ClassPropertyConnection, OntologyPropertyConnection and their edges
+#   - EntityText, the text of a slot and the things it mentions
+#   - root fields ontologies / ontology / ontologyClass / ontologyProperty /
+#     search (buildTBoxSchema.ts) and node(id:) (compiler/wireRelay.ts)
+#
+# The TBox lists and search are connections paged by `first` and `after`,
+# with one rule for all of them: `first` omitted answers 50 items, `first`
+# above 100 answers 100, a negative `first` is an error, and `after` resumes
+# after the item whose edge carried that cursor (a cursor the list does not
+# hold starts again from the first item). Each list states its order, the
+# same on every request and every load, so a cursor stays valid.
 #
 # Identity is `uri: ID!` — the entity's ABSOLUTE IRI — and every descriptive
 # fact lives behind `_meta: EntityMeta!`, the slots included. There is no
@@ -127,9 +137,9 @@ type EntitySlots {
   property, rdfs:comment, its `definitionFrom` property, skos:definition and
   dcterms:description that has a literal, read in the language like `label`.
   A provider may add tiers of its own (a provider convenience, not a rule).
-  Null when none has one.
+  Null when none has one. The text comes with the things it mentions.
   """
-  description(lang: String = "en"): String
+  description(lang: String = "en"): EntityText
   """
   The few properties worth showing: the node's single-valued literal
   properties, in the order of its class's fields (`_meta.fields`, which a
@@ -178,6 +188,29 @@ type EntityFact {
   node: Node
 }
 
+"""
+A text of the graph and the things of the graph it mentions.
+
+A text mentions a thing by linking to it. A link is a Markdown inline link,
+`[words](target)` or `[words](<target>)` (an image's `![words](target)`
+included), or an autolink, `<target>` where the target starts with a scheme
+or a prefix and a colon. A target names a thing when `node(id:)` resolves it as
+written; else when it does once percent-escapes are read; else when it is a
+compact name, `prefix:local`, whose prefix is one `ontologies` lists and whose
+expansion `node(id:)` resolves. Only the first 100 links of the text are read,
+in the order they appear.
+"""
+type EntityText {
+  "The text, exactly as the graph holds it."
+  text: String!
+  """
+  The things the text links to, in the order of their first link, each once:
+  at most 100. A link whose target names no thing is left out. Empty when the
+  text links to nothing of the graph.
+  """
+  mentions: [Node!]!
+}
+
 "Relay cursor pagination metadata."
 type PageInfo {
   hasNextPage: Boolean!
@@ -198,13 +231,51 @@ type NodeEdge {
   cursor: String!
 }
 
+"A page of classes, paged by first and after: 50 by default, at most 100."
+type OntologyClassConnection {
+  edges: [OntologyClassEdge!]!
+  pageInfo: PageInfo!
+}
+
+"One edge of an OntologyClassConnection."
+type OntologyClassEdge {
+  node: OntologyClass!
+  cursor: String!
+}
+
+"A page of a class's properties, paged by first and after: 50 by default, at most 100."
+type ClassPropertyConnection {
+  edges: [ClassPropertyEdge!]!
+  pageInfo: PageInfo!
+}
+
+"One edge of a ClassPropertyConnection."
+type ClassPropertyEdge {
+  node: ClassProperty!
+  cursor: String!
+}
+
+"A page of properties, paged by first and after: 50 by default, at most 100."
+type OntologyPropertyConnection {
+  edges: [OntologyPropertyEdge!]!
+  pageInfo: PageInfo!
+}
+
+"One edge of an OntologyPropertyConnection."
+type OntologyPropertyEdge {
+  node: OntologyProperty!
+  cursor: String!
+}
+
 "A loaded ontology namespace."
 type Ontology {
   prefix: String!
   namespace: String!
   label: String
-  classes: [OntologyClass!]!
-  properties: [OntologyProperty!]!
+  "The classes in this namespace, by IRI in code-point order."
+  classes(first: Int, after: String): OntologyClassConnection!
+  "The properties in this namespace, by IRI in code-point order."
+  properties(first: Int, after: String): OntologyPropertyConnection!
 }
 
 """
@@ -217,9 +288,17 @@ type OntologyClass implements Node {
   label: String
   definition: String
   superclass: OntologyClass
-  superclasses: [OntologyClass!]!
-  subclasses: [OntologyClass!]!
-  properties: [ClassProperty!]!
+  """
+  Every class this class descends from, nearest first: by the fewest
+  subclass steps between them, and at one distance by IRI in code-point
+  order. A class is listed once, at its nearest distance; the class itself
+  never.
+  """
+  superclasses(first: Int, after: String): OntologyClassConnection!
+  "The classes that name this one as a direct superclass, by IRI in code-point order."
+  subclasses(first: Int, after: String): OntologyClassConnection!
+  "The class's properties, in the order of `_meta.fields` on its instances."
+  properties(first: Int, after: String): ClassPropertyConnection!
   instances(
     first: Int
     after: String
@@ -292,4 +371,26 @@ type Query {
   ontology(prefix: String!): Ontology
   ontologyClass(uri: String!): OntologyClass
   ontologyProperty(uri: String!): OntologyProperty
+  """
+  The things whose label or description contains `text`, ignoring case, each
+  a node with its slots. Things are the instances `node(id:)` resolves;
+  classes are not searched. The label and the description are read as
+  `slots.label(lang)` and `slots.description(lang)` read them, and both they
+  and `text` are compared in their Unicode lower-case form.
+
+  `text` is literal: no character in it has a special meaning. It is trimmed
+  of white space at both ends, and a text that is then empty matches nothing
+  and answers an empty connection.
+
+  Best match first: a label equal to the text, then a label that starts with
+  it, then a label that contains it, then a description that contains it;
+  within each, by the lower-cased label in code-point order, then by IRI in
+  code-point order. Paged by `first` and `after`: 50 by default, at most 100.
+  """
+  search(
+    text: String!
+    first: Int
+    after: String
+    lang: String = "en"
+  ): NodeConnection!
 }

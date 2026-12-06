@@ -7,8 +7,10 @@
  * `category` and in its own title, the nearest-ancestor rule and its IRI
  * tie-break, a subclass rule that yields nothing falling back to the default,
  * a node that names itself, a reference that names nothing, multi-valued
- * properties and lexical order among string literals. The optional part pins
- * what a provider convenience adds, for a provider that implements it.
+ * properties and lexical order among string literals; the things a text
+ * links to; the order of superclasses and subclasses; and search, its order
+ * and its paging. The optional part pins what a provider convenience adds,
+ * for a provider that implements it.
  */
 
 import type {
@@ -31,6 +33,34 @@ const integer = (literal: string): ConformanceValue => ({
   datatype: "integer",
 });
 const ref = (local: string): ConformanceValue => ({ iri: c(local) });
+
+/**
+ * More things than one page holds, labelled "Item 000" to "Item 100", so a
+ * search for "item" pins the default page, the largest page and the last.
+ */
+const ITEMS = Array.from({ length: 101 }, (_, index) =>
+  String(index).padStart(3, "0"),
+);
+
+/**
+ * A text with one link of each form, to things, to a class, to nothing of the
+ * graph, to the web and with a broken escape, and one link twice.
+ */
+const LINKER_TEXT = [
+  `See [a](${NS}a), [b](corpus:b), [a again](<${NS}a>),`,
+  `![both](${encodeURIComponent(`${NS}both`)}), [Left](corpus:Left),`,
+  `[nothing](${NS}nowhere), [broken](%E0%A4%A), [web](https://example.org/)`,
+  "and <corpus:over>.",
+].join(" ");
+
+/** A text whose only link to a thing comes after 100 other links. */
+const CROWDED_TEXT = [
+  ...Array.from(
+    { length: 100 },
+    (_, index) => `[${index}](https://example.org/${index})`,
+  ),
+  "[a](corpus:a)",
+].join(" ");
 
 /** A fact whose value reads the same in every language. */
 const fact = (
@@ -94,6 +124,14 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         commentFrom: c("note"),
         versionFrom: c("count"),
       },
+    },
+    {
+      // Listed farther first: its superclasses come nearest first, and at one
+      // distance by IRI.
+      iri: c("Deep"),
+      labels: { "": "Deep" },
+      superclasses: [c("Overrider"), c("Both")],
+      rules: {},
     },
   ],
   properties: [
@@ -218,6 +256,65 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         [c("ownState")]: [text("o")],
       },
     },
+    {
+      iri: c("linker"),
+      type: c("Thing"),
+      values: {
+        [`${RDFS}label`]: [text("Linker")],
+        [`${RDFS}comment`]: [text(LINKER_TEXT)],
+      },
+    },
+    {
+      iri: c("crowded"),
+      type: c("Thing"),
+      values: {
+        [`${RDFS}label`]: [text("Crowded")],
+        [`${RDFS}comment`]: [text(CROWDED_TEXT)],
+      },
+    },
+    // Search ranks these: an equal label, labels that start with the text,
+    // labels that contain it (two alike, so their IRIs decide), and a
+    // description that contains it.
+    {
+      iri: c("rankA"),
+      type: c("Thing"),
+      values: {
+        [`${RDFS}label`]: [text("Ranked", "en"), text("Classé", "fr")],
+      },
+    },
+    {
+      iri: c("rankB"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("Ranked Two")] },
+    },
+    {
+      iri: c("rankC"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("ranked alpha")] },
+    },
+    {
+      iri: c("rankE"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("Unranked")] },
+    },
+    {
+      iri: c("rankD"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("Unranked")] },
+    },
+    {
+      iri: c("rankF"),
+      type: c("Thing"),
+      values: {
+        [`${RDFS}label`]: [text("Zed")],
+        [`${RDFS}comment`]: [text("Ranked by its description")],
+      },
+    },
+    ...ITEMS.map((item) => ({
+      iri: c(`item${item}`),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text(`Item ${item}`)] },
+    })),
   ],
   required: {
     [c("a")]: {
@@ -231,6 +328,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Chose",
       description: null,
       descriptionFr: null,
+      mentions: [],
       // tags is multi-valued: never a fact.
       facts: [
         fact(c("count"), "10"),
@@ -253,6 +351,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Chose",
       description: null,
       descriptionFr: null,
+      mentions: [],
       // The least by lexical form: "10" before "9".
       facts: [fact(c("state"), "10")],
       location: null,
@@ -272,6 +371,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Both",
       description: null,
       descriptionFr: null,
+      mentions: [],
       facts: [],
       location: null,
       parent: fact(c("leftParent"), c("a"), c("a")),
@@ -289,6 +389,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Overrider",
       description: null,
       descriptionFr: null,
+      mentions: [],
       facts: [fact(c("state"), "on")],
       location: null,
       parent: fact(`${SKOS}broader`, c("a"), c("a")),
@@ -308,6 +409,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Chose",
       description: null,
       descriptionFr: null,
+      mentions: [],
       facts: [],
       location: null,
       parent: null,
@@ -325,6 +427,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Chose",
       description: null,
       descriptionFr: null,
+      mentions: [],
       facts: [],
       // Its place names nothing: no location rather than a dangling one.
       location: null,
@@ -343,6 +446,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Chose",
       description: "Described",
       descriptionFr: "Described",
+      mentions: [],
       facts: [],
       location: null,
       parent: null,
@@ -360,6 +464,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Chose",
       description: "Defined",
       descriptionFr: "Defined",
+      mentions: [],
       facts: [],
       location: null,
       parent: null,
@@ -377,6 +482,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Ruled",
       description: "Ruled note",
       descriptionFr: "Note en français",
+      mentions: [],
       facts: [fact(c("count"), "7")],
       location: null,
       parent: null,
@@ -394,6 +500,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       categoryFr: "Blank class",
       description: null,
       descriptionFr: null,
+      mentions: [],
       // Every candidate: the check orders them by the provider's fields and
       // keeps the first three.
       facts: [
@@ -407,7 +514,93 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       status: fact(c("state"), "s"),
       version: null,
     },
+    [c("linker")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
+      label: "Linker",
+      labelFr: "Linker",
+      category: "Thing",
+      categoryFr: "Chose",
+      description: LINKER_TEXT,
+      descriptionFr: LINKER_TEXT,
+      // In the order of the first link to each, once each: the class too, and
+      // the percent-encoded target; not the link to nothing or to the web.
+      mentions: [c("a"), c("b"), c("both"), c("Left"), c("over")],
+      facts: [],
+      location: null,
+      parent: null,
+      status: null,
+      version: null,
+    },
+    [c("crowded")]: {
+      classTitle: "Thing",
+      classTitleFr: "Chose",
+      classLabel: "Thing",
+      classLabelFr: "Chose",
+      label: "Crowded",
+      labelFr: "Crowded",
+      category: "Thing",
+      categoryFr: "Chose",
+      description: CROWDED_TEXT,
+      descriptionFr: CROWDED_TEXT,
+      // Only the first 100 links are read: the link to a is the 101st.
+      mentions: [],
+      facts: [],
+      location: null,
+      parent: null,
+      status: null,
+      version: null,
+    },
   },
+  superclasses: {
+    [c("Thing")]: [],
+    [c("Both")]: [c("Left"), c("Right"), c("Thing")],
+    // Both and Overrider at one step, Left, Right and Thing at two: Thing is
+    // listed once, at its nearest distance.
+    [c("Deep")]: [c("Both"), c("Overrider"), c("Left"), c("Right"), c("Thing")],
+  },
+  subclasses: {
+    [c("Thing")]: [
+      c("Blank"),
+      c("Left"),
+      c("Overrider"),
+      c("Right"),
+      c("Ruled"),
+    ],
+    [c("Both")]: [c("Deep")],
+    [c("Deep")]: [],
+  },
+  search: [
+    { text: "", matches: [] },
+    { text: "   ", matches: [] },
+    {
+      text: "RANKED",
+      matches: [
+        c("rankA"),
+        c("rankC"),
+        c("rankB"),
+        c("rankD"),
+        c("rankE"),
+        c("rankF"),
+      ],
+    },
+    { text: "  ranked two  ", matches: [c("rankB")] },
+    // The label is read in the language asked for.
+    { text: "classé", matches: [] },
+    { text: "classé", lang: "fr", matches: [c("rankA")] },
+    // Literal text: no pattern, no quoting.
+    { text: "r.nked", matches: [] },
+    { text: '"\\', matches: [] },
+    { text: "rank*", matches: [] },
+    {
+      text: "item 00",
+      matches: ITEMS.slice(0, 10).map((item) => c(`item${item}`)),
+    },
+    // 101 things: more than the largest page.
+    { text: "item", matches: ITEMS.map((item) => c(`item${item}`)) },
+  ],
   optional: {
     localNameTiers: {
       [c("named")]: {
@@ -421,6 +614,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         categoryFr: "Chose",
         description: "A summary",
         descriptionFr: "A summary",
+        mentions: [],
         facts: [fact(c("description"), "A description")],
         location: null,
         parent: null,
@@ -438,6 +632,7 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         categoryFr: "Chose",
         description: null,
         descriptionFr: null,
+        mentions: [],
         facts: [],
         location: null,
         parent: null,

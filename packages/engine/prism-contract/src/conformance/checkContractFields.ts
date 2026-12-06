@@ -74,12 +74,20 @@ export const checkContractFields = async (
     "Query.ontologyClass": `(uri: ${JSON.stringify(sample.ontologyClass)})`,
     "Query.ontologyProperty": `(uri: ${JSON.stringify(sample.ontologyProperty)})`,
     "EntityMeta.field": `(name: ${JSON.stringify(sample.field)})`,
+    "Query.search": `(text: ${JSON.stringify(sample.search)})`,
   });
   const result = await execute(query);
+  const search = result.data?.search as
+    | { readonly edges: readonly unknown[] }
+    | null
+    | undefined;
   return [
     ...(result.errors ?? []).map((error) => error.message),
     ...["node", "ontology", "ontologyClass", "ontologyProperty"]
       .filter((root) => (result.data?.[root] ?? null) === null)
       .map((root) => `Query.${root} found nothing for the sample`),
+    ...((search?.edges.length ?? 0) === 0
+      ? ["Query.search found nothing for the sample"]
+      : []),
   ];
 };

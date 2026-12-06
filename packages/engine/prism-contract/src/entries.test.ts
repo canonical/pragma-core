@@ -14,6 +14,8 @@ describe("the package's entries", () => {
     expect(Object.keys(testing).sort()).toEqual([
       "CONFORMANCE_CORPUS",
       "checkContractFields",
+      "checkCorpusLists",
+      "checkCorpusSearch",
       "checkCorpusSlots",
     ]);
   });

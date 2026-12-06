@@ -23,8 +23,9 @@ both schemas with your copy. See [SDL in, never a schema object](#sdl-in-never-a
 | --- | --- |
 | Relay structure | `Node`, `PageInfo`, `NodeConnection`, `NodeEdge` |
 | TBox | `Ontology`, `OntologyClass`, `ClassProperty`, `OntologyProperty`, `PropertyKind`, `EntityMeta` |
-| Slots | `EntitySlots`, `EntityFact` |
-| Root fields | `ontologies`, `ontology`, `ontologyClass`, `ontologyProperty`, `node(id:)` |
+| TBox connections | `OntologyClassConnection`, `ClassPropertyConnection`, `OntologyPropertyConnection` and their edges |
+| Slots | `EntitySlots`, `EntityFact`, `EntityText` |
+| Root fields | `ontologies`, `ontology`, `ontologyClass`, `ontologyProperty`, `search`, `node(id:)` |
 
 `Node` is identity plus self-description and nothing else: the absolute IRI and the `_meta` hatch
 every descriptive fact lives behind.
@@ -60,7 +61,7 @@ type EntityMeta {
 type EntitySlots {
   label(lang: String = "en"): String!
   category(lang: String = "en"): String!
-  description(lang: String = "en"): String
+  description(lang: String = "en"): EntityText
   facts(first: Int = 3): [EntityFact!]!
   location: EntityFact
   parent: EntityFact
@@ -72,6 +73,11 @@ type EntityFact {
   name: String!
   value(lang: String = "en"): String!
   node: Node
+}
+
+type EntityText {
+  text: String!
+  mentions: [Node!]!
 }
 ```
 
@@ -105,6 +111,61 @@ or with the first IRI, in code-point order, that names a node and is not the nod
 that names nothing is skipped, so a single- and a multi-valued property read the same way and a
 slot never points at nothing. Parents may still form a cycle (a's parent b, b's parent a), so a
 client walking `parent` must bound its walk.
+
+### Mentions
+
+`description` answers with its text and `mentions`, the things the text links to. A link is a
+Markdown inline link, `[words](target)` or `[words](<target>)` (an image's `![words](target)`
+included), or an autolink, `<target>` where the target starts with a scheme or a prefix and a
+colon. A target names a thing when `node(id:)` resolves it as written, else once its
+percent-escapes are read, else when it is a compact name, `prefix:local`, whose prefix
+`ontologies` lists and whose expansion `node(id:)` resolves. Only the first 100 links are read;
+each thing comes once, in the order of its first link; a link that names nothing is left out.
+
+This is the smallest mechanism the data supports without guessing: the graph states a mention only
+when the text links to the thing. A bare IRI, or a thing's name in running prose, is not a link and
+mentions nothing. A site matches a link it renders against `mentions` by IRI or compact name.
+
+### Search
+
+```graphql
+type Query {
+  search(text: String!, first: Int, after: String, lang: String = "en"): NodeConnection!
+}
+```
+
+`search` finds the things whose label or description contains `text`, ignoring case. Things are
+the instances `node(id:)` resolves; classes are not searched. The label and the description are
+read as `slots.label(lang)` and `slots.description(lang)` read them, and compared with the text in
+their Unicode lower-case form. The text is literal, no character in it has a special meaning, and
+it is trimmed; a text that is then empty matches nothing.
+
+| Order | Matches |
+| --- | --- |
+| 1 | a label equal to the text |
+| 2 | a label that starts with it |
+| 3 | a label that contains it |
+| 4 | a description that contains it |
+
+Within each, the lower-cased label in code-point order, then the IRI in code-point order.
+
+### Lists and paging
+
+The lists a provider could grow without bound are connections, in an order the contract states, so
+a cursor stays valid across requests:
+
+| List | Order |
+| --- | --- |
+| `Ontology.classes`, `Ontology.properties` | by IRI |
+| `OntologyClass.superclasses` | nearest first, by the fewest subclass steps; at one distance by IRI; each class once, at its nearest distance |
+| `OntologyClass.subclasses` | the direct subclasses, by IRI |
+| `OntologyClass.properties` | the order of `_meta.fields` |
+| `search` | best match first, as above |
+
+All of them page by `first` and `after` with one rule: `first` omitted answers 50 items, `first`
+above 100 answers 100, a negative `first` is an error, and `after` resumes after the item whose
+edge carried that cursor; a cursor the list does not hold starts again from the first item. IRI
+order is code-point order.
 
 ### What is deliberately excluded
 
@@ -175,7 +236,9 @@ Two providers that each satisfy the schema can still answer different slots for 
 provider must answer for each node: the label and description tiers, languages, the
 nearest-ancestor rule and its IRI tie-break, a subclass rule that yields nothing falling back to
 the default, a node naming itself, a reference naming nothing, multi-valued properties and lexical
-order. The corpus has a required part every provider must answer, and an optional part per
+order, and the things a text mentions (every link form, a link to nothing, a broken escape, the
+101st link). Beside the slots it states what each search must find, in order, over more things
+than one page holds, and the superclasses and subclasses each class lists. The corpus has a required part every provider must answer, and an optional part per
 convenience, which a provider checks only when it implements it (`localNameTiers`). They are in the
 package's `./testing` entry, for a provider's tests; the main entry keeps
 the contract and its check. A provider loads the corpus in its own form and runs:
@@ -184,15 +247,23 @@ the contract and its check. A provider loads the corpus in its own form and runs
 import {
   CONFORMANCE_CORPUS,
   checkContractFields,
+  checkCorpusLists,
+  checkCorpusSearch,
   checkCorpusSlots,
 } from "@canonical/prism-contract/testing";
 
 await checkCorpusSlots(execute); // [] when every required slot matches
 await checkCorpusSlots(execute, { optional: ["localNameTiers"] }); // and the option
+await checkCorpusSearch(execute); // [] when every search finds what it must, in order and pages
+await checkCorpusLists(execute); // [] when every TBox list comes in its order and pages
 await checkContractFields(execute, sample); // [] when every contract field answers
 ```
 
-`execute` takes an operation's text and variables and returns the execution result. A fact's name
+`execute` takes an operation's text and variables and returns the execution result. Each list and
+search is read three ways: as the largest page, as the default page, and as a walk through pages of
+two by cursor, so the default, the ceiling and the cursors are all pinned. `sample` names real
+things of the provider's graph for the arguments the contract requires, `search` among them: a
+text that finds at least one thing. A fact's name
 is the provider's own: the corpus reads it from the provider's `_meta.fields` and checks that the
 facts come by that name, so a provider whose names differ from local names still passes. The engine (`@canonical/ke-graphql`, compiled from the corpus
 as Turtle, with the local-name tiers) and the hand-written example (required part only) both run it
