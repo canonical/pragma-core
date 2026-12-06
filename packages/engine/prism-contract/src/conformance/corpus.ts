@@ -46,7 +46,8 @@ const ITEMS = Array.from({ length: 101 }, (_, index) =>
  * A text with one link of each form, to things, to a class, to nothing of the
  * graph, to the web and with a broken escape, and one link twice; then what
  * only looks like a link: a target with no bracketed text, links in code
- * spans, and an escaped bracket.
+ * spans, and an escaped bracket; then link text with balanced brackets and a
+ * target with escaped parentheses.
  */
 const LINKER_TEXT = [
   `See [a](${NS}a), [b](corpus:b), [a again](<${NS}a>),`,
@@ -54,7 +55,9 @@ const LINKER_TEXT = [
   `[nothing](${NS}nowhere), [broken](%E0%A4%A), [web](https://example.org/)`,
   "and <corpus:over>. Not links: a target alone ](corpus:pref), code",
   "`[code](corpus:dangling)` and ``<corpus:many>``, and an escaped",
-  "\\[bracket](corpus:ruled).",
+  "\\[bracket](corpus:ruled). Links with brackets in their text,",
+  "[[d]](corpus:defined) and [a [b] c](corpus:versioned), and a target with",
+  `escaped parentheses, [p](${NS}paren\\(x\\)).`,
 ].join(" ");
 
 /** A text whose only link to a thing comes after 100 other links. */
@@ -346,6 +349,26 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
     // No label and an IRI that ends in a separator: its label is the whole
     // IRI, and search finds it by that.
     { iri: c("dir/"), type: c("Thing"), values: {} },
+    // A thing a link names through escaped parentheses.
+    {
+      iri: c("paren(x)"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("Parenthesised")] },
+    },
+    // Asserted with two classes, in both orders: served as Ruled, the more
+    // specific, so its label is its title, never its rdfs:label.
+    ...[
+      ["twoTypesA", [c("Ruled"), c("Thing")]],
+      ["twoTypesB", [c("Thing"), c("Ruled")]],
+    ].map(([local, types]) => ({
+      iri: c(local as string),
+      type: c("Ruled"),
+      types: types as string[],
+      values: {
+        [c("title")]: [text("Zulu")],
+        [`${RDFS}label`]: [text("Alpha two")],
+      },
+    })),
     ...ITEMS.map((item) => ({
       iri: c(`item${item}`),
       type: c("Thing"),
@@ -563,7 +586,16 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
       descriptionFr: LINKER_TEXT,
       // In the order of the first link to each, once each: the class too, and
       // the percent-encoded target; not the link to nothing or to the web.
-      mentions: [c("a"), c("b"), c("both"), c("Left"), c("over")],
+      mentions: [
+        c("a"),
+        c("b"),
+        c("both"),
+        c("Left"),
+        c("over"),
+        c("defined"),
+        c("versioned"),
+        c("paren(x)"),
+      ],
       facts: [],
       location: null,
       parent: null,
@@ -628,6 +660,10 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
     },
     { text: "astral", matches: [c("astralB"), c("astralA")] },
     { text: "dir/", matches: [c("dir/")] },
+    // A thing asserted with two classes is found by the label of the one it
+    // is served as, and only by that.
+    { text: "zulu", matches: [c("twoTypesA"), c("twoTypesB")] },
+    { text: "alpha two", matches: [] },
     { text: "  ranked two  ", matches: [c("rankB")] },
     // The label is read in the language asked for.
     { text: "classé", matches: [] },

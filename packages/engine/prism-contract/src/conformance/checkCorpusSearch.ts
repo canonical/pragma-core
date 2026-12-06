@@ -7,14 +7,21 @@ const QUERY = `query ConformanceSearch($text: String!, $lang: String, $first: In
   search(text: $text, lang: $lang, first: $first, after: $after) { ${PAGE_SELECTION} }
 }`;
 
-/** The search the negative page size is asked of. */
-const NEGATIVE_FIRST = { text: "item", first: -1 };
+/** Searches that must fail: a negative page size, a malformed language. */
+const REFUSED = [
+  { label: "first: -1", variables: { text: "item", first: -1 } },
+  {
+    label: "lang: 36 letters",
+    variables: { text: "item", lang: "a".repeat(36) },
+  },
+  { label: 'lang: "en us"', variables: { text: "item", lang: "en us" } },
+];
 
 /**
  * Check a provider that serves {@link CONFORMANCE_CORPUS}: run every search
  * of the corpus, paged as `checkPaged` checks it, compare each with the
- * things it must find, in their order, and ask for a negative page size,
- * which must fail.
+ * things it must find, in their order, and ask for a negative page size and
+ * for malformed languages (36 letters, a space), which must fail.
  *
  * Returns one line per search that answers differently; an empty list means
  * the provider conforms.
@@ -42,9 +49,11 @@ export default async function checkCorpusSearch(
       )),
     );
   }
-  const negative = await execute(QUERY, NEGATIVE_FIRST);
-  if ((negative.errors ?? []).length === 0) {
-    failures.push("search(first: -1): expected an error, got none");
+  for (const refused of REFUSED) {
+    const answer = await execute(QUERY, refused.variables);
+    if ((answer.errors ?? []).length === 0) {
+      failures.push(`search(${refused.label}): expected an error, got none`);
+    }
   }
   return failures;
 }

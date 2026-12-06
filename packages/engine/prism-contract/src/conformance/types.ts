@@ -59,7 +59,16 @@ export interface ConformanceProperty {
 /** A node of the corpus: its class and every value it holds, by predicate. */
 export interface ConformanceNode {
   readonly iri: string;
+  /**
+   * The class it is served as: of the classes it is asserted with, the one
+   * with the most ancestors, then the least IRI.
+   */
   readonly type: string;
+  /**
+   * Every class it is asserted with, in the order they are written, when
+   * there is more than `type`.
+   */
+  readonly types?: readonly string[];
   readonly values: Readonly<Record<string, readonly ConformanceValue[]>>;
 }
 

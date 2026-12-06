@@ -120,7 +120,8 @@ included), or an autolink, `<target>` where the target starts with a scheme or a
 colon. A link inside a code span, or whose `[` or `<` is escaped with a backslash, is not one, and
 neither is `](target)` with no bracketed text before it. A target names a thing when `node(id:)` resolves it as written, else once its
 percent-escapes are read, else when it is a compact name, `prefix:local`, whose prefix
-`ontologies` lists and whose expansion `node(id:)` resolves. Only the first 100 links are read;
+`ontologies` lists and whose expansion `node(id:)` resolves. Only the first 100 links within the
+text's first 100,000 UTF-16 code units are read;
 each thing comes once, in the order of its first link; a link that names nothing is left out.
 
 This is the smallest mechanism the data supports without guessing: the graph states a mention only
@@ -139,7 +140,9 @@ type Query {
 the instances `node(id:)` resolves; classes are not searched. The label and the description are
 read as `slots.label(lang)` and `slots.description(lang)` read them, and compared with the text in
 their Unicode lower-case form. The text is literal, no character in it has a special meaning, and
-it is trimmed; a text that is then empty matches nothing.
+it is trimmed; a text that is then empty matches nothing. `lang` must be a language tag of BCP 47's
+shape (subtags of one to eight letters or digits joined by `-`, the first of letters only), at
+most 35 characters long; any other is an error.
 
 | Order | Matches |
 | --- | --- |
