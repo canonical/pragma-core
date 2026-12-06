@@ -254,8 +254,8 @@ export async function main(): Promise<void> {
   // the command carries on (it is third-party data, and failing here would take
   // `sources update` and `doctor` — the only recoveries — down with it).
   let modules = helpTree.modules;
-  if (explicitHelp) writeUnrecorded(helpTree.unrecorded);
-  else {
+  // The project hint belongs to root help only (above), not every page.
+  if (!explicitHelp) {
     try {
       const { loadEffectiveModules } = await import(
         "./kernel/packs/collect.js"

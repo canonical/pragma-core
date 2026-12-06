@@ -100,6 +100,8 @@ describe("a project's own nouns (PROTECTED)", () => {
       "This project's own commands appear after the first command run in this project.",
     );
     expect(complete(cwd, "he")).not.toContain("herb");
+    // A noun's own help page carries no project hint.
+    expect(run(cwd, "config", "--help").stderr).not.toContain("appear after");
 
     expect(run(cwd, "config", "show").status).toBe(0);
     const front = run(cwd);
