@@ -16,23 +16,34 @@
 
 import type { Task } from "@canonical/task";
 import { BIN_NAME } from "../../constants.js";
+import { installedDistribution } from "../../kernel/distribution/registry.js";
 import type { VerbSpec } from "../../kernel/spec/index.js";
 import { resetFormatters } from "./reset.render.js";
 import type { SourcesResetData } from "./types.js";
+
+/** Whether a snapshot ships with this distribution, to fall back on. */
+const SHIPS_SNAPSHOT = installedDistribution().embedded !== undefined;
 
 /** The `sources reset` verb spec. */
 export const resetVerb: VerbSpec<Record<string, unknown>, SourcesResetData> = {
   path: ["sources", "reset"],
   summary: "Remove this project's built pack.",
-  doc: "Deletes the pointer that names the pack this project reads, so reads answer from the snapshot shipped with the CLI again; a project that declares its own packs cannot answer reads until the next `sources update`. The cached pack files are left alone — they are shared with any other project built from the same sources, and a later update reuses them. Reports calmly when nothing is built.",
-  useWhen:
-    "to discard locally built data and return to the data shipped with the tool",
+  doc: `${
+    SHIPS_SNAPSHOT
+      ? "Deletes the pointer that names the pack this project reads, so reads answer from the snapshot shipped with the CLI again; a project that declares its own packs cannot answer reads until the next `sources update`."
+      : "Deletes the pointer that names the pack this project reads; reads need a new `sources update` afterwards, since no snapshot ships with this CLI."
+  } The cached pack files are left alone — they are shared with any other project built from the same sources, and a later update reuses them. Reports calmly when nothing is built.`,
+  useWhen: SHIPS_SNAPSHOT
+    ? "to discard locally built data and return to the data shipped with the tool"
+    : "to discard locally built data",
   params: [],
   output: { formatters: resetFormatters },
   examples: [
     {
       cmd: `${BIN_NAME} sources reset`,
-      note: "drop the built pack and read the shipped snapshot",
+      note: SHIPS_SNAPSHOT
+        ? "drop the built pack and read the shipped snapshot"
+        : "drop the built pack",
     },
     {
       cmd: `${BIN_NAME} sources reset --dry-run`,

@@ -43,6 +43,8 @@ export const testConfig: DistributionConfig = {
   prefixes: { ex: RECIPE_PREFIXES.ex as string },
   channel: "normal",
   detail: "standard",
+  // 29 tools measured at about 4,038 estimated tokens, plus about a tenth.
+  catalogueBudget: 4450,
   orientation: {
     model:
       "Every recipe is one entity; its cuisine is data on the entity and scopes nothing.",

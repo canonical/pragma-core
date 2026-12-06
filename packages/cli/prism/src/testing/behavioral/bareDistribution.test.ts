@@ -100,4 +100,18 @@ describe("a distribution with no optional field (PROTECTED)", () => {
     expect(result.stdout).toContain("Reads need a built pack");
     expect(result.stdout).not.toMatch(/snapshot shipped/);
   });
+
+  it.each([
+    [["sources", "reset", "--help"], /snapshot shipped|shipped snapshot/],
+    [["graph", "connect", "--help"], /\btiers?\b/],
+  ])("words %j for what it ships", (args, claim) => {
+    const result = spawnSync("bun", [entry, ...args], {
+      cwd: home,
+      env,
+      encoding: "utf-8",
+      timeout: 30_000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toMatch(claim);
+  });
 });

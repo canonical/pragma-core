@@ -30,6 +30,9 @@ const config = {
   prefixes: {},
   channel: "normal",
   detail: "standard",
+  // The ceiling on its MCP tool catalogue: 22 tools measured at about 3,135
+  // estimated tokens, plus about a tenth.
+  catalogueBudget: 3500,
 } satisfies DistributionConfig;
 
 export default config;

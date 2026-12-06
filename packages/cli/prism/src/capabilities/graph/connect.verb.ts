@@ -31,6 +31,7 @@
  */
 
 import { BIN_NAME } from "../../constants.js";
+import { distributionScopesTiers } from "../../kernel/distribution/registry.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { asVerb } from "../../kernel/spec/asVerb.js";
 import type { VerbSpec } from "../../kernel/spec/index.js";
@@ -102,7 +103,7 @@ function bounded(
 const connectVerb: VerbSpec<Record<string, unknown>, ConnectResult> = {
   path: ["graph", "connect"],
   summary: "Show the shortest relation paths between two entities.",
-  doc: "Finds every shortest path of RELATION edges between two entities, and says which kind of nothing it found when there is no path. An edge counts as a relation only where it does not fan out into a roster — membership of a class, a tier or a family is answered by that noun's list verb, not by a path — so most pairs are correctly reported as unconnected. Address each endpoint by prefixed name (owl:Class) or absolute IRI. Every answer states the hop limit, the fan-in threshold, and the packs searched.",
+  doc: `Finds every shortest path of RELATION edges between two entities, and says which kind of nothing it found when there is no path. An edge counts as a relation only where it does not fan out into a roster — membership of ${distributionScopesTiers() ? "a class, a tier or a family" : "a class or a family"} is answered by that noun's list verb, not by a path — so most pairs are correctly reported as unconnected. Address each endpoint by prefixed name (owl:Class) or absolute IRI. Every answer states the hop limit, the fan-in threshold, and the packs searched.`,
   useWhen: "when asked whether and how two things are related",
   example: { a: "owl:Class", b: "rdfs:Class" },
   params: [

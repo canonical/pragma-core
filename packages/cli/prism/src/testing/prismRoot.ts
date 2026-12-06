@@ -1,34 +1,14 @@
 /**
- * prism's package root, for the test support that names files in it.
+ * prism's package root, for the test support that names files in it — the
+ * same from its source and from its emitted copy under `dist/`.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { packageRootOf } from "../kernel/distribution/packageRoot.js";
 
-/**
- * prism's package root: the outermost ancestor of this module whose
- * `package.json` names prism — the same from its source and from its emitted
- * copy under `dist/`, which carries a `package.json` of its own.
- */
 export const PRISM_ROOT: string = (() => {
-  let root: string | undefined;
-  let dir = dirname(fileURLToPath(import.meta.url));
-  for (;;) {
-    const manifest = join(dir, "package.json");
-    if (
-      existsSync(manifest) &&
-      JSON.parse(readFileSync(manifest, "utf-8")).name ===
-        "@canonical/prism-cli"
-    ) {
-      root = dir;
-    }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
+  const root = packageRootOf(import.meta.url, "@canonical/prism-cli");
   if (root === undefined) {
-    throw new Error("perf globalSetup: prism's package root was not found");
+    throw new Error("prism's package root was not found");
   }
   return root;
 })();
