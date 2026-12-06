@@ -19,8 +19,8 @@ import type { ActionPin } from "./types.js";
  */
 export const PRAGMA_CORE_CI: ActionPin = {
   repository: "canonical/pragma-core",
-  sha: "cd14ae5d7c5a0b4e25624d39d09f6ee2d051ba59",
-  tag: "v0.50.0",
+  sha: "120057ec41131cd437cd5a99c0d774eb2068e341",
+  tag: "v0.51.0",
 };
 
 /** The pragma-core shared actions the generated workflows call. */
