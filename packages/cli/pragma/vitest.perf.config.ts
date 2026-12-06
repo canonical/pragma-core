@@ -41,19 +41,20 @@ import { defineConfig } from "vitest/config";
  * whose control is above ~40 ms is measuring the box. See BUDGETS.md.
  */
 export default defineConfig({
+  // Run prism from its source (its `source` export condition), as its own
+  // suite does, so a change to prism needs no build before these tests.
+  resolve: { conditions: ["source"] },
+  ssr: { resolve: { conditions: ["source"] } },
   test: {
     globals: true,
     include: ["src/testing/perf/**/*.test.ts"],
-    setupFiles: [
-      "./scripts/installDistribution.ts",
-      "../prism/src/testing/setupXdgIsolation.ts",
-    ],
+    setupFiles: ["./src/testing/setup.perf.ts"],
     // Emits `dist/` once if missing — the entry the budgets spawn.
     globalSetup: [
       "./src/testing/build.globalSetup.ts",
       // Allocates the run-level temp root BEFORE any worker starts and
       // removes it after the last one exits. `setupXdgIsolation.ts` reads it.
-      "../prism/src/testing/tempRoot.globalSetup.ts",
+      "@canonical/prism-cli/testing/global-setup/temp-root",
     ],
     environment: "node",
     // A budget case must fail on its BUDGET, never on the clock. Each case

@@ -3,9 +3,8 @@
  * program reads its entities and prompts with exist in that graph.
  */
 
+import { embeddedManifest, VOCABULARY } from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { embeddedManifest } from "../../../prism/src/kernel/runtime/graphpack/embedded.js";
-import { VOCABULARY } from "../../../prism/src/kernel/vocabulary.js";
 import { dataNq } from "../embedded/pack.generated.js";
 
 describe("the shipped declaration", () => {

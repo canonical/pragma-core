@@ -6,16 +6,16 @@
  * the whole tool catalogue (`catalogueBudget` in `pragma.conf.ts`).
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capabilities } from "../../../../prism/src/capabilities/index.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
-import { stableEvalCases } from "../../../../prism/src/testing/eval/cases/stable.js";
 import {
+  bootRuntime,
+  capabilities,
   type EvalEnv,
+  projectMcp,
   runEvals,
-} from "../../../../prism/src/testing/eval/harness.js";
-import { TEST_FLAGS } from "../../../../prism/src/testing/helpers/projectCli.js";
-import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
+  stableEvalCases,
+  TEST_FLAGS,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readNounEvalCases } from "./cases/readNouns.js";
 
 describe("eval — pragma's catalogue", () => {

@@ -16,24 +16,22 @@
  * edge — not a string this repository holds anywhere.
  */
 
+import type { VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  bootFixtureRuntime,
+  bootRuntime,
+  executeVerb,
+  type FixtureGraph,
+  JSON_FLAGS,
+  NO_MUTATION,
+  storyModules,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, describe, expect, it } from "vitest";
-import { storyModules } from "../../../../prism/src/capabilities/distribution.js";
-import { verbKey } from "../../../../prism/src/kernel/packs/uniqueness.js";
-import { executeVerb } from "../../../../prism/src/kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../../../prism/src/kernel/runtime/boot.js";
-import type { VerbSpec } from "../../../../prism/src/kernel/spec/types.js";
 import {
   CANONICAL_CONFIG,
   CANONICAL_TTL,
-} from "../../../../prism/src/testing/fixtures/graph/canonical.js";
-import {
-  bootFixtureRuntime,
-  type FixtureGraph,
-} from "../../../../prism/src/testing/helpers/fixtureGraph.js";
-import {
-  JSON_FLAGS,
-  NO_MUTATION,
-} from "../../../../prism/src/testing/helpers/parity.js";
+} from "../fixtures/graph/canonical.js";
 
 const implementationModule = storyModules.get("implementation");
 if (!implementationModule) {

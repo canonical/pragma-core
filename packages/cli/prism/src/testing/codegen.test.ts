@@ -1,5 +1,5 @@
 /**
- * Unit pins for the committed-codegen CHECK seam (`scripts/codegen.ts`) —
+ * Unit pins for the committed-codegen CHECK seam (`src/build/generatorSurface.ts`) —
  * the mechanism behind two loop MAJORs: a gate's build must COMPARE the
  * committed generated module and fail on staleness instead of silently
  * repairing it before the PROTECTED drift guard (create.test.ts's
@@ -26,13 +26,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkModeFromEnv,
   projectGeneratorSurface,
   writeGeneratorSurface,
-} from "../../scripts/codegen.js";
+} from "../build/generatorSurface.js";
 import type { GeneratorSurface } from "../kernel/distribution/types.js";
 import { GATE_BUILD_ENV } from "./build.globalSetup.js";
 import {
@@ -47,7 +46,7 @@ let SURFACE_COMMITTED: string;
 const generateCreateSurface = (options: { check: boolean; out: string }) =>
   writeGeneratorSurface({ surface, ...options });
 
-describe("the committed-codegen CHECK seam (scripts/codegen.ts)", () => {
+describe("the committed-codegen CHECK seam (src/build/generatorSurface.ts)", () => {
   let surfaceOut: string;
   let dir: string;
 

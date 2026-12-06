@@ -5,16 +5,16 @@
  * pin what pragma's data makes of it.
  */
 
-import { describe, expect, it } from "vitest";
-import { CONVENTIONS } from "../../../../../prism/src/capabilities/capabilities/catalog.js";
-import { capabilities } from "../../../../../prism/src/capabilities/index.js";
-import { installedDistribution } from "../../../../../prism/src/kernel/distribution/registry.js";
+import type { VerbSpec } from "@canonical/prism-cli/testing";
 import {
   buildInstructions,
+  CONVENTIONS,
+  capabilities,
   INSTRUCTIONS_MAX_CHARS,
-} from "../../../../../prism/src/kernel/project/mcp/instructions.js";
-import { toolName } from "../../../../../prism/src/kernel/spec/emitSurface.js";
-import type { VerbSpec } from "../../../../../prism/src/kernel/spec/types.js";
+  installedDistribution,
+  toolName,
+} from "@canonical/prism-cli/testing";
+import { describe, expect, it } from "vitest";
 
 /** The sentence pragma declares about blocks, in its orientation. */
 const BLOCKS_SENTENCE =

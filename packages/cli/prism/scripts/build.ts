@@ -1,7 +1,7 @@
 /**
  * Build script for the `prism` command line.
  *
- * It compiles `src/` to `dist/` with `tsc`. (`scripts/codegen.ts` is the
+ * It compiles `src/` to `dist/` with `tsc`. (`src/build/generatorSurface.ts` is the
  * generator-surface codegen a distribution's own build runs.)
  *
  * WHAT SHIPS is emitted JavaScript on a `node` shebang — `dist/src/bin.js`,

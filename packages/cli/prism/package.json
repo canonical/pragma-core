@@ -11,16 +11,72 @@
     },
     "./run": {
       "types": "./src/run.ts",
+      "source": "./src/run.ts",
       "default": "./dist/src/run.js"
-    }
+    },
+    "./build": {
+      "types": "./src/build/index.ts",
+      "source": "./src/build/index.ts",
+      "default": "./dist/src/build/index.js"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "source": "./src/testing/index.ts",
+      "default": "./dist/src/testing/index.js"
+    },
+    "./testing/setup/xdg": {
+      "types": "./src/testing/setupXdgIsolation.ts",
+      "source": "./src/testing/setupXdgIsolation.ts",
+      "default": "./dist/src/testing/setupXdgIsolation.js"
+    },
+    "./testing/setup/calls": {
+      "types": "./src/testing/setupCallChecking.ts",
+      "source": "./src/testing/setupCallChecking.ts",
+      "default": "./dist/src/testing/setupCallChecking.js"
+    },
+    "./testing/setup/offline-registry": {
+      "types": "./src/testing/setupOfflineRegistry.ts",
+      "source": "./src/testing/setupOfflineRegistry.ts",
+      "default": "./dist/src/testing/setupOfflineRegistry.js"
+    },
+    "./testing/global-setup/temp-root": {
+      "types": "./src/testing/tempRoot.globalSetup.ts",
+      "source": "./src/testing/tempRoot.globalSetup.ts",
+      "default": "./dist/src/testing/tempRoot.globalSetup.js"
+    },
+    "./testing/global-setup/build": {
+      "types": "./src/testing/build.globalSetup.ts",
+      "source": "./src/testing/build.globalSetup.ts",
+      "default": "./dist/src/testing/build.globalSetup.js"
+    },
+    "./package.json": "./package.json"
   },
   "bin": {
     "prism": "dist/src/bin.js"
   },
   "files": [
-    "src",
     "dist",
-    "prism.conf.ts"
+    "src",
+    "prism.conf.ts",
+    "!src/**/*.test.ts",
+    "!src/**/__snapshots__",
+    "!src/testing/**",
+    "src/testing/index.ts",
+    "src/testing/setup*.ts",
+    "src/testing/tempRoot.globalSetup.ts",
+    "src/testing/build.globalSetup.ts",
+    "src/testing/prismRoot.ts",
+    "src/testing/helpers/callSchema.ts",
+    "src/testing/helpers/fixtureGraph.ts",
+    "src/testing/helpers/packRuntime.ts",
+    "src/testing/helpers/parity.ts",
+    "src/testing/helpers/projectCli.ts",
+    "src/testing/helpers/projectMcp.ts",
+    "src/testing/helpers/runCli.ts",
+    "src/testing/eval/harness.ts",
+    "src/testing/eval/cases/stable.ts",
+    "src/testing/behavioral/liveReadSurface.ts",
+    "!src/testing/setupDistribution.ts"
   ],
   "author": {
     "email": "webteam@canonical.com",

@@ -30,28 +30,25 @@
  *   carries is an empty page at exit 0, and so is a cursor past the last row.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { PragmaRuntime, VerbSpec } from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  compileStoryModule,
   declaredLookups,
   declaredStories,
-} from "../../../prism/src/capabilities/distribution.js";
-import { MAX_LISTED_OPTIONS } from "../../../prism/src/kernel/error/validOptions.js";
-import { compileStoryModule } from "../../../prism/src/kernel/packs/compile.js";
-import { MAX_LIST_WINDOW } from "../../../prism/src/kernel/packs/paging.js";
-import { listEntityNames } from "../../../prism/src/kernel/packs/resolveEntity.js";
-import {
   distributionSource,
+  kebabCase,
+  listEntityNames,
+  MAX_LIST_WINDOW,
+  MAX_LISTED_OPTIONS,
   type PackFilter,
   type PackList,
   type PackPage,
   type PackRow,
-} from "../../../prism/src/kernel/packs/types.js";
-import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
-import { kebabCase } from "../../../prism/src/kernel/spec/emitSurface.js";
-import type { VerbSpec } from "../../../prism/src/kernel/spec/types.js";
-import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SOURCE = distributionSource("pragma.conf.ts");
 

@@ -8,6 +8,9 @@
  */
 
 import { installDistribution } from "./kernel/distribution/registry.js";
+
+export { installDistribution };
+
 import type { Distribution } from "./kernel/distribution/types.js";
 
 /**

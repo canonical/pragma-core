@@ -11,24 +11,21 @@ import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { GlobalFlags } from "@canonical/prism-cli/testing";
+import {
+  BIN_NAME,
+  CREATE_SURFACE,
+  explicitLeafAnswers,
+  leafVerb,
+  RECOVERY_CLI_PREFIX,
+  resolveCreateMode,
+  topicTree,
+} from "@canonical/prism-cli/testing";
 import {
   buildOptionInfo,
   missingExplicitFlags,
 } from "@canonical/summon-core/projection";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CREATE_SURFACE } from "../../../../prism/src/capabilities/create/constants.js";
-import {
-  explicitLeafAnswers,
-  leafVerb,
-  resolveCreateMode,
-  topicTree,
-} from "../../../../prism/src/capabilities/create/mount.js";
-import {
-  BIN_NAME,
-  RECOVERY_CLI_PREFIX,
-  VERSION,
-} from "../../../../prism/src/constants.js";
-import type { GlobalFlags } from "../../../../prism/src/kernel/runtime/types.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(here, "../../..");
@@ -839,9 +836,7 @@ describe("the refusal cell through dispatchPrepared (in-process)", () => {
   });
 
   it("runCreate re-derives refuse and the kernel renders it, exit 2", async () => {
-    const { dispatchPrepared } = await import(
-      "../../../../prism/src/kernel/project/cli/dispatch.js"
-    );
+    const { dispatchPrepared } = await import("@canonical/prism-cli/testing");
     const stderr = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);

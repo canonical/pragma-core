@@ -29,28 +29,26 @@
  * would be a test of the wrong thing.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type {
+  CapabilityModule,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  compileStoryModule,
   declaredLookups,
   declaredStories,
-} from "../../../prism/src/capabilities/distribution.js";
-import { compileStoryModule } from "../../../prism/src/kernel/packs/compile.js";
-import { MAX_LIST_WINDOW } from "../../../prism/src/kernel/packs/paging.js";
-import {
   distributionSource,
   isNestedExpand,
+  MAX_LIST_WINDOW,
   type PackExpandSelect,
   type PackLookup,
   type PackPage,
-} from "../../../prism/src/kernel/packs/types.js";
-import { verbKey } from "../../../prism/src/kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../../prism/src/kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../../../prism/src/kernel/runtime/types.js";
-import type {
-  CapabilityModule,
-  VerbSpec,
-} from "../../../prism/src/kernel/spec/types.js";
-import { TEST_FLAGS } from "../../../prism/src/testing/helpers/projectCli.js";
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SOURCE = distributionSource("pragma.conf.ts");
 

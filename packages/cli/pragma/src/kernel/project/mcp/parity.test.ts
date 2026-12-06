@@ -1,17 +1,18 @@
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { GlobalFlags, VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  executeVerb,
+  projectMcp,
+} from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { executeVerb } from "../../../../../prism/src/kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../../../../prism/src/kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../../../../prism/src/kernel/runtime/types.js";
-import type { VerbSpec } from "../../../../../prism/src/kernel/spec/types.js";
 import {
   fixtureEffectsModule,
   fixturePreviewModule,
   touchPath,
-} from "../../../../../prism/src/testing/fixtures/fixtureCapability.js";
-import { projectMcp } from "../../../../../prism/src/testing/helpers/projectMcp.js";
+} from "../../../testing/fixtures/fixtureCapability.js";
 
 const echoVerb = fixtureEffectsModule.verbs.find(
   (v) => v.path[1] === "echo",

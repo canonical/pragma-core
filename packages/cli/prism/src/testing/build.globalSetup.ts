@@ -83,7 +83,7 @@ import {
   writeSync,
 } from "node:fs";
 import { join, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { PRISM_ROOT } from "./prismRoot.js";
 
 /**
  * Everything the emit is built FROM, relative to the package root. Both
@@ -324,8 +324,9 @@ const DIST_INPUTS = [
  * for the existsSync pin in globalSetup.test.ts.
  * TWIN: cli/summon's globalSetup carries the same constant and rule.
  */
-export const TEMPLATE_COPIER = fileURLToPath(
-  new URL("../../../../../scripts/copy-templates.ts", import.meta.url),
+export const TEMPLATE_COPIER = join(
+  PRISM_ROOT,
+  "../../../scripts/copy-templates.ts",
 );
 if (!existsSync(TEMPLATE_COPIER)) {
   throw new Error(
@@ -337,7 +338,7 @@ if (!existsSync(TEMPLATE_COPIER)) {
 
 /**
  * The gate build's ONE env delta — the flag that flips `scripts/build.ts`
- * into CHECK mode (read by `checkModeFromEnv` in scripts/codegen.ts).
+ * into CHECK mode (read by `checkModeFromEnv` in src/build/generatorSurface.ts).
  * EXPORTED so the flag's VALUE is pinned: this constant IS the object the
  * gate spawn below spreads into its env, and a codegen.test.ts cell
  * asserts that value actually enters check mode, so the value and its
@@ -636,8 +637,5 @@ export function buildPackageDist(root: string, configFile: string): void {
 }
 
 export default function setup(): void {
-  buildPackageDist(
-    fileURLToPath(new URL("../../", import.meta.url)),
-    "prism.conf.ts",
-  );
+  buildPackageDist(PRISM_ROOT, "prism.conf.ts");
 }

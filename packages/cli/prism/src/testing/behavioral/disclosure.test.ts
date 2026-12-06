@@ -29,7 +29,7 @@ import {
   type FixtureGraph,
 } from "../helpers/fixtureGraph.js";
 import { projectMcp } from "../helpers/projectMcp.js";
-import { KITCHEN_MODULES, kitchenSurface } from "./liveReadSurface.js";
+import { KITCHEN_MODULES, kitchenSurface } from "./kitchenSurface.js";
 
 const { lookupVerbs } = kitchenSurface;
 
