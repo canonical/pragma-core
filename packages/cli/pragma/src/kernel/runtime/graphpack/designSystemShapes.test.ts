@@ -1,7 +1,11 @@
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { createStore, type ValidationMode } from "@canonical/ke";
+import {
+  createStore,
+  DEFINITIONS_GRAPH,
+  type ValidationMode,
+} from "@canonical/ke";
 import { compile, executeLocal } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
 import { isInterfaceType, isObjectType } from "graphql";
@@ -116,14 +120,17 @@ describe("the design-system shapes in the browsable ontology", () => {
 });
 
 describe("the schema compiled from the packs' definitions", () => {
-  /** Every Turtle file of every pack's `definitions/`. */
+  /** Every Turtle file of every pack's `definitions/`, in the definitions graph. */
   const definitionSources = () =>
     Object.keys(PACKS).flatMap((pack) => {
       const definitions = definitionsOf(pack);
       return readdirSync(definitions)
         .filter((file) => file.endsWith(".ttl"))
         .sort()
-        .map((file) => join(definitions, file));
+        .map((file) => ({
+          patterns: [join(definitions, file)],
+          graph: DEFINITIONS_GRAPH,
+        }));
     });
 
   // A change to how shapes or annotations set a field's cardinality renames

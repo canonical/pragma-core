@@ -45,19 +45,21 @@ const turtleUnder = (dir: string): string[] =>
  * schema reads its classes and properties from them alone, and, unless
  * `data` is false, every pack's data.
  */
-const sources = (data = true): SourceSpec[] =>
-  Object.entries(PACKS).flatMap(([pack, file]) => {
-    const definitions = dirname(
-      createRequire(import.meta.url).resolve(`${pack}/definitions/${file}`),
-    );
-    return [
-      ...turtleUnder(definitions).map((path) => ({
-        patterns: [path],
-        graph: DEFINITIONS_GRAPH,
-      })),
-      ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
-    ];
-  });
+const sources = (data = true, extra: string[] = []): SourceSpec[] =>
+  Object.entries(PACKS)
+    .flatMap(([pack, file]) => {
+      const definitions = dirname(
+        createRequire(import.meta.url).resolve(`${pack}/definitions/${file}`),
+      );
+      return [
+        ...turtleUnder(definitions).map((path) => ({
+          patterns: [path],
+          graph: DEFINITIONS_GRAPH,
+        })),
+        ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
+      ];
+    })
+    .concat(extra.map((content) => ({ content })));
 
 /** Whether a field was made non-null by a requirement. */
 const isPromoted = (field: GraphQLField<unknown, unknown>): boolean =>
@@ -150,6 +152,32 @@ describe("the packs' graph on a store that enforces its shapes", () => {
       expect(await compileFrom(true)).toBe(alone);
     },
     120_000,
+  );
+
+  it.each<ValidationMode>(["enforce", "report"])(
+    "prints the same schema whatever definitions a data file states, under %s",
+    async (validation) => {
+      const compileWith = async (extra: string[]) => {
+        const each = await createStore({
+          sources: sources(true, extra),
+          validation,
+        });
+        try {
+          return (await compile(each)).sdl;
+        } finally {
+          each.dispose();
+        }
+      };
+      // A data file that declares a class and contradicts a range: the
+      // schema reads definitions from the definitions graph only.
+      const stray = `@prefix ds: <https://ds.canonical.com/> .
+        @prefix owl: <http://www.w3.org/2002/07/owl#> .
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+        ds:Zz a owl:Class . ds:name rdfs:range xsd:integer .`;
+      expect(await compileWith([stray])).toBe(await compileWith([]));
+    },
+    240_000,
   );
 
   it("answers node(id:) for every IRI of the store, every promoted field included", async () => {

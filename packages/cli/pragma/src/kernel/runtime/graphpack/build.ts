@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { createStore } from "@canonical/ke";
+import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { compile, serializeExtraction } from "@canonical/ke-graphql";
 import { packIsOlderThanCli } from "../packVersion.js";
 import { packDir } from "../paths.js";
@@ -117,9 +117,14 @@ export async function buildPack(
   try {
     const prefixes = options.prefixes ?? {};
     const store = await createStore({
+      // A package's `definitions/` go into the definitions graph, so the
+      // schema is read from them alone and no data file can change it.
       sources: inputs.map((input) => ({
         content: input.content,
         path: input.path,
+        ...(input.path.includes("/definitions/")
+          ? { graph: DEFINITIONS_GRAPH }
+          : {}),
       })),
       prefixes,
       // ke writes the n-quads dump here after loading — our `data.nq`.
