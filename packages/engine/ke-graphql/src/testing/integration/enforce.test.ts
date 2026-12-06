@@ -128,27 +128,25 @@ describe("a refused store", () => {
     expect(introspection.errors).toBeUndefined();
   });
 
-  it("answers the entities the report names, and refuses a data root even through a fragment", async () => {
+  it("names the report's subjects without their data, and refuses a data root even through a fragment", async () => {
     const { run } = await fileStore(BROKEN, "enforce");
+    const identity = await run(
+      "{ validation { results { edges { node { focus { __typename uri } } } } } }",
+    );
+    expect(identity.errors).toBeUndefined();
+    expect(JSON.stringify(identity.data)).toContain("http://example.org/d2");
     const viaFocus = await run(
       "{ validation { results { edges { node { focus { ... on Doc { title } } } } } } }",
     );
-    expect(viaFocus.errors).toBeUndefined();
-    expect(viaFocus.data).toEqual({
-      validation: {
-        results: {
-          edges: expect.arrayContaining([{ node: { focus: { title: null } } }]),
-        },
-      },
-    });
+    expect(viaFocus.errors?.length).toBeGreaterThan(0);
+    for (const error of viaFocus.errors ?? []) {
+      expect(error.extensions?.code).toBe(STORE_NOT_CONFORMING);
+    }
+    expect(JSON.stringify(viaFocus.data)).not.toContain("One");
     const viaFragment = await run(
       "{ ...Docs } fragment Docs on Query { docs { edges { node { uri } } } }",
     );
     expect(refusalOf(viaFragment)).toMatchObject({ reason: "violations" });
-    const identity = await run(
-      "{ validation { results { edges { node { focus { uri _meta { title } } } } } } }",
-    );
-    expect(identity.errors).toBeUndefined();
   });
 
   it("serves again after a reload free of violations, and refuses again after one with", async () => {

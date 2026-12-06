@@ -83,6 +83,17 @@ const pickTypename = (
 };
 
 /**
+ * An entity's triples, sealed: any read of them throws `error`. What
+ * identifies the entity (its IRI and its typename) stays readable.
+ */
+const seal = (triples: TripleSet, error: unknown): TripleSet =>
+  new Proxy(triples, {
+    get() {
+      throw error;
+    },
+  });
+
+/**
  * The classes whose instances a GraphQL type may serve, each with the type
  * name it is served as. For an object type or an interface: its class and
  * every declared class below it, each as itself. For a union: each member's
@@ -123,6 +134,11 @@ const classesServedAs = (
  * across contexts ("process" mode); failed batches evict their keys so
  * errors are never memoized.
  *
+ * `sealedBy` is the one place a refused store withholds its data: when it
+ * answers an error, every entity of the batch keeps its IRI and typename
+ * but its triples throw that error on any read, so no field of it (an
+ * object field, a literal, `_meta`) answers, whatever path reached it.
+ *
  * @note Impure — the returned loader executes SPARQL queries against the
  * store.
  */
@@ -130,6 +146,7 @@ export default function createEntityLoader(
   query: QueryFn,
   mapped: MappedIR,
   cacheMap?: Map<string, Promise<EntityValue | null>>,
+  sealedBy: () => Promise<unknown> = async () => undefined,
 ): DataLoader<string, EntityValue | null> {
   const loader: DataLoader<string, EntityValue | null> = new DataLoader(
     (keys) =>
@@ -171,6 +188,7 @@ export default function createEntityLoader(
     );
     // Empty CONSTRUCT results arrive select-shaped from ke.
     const quads: Quad[] = result.type === "construct" ? result.quads : [];
+    const sealed = await sealedBy();
 
     // Group triples per subject; blank-node subjects fill the shared sets.
     const bySubject = new Map<string, TripleSet>();
@@ -238,7 +256,7 @@ export default function createEntityLoader(
         // the connection cursor are all this one string.
         uri,
         typename,
-        triples,
+        triples: sealed === undefined ? triples : seal(triples, sealed),
       } satisfies EntityValue;
     });
   };

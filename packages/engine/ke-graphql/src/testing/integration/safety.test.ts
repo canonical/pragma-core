@@ -266,14 +266,16 @@ describe("any execution of the schema is gated", () => {
     const report = await graphql({
       schema: result.schema,
       source:
-        "{ validation { violationFree results { edges { node { focus { ... on Thing { name } } } } } } }",
+        "{ validation { violationFree results { edges { node { focus { uri } } } } } }",
       contextValue: result.createContext(store),
     });
     expect(report.errors).toBeUndefined();
     expect(report.data).toMatchObject({
       validation: {
         violationFree: false,
-        results: { edges: [{ node: { focus: { name: null } } }] },
+        results: {
+          edges: [{ node: { focus: { uri: "http://example.org/t" } } }],
+        },
       },
     });
   });

@@ -4,7 +4,7 @@ import {
   createInverseLoader,
   createListLoader,
 } from "../dataloader/index.js";
-import { refusalError } from "../gate/index.js";
+import { refusalError, storeRefusal } from "../gate/index.js";
 import {
   createBoundedCache,
   DEFAULT_PROCESS_CACHE_SIZE,
@@ -122,9 +122,29 @@ export default function createContextFactory(
         }
         return result;
       };
-      context.entityLoader = createEntityLoader(query, mapped, caches?.entity);
-      context.listLoader = createListLoader(query, mapped, caches?.list);
-      context.inverseLoader = createInverseLoader(query, caches?.inverse);
+      // A store that enforces its shapes and cannot be served withholds its
+      // data in one place: an entity still loads (its IRI and typename
+      // identify a result's subject) but its triples refuse every read, and
+      // the list and inverse loaders, which only find more entities, refuse.
+      const sealedBy = async () => {
+        const refusal = storeRefusal(await Promise.resolve(store));
+        return refusal ? refusalError(refusal) : undefined;
+      };
+      const gated: QueryFn = async (q) => {
+        const sealed = await sealedBy();
+        if (sealed) {
+          throw sealed;
+        }
+        return query(q);
+      };
+      context.entityLoader = createEntityLoader(
+        query,
+        mapped,
+        caches?.entity,
+        sealedBy,
+      );
+      context.listLoader = createListLoader(gated, mapped, caches?.list);
+      context.inverseLoader = createInverseLoader(gated, caches?.inverse);
       return context;
     },
     {
