@@ -1,114 +1,142 @@
 @prefix schema:       <https://schema.org/> .
 @prefix xsd:          <http://www.w3.org/2001/XMLSchema#> .
 @prefix organization: <https://example.com/catalogue/organization/> .
+@prefix product:      <https://example.com/catalogue/product/> .
 @prefix offer:        <https://example.com/catalogue/offer/> .
 
-# Twelve offers, across seven of the twelve availability values Schema.org
+# Twelve offers, across eight of the twelve availability values Schema.org
 # defines. Most are made by the seller; two by the manufacturer directly, one
 # of them in euros. An offer made by the seller carries the seller's own SKU.
+# schema:itemOffered names the product, which names the offer back with
+# schema:offers; schema:eligibleRegion is where the offer can be taken up, as
+# ISO 3166-1 codes.
 
-offer:arnvale-kettle-1l-steel-wexmoor a schema:Offer ;
-    schema:name "Arnvale Kettle 1.0 L, Brushed Steel, from Wexmoor Trading"@en ;
-    schema:sku "WX-20417" ;
+offer:arnvale-kettle-1l-steel-ostwick a schema:Offer ;
+    schema:name "Arnvale Kettle 1 L, Brushed Steel, from Ostwick Trading"@en ;
+    schema:sku "OT-20417" ;
     schema:price "29.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:Discontinued ;
     schema:validFrom "2023-10-02"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:arnvale-kettle-1l-steel .
 
-offer:arnvale-kettle-17l-steel-wexmoor a schema:Offer ;
-    schema:name "Arnvale Kettle 1.7 L, Brushed Steel, from Wexmoor Trading"@en ;
-    schema:sku "WX-20418" ;
+offer:arnvale-kettle-1-7l-steel-ostwick a schema:Offer ;
+    schema:name "Arnvale Kettle 1.7 L, Brushed Steel, from Ostwick Trading"@en ;
+    schema:sku "OT-20418" ;
     schema:price "39.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:InStock ;
     schema:validFrom "2023-10-02"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:arnvale-kettle-1-7l-steel .
 
-offer:arnvale-kettle-17l-steel-corrinford a schema:Offer ;
+offer:arnvale-kettle-1-7l-steel-corrinford a schema:Offer ;
     schema:name "Arnvale Kettle 1.7 L, Brushed Steel, from Corrinford Works"@en ;
     schema:price "42.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:InStock ;
     schema:validFrom "2024-01-15"^^xsd:date ;
-    schema:seller organization:corrinford-works .
+    schema:eligibleRegion "GB" , "IE" ;
+    schema:seller organization:corrinford-works ;
+    schema:itemOffered product:arnvale-kettle-1-7l-steel .
 
-offer:arnvale-kettle-17l-white-wexmoor a schema:Offer ;
-    schema:name "Arnvale Kettle 1.7 L, Matt White, from Wexmoor Trading"@en ;
-    schema:sku "WX-21102" ;
+offer:arnvale-kettle-1-7l-white-ostwick a schema:Offer ;
+    schema:name "Arnvale Kettle 1.7 L, Matt White, from Ostwick Trading"@en ;
+    schema:sku "OT-21102" ;
     schema:price "39.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:OutOfStock ;
     schema:validFrom "2024-03-18"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:arnvale-kettle-1-7l-white .
 
-offer:arnvale-kettle-17l-black-wexmoor a schema:Offer ;
-    schema:name "Arnvale Kettle 1.7 L, Matt Black, from Wexmoor Trading"@en ;
-    schema:sku "WX-23950" ;
+offer:arnvale-kettle-1-7l-black-ostwick a schema:Offer ;
+    schema:name "Arnvale Kettle 1.7 L, Matt Black, from Ostwick Trading"@en ;
+    schema:sku "OT-23950" ;
     schema:price "41.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:PreOrder ;
     schema:validFrom "2026-11-30"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:arnvale-kettle-1-7l-black .
 
-offer:pellory-lamp-brass-wexmoor a schema:Offer ;
-    schema:name "Pellory Desk Lamp, Brass, from Wexmoor Trading"@en ;
-    schema:sku "WX-18233" ;
+offer:pellory-lamp-brass-ostwick a schema:Offer ;
+    schema:name "Pellory Desk Lamp, Brass, from Ostwick Trading"@en ;
+    schema:sku "OT-18233" ;
     schema:price "64.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:InStock ;
     schema:validFrom "2022-06-01"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:pellory-lamp-brass .
 
-offer:pellory-lamp-graphite-wexmoor a schema:Offer ;
-    schema:name "Pellory Desk Lamp, Graphite, from Wexmoor Trading"@en ;
-    schema:sku "WX-18234" ;
+offer:pellory-lamp-graphite-ostwick a schema:Offer ;
+    schema:name "Pellory Desk Lamp, Graphite, from Ostwick Trading"@en ;
+    schema:sku "OT-18234" ;
     schema:price "59.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:BackOrder ;
     schema:validFrom "2022-06-01"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:pellory-lamp-graphite .
 
-offer:pellory-lamp-clamp-graphite-wexmoor a schema:Offer ;
-    schema:name "Pellory Clamp Lamp, Graphite, from Wexmoor Trading"@en ;
-    schema:sku "WX-22871" ;
+offer:pellory-lamp-sage-ostwick a schema:Offer ;
+    schema:name "Pellory Desk Lamp, Sage, from Ostwick Trading"@en ;
+    schema:sku "OT-22871" ;
     schema:price "62.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
-    schema:availability schema:LimitedAvailability ;
+    schema:availability schema:OnlineOnly ;
     schema:validFrom "2024-10-21"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:pellory-lamp-sage .
 
-offer:pellory-lamp-wall-brass-corrinford a schema:Offer ;
-    schema:name "Pellory Wall Lamp, Brass, from Corrinford Works"@en ;
+offer:pellory-lamp-clay-corrinford a schema:Offer ;
+    schema:name "Pellory Desk Lamp, Clay, from Corrinford Works"@en ;
     schema:price "79.00"^^xsd:decimal ;
     schema:priceCurrency "EUR" ;
     schema:availability schema:PreOrder ;
     schema:validFrom "2026-12-01"^^xsd:date ;
-    schema:seller organization:corrinford-works .
+    schema:eligibleRegion "FR" , "BE" ;
+    schema:seller organization:corrinford-works ;
+    schema:itemOffered product:pellory-lamp-clay .
 
-offer:tolbeck-jar-1l-wexmoor a schema:Offer ;
-    schema:name "Tolbeck Storage Jar, 1 L, from Wexmoor Trading"@en ;
-    schema:sku "WX-16540" ;
+offer:tolbeck-jar-1l-ostwick a schema:Offer ;
+    schema:name "Tolbeck Storage Jar, 1 L, from Ostwick Trading"@en ;
+    schema:sku "OT-16540" ;
     schema:price "8.50"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
-    schema:availability schema:InStock ;
+    schema:availability schema:LimitedAvailability ;
     schema:validFrom "2021-09-06"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:tolbeck-jar-1l .
 
-offer:tolbeck-jar-2l-wexmoor a schema:Offer ;
-    schema:name "Tolbeck Storage Jar, 2 L, from Wexmoor Trading"@en ;
-    schema:sku "WX-16541" ;
+offer:tolbeck-jar-1-5l-ostwick a schema:Offer ;
+    schema:name "Tolbeck Storage Jar, 1.5 L, from Ostwick Trading"@en ;
+    schema:sku "OT-19002" ;
+    schema:price "10.00"^^xsd:decimal ;
+    schema:priceCurrency "GBP" ;
+    schema:availability schema:SoldOut ;
+    schema:validFrom "2022-11-28"^^xsd:date ;
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:tolbeck-jar-1-5l .
+
+offer:tolbeck-jar-2l-ostwick a schema:Offer ;
+    schema:name "Tolbeck Storage Jar, 2 L, from Ostwick Trading"@en ;
+    schema:sku "OT-16541" ;
     schema:price "11.00"^^xsd:decimal ;
     schema:priceCurrency "GBP" ;
     schema:availability schema:OutOfStock ;
     schema:validFrom "2021-09-06"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
-
-offer:tolbeck-jar-1l-set-wexmoor a schema:Offer ;
-    schema:name "Tolbeck Storage Jar, 1 L, Set of Three, from Wexmoor Trading"@en ;
-    schema:sku "WX-19002" ;
-    schema:price "22.00"^^xsd:decimal ;
-    schema:priceCurrency "GBP" ;
-    schema:availability schema:SoldOut ;
-    schema:validFrom "2022-11-28"^^xsd:date ;
-    schema:seller organization:wexmoor-trading .
+    schema:eligibleRegion "GB" ;
+    schema:seller organization:ostwick-trading ;
+    schema:itemOffered product:tolbeck-jar-2l .

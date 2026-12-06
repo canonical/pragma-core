@@ -1,19 +1,21 @@
 /**
  * The catalogue is a well-formed graph package: its manifest names its
- * folders, every Turtle file parses, the data uses only terms the definitions
- * declare, every reference lands on a record, and the records meet their
- * shapes.
+ * folders, every Turtle file parses, the vocabulary is the Schema.org release
+ * it claims, the data uses only terms the definitions declare, every
+ * reference lands on a record, and the records meet their shapes.
  *
  * Folders are read, never lists of filenames, so a new file is covered the
  * moment it is written.
  */
 
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   type ConstructResult,
   createStore,
+  type Quad,
   type SourceSpec,
   sparql,
   type Term,
@@ -26,13 +28,16 @@ const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 const OWL = "http://www.w3.org/2002/07/owl#";
 const XSD = "http://www.w3.org/2001/XMLSchema#";
+const SH = "http://www.w3.org/ns/shacl#";
 const SCHEMA = "https://schema.org/";
 const GRAPHQL = "https://pragma.canonical.com/graphql#";
 const RECORDS = "https://example.com/catalogue/";
 const TYPE = `${RDF}type`;
-const VIOLATION = "http://www.w3.org/ns/shacl#Violation";
 
-/** The rule terms the rules file may use: four read today, four proposed. */
+/**
+ * The rule terms the rules file may use: `titleFrom` and `commentFrom` are
+ * read by the engine today; the four slot terms after them are proposed.
+ */
 const RULE_TERMS = [
   "titleFrom",
   "commentFrom",
@@ -41,6 +46,17 @@ const RULE_TERMS = [
   "statusFrom",
   "versionFrom",
 ].map((term) => `${GRAPHQL}${term}`);
+
+/**
+ * The SHA-256 of `definitions/schema.ttl`'s triples, each written as one
+ * line (see `canonicalLine`) and sorted. It changes only when a triple does.
+ * To move to a new Schema.org release, regenerate `schema.ttl` from the
+ * release's `schemaorg-current-https.ttl` with the same terms, review the
+ * diff, update the version in its header, the README and NOTICE, and paste
+ * the new hash that this test prints on failure.
+ */
+const SCHEMA_TTL_SHA256 =
+  "a282f99b98a8ac49d8ce639f491c1b62fbcc1c6f287f1839cba51bfbb1a46d55";
 
 interface Manifest {
   name: string;
@@ -62,16 +78,18 @@ const turtleFiles = (folder: string): string[] =>
     .map((file) => join(ROOT, folder, file));
 
 const DEFINITIONS = join(ROOT, manifest.definitions);
+const SCHEMA_TTL = join(DEFINITIONS, "schema.ttl");
 const VOCABULARY = [
-  join(DEFINITIONS, "schema.ttl"),
+  SCHEMA_TTL,
   join(DEFINITIONS, "engine.ttl"),
+  join(DEFINITIONS, "catalogue.ttl"),
 ];
 const RULES = [join(DEFINITIONS, "rules.ttl")];
 const SHAPES = [join(DEFINITIONS, "shapes.ttl")];
 const DATA = turtleFiles(manifest.data);
 
 /** Every triple in the given sources, with its terms. */
-async function quadsOf(sources: SourceSpec[]) {
+async function quadsOf(sources: SourceSpec[]): Promise<Quad[]> {
   const store = await createStore({ sources });
   try {
     const result = (await store.query(
@@ -83,20 +101,35 @@ async function quadsOf(sources: SourceSpec[]) {
   }
 }
 
-/** The SHACL violations the shapes report on a graph. */
-async function violationsOf(sources: SourceSpec[]) {
+/** The shapes' results on a graph, by severity, worded `focus: message`. */
+async function resultsOf(sources: SourceSpec[]) {
   const store = await createStore({ sources });
   try {
     const report = await store.validate({ shapes: SHAPES });
-    return report.results
-      .filter((result) => result.severity === VIOLATION)
-      .map(
-        (result) =>
-          `${result.focus.value}: ${result.messages[0]?.value ?? result.component}`,
-      );
+    const worded = (severity: string) =>
+      report.results
+        .filter((result) => result.severity === `${SH}${severity}`)
+        .map(
+          (result) =>
+            `${result.focus.value.slice(RECORDS.length)}: ${result.messages[0]?.value ?? result.component}`,
+        );
+    return { violations: worded("Violation"), warnings: worded("Warning") };
   } finally {
     store.dispose();
   }
+}
+
+/** One triple as a line: N-Triples terms, literals with JSON escapes. */
+function canonicalLine({ subject, predicate, object }: Quad): string {
+  const term = (value: Term): string => {
+    if (value.termType === "NamedNode") return `<${value.value}>`;
+    if (value.termType === "BlankNode") return `_:${value.value}`;
+    const tag = value.language
+      ? `@${value.language}`
+      : `^^<${value.datatype ?? `${XSD}string`}>`;
+    return `${JSON.stringify(value.value)}${tag}`;
+  };
+  return `${term(subject)} ${term(predicate)} ${term(object)} .`;
 }
 
 const iri = (term: Term): string | undefined =>
@@ -106,7 +139,7 @@ const vocabulary = await quadsOf(VOCABULARY);
 const rules = await quadsOf(RULES);
 const data = await quadsOf(DATA);
 
-const typesOf = (quads: typeof data) => {
+const typesOf = (quads: Quad[]) => {
   const types = new Map<string, Set<string>>();
   for (const { subject, predicate, object } of quads) {
     if (predicate.value === TYPE && iri(object)) {
@@ -134,6 +167,26 @@ const INDIVIDUALS = [...vocabularyTypes]
 const OBJECT_PROPERTIES = PROPERTIES.filter((property) =>
   isA(vocabularyTypes, property, `${OWL}ObjectProperty`),
 );
+
+/** A class and every class below it, by the vocabulary's rdfs:subClassOf. */
+function withSubclasses(cls: string): Set<string> {
+  const found = new Set([cls]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const { subject, predicate, object } of vocabulary) {
+      if (
+        predicate.value === `${RDFS}subClassOf` &&
+        found.has(object.value) &&
+        !found.has(subject.value)
+      ) {
+        found.add(subject.value);
+        grew = true;
+      }
+    }
+  }
+  return found;
+}
 
 const valuesOf = (subject: string, property: string) =>
   data
@@ -186,28 +239,35 @@ describe("every Turtle file parses", () => {
 });
 
 describe("the definitions", () => {
-  it("are a Schema.org subset: 11 classes, 12 availability values and 21 properties", () => {
-    expect(CLASSES).toHaveLength(11);
+  it("hold the Schema.org 30.1 triples they were extracted with", async () => {
+    const lines = (await quadsOf([SCHEMA_TTL])).map(canonicalLine).sort();
+    const hash = createHash("sha256").update(lines.join("\n")).digest("hex");
+    expect(lines).toHaveLength(384);
+    expect(hash).toBe(SCHEMA_TTL_SHA256);
+  });
+
+  it("are a Schema.org subset: 12 classes, 12 availability values and 29 properties", () => {
+    expect(CLASSES).toHaveLength(12);
     expect(
       INDIVIDUALS.filter((term) =>
         isA(vocabularyTypes, term, `${SCHEMA}ItemAvailability`),
       ),
     ).toHaveLength(12);
-    expect(PROPERTIES).toHaveLength(21);
+    expect(PROPERTIES).toHaveLength(29);
     for (const term of [...CLASSES, ...INDIVIDUALS, ...PROPERTIES]) {
       expect(term.startsWith(SCHEMA)).toBe(true);
     }
   });
 
-  it("type every class and property for the engine", () => {
+  it("type every class, and every property exactly once, for the engine", () => {
     for (const term of CLASSES) {
       expect(isA(vocabularyTypes, term, `${OWL}Class`), term).toBe(true);
     }
     for (const term of PROPERTIES) {
-      const typed =
-        isA(vocabularyTypes, term, `${OWL}ObjectProperty`) ||
-        isA(vocabularyTypes, term, `${OWL}DatatypeProperty`);
-      expect(typed, term).toBe(true);
+      const kinds = [`${OWL}ObjectProperty`, `${OWL}DatatypeProperty`].filter(
+        (kind) => isA(vocabularyTypes, term, kind),
+      );
+      expect(kinds, term).toHaveLength(1);
     }
   });
 
@@ -220,12 +280,37 @@ describe("the definitions", () => {
 });
 
 describe("the rules", () => {
+  const prefix = rules.filter(
+    (quad) => quad.predicate.value === `${GRAPHQL}prefix`,
+  );
+  const slotRules = rules.filter((quad) => !prefix.includes(quad));
+
+  it("name the prefix for Schema.org", () => {
+    expect(prefix.map(canonicalLine)).toEqual([
+      `<${SCHEMA}> <${GRAPHQL}prefix> "schema"^^<${XSD}string> .`,
+    ]);
+  });
+
   it("use only rule terms, from a defined class to a defined property", () => {
-    expect(rules.length).toBeGreaterThan(0);
-    for (const { subject, predicate, object } of rules) {
+    expect(slotRules.length).toBeGreaterThan(0);
+    for (const { subject, predicate, object } of slotRules) {
       expect(CLASSES, subject.value).toContain(subject.value);
       expect(RULE_TERMS, predicate.value).toContain(predicate.value);
       expect(PROPERTIES, object.value).toContain(object.value);
+    }
+  });
+
+  it("name properties that at least one record of the class has", () => {
+    for (const { subject, object } of slotRules) {
+      const classes = withSubclasses(subject.value);
+      const used = data.some(
+        (quad) =>
+          quad.predicate.value === object.value &&
+          [...(recordTypes.get(quad.subject.value) ?? [])].some((type) =>
+            classes.has(type),
+          ),
+      );
+      expect(used, `${subject.value} → ${object.value}`).toBe(true);
     }
   });
 });
@@ -249,7 +334,7 @@ describe("the data", () => {
     }
   });
 
-  it("holds 41 records, in these classes", () => {
+  it("holds 47 records, in these classes", () => {
     const counts: Record<string, number> = {};
     for (const types of recordTypes.values()) {
       for (const type of types) {
@@ -264,8 +349,9 @@ describe("the data", () => {
       Product: 15,
       Offer: 12,
       Review: 6,
+      Rating: 6,
     });
-    expect(recordTypes.size).toBe(41);
+    expect(recordTypes.size).toBe(47);
   });
 
   it("gives every record a name in English", () => {
@@ -300,7 +386,7 @@ describe("the data", () => {
     }
   });
 
-  it("states literal values only through literal-valued properties", () => {
+  it("states literal values only through datatype properties", () => {
     for (const { predicate, object } of data) {
       if (predicate.value === TYPE) {
         continue;
@@ -312,24 +398,31 @@ describe("the data", () => {
     }
   });
 
+  const pairs = (property: string, flip: boolean) =>
+    data
+      .filter((quad) => quad.predicate.value === `${SCHEMA}${property}`)
+      .map((quad) =>
+        flip
+          ? `${quad.object.value} ${quad.subject.value}`
+          : `${quad.subject.value} ${quad.object.value}`,
+      )
+      .sort();
+
   it.each([
     ["hasVariant", "isVariantOf"],
-    ["review", "itemReviewed"],
-  ])("states %s and %s as each other's inverse", (forward, backward) => {
-    const pairs = (property: string, flip: boolean) =>
-      data
-        .filter((quad) => quad.predicate.value === `${SCHEMA}${property}`)
-        .map((quad) =>
-          flip
-            ? `${quad.object.value} ${quad.subject.value}`
-            : `${quad.subject.value} ${quad.object.value}`,
-        )
-        .sort();
+    ["offers", "itemOffered"],
+  ])("states %s and its declared inverse %s both ways", (forward, backward) => {
     expect(pairs(forward, false)).toEqual(pairs(backward, true));
     expect(pairs(forward, false).length).toBeGreaterThan(0);
   });
 
-  it("spreads the offers over seven availability values", () => {
+  it("links each product to its reviews, and each review to its product", () => {
+    // Schema.org declares no inverse between review and itemReviewed; the
+    // catalogue states both, and they agree.
+    expect(pairs("review", false)).toEqual(pairs("itemReviewed", true));
+  });
+
+  it("spreads the offers over eight availability values", () => {
     const used = new Set(
       data
         .filter((quad) => quad.predicate.value === `${SCHEMA}availability`)
@@ -340,6 +433,7 @@ describe("the data", () => {
       "Discontinued",
       "InStock",
       "LimitedAvailability",
+      "OnlineOnly",
       "OutOfStock",
       "PreOrder",
       "SoldOut",
@@ -351,22 +445,30 @@ describe("the data", () => {
       releaseDate: `${XSD}date`,
       validFrom: `${XSD}date`,
       price: `${XSD}decimal`,
+      ratingValue: `${XSD}integer`,
+      bestRating: `${XSD}integer`,
     };
     for (const { predicate, object } of data) {
       const expected = datatypes[predicate.value.slice(SCHEMA.length)];
-      if (expected && object.termType === "Literal") {
-        expect(object.datatype).toBe(expected);
+      if (expected) {
+        expect(object.termType === "Literal" && object.datatype).toBe(expected);
       }
     }
   });
 });
 
 describe("the shapes", () => {
-  it("find no violation in the catalogue", async () => {
-    expect(await violationsOf([...VOCABULARY, ...DATA])).toEqual([]);
+  it("find no violation in the catalogue, and the two deliberate warnings", async () => {
+    expect(await resultsOf([...VOCABULARY, ...DATA])).toEqual({
+      violations: [],
+      warnings: [
+        "product/arnvale-kettle-1-7l-black: A product has no description yet.",
+        "product/pellory-lamp-clay: A product has no description yet.",
+      ],
+    });
   });
 
-  it("report a record with no name, and an offer with an unknown availability", async () => {
+  it("report a record with no name, and an offer that breaks its terms", async () => {
     const broken = {
       content: `
         @prefix schema: <https://schema.org/> .
@@ -377,17 +479,15 @@ describe("the shapes", () => {
           schema:name "An offer of nothing."@en ;
           schema:price "1.00"^^xsd:decimal ;
           schema:priceCurrency "GBP" ;
-          schema:availability schema:Unknown ;
-          schema:validFrom "2026-01-01"^^xsd:date ;
-          schema:seller <${RECORDS}organization/wexmoor-trading> .
+          schema:availability schema:Unknown .
       `,
     };
-    // The missing name breaks two constraints: a name at all, and one in English.
-    expect(await violationsOf([...VOCABULARY, ...DATA, broken])).toEqual([
-      `${RECORDS}brand/unnamed: A record needs a name in English, and at most one name per language.`,
-      `${RECORDS}brand/unnamed: A record needs a name in English, and at most one name per language.`,
-      `${RECORDS}offer/unknown: An offer has exactly one availability, one of the twelve ItemAvailability values.`,
-      `${RECORDS}offer/unknown: An offer is an offer of exactly one product.`,
+    const { violations } = await resultsOf([...VOCABULARY, ...DATA, broken]);
+    expect(violations).toEqual([
+      "brand/unnamed: A record has a name.",
+      "brand/unnamed: A record has a name in English.",
+      "offer/unknown: An availability is one of the twelve ItemAvailability values.",
+      "offer/unknown: An offer names what it offers.",
     ]);
   });
 });

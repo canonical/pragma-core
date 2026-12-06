@@ -10,9 +10,8 @@ brand:arnvale a schema:Brand ;
 
 brand:pellory a schema:Brand ;
     schema:name "Pellory"@en ;
-    schema:description "Adjustable desk and wall lamps with replaceable LED modules."@en .
+    schema:description "Adjustable desk lamps with replaceable LED modules."@en .
 
 brand:tolbeck a schema:Brand ;
     schema:name "Tolbeck"@en ;
-    schema:description "Glass storage jars with airtight lids, sold singly and in sets."@en ;
-    schema:description "Bocaux de conservation en verre à couvercle hermétique, vendus à l'unité ou en lot."@fr .
+    schema:description "Glass storage jars with airtight lids."@en , "Bocaux de conservation en verre à couvercle hermétique."@fr .
