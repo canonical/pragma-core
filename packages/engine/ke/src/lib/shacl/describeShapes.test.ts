@@ -134,7 +134,7 @@ describe("describeShapes", () => {
       ],
       descriptions: [{ termType: "Literal", value: "What it is called" }],
       order: 2,
-      group: `<${EX}identity>`,
+      group: `${EX}identity`,
       defaultValues: [{ termType: "Literal", value: "x" }],
       values: [],
     });
@@ -144,6 +144,7 @@ describe("describeShapes", () => {
     expect(description.groups).toEqual([
       {
         key: `<${EX}identity>`,
+        id: `${EX}identity`,
         term: { termType: "NamedNode", value: `${EX}identity` },
         labels: [
           { termType: "Literal", value: "Identity" },
@@ -317,6 +318,42 @@ describe("describeShapes", () => {
     expect(view(a)).toEqual(view(b));
   });
 
+  it("identifies and orders blank groups by what they say, never by their labels in the store", async () => {
+    const groups = [
+      'sh:property [ sh:path ex:p ; sh:group [ a sh:PropertyGroup ; sh:description "first" ] ]',
+      'sh:property [ sh:path ex:q ; sh:group [ a sh:PropertyGroup ; sh:description "second" ] ]',
+      'sh:property [ sh:path ex:r ; sh:group [ a sh:PropertyGroup ; rdfs:label "Zed" ] ]',
+      // A blank value in what a group says counts as "_", not as its label.
+      "sh:property [ sh:path ex:s ; sh:group [ a sh:PropertyGroup ; sh:name [] ] ]",
+    ];
+    const view = (d: ShapesDescription) => ({
+      groups: d.groups.map((group) => group.id),
+      shapes: d.shapes.map((shape) => [shape.path, shape.group]),
+    });
+    const forward = await describeTurtle(
+      `ex:S sh:targetClass ex:C ;\n${groups.join(" ;\n")} .`,
+    );
+    const backward = await describeTurtle(
+      `ex:S sh:targetClass ex:C ;\n${[...groups].reverse().join(" ;\n")} .`,
+    );
+    expect(view(forward)).toEqual(view(backward));
+    // Unlabelled groups (ordered by digest) before a labelled one? No: by
+    // labels first, an empty label list sorting before "Zed".
+    expect(forward.groups.map((g) => g.labels[0]?.value)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "Zed",
+    ]);
+    for (const group of forward.groups) {
+      expect(group.id).toMatch(/^urn:ke:group:[0-9a-f]{32}$/);
+    }
+    // Each property shape names its group by that identity.
+    expect(forward.shapes.flatMap((shape) => shape.group ?? []).sort()).toEqual(
+      forward.groups.map((g) => g.id).sort(),
+    );
+  });
+
   it("lists a blank group after named ones, by its labels", async () => {
     const description = await describeTurtle(`
       ex:S sh:targetClass ex:C ;
@@ -326,11 +363,86 @@ describe("describeShapes", () => {
     expect(
       description.groups.map((group) => group.labels[0]?.value ?? group.key),
     ).toEqual([`<${EX}named>`, "Blank"]);
+    expect(description.groups[0]?.id).toBe(`${EX}named`);
   });
 
   it("refuses what the validator refuses", async () => {
     await expect(
       describeTurtle(`ex:a sh:node ex:b . ex:b sh:node ex:a .`),
     ).rejects.toThrow("recursive shapes are not supported");
+  });
+});
+
+describe("shapes read from one graph", () => {
+  it("describes only the shapes of the graph asked for", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `${SHACL_PREFIXES}\nex:Def sh:targetClass ex:C ; sh:property [ sh:path ex:p ; sh:minCount 1 ] .`,
+          graph: "urn:ke:definitions",
+        },
+        {
+          content: `${SHACL_PREFIXES}\nex:Data sh:targetClass ex:C ; sh:property [ sh:path ex:q ; sh:minCount 1 ] .`,
+        },
+      ],
+    });
+    try {
+      const all = await store.describeShapes();
+      const one = await store.describeShapes({ graph: "urn:ke:definitions" });
+      const named = (d: ShapesDescription) =>
+        d.shapes.flatMap((shape) =>
+          shape.term.termType === "NamedNode" ? [shape.term.value] : [],
+        );
+      expect(named(all).sort()).toEqual([`${EX}Data`, `${EX}Def`]);
+      expect(named(one)).toEqual([`${EX}Def`]);
+    } finally {
+      store.dispose();
+    }
+  });
+});
+
+describe("a parameter the store cannot use", () => {
+  it.each([
+    [
+      "an sh:pattern that is not a regular expression",
+      'sh:pattern "(["',
+      'has an sh:pattern "([" that is not a regular expression the store can run',
+    ],
+    [
+      "sh:flags the store does not know",
+      'sh:pattern "x" ; sh:flags "z"',
+      'has an sh:pattern "x" with sh:flags "z" that is not a regular expression the store can run',
+    ],
+    ["an sh:node that is a literal", 'sh:node "ex:K"', "sh:node needs a shape"],
+    ["an sh:not that is a literal", 'sh:not "ex:K"', "sh:not needs a shape"],
+    [
+      "an sh:flags letter SPARQL does not define",
+      'sh:pattern "x" ; sh:flags "q"',
+      'has an sh:pattern "x" with sh:flags "q" that is not a regular expression the store can run',
+    ],
+    [
+      "a range bound that is not a literal",
+      "sh:minInclusive ex:x",
+      "sh:minInclusive needs a literal",
+    ],
+  ])("refuses %s, naming the shape", async (_, parameter, message) => {
+    const ttl = `${SHACL_PREFIXES}
+      ex:a a ex:C ; ex:p "x" .
+      ex:S sh:targetClass ex:C ; sh:property [ sh:path ex:p ; ${parameter} ] .`;
+    const store = await createStore({
+      sources: [{ content: ttl }],
+      validation: "report",
+    });
+    try {
+      await expect(store.describeShapes()).rejects.toThrow(message);
+      // A store that validates itself records a run that could not complete.
+      expect(store.validation?.results).toEqual([]);
+      expect(store.validation?.error).toContain(message);
+      expect(store.validation?.error).toContain(
+        `the property shape on <${EX}p> of <${EX}S>`,
+      );
+    } finally {
+      store.dispose();
+    }
   });
 });

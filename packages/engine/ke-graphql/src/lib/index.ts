@@ -73,6 +73,11 @@ export {
   sha256Hex,
 } from "./execution/index.js";
 export {
+  STORE_NOT_CONFORMING,
+  type StoreRefusal,
+  storeRefusal,
+} from "./gate/index.js";
+export {
   clampConnectionArgs,
   createBoundedCache,
   createDepthLimitRule,

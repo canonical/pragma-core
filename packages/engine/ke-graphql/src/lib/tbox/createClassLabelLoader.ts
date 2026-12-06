@@ -8,6 +8,7 @@
 // =============================================================================
 
 import {
+  DEFINITIONS_GRAPH,
   type SelectResult,
   type SPARQL,
   type Store,
@@ -39,7 +40,9 @@ const extracted = (node: ClassNode): Lexical[] =>
  * whitespace-only labels are not labels: a class whose only label is one
  * falls through to its local name, so a name stays total. The store's
  * validation report sits in the union default graph; its triples are never a
- * class's labels.
+ * class's labels. A store that keeps its definitions in DEFINITIONS_GRAPH
+ * has its classes' labels read from that graph alone, as the compiler reads
+ * every other definition: a label stated in the data is ignored.
  */
 const queryLabels = async (
   store: Store,
@@ -48,8 +51,13 @@ const queryLabels = async (
   const result = (await store.query(
     `SELECT ?class ?label WHERE {
       VALUES ?class { ${uris.map((uri) => `<${uri}>`).join(" ")} }
-      ?class <${RDFS_LABEL}> ?label .
-      FILTER NOT EXISTS { GRAPH <${VALIDATION_GRAPH}> { ?class <${RDFS_LABEL}> ?label } }
+      {
+        GRAPH <${DEFINITIONS_GRAPH}> { ?class <${RDFS_LABEL}> ?label }
+      } UNION {
+        FILTER NOT EXISTS { GRAPH <${DEFINITIONS_GRAPH}> { ?anyS ?anyP ?anyO } }
+        ?class <${RDFS_LABEL}> ?label .
+        FILTER NOT EXISTS { GRAPH <${VALIDATION_GRAPH}> { ?class <${RDFS_LABEL}> ?label } }
+      }
     }` as SPARQL<string>,
   )) as SelectResult;
   const labels = new Map<string, Lexical[]>(uris.map((uri) => [uri, []]));

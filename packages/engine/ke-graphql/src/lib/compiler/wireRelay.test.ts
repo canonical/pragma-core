@@ -1,5 +1,6 @@
 import type { GraphQLFieldResolver } from "graphql";
 import { describe, expect, it } from "vitest";
+import { entityKey } from "../dataloader/index.js";
 import type {
   CompilerContext,
   EntityValue,
@@ -392,11 +393,12 @@ describe("wireRelay root query fields", () => {
     const singular = resolverOf(plan, "thing");
     // registered prefix → expanded (the argument is the one prefixed-form seam)
     await singular(undefined, { uri: "ex:thing" }, ctx, {} as never);
-    expect(loaded).toContain("http://example.org/thing");
+    // The lookup asks for the entity as its own type (see entityKey).
+    expect(loaded).toContain(entityKey("Thing", "http://example.org/thing"));
     // unknown prefix → toFull undefined → `?? args.uri`; "zz:thing" is still a
     // syntactically absolute IRI (scheme "zz"), so it reaches the loader
     await singular(undefined, { uri: "zz:thing" }, ctx, {} as never);
-    expect(loaded).toContain("zz:thing");
+    expect(loaded).toContain(entityKey("Thing", "zz:thing"));
   });
 
   it("the singular lookup resolves a non-absolute-IRI argument to null without the loader", async () => {
@@ -522,7 +524,7 @@ describe("wireRelay root query fields", () => {
       ctx,
       {} as never,
     )) as { edges: unknown[] };
-    expect(loaded).toEqual(["urn:unmapped"]);
+    expect(loaded).toEqual([entityKey("Thing", "urn:unmapped")]);
     expect(conn.edges).toEqual([]);
   });
 });

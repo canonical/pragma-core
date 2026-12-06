@@ -60,6 +60,11 @@ export interface GraphQLHandlerOptions {
   /** Maximum query string length. Default: 50,000 characters. */
   maxQueryLength?: number;
   /**
+   * Maximum POST body size in bytes; a larger body is answered with a 413
+   * before it is parsed. Default: 1 MiB.
+   */
+  maxBodyBytes?: number;
+  /**
    * Maximum selection-set nesting depth (hardening). Default:
    * DEFAULT_MAX_QUERY_DEPTH. Set to 0 to disable. Bounds the unbounded
    * recursion that cyclic types otherwise allow.
@@ -142,6 +147,42 @@ const accepts = (request: Request, mediaType: string): boolean =>
     return q === undefined || Number.parseFloat(q.slice(2)) > 0;
   });
 
+/** Whether a value is a plain JSON object (not null, not an array). */
+const isObject = (value: unknown): boolean =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * What is wrong with a GraphQL-over-HTTP request body, or undefined when
+ * its members have the shapes the protocol gives them: `query` and
+ * `operationName` strings, `variables` and `extensions` objects, each
+ * optional (`null` stands for absent where the protocol allows it).
+ */
+const describeMalformedBody = (
+  body: GraphQLRequestBody,
+): string | undefined => {
+  const { query, variables, operationName, extensions } = body as Record<
+    string,
+    unknown
+  >;
+  if (query !== undefined && typeof query !== "string") {
+    return "query must be a string";
+  }
+  if (variables !== undefined && variables !== null && !isObject(variables)) {
+    return "variables must be an object";
+  }
+  if (
+    operationName !== undefined &&
+    operationName !== null &&
+    typeof operationName !== "string"
+  ) {
+    return "operationName must be a string";
+  }
+  if (extensions !== undefined && !isObject(extensions)) {
+    return "extensions must be an object";
+  }
+  return undefined;
+};
+
 /** Strip the trailing "Did you mean …?" suggestion from an error message. */
 const stripSuggestions = (
   error: GraphQLFormattedError,
@@ -168,6 +209,7 @@ export default function createGraphQLHandler(
   const introspectionEnabled = options.introspection ?? !isProduction();
   const hideSuggestions = options.hideFieldSuggestions ?? isProduction();
   const maxQueryLength = options.maxQueryLength ?? 50_000;
+  const maxBodyBytes = options.maxBodyBytes ?? 1_048_576;
   // Depth-limit rule (hardening): built once, reused across requests. 0 = off.
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_QUERY_DEPTH;
   const depthRule = maxDepth > 0 ? createDepthLimitRule(maxDepth) : undefined;
@@ -261,8 +303,34 @@ export default function createGraphQLHandler(
         operationName: url.searchParams.get("operationName"),
       };
     } else if (request.method === "POST") {
+      // GraphQL over HTTP: a POST body is JSON. Refusing any other media
+      // type also refuses the simple cross-site form posts a browser sends
+      // without a preflight.
+      const mediaType = String(request.headers.get("content-type"))
+        .split(";", 1)[0]
+        ?.trim()
+        .toLowerCase();
+      if (mediaType !== "application/json") {
+        return buildErrorResponse(
+          "A POST body must be application/json",
+          415,
+          cors,
+        );
+      }
+      const declared = Number(request.headers.get("content-length") ?? 0);
+      const text = declared > maxBodyBytes ? "" : await request.text();
+      if (
+        declared > maxBodyBytes ||
+        new TextEncoder().encode(text).length > maxBodyBytes
+      ) {
+        return buildErrorResponse(
+          `The request body exceeds ${maxBodyBytes} bytes`,
+          413,
+          cors,
+        );
+      }
       try {
-        body = (await request.json()) as GraphQLRequestBody;
+        body = JSON.parse(text) as GraphQLRequestBody;
       } catch {
         return buildErrorResponse("Invalid JSON body", 400, cors);
       }
@@ -273,6 +341,12 @@ export default function createGraphQLHandler(
       }
     } else {
       return buildErrorResponse("Method not allowed", 405, cors);
+    }
+
+    // ── the request's shape: nothing malformed reaches parsing or execution ──
+    const malformed = describeMalformedBody(body);
+    if (malformed) {
+      return buildErrorResponse(malformed, 400, cors);
     }
 
     // ── persisted queries ──

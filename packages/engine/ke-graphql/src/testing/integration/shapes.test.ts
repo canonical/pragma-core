@@ -520,3 +520,45 @@ ex:S sh:targetClass ex:Thing ;
     expect(sdl).toContain("  free: String\n");
   });
 });
+
+describe("blank property groups", () => {
+  const DEFINITIONS = `
+ex:Thing a owl:Class .
+ex:a a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:b a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:c a owl:DatatypeProperty ; rdfs:domain ex:Thing ; rdfs:range xsd:string .
+ex:t a ex:Thing ; ex:a "a" ; ex:b "b" ; ex:c "c" .`;
+  // Two unordered blank groups that differ only in what they say, and a
+  // property in each: no sh:order and no label to sort them by; and a
+  // labelled one, which sorts by its label.
+  const SHAPES = [
+    'ex:ShapeA a sh:NodeShape ; sh:targetClass ex:Thing ; sh:property [ sh:path ex:b ; sh:group [ a sh:PropertyGroup ; sh:description "kept" ] ] .',
+    'ex:ShapeC a sh:NodeShape ; sh:targetClass ex:Thing ; sh:property [ sh:path ex:c ; sh:group [ a sh:PropertyGroup ; rdfs:label "Labelled"@en ] ] .',
+    'ex:ShapeB a sh:NodeShape ; sh:targetClass ex:Thing ; sh:property [ sh:path ex:a ; sh:group [ a sh:PropertyGroup ; sh:description "other" ] ] .',
+  ];
+
+  it("orders fields the same whatever the order of the files that state the groups", async () => {
+    const compileIn = async (order: string[]) => {
+      const store = await createStore({
+        sources: [
+          { content: `${HEAD}${DEFINITIONS}` },
+          ...order.map((shape) => ({ content: `${HEAD}${shape}` })),
+        ],
+        prefixes: PREFIXES,
+      });
+      stores.push(store);
+      const result = await compile(store);
+      const { data } = await graphql({
+        schema: result.schema,
+        source: `{ thing(uri: "ex:t") { _meta { fields { name group { uri } } } } }`,
+        contextValue: result.createContext(store),
+      });
+      return { sdl: result.sdl, fields: JSON.stringify(data) };
+    };
+    const forward = await compileIn(SHAPES);
+    const backward = await compileIn([...SHAPES].reverse());
+    expect(backward).toEqual(forward);
+    // The groups are kept, each known by what it says.
+    expect(forward.fields).toMatch(/urn:ke:group:[0-9a-f]{32}/);
+  });
+});
