@@ -267,6 +267,9 @@ order.
   runs `checkContractFields` (every field of every contract type, executed), and serves the
   contract's conformance corpus, converted to a dataset, through `checkCorpusSlots`: the engine
   answers the same corpus identically in the contract's own tests.
+- `src/testing/integration/lensOperations.test.ts` runs the documentation site's four core lens
+  operations, kept as documents in `src/testing/lensOperations/`, and pages through one, checking
+  that every cursor is the IRI it pages over.
 - `src/testing/integration/slots.test.ts` asks every entity for every slot, pins the answers the
   network's rules and the defaults give, and adds a class to the dataset to show it gets all
   eight slots with no code change.
