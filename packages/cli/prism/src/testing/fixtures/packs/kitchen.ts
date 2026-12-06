@@ -11,11 +11,12 @@
  */
 
 import type { PackDefinition } from "../../../kernel/packs/types.js";
+import { BAKERY_TTL } from "../example/bakery.js";
 import { MENU_TTL } from "../example/menus.js";
 import { RECIPE_TTL } from "./recipe.js";
 
 /** The kitchen graph: the recipes, their cuisines (one with none) and steps. */
-export const KITCHEN_TTL = `${RECIPE_TTL}${MENU_TTL}
+export const KITCHEN_TTL = `${RECIPE_TTL}${MENU_TTL}${BAKERY_TTL}
 @prefix ex: <https://example.com/recipes#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .

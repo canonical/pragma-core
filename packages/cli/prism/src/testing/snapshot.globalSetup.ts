@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { projectGeneratorSurface } from "../build/generatorSurface.js";
 import { installDistribution } from "../kernel/distribution/registry.js";
 import { testDistribution } from "./distribution.js";
+import { BAKERY_TTL } from "./fixtures/example/bakery.js";
 import {
   exampleGenerators,
   GENERATOR_SURFACE_FILE,
@@ -42,6 +43,7 @@ export default async function setup(): Promise<void> {
     [
       { path: "recipes.ttl", content: RECIPE_TTL },
       { path: "menus.ttl", content: MENU_TTL },
+      { path: "bakery.ttl", content: BAKERY_TTL },
     ],
     {
       name: testDistribution.config.name,
