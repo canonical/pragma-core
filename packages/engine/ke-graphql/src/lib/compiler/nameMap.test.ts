@@ -3,6 +3,7 @@ import BidirectionalNameMap from "./BidirectionalNameMap.js";
 import {
   camelize,
   pluralize,
+  pluralizeSingular,
   sanitizeGraphQLName,
   sanitizePrefixComponent,
   stripVerbPrefix,
@@ -33,6 +34,21 @@ describe("pluralize", () => {
   it("preserves the case of a capitalized irregular", () => {
     expect(pluralize("Child")).toBe("Children");
     expect(pluralize("Person")).toBe("People");
+  });
+});
+
+describe("pluralizeSingular", () => {
+  it("adds es to a name ending in s", () => {
+    expect(pluralizeSingular("status")).toBe("statuses");
+    expect(pluralizeSingular("lens")).toBe("lenses");
+    expect(pluralizeSingular("solutionReadiness")).toBe("solutionReadinesses");
+  });
+
+  it("follows pluralize for every other name", () => {
+    expect(pluralizeSingular("box")).toBe("boxes");
+    expect(pluralizeSingular("category")).toBe("categories");
+    expect(pluralizeSingular("person")).toBe("people");
+    expect(pluralizeSingular("sku")).toBe("skus");
   });
 });
 

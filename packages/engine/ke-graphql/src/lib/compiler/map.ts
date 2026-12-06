@@ -36,6 +36,7 @@ import { DEFAULT_MODE, DEFAULT_PREFIXING } from "./constants.js";
 import {
   camelize,
   pluralize,
+  pluralizeSingular,
   sanitizeGraphQLName,
   sanitizePrefixComponent,
   stripVerbPrefix,
@@ -753,7 +754,7 @@ export default function map(
       embeddable: node.embeddable,
       namespace: node.namespace,
       singularName: camelize(typeName),
-      pluralName: pluralize(camelize(typeName)),
+      pluralName: pluralizeSingular(camelize(typeName)),
     });
   }
 

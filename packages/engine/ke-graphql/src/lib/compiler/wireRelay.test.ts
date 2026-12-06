@@ -423,8 +423,8 @@ describe("wireRelay root query fields", () => {
   });
 
   it("drops a listing whose name collides with the singular lookup (W001), never overwriting", () => {
-    // pluralize() is the identity for s-ending names: camelize("Lens") →
-    // "lens" and pluralize("lens") → "lens", so singular == plural.
+    // Forced names: the mapper never mints singular == plural for one type,
+    // so the plan states the collision directly.
     const lens: MappedType = {
       ...mappedType("Lens"),
       singularName: "lens",

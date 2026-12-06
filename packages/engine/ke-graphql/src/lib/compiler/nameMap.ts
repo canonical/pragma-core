@@ -49,6 +49,17 @@ export const pluralize = (name: string): string => {
 };
 
 /**
+ * Pluralize a name known to be singular, such as a camelized class name for a
+ * root list field. A name ending in 's' takes '+es' like x/z/ch/sh
+ * (status → statuses, lens → lenses); every other name follows
+ * {@link pluralize}. Unlike {@link pluralize}, which reads a property name
+ * already ending in 's' as plural, this never returns its input, so a class's
+ * list field never takes the name of its lookup field.
+ */
+export const pluralizeSingular = (name: string): string =>
+  name.endsWith("s") ? `${name}es` : pluralize(name);
+
+/**
  * Camelize a PascalCase name: lower-case its leading capital, or its leading
  * run of capitals as one word (SKU → sku, HTTPServer → httpServer,
  * IOStream → ioStream, Product → product). In a run followed by a lower-case
