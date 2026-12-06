@@ -478,7 +478,7 @@ describe("the data", () => {
         expect(object.termType === "Literal" && object.datatype).toBe(expected);
       }
     }
-    // A rating is a whole number or a decimal: 4, or 4.5 for half a star.
+    // A rating is written as a decimal: 4.0, or 4.5 for half a star.
     const ratings = data
       .filter((quad) =>
         [`${SCHEMA}ratingValue`, `${SCHEMA}bestRating`].includes(
@@ -488,9 +488,8 @@ describe("the data", () => {
       .map(
         (quad) => quad.object.termType === "Literal" && quad.object.datatype,
       );
-    expect(new Set(ratings)).toEqual(
-      new Set([`${XSD}integer`, `${XSD}decimal`]),
-    );
+    expect(ratings).toHaveLength(14);
+    expect(new Set(ratings)).toEqual(new Set([`${XSD}decimal`]));
   });
 });
 
@@ -672,7 +671,21 @@ describe("the compiled schema", async () => {
     ]);
   });
 
-  it("returns each review's rating inline, with its value and best value", async () => {
+  it("returns each review's rating inline, with its value and best value as numbers", async () => {
+    const type = await query(
+      `{ __type(name: "Rating") { fields { name type { name } } } }`,
+    );
+    const scalars = Object.fromEntries(
+      type.__type.fields.map(
+        (field: { name: string; type: { name: string } }) => [
+          field.name,
+          field.type.name,
+        ],
+      ),
+    );
+    expect(scalars.ratingValue).toBe("Float");
+    expect(scalars.bestRating).toBe("Float");
+
     const data = await query(
       `{ reviews(first: 10) { edges { node { uri reviewRating { ratingValue bestRating } } } } }`,
     );
@@ -684,27 +697,27 @@ describe("the compiled schema", async () => {
     );
     expect(Object.fromEntries(ratings)).toEqual({
       "review/arnvale-kettle-1-7l-steel-daily": {
-        ratingValue: "5",
-        bestRating: "5",
+        ratingValue: 5,
+        bestRating: 5,
       },
       "review/arnvale-kettle-1-7l-steel-lid": {
-        ratingValue: "3",
-        bestRating: "5",
+        ratingValue: 3,
+        bestRating: 5,
       },
       "review/arnvale-kettle-1l-steel-compact": {
-        ratingValue: "4",
-        bestRating: "5",
+        ratingValue: 4,
+        bestRating: 5,
       },
       "review/pellory-lamp-brass-reading": {
-        ratingValue: "4",
-        bestRating: "5",
+        ratingValue: 4,
+        bestRating: 5,
       },
       "review/pellory-lamp-graphite-glare": {
-        ratingValue: "4.5",
-        bestRating: "5",
+        ratingValue: 4.5,
+        bestRating: 5,
       },
-      "review/pellory-lamp-sage-cable": { ratingValue: "4", bestRating: "5" },
-      "review/tolbeck-jar-1l-seal": { ratingValue: "5", bestRating: "5" },
+      "review/pellory-lamp-sage-cable": { ratingValue: 4, bestRating: 5 },
+      "review/tolbeck-jar-1l-seal": { ratingValue: 5, bestRating: 5 },
     });
   });
 

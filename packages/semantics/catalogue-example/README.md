@@ -109,9 +109,9 @@ const report = await store.validate({ shapes: ["definitions/shapes.ttl"] });
 - the definitions are the stated subset, and type every class and every property exactly once for the engine;
 - the rules join a defined class to a defined property with a rule term, and each rule's property occurs on at least one record of its class;
 - the data uses only defined classes and properties, names every record, gives each an English name, points every reference at a record or an availability value, and states each declared inverse pair both ways;
-- the count per class is as above, and the seven ratings are blank nodes typed `Rating`, whole or decimal;
+- the count per class is as above, and the seven ratings are blank nodes typed `Rating`, written as decimals;
 - through `store.validate()`, the records meet the shapes with no violation and exactly the two deliberate warnings, while a broken record is reported;
-- through `@canonical/ke-graphql`, the package compiles with its shapes loaded and no error; every value of an untagged field that holds several comes back; a name, a description and a review body answer in the language asked and fall back to English; a brand comes back as a record; each review returns its rating's value and best value; and a product group keeps its `variantOf` field, empty.
+- through `@canonical/ke-graphql`, the package compiles with its shapes loaded and no error; every value of an untagged field that holds several comes back; a name, a description and a review body answer in the language asked and fall back to English; a brand comes back as a record; each review returns its rating's value and best value as numbers (`Float`), 4.5 for the half-star review; and a product group keeps its `variantOf` field, empty.
 
 The slots themselves are not tested here: the engine will test them once it reads the rules.
 

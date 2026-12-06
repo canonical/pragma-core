@@ -435,12 +435,8 @@ shape:RatingShape a sh:NodeShape ;
         sh:message "A rating has one value." ;
     ] , [
         sh:path schema:ratingValue ;
-        sh:nodeKind sh:Literal ;
-        sh:message "A rating value is a literal." ;
-    ] , [
-        sh:path schema:ratingValue ;
-        sh:pattern "^[0-9]+(\\.[0-9]+)?$" ;
-        sh:message "A rating value is a number, whole or decimal, such as 4 or 4.5." ;
+        sh:datatype xsd:decimal ;
+        sh:message "A rating value is a number, written as a decimal, such as 4.0 or 4.5." ;
     ] , [
         sh:path schema:ratingValue ;
         sh:lessThanOrEquals schema:bestRating ;
@@ -454,12 +450,8 @@ shape:RatingShape a sh:NodeShape ;
         sh:message "A rating has at most one best rating." ;
     ] , [
         sh:path schema:bestRating ;
-        sh:nodeKind sh:Literal ;
-        sh:message "A best rating is a literal." ;
-    ] , [
-        sh:path schema:bestRating ;
-        sh:pattern "^[0-9]+(\\.[0-9]+)?$" ;
-        sh:message "A best rating is a number, whole or decimal." ;
+        sh:datatype xsd:decimal ;
+        sh:message "A best rating is a number, written as a decimal, such as 5.0." ;
     ] .
 
 # ── Shapes other shapes refer to ──
