@@ -61,6 +61,50 @@
         }
       ]
     },
+    "add": {
+      "verbs": [
+        {
+          "v": "add",
+          "args": ["<source>"],
+          "flags": ["--tag", "--branch", "--rev", "--subpath", "--global"],
+          "mutates": true,
+          "mcp": "add"
+        }
+      ]
+    },
+    "remove": {
+      "verbs": [
+        {
+          "v": "remove",
+          "args": ["<name>"],
+          "flags": ["--global"],
+          "mutates": true,
+          "mcp": "remove"
+        }
+      ]
+    },
+    "update": {
+      "verbs": [
+        {
+          "v": "update",
+          "args": ["[name]"],
+          "flags": ["--global"],
+          "mutates": true,
+          "mcp": "update"
+        }
+      ]
+    },
+    "init": {
+      "verbs": [
+        {
+          "v": "init",
+          "args": ["[dir]"],
+          "flags": ["--name"],
+          "mutates": true,
+          "mcp": false
+        }
+      ]
+    },
     "ontology": {
       "verbs": [
         {
@@ -206,6 +250,7 @@
   },
   "mcpSurface": {
     "tools": [
+      "add",
       "capabilities",
       "colophon",
       "config_get",
@@ -221,12 +266,14 @@
       "ontology_lookup",
       "prompt_list",
       "prompt_lookup",
+      "remove",
       "setup",
       "skill_list",
       "skill_lookup",
       "sources_reset",
       "sources_status",
       "sources_update",
+      "update",
       "upgrade"
     ],
     "resources": ["prism:{+uri}"],

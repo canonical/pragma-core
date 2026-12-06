@@ -48,6 +48,22 @@ export function refsCacheDir(): string {
 }
 
 /**
+ * `$XDG_CACHE_HOME/<bin>/checkouts` — the checkouts of added git packages, one
+ * directory per repository and commit, so a locked commit is read offline.
+ */
+export function checkoutsCacheDir(): string {
+  return join(cacheDir(), "checkouts");
+}
+
+/**
+ * `$XDG_CACHE_HOME/<bin>/npm` — unpacked npm tarballs, one directory per
+ * integrity checksum, so a locked version is read offline.
+ */
+export function npmCacheDir(): string {
+  return join(cacheDir(), "npm");
+}
+
+/**
  * The cache directory for a pack: `packs/v<PACK_INDEX_VERSION>/<contentHash>`.
  *
  * The format segment keeps a pack written by a CLI with another index format
@@ -76,6 +92,27 @@ export function activePackPath(cwd: string): string {
 }
 
 /**
+ * The active-pack pointer of the GLOBAL package set:
+ * `$XDG_CACHE_HOME/<bin>/projects/global`. It serves every command run outside
+ * a project once a global lock exists; a project's pointer is a 64-hex key, so
+ * the two can never collide.
+ */
+export function globalPackPath(): string {
+  return join(cacheDir(), "projects", "global");
+}
+
+/**
+ * Where the digest of the lock file a pointer's pack was built from is kept:
+ * beside the pointer, as `<pointer>.lock`.
+ *
+ * @param pointerPath - An active-pack pointer path.
+ * @returns The path of its lock digest record.
+ */
+export function lockRecordPath(pointerPath: string): string {
+  return `${pointerPath}.lock`;
+}
+
+/**
  * The content hash of the pack `sources update` built for a project.
  *
  * @param cwd - The project directory.
@@ -86,7 +123,18 @@ export function activePackPath(cwd: string): string {
  * @note Impure — reads the pointer from the cache.
  */
 export function readActivePack(cwd: string): string | undefined {
-  const path = activePackPath(cwd);
+  return readPointer(activePackPath(cwd));
+}
+
+/**
+ * Read a one-line, 64-hex record — an active-pack pointer or a lock digest.
+ *
+ * @param path - The record's path.
+ * @returns The hash, or `undefined` when the record is absent, unreadable, or
+ *   does not hold exactly one hash.
+ * @note Impure — reads from the cache.
+ */
+export function readPointer(path: string): string | undefined {
   if (!existsSync(path)) return undefined;
   try {
     const hash = readFileSync(path, "utf-8").trim();

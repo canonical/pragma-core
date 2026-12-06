@@ -374,6 +374,7 @@ const STRUCTURE = [
  * or leaked into the table fails rather than widening the expectation.
  */
 const NOUNS = [
+  "add",
   "capabilities",
   "colophon",
   "config",
@@ -381,13 +382,16 @@ const NOUNS = [
   "doctor",
   "graph",
   "info",
+  "init",
   "mcp",
   "ontology",
   "prompt",
   "recipe",
+  "remove",
   "setup",
   "skill",
   "sources",
+  "update",
   "upgrade",
   "version",
 ] as const;

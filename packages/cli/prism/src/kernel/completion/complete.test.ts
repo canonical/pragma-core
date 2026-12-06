@@ -20,7 +20,7 @@ describe("runComplete — the __complete pipeline", () => {
       "config",
     ]);
     // A noun the distribution's pack declares completes beside the kernel's.
-    await expect(runComplete(["re"], capabilities)).resolves.toEqual([
+    await expect(runComplete(["rec"], capabilities)).resolves.toEqual([
       "recipe",
     ]);
     // The live `config` sub-verbs, prefix-filtered and sorted by the resolver.

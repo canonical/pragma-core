@@ -1,0 +1,86 @@
+# Your own packages
+
+A package is a folder of definitions, data and skills that extends a graph. `add` brings one into a project from a path, a git repository or npm; there is no registry of our own. Every package a project loads is pinned in one committed lock file, so two machines with the same lock build the same graph.
+
+The examples say `prism`; a distribution built on prism (`pragma`) has the same commands under its own name, with its own lock, configuration and cache.
+
+## Extend a graph with your own data
+
+1. Start a package inside the project:
+
+   ```bash
+   prism init packages/my-terms
+   ```
+
+   This writes `packages/my-terms/prism.json` and the empty folders `definitions/`, `data/` and `skills/`.
+
+2. Put your ontology (classes, properties) as Turtle in `definitions/`, your instance data as Turtle in `data/`, and any skills as `skills/<skill>/SKILL.md`.
+
+3. Add it, and query:
+
+   ```bash
+   prism add ./packages/my-terms
+   prism graph query "SELECT ?s WHERE { ?s a <https://example.org/terms#Thing> }"
+   ```
+
+`add` pins the folder by a hash of its content and rebuilds. When you change the files, run `prism update my-terms` to pin the new content; until then, builds refuse the changed folder.
+
+The project needs a configuration file (`prism.config.ts`, at its smallest `export default {};`): the lock lives beside it. A path package must lie inside the project, so the lock names it on every machine.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `add <source>` | Pins a package and rebuilds. `<source>` is a folder path, a git URL, or `npm:<name>[@<version or range>]`. Git takes `--tag`, `--branch` or `--rev` (a full commit), and `--subpath` for a package inside a repository; with none, it follows the default branch. |
+| `remove <name>` | Drops a package and rebuilds. Refuses while another package depends on it. |
+| `update [name]` | Moves pins to what their sources give now (a branch's tip, a tag, the newest version in a range, a folder's content), for one package or pack, or all. The only command that moves a pin. |
+| `init [dir] [--name]` | Starts a package: `prism.json` and its three folders. |
+| `sources update` | Builds from the lock and moves nothing. Run it after a pull brings a new lock. |
+
+`add`, `remove` and `update` take `--global` to change the packages used outside any project. Global packages never load inside a project, and a project's never load outside it.
+
+How a source is read is fixed by its spelling: `npm:` is npm, anything with `://` is git (`https://`, `ssh://`, `file://`, optionally written `git+https://`), and everything else is a path.
+
+## `prism.json`
+
+```json
+{
+  "name": "my-terms",
+  "version": "0.1.0",
+  "definitions": "definitions",
+  "data": "data",
+  "skills": "skills",
+  "dependencies": { "base-terms": "^1.0.0" }
+}
+```
+
+Only `name` and `version` are required. The three folders default to their own names and must stay inside the package. A name is lowercase letters, digits, `.`, `_` and `-`, optionally under one `@scope/`. Any other key is an error. Ranges are `1.2.0`, `^1.2.0`, `~1.2.0`, `>=1.2.0` or `*`; a pre-release satisfies only a range that names it exactly.
+
+Dependencies are checked, never fetched: each must be another package the project has added, at a version its range accepts, and they may not form a cycle. Add a dependency before what depends on it.
+
+## The lock
+
+The lock, `prism.lock` beside the configuration, is JSON with `lockfileVersion: 1`. `packages` holds each added package by name: its version, its source, its dependencies and its pin — `commit` for git, `tarball` and `integrity` (sha512) for npm, `contentHash` for a path. `configPacks` pins the packs the configuration declares: a git pack to its commit, every pack by the hash of what it contributed.
+
+A path's content hash is SHA-256 over one line per file — the manifest and every file under the three folders, in path order — each line being the path, a NUL, the file's SHA-256 and a newline. Entries whose name starts with `.` are skipped.
+
+A store is read only when it was built from exactly the lock on disk. After a lock changes, reads stop and say so until `sources update` rebuilds.
+
+## Safety
+
+A package brings definitions, data and skills only: nothing in it is run or imported. Commands and generators cannot come from a package.
+
+- Git runs as the system `git`, with a fixed argument list and no shell. A URL or ref that begins with `-` is refused; only the `file`, `https` and `ssh` transports are allowed; hooks, submodules and large-file downloads are off. When no one can answer a prompt, git and ssh do not ask for credentials. A URL carrying a credential is refused, since the lock would record it.
+- npm packages are not installed. The tarball is downloaded from the registry's own origin (`<NAME>_NPM_REGISTRY`, default `https://registry.npmjs.org`), checked against its sha512 integrity, and unpacked by prism itself: no lifecycle script runs, links and `..` paths are refused, nothing unpacked is executable.
+- A package holds plain files: a symbolic link, or a folder leading outside the package, is refused. Sizes are bounded: 32 MiB per file, 256 MiB and 20,000 files per package.
+- Offline, every pin already in the cache builds; a pin that is not fails, naming what to fetch.
+
+## Where files live
+
+Each base folder is found by one lookup order, first match wins:
+
+1. `<NAME>_CONFIG_DIR`, `<NAME>_DATA_DIR`, `<NAME>_STATE_DIR`, `<NAME>_CACHE_DIR` (`PRISM_CACHE_DIR`), used as the folder itself;
+2. `$XDG_CONFIG_HOME/<name>`, `$XDG_DATA_HOME/<name>`, `$XDG_STATE_HOME/<name>`, `$XDG_CACHE_HOME/<name>`;
+3. `~/.config/<name>`, `~/.local/share/<name>`, `~/.local/state/<name>`, `~/.cache/<name>`.
+
+Relative or empty values are ignored. The global configuration is `config.json` in the config folder; the global lock is in the data folder beside the installed skills; packs, git checkouts and npm tarballs are in the cache folder. `prism doctor` prints every path it used, and which step chose each base folder.

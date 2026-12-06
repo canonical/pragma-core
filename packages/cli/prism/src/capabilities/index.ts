@@ -25,6 +25,12 @@ import { graphModule } from "./graph/index.js";
 import { infoModule } from "./info/index.js";
 import { metaModule } from "./meta/index.js";
 import { ontologyModule } from "./ontology/index.js";
+import {
+  addModule,
+  initModule,
+  removeModule,
+  updateModule,
+} from "./packages/index.js";
 import { promptModule } from "./prompt/index.js";
 import { setupModule } from "./setup/index.js";
 import { skillModule } from "./skill/index.js";
@@ -42,6 +48,10 @@ const authored: readonly CapabilityModule[] = wordModules([
   configModule,
   ...(createModule === undefined ? [] : [createModule]),
   sourcesModule,
+  addModule,
+  removeModule,
+  updateModule,
+  initModule,
   ontologyModule,
   skillModule,
   graphModule,

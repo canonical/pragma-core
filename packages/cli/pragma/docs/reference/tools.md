@@ -4,6 +4,25 @@ Every tool the pragma MCP server exposes, plus its non-tool surface. Generated f
 
 Mutating tools are plan-first: called without `confirm: true` they return the plan they WOULD apply; called with `confirm: true` they execute. A mutating tool also accepts an optional absolute `cwd`.
 
+### add
+
+Use when asked to add a package of definitions, data or skills to the graph. Reads the package's prism.json, pins it in the lock (a commit, an npm version and checksum, or a content hash), checks its dependencies and rebuilds. A package brings definitions, data and skills only; nothing in it is run. Sources: a folder path, a git URL (https://, ssh://, file://), or npm:<name>[@<range>]. Example: add { source: "./packages/my-terms" }.
+
+Mutation — plan-first (set `confirm: true` to apply).
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `source` | string | yes | A folder path, a git URL, or npm:<name>[@<version or range>]. |
+| `tag` | string | no | Git: the tag to pin. |
+| `branch` | string | no | Git: the branch to follow. |
+| `rev` | string | no | Git: the full commit to pin. |
+| `subpath` | string | no | Git: the package's folder in the repository. |
+| `global` | boolean | no | Change the packages used outside any project instead of this project's. |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
+
 ### block_list
 
 Use when asked which components, patterns, layouts or subcomponents exist — all four are blocks, and every one of them is read through the block tools. List all design system blocks with their type, tier, and modifier families. Example: block_list { tier: "all" }.
@@ -429,6 +448,21 @@ Read-only.
 | --- | --- | --- | --- |
 | `name` | string | yes | The prompt name, as `prompt list` reports it. |
 
+### remove
+
+Use when asked to remove a package that was added. Drops the package from the lock and rebuilds. Refuses while another added package depends on it. Example: remove { name: "my-terms" }.
+
+Mutation — plan-first (set `confirm: true` to apply). Marked destructive.
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | The package's name, as its prism.json gives it. |
+| `global` | boolean | no | Change the packages used outside any project instead of this project's. |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
+
 ### setup
 
 Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension. Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed. Example: setup { scope: "project" }.
@@ -656,6 +690,21 @@ Read-only.
 | `search` | string | no | Search symbol, value, derivation. |
 | `limit` | number | no | Maximum rows to return, 1 to 40000 (default 300). |
 | `after` | string | no | Continue from a previous page: the cursor that page reported. |
+
+### update
+
+Use when asked to update added packages, or when a build says the lock is out of date. Re-reads each source as written (a branch's tip, a tag, an npm range, a folder's content) and pins the result. With a name, moves that pin only. `sources update` builds from the lock and moves nothing.
+
+Mutation — plan-first (set `confirm: true` to apply).
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | no | The package or configured pack to update; all when omitted. |
+| `global` | boolean | no | Change the packages used outside any project instead of this project's. |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
 ### upgrade
 

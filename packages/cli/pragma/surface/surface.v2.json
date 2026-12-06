@@ -261,6 +261,50 @@
         { "v": "reset", "mutates": true, "mcp": "sources_reset" }
       ]
     },
+    "add": {
+      "verbs": [
+        {
+          "v": "add",
+          "args": ["<source>"],
+          "flags": ["--tag", "--branch", "--rev", "--subpath", "--global"],
+          "mutates": true,
+          "mcp": "add"
+        }
+      ]
+    },
+    "remove": {
+      "verbs": [
+        {
+          "v": "remove",
+          "args": ["<name>"],
+          "flags": ["--global"],
+          "mutates": true,
+          "mcp": "remove"
+        }
+      ]
+    },
+    "update": {
+      "verbs": [
+        {
+          "v": "update",
+          "args": ["[name]"],
+          "flags": ["--global"],
+          "mutates": true,
+          "mcp": "update"
+        }
+      ]
+    },
+    "init": {
+      "verbs": [
+        {
+          "v": "init",
+          "args": ["[dir]"],
+          "flags": ["--name"],
+          "mutates": true,
+          "mcp": false
+        }
+      ]
+    },
     "create": {
       "verbs": [
         {
@@ -408,6 +452,7 @@
   },
   "mcpSurface": {
     "tools": [
+      "add",
       "block_list",
       "block_lookup",
       "block_sample",
@@ -439,6 +484,7 @@
       "ontology_lookup",
       "prompt_list",
       "prompt_lookup",
+      "remove",
       "setup",
       "skill_list",
       "skill_lookup",
@@ -456,6 +502,7 @@
       "token_lookup",
       "token_sample",
       "token_values",
+      "update",
       "upgrade",
       "variable_chain",
       "variable_list",

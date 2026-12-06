@@ -4,6 +4,48 @@ Every `pragma` command, grouped by noun. Generated from the live capability gram
 
 Global flags apply to every command: `--format <plain|llm|json>` (auto-detected — the llm/condensed-Markdown form turns on when output is piped), `--verbose`, `--no-headers`, `--quiet`, and `--detail <summary|standard|detailed>`.
 
+## add
+
+### pragma add
+
+Add a package from a path, a git URL or npm, and pin it.
+
+Reads the package's prism.json, pins it in the lock (a commit, an npm version and checksum, or a content hash), checks its dependencies and rebuilds. A package brings definitions, data and skills only; nothing in it is run. Sources: a folder path, a git URL (https://, ssh://, file://), or npm:<name>[@<range>].
+
+Use when asked to add a package of definitions, data or skills to the graph.
+
+```
+pragma add <source> [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<source>` | yes | A folder path, a git URL, or npm:<name>[@<version or range>]. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--tag` | `<string>` | Git: the tag to pin. |
+| `--branch` | `<string>` | Git: the branch to follow. |
+| `--rev` | `<string>` | Git: the full commit to pin. |
+| `--subpath` | `<string>` | Git: the package's folder in the repository. |
+| `--global` | — | Change the packages used outside any project instead of this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `add` tool.
+
+**Examples**
+
+```bash
+pragma add ./packages/my-terms  # a folder in this project
+pragma add https://github.com/org/terms.git --tag v1.2.0 --subpath packages/terms  # a package inside a repository, pinned to a tag
+pragma add npm:@org/terms@^1.2.0  # from npm, no scripts run
+```
+
 ## block
 
 ### pragma block list
@@ -746,6 +788,42 @@ pragma info  # human-readable summary
 pragma info --format json  # the full {ok,data,meta} envelope
 ```
 
+## init
+
+### pragma init
+
+Start a package of definitions, data and skills in a folder.
+
+Writes prism.json and the definitions/, data/ and skills/ folders. Refuses a folder that already has a prism.json.
+
+Use when asked to create a package to extend the graph with.
+
+```
+pragma init [dir] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[dir]` | no | The folder; the working directory when omitted. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | The package name; the folder's name when omitted. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma init packages/my-terms --name my-terms
+```
+
 ## mcp
 
 ### pragma mcp serve
@@ -947,6 +1025,42 @@ pragma prompt lookup <name>
 
 - Store: reads the local store (`pragma sources update` builds it).
 - MCP: exposed as the `prompt_lookup` tool.
+
+## remove
+
+### pragma remove
+
+Remove an added package and rebuild.
+
+Drops the package from the lock and rebuilds. Refuses while another added package depends on it.
+
+Use when asked to remove a package that was added.
+
+```
+pragma remove <name> [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<name>` | yes | The package's name, as its prism.json gives it. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--global` | — | Change the packages used outside any project instead of this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `remove` tool.
+
+**Examples**
+
+```bash
+pragma remove my-terms
+```
 
 ## setup
 
@@ -1537,6 +1651,43 @@ pragma token values [options]
 ```bash
 pragma token values
 pragma token values --format llm
+```
+
+## update
+
+### pragma update
+
+Move the pins in the lock to what their sources give now, and rebuild.
+
+Re-reads each source as written (a branch's tip, a tag, an npm range, a folder's content) and pins the result. With a name, moves that pin only. `sources update` builds from the lock and moves nothing.
+
+Use when asked to update added packages, or when a build says the lock is out of date.
+
+```
+pragma update [name] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[name]` | no | The package or configured pack to update; all when omitted. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--global` | — | Change the packages used outside any project instead of this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `update` tool.
+
+**Examples**
+
+```bash
+pragma update  # move every pin
+pragma update my-terms  # move one pin
 ```
 
 ## upgrade
