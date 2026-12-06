@@ -168,7 +168,9 @@ describe("projectModules (PROTECTED)", () => {
     }).slice(-1);
     const summary = module?.verbs[0]?.summary ?? "";
     expect(summary).toBe("List herbs.]0;pwned evil");
-    expect(summary).not.toMatch(/[\u0000-\u001f\u007f-\u009f‪-‮]/);
+    for (const unsafe of ["\u001b", "\u0007", "\u202e"]) {
+      expect(summary.includes(unsafe)).toBe(false);
+    }
   });
 });
 

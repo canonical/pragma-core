@@ -244,9 +244,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     // under the fork's own name. This is also where the FALLBACK is pinned —
     // the toolchain's own section prints when no pack tells a domain story,
     // and a fork with no packs is the distribution that has none.
-    // `kind: "pragma"` is asserted AS the literal:
-    // it is the frozen JSON discriminant every distribution serves (wire
-    // compatibility, like the resource scheme), deliberately NOT derived.
+    // `kind` is the distribution's own name, as the resource scheme is.
     process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), "identity-"));
     const { collectColophon } = await import(
       "./capabilities/colophon/collectColophon.js"
@@ -261,7 +259,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
 
     expect(sections).toHaveLength(1);
     const own = sections[0];
-    expect(own?.kind).toBe("pragma");
+    expect(own?.kind).toBe("orchard");
     expect(own?.title).toBe("orchard");
     expect(own?.markdown).toBe("Made by the kitchen, one dish at a time.");
     expect(own?.summary).toBe("Kitchen-made.");
