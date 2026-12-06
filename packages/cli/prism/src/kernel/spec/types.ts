@@ -240,6 +240,18 @@ export interface Formatters<T> {
    * `undefined` (or omit the member) when the read has nothing to add.
    */
   readonly meta?: (d: T) => Record<string, unknown> | undefined;
+  /**
+   * The verdict seam, for a read whose answer is a report that can fail: a
+   * project check whose data lists what is wrong. Return `true` when the data
+   * says something failed. The CLI renders the data exactly as it would
+   * otherwise, on every format, and then exits with the runtime code (1), so
+   * a project can run the command in its gate and still read why it failed.
+   *
+   * The data is the answer, so the JSON envelope stays `ok: true` and MCP
+   * returns the data as it is; only the process exit code carries the
+   * verdict. Omit the member for a read whose answer is never a failure.
+   */
+  readonly failed?: (d: T) => boolean;
 }
 
 /** A usage example shown in verb help. */
