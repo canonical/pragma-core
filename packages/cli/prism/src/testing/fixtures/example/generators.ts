@@ -13,7 +13,7 @@ import type {
   GeneratorDefinition,
   PromptDefinition,
 } from "@canonical/summon-core";
-import { mkdir, sequence_, writeFile } from "@canonical/task";
+import { debug, info, mkdir, sequence_, writeFile } from "@canonical/task";
 import type {
   GeneratorSurface,
   GeneratorsDeclaration,
@@ -66,7 +66,7 @@ const notePrompts = (fancy: boolean): PromptDefinition[] => [
     : []),
 ];
 
-/** A note: one Markdown file, plain or fancy. */
+/** A note: one Markdown file, plain or fancy, logged at info and debug. */
 const note = (style: "plain" | "fancy"): GeneratorDefinition => ({
   meta: {
     name: `note/${style}`,
@@ -80,7 +80,9 @@ const note = (style: "plain" | "fancy"): GeneratorDefinition => ({
     const loud = answers.shout === true ? title.toUpperCase() : title;
     const heading = answers.exclaim === true ? `${loud}!` : loud;
     return sequence_([
+      info(`Writing a ${style} note: ${String(answers.notePath)}`),
       mkdir(String(answers.notePath)),
+      debug("Writing the note file"),
       writeFile(
         join(String(answers.notePath), "NOTE.md"),
         `# ${heading}\n\n${style === "fancy" ? "*fancy*\n" : ""}`,
