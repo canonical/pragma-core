@@ -195,6 +195,67 @@ an:dial a owl:NamedIndividual, an:Widget ;
   });
 });
 
+describe("ontology lookup names only IRIs as superclasses, domains and ranges", () => {
+  const TTL = `
+@prefix an:   <https://an.test/vocab#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+an:Entity a owl:Class .
+an:Device a owl:Class ;
+  rdfs:subClassOf an:Entity ,
+    [ a owl:Restriction ; owl:onProperty an:partOf ; owl:minCardinality 1 ] .
+an:Gadget a owl:Class ;
+  rdfs:subClassOf [ a owl:Restriction ; owl:onProperty an:partOf ; owl:maxCardinality 2 ] .
+an:partOf a owl:ObjectProperty ;
+  rdfs:domain [ a owl:Class ; owl:unionOf ( an:Device an:Gadget ) ] ;
+  rdfs:range [ a owl:Class ; owl:unionOf ( an:Entity an:Device ) ] .
+`;
+  let restrictionRt: PragmaRuntime;
+  beforeAll(async () => {
+    ({ rt: restrictionRt } = await buildFixtureRuntime({
+      ttl: TTL,
+      prefixes: {
+        an: "https://an.test/vocab#",
+        owl: "http://www.w3.org/2002/07/owl#",
+        rdfs: "http://www.w3.org/2000/01/rdf-schema#",
+      },
+    }));
+  });
+  afterAll(async () => {
+    (await restrictionRt.store.get()).store.dispose();
+  });
+
+  it("skips an owl:Restriction and keeps the named superclass", async () => {
+    const data = (await lookupVerb.run(
+      { prefix: "an" },
+      restrictionRt,
+    )) as OntologyShowData;
+    const device = data.classes.find((c) => c.uri.endsWith("#Device"));
+    expect(device?.superclass).toBe("https://an.test/vocab#Entity");
+    const gadget = data.classes.find((c) => c.uri.endsWith("#Gadget"));
+    expect(gadget).toBeDefined();
+    expect(gadget?.superclass).toBeUndefined();
+  });
+
+  it("omits a blank-node domain and range", async () => {
+    const detailed = {
+      ...restrictionRt,
+      globalFlags: {
+        ...restrictionRt.globalFlags,
+        detail: "detailed" as const,
+      },
+    };
+    const data = (await lookupVerb.run(
+      { prefix: "an" },
+      detailed,
+    )) as OntologyShowData;
+    const partOf = data.properties.find((p) => p.uri.endsWith("#partOf"));
+    expect(partOf).toBeDefined();
+    expect(partOf?.domain).toBeUndefined();
+    expect(partOf?.range).toBeUndefined();
+  });
+});
+
 describe("ontology_lookup honours detail over MCP (B5)", () => {
   // The CLI B5 cases above seed `globalFlags.detail` and call `lookupVerb.run`
   // directly. Over MCP there are NO global flags — the ONLY detail channel is
