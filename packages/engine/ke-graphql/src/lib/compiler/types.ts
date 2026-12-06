@@ -7,7 +7,7 @@
 // re-exported from the compiler barrel for the package's public surface.
 // =============================================================================
 
-import type { Store } from "@canonical/ke";
+import type { PluginContext, Store } from "@canonical/ke";
 import type { GraphQLFieldConfig, GraphQLSchema } from "graphql";
 import type {
   CompilerContext,
@@ -19,6 +19,16 @@ import type {
   RuntimeWarningHandler,
 } from "../shared/index.js";
 import type { ARTIFACT_VERSION } from "./constants.js";
+
+/**
+ * What a compile reads from a store: its query surface, the description of
+ * its SHACL shapes, and its prefixes. A ke Store and a plugin context both
+ * satisfy it.
+ */
+export type CompileSource = Pick<
+  PluginContext,
+  "query" | "describeShapes" | "prefixes"
+>;
 
 /**
  * The JSON shape of a serialized extraction artifact: RawExtraction with its
@@ -36,6 +46,7 @@ export interface SerializedExtraction {
   datatypes: RawExtraction["datatypes"];
   namespaces: Array<[string, string]>;
   shaclConstraints: RawExtraction["shaclConstraints"];
+  shapeGroups: RawExtraction["shapeGroups"];
   unions: RawExtraction["unions"];
   instanceStats: Array<[string, InstanceStats]>;
   selfReferential: string[];
@@ -203,6 +214,15 @@ export interface SchemaPluginOptions {
    * See FieldPrefixing.
    */
   prefixing?: FieldPrefixing;
+  /**
+   * Serve the store's validation report: `Query.validation`,
+   * `EntityMeta.violations` and their types. Default: true — a store only
+   * has a report when it was created to validate itself, and mode
+   * "explicit" filters it to what the schema exposes. Set false for a
+   * schema that must not show validation (a public deployment of a store
+   * that validates itself for its operators): the types are then absent.
+   */
+  validationReport?: boolean;
   /** Provider identity stamped into the SDL provenance header. */
   provider?: string;
   /** Source revision stamped into the SDL provenance header. */

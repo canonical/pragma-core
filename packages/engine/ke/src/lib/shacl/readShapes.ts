@@ -1,4 +1,5 @@
 import type { Term } from "../types.js";
+import compilePath from "./compilePath.js";
 import { RDF_TYPE, RDFS_SUBCLASS_OF, SH, SH_VIOLATION } from "./constants.js";
 import formatTerm from "./formatTerm.js";
 import readList from "./readList.js";
@@ -94,6 +95,7 @@ function readShape(
             [annotations.messages, draft.messages ?? [], messages].find(
               (candidate) => candidate.length > 0,
             ) ?? [],
+          triples: draft.triples,
           references: draft.references,
           source: draft.source,
           reportsFailure: draft.reportsFailure,
@@ -123,6 +125,43 @@ function readShape(
     values,
     defaults,
   };
+}
+
+/**
+ * A blank-node shape as a person can find it in the Turtle: the property
+ * shape on its path within the shape that declares it, and how many
+ * siblings share that path. A named shape is its IRI.
+ */
+export function nameShape(
+  graph: GraphIndex,
+  term: Term,
+  seen: string[] = [],
+): string {
+  if (term.termType !== "BlankNode") return formatTerm(term);
+  const pathNode = graph.findObjects(term, `${SH}path`).at(0);
+  const path = pathNode ? compilePath(readPath(graph, pathNode)) : undefined;
+  const parent = graph
+    .findSubjects(`${SH}property`, term)
+    .find((candidate) => !seen.includes(formatTerm(candidate)));
+  if (!parent) {
+    return path ? `the blank shape on ${path}` : "a blank shape";
+  }
+  const siblings = graph
+    .findObjects(parent, `${SH}property`)
+    .filter((sibling) => {
+      const node = graph.findObjects(sibling, `${SH}path`).at(0);
+      return (node ? compilePath(readPath(graph, node)) : undefined) === path;
+    }).length;
+  const owner = nameShape(graph, parent, [...seen, formatTerm(term)]);
+  return `the property shape on ${path ?? "no path"} of ${owner}${siblings > 1 ? ` (one of ${siblings} on that path)` : ""}`;
+}
+
+/** The error of a shape that cannot be read, with the shape named for a person. */
+function renameShape(error: Error, graph: GraphIndex, term: Term): Error {
+  if (term.termType !== "BlankNode") return error;
+  return new Error(
+    error.message.split(formatTerm(term)).join(nameShape(graph, term)),
+  );
 }
 
 /** The shapes a shape refers to, for the recursion check. */
@@ -189,7 +228,11 @@ export default function readShapes(
   ) {
     const [key, term] = next.value;
     pending.delete(key);
-    shapes.set(key, readShape(graph, profile, term, registerShape));
+    try {
+      shapes.set(key, readShape(graph, profile, term, registerShape));
+    } catch (error) {
+      throw renameShape(error as Error, graph, term);
+    }
   }
   assertNotRecursive(shapes);
   return shapes;

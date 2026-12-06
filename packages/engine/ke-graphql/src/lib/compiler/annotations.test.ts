@@ -49,6 +49,7 @@ const makeExtraction = (
   namespaces: new Map([[NS, "ex"]]),
   deferredSyntheticNamespaces: [],
   shaclConstraints: [],
+  shapeGroups: [],
   unions: [],
   instanceStats: new Map(),
   selfReferential: new Set(),

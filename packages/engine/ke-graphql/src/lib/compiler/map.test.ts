@@ -32,6 +32,7 @@ const makeExtraction = (
   namespaces: new Map([[NS, "ex"]]),
   deferredSyntheticNamespaces: [],
   shaclConstraints: [],
+  shapeGroups: [],
   unions: [],
   instanceStats: new Map(),
   selfReferential: new Set(),
@@ -451,7 +452,7 @@ describe("map — field type specs", () => {
       domains: [uri("Doc")],
       range: { kind: "class", uri: uri("Phantom") },
       functional: true,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: false,
       annotations: new Map(),
     };
@@ -982,7 +983,7 @@ describe("map — synthetic inverse fields", () => {
       domains: [],
       range: { kind: "class", uri: uri("Block") },
       functional: false,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: false,
       annotations: new Map(),
     };
@@ -1176,7 +1177,7 @@ describe("map — defensive guards on a malformed IR", () => {
       domains: [uri("Doc")],
       range: { kind: "scalar", xsd: `${XSD}string`, graphqlScalar: "String" },
       functional: true,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: true,
       annotations: new Map(),
     };
@@ -1234,7 +1235,7 @@ describe("map — defensive guards on a malformed IR", () => {
       domains: [uri("Tag")],
       range: { kind: "union", members: [uri("A")] },
       functional: true,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: false,
       annotations: new Map(),
     };

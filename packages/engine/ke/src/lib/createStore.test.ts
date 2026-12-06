@@ -1507,3 +1507,459 @@ ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:int
     store.dispose();
   });
 });
+
+describe("Store self-validation", () => {
+  const SOURCE = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+ex:a a ex:C ; ex:name "A" .
+ex:b a ex:C .
+ex:S sh:targetClass ex:C ;
+  sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:message "A thing needs a name."@en ] .
+`;
+  const RESULTS = sparql`
+    PREFIX sh: <http://www.w3.org/ns/shacl#>
+    SELECT ?focus ?shape ?message WHERE {
+      GRAPH <urn:ke:validation> {
+        ?report sh:result ?result .
+        ?result sh:focusNode ?focus ; sh:sourceShape ?shape ; sh:resultMessage ?message ;
+          sh:resultSeverity sh:Violation .
+      }
+    }`;
+
+  it("does not validate by default", async () => {
+    const store = await createStore({ sources: [{ content: SOURCE }] });
+    expect(store.validation).toBeUndefined();
+    expect((await store.query(RESULTS)).bindings).toEqual([]);
+    store.dispose();
+  });
+
+  it("keeps the run and writes it into the validation graph", async () => {
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+    });
+    expect(store.validation).toMatchObject({
+      conforms: false,
+      profile: "shacl-1.2",
+      results: [{ focus: { value: "http://example.org/b" } }],
+    });
+    const rows = (await store.query(RESULTS)).bindings;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      focus: "http://example.org/b",
+      message: "A thing needs a name.",
+    });
+    expect(rows[0]?.shape).toBe(
+      `_:${store.validation?.results[0]?.sourceShape.value}`,
+    );
+    store.dispose();
+  });
+
+  it("keeps the language and direction of a message", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `@prefix ex: <http://example.org/> . @prefix sh: <http://www.w3.org/ns/shacl#> .
+            @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+            ex:a ex:name "A" .
+            ex:R sh:targetNode ex:a ; sh:property [ sh:path ex:name ; sh:datatype xsd:integer ;
+              sh:severity sh:Info ; sh:message "Names are optional."@en--ltr ] .`,
+        },
+      ],
+      validation: "report",
+    });
+    const info = await store.query(
+      sparql`SELECT ?m WHERE { GRAPH <urn:ke:validation> { ?r <http://www.w3.org/ns/shacl#resultMessage> ?m } FILTER(LANGDIR(?m) = "ltr") }`,
+    );
+    expect(info.bindings).toEqual([{ m: "Names are optional." }]);
+    store.dispose();
+  });
+
+  it("keeps the report in the default graph and out of every validation run", async () => {
+    const store = await createStore({
+      sources: [
+        { content: SOURCE },
+        {
+          content: `<http://example.org/c> <http://example.org/name> "C" .`,
+          graph: "urn:other",
+        },
+        {
+          // A shape that would target every typed node, report nodes included.
+          content: `@prefix sh: <http://www.w3.org/ns/shacl#> .
+            <http://example.org/Typed> sh:targetSubjectsOf <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> ;
+              sh:property [ sh:path <http://example.org/name> ; sh:maxCount 1 ] .`,
+        },
+      ],
+      validation: "report",
+    });
+    const reports = sparql`ASK { ?r a <http://www.w3.org/ns/shacl#ValidationReport> }`;
+    expect(((await store.query(reports)) as AskResult).result).toBe(true);
+    const names = await store.query(
+      sparql`SELECT DISTINCT ?name WHERE { ?s <http://example.org/name> ?name }`,
+    );
+    expect(names.bindings.map((row) => row.name).sort()).toEqual(["A", "C"]);
+    // No run reads a report: not a reload, not a run by hand, not a description.
+    const size = store.size;
+    await store.reload();
+    expect(store.validation?.results).toHaveLength(1);
+    expect((await store.validate()).results).toHaveLength(1);
+    expect(
+      (await store.describeShapes()).shapes.some((shape) =>
+        shape.key.startsWith("<urn:ke:"),
+      ),
+    ).toBe(false);
+    // The report is not counted as data, and a run by hand puts it back.
+    expect(store.size).toBe(size);
+    expect(((await store.query(reports)) as AskResult).result).toBe(true);
+    store.dispose();
+  });
+
+  it("replaces the report on reload and joins it with the data", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-validation-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, SOURCE);
+    const store = await createStore({ sources: [file], validation: "report" });
+    const firstIri = await store.query(
+      sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+    );
+    writeFileSync(
+      file,
+      `${SOURCE}\n<http://example.org/b> <http://example.org/name> "B" .`,
+    );
+    await store.reload();
+    expect(store.validation).toMatchObject({ conforms: true, results: [] });
+    const conforms = await store.query(
+      sparql`SELECT ?c WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#conforms> ?c } }`,
+    );
+    expect(conforms.bindings).toEqual([{ c: "true" }]);
+    writeFileSync(file, SOURCE);
+    await store.reload();
+    const again = await store.query(
+      sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+    );
+    expect(again.bindings).toEqual(firstIri.bindings);
+    const joined = await store.query(
+      sparql`SELECT ?focus WHERE {
+        GRAPH <urn:ke:validation> { ?r <http://www.w3.org/ns/shacl#focusNode> ?focus }
+        ?focus a <http://example.org/C> }`,
+    );
+    expect(joined.bindings).toEqual([{ focus: "http://example.org/b" }]);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("validates a cached store and never caches the report", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-validation-cache-"));
+    const cache = join(dir, "store.nq");
+    const first = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+      cache,
+    });
+    expect(readFileSync(cache, "utf-8")).not.toContain("urn:ke:validation");
+    first.dispose();
+    const cached = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+      cache,
+    });
+    expect(cached.validation?.results).toHaveLength(1);
+    await cached.reload({ force: true });
+    expect(cached.validation?.results).toHaveLength(1);
+    expect(readFileSync(cache, "utf-8")).not.toContain("urn:ke:validation");
+    // A reload from the cache validates again too.
+    await cached.reload();
+    expect(cached.validation).toBeDefined();
+    cached.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("sees graphs a plugin writes while a report exists", async () => {
+    let write: ((sparql: string) => void) | undefined;
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+      plugins: [
+        definePlugin({
+          name: "writer",
+          onQuery: (query, ctx) => {
+            write ??= ctx.update;
+            return query;
+          },
+        }),
+      ],
+    });
+    const ask = sparql`ASK { <http://example.org/x> <http://example.org/y> 1 }`;
+    expect(((await store.query(ask)) as AskResult).result).toBe(false);
+    write?.(
+      "INSERT DATA { GRAPH <urn:late> { <http://example.org/x> <http://example.org/y> 1 } }",
+    );
+    expect(((await store.query(ask)) as AskResult).result).toBe(true);
+    store.dispose();
+  });
+
+  it("describes its shapes to consumers and plugins alike", async () => {
+    let fromPlugin: string[] = [];
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      plugins: [
+        definePlugin({
+          name: "shapes",
+          async onReady(ctx) {
+            fromPlugin = (await ctx.describeShapes()).shapes.map((s) => s.key);
+          },
+        }),
+      ],
+    });
+    const description = await store.describeShapes();
+    expect(description.shapes.map((s) => s.key)).toEqual(fromPlugin);
+    expect(fromPlugin).toContain("<http://example.org/S>");
+    store.dispose();
+  });
+
+  it("records a run that cannot complete instead of refusing to serve", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <http://example.org/> .
+              ex:a ex:p 1 .
+              ex:S sh:targetNode ex:a ; sh:property [ sh:path ex:p ; sh:defaultValue [ sh:path ex:q ] ] .`,
+        },
+      ],
+      validation: "report",
+    });
+    expect(store.validation).toMatchObject({ conforms: false, results: [] });
+    expect(store.validation?.error).toBe(
+      "SHACL: the property shape on <http://example.org/p> of <http://example.org/S> has a non-constant node expression in sh:defaultValue, which is not supported",
+    );
+    const error = await store.query(
+      sparql`SELECT ?e WHERE { GRAPH <urn:ke:validation> { ?r <urn:ke:validation#error> ?e } }`,
+    );
+    expect(error.bindings).toEqual([{ e: store.validation?.error }]);
+    const data = await store.query(
+      sparql`ASK { <http://example.org/a> <http://example.org/p> 1 }`,
+    );
+    expect((data as AskResult).result).toBe(true);
+    store.dispose();
+  });
+
+  it("never lets the run and the validation graph disagree across a failed reload", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-validation-reload-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, SOURCE);
+    let fail = false;
+    const store = await createStore({
+      sources: [file],
+      validation: "report",
+      plugins: [
+        definePlugin({
+          name: "breaks",
+          onReload() {
+            if (fail) throw new Error("reload failed");
+          },
+        }),
+      ],
+    });
+    const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+    fail = true;
+    await expect(store.reload()).rejects.toThrow("reload failed");
+    // No run and no graph: the two forms say the same thing.
+    expect(store.validation).toBeUndefined();
+    expect((await store.query(count)).bindings).toEqual([{ n: "0" }]);
+    fail = false;
+    await store.reload();
+    expect(store.validation?.results).toHaveLength(1);
+    expect(Number((await store.query(count)).bindings[0]?.n)).toBeGreaterThan(
+      0,
+    );
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("refuses a source in the validation graph and only drops what it wrote", async () => {
+    await expect(
+      createStore({
+        sources: [{ content: SOURCE, graph: "urn:ke:validation" }],
+      }),
+    ).rejects.toThrow("cannot load into urn:ke:validation");
+    await expect(
+      createStore({
+        sources: [{ patterns: ["./none.ttl"], graph: "urn:ke:validation" }],
+      }),
+    ).rejects.toThrow(
+      "the source ./none.ttl cannot load into urn:ke:validation",
+    );
+    let ctxLoad:
+      | ((content: string, options?: { graph?: string }) => void)
+      | undefined;
+    let ctxUpdate: ((sparql: string) => void) | undefined;
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      validation: "report",
+      plugins: [
+        definePlugin({
+          name: "writer",
+          onReady(ctx) {
+            ctxLoad = ctx.load;
+            ctxUpdate = ctx.update;
+          },
+        }),
+      ],
+    });
+    expect(() =>
+      ctxLoad?.("<urn:a> <urn:b> <urn:c> .", { graph: "urn:ke:validation" }),
+    ).toThrow("ctx.load() cannot load into urn:ke:validation");
+    ctxUpdate?.(
+      "INSERT DATA { GRAPH <urn:ke:validation> { <urn:mine> <urn:p> <urn:o> } }",
+    );
+    // Lifting the report out for a run by hand touches only the engine's quads.
+    await store.validate();
+    const mine = sparql`ASK { GRAPH <urn:ke:validation> { <urn:mine> <urn:p> <urn:o> } }`;
+    expect(((await store.query(mine)) as AskResult).result).toBe(true);
+    store.dispose();
+    const off = await createStore({
+      sources: [{ content: SOURCE }],
+      plugins: [
+        definePlugin({
+          name: "writer",
+          onReady(ctx) {
+            ctx.update(
+              "INSERT DATA { GRAPH <urn:ke:validation> { <urn:mine> <urn:p> <urn:o> } }",
+            );
+          },
+        }),
+      ],
+    });
+    // With validation off, the engine never drops a graph it did not write.
+    expect(((await off.query(mine)) as AskResult).result).toBe(true);
+    off.dispose();
+  });
+
+  it("costs the same with many named graphs as with one default graph", async () => {
+    const files = Array.from(
+      { length: 300 },
+      (_, i) => `
+      @prefix ex: <http://example.org/> .
+      ex:n${i} a ex:C ; ex:name "n${i}" ; ex:next ex:n${i + 1} .`,
+    );
+    const shapes = `@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <http://example.org/> .
+      ex:S sh:targetClass ex:C ; sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:maxCount 0 ] .`;
+    // The best of three rounds, for queries and for a run by hand apart:
+    // load on a shared machine only ever adds time.
+    const time = async (named: boolean, validation: "off" | "report") => {
+      const store = await createStore({
+        sources: [
+          ...files.map((content, i) => ({
+            content,
+            ...(named ? { graph: `urn:g${i}` } : {}),
+          })),
+          { content: shapes },
+        ],
+        validation,
+      });
+      let queries = Number.POSITIVE_INFINITY;
+      let validate = Number.POSITIVE_INFINITY;
+      for (let round = 0; round < 3; round++) {
+        let start = performance.now();
+        for (let i = 0; i < 20; i++) {
+          await store.query(
+            sparql`SELECT (COUNT(*) AS ?n) WHERE { ?a <http://example.org/next>+ ?b }`,
+          );
+        }
+        queries = Math.min(queries, performance.now() - start);
+        start = performance.now();
+        await store.validate();
+        validate = Math.min(validate, performance.now() - start);
+      }
+      store.dispose();
+      return { queries, validate };
+    };
+    const baseline = await time(true, "off");
+    const withReport = await time(true, "report");
+    const oneGraph = await time(false, "report");
+    // Generous bounds: the report must not multiply the cost of queries, and
+    // a run by hand pays only for taking the report out and back.
+    expect(withReport.queries).toBeLessThan(baseline.queries * 3 + 500);
+    expect(withReport.queries).toBeLessThan(oneGraph.queries * 3 + 500);
+    expect(withReport.validate).toBeLessThan(baseline.validate * 4 + 1000);
+  }, 60_000);
+});
+
+describe("No validation run reads the report", () => {
+  const TTL = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+ex:C a <http://www.w3.org/2002/07/owl#Class> . ex:a a ex:C .
+ex:T a sh:NodeShape ; sh:targetObjectsOf rdf:type ; sh:nodeKind sh:BlankNode .
+ex:U a sh:NodeShape ; sh:targetClass ex:C ;
+  sh:property [ sh:path [ sh:inversePath sh:focusNode ] ; sh:maxCount 0 ] .
+ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
+  SELECT $this WHERE { ?r <http://www.w3.org/ns/shacl#focusNode> $this }""" ] .
+`;
+
+  it("gives the same results at boot, by hand twice, and after reloads with and without the cache", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-no-report-"));
+    const cache = join(dir, "store.nq");
+    const store = await createStore({
+      sources: [{ content: TTL }],
+      validation: "report",
+      cache,
+    });
+    const key = (results: { focus: { value: string } }[] | undefined) =>
+      (results ?? []).map((r) => r.focus.value).sort();
+    const recorded = key(store.validation?.results);
+    expect(recorded.length).toBeGreaterThan(0);
+    expect(recorded).not.toContain(
+      "http://www.w3.org/ns/shacl#ValidationReport",
+    );
+    expect(recorded).not.toContain(
+      "http://www.w3.org/ns/shacl#ValidationResult",
+    );
+    const byHand = key((await store.validate()).results);
+    expect(byHand).toEqual(recorded);
+    expect(key((await store.validate()).results)).toEqual(recorded);
+    expect(
+      key((await store.validate({ focus: ["http://example.org/a"] })).results),
+    ).toEqual(recorded.filter((focus) => focus === "http://example.org/a"));
+    // The cache path of reload loads on top of the store and validates again.
+    await store.reload();
+    expect(key(store.validation?.results)).toEqual(recorded);
+    await store.reload({ force: true });
+    expect(key(store.validation?.results)).toEqual(recorded);
+    // The report is back after a run by hand, whole.
+    const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+    const before = (await store.query(count)).bindings;
+    await store.validate();
+    expect((await store.query(count)).bindings).toEqual(before);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("keeps the report out of a run restricted to focus nodes", async () => {
+    // ex:W flags ex:a, so the report holds a result whose focus is ex:a.
+    const store = await createStore({
+      sources: [
+        {
+          content: `${TTL}\nex:W a sh:NodeShape ; sh:targetNode ex:a ; sh:class ex:Missing .`,
+        },
+      ],
+      validation: "report",
+    });
+    const focus = "http://example.org/a";
+    const recorded = (store.validation?.results ?? [])
+      .filter((r) => r.focus.value === focus)
+      .map((r) => r.component)
+      .sort();
+    const focused = (await store.validate({ focus: [focus] })).results
+      .map((r) => r.component)
+      .sort();
+    expect(recorded).toEqual([
+      "http://www.w3.org/ns/shacl#ClassConstraintComponent",
+    ]);
+    expect(focused).toEqual(recorded);
+    store.dispose();
+  });
+});

@@ -2,11 +2,7 @@ import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { createStore } from "@canonical/ke";
-import {
-  compile,
-  createStoreQueryFn,
-  executeLocal,
-} from "@canonical/ke-graphql";
+import { compile, executeLocal } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
 import { isInterfaceType, isObjectType } from "graphql";
 import { describe, expect, it } from "vitest";
@@ -61,10 +57,10 @@ async function requiredFields(
       join(definitions, "ontology.ttl"),
       join(definitions, "shapes.ttl"),
     ],
+    prefixes: { ds: DS },
   });
   try {
-    const prefixes = { ds: DS };
-    const compiled = await compile(createStoreQueryFn(store), prefixes);
+    const compiled = await compile(store);
     const fields = new Map<string, boolean>();
     for (const name of classes) {
       const result = (await executeLocal({
@@ -134,7 +130,7 @@ describe("the schema compiled from the packs' definitions", () => {
     });
     const store = await createStore({ sources });
     try {
-      const compiled = await compile(createStoreQueryFn(store), store.prefixes);
+      const compiled = await compile(store);
       await expect(fieldSignatures(compiled.schema)).toMatchFileSnapshot(
         "__fixtures__/packFields.txt",
       );

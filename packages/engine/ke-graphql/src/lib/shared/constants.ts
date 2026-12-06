@@ -184,6 +184,16 @@ export const RESERVED_TYPE_NAMES = new Set([
   "OntologyClass",
   "OntologyProperty",
   "PropertyKind",
+  "PropertyGroup",
+  "Severity",
+  "ShapeTarget",
+  // A class named Validation would mint the root field `validation`.
+  "Validation",
+  "ValidationReport",
+  "ValidationResult",
+  "ValidationResultConnection",
+  "ValidationResultEdge",
+  "ValidationShape",
   // built-in scalars — a class named String would otherwise hit an
   // uncontrolled duplicate-type failure instead of an M004 rename
   "String",

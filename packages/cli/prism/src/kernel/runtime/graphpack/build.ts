@@ -24,11 +24,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { createStore } from "@canonical/ke";
-import {
-  compile,
-  createStoreQueryFn,
-  serializeExtraction,
-} from "@canonical/ke-graphql";
+import { compile, serializeExtraction } from "@canonical/ke-graphql";
 import { packIsOlderThanCli } from "../packVersion.js";
 import { packDir } from "../paths.js";
 import { buildIndex } from "./buildIndex.js";
@@ -131,7 +127,7 @@ export async function buildPack(
     });
 
     try {
-      const compiled = await compile(createStoreQueryFn(store), store.prefixes);
+      const compiled = await compile(store);
       const sourcesHash = hashSources(inputs.map((input) => input.content));
       writeFileSync(
         join(temp, SCHEMA_FILE),

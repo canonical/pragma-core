@@ -10,18 +10,17 @@
 
 export {
   ARTIFACT_VERSION,
-  type CardinalitySpec,
   type ClassNode,
   CompilationError,
   type CompilerContext,
   type CompilerResult,
+  type CompileSource,
   type ContextFactory,
   type CustomMapping,
   type CustomMappings,
   compile,
   compileFromExtraction,
   createContextFactory,
-  createStoreQueryFn,
   type Diagnostic,
   type DiagnosticCode,
   type DiagnosticSeverity,
@@ -41,7 +40,6 @@ export {
   type PassResult,
   type ProjectionMode,
   type PropertyNode,
-  type QueryFn,
   type RangeSpec,
   type RawExtraction,
   type ResolverTemplate,
@@ -51,6 +49,7 @@ export {
   type SchemaPluginApi,
   type SchemaPluginOptions,
   type SerializedExtraction,
+  type ShapeSpec,
   serializeExtraction,
   type TripleSet,
   type TripleValue,
@@ -98,3 +97,4 @@ export {
   type UriPage,
   unwrapEntities,
 } from "./resolver/index.js";
+export { orderClassFields } from "./tbox/index.js";

@@ -42,6 +42,8 @@ export interface FieldPlan {
   type: TypeRef;
   /** Attach the four Relay connection args. */
   connectionArgs?: boolean;
+  /** Attach the `lang` argument (a value-per-language field). */
+  langArgs?: boolean;
   /** Static args spec: name → scalar type name + required flag. */
   args?: Record<string, { type: "String" | "Int" | "ID"; required: boolean }>;
   resolve?: GraphQLFieldResolver<EntityValue, CompilerContext>;
@@ -132,14 +134,15 @@ export default function emit(mapped: MappedIR): PassResult<SchemaPlan> {
   ): Map<string, FieldPlan> => {
     const plans = new Map<string, FieldPlan>();
     for (const field of fields.values()) {
-      const description = mapped.ir.properties.get(
-        field.propertyUri,
-      )?.definition;
+      const description =
+        field.description ??
+        mapped.ir.properties.get(field.propertyUri)?.definition;
       plans.set(field.graphqlName, {
         name: field.graphqlName,
         type: buildTypeRef(field),
         resolve: createResolver(field),
         description,
+        ...(field.lang ? { langArgs: true } : {}),
       });
     }
     return plans;

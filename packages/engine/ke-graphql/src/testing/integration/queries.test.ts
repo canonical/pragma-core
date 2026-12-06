@@ -6,11 +6,7 @@
 import { createTestStore } from "@canonical/ke/testing";
 import { type GraphQLSchema, graphql } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../../lib/compiler/index.js";
+import { type CompilerResult, compile } from "../../lib/compiler/index.js";
 import type { CompilerContext } from "../../lib/shared/index.js";
 import {
   assertData,
@@ -41,11 +37,11 @@ interface Compiled {
 
 const setup = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<Compiled> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   return {
     result,
     schema: result.schema,
