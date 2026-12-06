@@ -725,6 +725,13 @@ export interface ValidationReport {
   /** The disallowed severities, present only when they differ from the default. */
   conformanceDisallows?: string[];
   /**
+   * The `digest` of the shapes the run enforced from DEFINITIONS_GRAPH
+   * (see `ShapesDescription.digest`), on a recorded run of a store that
+   * keeps its definitions apart: a consumer that promised from those shapes
+   * checks it is serving the run of the same ones.
+   */
+  shapesDigest?: string;
+  /**
    * Why the run could not complete, on a recorded run only (an ill-formed
    * or recursive shape). A failed run has no results and does not conform.
    */
@@ -848,6 +855,11 @@ export interface PropertyGroupDescription {
 export interface ShapesDescription {
   /** The profile the shapes were read under. */
   profile: ShaclProfileName;
+  /**
+   * The identity of what these shapes make the validator enforce (every
+   * fact but presentation hints), the same on every load of the same shapes.
+   */
+  digest: string;
   /** Every shape, ordered by its stable identity (`id`). */
   shapes: ShapeDescription[];
   /** Every group a shape names: named ones by IRI, then blank ones by their labels and identities. */

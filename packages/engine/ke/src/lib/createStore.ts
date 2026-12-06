@@ -29,6 +29,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
+import { DEFINITIONS_GRAPH } from "./constants.js";
 import {
   createReportTriples,
   describeShapes,
@@ -477,6 +478,36 @@ function createReportGraph(oxStore: OxStore, oxigraph: Oxigraph): ReportGraph {
 }
 
 /**
+ * Release a graph's memory (Oxigraph's WebAssembly store is not collected).
+ *
+ * @note Impure — frees the store; it must not be read again.
+ */
+function release(graph: OxStore): void {
+  (graph as unknown as { free(): void }).free();
+}
+
+/**
+ * Refuse an enforcing store with nothing in DEFINITIONS_GRAPH: what it
+ * promises would depend on everything loaded, data included, and so would
+ * be no promise.
+ *
+ * @throws When the mode is "enforce" and the definitions graph is empty.
+ */
+function assertDefinitionsGraph(
+  graph: OxStore,
+  mode: ValidationMode | undefined,
+): void {
+  if (mode !== "enforce") return;
+  if (
+    graph.query(`ASK { GRAPH <${DEFINITIONS_GRAPH}> { ?s ?p ?o } }`) !== true
+  ) {
+    throw new Error(
+      `ke: validation "enforce" needs the store's definitions (ontologies and shapes) in ${DEFINITIONS_GRAPH}: load them with { patterns: [...], graph: DEFINITIONS_GRAPH } (or { content, graph: DEFINITIONS_GRAPH })`,
+    );
+  }
+}
+
+/**
  * Refuse a source that would load into the validation graph, which belongs
  * to the engine.
  *
@@ -502,11 +533,13 @@ function assertNotValidationGraph(graph: string | undefined, label: string) {
 // ---------------------------------------------------------------------------
 
 /**
- * Create a PluginContext that wraps the Oxigraph store.
+ * Create a PluginContext over the graph `graph()` names: the store's
+ * current graph, or a graph a reload is building until it is swapped in;
+ * a context never reads a graph the store has released.
  * Used by onLoad, onReady, onReload, onQuery, and onResult hooks.
  */
 function createPluginContext(
-  oxStore: OxStore,
+  graph: () => OxStore,
   oxNamedNode: (value: string) => OxNamedNode,
   prefixes: PrefixMap,
   validationMode: ValidationMode,
@@ -520,7 +553,7 @@ function createPluginContext(
       let queryStr = sparqlQuery as string;
       queryStr = expandPrefixes(queryStr, prefixes);
 
-      const rawResult = oxStore.query(queryStr, {
+      const rawResult = graph().query(queryStr, {
         use_default_graph_as_union: true,
       });
 
@@ -528,7 +561,7 @@ function createPluginContext(
     },
 
     update(sparql: string): void {
-      oxStore.update(sparql);
+      graph().update(sparql);
     },
 
     load(
@@ -541,19 +574,19 @@ function createPluginContext(
       assertNotValidationGraph(options?.graph, "ctx.load()");
       const mimeType = toMimeType(options?.format ?? "turtle");
       if (options?.graph) {
-        oxStore.load(content, {
+        graph().load(content, {
           format: mimeType,
           to_graph_name: oxNamedNode(options.graph),
         });
       } else {
-        oxStore.load(content, { format: mimeType });
+        graph().load(content, { format: mimeType });
       }
     },
 
     prefixes,
 
     async describeShapes(options?: DescribeShapesOptions) {
-      return describeShapes(createSelectRunner(oxStore), options);
+      return describeShapes(createSelectRunner(graph()), options);
     },
   };
 }
@@ -578,6 +611,8 @@ class KeStore implements Store {
   private pluginApis: Map<string, unknown>;
   private report: ReportGraph;
   private run: ValidationReport | undefined;
+  /** Counts reloads, so a reload a newer one overtook never swaps in. */
+  private generation = 0;
 
   constructor(
     oxStore: OxStore,
@@ -608,6 +643,11 @@ class KeStore implements Store {
 
   get validation(): ValidationReport | undefined {
     return this.run;
+  }
+
+  /** @internal — the graph being served, for the contexts handed to plugins. */
+  get graph(): OxStore {
+    return this.oxStore;
   }
 
   get validationMode(): ValidationMode {
@@ -641,6 +681,20 @@ class KeStore implements Store {
         error: (error as Error).message,
       };
     }
+    // The identity of the definitions' shapes this run enforced, read the
+    // way the run reads them, for consumers that promised from them.
+    if (
+      !run.error &&
+      this.oxStore.query(
+        `ASK { GRAPH <${DEFINITIONS_GRAPH}> { ?s ?p ?o } }`,
+      ) === true
+    ) {
+      run = {
+        ...run,
+        shapesDigest: describeShapes(select, { graph: DEFINITIONS_GRAPH })
+          .digest,
+      };
+    }
     this.run = mintResultIds(run);
     this.report.write(this.run);
   }
@@ -664,7 +718,7 @@ class KeStore implements Store {
 
     // Step 2: Create plugin context for hooks that need it
     const ctx = createPluginContext(
-      this.oxStore,
+      () => this.oxStore,
       this.oxNamedNode,
       this._prefixes,
       this.validationMode,
@@ -707,76 +761,96 @@ class KeStore implements Store {
 
   async reload(options?: ReloadOptions): Promise<void> {
     const force = options?.force ?? false;
-    // The reload builds a new graph beside the one being served and swaps
+    // The reload builds the new graph beside the one being served and swaps
     // it in, with its plugin APIs and its validation run, in one
     // synchronous step: until then every query reads the previous graph,
-    // whole, with its report; after it, the new one. No reader ever sees a
-    // half-loaded graph, and a reload that fails leaves the previous graph,
-    // its APIs and its run in place.
+    // whole, with its report; after it, the new one, and the previous graph
+    // is released (every read of a graph is synchronous, so none is under
+    // way). A reload that fails, or that a newer reload overtook, releases
+    // what it built and changes nothing.
+    const generation = ++this.generation;
     const next = new this.oxigraph.Store();
-    const apis = new Map<string, unknown>();
+    const building = { done: false };
+    try {
+      if (
+        !force &&
+        this.config.cache &&
+        tryLoadCache(next, this.config.cache)
+      ) {
+        this.swap(next, new Map(), generation, false);
+        return;
+      }
 
-    if (!force && this.config.cache && tryLoadCache(next, this.config.cache)) {
-      this.swap(next, apis);
-      return;
-    }
+      // The context follows the graph being built, then the store's current
+      // graph once this reload is over.
+      const ctx = createPluginContext(
+        () => (building.done ? this.oxStore : next),
+        this.oxNamedNode,
+        this._prefixes,
+        this.validationMode,
+      );
 
-    // Create plugin context for hooks
-    const ctx = createPluginContext(
-      next,
-      this.oxNamedNode,
-      this._prefixes,
-      this.validationMode,
-    );
+      // Re-resolve sources from disk (files may have changed)
+      const sources = resolveSources(
+        this.config.sources,
+        this.config.cwd ?? process.cwd(),
+      );
 
-    // Re-resolve sources from disk (files may have changed)
-    const sources = resolveSources(
-      this.config.sources,
-      this.config.cwd ?? process.cwd(),
-    );
+      for (const source of sources) {
+        // Run onLoad plugins for each source
+        for (const plugin of this.plugins) {
+          if (plugin.onLoad) {
+            await plugin.onLoad(source, ctx);
+          }
+        }
 
-    for (const source of sources) {
-      // Run onLoad plugins for each source
+        loadSource(next, this.oxNamedNode, source);
+      }
+      assertDefinitionsGraph(next, this.validationMode);
+
+      // Run onReload plugins after all sources are loaded
+      const apis = new Map<string, unknown>();
       for (const plugin of this.plugins) {
-        if (plugin.onLoad) {
-          await plugin.onLoad(source, ctx);
+        if (plugin.onReload) {
+          const api = await plugin.onReload(ctx);
+          if (api !== undefined && api !== null) {
+            apis.set(plugin.name, api);
+          }
         }
       }
 
-      loadSource(next, this.oxNamedNode, source);
+      this.swap(next, apis, generation, Boolean(this.config.cache));
+    } finally {
+      building.done = true;
+      if (this.oxStore !== next) release(next);
     }
-
-    // Run onReload plugins after all sources are loaded
-    for (const plugin of this.plugins) {
-      if (plugin.onReload) {
-        const api = await plugin.onReload(ctx);
-        if (api !== undefined && api !== null) {
-          apis.set(plugin.name, api);
-        }
-      }
-    }
-
-    // Write cache AFTER plugins have injected their computed triples
-    if (this.config.cache) {
-      writeCache(next, this.config.cache);
-    }
-
-    this.swap(next, apis);
   }
 
   /**
-   * Serve a newly built graph: swap it in with the plugin APIs its reload
-   * produced, then validate it, all synchronously, so no query runs between
-   * the previous graph and the new one with its run. The cache never holds
-   * a report: the graph is validated after it was written.
+   * Serve a newly built graph, unless a newer reload has started since it
+   * began: swap it in with the plugin APIs its reload produced, validate it,
+   * write the cache (without the report) and release the previous graph,
+   * all synchronously, so no query runs between the previous graph and the
+   * new one with its run.
    */
-  private swap(next: OxStore, apis: ReadonlyMap<string, unknown>): void {
+  private swap(
+    next: OxStore,
+    apis: ReadonlyMap<string, unknown>,
+    generation: number,
+    cache: boolean,
+  ): void {
+    if (generation !== this.generation) return;
+    const previous = this.oxStore;
     this.oxStore = next;
     this.report = createReportGraph(next, this.oxigraph);
     for (const [name, api] of apis) {
       this.pluginApis.set(name, api);
     }
     this.recordValidation();
+    if (cache) {
+      this.report.without(() => writeCache(next, this.config.cache as string));
+    }
+    release(previous);
   }
 
   async validate(options: ValidateOptions = {}): Promise<ValidationReport> {
@@ -1022,8 +1096,10 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
 
   // Create plugin context for lifecycle hooks
   const report = createReportGraph(oxStore, oxigraph);
+  // The boot context follows the store's current graph, across reloads.
+  let current: () => OxStore = () => oxStore;
   const ctx = createPluginContext(
-    oxStore,
+    () => current(),
     oxigraph.namedNode,
     prefixes,
     config.validation ?? "off",
@@ -1044,6 +1120,7 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
       loadSource(oxStore, oxigraph.namedNode, source);
     }
   }
+  assertDefinitionsGraph(oxStore, config.validation);
 
   // Create the store instance
   const store = new KeStore(
@@ -1054,6 +1131,7 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
     oxigraph,
     report,
   );
+  current = () => store.graph;
 
   // Run onReady plugins — store is fully populated and queryable.
   // Skipped on cache hit only if onReady is not defined — if a plugin

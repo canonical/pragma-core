@@ -158,6 +158,49 @@ function groupIdOf(graph: GraphIndex, term: Term): string {
   return `${GROUP_ID}${createHash("sha256").update(said.join("\n")).digest("hex").slice(0, 32)}`;
 }
 
+/**
+ * The identity of what a set of shapes makes the validator enforce: per
+ * shape, by stable identity, its path, targets, property shapes,
+ * conditions, activation, severity, active constraints (component,
+ * effective severity, parameters, referred shapes), default values and
+ * constant values; blank values written as `_`. Two readings that agree on
+ * every fact a consumer may rely on (what is required, at which severity,
+ * when, of which kind) share it; hints (names, descriptions, order, groups)
+ * do not enter it.
+ */
+function digestOf(shapes: ShapeDescription[]): string {
+  const ids = new Map(shapes.map((shape) => [shape.key, shape.id]));
+  const spell = (term: Term) =>
+    term.termType === "BlankNode" ? "_" : formatTerm(term);
+  // Every key a shape refers to is a shape of the same description.
+  const idsOf = (keys: string[]) =>
+    keys.map((key) => ids.get(key) as string).sort();
+  const facts = shapes.map((shape) =>
+    JSON.stringify([
+      shape.id,
+      shape.path ?? null,
+      shape.targets.map((target) =>
+        target.kind === "node" ? ["node", spell(target.node)] : target,
+      ),
+      idsOf(shape.properties),
+      idsOf(shape.conditions),
+      shape.deactivated,
+      shape.severity,
+      shape.constraints.map((constraint) => [
+        constraint.component,
+        constraint.severity,
+        Object.entries(constraint.parameters)
+          .map(([name, values]) => [name, values.map(spell)])
+          .sort(),
+        idsOf(constraint.shapes),
+      ]),
+      shape.defaultValues.map(spell),
+      shape.values.map(spell),
+    ]),
+  );
+  return createHash("sha256").update(facts.join("\n")).digest("hex");
+}
+
 /** A property group as data: its identity, labels and order. */
 function describeGroup(
   graph: GraphIndex,
@@ -214,6 +257,7 @@ export default function describeShapes(
   );
   return {
     profile: profile.name,
+    digest: digestOf(described),
     shapes: described,
     groups: [...groups.values()]
       .map((group) => ({

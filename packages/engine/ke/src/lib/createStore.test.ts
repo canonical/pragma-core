@@ -22,7 +22,12 @@ import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import definePlugin from "./definePlugin.js";
 import { sparql } from "./sparql.js";
-import type { AskResult, ConstructResult, SelectResult } from "./types.js";
+import type {
+  AskResult,
+  ConstructResult,
+  PluginContext,
+  SelectResult,
+} from "./types.js";
 
 registerMatchers();
 
@@ -1796,7 +1801,7 @@ ex:S sh:targetClass ex:C ;
     let release: () => void = () => {};
     let paused = false;
     const store = await createStore({
-      sources: [file],
+      sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
       plugins: [
         definePlugin({
@@ -1831,7 +1836,7 @@ ex:S sh:targetClass ex:C ;
     writeFileSync(file, SOURCE);
     const modes: string[] = [];
     const store = await createStore({
-      sources: [file],
+      sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
       plugins: [
         definePlugin({
@@ -1885,6 +1890,207 @@ ex:S sh:targetClass ex:C ;
     ]).toEqual([false, true]);
     store.dispose();
   });
+
+  it("refuses an enforcing store with nothing in the definitions graph", async () => {
+    await expect(
+      createStore({ sources: [{ content: SOURCE }], validation: "enforce" }),
+    ).rejects.toThrow('validation "enforce" needs the store\'s definitions');
+  });
+
+  it("validates a definitions shape as the definitions state it, whatever the data says about it", async () => {
+    const DEFS = `@prefix ex: <http://example.org/> . @prefix sh: <http://www.w3.org/ns/shacl#> .
+      @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+      ex:S a sh:NodeShape ; sh:targetClass ex:C ; sh:property ex:NameShape .
+      ex:NameShape sh:path ex:name ; sh:minCount 1 ; sh:datatype xsd:string .`;
+    const HEAD = `@prefix ex: <http://example.org/> . @prefix sh: <http://www.w3.org/ns/shacl#> .
+      @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+      ex:t a ex:C .`;
+    const overrides = [
+      "ex:S sh:deactivated true .",
+      "ex:NameShape sh:deactivated true .",
+      "ex:NameShape sh:severity sh:Warning .",
+      "ex:NameShape sh:condition ex:Never . ex:Never sh:hasValue ex:nothing .",
+      'ex:NameShape sh:defaultValue "d" .',
+      'ex:NameShape sh:values "v" .',
+      "[] rdf:reifies <<( ex:NameShape sh:minCount 1 )>> ; sh:deactivated true .",
+      "ex:S sh:property [ sh:path ex:name ; sh:maxCount 9 ] .",
+    ];
+    let digest: string | undefined;
+    for (const data of ["", ...overrides]) {
+      const store = await createStore({
+        sources: [
+          { content: DEFS, graph: DEFINITIONS_GRAPH },
+          { content: `${HEAD}\n${data}` },
+        ],
+        validation: "enforce",
+      });
+      const violations = store.validation?.results.filter((r) =>
+        r.severity.endsWith("Violation"),
+      );
+      expect({ data, violations: violations?.length }).toEqual({
+        data,
+        violations: 1,
+      });
+      // The run records what it enforced from the definitions: the same.
+      digest ??= store.validation?.shapesDigest;
+      expect(store.validation?.shapesDigest).toBe(digest);
+      expect(store.validation?.shapesDigest).toBe(
+        (await store.describeShapes({ graph: DEFINITIONS_GRAPH })).digest,
+      );
+      store.dispose();
+    }
+    // A shape wholly in the data still validates: it adds a requirement.
+    const added = await createStore({
+      sources: [
+        { content: DEFS, graph: DEFINITIONS_GRAPH },
+        {
+          content: `${HEAD}\nex:t ex:name "t" .\nex:D sh:targetClass ex:C ; sh:property [ sh:path ex:other ; sh:minCount 1 ] .`,
+        },
+      ],
+      validation: "enforce",
+    });
+    expect(added.validation?.results).toHaveLength(1);
+    expect(added.validation?.shapesDigest).toBe(digest);
+    added.dispose();
+  });
+
+  it("lets a plugin's context follow the graph the store serves", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-context-follow-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, SOURCE);
+    let held: PluginContext | undefined;
+    let fromReload: PluginContext | undefined;
+    let atLoad: unknown;
+    const store = await createStore({
+      sources: [file],
+      plugins: [
+        definePlugin({
+          name: "holds",
+          async onLoad(_source, ctx) {
+            atLoad ??= await ctx.query(
+              sparql`ASK { <http://example.org/a> ?p ?o }`,
+            );
+          },
+          onReady(ctx) {
+            held = ctx;
+          },
+          onReload(ctx) {
+            fromReload = ctx;
+          },
+        }),
+      ],
+    });
+    // At load the graph is still empty: the context reads the one built.
+    expect((atLoad as AskResult).result).toBe(false);
+    const names = sparql`SELECT ?n WHERE { ?s <http://example.org/name> ?n }`;
+    for (const name of ["Z", "Y", "X"]) {
+      writeFileSync(file, SOURCE.replace('ex:name "A"', `ex:name "${name}"`));
+      await store.reload();
+      // The context handed at boot reads the graph now served, never a
+      // released one.
+      expect(
+        ((await held?.query(names)) as SelectResult | undefined)?.bindings,
+      ).toEqual([{ n: name }]);
+    }
+    // A reload's context, once its reload is over, follows the served graph.
+    writeFileSync(file, SOURCE.replace('ex:name "A"', 'ex:name "W"'));
+    const last = fromReload;
+    await store.reload();
+    expect(
+      ((await last?.query(names)) as SelectResult | undefined)?.bindings,
+    ).toEqual([{ n: "W" }]);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("never swaps in a reload that a newer one overtook", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-reload-overtaken-"));
+    const file = join(dir, "data.ttl");
+    writeFileSync(file, SOURCE);
+    let gate: Promise<void> | undefined;
+    const store = await createStore({
+      sources: [file],
+      plugins: [
+        definePlugin({
+          name: "slow",
+          async onReload() {
+            await gate;
+          },
+        }),
+      ],
+    });
+    let release: () => void = () => {};
+    gate = new Promise<void>((resolve) => (release = resolve));
+    writeFileSync(file, SOURCE.replace('ex:name "A"', 'ex:name "v1"'));
+    const first = store.reload();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    gate = undefined;
+    writeFileSync(file, SOURCE.replace('ex:name "A"', 'ex:name "v2"'));
+    await store.reload();
+    release();
+    await first;
+    const names = sparql`SELECT ?n WHERE { ?s <http://example.org/name> ?n }`;
+    expect((await store.query(names)).bindings).toEqual([{ n: "v2" }]);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("writes the cache only for a graph it served", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-cache-served-"));
+    const file = join(dir, "data.ttl");
+    const cache = join(dir, "cache.nq");
+    writeFileSync(file, SOURCE);
+    let gate: Promise<void> | undefined;
+    const store = await createStore({
+      sources: [file],
+      cache,
+      plugins: [
+        definePlugin({
+          name: "slow",
+          async onReload() {
+            await gate;
+          },
+        }),
+      ],
+    });
+    // A slow reload of v1 is overtaken by a reload of v2: v1 is never
+    // served, so it never reaches the cache either.
+    let release: () => void = () => {};
+    gate = new Promise<void>((resolve) => (release = resolve));
+    writeFileSync(file, SOURCE.replace('ex:name "A"', 'ex:name "v1"'));
+    const first = store.reload({ force: true });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    gate = undefined;
+    writeFileSync(file, SOURCE.replace('ex:name "A"', 'ex:name "v2"'));
+    await store.reload({ force: true });
+    release();
+    await first;
+    expect(readFileSync(cache, "utf-8")).toContain('"v2"');
+    expect(readFileSync(cache, "utf-8")).not.toContain('"v1"');
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("keeps memory bounded across many reloads", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ke-reload-memory-"));
+    const file = join(dir, "data.ttl");
+    const lines = ["@prefix ex: <http://example.org/> ."];
+    for (let i = 0; i < 20000; i++) {
+      lines.push(
+        `ex:s${i} ex:p "a value long enough to weigh ${i}" ; ex:q ex:o${i % 97} .`,
+      );
+    }
+    writeFileSync(file, lines.join("\n"));
+    const store = await createStore({ sources: [file] });
+    for (let i = 0; i < 4; i++) await store.reload({ force: true });
+    const settled = process.memoryUsage().rss;
+    for (let i = 0; i < 16; i++) await store.reload({ force: true });
+    // Sixteen leaked graphs of this size would add hundreds of megabytes;
+    // released ones reuse the memory the first reloads grew.
+    expect(process.memoryUsage().rss - settled).toBeLessThan(120 * 1024 * 1024);
+    store.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
 
   it("names its validation mode, off by default", async () => {
     const off = await createStore({ sources: [{ content: SOURCE }] });
