@@ -978,7 +978,7 @@ pragma prompt lookup <name>
 
 Serve the graph over GraphQL for a site to read.
 
-Answers GraphQL queries over HTTP at /graphql, from the same store and schema every read uses, until it is stopped with Ctrl-C or a termination signal. It listens on 127.0.0.1, port 5175, unless told otherwise; the address 0.0.0.0 listens on every interface. It answers queries only, and refuses mutations and subscriptions. A browser page on another origin may read the answers only when that origin is named, exactly; there is no wildcard. It prints one line with the address once it listens, and nothing per request. Introspection is on, and nothing is loaded from the network: there is no query explorer.
+Answers GraphQL queries over HTTP at /graphql, from the same pack every read uses, until it is stopped with Ctrl-C or a termination signal, and serves a rebuilt store once a sources update points the project at it. It listens on 127.0.0.1, port 5175, unless told otherwise; the address 0.0.0.0 listens on every interface, with a warning, and requests must still address one of its allowed host names. It takes queries only, as a POST with content-type application/json, and refuses mutations and subscriptions. A browser page on another origin may read the answers only when that origin is named, exactly; there is no wildcard. Each query runs in a worker thread with a time, memory and size limit. It prints one line with the address once it listens, and nothing per request. Introspection is on, and nothing is loaded from the network: there is no query explorer.
 
 Use when a site or another program needs the graph over GraphQL.
 
@@ -993,8 +993,9 @@ pragma serve [options]
 | `--hostname` | `<string>` | The address to listen on (default 127.0.0.1; 0.0.0.0 for every interface). (default: 127.0.0.1) |
 | `--port` | `<number>` | The port to listen on (default 5175; 0 picks a free one). (default: 5175) |
 | `--cors` | `<string>` | An origin whose pages may read the answers, such as http://localhost:5173; repeat for more. |
+| `--allow-host` | `<string>` | A host name clients use to reach this server, beyond this machine's own names, such as docs.internal; repeat for more. |
 
-- Store: reads the local store (`pragma sources update` builds it).
+- Store: storeless.
 - MCP: not exposed (CLI-only).
 
 **Examples**

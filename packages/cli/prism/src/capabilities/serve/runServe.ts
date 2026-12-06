@@ -1,28 +1,42 @@
 /**
- * The `serve` run body: check the flags, serve the session's schema until a
- * signal arrives, then close.
+ * The `serve` run body: check the flags, start the worker threads on the
+ * project's pack, listen, and serve until a signal arrives.
  *
- * The schema and the store are the ones every other read is answered from
- * (the runtime's store session), so `serve` serves exactly what `graph query`
- * reads. It prints one line once it listens, writes nothing per request, and
- * closes every connection on SIGINT or SIGTERM. Lazily imported by
- * `serve.verb.ts`, so neither the engine's HTTP handler nor `node:http` lands
- * on the help or completion path.
+ * The pack is the one every read answers from (the project's built pack, or
+ * the distribution's snapshot). Queries run in worker threads
+ * (`createWorkerPool`), so the listening thread only applies the policy
+ * (`createServeHandler`) and moves bytes. When `sources update` points the
+ * project at a new pack, the workers are replaced and the new pack is
+ * served. It prints one line once it listens (and, when it listens beyond
+ * this machine, one warning line on stderr), and nothing per request.
+ * Lazily imported by `serve.verb.ts`, so neither the engine nor
+ * `node:http` lands on the help or completion path.
  */
 
+import { unwatchFile, watchFile } from "node:fs";
 import { BIN_NAME } from "../../constants.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { successEnvelope } from "../../kernel/render/envelope.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
+import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
+import { activePackPath } from "../../kernel/runtime/paths.js";
 import {
   DEFAULT_HOSTNAME,
   DEFAULT_PORT,
   GRAPHQL_PATH,
+  HEADERS_TIMEOUT_MS,
+  KEEP_ALIVE_TIMEOUT_MS,
   LOOPBACK_HOSTS,
   MAX_BODY_BYTES,
+  MAX_CONNECTIONS,
+  MAX_QUEUED,
+  RELOAD_POLL_MS,
   REQUEST_TIMEOUT_MS,
+  WORKER_MEMORY_MB,
+  WORKERS,
 } from "./constants.js";
 import { createServeHandler } from "./createServeHandler.js";
+import { createWorkerPool } from "./createWorkerPool.js";
 import { type Listening, listen } from "./listen.js";
 import type { ServeData } from "./types.js";
 
@@ -31,6 +45,7 @@ export interface ServeParams {
   readonly hostname?: unknown;
   readonly port?: unknown;
   readonly cors?: unknown;
+  readonly allowHost?: unknown;
 }
 
 /** The checked flags. */
@@ -38,6 +53,8 @@ export interface ServeOptions {
   readonly hostname: string;
   readonly port: number;
   readonly origins: readonly string[];
+  /** Host names a request may address beyond the loopback names. */
+  readonly allowHosts: readonly string[];
 }
 
 /** Whether a hostname is an address of the loopback interface. */
@@ -45,6 +62,18 @@ const isLoopback = (hostname: string): boolean =>
   hostname === "localhost" ||
   hostname === "::1" ||
   /^127(\.\d{1,3}){3}$/.test(hostname);
+
+/** Whether a hostname listens on every interface. */
+const isWildcard = (hostname: string): boolean =>
+  hostname === "0.0.0.0" || hostname === "::";
+
+/** A flag that may be repeated, as a list of strings. */
+const listOf = (value: unknown): string[] =>
+  value === undefined
+    ? []
+    : Array.isArray(value)
+      ? value.map(String)
+      : [String(value)];
 
 /** The hostname as it is written in a URL: IPv6 in brackets. */
 const urlHost = (hostname: string): string =>
@@ -75,13 +104,7 @@ export function readServeOptions(params: ServeParams): ServeOptions {
       },
     });
   }
-  const raw =
-    params.cors === undefined
-      ? []
-      : Array.isArray(params.cors)
-        ? params.cors.map(String)
-        : [String(params.cors)];
-  const origins = raw.map((value) => {
+  const origins = listOf(params.cors).map((value) => {
     let origin: string | undefined;
     try {
       const url = new URL(value);
@@ -103,8 +126,45 @@ export function readServeOptions(params: ServeParams): ServeOptions {
     }
     return origin;
   });
-  return { hostname, port, origins };
+  const allowHosts = listOf(params.allowHost).map((value) => {
+    let name: string | undefined;
+    try {
+      name = new URL(`http://${value}`).hostname;
+    } catch {
+      name = undefined;
+    }
+    if (name === undefined || name === "" || value.includes("/")) {
+      throw PragmaError.invalidInput("allow-host", value, {
+        recovery: {
+          message:
+            "--allow-host takes one host name a client uses to reach this server, such as docs.internal; repeat for more.",
+        },
+      });
+    }
+    return name;
+  });
+  return { hostname, port, origins, allowHosts };
 }
+
+/**
+ * The host names a request may address: the loopback names, the address
+ * listened on (unless it is every interface), and the names allowed by hand.
+ */
+export function allowedHosts(options: ServeOptions): string[] {
+  return [
+    ...new Set([
+      ...LOOPBACK_HOSTS,
+      ...(isWildcard(options.hostname) ? [] : [urlHost(options.hostname)]),
+      ...options.allowHosts,
+    ]),
+  ];
+}
+
+/** The worker module, beside this one in source and in the build alike. */
+const WORKER_URL = new URL(
+  import.meta.url.endsWith(".ts") ? "./serveWorker.ts" : "./serveWorker.js",
+  import.meta.url,
+);
 
 /** Wait for SIGINT or SIGTERM, then stop listening for them. */
 function nextSignal(): Promise<NodeJS.Signals> {
@@ -120,29 +180,45 @@ function nextSignal(): Promise<NodeJS.Signals> {
 }
 
 /**
- * Serve the runtime's store session over GraphQL until a signal arrives.
+ * Serve the project's pack over GraphQL until a signal arrives.
  *
  * @param params - The coerced flags.
- * @param runtime - The per-invocation runtime (its store is booted).
+ * @param runtime - The per-invocation runtime.
  * @returns The address, as `stopped`, once a signal closed the server.
  * @throws PragmaError INVALID_INPUT for a bad flag, STORE_UNAVAILABLE when
  *   the store is not built, UNSUPPORTED when the address cannot be bound.
- * @note Impure — binds a socket, writes the ready line to stdout, waits for
- *   a signal.
+ * @note Impure — starts worker threads, binds a socket, writes the ready
+ *   line to stdout, watches the store pointer, waits for a signal.
  */
 export async function runServe(
   params: ServeParams,
   runtime: PragmaRuntime,
 ): Promise<ServeData> {
   const options = readServeOptions(params);
-  const session = await runtime.store.get();
+  const context = { cwd: runtime.cwd, loadConfig: runtime.loadConfig };
+  const { dir } = await resolvePackDir(context);
+  const pool = createWorkerPool({
+    workerUrl: WORKER_URL,
+    dir,
+    size: WORKERS,
+    memoryMb: WORKER_MEMORY_MB,
+    maxQueued: MAX_QUEUED,
+  });
+  try {
+    await pool.ready;
+  } catch (error) {
+    await pool.close();
+    throw PragmaError.storeUnavailable(
+      `The store cannot be opened: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  const hosts = allowedHosts(options);
   const handler = createServeHandler(
-    session.schema,
-    () => session.createContext(session.store),
+    (request, timeoutMs) => pool.run(request, timeoutMs),
     {
       path: GRAPHQL_PATH,
       origins: options.origins,
-      hosts: isLoopback(options.hostname) ? LOOPBACK_HOSTS : undefined,
+      hosts,
       timeoutMs: REQUEST_TIMEOUT_MS,
     },
   );
@@ -153,8 +229,13 @@ export async function runServe(
       hostname: options.hostname,
       port: options.port,
       maxBodyBytes: MAX_BODY_BYTES,
+      requestTimeoutMs: REQUEST_TIMEOUT_MS,
+      headersTimeoutMs: HEADERS_TIMEOUT_MS,
+      keepAliveTimeoutMs: KEEP_ALIVE_TIMEOUT_MS,
+      maxConnections: MAX_CONNECTIONS,
     });
   } catch (error) {
+    await pool.close();
     const code = (error as { code?: unknown }).code;
     throw new PragmaError({
       code: "UNSUPPORTED",
@@ -169,7 +250,28 @@ export async function runServe(
     });
   }
 
+  // A rebuilt store (`sources update`) moves the project's pointer: serve
+  // the new pack. Polled, because a watch on a file that is replaced by a
+  // rename does not survive the rename everywhere.
+  let served = dir;
+  const pointer = activePackPath(runtime.cwd);
+  watchFile(pointer, { interval: RELOAD_POLL_MS }, () => {
+    resolvePackDir(context)
+      .then(({ dir: next }) => {
+        if (next === served) return;
+        served = next;
+        pool.reload(next);
+        process.stderr.write(`serving the rebuilt store ${next}\n`);
+      })
+      .catch(() => undefined);
+  });
+
   const url = `http://${urlHost(options.hostname)}:${server.port}${GRAPHQL_PATH}`;
+  if (!isLoopback(options.hostname)) {
+    process.stderr.write(
+      `warning: listening on ${options.hostname}, beyond this machine; requests must address ${hosts.join(", ")} (add names with --allow-host)\n`,
+    );
+  }
   const ready: ServeData = { url, state: "ready" };
   process.stdout.write(
     `${
@@ -180,6 +282,7 @@ export async function runServe(
   );
 
   await nextSignal();
-  await server.close();
+  unwatchFile(pointer);
+  await Promise.all([server.close(), pool.close()]);
   return { url, state: "stopped" };
 }

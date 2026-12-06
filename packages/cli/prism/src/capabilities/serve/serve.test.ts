@@ -1,12 +1,14 @@
 /**
- * `serve` — the flags, the handler's policy, the hostile cases, the contract
- * through the handler (on the example catalogue and on the contract's
- * conformance corpus), and the process: the ready line, a query over a real
- * socket, and a clean stop on a signal.
+ * `serve` — the flags; the policy the listening thread applies (host names,
+ * path, methods, content type, origins); the executor a worker runs (the
+ * contract and the conformance corpus through it, the cheap bounds on
+ * hostile documents, the value budget, the answer size, masking); the worker
+ * pool (deadline, budget, a replaced worker); and the process: one ready
+ * line, a query over a real socket, a rebuilt store served, a clean stop.
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -22,24 +24,26 @@ import { runTask } from "@canonical/task/node";
 import {
   buildClientSchema,
   buildSchema,
-  type GraphQLSchema,
   getIntrospectionQuery,
   printSchema,
 } from "graphql";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { StoreSession } from "../../kernel/runtime/index.js";
+import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
 import { corpusToTurtle } from "../../testing/helpers/corpusTurtle.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
 import { runCli } from "../../testing/helpers/runCli.js";
 import { buildUpdateTask } from "../sources/runUpdate.js";
 import { GRAPHQL_PATH, LOOPBACK_HOSTS, MAX_FIELDS } from "./constants.js";
-import { createServeHandler } from "./createServeHandler.js";
+import { createExecutor } from "./createExecutor.js";
+import { bodyProblem, createServeHandler } from "./createServeHandler.js";
+import { createWorkerPool } from "./createWorkerPool.js";
 import { listen } from "./listen.js";
-import { readServeOptions, runServe } from "./runServe.js";
-import type { ServePolicy } from "./types.js";
+import { type OpenedPack, openPack } from "./openPack.js";
+import { allowedHosts, readServeOptions } from "./runServe.js";
+import type { ServeExecute, ServePolicy, ServeRequest } from "./types.js";
 
 const CATALOGUE = dirname(
   createRequire(import.meta.url).resolve(
@@ -49,10 +53,16 @@ const CATALOGUE = dirname(
 
 const ENTRY = fileURLToPath(new URL("../../testing/entry.ts", import.meta.url));
 
+/** The built worker: a worker thread under Node runs emitted JavaScript. */
+const BUILT_WORKER = new URL(
+  "../../../dist/src/capabilities/serve/serveWorker.js",
+  import.meta.url,
+);
+
 const POLICY: ServePolicy = {
   path: GRAPHQL_PATH,
   origins: ["http://localhost:5173"],
-  hosts: LOOPBACK_HOSTS,
+  hosts: [...LOOPBACK_HOSTS],
   timeoutMs: 5_000,
 };
 
@@ -61,37 +71,45 @@ afterAll(() => {
   for (const dir of temps) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A project whose only package holds `files`, with its store built. */
-async function builtProject(
-  files: Readonly<Record<string, string>> | string,
-): Promise<{ cwd: string; session: StoreSession }> {
-  const cwd = mkdtempSync(join(tmpdir(), "serve-project-"));
-  temps.push(cwd);
-  let root: string;
-  if (typeof files === "string") {
-    root = files;
-  } else {
-    root = mkdtempSync(join(tmpdir(), "serve-package-"));
-    temps.push(root);
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), content);
-    }
+const temp = (name: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), `serve-${name}-`));
+  temps.push(dir);
+  return dir;
+};
+
+/** Write a package made of `files`, and return its root. */
+function pkg(files: Readonly<Record<string, string>>): string {
+  const root = temp("package");
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
   }
+  return root;
+}
+
+/** A project whose one package is `root`, with its store built. */
+async function builtProject(
+  root: string,
+): Promise<{ cwd: string; dir: string }> {
+  const cwd = temp("project");
   writeFileSync(
     join(cwd, PROJECT_CONFIG_FILENAME),
     `export default ${JSON.stringify({ packs: [{ name: "fixture", source: `file://${root}` }] })};\n`,
   );
   const runtime = bootRuntime(TEST_FLAGS, cwd);
   await runTask(await buildUpdateTask(runtime));
-  return { cwd, session: await bootRuntime(TEST_FLAGS, cwd).store.get() };
+  const { dir } = await resolvePackDir({
+    cwd,
+    loadConfig: runtime.loadConfig,
+  });
+  return { cwd, dir };
 }
 
-/** A POST to the handler, as a browser on `origin` would send it. */
+/** A POST to the handler, as a client on `origin` would send it. */
 function post(
   query: string,
   headers: Record<string, string> = {},
-  variables?: Record<string, unknown>,
+  body: string = JSON.stringify({ query }),
 ): Request {
   return new Request(`http://127.0.0.1:5175${GRAPHQL_PATH}`, {
     method: "POST",
@@ -100,47 +118,61 @@ function post(
       host: "127.0.0.1:5175",
       ...headers,
     },
-    body: JSON.stringify({ query, variables }),
+    body,
   });
 }
 
-/** Reach a handler as the contract's conformance tools do. */
-const executorOf =
-  (handler: (request: Request) => Promise<Response>): ConformanceExecute =>
-  async (query, variables) =>
-    (
-      await handler(post(query, {}, variables ? { ...variables } : undefined))
-    ).json();
+/** A request body for a query. */
+const served = (query: string, variables?: object): ServeRequest => ({
+  body: JSON.stringify({ query, variables }),
+});
 
-/** The schema a handler serves, read back through introspection. */
-async function servedSdl(
-  handler: (request: Request) => Promise<Response>,
-): Promise<string> {
-  const answer = await executorOf(handler)(getIntrospectionQuery());
-  return printSchema(buildClientSchema(answer.data as never));
-}
+/** Reach an executor as the contract's conformance tools do. */
+const conformanceOf =
+  (
+    execute: (request: ServeRequest) => Promise<{ body: string }>,
+  ): ConformanceExecute =>
+  async (query, variables) =>
+    JSON.parse((await execute(served(query, variables))).body);
 
 describe("serve — flags", () => {
-  it("listens on 127.0.0.1, port 5175, with no other origin, by default", () => {
-    expect(readServeOptions({})).toEqual({
+  it("listens on 127.0.0.1, port 5175, with no other origin or host, by default", () => {
+    const options = readServeOptions({});
+    expect(options).toEqual({
       hostname: "127.0.0.1",
       port: 5175,
       origins: [],
+      allowHosts: [],
     });
+    expect(allowedHosts(options)).toEqual(["localhost", "127.0.0.1", "[::1]"]);
   });
 
-  it("takes a hostname, a port and repeated origins", () => {
+  it("allows the address it listens on, and the names allowed by hand", () => {
+    expect(allowedHosts(readServeOptions({ hostname: "127.0.0.2" }))).toContain(
+      "127.0.0.2",
+    );
+    expect(allowedHosts(readServeOptions({ hostname: "::1" }))).toContain(
+      "[::1]",
+    );
+    const everywhere = readServeOptions({
+      hostname: "0.0.0.0",
+      allowHost: ["docs.internal", "10.0.0.5:5175"],
+    });
+    expect(allowedHosts(everywhere)).toEqual([
+      "localhost",
+      "127.0.0.1",
+      "[::1]",
+      "docs.internal",
+      "10.0.0.5",
+    ]);
+  });
+
+  it("takes repeated origins", () => {
     expect(
       readServeOptions({
-        hostname: "0.0.0.0",
-        port: 0,
         cors: ["http://localhost:5173", "https://docs.example"],
-      }),
-    ).toEqual({
-      hostname: "0.0.0.0",
-      port: 0,
-      origins: ["http://localhost:5173", "https://docs.example"],
-    });
+      }).origins,
+    ).toEqual(["http://localhost:5173", "https://docs.example"]);
     expect(readServeOptions({ cors: "http://localhost:5173" }).origins).toEqual(
       ["http://localhost:5173"],
     );
@@ -154,6 +186,7 @@ describe("serve — flags", () => {
     [{ cors: "http://localhost:5173/" }],
     [{ cors: "http://localhost:5173/docs" }],
     [{ cors: "file:///etc" }],
+    [{ allowHost: "a/b" }],
   ])("refuses %j as misuse", (params) => {
     expect(() => readServeOptions(params)).toThrow(PragmaError);
     try {
@@ -164,39 +197,167 @@ describe("serve — flags", () => {
   });
 });
 
-describe("serve — the handler", () => {
-  let session: StoreSession;
-  let handler: (request: Request) => Promise<Response>;
+describe("serve — the policy on the listening thread", () => {
+  const answered: ServeRequest[] = [];
+  const execute: ServeExecute = async (request) => {
+    answered.push(request);
+    return {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+      body: '{"data":{"__typename":"Query"}}',
+    };
+  };
+  const handler = createServeHandler(execute, POLICY);
 
-  beforeAll(async () => {
-    ({ session } = await builtProject(CATALOGUE));
-    handler = createServeHandler(
-      session.schema,
-      () => session.createContext(session.store),
-      POLICY,
-    );
-  }, 60_000);
-
-  afterAll(() => session.store.dispose());
-
-  it("answers a query on POST and on GET", async () => {
-    const posted = await handler(post("{ ontologies { prefix } }"));
-    expect(posted.status).toBe(200);
-    expect(await posted.json()).toEqual({
-      data: { ontologies: [{ prefix: "schema" }] },
+  it("passes a POST of JSON to the executor", async () => {
+    const response = await handler(post("{ __typename }"));
+    expect(response.status).toBe(200);
+    expect(answered.at(-1)).toEqual({
+      body: JSON.stringify({ query: "{ __typename }" }),
     });
-    const got = await handler(
-      new Request(
-        `http://localhost:5175${GRAPHQL_PATH}?query=${encodeURIComponent("{ __typename }")}`,
-        { headers: { host: "localhost:5175" } },
-      ),
-    );
-    expect(await got.json()).toEqual({ data: { __typename: "Query" } });
   });
 
+  it("refuses every request shape a page on another site can send without asking", async () => {
+    const simple = [
+      new Request(
+        `http://127.0.0.1:5175${GRAPHQL_PATH}?query=${encodeURIComponent("{ __typename }")}`,
+        { headers: { host: "127.0.0.1" } },
+      ),
+      post("{ __typename }", { "content-type": "text/plain" }),
+      post("{ __typename }", {
+        "content-type": "application/x-www-form-urlencoded",
+      }),
+      post("{ __typename }", { "content-type": "multipart/form-data" }),
+      new Request(`http://127.0.0.1:5175${GRAPHQL_PATH}`, {
+        method: "POST",
+        headers: { host: "127.0.0.1" },
+        body: new Blob(['{"query":"{ __typename }"}']),
+      }),
+    ];
+    const before = answered.length;
+    for (const request of simple) {
+      const response = await handler(request);
+      expect([405, 415]).toContain(response.status);
+    }
+    expect(answered.length).toBe(before);
+    const get = await handler(simple[0] as Request);
+    expect(get.headers.get("allow")).toBe("POST, OPTIONS");
+  });
+
+  it("refuses a body that is not a GraphQL request, before the engine sees it", async () => {
+    for (const body of [
+      '{"query":12}',
+      "[]",
+      "null",
+      "{",
+      '{"query":"{ a }","variables":[]}',
+      '{"query":"{ a }","operationName":3}',
+    ]) {
+      const response = await handler(post("", {}, body));
+      expect(response.status).toBe(400);
+      expect(JSON.stringify(await response.json())).not.toContain("TypeError");
+    }
+    expect(bodyProblem('{"query":"{ a }","variables":null}')).toBeUndefined();
+  });
+
+  it("answers at its one path", async () => {
+    const elsewhere = await handler(
+      new Request("http://127.0.0.1:5175/", { headers: { host: "127.0.0.1" } }),
+    );
+    expect(elsewhere.status).toBe(404);
+  });
+
+  it("lets a named origin read answers, matched exactly", async () => {
+    const named = await handler(
+      post("{ __typename }", { origin: "http://localhost:5173" }),
+    );
+    expect(named.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:5173",
+    );
+    expect(named.headers.get("vary")).toBe("Origin");
+    for (const origin of ["http://localhost:5173/", "http://evil.example"]) {
+      const other = await handler(post("{ __typename }", { origin }));
+      expect(other.headers.get("access-control-allow-origin")).toBeNull();
+    }
+  });
+
+  it("answers a preflight, private network included, for named origins only", async () => {
+    const preflight = (origin: string) =>
+      handler(
+        new Request(`http://127.0.0.1:5175${GRAPHQL_PATH}`, {
+          method: "OPTIONS",
+          headers: {
+            host: "127.0.0.1",
+            origin,
+            "access-control-request-private-network": "true",
+          },
+        }),
+      );
+    const named = await preflight("http://localhost:5173");
+    expect(named.status).toBe(204);
+    expect(named.headers.get("access-control-allow-methods")).toBe(
+      "POST, OPTIONS",
+    );
+    expect(named.headers.get("access-control-allow-private-network")).toBe(
+      "true",
+    );
+    const other = await preflight("http://evil.example");
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+    expect(
+      other.headers.get("access-control-allow-private-network"),
+    ).toBeNull();
+  });
+
+  it("answers its allowed host names only", async () => {
+    expect(
+      (await handler(post("{ __typename }", { host: "attacker.example:5175" })))
+        .status,
+    ).toBe(421);
+    const bound = createServeHandler(execute, {
+      ...POLICY,
+      hosts: allowedHosts(readServeOptions({ hostname: "127.0.0.2" })),
+    });
+    expect(
+      (await bound(post("{ __typename }", { host: "127.0.0.2:5175" }))).status,
+    ).toBe(200);
+  });
+
+  it("counts the time spent receiving a request against its limit", async () => {
+    let given = -1;
+    const timed = createServeHandler(async (_request, timeoutMs) => {
+      given = timeoutMs;
+      return { status: 200, headers: {}, body: "{}" };
+    }, POLICY);
+    await timed(post("{ __typename }"), Date.now() - 4_000);
+    expect(given).toBeLessThanOrEqual(1_000);
+  });
+
+  it("answers an executor that throws with a generic error", async () => {
+    const throwing = createServeHandler(async () => {
+      throw new Error("/var/lib/store is gone");
+    }, POLICY);
+    const response = await throwing(post("{ __typename }"));
+    expect(response.status).toBe(500);
+    expect(JSON.stringify(await response.json())).not.toContain("/var/lib");
+  });
+});
+
+describe("serve — the executor, on the example catalogue", () => {
+  let pack: OpenedPack;
+  let execute: ReturnType<typeof createExecutor>;
+
+  beforeAll(async () => {
+    pack = await openPack((await builtProject(CATALOGUE)).dir);
+    execute = createExecutor(pack.schema, pack.context);
+  }, 60_000);
+
+  afterAll(() => pack.store.dispose());
+
   it("serves a schema that satisfies the contract, every field answering", async () => {
-    expect(satisfiesContract(await servedSdl(handler)).violations).toEqual([]);
-    const fields = await checkContractFields(executorOf(handler), {
+    const answer = await conformanceOf(execute)(getIntrospectionQuery());
+    const sdl = printSchema(buildClientSchema(answer.data as never));
+    expect(satisfiesContract(sdl).violations).toEqual([]);
+    const fields = await checkContractFields(conformanceOf(execute), {
       node: "https://example.com/catalogue/product/arnvale-kettle-1l-steel",
       prefix: "schema",
       ontologyClass: "schema:Product",
@@ -207,7 +368,7 @@ describe("serve — the handler", () => {
   });
 
   it("answers the slots the catalogue's rules name", async () => {
-    const answer = await executorOf(handler)(
+    const answer = await conformanceOf(execute)(
       `{ node(id: "https://example.com/catalogue/offer/arnvale-kettle-1l-steel-ostwick") {
           _meta { slots { label category location { value } parent { node { uri } } status { node { uri } } } } } }`,
     );
@@ -230,174 +391,166 @@ describe("serve — the handler", () => {
     });
   });
 
-  it("refuses mutations and subscriptions, on POST and on GET", async () => {
-    for (const operation of ["mutation { x }", "subscription { x }"]) {
-      const response = await handler(post(operation));
-      expect(response.status).toBe(400);
-      expect(JSON.stringify(await response.json())).toContain(
-        "This server answers queries only",
-      );
-    }
-    const got = await handler(
-      new Request(
-        `http://127.0.0.1:5175${GRAPHQL_PATH}?query=${encodeURIComponent("mutation { x }")}`,
-        { headers: { host: "127.0.0.1:5175" } },
-      ),
+  it("serves the store's own validation report", async () => {
+    const answer = await conformanceOf(execute)(
+      "{ validation { violationFree resultCount } }",
     );
-    expect(got.status).toBe(400);
+    expect(answer.data).toEqual({
+      validation: { violationFree: true, resultCount: 2 },
+    });
   });
 
-  it("refuses an operation selecting more fields than the limit, fragments counted", async () => {
+  it("refuses mutations and subscriptions", async () => {
+    for (const operation of ["mutation { x }", "subscription { x }"]) {
+      const response = await execute(served(operation));
+      expect(response.status).toBe(400);
+      expect(response.body).toContain("This server answers queries only");
+    }
+  });
+
+  it("refuses fan-out fragment chains at once, cyclic or not", async () => {
+    const ring = Array.from(
+      { length: 9 },
+      (_, i) =>
+        `fragment F${i} on Query { ${`...F${(i + 1) % 9} `.repeat(10)}}`,
+    ).join(" ");
+    const chain = Array.from(
+      { length: 8 },
+      (_, i) =>
+        `fragment F${i} on Query { ${i === 7 ? "ontologies { prefix }" : `...F${i + 1} `.repeat(10)}}`,
+    ).join(" ");
+    for (const document of [
+      `query { ...F0 } ${ring}`,
+      `query { ...F0 } ${chain}`,
+    ]) {
+      const started = performance.now();
+      const response = await execute(served(document));
+      expect(response.status).toBe(400);
+      expect(performance.now() - started).toBeLessThan(1_000);
+    }
+  });
+
+  it("refuses more fields than the limit, and a query nested past the depth limit", async () => {
     const aliases = Array.from(
-      { length: MAX_FIELDS / 2 + 1 },
+      { length: MAX_FIELDS + 1 },
       (_, i) => `a${i}: __typename`,
     ).join(" ");
-    const response = await handler(
-      post(`{ ...F ...F } fragment F on Query { ${aliases} }`),
-    );
-    expect(response.status).toBe(400);
-    expect(JSON.stringify(await response.json())).toContain(
+    expect((await execute(served(`{ ${aliases} }`))).body).toContain(
       `more than ${MAX_FIELDS} fields`,
     );
-    const cyclic = await handler(
-      post("{ ...A } fragment A on Query { __typename ...A }"),
-    );
-    expect(cyclic.status).toBe(400);
-  });
-
-  it("refuses a query nested past the engine's depth limit", async () => {
     const deep = `{ ontologyClass(uri: "schema:Product") { ${"subclasses { ".repeat(25)}uri${" }".repeat(25)} } }`;
-    const response = await handler(post(deep));
-    expect(response.status).toBe(400);
-    expect(JSON.stringify(await response.json())).toContain("maximum depth");
+    expect((await execute(served(deep))).body).toContain("maximum depth");
   });
 
-  it("answers at its one path, with GET and POST only", async () => {
-    const elsewhere = await handler(
-      new Request("http://127.0.0.1:5175/", { headers: { host: "127.0.0.1" } }),
-    );
-    expect(elsewhere.status).toBe(404);
-    const put = await handler(
-      new Request(`http://127.0.0.1:5175${GRAPHQL_PATH}`, {
-        method: "PUT",
-        headers: { host: "127.0.0.1" },
-      }),
-    );
-    expect(put.status).toBe(405);
-    expect(put.headers.get("allow")).toBe("GET, POST, OPTIONS");
-  });
-
-  it("serves no query explorer on GET", async () => {
-    const response = await handler(
-      new Request(`http://127.0.0.1:5175${GRAPHQL_PATH}`, {
-        headers: { host: "127.0.0.1", accept: "text/html" },
-      }),
-    );
-    expect(response.status).toBe(400);
-    expect(response.headers.get("content-type")).toBe("application/json");
-  });
-
-  it("lets a named origin read answers, matched exactly", async () => {
-    const named = await handler(
-      post("{ __typename }", { origin: "http://localhost:5173" }),
-    );
-    expect(named.headers.get("access-control-allow-origin")).toBe(
-      "http://localhost:5173",
-    );
-    expect(named.headers.get("vary")).toBe("Origin");
-    for (const origin of ["http://localhost:5173/", "http://evil.example"]) {
-      const other = await handler(post("{ __typename }", { origin }));
-      expect(other.headers.get("access-control-allow-origin")).toBeNull();
-    }
-    const preflight = await handler(
-      new Request(`http://127.0.0.1:5175${GRAPHQL_PATH}`, {
-        method: "OPTIONS",
-        headers: { host: "127.0.0.1", origin: "http://localhost:5173" },
-      }),
-    );
-    expect(preflight.status).toBe(204);
-    expect(preflight.headers.get("access-control-allow-methods")).toBe(
-      "GET, POST, OPTIONS",
-    );
-  });
-
-  it("answers its own host names only, when it listens on loopback", async () => {
-    const rebound = await handler(
-      post("{ __typename }", { host: "attacker.example:5175" }),
-    );
-    expect(rebound.status).toBe(421);
-    const anyHost = createServeHandler(
-      session.schema,
-      () => session.createContext(session.store),
-      { ...POLICY, hosts: undefined },
-    );
-    const answered = await anyHost(
-      post("{ __typename }", { host: "docs.internal:5175" }),
-    );
-    expect(answered.status).toBe(200);
-  });
-});
-
-describe("serve — errors and time", () => {
-  /** A schema with one field that throws and one that is slow. */
-  function hostileSchema(): GraphQLSchema {
+  it("stops a request past its value budget, and says so once", async () => {
+    let told = 0;
     const schema = buildSchema(
-      "type Query { boom: String slow: String ok: String }",
+      "type Query { items: [Item!]! } type Item { name: String }",
     );
-    const fields = schema.getQueryType()?.getFields() ?? {};
-    (fields.boom as { resolve?: () => unknown }).resolve = () => {
-      throw new Error("ENOENT: /home/someone/secret/path.ttl");
+    const items = schema.getQueryType()?.getFields().items as {
+      resolve?: () => unknown;
     };
-    (fields.slow as { resolve?: () => unknown }).resolve = () =>
-      new Promise((resolve) => setTimeout(() => resolve("late"), 300));
-    (fields.ok as { resolve?: () => unknown }).resolve = () => "fine";
-    return schema;
-  }
+    items.resolve = () =>
+      Array.from({ length: 20 }, (_, i) => ({ name: `item ${i}` }));
+    const tight = createExecutor(schema, () => ({}) as never, {
+      maxResolvedValues: 10,
+    });
+    const answer = await tight(served("{ items { name } }"), () => {
+      told += 1;
+    });
+    expect(answer.status).toBe(200);
+    expect(answer.body).toContain("resolves more than 10 values");
+    expect(told).toBe(1);
+  });
 
-  const handler = createServeHandler(hostileSchema(), () => ({}) as never, {
-    ...POLICY,
-    timeoutMs: 50,
+  it("replaces an answer larger than the limit with an error", async () => {
+    const small = createExecutor(pack.schema, pack.context, {
+      maxResponseBytes: 64,
+    });
+    const answer = await small(served("{ ontologies { prefix namespace } }"));
+    expect(answer.status).toBe(400);
+    expect(answer.body).toContain("larger than 64 bytes");
   });
 
   it("masks an internal error: no message, no stack, no path", async () => {
-    const body = JSON.stringify(await (await handler(post("{ boom }"))).json());
+    const schema = buildSchema("type Query { boom: String }");
+    const boom = schema.getQueryType()?.getFields().boom as {
+      resolve?: () => unknown;
+    };
+    boom.resolve = () => {
+      throw new Error("ENOENT: /home/someone/secret/path.ttl");
+    };
+    const masked = createExecutor(schema, () => ({}) as never);
+    const body = (await masked(served("{ boom }"))).body;
     expect(body).toContain("Internal server error");
     expect(body).not.toContain("secret");
-    expect(body).not.toContain("stack");
-  });
-
-  it("answers a query past its deadline with an error, and keeps serving", async () => {
-    const late = await handler(post("{ slow }"));
-    expect(late.status).toBe(503);
-    expect((await handler(post("{ ok }"))).status).toBe(200);
-  });
-
-  it("answers a handler that throws with a generic error", async () => {
-    const throwing = createServeHandler(
-      hostileSchema(),
-      () => {
-        throw new Error("/var/lib/store is gone");
-      },
-      POLICY,
-    );
-    const response = await throwing(post("{ ok }"));
-    expect(response.status).toBe(500);
-    expect(JSON.stringify(await response.json())).not.toContain("/var/lib");
   });
 });
 
 describe("serve — the conformance corpus", () => {
   it("answers every slot of every corpus node as the contract expects", async () => {
-    const { session } = await builtProject({
-      "definitions/corpus.ttl": corpusToTurtle(CONFORMANCE_CORPUS),
-    });
-    const handler = createServeHandler(
-      session.schema,
-      () => session.createContext(session.store),
-      POLICY,
+    const { dir } = await builtProject(
+      pkg({ "definitions/corpus.ttl": corpusToTurtle(CONFORMANCE_CORPUS) }),
     );
-    expect(await checkCorpusSlots(executorOf(handler))).toEqual([]);
-    session.store.dispose();
+    const pack = await openPack(dir);
+    const execute = createExecutor(pack.schema, pack.context);
+    expect(await checkCorpusSlots(conformanceOf(execute))).toEqual([]);
+    pack.store.dispose();
+  }, 60_000);
+});
+
+describe("serve — the worker pool", () => {
+  let dir: string;
+  beforeAll(async () => {
+    ({ dir } = await builtProject(CATALOGUE));
+  }, 60_000);
+
+  it("answers from a worker, and stops a worker past the deadline or the value budget", async () => {
+    const pool = createWorkerPool({
+      workerUrl: BUILT_WORKER,
+      dir,
+      size: 1,
+      memoryMb: 512,
+      maxQueued: 4,
+      limits: { maxResolvedValues: 50 },
+    });
+    try {
+      await pool.ready;
+      const ok = await pool.run(served("{ ontologies { prefix } }"), 5_000);
+      expect(JSON.parse(ok.body)).toEqual({
+        data: { ontologies: [{ prefix: "schema" }] },
+      });
+      const late = await pool.run(served("{ ontologies { prefix } }"), 0);
+      expect(late.status).toBe(503);
+      expect(late.body).toContain("did not finish");
+      const big = await pool.run(
+        served("{ ontologies { classes { uri properties { name } } } }"),
+        10_000,
+      );
+      expect(big.status).toBe(400);
+      expect(big.body).toContain("too many values");
+      // A fresh worker took the stopped one's place.
+      const again = await pool.run(served("{ ontologies { prefix } }"), 10_000);
+      expect(again.status).toBe(200);
+    } finally {
+      await pool.close();
+    }
+  }, 60_000);
+
+  it("refuses requests past the queue, and reports a pack it cannot open", async () => {
+    const broken = createWorkerPool({
+      workerUrl: BUILT_WORKER,
+      dir: temp("empty-pack"),
+      size: 1,
+      memoryMb: 256,
+      maxQueued: 0,
+    });
+    await expect(broken.ready).rejects.toThrow(/incomplete/);
+    const refused = await broken.run(served("{ __typename }"), 1_000);
+    expect(refused.status).toBe(503);
+    await broken.close();
+    const stopped = await broken.run(served("{ __typename }"), 1_000);
+    expect(stopped.body).toContain("stopping");
   }, 60_000);
 });
 
@@ -409,6 +562,10 @@ describe("serve — over a socket", () => {
         hostname: "127.0.0.1",
         port: 0,
         maxBodyBytes: 16,
+        requestTimeoutMs: 5_000,
+        headersTimeoutMs: 2_000,
+        keepAliveTimeoutMs: 1_000,
+        maxConnections: 8,
       },
     );
     const url = `http://127.0.0.1:${server.port}${GRAPHQL_PATH}`;
@@ -420,58 +577,105 @@ describe("serve — over a socket", () => {
     await expect(fetch(url)).rejects.toThrow();
   });
 
-  it("refuses a port that is taken", async () => {
-    const first = await listen(async () => new Response(""), {
-      hostname: "127.0.0.1",
-      port: 0,
-      maxBodyBytes: 16,
-    });
-    await expect(
-      listen(async () => new Response(""), {
-        hostname: "127.0.0.1",
-        port: first.port,
-        maxBodyBytes: 16,
-      }),
-    ).rejects.toMatchObject({ code: "EADDRINUSE" });
-    await first.close();
-  });
-
-  it("prints one ready line, answers, and exits 0 on SIGTERM", async () => {
-    const { cwd } = await builtProject(CATALOGUE);
+  it("prints one ready line, answers, serves a rebuilt store, and exits 0 on SIGTERM", async () => {
+    const root = temp("catalogue");
+    for (const entry of ["prism.json", "definitions", "data", "skills"]) {
+      cpSync(join(CATALOGUE, entry), join(root, entry), { recursive: true });
+    }
+    const { cwd } = await builtProject(root);
     const child = spawn("bun", [ENTRY, "serve", "--port", "0"], {
       cwd,
       env: { ...process.env, NO_COLOR: "1" },
     });
     let stdout = "";
+    let stderr = "";
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
     const ready = new Promise<string>((resolve, reject) => {
       child.stdout.on("data", (chunk: Buffer) => {
         stdout += chunk.toString();
         const match = /graph ready at (\S+)/.exec(stdout);
         if (match?.[1]) resolve(match[1]);
       });
-      child.once("exit", (code) => reject(new Error(`exited ${code}`)));
+      child.once("exit", (code) =>
+        reject(new Error(`exited ${code}: ${stderr}`)),
+      );
     });
     const url = await ready;
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/graphql$/);
-    const answer = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: "{ ontologies { prefix } }" }),
-    });
-    expect(await answer.json()).toEqual({
+    const ask = async (query: string) =>
+      (
+        await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ query }),
+        })
+      ).json();
+    expect(await ask("{ ontologies { prefix } }")).toEqual({
       data: { ontologies: [{ prefix: "schema" }] },
     });
+
+    // Rebuild the store with one more brand: the server picks it up.
+    writeFileSync(
+      join(root, "data", "more.ttl"),
+      `@prefix schema: <https://schema.org/> .
+<https://example.com/catalogue/brand/extra> a schema:Brand ; schema:name "Extra"@en ; schema:description "One more."@en .\n`,
+    );
+    await runTask(await buildUpdateTask(bootRuntime(TEST_FLAGS, cwd)));
+    const brand =
+      '{ node(id: "https://example.com/catalogue/brand/extra") { uri } }';
+    await expect
+      .poll(async () => (await ask(brand)).data?.node?.uri, {
+        timeout: 20_000,
+        interval: 500,
+      })
+      .toBe("https://example.com/catalogue/brand/extra");
+    expect(stderr).toContain("serving the rebuilt store");
+
     const exit = new Promise<number | null>((resolve) =>
       child.once("exit", (code) => resolve(code)),
     );
     child.kill("SIGTERM");
     expect(await exit).toBe(0);
     expect(stdout.trim().split("\n")).toHaveLength(1);
+  }, 90_000);
+
+  it("warns when it listens beyond this machine", async () => {
+    const { cwd } = await builtProject(CATALOGUE);
+    const child = spawn(
+      "bun",
+      [
+        ENTRY,
+        "serve",
+        "--port",
+        "0",
+        "--hostname",
+        "0.0.0.0",
+        "--allow-host",
+        "docs.internal",
+      ],
+      { cwd, env: { ...process.env, NO_COLOR: "1" } },
+    );
+    let stderr = "";
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    await new Promise<void>((resolve) => {
+      child.stdout.on("data", (chunk: Buffer) => {
+        if (chunk.toString().includes("graph ready at")) resolve();
+      });
+    });
+    const exit = new Promise<number | null>((resolve) =>
+      child.once("exit", (code) => resolve(code)),
+    );
+    child.kill("SIGINT");
+    expect(await exit).toBe(0);
+    expect(stderr).toMatch(/warning: listening on 0\.0\.0\.0.*docs\.internal/);
   }, 60_000);
 
   it("exits 3 with the build recovery when the store is not built", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "serve-cold-"));
-    temps.push(cwd);
+    const cwd = temp("cold");
     writeFileSync(
       join(cwd, PROJECT_CONFIG_FILENAME),
       `export default ${JSON.stringify({ packs: [{ name: "c", source: `file://${CATALOGUE}` }] })};\n`,
@@ -480,50 +684,4 @@ describe("serve — over a socket", () => {
     expect(result.exitCode).toBe(3);
     expect(result.stderr).toContain("sources update");
   });
-});
-
-describe("serve — the run body", () => {
-  it("prints the ready line, serves, and stops on a signal", async () => {
-    const { cwd } = await builtProject(CATALOGUE);
-    const runtime = bootRuntime({ ...TEST_FLAGS, format: "json" }, cwd);
-    const lines: string[] = [];
-    const write = vi
-      .spyOn(process.stdout, "write")
-      .mockImplementation((chunk: string | Uint8Array) => {
-        lines.push(String(chunk));
-        return true;
-      });
-    try {
-      const running = runServe({ port: 0 }, runtime);
-      await vi.waitFor(() => expect(lines).toHaveLength(1));
-      const ready = JSON.parse(lines[0] ?? "");
-      expect(ready).toMatchObject({ ok: true, data: { state: "ready" } });
-      const answer = await fetch(ready.data.url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: "{ __typename }" }),
-      });
-      expect(await answer.json()).toEqual({ data: { __typename: "Query" } });
-      process.emit("SIGTERM", "SIGTERM");
-      expect(await running).toEqual({ url: ready.data.url, state: "stopped" });
-    } finally {
-      write.mockRestore();
-      (await runtime.store.get()).store.dispose();
-    }
-  }, 60_000);
-
-  it("names a port that is taken, with a recovery", async () => {
-    const taken = await listen(async () => new Response(""), {
-      hostname: "127.0.0.1",
-      port: 0,
-      maxBodyBytes: 16,
-    });
-    const { cwd } = await builtProject(CATALOGUE);
-    const runtime = bootRuntime(TEST_FLAGS, cwd);
-    await expect(runServe({ port: taken.port }, runtime)).rejects.toMatchObject(
-      { code: "UNSUPPORTED" },
-    );
-    await taken.close();
-    (await runtime.store.get()).store.dispose();
-  }, 60_000);
 });

@@ -17,6 +17,27 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 
+/** A fetch-style handler, told when the request's first byte arrived. */
+export type Handler = (
+  request: Request,
+  startedAt: number,
+) => Promise<Response>;
+
+/** The socket limits a server applies. */
+export interface ListenOptions {
+  readonly hostname: string;
+  readonly port: number;
+  readonly maxBodyBytes: number;
+  /** How long a whole request may take to arrive. */
+  readonly requestTimeoutMs: number;
+  /** How long its headers may take to arrive. */
+  readonly headersTimeoutMs: number;
+  /** How long an idle kept-alive connection stays open. */
+  readonly keepAliveTimeoutMs: number;
+  /** The most connections open at once. */
+  readonly maxConnections: number;
+}
+
 /** A listening server: the port it took, and how to stop it. */
 export interface Listening {
   /** The port listened on (the one asked for, or the one given for 0). */
@@ -65,11 +86,12 @@ function writeError(out: ServerResponse, status: number, message: string) {
  * error and the connection is closed.
  */
 async function answer(
-  handler: (request: Request) => Promise<Response>,
+  handler: Handler,
   request: IncomingMessage,
   out: ServerResponse,
   maxBodyBytes: number,
 ): Promise<void> {
+  const startedAt = Date.now();
   try {
     const method = request.method ?? "GET";
     const body =
@@ -87,7 +109,7 @@ async function answer(
       headers,
       ...(body === undefined ? {} : { body }),
     });
-    await writeResponse(await handler(platformRequest), out);
+    await writeResponse(await handler(platformRequest, startedAt), out);
   } catch (error) {
     if (error instanceof BodyTooLarge) {
       writeError(
@@ -107,22 +129,27 @@ async function answer(
  * Listen and serve.
  *
  * @param handler - The fetch-style handler every request goes to.
- * @param options - The hostname and port to bind exactly, and the body limit.
+ * @param options - The hostname and port to bind exactly, and the limits on
+ *   bodies, slow clients and open connections.
  * @returns The listening server, once it listens.
  * @throws The listen error (`EADDRINUSE`, `EADDRNOTAVAIL`, …) when it cannot.
  * @note Impure — binds a socket.
  */
 export function listen(
-  handler: (request: Request) => Promise<Response>,
-  options: {
-    readonly hostname: string;
-    readonly port: number;
-    readonly maxBodyBytes: number;
-  },
+  handler: Handler,
+  options: ListenOptions,
 ): Promise<Listening> {
-  const server: Server = createServer((request, out) => {
-    void answer(handler, request, out, options.maxBodyBytes);
-  });
+  const server: Server = createServer(
+    {
+      requestTimeout: options.requestTimeoutMs,
+      headersTimeout: options.headersTimeoutMs,
+      keepAliveTimeout: options.keepAliveTimeoutMs,
+    },
+    (request, out) => {
+      void answer(handler, request, out, options.maxBodyBytes);
+    },
+  );
+  server.maxConnections = options.maxConnections;
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(options.port, options.hostname, () => {

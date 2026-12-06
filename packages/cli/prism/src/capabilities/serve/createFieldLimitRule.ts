@@ -4,9 +4,15 @@
  * Depth and page size are bounded by the engine; breadth is not, and aliases
  * multiply it: a query can ask the same expensive field a thousand times
  * under a thousand names. This counts every field an operation would
- * resolve, named fragments expanded (each spread counted where it is used,
- * a fragment that spreads itself counted once), and refuses the operation
- * past the limit.
+ * resolve, named fragments expanded (each spread counted where it is used),
+ * and refuses the operation past the limit.
+ *
+ * Each fragment's size is computed once and remembered, so the work is
+ * linear in the document however its fragments fan out: re-expanding at
+ * every spread lets a few hundred bytes cost billions of visits. Sizes are
+ * capped just past the limit, so the arithmetic stays small too. A fragment
+ * that spreads itself, directly or through others, would expand without end:
+ * it counts as past the limit.
  */
 
 import {
@@ -35,34 +41,42 @@ export function createFieldLimitRule(
       }
     }
 
-    const count = (
-      selectionSet: SelectionSetNode,
-      visiting: ReadonlySet<string>,
-    ): number => {
+    const over = maxFields + 1;
+    const sizes = new Map<string, number>();
+    const inProgress = new Set<string>();
+
+    const fragmentSize = (name: string): number => {
+      const known = sizes.get(name);
+      if (known !== undefined) return known;
+      const fragment = fragments.get(name);
+      if (!fragment) return 0;
+      if (inProgress.has(name)) return over;
+      inProgress.add(name);
+      const size = count(fragment.selectionSet);
+      inProgress.delete(name);
+      sizes.set(name, size);
+      return size;
+    };
+
+    const count = (selectionSet: SelectionSetNode): number => {
       let total = 0;
       for (const selection of selectionSet.selections) {
         if (selection.kind === Kind.FIELD) {
           total += 1;
-          if (selection.selectionSet) {
-            total += count(selection.selectionSet, visiting);
-          }
+          if (selection.selectionSet) total += count(selection.selectionSet);
         } else if (selection.kind === Kind.INLINE_FRAGMENT) {
-          total += count(selection.selectionSet, visiting);
+          total += count(selection.selectionSet);
         } else {
-          const name = selection.name.value;
-          const fragment = fragments.get(name);
-          if (fragment && !visiting.has(name)) {
-            total += count(fragment.selectionSet, new Set([...visiting, name]));
-          }
+          total += fragmentSize(selection.name.value);
         }
-        if (total > maxFields) return total;
+        if (total > maxFields) return over;
       }
       return total;
     };
 
     return {
       OperationDefinition(node) {
-        if (count(node.selectionSet, new Set()) > maxFields) {
+        if (count(node.selectionSet) > maxFields) {
           context.reportError(
             new GraphQLError(
               `The operation selects more than ${maxFields} fields.`,

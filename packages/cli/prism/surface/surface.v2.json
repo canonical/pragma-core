@@ -117,8 +117,7 @@
       "verbs": [
         {
           "v": "serve",
-          "flags": ["--hostname", "--port", "--cors"],
-          "needsStore": true,
+          "flags": ["--hostname", "--port", "--cors", "--allow-host"],
           "mcp": false
         }
       ]

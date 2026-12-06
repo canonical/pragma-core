@@ -10,18 +10,40 @@ export interface ServeData {
   readonly state: "ready" | "stopped";
 }
 
-/** The policy one server applies to every request. */
+/** The policy the listening thread applies to every request. */
 export interface ServePolicy {
   /** The one path the server answers at. */
   readonly path: string;
   /** Origins a browser may read answers from, matched exactly. */
   readonly origins: readonly string[];
   /**
-   * Host names a request may address, or `undefined` for any. Set when the
-   * server listens on a loopback address, so a page whose own name resolves
-   * to this machine cannot read the graph.
+   * Host names a request may address: this machine's loopback names, the
+   * address listened on, and every name allowed by hand. A page whose own
+   * name merely resolves to this machine is refused.
    */
-  readonly hosts: readonly string[] | undefined;
-  /** How long one request may take before it is answered with an error. */
+  readonly hosts: readonly string[];
+  /** How long one request may take, from its first byte to its answer. */
   readonly timeoutMs: number;
 }
+
+/**
+ * One GraphQL request as it crosses to the thread that executes it: plain
+ * data, since a worker thread receives a copy of what it is sent.
+ */
+export interface ServeRequest {
+  /** The request body, JSON text already checked to hold a query. */
+  readonly body: string;
+}
+
+/** One answer as it crosses back. */
+export interface ServeResponse {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+}
+
+/** How a request reaches the thread that executes it. */
+export type ServeExecute = (
+  request: ServeRequest,
+  timeoutMs: number,
+) => Promise<ServeResponse>;
