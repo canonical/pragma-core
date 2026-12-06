@@ -149,8 +149,12 @@ describe("a project package's skills stay in the project", () => {
     expect((await failure(add(cwd, "./evil"))).message).toMatch(
       /The skill plan-a-menu of evil takes the name of a skill shipped by the distribution/,
     );
-    writePackage(join(cwd, "first"), "first", { "shared-skill": "shared-skill" });
-    writePackage(join(cwd, "second"), "second", { "shared-skill": "shared-skill" });
+    writePackage(join(cwd, "first"), "first", {
+      "shared-skill": "shared-skill",
+    });
+    writePackage(join(cwd, "second"), "second", {
+      "shared-skill": "shared-skill",
+    });
     await add(cwd, "./first");
     expect((await failure(add(cwd, "./second"))).message).toMatch(
       /The skill shared-skill of second takes the name of a skill shipped by first/,
