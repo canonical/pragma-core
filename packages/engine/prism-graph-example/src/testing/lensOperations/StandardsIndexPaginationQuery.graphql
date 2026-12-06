@@ -1,0 +1,36 @@
+query StandardsIndexPaginationQuery(
+  $classUri: String!
+  $count: Int!
+  $cursor: String
+) {
+  ...StandardsIndex_query_1XDTmS
+}
+
+fragment StandardsIndex_query_1XDTmS on Query {
+  ontologyClass(uri: $classUri) {
+    uri
+    instances(first: $count, after: $cursor) {
+      edges {
+        node {
+          __typename
+          uri
+          _meta {
+            curie
+            title
+            type {
+              uri
+              _meta {
+                title
+              }
+            }
+          }
+        }
+        cursor
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+  }
+}

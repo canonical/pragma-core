@@ -1,0 +1,505 @@
+// =============================================================================
+// Slots end to end: the eight questions every node answers, read from the
+// class-to-property rules in the graph and from their standard-vocabulary
+// defaults, through a compiled schema and a live store.
+// =============================================================================
+
+import { createTestStore } from "@canonical/ke/testing";
+import { type GraphQLObjectType, type GraphQLSchema, graphql } from "graphql";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { compile, createStoreQueryFn } from "../../lib/compiler/index.js";
+import { type CompilerContext, GRAPHQL } from "../../lib/shared/index.js";
+import { assertData, PREFIXES, SLOTS_TTL } from "../index.js";
+
+const EX = "http://example.org/";
+
+let schema: GraphQLSchema;
+let context: CompilerContext;
+let cleanup: () => void;
+
+beforeAll(async () => {
+  const test = await createTestStore({ ttl: SLOTS_TTL, prefixes: PREFIXES });
+  cleanup = test.cleanup;
+  const result = await compile(createStoreQueryFn(test.store), PREFIXES, {});
+  schema = result.schema;
+  context = result.createContext(test.store);
+});
+
+afterAll(() => cleanup());
+
+const FACT = "name value node { uri }";
+const SLOTS = `slots {
+  label category description
+  facts { ${FACT} }
+  location { ${FACT} } parent { ${FACT} } status { ${FACT} } version { ${FACT} }
+}`;
+
+const run = async (
+  source: string,
+  variableValues?: Record<string, unknown>,
+): Promise<Record<string, unknown>> => {
+  const result = await graphql({
+    schema,
+    source,
+    variableValues,
+    contextValue: context,
+  });
+  expect(result.errors).toBeUndefined();
+  assertData(result);
+  return result.data;
+};
+
+const slotsOf = async (local: string): Promise<unknown> => {
+  const data = await run(
+    `query ($id: ID!) { node(id: $id) { _meta { ${SLOTS} } } }`,
+    { id: `${EX}${local}` },
+  );
+  return (data.node as { _meta: { slots: unknown } })._meta.slots;
+};
+
+describe("slots from rules in the graph", () => {
+  it("answers every slot of a ruled class from the properties it names", async () => {
+    expect(await slotsOf("button")).toEqual({
+      label: "Button",
+      category: "Block",
+      description: "Starts an action.",
+      // heading and summary answered label and description, alias is
+      // multi-valued: what is left, by field name.
+      facts: [
+        { name: "release", value: "1.2.0", node: null },
+        { name: "stage", value: "stable", node: null },
+        { name: "weight", value: "3", node: null },
+      ],
+      location: {
+        name: "tier",
+        value: `${EX}global`,
+        node: { uri: `${EX}global` },
+      },
+      parent: null,
+      status: { name: "stage", value: "stable", node: null },
+      version: { name: "release", value: "1.2.0", node: null },
+    });
+  });
+
+  it("inherits the rules down the tree and lets a subclass add its own", async () => {
+    const icon = (await slotsOf("icon")) as Record<string, unknown>;
+    expect(icon.category).toBe("Part");
+    expect(icon.status).toEqual({ name: "stage", value: "draft", node: null });
+    // The parent rule heads its chain: skos:broader is asserted too, and loses.
+    expect(icon.parent).toEqual({
+      name: "partOf",
+      value: `${EX}button`,
+      node: { uri: `${EX}button` },
+    });
+  });
+
+  it("falls back to the default when an instance lacks the ruled property", async () => {
+    const label = (await slotsOf("label")) as Record<string, unknown>;
+    expect(label.parent).toEqual({
+      name: "broader",
+      value: `${EX}button`,
+      node: { uri: `${EX}button` },
+    });
+  });
+
+  it("answers null or empty for a ruled class whose instance asserts nothing", async () => {
+    expect(await slotsOf("bare")).toEqual({
+      label: "bare",
+      category: "Block",
+      description: null,
+      facts: [],
+      location: null,
+      parent: null,
+      status: null,
+      version: null,
+    });
+  });
+
+  it("reads description and fact values in the requested language", async () => {
+    const data = await run(
+      `{ node(id: "${EX}button") { _meta { slots {
+          fr: description(lang: "fr")
+          location { value(lang: "fr") }
+        } } } }`,
+    );
+    expect(data.node).toEqual({
+      _meta: {
+        slots: { fr: "Lance une action.", location: { value: `${EX}global` } },
+      },
+    });
+  });
+
+  it("cuts facts to first, treating null as the default and a negative count as none", async () => {
+    const data = await run(
+      `{ node(id: "${EX}button") { _meta { slots {
+          one: facts(first: 1) { name }
+          none: facts(first: -1) { name }
+          unset: facts(first: null) { name }
+        } } } }`,
+    );
+    expect(data.node).toEqual({
+      _meta: {
+        slots: {
+          one: [{ name: "release" }],
+          none: [],
+          unset: [{ name: "release" }, { name: "stage" }, { name: "weight" }],
+        },
+      },
+    });
+  });
+});
+
+describe("the label slot and _meta.title read one chain", () => {
+  it.each(["button", "icon", "label", "bare", "first", "second"])(
+    "for %s, in two languages",
+    async (local) => {
+      const data = await run(
+        `query ($id: ID!) { node(id: $id) { _meta {
+        title fr: title(lang: "fr")
+        slots { label fr: label(lang: "fr") }
+      } } }`,
+        { id: `${EX}${local}` },
+      );
+      const meta = (
+        data.node as {
+          _meta: {
+            title: string;
+            fr: string;
+            slots: { label: string; fr: string };
+          };
+        }
+      )._meta;
+      expect(meta.slots).toEqual({ label: meta.title, fr: meta.fr });
+    },
+  );
+});
+
+describe("slots from the defaults alone", () => {
+  it("reads skos:definition, dcterms:isPartOf and owl:versionInfo with no rule", async () => {
+    expect(await slotsOf("first")).toEqual({
+      label: "First note",
+      category: "Note",
+      description: "Defined, not commented.",
+      facts: [],
+      location: null,
+      parent: {
+        name: "isPartOf",
+        value: `${EX}button`,
+        node: { uri: `${EX}button` },
+      },
+      status: null,
+      version: { name: "versionInfo", value: "2", node: null },
+    });
+  });
+
+  it("prefers skos:broader, and resolves IRIs that name a class", async () => {
+    const second = (await slotsOf("second")) as Record<string, unknown>;
+    expect(second.description).toBe("Described only.");
+    expect(second.parent).toEqual({
+      name: "broader",
+      value: `${EX}Block`,
+      node: { uri: `${EX}Block` },
+    });
+    expect(second.version).toEqual({
+      name: "versionInfo",
+      value: "http://www.w3.org/2002/07/owl#Class",
+      node: { uri: "http://www.w3.org/2002/07/owl#Class" },
+    });
+  });
+
+  it("answers with a literal over an IRI, and names no node for it", async () => {
+    const fourth = (await slotsOf("fourth")) as Record<string, unknown>;
+    expect(fourth.parent).toEqual({
+      name: "isPartOf",
+      value: "a literal wins",
+      node: null,
+    });
+  });
+
+  it("answers null rather than point at an IRI that names no node", async () => {
+    const third = (await slotsOf("third")) as Record<string, unknown>;
+    expect(third.parent).toBeNull();
+  });
+
+  it("never names the node itself as its own parent", async () => {
+    const loop = (await slotsOf("loop")) as Record<string, unknown>;
+    expect(loop.parent).toEqual({
+      name: "isPartOf",
+      value: `${EX}first`,
+      node: { uri: `${EX}first` },
+    });
+  });
+
+  it("follows a two-node cycle as stated: a client walking parent must bound its walk", async () => {
+    const ping = (await slotsOf("ping")) as Record<string, unknown>;
+    const pong = (await slotsOf("pong")) as Record<string, unknown>;
+    expect(ping.parent).toMatchObject({ node: { uri: `${EX}pong` } });
+    expect(pong.parent).toMatchObject({ node: { uri: `${EX}ping` } });
+  });
+
+  it("examines at most sixteen IRIs of one property before moving on", async () => {
+    // Sixteen IRIs that name nothing sort before the one that names a node,
+    // so the property is given up on and the next default answers.
+    const crowded = (await slotsOf("crowded")) as Record<string, unknown>;
+    expect(crowded.parent).toMatchObject({ name: "isPartOf" });
+  });
+
+  it("skips a blank node and falls through to the next default", async () => {
+    const fifth = (await slotsOf("fifth")) as Record<string, unknown>;
+    expect(fifth.parent).toEqual({
+      name: "isPartOf",
+      value: `${EX}first`,
+      node: { uri: `${EX}first` },
+    });
+  });
+});
+
+describe("slots on values that are not ordinary entities", () => {
+  it("answers for a class, whose class is the meta-class", async () => {
+    const data = await run(
+      `{ ontologyClass(uri: "ex:Block") { _meta { ${SLOTS} } } }`,
+    );
+    expect(data.ontologyClass).toEqual({
+      _meta: {
+        slots: {
+          label: "Block",
+          category: "Class",
+          description: "A unit of interface.",
+          facts: [],
+          location: null,
+          parent: null,
+          status: null,
+          version: null,
+        },
+      },
+    });
+  });
+
+  it("answers for an embedded value with no IRI", async () => {
+    const data = await run(
+      `{ node(id: "${EX}first") { ... on Note { detail { _meta { slots {
+          label category facts { name value }
+        } } } } } }`,
+    );
+    expect(data.node).toEqual({
+      detail: {
+        _meta: {
+          slots: {
+            label: "Detail",
+            category: "Detail",
+            facts: [{ name: "code", value: "x = 1" }],
+          },
+        },
+      },
+    });
+  });
+});
+
+describe("the parent of a design-system subcomponent", () => {
+  const DS = "https://ds.canonical.com/";
+  const parentOf = async (local: string): Promise<unknown> => {
+    const data = await run(
+      `query ($id: ID!) { node(id: $id) { _meta { slots {
+          category parent { name value node { uri } } status { value }
+          location { node { uri } }
+        } } } }`,
+      { id: `${DS}${local}` },
+    );
+    return (data.node as { _meta: { slots: unknown } })._meta.slots;
+  };
+
+  it("names the component it belongs to, and inherits the component's rules", async () => {
+    expect(await parentOf("card-header")).toEqual({
+      category: "Subcomponent",
+      parent: {
+        // The field name on this class: a list today, so pluralized.
+        name: "parentComponents",
+        value: `${DS}card`,
+        node: { uri: `${DS}card` },
+      },
+      status: null,
+      location: null,
+    });
+    expect(await parentOf("card")).toEqual({
+      category: "Component",
+      parent: null,
+      status: { value: "stable" },
+      location: { node: { uri: `${EX}global` } },
+    });
+  });
+
+  it("is null when there is no parent, or when the parent names no node", async () => {
+    expect(await parentOf("orphan")).toMatchObject({ parent: null });
+    expect(await parentOf("astray")).toMatchObject({ parent: null });
+  });
+
+  it("answers the first parent that names a node, in code-point order", async () => {
+    expect(await parentOf("shared")).toMatchObject({
+      parent: { value: `${DS}card`, node: { uri: `${DS}card` } },
+    });
+  });
+});
+
+describe("slots beside the graph's own classes", () => {
+  const compileTtl = async (ttl: string) => {
+    const test = await createTestStore({ ttl, prefixes: PREFIXES });
+    const result = await compile(createStoreQueryFn(test.store), PREFIXES, {});
+    return { result, context: result.createContext(test.store), test };
+  };
+
+  it("leaves a class named Fact or Slots alone: the slot types own other names", async () => {
+    const { result, test } = await compileTtl(`
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+ex:Fact a owl:Class .
+ex:f a ex:Fact .
+ex:Slot a owl:Class .
+ex:s a ex:Slot .
+`);
+    try {
+      expect(result.schema.getType("Fact")).toBeDefined();
+      expect(result.schema.getType("Slot")).toBeDefined();
+      expect(
+        Object.keys(
+          (
+            result.schema.getType("EntitySlots") as GraphQLObjectType
+          ).getFields(),
+        ),
+      ).toContain("facts");
+      expect(result.diagnostics.filter((d) => d.code === "M004")).toEqual([]);
+    } finally {
+      test.cleanup();
+    }
+  });
+
+  it("prefixes a class whose local name is a slot type's name", async () => {
+    const { result, test } = await compileTtl(`
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+ex:EntityFact a owl:Class .
+ex:f a ex:EntityFact .
+`);
+    try {
+      expect(result.schema.getType("ExEntityFact")).toBeDefined();
+      expect(
+        result.diagnostics
+          .filter((d) => d.code === "M004")
+          .map((d) => d.message),
+      ).toEqual([expect.stringContaining("collides with a reserved name")]);
+    } finally {
+      test.cleanup();
+    }
+  });
+
+  it("refuses to compile a graphql:name or a mapping that takes a slot type's name", async () => {
+    const ttl = `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix graphql: <${GRAPHQL}> .
+ex:Thing a owl:Class .
+ex:t a ex:Thing .
+`;
+    const named = `${ttl}ex:Thing graphql:name "EntitySlots" .\n`;
+    const first = await createTestStore({ ttl: named, prefixes: PREFIXES });
+    const second = await createTestStore({ ttl, prefixes: PREFIXES });
+    try {
+      await expect(
+        compile(createStoreQueryFn(first.store), PREFIXES, {}),
+      ).rejects.toThrow(/M001/);
+      await expect(
+        compile(createStoreQueryFn(second.store), PREFIXES, {
+          mappings: { "ex:Thing": { graphqlName: "EntityFact" } },
+        }),
+      ).rejects.toThrow(/M001/);
+    } finally {
+      first.cleanup();
+      second.cleanup();
+    }
+  });
+
+  it("takes a rule from the nearest ancestor, and settles a tie by the lesser IRI", async () => {
+    const { result, context, test } = await compileTtl(`
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix graphql: <${GRAPHQL}> .
+ex:Root a owl:Class ; graphql:statusFrom ex:far .
+ex:Zeta a owl:Class ; rdfs:subClassOf ex:Root ; graphql:statusFrom ex:zeta .
+ex:Alpha a owl:Class ; rdfs:subClassOf ex:Root ; graphql:statusFrom ex:alpha .
+ex:Leaf a owl:Class ; rdfs:subClassOf ex:Zeta , ex:Alpha .
+ex:Deep a owl:Class ; rdfs:subClassOf ex:Leaf .
+ex:Near a owl:Class ; rdfs:subClassOf ex:Deep ; graphql:statusFrom ex:near .
+ex:far a owl:DatatypeProperty ; rdfs:domain ex:Root ; rdfs:range xsd:string .
+ex:zeta a owl:DatatypeProperty ; rdfs:domain ex:Root ; rdfs:range xsd:string .
+ex:alpha a owl:DatatypeProperty ; rdfs:domain ex:Root ; rdfs:range xsd:string .
+ex:near a owl:DatatypeProperty ; rdfs:domain ex:Root ; rdfs:range xsd:string .
+ex:deep a ex:Deep ; ex:far "far" ; ex:zeta "zeta" ; ex:alpha "alpha" ; ex:near "near" .
+ex:near1 a ex:Near ; ex:far "far" ; ex:zeta "zeta" ; ex:alpha "alpha" ; ex:near "near" .
+`);
+    try {
+      const status = async (id: string) => {
+        const answer = await graphql({
+          schema: result.schema,
+          contextValue: context,
+          source: `{ node(id: "${id}") { _meta { slots { status { value } } } } }`,
+        });
+        expect(answer.errors).toBeUndefined();
+        assertData(answer);
+        return (answer.data.node as { _meta: { slots: unknown } })._meta.slots;
+      };
+      // Zeta and Alpha are both two steps up from Deep: Alpha's IRI is lesser.
+      expect(await status(`${EX}deep`)).toEqual({ status: { value: "alpha" } });
+      // A nearer class's own rule wins over every ancestor's.
+      expect(await status(`${EX}near1`)).toEqual({ status: { value: "near" } });
+    } finally {
+      test.cleanup();
+    }
+  });
+});
+
+describe("the category of a class labelled in several languages", () => {
+  it("answers the class's label in the requested language, whatever order the labels were read in", async () => {
+    for (const order of [
+      `rdfs:label "Station" , "Gare"@fr , "Bahnhof"@de`,
+      // An IRI is no label, and is not read as one.
+      `rdfs:label ex:notALabel , "Bahnhof"@de , "Gare"@fr , "Station"`,
+    ]) {
+      const test = await createTestStore({
+        ttl: `
+@prefix ex: <${EX}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:Station a owl:Class ; ${order} .
+ex:north a ex:Station .
+`,
+        prefixes: PREFIXES,
+      });
+      try {
+        const result = await compile(createStoreQueryFn(test.store), PREFIXES);
+        const answer = await graphql({
+          schema: result.schema,
+          contextValue: result.createContext(test.store),
+          source: `{ node(id: "${EX}north") { _meta { slots {
+            en: category fr: category(lang: "fr") de: category(lang: "de")
+            it: category(lang: "it") nl: category(lang: null)
+          } } } }`,
+        });
+        expect(answer.errors).toBeUndefined();
+        expect(answer.data?.node).toEqual({
+          _meta: {
+            slots: {
+              en: "Station",
+              fr: "Gare",
+              de: "Bahnhof",
+              it: "Station",
+              nl: "Station",
+            },
+          },
+        });
+      } finally {
+        test.cleanup();
+      }
+    }
+  });
+});

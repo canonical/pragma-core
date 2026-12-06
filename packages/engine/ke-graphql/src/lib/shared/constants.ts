@@ -28,6 +28,8 @@ export const XSD = "http://www.w3.org/2001/XMLSchema#";
 export const SKOS = "http://www.w3.org/2004/02/skos/core#";
 /** SHACL namespace IRI. */
 export const SH = "http://www.w3.org/ns/shacl#";
+/** Dublin Core terms namespace IRI. */
+export const DCTERMS = "http://purl.org/dc/terms/";
 
 /**
  * The `graphql:` annotation vocabulary namespace IRI — the transport for
@@ -44,7 +46,7 @@ export const SH = "http://www.w3.org/ns/shacl#";
 export const GRAPHQL = "https://pragma.canonical.com/graphql#";
 
 /**
- * The thirteen `graphql:` vocabulary terms this compiler binds (v1).
+ * The seventeen `graphql:` vocabulary terms this compiler binds (v1).
  * Key = local name, value = absolute term IRI. The extraction probe matches
  * exactly these IRIs; an unrecognized local name in the namespace is
  * captured anyway and diagnosed at resolution (A004).
@@ -60,6 +62,10 @@ export const GRAPHQL_TERMS = {
   labelFrom: `${GRAPHQL}labelFrom`,
   commentFrom: `${GRAPHQL}commentFrom`,
   definitionFrom: `${GRAPHQL}definitionFrom`,
+  locationFrom: `${GRAPHQL}locationFrom`,
+  parentFrom: `${GRAPHQL}parentFrom`,
+  statusFrom: `${GRAPHQL}statusFrom`,
+  versionFrom: `${GRAPHQL}versionFrom`,
   prefix: `${GRAPHQL}prefix`,
   expose: `${GRAPHQL}expose`,
   searchable: `${GRAPHQL}searchable`,
@@ -79,6 +85,18 @@ export const SKOS_PREF_LABEL = `${SKOS}prefLabel`;
 
 /** skos:definition predicate IRI. */
 export const SKOS_DEFINITION = `${SKOS}definition`;
+
+/** skos:broader predicate IRI: the first default of the `parent` slot. */
+export const SKOS_BROADER = `${SKOS}broader`;
+
+/** dcterms:isPartOf predicate IRI: the second default of the `parent` slot. */
+export const DCTERMS_IS_PART_OF = `${DCTERMS}isPartOf`;
+
+/** dcterms:description predicate IRI: the last default of the `description` slot. */
+export const DCTERMS_DESCRIPTION = `${DCTERMS}description`;
+
+/** owl:versionInfo predicate IRI: the default of the `version` slot. */
+export const OWL_VERSION_INFO = `${OWL}versionInfo`;
 
 /**
  * Local-name fallback tier for `_meta.label` (and, through it, `_meta.title`).
@@ -184,6 +202,8 @@ export const RESERVED_TYPE_NAMES = new Set([
   "OntologyClass",
   "OntologyProperty",
   "PropertyKind",
+  "EntitySlots",
+  "EntityFact",
   // built-in scalars — a class named String would otherwise hit an
   // uncontrolled duplicate-type failure instead of an M004 rename
   "String",
@@ -225,3 +245,6 @@ export const DEFAULT_LANG = "en";
 export const LANG_ARGS: GraphQLFieldConfigArgumentMap = {
   lang: { type: GraphQLString, default: { value: DEFAULT_LANG } },
 };
+
+/** How many facts `EntitySlots.facts` answers when the caller does not say. */
+export const DEFAULT_FACT_COUNT = 3;

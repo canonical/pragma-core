@@ -42,6 +42,7 @@ export type DiagnosticCode =
   | "A006" // mode "auto": annotations present but the overlay is not consulted
   | "A007" // mode "explicit": classes outside the expose allowlist not projected
   | "A008" // mode "explicit": field omitted — its range class is not exposed
+  | "A009" // a graphql:…From term names a property the ontology does not declare
   // Build
   | "B001" // class cycle in subClassOf chain
   | "B002" // property references unknown class in domain
@@ -399,6 +400,14 @@ export interface GraphqlClassOverlay {
   commentFrom?: string;
   /** graphql:definitionFrom — predicate heading the `_meta.definition` chain. */
   definitionFrom?: string;
+  /** graphql:locationFrom — predicate heading the `location` slot. */
+  locationFrom?: string;
+  /** graphql:parentFrom — predicate heading the `parent` slot. */
+  parentFrom?: string;
+  /** graphql:statusFrom — predicate heading the `status` slot. */
+  statusFrom?: string;
+  /** graphql:versionFrom — predicate heading the `version` slot. */
+  versionFrom?: string;
 }
 
 /** Property-targeted `graphql:` overrides, resolved and validated. */
