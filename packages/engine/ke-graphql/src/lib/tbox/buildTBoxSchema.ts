@@ -1,6 +1,7 @@
 // =============================================================================
 // TBox schema (hand-written): Ontology, OntologyClass,
-// ClassProperty, OntologyProperty, PropertyKind, EntityMeta.
+// ClassProperty, OntologyProperty, PropertyKind, EntityMeta, the typed
+// connections the TBox lists are paged through, and the search root field.
 //
 // Value conventions:
 //   Ontology        → NamespaceInfo
@@ -11,7 +12,12 @@
 //                     minted for OntologyClass._meta)
 //
 // Structural facts come from the frozen IR (resolver closures); only the
-// instances connection hits the loaders.
+// instances connection and search hit the loaders.
+//
+// Every TBox list is a connection paged by `first`/`after`, in an order the
+// contract states: superclasses nearest first then by IRI, subclasses and a
+// namespace's classes and properties by IRI, a class's properties in field
+// order.
 // =============================================================================
 
 import {
@@ -29,7 +35,9 @@ import {
 } from "graphql";
 import { toPrefixed } from "../dataloader/uris.js";
 import {
+  type ConnectionArgs,
   connectionFromPage,
+  connectionOfList,
   type DescriptiveChains,
   emptyConnection,
   type Lexical,
@@ -50,6 +58,7 @@ import {
   type EntityValue,
   getLocalName,
   LANG_ARGS,
+  LIST_ARGS,
   type MappedIR,
   type NamespaceInfo,
   type PropertyNode,
@@ -61,11 +70,19 @@ import {
   SKOS_DEFINITION,
   type TripleSet,
 } from "../shared/index.js";
-import { buildSlotsSchema } from "../slots/index.js";
+import { buildSearchField, buildSlotsSchema } from "../slots/index.js";
 import buildValidationSchema from "./buildValidationSchema.js";
 import createClassLabelLoader from "./createClassLabelLoader.js";
 import { OWL_CLASS_NODE, OWL_CLASS_PREFIXED } from "./metaClass.js";
 import orderClassFields from "./orderClassFields.js";
+import orderSuperclasses from "./orderSuperclasses.js";
+
+/** The arguments of a TBox list: forward paging only. */
+type ListArgs = Pick<ConnectionArgs, "first" | "after">;
+
+/** IRI order: code-point, as the contract states for the TBox lists. */
+const byUri = <T extends { uri: string }>(a: T, b: T): number =>
+  Number(a.uri > b.uri) - Number(a.uri < b.uri);
 
 interface ClassPropertyValue {
   propertyUri: string;
@@ -295,6 +312,46 @@ export default function buildTBoxSchema(
     cp.graphqlName ??
     fieldNamesByClass.get(cp.classUri)?.get(cp.propertyUri) ??
     getLocalName(cp.propertyUri);
+
+  /**
+   * A typed connection over one TBox type, shaped like every connection:
+   * edges with a node and a cursor, and the shared PageInfo.
+   */
+  const listConnection = (
+    base: string,
+    node: () => GraphQLObjectType,
+  ): GraphQLObjectType => {
+    const edge = new GraphQLObjectType({
+      name: `${base}Edge`,
+      description: `One edge of ${base}Connection.`,
+      fields: () => ({
+        node: { type: new GraphQLNonNull(node()) },
+        cursor: { type: new GraphQLNonNull(GraphQLString) },
+      }),
+    });
+    return new GraphQLObjectType({
+      name: `${base}Connection`,
+      description: `A page of ${base} values, paged by first/after: 50 by default, at most 100.`,
+      fields: () => ({
+        edges: {
+          type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(edge))),
+        },
+        pageInfo: { type: new GraphQLNonNull(options.pageInfo) },
+      }),
+    });
+  };
+  const ontologyClassConnection = listConnection(
+    "OntologyClass",
+    () => ontologyClass,
+  );
+  const classPropertyConnection = listConnection(
+    "ClassProperty",
+    () => classProperty,
+  );
+  const ontologyPropertyConnection = listConnection(
+    "OntologyProperty",
+    () => ontologyProperty,
+  );
 
   const propertyKind = new GraphQLEnumType({
     name: "PropertyKind",
@@ -577,28 +634,39 @@ export default function buildTBoxSchema(
           c.superclasses[0] ? ir.classes.get(c.superclasses[0]) : null,
       },
       superclasses: {
-        type: new GraphQLNonNull(
-          new GraphQLList(new GraphQLNonNull(ontologyClass)),
-        ),
-        resolve: (c) =>
-          c.ancestors
-            .map((uri) => ir.classes.get(uri))
-            .filter((n): n is ClassNode => n !== undefined),
+        type: new GraphQLNonNull(ontologyClassConnection),
+        args: LIST_ARGS,
+        description:
+          "Every class this class descends from, nearest first: by the fewest subclass steps, and at one distance by IRI in code-point order. Each once; never the class itself.",
+        resolve: (c, args: ListArgs) =>
+          connectionOfList(orderSuperclasses(ir, c), (n) => n.uri, args),
       },
       subclasses: {
-        type: new GraphQLNonNull(
-          new GraphQLList(new GraphQLNonNull(ontologyClass)),
-        ),
-        resolve: (c) =>
-          c.subclasses
-            .map((uri) => ir.classes.get(uri))
-            .filter((n): n is ClassNode => n !== undefined),
+        type: new GraphQLNonNull(ontologyClassConnection),
+        args: LIST_ARGS,
+        description:
+          "The classes that name this one as a direct superclass, by IRI in code-point order.",
+        resolve: (c, args: ListArgs) =>
+          connectionOfList(
+            c.subclasses
+              .map((uri) => ir.classes.get(uri))
+              .filter((n): n is ClassNode => n !== undefined)
+              .sort(byUri),
+            (n) => n.uri,
+            args,
+          ),
       },
       properties: {
-        type: new GraphQLNonNull(
-          new GraphQLList(new GraphQLNonNull(classProperty)),
-        ),
-        resolve: (c) => listClassProperties(c),
+        type: new GraphQLNonNull(classPropertyConnection),
+        args: LIST_ARGS,
+        description:
+          "The class's properties, in the order of `_meta.fields` on its instances.",
+        resolve: (c, args: ListArgs) =>
+          connectionOfList(
+            listClassProperties(c),
+            (cp) => cp.propertyUri,
+            args,
+          ),
       },
       instances: {
         type: new GraphQLNonNull(nodeConnection()),
@@ -668,23 +736,41 @@ export default function buildTBoxSchema(
       },
       label: { type: GraphQLString, resolve: (n) => n.prefix },
       classes: {
-        type: new GraphQLNonNull(
-          new GraphQLList(new GraphQLNonNull(ontologyClass)),
-        ),
-        resolve: (n) =>
-          [...ir.classes.values()].filter((c) => c.namespace === n.prefix),
+        type: new GraphQLNonNull(ontologyClassConnection),
+        args: LIST_ARGS,
+        description:
+          "The classes in this namespace, by IRI in code-point order.",
+        resolve: (n, args: ListArgs) =>
+          connectionOfList(
+            [...ir.classes.values()]
+              .filter((c) => c.namespace === n.prefix)
+              .sort(byUri),
+            (c) => c.uri,
+            args,
+          ),
       },
       properties: {
-        type: new GraphQLNonNull(
-          new GraphQLList(new GraphQLNonNull(ontologyProperty)),
-        ),
-        resolve: (n) =>
-          [...ir.properties.values()].filter((p) => p.namespace === n.prefix),
+        type: new GraphQLNonNull(ontologyPropertyConnection),
+        args: LIST_ARGS,
+        description:
+          "The properties in this namespace, by IRI in code-point order.",
+        resolve: (n, args: ListArgs) =>
+          connectionOfList(
+            [...ir.properties.values()]
+              .filter((p) => p.namespace === n.prefix)
+              .sort(byUri),
+            (p) => p.uri,
+            args,
+          ),
       },
     }),
   });
 
-  const slots = buildSlotsSchema(mapped, nodeInterface, loadClassLabels);
+  const { slots, readers } = buildSlotsSchema(
+    mapped,
+    nodeInterface,
+    loadClassLabels,
+  );
   const validation = options.report
     ? buildValidationSchema(mapped, {
         nodeInterface,
@@ -857,6 +943,7 @@ export default function buildTBoxSchema(
         ) ??
         null,
     },
+    search: buildSearchField(mapped, readers, nodeConnection),
   };
 
   return {

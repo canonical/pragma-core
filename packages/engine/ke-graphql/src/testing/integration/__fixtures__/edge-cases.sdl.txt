@@ -108,9 +108,21 @@ type OntologyClass implements Node {
   label: String
   definition: String
   superclass: OntologyClass
-  superclasses: [OntologyClass!]!
-  subclasses: [OntologyClass!]!
-  properties: [ClassProperty!]!
+
+  """
+  Every class this class descends from, nearest first: by the fewest subclass steps, and at one distance by IRI in code-point order. Each once; never the class itself.
+  """
+  superclasses(first: Int, after: String): OntologyClassConnection!
+
+  """
+  The classes that name this one as a direct superclass, by IRI in code-point order.
+  """
+  subclasses(first: Int, after: String): OntologyClassConnection!
+
+  """
+  The class's properties, in the order of `_meta.fields` on its instances.
+  """
+  properties(first: Int, after: String): ClassPropertyConnection!
 
   """
   Named instances of this class (blank-node instances are embeddable and not standalone-resolvable).
@@ -121,6 +133,34 @@ type OntologyClass implements Node {
   instanceCount: Int!
   isAbstract: Boolean!
   namespace: String!
+}
+
+"""
+A page of OntologyClass values, paged by first/after: 50 by default, at most 100.
+"""
+type OntologyClassConnection {
+  edges: [OntologyClassEdge!]!
+  pageInfo: PageInfo!
+}
+
+"""One edge of OntologyClassConnection."""
+type OntologyClassEdge {
+  node: OntologyClass!
+  cursor: String!
+}
+
+"""
+A page of ClassProperty values, paged by first/after: 50 by default, at most 100.
+"""
+type ClassPropertyConnection {
+  edges: [ClassPropertyEdge!]!
+  pageInfo: PageInfo!
+}
+
+"""One edge of ClassPropertyConnection."""
+type ClassPropertyEdge {
+  node: ClassProperty!
+  cursor: String!
 }
 
 """
@@ -238,9 +278,9 @@ type EntitySlots {
   category(lang: String = "en"): String!
 
   """
-  A sentence or two: the first predicate with a literal in the comment chain (`graphql:commentFrom`, rdfs:comment), then the definition chain (`graphql:definitionFrom`, skos:definition), then dcterms:description; its best literal for the language. Null when none has one.
+  A sentence or two: the first predicate with a literal in the comment chain (`graphql:commentFrom`, rdfs:comment), then the definition chain (`graphql:definitionFrom`, skos:definition), then dcterms:description; its best literal for the language, with the things it links to. Null when none has one.
   """
-  description(lang: String = "en"): String
+  description(lang: String = "en"): EntityText
 
   """
   The few properties worth showing: the node's single-valued literal fields, in `_meta.fields` order, without the ones that answered label and description, cut to `first`.
@@ -266,6 +306,19 @@ type EntitySlots {
   Its version: the class's `graphql:versionFrom` property, else owl:versionInfo.
   """
   version: EntityFact
+}
+
+"""
+A text of the graph and the things of the graph it links to: Markdown inline links and autolinks whose target names a node, by IRI or compact name, percent-encoded or not.
+"""
+type EntityText {
+  """The text, exactly as the graph holds it."""
+  text: String!
+
+  """
+  The things the text links to, in the order of their first link, each once: at most 100, read from the text's first 100 links. A link whose target names no thing is left out.
+  """
+  mentions: [Node!]!
 }
 
 """
@@ -359,6 +412,11 @@ type Query {
   ontology(prefix: String!): Ontology
   ontologyClass(uri: String!): OntologyClass
   ontologyProperty(uri: String!): OntologyProperty
+
+  """
+  The things whose label or description, read in `lang` as their slots read them, contains `text`, ignoring case: an equal label first, then a label that starts with it, a label that contains it, a description that contains it; within each by the lower-cased label, then by IRI. `text` is literal and trimmed; an empty one matches nothing. `first` defaults to 50 and is capped at 100.
+  """
+  search(text: String!, first: Int, after: String, lang: String = "en"): NodeConnection!
 
   """Relay node resolution by absolute IRI."""
   node(id: ID!): Node
@@ -471,8 +529,26 @@ type Ontology {
   prefix: String!
   namespace: String!
   label: String
-  classes: [OntologyClass!]!
-  properties: [OntologyProperty!]!
+
+  """The classes in this namespace, by IRI in code-point order."""
+  classes(first: Int, after: String): OntologyClassConnection!
+
+  """The properties in this namespace, by IRI in code-point order."""
+  properties(first: Int, after: String): OntologyPropertyConnection!
+}
+
+"""
+A page of OntologyProperty values, paged by first/after: 50 by default, at most 100.
+"""
+type OntologyPropertyConnection {
+  edges: [OntologyPropertyEdge!]!
+  pageInfo: PageInfo!
+}
+
+"""One edge of OntologyPropertyConnection."""
+type OntologyPropertyEdge {
+  node: OntologyProperty!
+  cursor: String!
 }
 
 type CategoryConnection {

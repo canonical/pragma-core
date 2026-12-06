@@ -183,7 +183,7 @@ lib:Annotation graphql:embeddable true .          # force embedded shape
 
 > Declare the prefix exactly as above. The extractor matches annotation terms by namespace: assertions under any other IRI — including near-misses like an `http://` form — are ignored without a diagnostic.
 
-The class-side terms are `name`, `abstract`, `embeddable`, `expose`, the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom`, and the four slot sources `locationFrom`/`parentFrom`/`statusFrom`/`versionFrom` (all eight: nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `nonNull`, `inverse`, `searchable`; `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — no root field, no connection, no `OntologyProperty` field — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
+The class-side terms are `name`, `abstract`, `embeddable`, `expose`, the four descriptive sources `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom`, and the four slot sources `locationFrom`/`parentFrom`/`statusFrom`/`versionFrom` (all eight: nearest ancestor wins — annotate a root class to cover its tree); the property-side terms are `name`, `singular`, `nonNull`, `inverse`, `searchable`; `prefix` targets the namespace or ontology subject. `searchable` is **IR capture only** in this release: it is validated and carried on `OntologyIR.graphql`, and no schema surface reads it — `search` matches labels and descriptions whatever it says, and no connection or `OntologyProperty` field reads it — so the emitted SDL is byte-identical with or without it. Annotate for it if you are modelling ahead; expect no behavior from it yet. Validation is loud and never tiebreaks: conflicting values are a fatal `A001`, foreign targets (`rdfs:label`, an absent vocabulary, a typo) a fatal `A002`, malformed values a fatal `A003`; an unrecognized local name or inapplicable target is ignored with `A004`. Under `mode: "auto"` the annotations are deliberately not consulted (`A006`) — the escape hatch that compiles even a broken annotation set.
 
 ## Custom mappings (config — deprecated)
 
@@ -276,7 +276,10 @@ The compiler emits two connected schemas. Alongside the data types, a hand-writt
       title                                                 # generic, total, renderable
       label(lang: "en")                                     # generic, nullable
       curie                                                 # "lib:dune" — display only
-      type { label definition superclasses { label } }      # the OWL class
+      type {                                                # the OWL class
+        label definition
+        superclasses { edges { node { label } } }           # nearest first, then by IRI
+      }
       fields {                                              # every applicable property
         name          # what field(name:) accepts — pluralized FOR THIS class
         property { label range acceptanceCriteria }
@@ -290,11 +293,20 @@ The compiler emits two connected schemas. Alongside the data types, a hand-writt
   }
   ontologyClass(uri: "https://example.org/library/Work") {
     isAbstract
-    subclasses { label }
+    subclasses { edges { node { label } } }                 # by IRI
     instances(first: 10) { edges { node { uri } } }         # TBox → ABox hop
+  }
+  search(text: "dune", first: 20) {                         # best match first
+    edges { node { uri _meta { slots { label description { text mentions { uri } } } } } }
   }
 }
 ```
+
+Every TBox list is a connection paged by `first` and `after` (`Ontology.classes` and `properties`, `OntologyClass.superclasses`, `subclasses` and `properties`): 50 items when `first` is omitted, never more than 100, in an order stated on the field — superclasses nearest first and then by IRI, subclasses and a namespace's classes and properties by IRI, a class's properties in field order — so a cursor stays valid across requests.
+
+`search(text:, first:, after:, lang:)` finds the things whose `slots.label` or `slots.description`, read in `lang`, contains the text, ignoring case: an equal label first, then a label that starts with it, a label that contains it, a description that contains it, and within each by the lower-cased label, then by IRI. The text is trimmed and literal; an empty one finds nothing. The store is asked for candidates with both sides percent-encoded (`ENCODE_FOR_URI`), so the reader's text never reaches the query as text; the candidates are then ranked from the slots themselves. Two engine limits bound one search: a text longer than 256 characters is refused, and at most 1000 candidates, the store's best by the same tiers, are ranked.
+
+`slots.description` answers `{ text, mentions }`. `mentions` lists the nodes the text links to: Markdown inline links (`[words](target)`, `[words](<target>)`, images included) and autolinks (`<prefix:local>`), whose target, as written or percent-decoded, is an IRI `node(id:)` resolves or a compact name of the namespace inventory. Only the first 100 links are read; each node comes once, in the order of its first link; a bare IRI or a name in running prose is not a link, so no mention is guessed.
 
 This is what powers documentation UIs: "which fields *should* this entity have, which are required, what does good look like" — asked of the schema itself, in the same query as the data. The reflective surface reads the compiler's frozen IR, **not the store** — labels, definitions, cardinality, sub/superclasses, `isAbstract`, even `instanceCount` (a Pass 1 statistic) — so ontology browsing answers before the TTL finishes parsing and even against a disposed store, and it can't disagree with the schema's own shape because both came from the same compilation. The one exception is `OntologyClass.instances`: it hands back real entities, so it reaches the store through the same loaders as any data field and needs a live one.
 
@@ -356,7 +368,7 @@ extensions: (types) => ({
     },
   },
   Query: {
-    search: {
+    fullText: {
       type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(SearchHitType))),
       args: { query: { type: new GraphQLNonNull(GraphQLString) } },
       resolve: (_s, args, ctx) => ctx.searchIndex.search(args.query),

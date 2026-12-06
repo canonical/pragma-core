@@ -211,7 +211,8 @@ ex:title  graphql:searchable true .
 ```
 
 **This term has no schema surface in this release.** It is recognised, validated, and carried into
-the IR — and nothing downstream consumes it. It is documented here rather than hidden because an
+the IR — and nothing downstream consumes it: the `search` root field matches every node's label and
+description whatever this term says. It is documented here rather than hidden because an
 author who annotates with it should know that today it changes nothing, and because an ontology with
 zero `graphql:searchable` annotations is not thereby saying anything about what should be indexed.
 

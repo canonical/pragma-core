@@ -23,3 +23,4 @@ export {
   SHACL_TTL,
   SLOTS_TTL,
 } from "./fixtures.js";
+export { nodesOf } from "./nodesOf.js";

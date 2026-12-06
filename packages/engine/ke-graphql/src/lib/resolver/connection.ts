@@ -213,3 +213,36 @@ export const toConnection = <T extends Sortable>(
     },
   };
 };
+
+/**
+ * Page a list that is already in its stated order by `first`/`after` only:
+ * the TBox lists and search. Each item's key — its IRI, unique in the list —
+ * is its cursor, so the same window rules as every other connection apply
+ * (the default page, the ceiling, a negative `first` refused, an unknown
+ * cursor starting from the head). Throws a GraphQLError on a negative
+ * `first`.
+ */
+export const connectionOfList = <T>(
+  items: readonly T[],
+  keyOf: (item: T) => string,
+  args: Pick<ConnectionArgs, "first" | "after">,
+): Connection<T> => {
+  const byKey = new Map(items.map((item) => [keyOf(item), item]));
+  const page = paginateUriWindow([...byKey.keys()], {
+    first: args.first,
+    after: args.after,
+  });
+  const edges = page.window.map((key) => ({
+    node: byKey.get(key) as T,
+    cursor: toBase64(key),
+  }));
+  return {
+    edges,
+    pageInfo: {
+      hasNextPage: page.hasNextPage,
+      hasPreviousPage: page.hasPreviousPage,
+      startCursor: edges[0]?.cursor ?? null,
+      endCursor: edges[edges.length - 1]?.cursor ?? null,
+    },
+  };
+};

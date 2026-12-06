@@ -10,6 +10,10 @@
 // statusFrom, versionFrom for the pointer slots; nearest ancestor wins) heads
 // the chain, and a standard-vocabulary default follows, so a graph with no
 // rules still answers what it honestly can.
+//
+// `description` answers with its text and the things the text links to
+// (readLinkTargets), and the same readers of the label and the description
+// serve search, so a node is found by the very words its slots show.
 // =============================================================================
 
 import {
@@ -20,6 +24,7 @@ import {
   GraphQLObjectType,
   GraphQLString,
 } from "graphql";
+import { toFull } from "../dataloader/uris.js";
 import {
   type DescriptiveChains,
   headChain,
@@ -50,6 +55,7 @@ import {
 import type { ClassLabelLoader } from "../tbox/createClassLabelLoader.js";
 import { OWL_CLASS, OWL_CLASS_NODE } from "../tbox/metaClass.js";
 import orderClassFields from "../tbox/orderClassFields.js";
+import readLinkTargets from "./readLinkTargets.js";
 import {
   type FactField,
   selectFactFields,
@@ -66,6 +72,12 @@ const ONTOLOGY_CLASS_TYPENAME = "OntologyClass";
  * last are not tried.
  */
 const MAX_POINTER_CANDIDATES = 1000;
+
+/**
+ * A rule of the contract: how many links of a text are read for its
+ * mentions, so `mentions` holds at most this many things.
+ */
+const MAX_MENTION_LINKS = 100;
 
 /** The defaults of the pointer slots that have one. */
 const PARENT_DEFAULTS = [SKOS_BROADER, DCTERMS_IS_PART_OF];
@@ -88,6 +100,29 @@ interface FactValue {
   node: unknown;
 }
 
+/** An `EntityText` value: the text, exactly as the graph holds it. */
+interface TextValue {
+  text: string;
+}
+
+/**
+ * What the slots read, for search: a node's label and description in a
+ * language, exactly as `label` and `description` answer them, and every
+ * predicate either may be read from on any type.
+ */
+export interface SlotReaders {
+  label(parent: EntityValue, lang: string): string;
+  description(parent: EntityValue, lang: string): string | null;
+  readonly labelPredicates: readonly string[];
+  readonly descriptionPredicates: readonly string[];
+}
+
+/** The slots type, and its readers for search. */
+export interface SlotsSchema {
+  slots: GraphQLObjectType;
+  readers: SlotReaders;
+}
+
 /** Every chain the slots of one type read. */
 interface SlotChains {
   /** The title chain: what `label` reads and `facts` leaves out. */
@@ -102,6 +137,18 @@ interface SlotChains {
   facts: readonly FactField[];
 }
 
+/**
+ * A link target with its percent-escapes read, or as written when an escape
+ * is broken.
+ */
+const decodeTarget = (target: string): string => {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return target;
+  }
+};
+
 /** A null or omitted `lang` means the default, as everywhere on EntityMeta. */
 const resolveLang = (args: LangArgs): string => args.lang ?? DEFAULT_LANG;
 
@@ -114,15 +161,17 @@ const resolveFactValue = (
   (values[0] as Extract<TripleValue, { kind: "uri" }>).value;
 
 /**
- * Build the `EntitySlots` type (and the `EntityFact` type it answers with) over a compiled
- * IR. Resolvers read the frozen IR and the node's own triples; a pointer slot
- * that holds IRIs resolves them through the context's entity loader.
+ * Build the `EntitySlots` type (and the `EntityFact` and `EntityText` types
+ * it answers with) over a compiled IR, with the readers search shares.
+ * Resolvers read the frozen IR and the node's own triples; a pointer slot
+ * that holds IRIs, and a text's links, resolve through the context's entity
+ * loader.
  */
 export default function buildSlotsSchema(
   mapped: MappedIR,
   nodeInterface: GraphQLInterfaceType,
   loadClassLabels: ClassLabelLoader,
-): GraphQLObjectType {
+): SlotsSchema {
   const { ir } = mapped;
 
   /** The class a parent is an instance of: `_meta.type`'s answer. */
@@ -270,6 +319,88 @@ export default function buildSlotsSchema(
     return null;
   };
 
+  /**
+   * The things a text mentions: the targets of its first MAX_MENTION_LINKS
+   * links, each read as written, then with its percent-escapes read, each as
+   * an IRI and then as a compact name of the namespace inventory; the first
+   * reading that names a node, as `node(id:)` resolves it, wins. Every reading
+   * is loaded in one batch. A thing comes once, in the order of its first
+   * link; a link that names nothing is left out.
+   */
+  const selectMentions = async (
+    text: string,
+    ctx: CompilerContext,
+  ): Promise<unknown[]> => {
+    const readings = readLinkTargets(text, MAX_MENTION_LINKS).map((target) => {
+      const decoded = decodeTarget(target);
+      return [
+        ...new Set(
+          [
+            target,
+            decoded,
+            toFull(target, mapped.namespaces),
+            toFull(decoded, mapped.namespaces),
+          ].filter((iri): iri is string => iri !== undefined),
+        ),
+      ];
+    });
+    const iris = [...new Set(readings.flat())];
+    const nodes = await loadNodes(iris, ctx);
+    const nodeOf = new Map(iris.map((iri, index) => [iri, nodes[index]]));
+    const mentioned = new Map<string, unknown>();
+    for (const reading of readings) {
+      const iri = reading.find((candidate) => nodeOf.get(candidate) !== null);
+      if (iri !== undefined && !mentioned.has(iri)) {
+        mentioned.set(iri, nodeOf.get(iri));
+      }
+    }
+    return [...mentioned.values()];
+  };
+
+  const entityText = new GraphQLObjectType<TextValue, CompilerContext>({
+    name: "EntityText",
+    description:
+      "A text of the graph and the things of the graph it links to: Markdown inline links and autolinks whose target names a node, by IRI or compact name, percent-encoded or not.",
+    fields: () => ({
+      text: {
+        type: new GraphQLNonNull(GraphQLString),
+        description: "The text, exactly as the graph holds it.",
+        resolve: (t) => t.text,
+      },
+      mentions: {
+        type: new GraphQLNonNull(
+          new GraphQLList(new GraphQLNonNull(nodeInterface)),
+        ),
+        description:
+          "The things the text links to, in the order of their first link, each once: at most 100, read from the text's first 100 links. A link whose target names no thing is left out.",
+        resolve: (t, _args, ctx: CompilerContext) =>
+          selectMentions(t.text, ctx),
+      },
+    }),
+  });
+
+  const readLabel = (parent: EntityValue, lang: string): string =>
+    resolveTitle(
+      selectLexicals(parent.triples, chainsOf(parent.typename).title),
+      lang,
+      parent.uri,
+      parent.typename,
+    );
+  const readDescription = (parent: EntityValue, lang: string): string | null =>
+    resolveText(
+      selectLexicals(parent.triples, chainsOf(parent.typename).description),
+      lang,
+    );
+  const everyChain = [...chainsByType.values(), unmappedChains];
+  const readers: SlotReaders = {
+    label: readLabel,
+    description: readDescription,
+    labelPredicates: [...new Set(everyChain.flatMap((c) => c.title))],
+    descriptionPredicates: [
+      ...new Set(everyChain.flatMap((c) => c.description)),
+    ],
+  };
+
   const fact = new GraphQLObjectType<FactValue, CompilerContext>({
     name: "EntityFact",
     description:
@@ -308,7 +439,7 @@ export default function buildSlotsSchema(
       selectPointer(parent, chainsOf(parent.typename)[slot], ctx),
   });
 
-  return new GraphQLObjectType<EntityValue, CompilerContext>({
+  const slots = new GraphQLObjectType<EntityValue, CompilerContext>({
     name: "EntitySlots",
     description:
       "The same eight questions answered for every node, from rules in the graph: `graphql:titleFrom`, `commentFrom` and `definitionFrom` for label and description, `graphql:locationFrom`, `parentFrom`, `statusFrom` and `versionFrom` for the pointer slots, each with a standard-vocabulary default.",
@@ -318,12 +449,7 @@ export default function buildSlotsSchema(
         args: LANG_ARGS,
         description: "What it is called: exactly `_meta.title(lang)`. TOTAL.",
         resolve: (parent, args: LangArgs) =>
-          resolveTitle(
-            selectLexicals(parent.triples, chainsOf(parent.typename).title),
-            resolveLang(args),
-            parent.uri,
-            parent.typename,
-          ),
+          readLabel(parent, resolveLang(args)),
       },
       category: {
         type: new GraphQLNonNull(GraphQLString),
@@ -345,18 +471,14 @@ export default function buildSlotsSchema(
         },
       },
       description: {
-        type: GraphQLString,
+        type: entityText,
         args: LANG_ARGS,
         description:
-          "A sentence or two: the first predicate with a literal in the comment chain (`graphql:commentFrom`, rdfs:comment), then the definition chain (`graphql:definitionFrom`, skos:definition), then dcterms:description; its best literal for the language. Null when none has one.",
-        resolve: (parent, args: LangArgs) =>
-          resolveText(
-            selectLexicals(
-              parent.triples,
-              chainsOf(parent.typename).description,
-            ),
-            resolveLang(args),
-          ),
+          "A sentence or two: the first predicate with a literal in the comment chain (`graphql:commentFrom`, rdfs:comment), then the definition chain (`graphql:definitionFrom`, skos:definition), then dcterms:description; its best literal for the language, with the things it links to. Null when none has one.",
+        resolve: (parent, args: LangArgs): TextValue | null => {
+          const text = readDescription(parent, resolveLang(args));
+          return text === null ? null : { text };
+        },
       },
       facts: {
         type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(fact))),
@@ -402,4 +524,6 @@ export default function buildSlotsSchema(
       ),
     }),
   });
+
+  return { slots, readers };
 }

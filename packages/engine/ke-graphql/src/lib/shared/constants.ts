@@ -204,6 +204,13 @@ export const RESERVED_TYPE_NAMES = new Set([
   "PropertyKind",
   "EntitySlots",
   "EntityFact",
+  "EntityText",
+  "OntologyClassConnection",
+  "OntologyClassEdge",
+  "ClassPropertyConnection",
+  "ClassPropertyEdge",
+  "OntologyPropertyConnection",
+  "OntologyPropertyEdge",
   "PropertyGroup",
   "Severity",
   "ShapeTarget",
@@ -232,6 +239,15 @@ export const CONNECTION_ARGS: GraphQLFieldConfigArgumentMap = {
   after: { type: GraphQLString },
   last: { type: GraphQLInt },
   before: { type: GraphQLString },
+};
+
+/**
+ * The forward-only pagination arguments (first/after) of the TBox lists and
+ * search: they are ordered lists a client reads from the head.
+ */
+export const LIST_ARGS: GraphQLFieldConfigArgumentMap = {
+  first: { type: GraphQLInt },
+  after: { type: GraphQLString },
 };
 
 /**

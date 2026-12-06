@@ -102,6 +102,7 @@ describe("mode matrix — unannotated input", () => {
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "search",
       "validation",
     ]);
     const a007 = result.diagnostics.find((d) => d.code === "A007");
