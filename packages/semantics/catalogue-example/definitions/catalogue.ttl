@@ -1,4 +1,5 @@
 @prefix schema:  <https://schema.org/> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl:     <http://www.w3.org/2002/07/owl#> .
 @prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
@@ -22,8 +23,13 @@
 
 # ── Typed as text, where Schema.org also allows a class ──
 
-# Schema.org: Text or TextObject.
-schema:description a owl:DatatypeProperty .
+# Schema.org: Text. Every name here is tagged with its language.
+schema:name rdfs:range rdf:langString .
+# Schema.org: Text or TextObject. Every description here is tagged with its
+# language.
+schema:description a owl:DatatypeProperty ; rdfs:range rdf:langString .
+# Schema.org: Text. Every review body here is tagged with its language.
+schema:reviewBody rdfs:range rdf:langString .
 # Schema.org: on Product, Offer, Service, Invoice and five more; Text, URL,
 # Thing, CategoryCode or PhysicalActivityCategory.
 schema:category a owl:DatatypeProperty ; rdfs:domain schema:Product .

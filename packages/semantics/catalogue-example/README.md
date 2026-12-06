@@ -39,7 +39,7 @@ Schema.org says where a property is used with `schema:domainIncludes` and `schem
 
 The engine reads one domain and one range per property: with two, it puts the field on both classes and takes whichever range it reads first. So every property has at most one of each across the two files, and where `catalogue.ttl` narrows, `engine.ttl` leaves the statement to it. `sku` and `brand` occur on more than one class of record (offers and products; products and organisations), so they keep the true domain `Thing` and the engine offers them on every class.
 
-`catalogue.ttl` also makes a field a list wherever a record holds, or may hold, several values: `name`, `description` and `reviewBody` (several languages), `category`, `variesBy` and `eligibleRegion`. A single field would return one of them. The language-aware reading of a name or description is `_meta.title(lang)` and `_meta.comment(lang)`.
+`catalogue.ttl` also gives `name`, `description` and `reviewBody` the range `rdf:langString`, since every such value here is tagged with its language; the engine does not know that datatype yet and reports it (`B003`) while mapping it to `String`. It also makes a field a list wherever a record holds, or may hold, several values: `name`, `description` and `reviewBody` (several languages), `category`, `variesBy` and `eligibleRegion`. A single field would return one of them. The language-aware reading of a name or description is `_meta.title(lang)` and `_meta.comment(lang)`.
 
 ## Slots
 

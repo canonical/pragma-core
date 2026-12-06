@@ -20,11 +20,7 @@ import {
   sparql,
   type Term,
 } from "@canonical/ke";
-import {
-  compile,
-  createStoreQueryFn,
-  executeLocal,
-} from "@canonical/ke-graphql";
+import { compile, executeLocal } from "@canonical/ke-graphql";
 import { afterAll, describe, expect, it } from "vitest";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -533,7 +529,7 @@ describe("the compiled schema", async () => {
   const store = await createStore({
     sources: [...VOCABULARY, ...RULES, ...SHAPES, ...DATA],
   });
-  const compiled = await compile(createStoreQueryFn(store), {});
+  const compiled = await compile(store, {});
   afterAll(() => store.dispose());
 
   /** Run a query against the compiled schema; fail on any error. */
@@ -630,23 +626,17 @@ describe("the compiled schema", async () => {
     );
     expect(Object.fromEntries(ratings)).toEqual({
       "review/arnvale-kettle-1-7l-steel-daily": {
-        ratingValue: "5",
-        bestRating: "5",
+        ratingValue: 5,
+        bestRating: 5,
       },
-      "review/arnvale-kettle-1-7l-steel-lid": {
-        ratingValue: "3",
-        bestRating: "5",
-      },
+      "review/arnvale-kettle-1-7l-steel-lid": { ratingValue: 3, bestRating: 5 },
       "review/arnvale-kettle-1l-steel-compact": {
-        ratingValue: "4",
-        bestRating: "5",
+        ratingValue: 4,
+        bestRating: 5,
       },
-      "review/pellory-lamp-brass-reading": {
-        ratingValue: "4",
-        bestRating: "5",
-      },
-      "review/pellory-lamp-sage-cable": { ratingValue: "4", bestRating: "5" },
-      "review/tolbeck-jar-1l-seal": { ratingValue: "5", bestRating: "5" },
+      "review/pellory-lamp-brass-reading": { ratingValue: 4, bestRating: 5 },
+      "review/pellory-lamp-sage-cable": { ratingValue: 4, bestRating: 5 },
+      "review/tolbeck-jar-1l-seal": { ratingValue: 5, bestRating: 5 },
     });
   });
 
