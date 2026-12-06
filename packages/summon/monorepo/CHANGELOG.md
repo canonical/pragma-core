@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+### Features
+
+* **summon-monorepo:** writes workflows on pragma-core's shared CI actions instead of copying them ([#321](https://github.com/canonical/pragma-core/issues/321)) ([0c6b02c](https://github.com/canonical/pragma-core/commit/0c6b02c15cf63c40f9b9bc67318b99e92ccaaef1))
+
+
 # [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
 
 **Note:** Version bump only for package @canonical/summon-monorepo
