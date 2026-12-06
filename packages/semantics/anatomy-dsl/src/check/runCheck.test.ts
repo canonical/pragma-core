@@ -76,7 +76,7 @@ describe("runCheck", () => {
     );
     expect(exitCode).toBe(2);
     expect(err).toHaveLength(1);
-    expect(err.at(0)).toMatch(`${missing}: cannot be read — `);
+    expect(err.at(0)).toBe(`${missing}: cannot be read (ENOENT)`);
     expect(out).toEqual([`${invalidFile}:4:23: ${PRIMITIVE_NOT_LAST_MESSAGE}`]);
   });
 
@@ -114,6 +114,20 @@ describe("runCheck", () => {
       out: ["<stdin>: An anatomy document is a mapping with one `node` key"],
       err: [],
     });
+  });
+
+  it("names an unreadable file by the error's code alone", async () => {
+    const failing: Stdin = Object.assign(
+      new Readable({
+        read() {
+          this.destroy(new Error("secret text"));
+        },
+      }),
+      { isTTY: false },
+    );
+    const { exitCode, err } = await runWith(failing, "check", "-");
+    expect(exitCode).toBe(2);
+    expect(err).toEqual(["<stdin>: cannot be read (unknown error)"]);
   });
 
   it("exits 2 with the usage when no file or no command is given", async () => {

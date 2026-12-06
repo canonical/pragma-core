@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { distribution } from "../pragma.conf.js";
 import {
   moduleReferences,
   stringLiterals,
@@ -158,6 +159,28 @@ describe("pragma is data and one entry (PROTECTED)", () => {
         readFileSync(resolve(packageRoot, generated), "utf-8"),
       ).not.toMatch(/^import (?!type\b)/m);
     }
+  });
+
+  it("loads code only from packages it depends on", () => {
+    // Its generators' loaders and its checks' checkers run code from the
+    // modules they name, so each must be a dependency this package ships
+    // with, never a dev dependency or a module a project brings.
+    const { dependencies } = JSON.parse(
+      readFileSync(join(packageRoot, "package.json"), "utf-8"),
+    ) as { dependencies: Record<string, string> };
+    const loaded = moduleReferences(
+      readFileSync(resolve(packageRoot, "pragma.conf.ts"), "utf-8"),
+    )
+      .filter(({ form }) => form === "dynamic")
+      .map(({ target }) => target ?? "")
+      .filter((target) => !target.startsWith("."));
+    const checkers = (distribution.checks ?? []).map(
+      (check) => check.checker.module,
+    );
+    expect(checkers).toEqual(["@canonical/anatomy-dsl"]);
+    expect(
+      [...loaded, ...checkers].filter((target) => !(target in dependencies)),
+    ).toEqual([]);
   });
 
   it("holds no root script beyond its configuration and declared tooling", () => {

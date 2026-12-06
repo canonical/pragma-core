@@ -64,6 +64,14 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
     expect(has(graph, "kernel/config/schema.ts")).toBe(false);
     expect(has(graph, "kernel/distribution/registry.ts")).toBe(true);
     expect(has(graph, "prism.conf.ts")).toBe(false);
+    // A declared check's verb is on the graph; the runner that reads files
+    // and loads the distribution's checker is not.
+    expect(has(graph, "check/createCheckVerb.ts")).toBe(true);
+    expect(has(graph, "check/runDeclaredCheck.ts")).toBe(false);
+    expect(has(graph, "check/readCheckFile.ts")).toBe(false);
+    expect(has(graph, "check/gatherCheckFiles.ts")).toBe(false);
+    expect(has(graph, "check/resolveCheckerModule.ts")).toBe(false);
+    expect(has(graph, "check/startCheckerWorker.ts")).toBe(false);
   });
 
   it("the distribution registry is inert — it imports nothing that runs", () => {

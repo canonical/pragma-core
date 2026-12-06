@@ -14,12 +14,19 @@
  * and is a gate a terminal or CI runs; an agent runs the command. Exposing
  * it would also push a distribution's tool catalogue past its token budget.
  * `run` lazily imports the checks.
+ *
+ * The distribution may add checks of its own (`Distribution.checks`), each a
+ * verb beneath this one (`check <name> <path...>`) that reads files in the
+ * workspace, reports in the same shape and is offered over MCP.
  */
 
 import { BIN_NAME } from "../../constants.js";
+import { installedDistribution } from "../../kernel/distribution/index.js";
 import { asVerb } from "../../kernel/spec/asVerb.js";
 import type { CapabilityModule, VerbSpec } from "../../kernel/spec/index.js";
+import assertCheckDeclarations from "./assertCheckDeclarations.js";
 import { checkFormatters } from "./check.render.js";
+import createCheckVerb from "./createCheckVerb.js";
 import type { CheckData } from "./types.js";
 
 const checkVerb: VerbSpec<Record<string, unknown>, CheckData> = {
@@ -51,8 +58,14 @@ const checkVerb: VerbSpec<Record<string, unknown>, CheckData> = {
     import("./runCheck.js").then((m) => m.runCheck(runtime)),
 };
 
-/** The `check` capability module. */
+const { checks = [], configFile } = installedDistribution();
+assertCheckDeclarations(checks, configFile);
+
+/** The `check` capability module: `check`, then each declared check. */
 export const checkModule: CapabilityModule = {
   name: "check",
-  verbs: [asVerb(checkVerb)],
+  verbs: [
+    asVerb(checkVerb),
+    ...checks.map((declaration) => asVerb(createCheckVerb(declaration))),
+  ],
 };

@@ -161,6 +161,99 @@ export interface GeneratorBinding {
   }[];
 }
 
+/**
+ * One thing a declared check found in one file. The kernel names the file
+ * and keeps nothing else: what a finding says is what the check knows.
+ *
+ * @experimental The declared-check contract may change while it has one
+ *   distribution using it.
+ */
+export interface CheckerFinding {
+  /** A `failure` fails the check; a `warning` is reported and does not. */
+  readonly severity: "failure" | "warning";
+  readonly message: string;
+  /** The rule the finding breaks, as the check names it. */
+  readonly rule?: string;
+  /** The line, from 1; a column without a line is dropped. */
+  readonly line?: number;
+  readonly column?: number;
+}
+
+/**
+ * One file a declared check is handed: its path relative to the workspace,
+ * and its text, already read by the kernel.
+ *
+ * @experimental See {@link CheckerFinding}.
+ */
+export interface CheckerSource {
+  readonly file: string;
+  readonly text: string;
+}
+
+/**
+ * The code behind a declared check: it is handed one file's text at a time
+ * and returns what it found in it. It runs in a worker thread with a heap
+ * cap, and is stopped at the check's deadline. It never needs the file
+ * system: the kernel finds, opens and reads every file, so no checker can be
+ * led outside the workspace.
+ *
+ * @experimental See {@link CheckerFinding}.
+ */
+export type Checker = (
+  source: CheckerSource,
+) => readonly CheckerFinding[] | Promise<readonly CheckerFinding[]>;
+
+/**
+ * A check the distribution adds under `check` (`check <name> <path...>`): the
+ * words help, the reference and the tool catalogue show for it, the files it
+ * reads, and where its code is. It reports through `check`'s own result
+ * and exit code.
+ *
+ * @experimental See {@link CheckerFinding}.
+ */
+export interface CheckDeclaration {
+  /**
+   * The word after `check` (`check <name>`), and the `check_<name>` tool:
+   * lowercase words joined by hyphens.
+   */
+  readonly name: string;
+  readonly summary: string;
+  readonly doc?: string;
+  readonly useWhen: string;
+  /**
+   * The paths it takes: the positional's name, what help says of it, and the
+   * endings a file must have to be read. A file named on its own needs one;
+   * a folder stands for the files beneath it that have one.
+   */
+  readonly paths: {
+    readonly name: string;
+    readonly doc: string;
+    readonly endings: readonly string[];
+  };
+  /** The verb's example call, as params. */
+  readonly example: Readonly<Record<string, unknown>>;
+  readonly examples?: readonly ExampleDeclaration[];
+  /**
+   * The largest file it reads, in bytes, when smaller than the kernel's own
+   * bound; it can only lower that bound.
+   */
+  readonly maxFileBytes?: number;
+  /**
+   * How long, in milliseconds, the check may run before it is stopped and
+   * answers a failure, when shorter than the kernel's default; it can only
+   * lower that default.
+   */
+  readonly deadline?: number;
+  /**
+   * Its code, named as data so it can run in a worker thread: a module and
+   * the {@link Checker} it exports. The module is resolved as an import
+   * written in the distribution's own file would be: a package the
+   * distribution's package depends on, or a path beside that file (`./`).
+   * It loads only when the check runs.
+   */
+  readonly checker: { readonly module: string; readonly export: string };
+}
+
 /** A flag `create` once took and retired, and the invocation that replaced it. */
 export interface RetiredFlag {
   /** The binding whose grammar spoke it. */
@@ -327,4 +420,11 @@ export interface Distribution {
   readonly loadGenerators?: () => Promise<
     Readonly<Record<string, GeneratorDefinition>>
   >;
+  /**
+   * The checks the distribution adds under `check`. Declared here, beside the
+   * other code it loads, rather than in `config`: a config layer can set
+   * neither, so no project and no package can make the command line run code
+   * the distribution did not ship.
+   */
+  readonly checks?: readonly CheckDeclaration[];
 }

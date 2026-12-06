@@ -432,7 +432,10 @@
       "verbs": [{ "v": "doctor", "mcp": "doctor" }]
     },
     "check": {
-      "verbs": [{ "v": "check", "mcp": false }]
+      "verbs": [
+        { "v": "check", "mcp": false },
+        { "v": "anatomy", "args": ["<path...>"], "mcp": "check_anatomy" }
+      ]
     },
     "capabilities": {
       "verbs": [{ "v": "capabilities", "mcp": "capabilities" }]
@@ -470,6 +473,7 @@
       "block_lookup",
       "block_sample",
       "capabilities",
+      "check_anatomy",
       "colophon",
       "concept_list",
       "concept_lookup",
@@ -600,6 +604,6 @@
     "projectConfigLoad": "<10ms",
     "warmStoreVerb": "<300ms",
     "mcpP95Warm": "<100ms",
-    "condensedSDL": "<=9600 tokens"
+    "condensedSDL": "<=9800 tokens"
   }
 }

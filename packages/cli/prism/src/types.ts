@@ -18,6 +18,10 @@ export type {
 } from "./kernel/config/types.js";
 // — Distribution authoring ——————————————————————————————————————————————————
 export type {
+  CheckDeclaration,
+  Checker,
+  CheckerFinding,
+  CheckerSource,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,

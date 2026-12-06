@@ -215,3 +215,26 @@ node:
     ).toThrow(/appearance\.background.*color\/surface\/button\?/);
   });
 });
+
+describe("AnatomyValueError", () => {
+  it("names its rule by id and sentence", () => {
+    const error = new AnatomyValueError("x/y", "slashPath", "gap");
+    expect(error.ruleId).toBe("slashPath");
+    expect(error.rule).toBe(RULES.slashPath);
+  });
+
+  it("quotes a long value cut short and keeps it whole", () => {
+    const value = "a".repeat(100);
+    const error = new AnatomyValueError(value, "slashPath");
+    expect(error.message).toContain(`"${"a".repeat(60)}…"`);
+    expect(error.message).not.toContain("a".repeat(61));
+    expect(error.value).toBe(value);
+  });
+
+  it("never quotes a nested value", () => {
+    expect(() => parseStyleValue({ password: "hunter2" })).toThrow(
+      'style value "{…}" is rejected',
+    );
+    expect(() => parseStyleValue([["a"], "b"])).toThrow('"[…]"');
+  });
+});

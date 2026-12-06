@@ -3,12 +3,17 @@
  * held while the program runs.
  */
 
+export { packageRoot } from "./packageRoot.js";
 export {
   distributionScopesTiers,
   installDistribution,
   installedDistribution,
 } from "./registry.js";
 export type {
+  CheckDeclaration,
+  Checker,
+  CheckerFinding,
+  CheckerSource,
   DeclaredVocabulary,
   Distribution,
   DistributionConfig,

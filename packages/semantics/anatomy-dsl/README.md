@@ -316,7 +316,20 @@ puts it on the `PATH`.
 It prints one line per file, with the line and column of a YAML syntax error
 (an unclosed `[`, a duplicate key, a second `---` document) or of a rejected
 style value. The exit code is 0 when every file passes, 1 when any fails, and 2 when
-no file is given or a file cannot be read.
+no file is given or a file cannot be read; a file that cannot be read is named
+with the system's error code (`ENOENT`), never its message.
+
+The same check runs in process through `check`, which reads and prints
+nothing: it takes the text and returns at most one finding, naming the rule it
+breaks (`yaml.syntax`, `anatomy.document` or `value.<rule>`), the message and,
+when the YAML can say, the line and column. A message quotes at most 60
+characters of a rejected value, and never a nested mapping or sequence:
+
+```ts
+import { check } from "@canonical/anatomy-dsl";
+
+const findings = check({ text: anatomyYaml });
+```
 
 ## API
 

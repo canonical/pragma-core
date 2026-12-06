@@ -6,3 +6,11 @@ export const STDIN_ARGUMENT = "-";
 
 /** How standard input is named in the command's output. */
 export const STDIN_LABEL = "<stdin>";
+
+/** The ids of the rules a finding can name, beside each `value.<rule>`. */
+export const RULE_IDS = {
+  /** The text is not well-formed YAML. */
+  syntax: "yaml.syntax",
+  /** The YAML is not shaped as an anatomy document. */
+  document: "anatomy.document",
+} as const;

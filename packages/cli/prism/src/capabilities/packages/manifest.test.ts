@@ -27,6 +27,12 @@ describe("prism.json", () => {
     );
   });
 
+  it("refuses a check: a package brings definitions, data and skills only", () => {
+    expect(() =>
+      read({ name: "a", version: "1.0.0", checks: [{ name: "spell" }] }),
+    ).toThrow(/"checks" is not a manifest key/);
+  });
+
   it("refuses wrong types and names every problem at once", () => {
     expect(() =>
       read({ name: 7, version: [], data: 3, dependencies: [] }),

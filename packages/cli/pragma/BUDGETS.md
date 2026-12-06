@@ -52,7 +52,7 @@ sample, because the user pays it.
 | warm store-backed verb       | < 300 ms        |
 | MCP p95 (warm)               | < 100 ms        |
 | `resources/list` payload     | < 60 KB         |
-| condensed SDL (tool catalog) | ≤ 9600 tokens   |
+| condensed SDL (tool catalog) | ≤ 9800 tokens   |
 
 The `resources/list` ceiling is a SIZE budget, not a latency one, and it is
 enforced where the payload is built rather than by the perf pass:
@@ -1095,3 +1095,24 @@ did not move, and neither did the single-entity lookup ceilings.
 The guard went red on `main` only after the release, because it measures the
 shipped snapshot and the release is what refreshes it: the pull requests that
 added the data ran against the previous one.
+
+## 2026-12-06 — `check_anatomy` joins the catalogue; its ceiling raised
+
+The distribution's declared check, `check anatomy`, is a read-only tool, so the
+catalogue gains one entry, measured the same way as above (name, description
+and input schema over the live in-process catalogue, at ~4 chars/token):
+
+| When             | Tools | ≈ Tokens | Ceiling | % of ceiling |
+| ---------------- | ----- | -------- | ------- | ------------ |
+| Before this work | 53    | 9 584    | 9 600   | 99.8%        |
+| After this work  | 54    | 9 728    | 9 800   | 99.3%        |
+
+The tool costs about 153 tokens, the bounds every declared check reads within
+included in its description. The ceiling moves to the next hundred above the
+measurement.
+
+The handshake's question index gains the tool's line too, and its hard
+2 000-character ceiling is not raised: `sources status` carries a shorter
+`useWhen` in this distribution ("when results look empty or stale"; its tool
+description still says what the status reports), and the check's own clause
+is short. The instructions measure **1 981 characters**, with nothing dropped.

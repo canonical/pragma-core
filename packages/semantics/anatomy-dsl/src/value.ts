@@ -71,17 +71,34 @@ export interface StyleValue {
   list: boolean;
 }
 
-/** A value the grammar refuses, naming the value and the rule it broke. */
+/** The most characters of a rejected value an error message quotes. */
+const QUOTED_LENGTH = 60;
+
+/** A rejected value as a message quotes it: at most {@link QUOTED_LENGTH} characters. */
+function quoteValue(value: string): string {
+  return JSON.stringify(
+    value.length > QUOTED_LENGTH ? `${value.slice(0, QUOTED_LENGTH)}…` : value,
+  );
+}
+
+/**
+ * A value the grammar refuses, naming the value and the rule it broke. The
+ * message quotes a long value cut short; `value` keeps it whole.
+ */
 export class AnatomyValueError extends Error {
+  /** The sentence the rule is stated in. */
+  readonly rule: string;
+
   constructor(
     readonly value: string,
-    readonly rule: string,
+    readonly ruleId: keyof typeof RULES,
     readonly key?: string,
   ) {
     super(
-      `${key === undefined ? "style value" : `style value of ${key}`} ${JSON.stringify(value)} is rejected: ${rule}`,
+      `${key === undefined ? "style value" : `style value of ${key}`} ${quoteValue(value)} is rejected: ${RULES[ruleId]}`,
     );
     this.name = "AnatomyValueError";
+    this.rule = RULES[ruleId];
   }
 }
 
@@ -102,10 +119,14 @@ export const RULES = {
 
 function scalarText(raw: unknown, key?: string): string {
   if (raw === null || raw === undefined) {
-    throw new AnatomyValueError(String(raw), RULES.empty, key);
+    throw new AnatomyValueError(String(raw), "empty", key);
   }
   if (typeof raw === "object") {
-    throw new AnatomyValueError(JSON.stringify(raw), RULES.nested, key);
+    throw new AnatomyValueError(
+      Array.isArray(raw) ? "[…]" : "{…}",
+      "nested",
+      key,
+    );
   }
   return String(raw);
 }
@@ -113,15 +134,15 @@ function scalarText(raw: unknown, key?: string): string {
 /** Classify one scalar, rejecting the retired notation. */
 export function classifyElement(raw: unknown, key?: string): ValueElement {
   const text = scalarText(raw, key);
-  if (text === "") throw new AnatomyValueError(text, RULES.empty, key);
+  if (text === "") throw new AnatomyValueError(text, "empty", key);
   if (RETIRED_PATH.test(text)) {
-    throw new AnatomyValueError(text, RULES.slashPath, key);
+    throw new AnatomyValueError(text, "slashPath", key);
   }
   if (RETIRED_MARKER.test(text)) {
-    throw new AnatomyValueError(text, RULES.marker, key);
+    throw new AnatomyValueError(text, "marker", key);
   }
   if (RETIRED_ROOT.test(text)) {
-    throw new AnatomyValueError(text, RULES.root, key);
+    throw new AnatomyValueError(text, "root", key);
   }
   if (SYMBOL.test(text)) return { kind: "symbol", text };
   if (KEYWORD.test(text)) return { kind: "primitive", text, form: "keyword" };
@@ -143,15 +164,15 @@ export function classifyElement(raw: unknown, key?: string): ValueElement {
 export function parseStyleValue(raw: unknown, key?: string): StyleValue {
   if (Array.isArray(raw)) {
     if (raw.length === 0) {
-      throw new AnatomyValueError("[]", RULES.empty, key);
+      throw new AnatomyValueError("[]", "empty", key);
     }
     if (raw.length === 1) {
-      throw new AnatomyValueError(authoredSpelling(raw), RULES.singleton, key);
+      throw new AnatomyValueError(authoredSpelling(raw), "singleton", key);
     }
     const elements = raw.map((element) => classifyElement(element, key));
     for (const [i, element] of elements.entries()) {
       if (element.kind === "primitive" && i !== elements.length - 1) {
-        throw new AnatomyValueError(element.text, RULES.primitiveNotLast, key);
+        throw new AnatomyValueError(element.text, "primitiveNotLast", key);
       }
     }
     return { elements, list: true };

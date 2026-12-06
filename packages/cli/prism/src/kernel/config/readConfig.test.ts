@@ -274,6 +274,31 @@ describe("legacy config shapes — loud rename/removal errors", () => {
     expect((caught as { message: string }).message).toContain('"generators"');
   });
 
+  it("a project config declaring checks throws CONFIG_ERROR: a layer cannot add one", async () => {
+    freshXdg();
+    // A check runs code, and only code the distribution ships: a project
+    // layer that could declare one would run whatever module it names.
+    const dir = projectWith(
+      'export default { checks: [{ name: "spell", load: async () => async () => ({ files: [], findings: [] }) }] };',
+    );
+    const path = join(dir, PROJECT_CONFIG_FILENAME);
+
+    let caught: unknown;
+    try {
+      await evaluateProjectConfig(path);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toMatchObject({ code: "CONFIG_ERROR" });
+    const message = (caught as { message: string }).message;
+    expect(message).toContain('"checks"');
+    expect(message).toContain("declared by the distribution itself");
+    expect(
+      (caught as { recovery?: { message: string } }).recovery?.message,
+    ).toBe(`In ${path}, delete the "checks" field.`);
+  });
+
   it("a removed `completion.caseSensitive` throws CONFIG_ERROR naming the field", async () => {
     freshXdg();
     // The field was validated and read by NOTHING. Removing it silently would

@@ -1,13 +1,9 @@
 /**
- * SEC-2 jail unit pins — `assertInsideWorkspace` driven DIRECTLY.
- *
- * Since the round-9 reorder the shared prompt validators consume the
- * absolute and `..` classes upstream on every production path, so the
- * integration suites can no longer reach those jail branches. These cells
- * pin the jail's own three refusals (absolute, `..` escape, symlink
- * resolution) and its cwd-identity property — the root it measures against
- * is exactly the `cwd` it is HANDED, never the ambient process directory —
- * independently of which layer refuses first in production.
+ * `assertInsideWorkspace` driven directly. The prompt validators refuse
+ * absolute and `..` paths before `create` reaches the jail, so these cases
+ * pin the jail's own three refusals (absolute, `..` escape, a link resolving
+ * outside) and that the root it measures against is exactly the `cwd` it is
+ * handed, never the process's working directory.
  */
 
 import { mkdtempSync, symlinkSync } from "node:fs";
@@ -15,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PragmaError } from "../../kernel/error/PragmaError.js";
-import { assertInsideWorkspace } from "./pathJail.js";
+import assertInsideWorkspace from "./assertInsideWorkspace.js";
 
 const freshDir = (): string => mkdtempSync(join(tmpdir(), "pragma-pathjail-"));
 

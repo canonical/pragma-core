@@ -22,6 +22,7 @@
   "license": "LGPL-3.0",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "build:all": "bun run build",
     "prepack": "bun run build",
     "check": "biome check && tsc --noEmit",
     "check:fix": "biome check --write",

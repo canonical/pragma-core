@@ -160,6 +160,27 @@ describe("formatNounHelp", () => {
     `);
   });
 
+  it("opens a noun that also runs on its own with that command's help", () => {
+    const own: VerbSpec = {
+      ...list,
+      path: ["crate"],
+      summary: "Pack the crate.",
+    };
+    const open: VerbSpec = {
+      ...list,
+      path: ["crate", "open"],
+      summary: "Open the crate.",
+    };
+    const help = formatNounHelp("tool", "crate", [own, open]);
+    expect(help).toMatch(
+      /^Usage: tool crate \[flags\]\n {7}tool crate <verb> \[flags\]\n\nPack the crate\./,
+    );
+    expect(help).toContain("Verbs\n  open  Open the crate.");
+    expect(help).toMatch(
+      /Run `tool crate <verb> --help` for details on a verb\.$/,
+    );
+  });
+
   it("handles a noun with no verbs", () => {
     expect(formatNounHelp("pragma", "ghost", [])).toBe(
       'No commands found for "ghost".',
