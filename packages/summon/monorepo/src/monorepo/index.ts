@@ -267,7 +267,7 @@ POST-SETUP:
       }),
 
       // GitHub workflows: every shared step is a pragma-core action pinned
-      // by commit (see ../shared/ciActions.ts); nothing of the CI is copied.
+      // by commit (see ../shared/constants.ts); nothing of the CI is copied.
       template({
         source: templates.verifyPullRequestYml,
         dest: path.join(
