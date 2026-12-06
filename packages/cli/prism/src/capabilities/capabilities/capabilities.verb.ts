@@ -22,6 +22,7 @@
  */
 
 import { BIN_NAME } from "../../constants.js";
+import { distributionScopesTiers } from "../../kernel/distribution/registry.js";
 import { asVerb } from "../../kernel/spec/asVerb.js";
 import type { VerbSpec } from "../../kernel/spec/index.js";
 import { capabilitiesFormatters } from "./capabilities.render.js";
@@ -30,7 +31,7 @@ import type { CapabilitiesData } from "./types.js";
 const capabilitiesVerb: VerbSpec<Record<string, unknown>, CapabilitiesData> = {
   path: ["capabilities"],
   summary: `Discover ${BIN_NAME} conventions, the annotated tool catalog, and the discovery sequence.`,
-  doc: "Storeless orientation for agents. Returns the conventions (KG / tier-channel / SPARQL model), a four-stage discovery sequence, and every live tool with a behavioural use_when hint and category — all derived from the live grammar, so it never drifts. Call it first at session start.",
+  doc: `Storeless orientation for agents. Returns the conventions (${distributionScopesTiers() ? "KG / tier-channel / SPARQL model" : "KG / channel / SPARQL model"}), a four-stage discovery sequence, and every live tool with a behavioural use_when hint and category — all derived from the live grammar, so it never drifts. Call it first at session start.`,
   useWhen: "when unsure which tool answers a question",
   category: "orientation",
   params: [],

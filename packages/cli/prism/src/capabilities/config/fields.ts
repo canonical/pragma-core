@@ -10,6 +10,7 @@
 import { DETAIL_LEVELS } from "../../constants.js";
 import type { RawConfig } from "../../kernel/config/types.js";
 import { CHANNELS } from "../../kernel/config/types.js";
+import { distributionScopesTiers } from "../../kernel/distribution/registry.js";
 
 /** One writable config field and how its single positional is shaped/validated. */
 export interface ConfigFieldSpec {
@@ -41,11 +42,10 @@ export const RESERVED_CLEAR_VALUES: readonly string[] = [
  * `tier` is a free string, cleared with `config unset tier`.
  */
 export const CONFIG_FIELDS: readonly ConfigFieldSpec[] = [
-  {
-    field: "tier",
-    positional: "path",
-    kind: "string",
-  },
+  // Writable only where a noun is tier-scoped: elsewhere it would do nothing.
+  ...(distributionScopesTiers()
+    ? [{ field: "tier", positional: "path", kind: "string" } as const]
+    : []),
   {
     field: "channel",
     positional: "name",

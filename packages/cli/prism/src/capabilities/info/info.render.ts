@@ -4,6 +4,7 @@
 
 import { BIN_NAME } from "../../constants.js";
 import type { ConfigOrigin } from "../../kernel/config/types.js";
+import { distributionScopesTiers } from "../../kernel/distribution/registry.js";
 import type { Formatters } from "../../kernel/spec/index.js";
 import type { InfoData } from "./types.js";
 
@@ -12,13 +13,20 @@ function originMarker(origin: ConfigOrigin): string {
   return origin === "default" ? "" : ` [${origin}]`;
 }
 
+/** Tier is shown only where a noun is tier-scoped. */
+const SHOW_TIER = distributionScopesTiers();
+
 export const infoFormatters: Formatters<InfoData> = {
   plain(data) {
     const { config } = data;
     const lines = [
       `${BIN_NAME} v${data.version}`,
       `  Installed via: ${data.installSource}`,
-      `  tier: ${config.tier ?? "(none)"}${originMarker(config.origins.tier)}`,
+      ...(SHOW_TIER
+        ? [
+            `  tier: ${config.tier ?? "(none)"}${originMarker(config.origins.tier)}`,
+          ]
+        : []),
       `  channel: ${config.channel}${originMarker(config.origins.channel)}`,
       `  detail: ${config.detail ?? "standard"}${originMarker(config.origins.detail)}`,
     ];
@@ -50,7 +58,11 @@ export const infoFormatters: Formatters<InfoData> = {
     const lines = [
       `# ${BIN_NAME} v${data.version}`,
       `- Installed via: ${data.installSource}`,
-      `- Tier: ${config.tier ?? "(none)"}${originMarker(config.origins.tier)}`,
+      ...(SHOW_TIER
+        ? [
+            `- Tier: ${config.tier ?? "(none)"}${originMarker(config.origins.tier)}`,
+          ]
+        : []),
       `- Channel: ${config.channel}${originMarker(config.origins.channel)}`,
       `- Detail: ${config.detail ?? "standard"}${originMarker(config.origins.detail)}`,
       `- Global config: ${config.globalConfigPath}`,

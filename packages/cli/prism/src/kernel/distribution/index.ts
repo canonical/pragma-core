@@ -3,7 +3,11 @@
  * held while the program runs.
  */
 
-export { installDistribution, installedDistribution } from "./registry.js";
+export {
+  distributionScopesTiers,
+  installDistribution,
+  installedDistribution,
+} from "./registry.js";
 export type {
   CreateDeclaration,
   DeclaredVocabulary,

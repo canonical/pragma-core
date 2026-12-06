@@ -80,7 +80,12 @@ describe("a distribution with no optional field (PROTECTED)", () => {
         expect(result.signal, output).toBeNull();
         expect(output).not.toMatch(/\bundefined\b|\[object /);
         // JSON states an absent value as `null` on purpose; prose never does.
-        if (format !== "json") expect(output).not.toMatch(/\bnull\b/);
+        if (format !== "json") {
+          expect(output).not.toMatch(/\bnull\b/);
+          // Nor another distribution's words: no domain, and no tier setting
+          // where no noun is tier-scoped.
+          expect(output).not.toMatch(/design[- ]system|\btiers?\b/i);
+        }
       });
     }
   }
