@@ -232,6 +232,12 @@ export interface DistributionConfig extends RawConfig {
    * when absent.
    */
   readonly packsLabel?: string;
+  /**
+   * The ceiling, in tokens (about four characters each), on the whole MCP
+   * tool catalogue it serves; 9600 when absent. The surface states it and the
+   * eval enforces it against the distribution's own catalogue.
+   */
+  readonly catalogueBudget?: number;
   /** What an agent is told about the graph when it connects. */
   readonly orientation?: Orientation;
   /** Wording for the kernel's own verbs, by verb path (`"graph inspect"`). */

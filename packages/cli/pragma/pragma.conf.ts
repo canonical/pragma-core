@@ -2107,6 +2107,9 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
+  // The ceiling on the MCP tool catalogue: 53 tools measured at about 9,587
+  // estimated tokens. Raise it from measurement, as BUDGETS.md records.
+  catalogueBudget: 9600,
   // What messages call the packs this distribution reads.
   packsLabel: "design-system packs",
   // What an agent is told about this graph when it connects: how tier scope
