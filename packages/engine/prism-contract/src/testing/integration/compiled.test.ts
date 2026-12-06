@@ -14,7 +14,6 @@ import { createTestStore } from "@canonical/ke/testing";
 import { compile } from "@canonical/ke-graphql";
 import { buildSchema, graphql } from "graphql";
 import { describe, expect, it } from "vitest";
-import { selectEverything } from "../../conformance/checkContractFields.js";
 import {
   CONFORMANCE_CORPUS,
   checkContractFields,
@@ -22,6 +21,7 @@ import {
   checkCorpusSearch,
   checkCorpusSlots,
 } from "../../conformance/index.js";
+import selectEverything from "../../conformance/selectEverything.js";
 import { readContractSdl } from "../../lib/contractSdl.js";
 import { satisfiesContract } from "../../lib/satisfiesContract.js";
 import { corpusToTurtle } from "../corpusTurtle.js";

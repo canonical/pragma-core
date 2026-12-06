@@ -1,10 +1,5 @@
-/**
- * Checking a provider serving the conformance corpus: does every search find
- * exactly the things the corpus expects, in its order, and page through them
- * as the contract states?
- */
-
-import { checkPaged, PAGE_SELECTION } from "./checkPaged.js";
+import checkPaged from "./checkPaged.js";
+import { PAGE_SELECTION } from "./constants.js";
 import { CONFORMANCE_CORPUS } from "./corpus.js";
 import type { ConformanceExecute } from "./types.js";
 
@@ -17,18 +12,18 @@ const NEGATIVE_FIRST = { text: "item", first: -1 };
 
 /**
  * Check a provider that serves {@link CONFORMANCE_CORPUS}: run every search
- * of the corpus as one largest page, one default page and a walk through
- * small pages, compare each with the things it must find, and ask for a
- * negative page size, which must fail.
+ * of the corpus, paged as `checkPaged` checks it, compare each with the
+ * things it must find, in their order, and ask for a negative page size,
+ * which must fail.
  *
  * Returns one line per search that answers differently; an empty list means
  * the provider conforms.
  *
  * @note Impure: runs operations through `execute`.
  */
-export const checkCorpusSearch = async (
+export default async function checkCorpusSearch(
   execute: ConformanceExecute,
-): Promise<string[]> => {
+): Promise<string[]> {
   const failures: string[] = [];
   for (const search of CONFORMANCE_CORPUS.search) {
     failures.push(
@@ -52,4 +47,4 @@ export const checkCorpusSearch = async (
     failures.push("search(first: -1): expected an error, got none");
   }
   return failures;
-};
+}

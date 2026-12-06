@@ -117,7 +117,8 @@ client walking `parent` must bound its walk.
 `description` answers with its text and `mentions`, the things the text links to. A link is a
 Markdown inline link, `[words](target)` or `[words](<target>)` (an image's `![words](target)`
 included), or an autolink, `<target>` where the target starts with a scheme or a prefix and a
-colon. A target names a thing when `node(id:)` resolves it as written, else once its
+colon. A link inside a code span, or whose `[` or `<` is escaped with a backslash, is not one, and
+neither is `](target)` with no bracketed text before it. A target names a thing when `node(id:)` resolves it as written, else once its
 percent-escapes are read, else when it is a compact name, `prefix:local`, whose prefix
 `ontologies` lists and whose expansion `node(id:)` resolves. Only the first 100 links are read;
 each thing comes once, in the order of its first link; a link that names nothing is left out.
@@ -149,6 +150,10 @@ it is trimmed; a text that is then empty matches nothing.
 
 Within each, the lower-cased label in code-point order, then the IRI in code-point order.
 
+Searching reads every thing's label and description, so a provider may bound it: how long a text
+may be, how many matches one search ranks, how many searches one operation runs. Those bounds are
+the provider's own, not rules of the contract; the engine's are in its README.
+
 ### Lists and paging
 
 The lists a provider could grow without bound are connections, in an order the contract states, so
@@ -164,8 +169,8 @@ a cursor stays valid across requests:
 
 All of them page by `first` and `after` with one rule: `first` omitted answers 50 items, `first`
 above 100 answers 100, a negative `first` is an error, and `after` resumes after the item whose
-edge carried that cursor; a cursor the list does not hold starts again from the first item. IRI
-order is code-point order.
+edge carried that cursor; a cursor the list does not hold starts again from the first item.
+`first: 0` answers no item. IRI order is code-point order.
 
 ### What is deliberately excluded
 
@@ -237,8 +242,12 @@ provider must answer for each node: the label and description tiers, languages, 
 nearest-ancestor rule and its IRI tie-break, a subclass rule that yields nothing falling back to
 the default, a node naming itself, a reference naming nothing, multi-valued properties and lexical
 order, and the things a text mentions (every link form, a link to nothing, a broken escape, the
-101st link). Beside the slots it states what each search must find, in order, over more things
-than one page holds, and the superclasses and subclasses each class lists. The corpus has a required part every provider must answer, and an optional part per
+101st link, and what only looks like a link: a target with no bracketed text, a link in a code
+span, an escaped bracket). Beside the slots it states what each search must find, in order, over
+more things than one page holds (each tier against a label that sorts before the tier above it,
+labels that only code-point order tells apart, a label that is the whole IRI), and the superclasses
+and subclasses each class lists; a class's properties are checked against its instance's
+`_meta.fields`. The corpus has a required part every provider must answer, and an optional part per
 convenience, which a provider checks only when it implements it (`localNameTiers`). They are in the
 package's `./testing` entry, for a provider's tests; the main entry keeps
 the contract and its check. A provider loads the corpus in its own form and runs:
@@ -260,8 +269,9 @@ await checkContractFields(execute, sample); // [] when every contract field answ
 ```
 
 `execute` takes an operation's text and variables and returns the execution result. Each list and
-search is read three ways: as the largest page, as the default page, and as a walk through pages of
-two by cursor, so the default, the ceiling and the cursors are all pinned. `sample` names real
+search is read five ways: as the largest page, as the default page, as `first: 0`, after a cursor
+the list does not hold, and as a walk through pages of two by cursor, so the default, the ceiling,
+the empty page and the cursors are all pinned. `sample` names real
 things of the provider's graph for the arguments the contract requires, `search` among them: a
 text that finds at least one thing. A fact's name
 is the provider's own: the corpus reads it from the provider's `_meta.fields` and checks that the

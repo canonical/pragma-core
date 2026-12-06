@@ -166,3 +166,18 @@ export interface ContractFieldSample {
   /** A text that finds at least one thing, for `search(text:)`. */
   readonly search: string;
 }
+
+/** How a check reaches one connection: its operation, variables and place. */
+export interface PagedTarget {
+  /** What the failures name. */
+  readonly label: string;
+  /**
+   * An operation that declares `$first: Int` and `$after: String`, passes them
+   * to the connection, and selects it with `PAGE_SELECTION`, or with the same
+   * selection aliasing another key as `uri`.
+   */
+  readonly source: string;
+  readonly variables: Readonly<Record<string, unknown>>;
+  /** The connection in the result's data, or null when it is missing. */
+  readonly read: (data: Readonly<Record<string, unknown>>) => unknown;
+}

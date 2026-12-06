@@ -1,8 +1,3 @@
-/**
- * Checking a provider serving the conformance corpus: does it answer every
- * slot of every node exactly as the corpus expects?
- */
-
 import { CONFORMANCE_CORPUS } from "./corpus.js";
 import type {
   CheckCorpusSlotsOptions,
@@ -78,10 +73,10 @@ const localName = (iri: string): string =>
  *
  * @note Impure: runs one operation per node through `execute`.
  */
-export const checkCorpusSlots = async (
+export default async function checkCorpusSlots(
   execute: ConformanceExecute,
   options: CheckCorpusSlotsOptions = {},
-): Promise<string[]> => {
+): Promise<string[]> {
   const expectations: [string, ConformanceSlots][] = [
     ...Object.entries(CONFORMANCE_CORPUS.required),
     ...(options.optional ?? []).flatMap((option) =>
@@ -165,4 +160,4 @@ export const checkCorpusSlots = async (
     }
   }
   return failures;
-};
+}

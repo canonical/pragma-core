@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkContractFields } from "./checkContractFields.js";
+import checkContractFields from "./checkContractFields.js";
 
 const SAMPLE = {
   node: "urn:n",

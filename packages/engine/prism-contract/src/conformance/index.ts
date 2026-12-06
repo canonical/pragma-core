@@ -7,9 +7,9 @@
  * @module testing
  */
 
-export { checkContractFields } from "./checkContractFields.js";
-export { checkCorpusLists } from "./checkCorpusLists.js";
-export { checkCorpusSearch } from "./checkCorpusSearch.js";
-export { checkCorpusSlots } from "./checkCorpusSlots.js";
+export { default as checkContractFields } from "./checkContractFields.js";
+export { default as checkCorpusLists } from "./checkCorpusLists.js";
+export { default as checkCorpusSearch } from "./checkCorpusSearch.js";
+export { default as checkCorpusSlots } from "./checkCorpusSlots.js";
 export { CONFORMANCE_CORPUS } from "./corpus.js";
 export type * from "./types.js";

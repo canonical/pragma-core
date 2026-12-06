@@ -1,19 +1,16 @@
-/**
- * Checking one connection of a provider against the full list it must page
- * over: the largest page, the default page, and a walk through small pages by
- * cursor must each answer that list's items, in its order.
- */
-
-import type { ConformanceExecute } from "./types.js";
+import type { ConformanceExecute, PagedTarget } from "./types.js";
 
 /** The largest page the contract allows. */
-export const MAX_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 100;
 
 /** The page the contract answers when `first` is omitted. */
-export const DEFAULT_PAGE_SIZE = 50;
+const DEFAULT_PAGE_SIZE = 50;
 
 /** How many items one page of the walk asks for. */
 const WALK_PAGE_SIZE = 2;
+
+/** A cursor no list holds. */
+const UNKNOWN_CURSOR = "conformance-unknown-cursor";
 
 /** One page of a connection, as the operations select it. */
 interface Page {
@@ -25,24 +22,6 @@ interface Page {
     readonly hasNextPage: boolean;
     readonly endCursor: string | null;
   };
-}
-
-/** The selection every paged operation makes of its connection. */
-export const PAGE_SELECTION =
-  "edges { cursor node { uri } } pageInfo { hasNextPage endCursor }";
-
-/** How to reach one connection: its operation, variables and where it sits. */
-export interface PagedTarget {
-  /** What the failures name. */
-  readonly label: string;
-  /**
-   * An operation that declares `$first: Int` and `$after: String`, passes them
-   * to the connection, and selects it with {@link PAGE_SELECTION}.
-   */
-  readonly source: string;
-  readonly variables: Readonly<Record<string, unknown>>;
-  /** The connection in the result's data, or null when it is missing. */
-  readonly read: (data: Readonly<Record<string, unknown>>) => unknown;
 }
 
 /** Run one page, and return it or the reason it failed. */
@@ -65,26 +44,30 @@ const runPage = async (
     : page;
 };
 
-const urisOf = (page: Page): string[] =>
+const readUris = (page: Page): string[] =>
   page.edges.map((edge) => edge.node.uri);
 
 /**
- * Check one connection against `expected`, the whole list in order: the
- * largest page answers its first {@link MAX_PAGE_SIZE} items and says whether
- * more follow, an omitted `first` answers {@link DEFAULT_PAGE_SIZE}, and
- * pages of two, each starting after the last one's end cursor, answer the
- * whole list and then stop.
+ * Check one connection of a provider against `expected`, the whole list it
+ * must page over, in order:
+ *
+ * - the largest page answers its first 100 items and says whether more
+ *   follow, and an omitted `first` answers 50;
+ * - `first: 0` answers no item, and says whether any follow;
+ * - a cursor the list does not hold starts again from the first item;
+ * - pages of two, each starting after the last one's end cursor, answer the
+ *   whole list and then stop.
  *
  * Returns one line per way the connection answers differently; an empty list
  * means it pages as the contract states.
  *
  * @note Impure: runs operations through `execute`.
  */
-export const checkPaged = async (
+export default async function checkPaged(
   execute: ConformanceExecute,
   target: PagedTarget,
   expected: readonly string[],
-): Promise<string[]> => {
+): Promise<string[]> {
   const failures: string[] = [];
   const compare = (what: string, want: unknown, got: unknown) => {
     if (JSON.stringify(want) !== JSON.stringify(got)) {
@@ -93,15 +76,17 @@ export const checkPaged = async (
       );
     }
   };
-  for (const [what, first, size] of [
-    ["the largest page", 1000, MAX_PAGE_SIZE],
-    ["the default page", undefined, DEFAULT_PAGE_SIZE],
+  for (const [what, variables, size] of [
+    ["the largest page", { first: 1000 }, MAX_PAGE_SIZE],
+    ["the default page", {}, DEFAULT_PAGE_SIZE],
+    ["an empty page", { first: 0 }, 0],
+    [
+      "a cursor the list does not hold",
+      { first: WALK_PAGE_SIZE, after: UNKNOWN_CURSOR },
+      WALK_PAGE_SIZE,
+    ],
   ] as const) {
-    const page = await runPage(
-      execute,
-      target,
-      first === undefined ? {} : { first },
-    );
+    const page = await runPage(execute, target, variables);
     if (typeof page === "string") {
       failures.push(page);
       continue;
@@ -109,7 +94,7 @@ export const checkPaged = async (
     compare(
       what,
       { uris: expected.slice(0, size), hasNextPage: expected.length > size },
-      { uris: urisOf(page), hasNextPage: page.pageInfo.hasNextPage },
+      { uris: readUris(page), hasNextPage: page.pageInfo.hasNextPage },
     );
   }
   const walked: string[] = [];
@@ -127,7 +112,7 @@ export const checkPaged = async (
       failures.push(page);
       return failures;
     }
-    walked.push(...urisOf(page));
+    walked.push(...readUris(page));
     if (!page.pageInfo.hasNextPage) {
       break;
     }
@@ -135,4 +120,4 @@ export const checkPaged = async (
   }
   compare(`pages of ${WALK_PAGE_SIZE}`, expected, walked);
   return failures;
-};
+}

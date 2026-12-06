@@ -44,13 +44,17 @@ const ITEMS = Array.from({ length: 101 }, (_, index) =>
 
 /**
  * A text with one link of each form, to things, to a class, to nothing of the
- * graph, to the web and with a broken escape, and one link twice.
+ * graph, to the web and with a broken escape, and one link twice; then what
+ * only looks like a link: a target with no bracketed text, links in code
+ * spans, and an escaped bracket.
  */
 const LINKER_TEXT = [
   `See [a](${NS}a), [b](corpus:b), [a again](<${NS}a>),`,
   `![both](${encodeURIComponent(`${NS}both`)}), [Left](corpus:Left),`,
   `[nothing](${NS}nowhere), [broken](%E0%A4%A), [web](https://example.org/)`,
-  "and <corpus:over>.",
+  "and <corpus:over>. Not links: a target alone ](corpus:pref), code",
+  "`[code](corpus:dangling)` and ``<corpus:many>``, and an escaped",
+  "\\[bracket](corpus:ruled).",
 ].join(" ");
 
 /** A text whose only link to a thing comes after 100 other links. */
@@ -310,6 +314,38 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
         [`${RDFS}comment`]: [text("Ranked by its description")],
       },
     },
+    // Its label sorts before every other match, yet only its description
+    // matches: it ranks after every label match.
+    {
+      iri: c("rankG"),
+      type: c("Thing"),
+      values: {
+        [`${RDFS}label`]: [text("Aardvark")],
+        [`${RDFS}comment`]: [text("Ranked last, by its description")],
+      },
+    },
+    // Its label contains the text and sorts before the labels that start
+    // with it: it ranks after them.
+    {
+      iri: c("rankH"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("A ranked label")] },
+    },
+    // Labelled alike but for a character past U+FFFF and one below it: in
+    // code-point order the one below comes first, in code-unit order last.
+    {
+      iri: c("astralA"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("Astral \u{1F600}")] },
+    },
+    {
+      iri: c("astralB"),
+      type: c("Thing"),
+      values: { [`${RDFS}label`]: [text("Astral \u{FF5E}")] },
+    },
+    // No label and an IRI that ends in a separator: its label is the whole
+    // IRI, and search finds it by that.
+    { iri: c("dir/"), type: c("Thing"), values: {} },
     ...ITEMS.map((item) => ({
       iri: c(`item${item}`),
       type: c("Thing"),
@@ -575,17 +611,23 @@ export const CONFORMANCE_CORPUS: ConformanceCorpus = {
   search: [
     { text: "", matches: [] },
     { text: "   ", matches: [] },
+    // Tier first, then the label: rankH's label sorts before rankC's and
+    // rankG's before all, yet each ranks by its tier.
     {
       text: "RANKED",
       matches: [
         c("rankA"),
         c("rankC"),
         c("rankB"),
+        c("rankH"),
         c("rankD"),
         c("rankE"),
+        c("rankG"),
         c("rankF"),
       ],
     },
+    { text: "astral", matches: [c("astralB"), c("astralA")] },
+    { text: "dir/", matches: [c("dir/")] },
     { text: "  ranked two  ", matches: [c("rankB")] },
     // The label is read in the language asked for.
     { text: "classé", matches: [] },

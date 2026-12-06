@@ -18,10 +18,11 @@
 #
 # The TBox lists and search are connections paged by `first` and `after`,
 # with one rule for all of them: `first` omitted answers 50 items, `first`
-# above 100 answers 100, a negative `first` is an error, and `after` resumes
-# after the item whose edge carried that cursor (a cursor the list does not
-# hold starts again from the first item). Each list states its order, the
-# same on every request and every load, so a cursor stays valid.
+# above 100 answers 100, `first: 0` answers no item, a negative `first` is an
+# error, and `after` resumes after the item whose edge carried that cursor (a
+# cursor the list does not hold starts again from the first item). Each list
+# states its order, the same on every request and every load, so a cursor
+# stays valid.
 #
 # Identity is `uri: ID!` — the entity's ABSOLUTE IRI — and every descriptive
 # fact lives behind `_meta: EntityMeta!`, the slots included. There is no
@@ -194,8 +195,9 @@ A text of the graph and the things of the graph it mentions.
 A text mentions a thing by linking to it. A link is a Markdown inline link,
 `[words](target)` or `[words](<target>)` (an image's `![words](target)`
 included), or an autolink, `<target>` where the target starts with a scheme
-or a prefix and a colon. A target names a thing when `node(id:)` resolves it as
-written; else when it does once percent-escapes are read; else when it is a
+or a prefix and a colon. A link inside a code span, or whose `[` or `<` is
+escaped with a backslash, is not one. A target names a thing when
+`node(id:)` resolves it as written; else when it does once percent-escapes are read; else when it is a
 compact name, `prefix:local`, whose prefix is one `ontologies` lists and whose
 expansion `node(id:)` resolves. Only the first 100 links of the text are read,
 in the order they appear.
@@ -386,6 +388,10 @@ type Query {
   it, then a label that contains it, then a description that contains it;
   within each, by the lower-cased label in code-point order, then by IRI in
   code-point order. Paged by `first` and `after`: 50 by default, at most 100.
+
+  A provider may bound searching (how long a text may be, how many matches one
+  search ranks, how many searches one operation runs); those bounds are its
+  own, not rules of the contract.
   """
   search(
     text: String!
