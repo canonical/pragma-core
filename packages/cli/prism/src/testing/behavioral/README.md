@@ -49,27 +49,29 @@ same ownership.
 
 ## The shared fixture graph
 
-`testing/fixtures/graph/canonical.ts` is the ONE content graph every
-store-backed behavioral test boots through. It imports PR3's Button/Modal
-fixture (`testing/fixtures/blockGraph.ts`) verbatim and extends it (tier
-chain, a release channel, tokens, code standards) — it does not fork a
-second graph. If your PR needs new entities for its own journey:
+`testing/fixtures/packs/kitchen.ts` (`KITCHEN_TTL`) is the example graph every
+store-backed behavioral test boots through: the recipes, dishes, menus
+(`fixtures/example/menus.ts`) and bakes (`fixtures/example/bakery.ts`) the
+example distribution's stories read, in the `ex:` namespace no shipped
+distribution uses. The same Turtle is built into the example snapshot
+(`snapshot.globalSetup.ts`). If your PR needs new entities for its own journey:
 
-- Prefer EXTENDING `canonical.ts` (add a Turtle fragment, concatenate) over
-  creating a new fixture file, so the whole package keeps testing against one
-  graph and existing anchor assertions (Button, `code/function/purity`,
-  `importance`→`primary`, the 4 `ds:Component`s) stay valid.
-- If your noun needs an entirely different ontology/vocabulary (like the
-  `ex:` recipe pack does, `testing/fixtures/packs/recipe.ts`), a new fixture
-  file is fine — that's the "foreign namespace" pattern, not the main graph.
+- Prefer EXTENDING the example graph (add a Turtle fragment to one of those
+  files, or a new one under `fixtures/example/`, and wire it into `KITCHEN_TTL`
+  and the snapshot inputs) over creating an unrelated fixture, so the whole
+  package keeps testing against one graph.
+- A shape only one test needs, and that would change every other test's counts
+  (the entity read's probes, the lookup-addressing overlay), is an overlay the
+  test appends to `KITCHEN_TTL` itself (`BAKERY_PROBES_TTL`,
+  `BAKERY_AMBIGUOUS_TTL`).
 
 ## Booting a store-backed fixture: `bootFixtureRuntime`
 
 ```ts
 import { bootFixtureRuntime } from "../helpers/fixtureGraph.js";
-import { CANONICAL_TTL, CANONICAL_CONFIG } from "../fixtures/graph/canonical.js";
+import { KITCHEN_TTL } from "../fixtures/packs/kitchen.js";
 
-const fixture = await bootFixtureRuntime({ ttl: CANONICAL_TTL, config: CANONICAL_CONFIG });
+const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
 try {
   // fixture.cwd is pointed at a REAL built pack — bootRuntime(flags, fixture.cwd),
   // executeVerb(...), projectMcp(modules, fixture.cwd), and (if you must)

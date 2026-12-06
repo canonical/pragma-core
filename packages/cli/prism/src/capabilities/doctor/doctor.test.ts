@@ -41,10 +41,7 @@ import type {
   PragmaRuntime,
 } from "../../kernel/runtime/types.js";
 import type { VerbSpec } from "../../kernel/spec/types.js";
-import {
-  ALL_VISIBLE_CONFIG,
-  CANONICAL_TTL,
-} from "../../testing/fixtures/graph/canonical.js";
+import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
 import { bootFixtureRuntime } from "../../testing/helpers/fixtureGraph.js";
 import { storeProbe } from "../../testing/helpers/fsProbe.js";
 import { projectMcp } from "../../testing/helpers/projectMcp.js";
@@ -155,7 +152,7 @@ describe("doctor — shape & spread", () => {
     // the release workflow runs them. What the embedded snapshot proves — that
     // a first install's pack refs pass naming it — has its own case below,
     // through the check that never boots the store.
-    const fixture = await bootFixtureRuntime({ ttl: CANONICAL_TTL });
+    const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
     const data = await runChecks(fixture.runtime);
     // Four unscoped environment checks, then the target table in both scopes
     // (all five targets are global, mcp and skills are also project) = 11,
@@ -293,7 +290,7 @@ describe("doctor — the pack-refs check", () => {
   });
 
   it("a project pointed at its own built pack passes, naming that pack", async () => {
-    const fixture = await bootFixtureRuntime({ ttl: CANONICAL_TTL });
+    const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
     const data = await runChecks(fixture.runtime);
     const pkgRefs = byName(data, "pack refs");
     expect(pkgRefs?.status).toBe("pass");
@@ -318,10 +315,7 @@ describe("doctor — the store check", () => {
   });
 
   it("a booted store passes with an entity total", async () => {
-    const fixture = await bootFixtureRuntime({
-      ttl: CANONICAL_TTL,
-      config: ALL_VISIBLE_CONFIG,
-    });
+    const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
     const data = await runChecks(fixture.runtime);
     const store = byName(data, "store");
     expect(store?.status).toBe("pass");
@@ -334,7 +328,7 @@ describe("doctor — dispatch & MCP", () => {
   it("exits 0 even when checks fail (failures live in the envelope)", async () => {
     // On the fixture pack, for the same reason the shape case is: a whole doctor
     // run boots the store, and the embedded snapshot is the expensive one.
-    const fixture = await bootFixtureRuntime({ ttl: CANONICAL_TTL });
+    const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
     const outcome = await executeVerb(doctorVerb, {}, NO_MUT, fixture.runtime);
     expect(outcome.exitCode).toBe(0);
     await fixture.dispose();
@@ -344,7 +338,7 @@ describe("doctor — dispatch & MCP", () => {
     // The MCP boots its own runtime from the cwd; the fixture's cwd carries a
     // config that points at the built fixture pack, so the embedded snapshot is
     // never parsed here either.
-    const fixture = await bootFixtureRuntime({ ttl: CANONICAL_TTL });
+    const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
     const mcp = await projectMcp([doctorModule], fixture.cwd);
     const tools = await mcp.listTools();
     const doctorTool = tools.find((t) => t.name === "doctor");

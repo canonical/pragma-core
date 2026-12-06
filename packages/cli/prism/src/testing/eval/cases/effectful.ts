@@ -3,20 +3,15 @@
  * mutations, the diagnostic self-verb, and the store-backed prompt content.
  *
  * Storeless cases (plan-first previews, doctor shape, invalid-query) run over the
- * shared `env.mcp` (no fixture cost). Data-backed cases build their OWN canonical
+ * shared `env.mcp` (no fixture cost). Data-backed cases build their OWN example
  * fixture (the `cases/readNouns.ts` pattern), so they stay independent of the
- * shared env. Anchor VALUES come from the canonical fixture this package controls;
+ * shared env. Anchor VALUES come from the example graph this package controls;
  * noun/tool names are read from the live surface (R2).
  */
 
 import assert from "node:assert/strict";
 import { capabilities } from "../../../capabilities/index.js";
 import { KITCHEN_MODULES } from "../../behavioral/kitchenSurface.js";
-import {
-  ALL_VISIBLE_CONFIG,
-  type CANONICAL_CONFIG,
-  CANONICAL_TTL,
-} from "../../fixtures/graph/canonical.js";
 import { KITCHEN_TTL } from "../../fixtures/packs/kitchen.js";
 import { bootFixtureRuntime } from "../../helpers/fixtureGraph.js";
 import { projectMcp } from "../../helpers/projectMcp.js";
@@ -39,12 +34,11 @@ async function withKitchenFixture(
   }
 }
 
-/** Run one case's body against a fresh canonical fixture, always disposing. */
-async function withCanonicalFixture(
-  config: typeof CANONICAL_CONFIG | typeof ALL_VISIBLE_CONFIG,
+/** Run one case's body against the whole surface over a fresh example graph. */
+async function withExampleFixture(
   body: (mcp: Awaited<ReturnType<typeof projectMcp>>) => Promise<void>,
 ): Promise<void> {
-  const fixture = await bootFixtureRuntime({ ttl: CANONICAL_TTL, config });
+  const fixture = await bootFixtureRuntime({ ttl: KITCHEN_TTL });
   try {
     const mcp = await projectMcp(capabilities, fixture.cwd);
     try {
@@ -59,19 +53,19 @@ async function withCanonicalFixture(
 
 export const effectfulEvalCases: readonly EvalCase[] = [
   {
-    id: "tool-graph-query-counts-components",
+    id: "tool-graph-query-counts-recipes",
     kind: "tool",
     input:
-      "graph_query (the real PR6 verb, closing graph-query-deferred) counts exactly 4 ds:Component individuals in the canonical graph.",
+      "graph_query (the real PR6 verb, closing graph-query-deferred) counts exactly 3 ex:Recipe individuals in the example graph.",
     async expect() {
-      await withCanonicalFixture(ALL_VISIBLE_CONFIG, async (mcp) => {
+      await withExampleFixture(async (mcp) => {
         const result = await mcp.callTool("graph_query", {
-          sparql: "SELECT (COUNT(*) AS ?c) WHERE { ?comp a ds:Component }",
+          sparql: "SELECT (COUNT(*) AS ?c) WHERE { ?r a ex:Recipe }",
         });
         assert.equal(result.ok, true);
         // graph_query returns the serialized QueryResult ({ type, bindings, … }).
         const data = result.data as { bindings: { c: string }[] };
-        assert.equal(Number(data.bindings[0]?.c), 4);
+        assert.equal(Number(data.bindings[0]?.c), 3);
       });
     },
   },
