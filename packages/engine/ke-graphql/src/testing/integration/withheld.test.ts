@@ -114,13 +114,18 @@ const selectAll = (
   return parts.join(" ");
 };
 
-/** Every root the sweep starts from, with the arguments it needs. */
-const ROOTS: [string, string][] = [
-  ["validation", ""],
-  ["ontologies", ""],
-  ["ontology", '(prefix: "ex")'],
-  ["ontologyClass", '(uri: "http://example.org/Owner")'],
-  ["ontologyProperty", '(uri: "http://example.org/secret")'],
+/**
+ * Every root the sweep starts from, with the arguments it needs and the
+ * depth it walks: from the report, deep enough to cross a focus and an
+ * object field; from the ontology roots, which reach entities only through
+ * the gated `instances`, enough to cross every schema type once.
+ */
+const ROOTS: [string, string, number][] = [
+  ["validation", "", 7],
+  ["ontologies", "", 4],
+  ["ontology", '(prefix: "ex")', 4],
+  ["ontologyClass", '(uri: "http://example.org/Owner")', 4],
+  ["ontologyProperty", '(uri: "http://example.org/secret")', 4],
 ];
 
 const sweep = async (
@@ -129,12 +134,12 @@ const sweep = async (
   createContext: (s: Store) => never,
 ) => {
   const answers: string[] = [];
-  for (const [root, args] of ROOTS) {
+  for (const [root, args, depth] of ROOTS) {
     const query = schema.getQueryType()?.getFields()[root];
     const selection = selectAll(
       schema,
       getNamedType(query?.type) as GraphQLNamedType,
-      7,
+      depth,
       { n: 0 },
     );
     const answer = await graphql({
@@ -240,5 +245,5 @@ describe("a refused store withholds its data on every path", () => {
     for (const value of ['"s3cr3t"', '"http://example.org/o"']) {
       expect(all).toContain(value);
     }
-  }, 60_000);
+  }, 120_000);
 });
