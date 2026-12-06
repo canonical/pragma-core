@@ -247,9 +247,10 @@ export interface Formatters<T> {
    * otherwise, on every format, and then exits with the runtime code (1), so
    * a project can run the command in its gate and still read why it failed.
    *
-   * The data is the answer, so the JSON envelope stays `ok: true` and MCP
-   * returns the data as it is; only the process exit code carries the
-   * verdict. Omit the member for a read whose answer is never a failure.
+   * The data is the answer, so the JSON envelope stays `ok: true` (the
+   * command ran and this is what it found); the verdict is carried by the
+   * process exit code on the CLI and by `isError` on the MCP tool result.
+   * Omit the member for a read whose answer is never a failure.
    */
   readonly failed?: (d: T) => boolean;
 }

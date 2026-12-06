@@ -196,15 +196,24 @@ function readHandler(verb: VerbSpec, runtime: PragmaRuntime) {
       const result = await Promise.resolve(
         verb.run(params, withDetail(verb, runtime, args)) as Promise<unknown>,
       );
-      return toolSuccess(JSON.parse(verb.output.formatters.json(result)), {
-        // The store fact this read was answered under, from the session that
-        // answered it: a pack this project built that the boot passed over
-        // because an older CLI built it. The CLI's `--format json` merges the
-        // same key from the same place (`cli/dispatch.ts#storeMeta`), so the
-        // two machine surfaces carry the same fact under the same key.
-        ...(session?.ignoredPack ? { ignoredPack: session.ignoredPack } : {}),
-        ...noticeMeta(verb, result),
-      });
+      const answer = toolSuccess(
+        JSON.parse(verb.output.formatters.json(result)),
+        {
+          // The store fact this read was answered under, from the session that
+          // answered it: a pack this project built that the boot passed over
+          // because an older CLI built it. The CLI's `--format json` merges the
+          // same key from the same place (`cli/dispatch.ts#storeMeta`), so the
+          // two machine surfaces carry the same fact under the same key.
+          ...(session?.ignoredPack ? { ignoredPack: session.ignoredPack } : {}),
+          ...noticeMeta(verb, result),
+        },
+      );
+      // The verdict seam (`Formatters.failed`): a report whose data says it
+      // failed is still the answer, and the result says it failed, as the
+      // CLI's exit code does.
+      return verb.output.formatters.failed?.(result as never)
+        ? { ...answer, isError: true }
+        : answer;
     } catch (error) {
       return toolError(asPragmaError(error));
     }
