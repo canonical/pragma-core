@@ -64,6 +64,7 @@ const fromQuery = (
 ): CompileSource => ({
   query: (sparql) => query(sparql) as never,
   prefixes,
+  validationMode: "off",
   describeShapes: async () => ({
     profile: "shacl-1.2",
     shapes: [],

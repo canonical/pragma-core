@@ -358,7 +358,7 @@ ex:badge1 a ex:Badge ; rdfs:label "Gold" .
  * Every v1 vocabulary term exercised once against MINIMAL-style classes —
  * the mode matrix's annotated input. Load-bearing annotations (they change
  * the annotated-mode emission): the Book rename, expose (three exposed, two
- * outside the allowlist), nonNull, the forced list cardinality on ex:tag,
+ * outside the allowlist), the forced list cardinality on ex:tag,
  * the forced embeddable on ex:Badge (it has a NAMED instance — the
  * heuristic would say non-embeddable), the graphql-declared inverse pair,
  * and the four descriptive sources. Heuristic-coincident but exercised:
@@ -380,7 +380,7 @@ ex:Book graphql:name "Publication" ;
 ex:Author graphql:expose true .
 ex:Badge graphql:embeddable true .
 
-ex:title graphql:nonNull true ; graphql:searchable true .
+ex:title graphql:searchable true .
 ex:tag graphql:singular false .
 ex:wrote graphql:name "authored" ; graphql:inverse ex:writtenBy .
 `;

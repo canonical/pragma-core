@@ -41,6 +41,7 @@ export { default as getLocalName } from "./getLocalName.js";
 export {
   type CustomDatatypes,
   default as isDatatypeWithin,
+  isDatatypeDerivedFrom,
 } from "./isDatatypeWithin.js";
 export { default as resolveShapeSpec } from "./resolveShapeSpec.js";
 export type * from "./types.js";

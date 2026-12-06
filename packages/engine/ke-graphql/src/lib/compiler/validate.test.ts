@@ -70,6 +70,8 @@ const buildIR = (
       annotations: new Map(),
       graphqlAnnotations: [],
       deepBlankNesting: false,
+      validationMode: "off",
+      undeclaredSubclasses: [],
     },
   }) as unknown as OntologyIR;
 

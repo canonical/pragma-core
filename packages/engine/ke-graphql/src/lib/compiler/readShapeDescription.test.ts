@@ -55,6 +55,7 @@ describe("readShapeDescription", () => {
         order: 3,
         group: `${EX}g`,
         defaultValue: "a",
+        defaulted: true,
       },
       {
         targetClass: `${EX}C`,

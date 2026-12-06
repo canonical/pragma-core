@@ -41,6 +41,8 @@ const makeExtraction = (
   annotations: new Map(),
   graphqlAnnotations: [],
   deepBlankNesting: false,
+  validationMode: "off",
+  undeclaredSubclasses: [],
   ...partial,
 });
 
@@ -1412,7 +1414,7 @@ describe("map — cardinality and interface coverage", () => {
     expect(field?.list).toBe(true);
     expect(output.types.get("Spec")?.fields.has("root")).toBe(false);
     // minCount 1 still reaches the field from the same shape
-    expect(field?.shaclRequired).toBe(true);
+    expect(field?.nullable).toBe(true);
   });
 
   it("keeps a config singular ahead of a per-class SHACL shape", () => {
@@ -1622,7 +1624,7 @@ describe("map — cardinality and interface coverage", () => {
   });
 });
 
-describe("map — graphql: annotation binding (name, nonNull)", () => {
+describe("map — graphql: annotation binding (name)", () => {
   it("binds graphql:name on a class verbatim and propagates it to the root names", () => {
     const ir = buildIR({
       classes: [{ uri: uri("Widget"), superclasses: [] }],
@@ -1757,62 +1759,6 @@ describe("map — graphql: annotation binding (name, nonNull)", () => {
     // ...and the emitted names carry no reserved prefix.
     expect(output.types.has("_Widget")).toBe(true);
     expect(output.types.get("_Widget")?.fields.has("_typename")).toBe(true);
-  });
-
-  it("promotes graphql:nonNull and OR-merges it with the config list", () => {
-    const ir = buildIR({
-      classes: [{ uri: uri("Widget"), superclasses: [] }],
-      instanceStats: new Map([[uri("Widget"), { total: 1, named: 1 }]]),
-      properties: [
-        datatypeProp("a", { domains: [uri("Widget")] }),
-        datatypeProp("b", { domains: [uri("Widget")] }),
-        datatypeProp("c", { domains: [uri("Widget")] }),
-      ],
-      graphqlAnnotations: [
-        [uri("a"), GRAPHQL_TERMS.nonNull, "true", "literal"],
-        [uri("b"), GRAPHQL_TERMS.nonNull, "true", "literal"],
-      ],
-    });
-    const { output } = map(ir, { nonNullOverrides: { Widget: ["b", "c"] } });
-    const fields = output.types.get("Widget")?.fields;
-    // annotation only
-    expect(fields?.get("a")?.nonNull).toBe(true);
-    expect(fields?.get("a")?.nullable).toBe(false);
-    // both sources agree — still simply non-null
-    expect(fields?.get("b")?.nonNull).toBe(true);
-    // config only — the existing path is untouched
-    expect(fields?.get("c")?.nonNull).toBe(true);
-  });
-
-  it("keeps the nonNull merge an OR: an explicit false does not veto the config", () => {
-    // The one case that tells an OR apart from `annotation ?? config`. Both
-    // sources only ever PROMOTE, so no A005 contradiction is expressible
-    // here: a field the consumer lists stays non-null even when the ontology
-    // says false, and the same annotation alone leaves the field nullable.
-    const ir = buildIR({
-      classes: [{ uri: uri("Widget"), superclasses: [] }],
-      instanceStats: new Map([[uri("Widget"), { total: 1, named: 1 }]]),
-      properties: [
-        datatypeProp("listed", { domains: [uri("Widget")] }),
-        datatypeProp("unlisted", { domains: [uri("Widget")] }),
-      ],
-      graphqlAnnotations: [
-        [uri("listed"), GRAPHQL_TERMS.nonNull, "false", "literal"],
-        [uri("unlisted"), GRAPHQL_TERMS.nonNull, "false", "literal"],
-      ],
-    });
-    const { output, diagnostics } = map(ir, {
-      nonNullOverrides: { Widget: ["listed"] },
-    });
-    const fields = output.types.get("Widget")?.fields;
-    // annotation false OR config listing → non-null (`??` would give false)
-    expect(fields?.get("listed")?.nonNull).toBe(true);
-    expect(fields?.get("listed")?.nullable).toBe(false);
-    // annotation false alone → the heuristic nullable default stands
-    expect(fields?.get("unlisted")?.nonNull).toBe(false);
-    expect(fields?.get("unlisted")?.nullable).toBe(true);
-    // ...and promotion-only means the disagreement is not a shadow (A005).
-    expect(diagnostics.filter((d) => d.code === "A005")).toEqual([]);
   });
 });
 

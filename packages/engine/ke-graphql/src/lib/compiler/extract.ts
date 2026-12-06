@@ -192,7 +192,7 @@ const getIntValue = (term: Term | undefined): number | undefined => {
  * Extract the TBox structure and ABox probes from a ke store as a
  * RawExtraction (Pass 1) — the only pipeline step that queries the store.
  *
- * @note Impure — executes the extraction SPARQL queries (fifteen; two of
+ * @note Impure — executes the extraction SPARQL queries (sixteen; two of
  * them conditional) against the store and asks it to describe its shapes.
  */
 export default async function extract(
@@ -239,6 +239,39 @@ export default async function extract(
   for (const entry of classMap.values()) {
     applyTexts(entry, classTexts);
   }
+
+  // ── Q1b: subclass axioms on things that are not declared classes ──
+  // sh:class counts an instance of any subclass, declared or not, while the
+  // schema has a type only for a declared class. A blank-node subject is
+  // recorded as "_:" (its label changes from load to load).
+  const undeclaredRows = await select(
+    query,
+    `SELECT DISTINCT ?subject ?superclass WHERE {
+      ?subject <${RDFS_SUBCLASS_OF}> ?superclass .
+      FILTER(isIRI(?superclass))
+      FILTER NOT EXISTS { ?subject <${RDF_TYPE}> <${OWL_CLASS}> }
+    }`,
+    diagnostics,
+    "Q1b undeclared subclasses",
+  );
+  const undeclared = new Map<string, Set<string>>();
+  for (const row of undeclaredRows) {
+    const subject =
+      row.subject?.termType === "NamedNode" ? row.subject.value : "_:";
+    const superclass = row.superclass?.value as string;
+    undeclared.set(
+      subject,
+      (undeclared.get(subject) ?? new Set()).add(superclass),
+    );
+  }
+  const undeclaredSubclasses = [...undeclared]
+    .map(([subject, superclasses]) => ({
+      subject,
+      superclasses: [...superclasses].sort(),
+    }))
+    .sort(
+      (a, b) => Number(a.subject > b.subject) - Number(a.subject < b.subject),
+    );
 
   // ── Q2: properties with kind, domains, ranges ──
   const propertyRows = await select(
@@ -723,6 +756,8 @@ export default async function extract(
       annotations,
       deepBlankNesting,
       graphqlAnnotations,
+      validationMode: source.validationMode,
+      undeclaredSubclasses,
     },
     diagnostics,
   };

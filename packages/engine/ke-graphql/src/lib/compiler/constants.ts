@@ -74,8 +74,14 @@ export const XSD_PATTERN = `${XSD}pattern`;
  * `shapeGroups` is added. A v2 artifact's rows were read by the compiler's
  * own SHACL queries, which ignored severity, deactivation and implicit class
  * targets: the same sources would compile to a different schema.
+ *
+ * 4 — the extraction records the store's `validationMode` (under
+ * `"enforce"` required fields are non-null and nothing is inferred from
+ * data) and `undeclaredSubclasses`, and a row marks a shape whose
+ * sh:defaultValue or sh:values stands in for a missing value. A v3 artifact
+ * has none of the three, and would promote fields a v4 one keeps nullable.
  */
-export const ARTIFACT_VERSION = 3;
+export const ARTIFACT_VERSION = 4;
 
 // ---------------------------------------------------------------------------
 // Provenance — the seven-line contract block stamped onto the printed SDL:
@@ -95,6 +101,13 @@ export const ARTIFACT_VERSION = 3;
  * only change is this constant.
  */
 export const GRAPHQL_SCHEMA_SPEC = "1";
+
+/**
+ * The SHACL version the shapes are read under: the knowledge engine's
+ * default, the one a store that validates itself follows. Stamped into the
+ * SDL header as `shacl-profile`.
+ */
+export const SHACL_PROFILE = "shacl-1.2";
 
 /** Default projection mode (see SchemaPluginOptions.mode). */
 export const DEFAULT_MODE = "annotated";

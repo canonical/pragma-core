@@ -59,8 +59,16 @@ const readFacts = (
     enforced.flatMap(
       (constraint) => constraint.parameters[`${SH}${name}`] ?? [],
     );
-  // The engine refuses a sh:class that is not an IRI or a list of IRIs.
-  const classes = all("class").map((term) => term.value);
+  // A value constraint states a fact only when it names one class or one
+  // datatype: SHACL 1.2 lets sh:class and sh:datatype name a list, which
+  // admits a value of ANY member, so a list narrows nothing. (The engine
+  // refuses a sh:class that is not an IRI or a list of IRIs.)
+  const single = (name: string): Term[] =>
+    enforced.flatMap((constraint) => {
+      const values = constraint.parameters[`${SH}${name}`] ?? [];
+      return values.length === 1 ? values : [];
+    });
+  const classes = single("class").map((term) => term.value);
   const inValues = enforced.some((c) => c.parameters[`${SH}in`])
     ? all("in").flatMap((term) => lexical(term) ?? [])
     : undefined;
@@ -69,7 +77,7 @@ const readFacts = (
   const facts = {
     minCount: integer(first("minCount")),
     maxCount: integer(first("maxCount")),
-    datatype: lexical(first("datatype")),
+    datatype: lexical(single("datatype").at(0)),
     classes: classes.length > 0 ? classes : undefined,
     nodeKind: lexical(first("nodeKind")),
     inValues,
@@ -82,6 +90,10 @@ const readFacts = (
     order: shape.order,
     group: shape.group?.startsWith("<") ? shape.group.slice(1, -1) : undefined,
     defaultValue: lexical(shape.defaultValues.at(0)),
+    defaulted:
+      shape.defaultValues.length > 0 || shape.values.length > 0
+        ? (true as const)
+        : undefined,
   };
   return Object.fromEntries(
     Object.entries(facts).filter(([, value]) => value !== undefined),

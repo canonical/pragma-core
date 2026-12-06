@@ -5,6 +5,7 @@
 # validated-store: false
 # revision: 0
 # prefixing: none
+# shacl-profile: shacl-1.2
 
 type Gadget implements Node & Tangible & Entity {
   """The entity's absolute IRI — the primary key."""

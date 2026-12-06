@@ -72,6 +72,8 @@ export const serializeExtraction = (
       ]),
       deepBlankNesting: extraction.deepBlankNesting,
       graphqlAnnotations: extraction.graphqlAnnotations,
+      validationMode: extraction.validationMode,
+      undeclaredSubclasses: extraction.undeclaredSubclasses,
     } satisfies SerializedExtraction,
     null,
     0,
@@ -120,6 +122,8 @@ export const deserializeExtraction = (
       // (see the SerializedExtraction docstring; such artifacts are read under
       // the current version label, their absent fields defaulting to empty).
       graphqlAnnotations: parsed.graphqlAnnotations ?? [],
+      validationMode: parsed.validationMode,
+      undeclaredSubclasses: parsed.undeclaredSubclasses,
     },
   };
 };

@@ -56,6 +56,7 @@ export default function runPasses(
     revision: options.revision,
     prefixing: options.prefixing,
     validationReport: options.validationReport,
+    validatedStore: extraction.validationMode === "enforce",
   });
   diagnostics.push(...composed.diagnostics);
 

@@ -56,7 +56,6 @@ interface TermSpec {
 const TERM_SPECS: Readonly<Record<string, TermSpec>> = {
   [GRAPHQL_TERMS.name]: { targets: ["class", "property"], value: "string" },
   [GRAPHQL_TERMS.singular]: { targets: ["property"], value: "boolean" },
-  [GRAPHQL_TERMS.nonNull]: { targets: ["property"], value: "boolean" },
   [GRAPHQL_TERMS.abstract]: { targets: ["class"], value: "boolean" },
   [GRAPHQL_TERMS.embeddable]: { targets: ["class"], value: "boolean" },
   [GRAPHQL_TERMS.inverse]: { targets: ["property"], value: "iri" },
@@ -309,9 +308,6 @@ export default function resolveGraphqlAnnotations(
         break;
       case GRAPHQL_TERMS.singular:
         forProperty(target).singular = resolved as boolean;
-        break;
-      case GRAPHQL_TERMS.nonNull:
-        forProperty(target).nonNull = resolved as boolean;
         break;
       case GRAPHQL_TERMS.searchable:
         // Overlay capture only — nothing schema-visible reads it in this

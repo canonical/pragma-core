@@ -5,6 +5,7 @@
 # validated-store: false
 # revision: 0
 # prefixing: none
+# shacl-profile: shacl-1.2
 
 """A concrete thing."""
 type Thing implements Node {

@@ -33,6 +33,10 @@ export default function resolveShapeSpec(
   const minCount = minCounts.length > 0 ? Math.max(...minCounts) : undefined;
   const maxCount = maxCounts.length > 0 ? Math.min(...maxCounts) : undefined;
   const classes = [...new Set(specs.flatMap((spec) => spec.classes ?? []))];
+  // The strongest requirement anywhere on the class or its ancestors.
+  const requirement = (["plain", "defaulted", "branch"] as const).find((kind) =>
+    specs.some((spec) => spec.requirement === kind),
+  );
   const merged: ShapeSpec = Object.assign(
     {},
     ...[...specs].reverse(),
@@ -43,6 +47,7 @@ export default function resolveShapeSpec(
       property.explicitSingular ??
       (maxCount === undefined ? property.functional : maxCount === 1),
     required: (minCount ?? 0) >= 1,
+    ...(requirement === undefined ? {} : { requirement }),
     omit: maxCount === 0,
     ...(minCount === undefined ? {} : { minCount }),
     ...(maxCount === undefined ? {} : { maxCount }),

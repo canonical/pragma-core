@@ -10,6 +10,7 @@
 // =============================================================================
 
 import {
+  type GraphQLAbstractType,
   GraphQLBoolean,
   GraphQLDeferDirective,
   type GraphQLFieldConfig,
@@ -24,11 +25,13 @@ import {
   type GraphQLNullableOutputType,
   GraphQLObjectType,
   type GraphQLOutputType,
+  type GraphQLResolveInfo,
   type GraphQLScalarType,
   GraphQLSchema,
   GraphQLStreamDirective,
   GraphQLString,
   GraphQLUnionType,
+  isObjectType,
   printSchema,
   specifiedDirectives,
   validateSchema,
@@ -40,6 +43,7 @@ import {
   type EntityValue,
   LANG_ARGS,
   type PassResult,
+  RDF_TYPE,
   STRUCTURAL_META,
   STRUCTURAL_URI,
 } from "../shared/index.js";
@@ -50,6 +54,7 @@ import {
   DEFAULT_PROVIDER,
   DEFAULT_REVISION,
   GRAPHQL_SCHEMA_SPEC,
+  SHACL_PROFILE,
 } from "./constants.js";
 import type { FieldPlan, SchemaPlan, TypeRef } from "./emit.js";
 import type {
@@ -88,6 +93,12 @@ export interface ComposeOptions {
   prefixing?: FieldPrefixing;
   /** Serve the validation report (default true). */
   validationReport?: boolean;
+  /**
+   * The schema serves a store that enforces its shapes: stamped
+   * `validated-store: true`, and recorded on the schema's extensions so the
+   * executor refuses operations while the store does not conform.
+   */
+  validatedStore?: boolean;
 }
 
 /**
@@ -128,9 +139,16 @@ const encodeHeaderValue = (value: string): string =>
  * extra keys after the required block. Independent providers of the same
  * contract emit the same block, so two canonical SDLs diff line-for-line.
  *
- * `validated-store` is constant `false`: this compiler never promotes a
- * field to non-null from store validation — only the explicit
- * `nonNullOverrides` list widens nullability.
+ * `validated-store` is `true` only for a store created with
+ * `validation: "enforce"`: its required fields are non-null, it reads no
+ * abstract or embeddable class from the data, and the executor refuses
+ * every operation but the validation report and introspection while the
+ * store does not conform. An application that commits its schema reads
+ * here which kind it committed.
+ *
+ * `shacl-profile` is the SHACL version the shapes were read under, which
+ * decides what is deactivated or conditional and so which constraints
+ * shape the schema.
  *
  * `prefixing` is stamped because the same ontology under a different
  * prefixing policy yields different field names — an SDL that omits it
@@ -142,9 +160,10 @@ const buildProvenanceHeader = (options: ComposeOptions): string =>
     `# graphql-schema-spec: ${GRAPHQL_SCHEMA_SPEC}`,
     `# provider: ${encodeHeaderValue(options.provider ?? DEFAULT_PROVIDER)}`,
     `# mode: ${encodeHeaderValue(options.mode ?? DEFAULT_MODE)}`,
-    "# validated-store: false",
+    `# validated-store: ${options.validatedStore === true}`,
     `# revision: ${encodeHeaderValue(options.revision ?? DEFAULT_REVISION)}`,
     `# prefixing: ${encodeHeaderValue(options.prefixing ?? DEFAULT_PREFIXING)}`,
+    `# shacl-profile: ${SHACL_PROFILE}`,
     "",
     "",
   ].join("\n");
@@ -178,6 +197,43 @@ export default function compose(
     tbox.isClassNode(value)
       ? "OntologyClass"
       : (value as EntityValue | undefined)?.typename;
+
+  // A generated interface or union answers the value's typename when it is
+  // one of its types. When it is not (the value's most specific type lies
+  // in another branch of the class tree, or in another package), it answers
+  // the most specific concrete type among the value's rdf:type assertions
+  // that is, so a value that is an instance of the field's class always
+  // resolves.
+  const resolveImplementor = (
+    value: unknown,
+    _ctx: CompilerContext,
+    info: GraphQLResolveInfo,
+    abstractType: GraphQLAbstractType,
+  ): string | undefined => {
+    // Generated interfaces and unions only ever hold entity values.
+    const { typename } = value as EntityValue;
+    const fits = (name: string | undefined): boolean => {
+      const type = info.schema.getType(name ?? "");
+      return isObjectType(type) && info.schema.isSubType(abstractType, type);
+    };
+    if (fits(typename)) {
+      return typename;
+    }
+    let best: string | undefined;
+    let depth = -1;
+    for (const type of (value as EntityValue).triples.get(RDF_TYPE) ?? []) {
+      const node =
+        type.kind === "uri"
+          ? plan.mapped.ir.classes.get(type.value)
+          : undefined;
+      const name = node && plan.mapped.nameMap.toGraphQL(node.uri);
+      if (node && fits(name) && node.ancestors.length > depth) {
+        best = name;
+        depth = node.ancestors.length;
+      }
+    }
+    return best ?? typename;
+  };
 
   const nodeInterface: GraphQLInterfaceType = new GraphQLInterfaceType({
     name: "Node",
@@ -286,6 +342,7 @@ export default function compose(
     args: buildArgs(plan),
     resolve: plan.resolve,
     description: plan.description,
+    ...(plan.promoted ? { extensions: { keGraphql: { promoted: true } } } : {}),
   });
 
   const buildFieldsConfig = (
@@ -322,7 +379,7 @@ export default function compose(
             .map((p) => (p === "Node" ? nodeInterface : interfaceTypes.get(p)))
             .filter((i): i is GraphQLInterfaceType => i !== undefined),
         fields: () => buildFieldsConfig(iface.fields),
-        resolveType: resolveTypename,
+        resolveType: resolveImplementor,
       }),
     );
   }
@@ -337,7 +394,7 @@ export default function compose(
           union.members
             .map((m) => objectTypes.get(m))
             .filter((t): t is GraphQLObjectType => t !== undefined),
-        resolveType: resolveTypename,
+        resolveType: resolveImplementor,
       }),
     );
   }
@@ -508,6 +565,9 @@ export default function compose(
       query: queryType,
       types: allTypes,
       directives,
+      ...(options.validatedStore
+        ? { extensions: { keGraphql: { validatedStore: true } } }
+        : {}),
     });
     if (!options.skipValidation) {
       const validationErrors = validateSchema(schema);

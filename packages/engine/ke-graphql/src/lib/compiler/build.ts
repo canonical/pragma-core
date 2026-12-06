@@ -65,22 +65,30 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
     }
   }
   if (branches.length > 0) {
-    // Most permissive across branches: min of minCounts, max of maxCounts.
+    // The branches are read at their most permissive (the smallest minimum,
+    // the largest maximum), and that reading holds TOGETHER with the plain
+    // shapes: SHACL is a conjunction, so a branch never loosens a plain
+    // shape's minimum or maximum.
     const branchMin = Math.min(...branches.map((c) => c.minCount ?? 0));
     const branchMax = Math.max(
       ...branches.map((c) => c.maxCount ?? Number.POSITIVE_INFINITY),
     );
-    minCount = Math.min(minCount ?? branchMin, branchMin);
+    minCount = Math.max(minCount ?? 0, branchMin);
     maxCount =
-      maxCount === undefined
-        ? branchMax === Number.POSITIVE_INFINITY
-          ? undefined
-          : branchMax
-        : Math.max(
-            maxCount,
-            branchMax === Number.POSITIVE_INFINITY ? maxCount : branchMax,
-          );
+      branchMax === Number.POSITIVE_INFINITY
+        ? maxCount
+        : Math.min(maxCount ?? branchMax, branchMax);
   }
+  const requiring = direct.filter((c) => (c.minCount ?? 0) >= 1);
+  const requirement: ShapeSpec["requirement"] = requiring.some(
+    (c) => !c.defaulted,
+  )
+    ? "plain"
+    : requiring.length > 0
+      ? "defaulted"
+      : (minCount ?? 0) >= 1
+        ? "branch"
+        : undefined;
 
   const classes = [...new Set(direct.flatMap((c) => c.classes ?? []))];
   // Whose hints win: plain shapes before branches, a violation-severity
@@ -102,6 +110,7 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
   const spec: ShapeSpec = {
     singular: maxCount === 1,
     required: (minCount ?? 0) >= 1,
+    requirement,
     omit: maxCount === 0,
     minCount: minCount === 0 ? undefined : minCount,
     maxCount,
@@ -365,9 +374,13 @@ export default function build(
 
   // ── 4. abstract + embeddable detection from instance stats ──
   // Tri-state per source: config > annotation > heuristic — an explicit
-  // `false` at either override level forces the heuristic off.
+  // `false` at either override level forces the heuristic off. A schema
+  // for a store that enforces its shapes is a promise, so it reads nothing
+  // from the data: it decides as if the store held no instance (a class
+  // with subclasses is abstract, no class is embeddable) unless declared.
+  const promised = extraction.validationMode === "enforce";
   for (const node of classes.values()) {
-    const stats = extraction.instanceStats.get(node.uri);
+    const stats = promised ? undefined : extraction.instanceStats.get(node.uri);
     const subclasses = subclassesOf.get(node.uri) ?? [];
     const mapping = findMapping(node.uri);
     const classOverlay = overlay.classes.get(node.uri);

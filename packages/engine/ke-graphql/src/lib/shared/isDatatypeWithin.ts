@@ -103,3 +103,19 @@ export default function isDatatypeWithin(
     ),
   );
 }
+
+/**
+ * Whether every value of a datatype is a value of one of the bases: the
+ * datatype, or each member of a union datatype, is a base or is derived
+ * from one (through `owl:onDatatype`, then the XSD derivation tree). This
+ * is the derivation `isDatatypeWithin` reads, asked in one direction only:
+ * `xsd:short` is within `xsd:int`, `xsd:integer` is not.
+ */
+export const isDatatypeDerivedFrom = (
+  datatype: string,
+  bases: readonly string[],
+  custom: CustomDatatypes = { bases: new Map(), unions: new Map() },
+): boolean =>
+  membersOf(datatype, custom.unions).every((member) =>
+    ancestry(member, custom.bases).some((type) => bases.includes(type)),
+  );

@@ -39,6 +39,8 @@ const makeExtraction = (
   annotations: new Map(),
   graphqlAnnotations: [],
   deepBlankNesting: false,
+  validationMode: "off",
+  undeclaredSubclasses: [],
   ...partial,
 });
 
@@ -321,7 +323,7 @@ describe("build — SHACL cardinality merge", () => {
       .output.properties.get(uri("rel"))
       ?.classShapes.get(uri("C"));
 
-  it("intersects a direct maxCount with a finite sh:or branch max", () => {
+  it("keeps a plain shape's bounds beside a looser sh:or branch", () => {
     const card = withConstraints([
       {
         targetClass: uri("C"),
@@ -336,10 +338,12 @@ describe("build — SHACL cardinality merge", () => {
         fromOr: true,
       },
     ]);
-    // direct max 2, branch max 3 → most permissive across alternatives = 3.
+    // The branch's most permissive reading (at most 3) holds together with
+    // the plain shape: SHACL is a conjunction, so the plain bounds stand.
     expect(card?.singular).toBe(false);
-    // the unconstrained branch (min 0) lowers the merged minimum below 1.
-    expect(card?.required).toBe(false);
+    expect(card?.maxCount).toBe(2);
+    expect(card?.required).toBe(true);
+    expect(card?.requirement).toBe("plain");
   });
 
   it("merges multiple direct constraints, intersecting their min and max counts", () => {

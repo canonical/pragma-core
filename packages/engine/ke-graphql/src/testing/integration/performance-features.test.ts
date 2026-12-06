@@ -52,6 +52,7 @@ const countingStore = (store: Store): { store: Store; count: () => number } => {
     ...store,
     prefixes: store.prefixes,
     validation: store.validation,
+    validationMode: store.validationMode,
     describeShapes: (options) => store.describeShapes(options),
     query: ((q: SPARQL<string>) => {
       queries++;

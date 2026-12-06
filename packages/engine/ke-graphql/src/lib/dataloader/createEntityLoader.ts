@@ -64,7 +64,9 @@ const pickMostSpecificTypename = (
     // class's name makes graphql-js reject it in resolveType ("abstract type
     // resolved to non-object type"), which nulls the whole field. An entity
     // typed only as abstract classes resolves to undefined (filtered) instead.
-    if (!node || node.isAbstract) {
+    // A class with no type in the schema (not projected under mode
+    // "explicit") is passed over too, so another asserted type can answer.
+    if (!node || node.isAbstract || !mapped.nameMap.toGraphQL(uri)) {
       continue;
     }
     if (node.ancestors.length > bestDepth) {
