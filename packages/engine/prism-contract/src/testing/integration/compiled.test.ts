@@ -14,12 +14,14 @@ import { createTestStore } from "@canonical/ke/testing";
 import { compile } from "@canonical/ke-graphql";
 import { buildSchema, graphql } from "graphql";
 import { describe, expect, it } from "vitest";
-import { selectEverything } from "../../conformance/checkContractFields.js";
 import {
   CONFORMANCE_CORPUS,
   checkContractFields,
+  checkCorpusLists,
+  checkCorpusSearch,
   checkCorpusSlots,
 } from "../../conformance/index.js";
+import selectEverything from "../../conformance/selectEverything.js";
 import { readContractSdl } from "../../lib/contractSdl.js";
 import { satisfiesContract } from "../../lib/satisfiesContract.js";
 import { corpusToTurtle } from "../corpusTurtle.js";
@@ -139,6 +141,7 @@ describe("every contract field answers on the engine", () => {
             ontologyClass: "shelf:Book",
             ontologyProperty: "shelf:room",
             field: "pages",
+            search: "atlas",
           },
         ),
       ).toEqual([]);
@@ -160,6 +163,7 @@ describe("every contract field answers on the engine", () => {
             ontologyClass: "shelf:Nothing",
             ontologyProperty: "shelf:nothing",
             field: "nothing",
+            search: "nothing",
           },
         ),
       ).toEqual([
@@ -167,6 +171,7 @@ describe("every contract field answers on the engine", () => {
         "Query.ontology found nothing for the sample",
         "Query.ontologyClass found nothing for the sample",
         "Query.ontologyProperty found nothing for the sample",
+        "Query.search found nothing for the sample",
       ]);
     } finally {
       cleanup();
@@ -180,7 +185,7 @@ describe("every contract field answers on the engine", () => {
         schema: result.schema,
         contextValue: result.createContext(store),
         source: `{ node(id: "${SHELF}atlas") { _meta { slots {
-          label category description facts { name value }
+          label category description { text mentions { uri } } facts { name value }
           location { name node { uri } } parent { name value }
           status { value } version { value }
         } } } }`,
@@ -191,7 +196,7 @@ describe("every contract field answers on the engine", () => {
           slots: {
             label: "Atlas",
             category: "Book",
-            description: "Maps of every coast.",
+            description: { text: "Maps of every coast.", mentions: [] },
             facts: [
               { name: "condition", value: "worn" },
               { name: "edition", value: "3rd" },
@@ -248,6 +253,44 @@ describe("the engine answers the conformance corpus", () => {
       }
     },
   );
+
+  it("finds every search of the corpus, in its order and pages", async () => {
+    const { result, store, cleanup } = await compileCorpus();
+    try {
+      const contextValue = result.createContext(store);
+      expect(
+        await checkCorpusSearch((source, variableValues) =>
+          graphql({
+            schema: result.schema,
+            source,
+            variableValues,
+            contextValue,
+          }),
+        ),
+      ).toEqual([]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("lists superclasses, subclasses, classes and properties in their order and pages", async () => {
+    const { result, store, cleanup } = await compileCorpus();
+    try {
+      const contextValue = result.createContext(store);
+      expect(
+        await checkCorpusLists((source, variableValues) =>
+          graphql({
+            schema: result.schema,
+            source,
+            variableValues,
+            contextValue,
+          }),
+        ),
+      ).toEqual([]);
+    } finally {
+      cleanup();
+    }
+  });
 
   it("names the node and both answers when a slot differs", async () => {
     const failures = await checkCorpusSlots(async (_source, variables) =>

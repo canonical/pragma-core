@@ -26,7 +26,7 @@ describe("buildSlotsSchema", () => {
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
       });
-      const slots = buildSlotsSchema(
+      const { slots } = buildSlotsSchema(
         mapped,
         nodeInterface,
         createClassLabelLoader(),
@@ -79,7 +79,7 @@ describe("buildSlotsSchema", () => {
         name: "Node",
         fields: { uri: { type: new GraphQLNonNull(GraphQLID) } },
       });
-      const slots = buildSlotsSchema(
+      const { slots } = buildSlotsSchema(
         mapped,
         nodeInterface,
         createClassLabelLoader(),

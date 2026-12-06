@@ -9,6 +9,7 @@
  * @module shared
  */
 
+export { default as compareCodePoints } from "./compareCodePoints.js";
 export {
   COMMENT_LOCAL_NAMES,
   CONNECTION_ARGS,
@@ -23,6 +24,7 @@ export {
   GRAPHQL_TERMS,
   LABEL_LOCAL_NAMES,
   LANG_ARGS,
+  LIST_ARGS,
   OWL,
   OWL_VERSION_INFO,
   RDF,
@@ -48,5 +50,6 @@ export {
   type CustomDatatypes,
   default as isDatatypeWithin,
 } from "./isDatatypeWithin.js";
+export { default as resolveLang } from "./resolveLang.js";
 export { default as resolveShapeSpec } from "./resolveShapeSpec.js";
 export type * from "./types.js";

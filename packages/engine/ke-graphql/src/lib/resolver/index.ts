@@ -9,6 +9,7 @@
 export { coerce, mapXsdToScalar } from "./coerce.js";
 export {
   connectionFromPage,
+  connectionOfList,
   emptyConnection,
   fromBase64,
   isEntity,

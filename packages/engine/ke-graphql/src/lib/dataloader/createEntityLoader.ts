@@ -15,6 +15,7 @@ import type { Quad, Term } from "@canonical/ke";
 import DataLoader from "dataloader";
 import { isSafeIri } from "../hardening/index.js";
 import {
+  compareCodePoints,
   type EntityValue,
   type MappedIR,
   type QueryFn,
@@ -55,7 +56,9 @@ const convertToTripleValue = (
 /**
  * The type an entity is served as: of its asserted types, the most
  * specific projected concrete class that `served` lists (any, when no list
- * is given), mapped to the type name `served` gives it. Only concrete
+ * is given), the least IRI in code-point order among equally specific ones,
+ * mapped to the type name `served` gives it. Search reproduces this choice in
+ * its query, so the two must change together. Only concrete
  * classes are valid runtime typenames (an abstract class's name makes
  * graphql-js reject it in resolveType), and a class with no type in the
  * schema (not projected under mode "explicit") is passed over, so another
@@ -67,6 +70,7 @@ const pickTypename = (
   served: ReadonlyMap<string, string> | undefined,
 ): string | undefined => {
   let best: string | undefined;
+  let bestUri = "";
   let bestDepth = -1;
   for (const uri of typeUris) {
     const node = mapped.ir.classes.get(uri);
@@ -74,8 +78,13 @@ const pickTypename = (
     if (!node || node.isAbstract || !mapped.nameMap.toGraphQL(uri) || !name) {
       continue;
     }
-    if (node.ancestors.length > bestDepth) {
-      bestDepth = node.ancestors.length;
+    const depth = node.ancestors.length;
+    if (
+      depth > bestDepth ||
+      (depth === bestDepth && compareCodePoints(uri, bestUri) < 0)
+    ) {
+      bestDepth = depth;
+      bestUri = uri;
       best = name;
     }
   }

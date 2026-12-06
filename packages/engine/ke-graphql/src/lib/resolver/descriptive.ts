@@ -39,6 +39,7 @@
 
 import {
   COMMENT_LOCAL_NAMES,
+  compareCodePoints,
   DEFINITION_LOCAL_NAMES,
   type GraphqlClassOverlay,
   getLocalName,
@@ -311,10 +312,11 @@ const tagMatches = (tag: string, want: string): boolean =>
   tag !== "" && tag.toLowerCase() === want.toLowerCase();
 
 /**
- * The lexicographically smallest item by `key`, or undefined for an empty
- * list. Lexicographic-least (not first-encountered) because CONSTRUCT result
- * order is not guaranteed: a multi-valued predicate must answer the same value
- * on every request.
+ * The smallest item by `key` in code-point order, or undefined for an empty
+ * list. Least (not first-encountered) because CONSTRUCT result order is not
+ * guaranteed: a multi-valued predicate must answer the same value on every
+ * request. Code-point order, as the store orders strings, so search's query
+ * picks the same label.
  */
 const pickLeastBy = <T>(
   items: readonly T[],
@@ -324,7 +326,7 @@ const pickLeastBy = <T>(
   let bestKey = "";
   for (const item of items) {
     const candidate = key(item);
-    if (best === undefined || candidate < bestKey) {
+    if (best === undefined || compareCodePoints(candidate, bestKey) < 0) {
       best = item;
       bestKey = candidate;
     }

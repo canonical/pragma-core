@@ -58,7 +58,9 @@ export const corpusToTurtle = (corpus: ConformanceCorpus): string => {
     );
   }
   for (const node of corpus.nodes) {
-    lines.push(`<${node.iri}> a <${node.type}> .`);
+    for (const type of node.types ?? [node.type]) {
+      lines.push(`<${node.iri}> a <${type}> .`);
+    }
     for (const [predicate, values] of Object.entries(node.values)) {
       for (const value of values) {
         lines.push(`<${node.iri}> <${predicate}> ${object(value)} .`);

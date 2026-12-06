@@ -557,14 +557,36 @@ describe("the compiled schema", async () => {
     return result.data as Record<string, any>;
   }
 
-  /** The field a property answers to on a class, and whether it is single. */
+  /**
+   * The field a property answers to on a class, and whether it is single,
+   * read through every page of the class's properties.
+   */
   async function fieldOf(cls: string, property: string) {
-    const data = await query(
-      `{ ontologyClass(uri: "${cls}") { properties { name singular property { uri } } } }`,
-    );
-    return data.ontologyClass.properties.find(
-      (entry: { property: { uri: string } }) => entry.property.uri === property,
-    ) as { name: string; singular: boolean };
+    const entries: {
+      name: string;
+      singular: boolean;
+      property: { uri: string };
+    }[] = [];
+    let after: string | null = null;
+    do {
+      const data = await query(
+        `{ ontologyClass(uri: "${cls}") { properties(first: 100, after: ${JSON.stringify(after)}) {
+          edges { node { name singular property { uri } } }
+          pageInfo { hasNextPage endCursor }
+        } } }`,
+      );
+      const page = data.ontologyClass.properties;
+      entries.push(
+        ...page.edges.map(
+          (edge: { node: (typeof entries)[number] }) => edge.node,
+        ),
+      );
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (after !== null);
+    return entries.find((entry) => entry.property.uri === property) as {
+      name: string;
+      singular: boolean;
+    };
   }
 
   it("compiles with the shapes loaded and no error-level diagnostic", () => {

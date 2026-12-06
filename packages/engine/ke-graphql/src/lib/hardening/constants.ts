@@ -28,6 +28,14 @@ export const MAX_PAGE_SIZE = 100;
 export const DEFAULT_MAX_QUERY_DEPTH = 20;
 
 /**
+ * Default maximum `search` selections per operation enforced by the HTTP
+ * layer's search-limit rule. One search reads every instance's label and
+ * description in the store, so this bounds the store work one request can
+ * ask for; it is an engine limit, not a rule of the contract.
+ */
+export const DEFAULT_MAX_SEARCHES = 1;
+
+/**
  * Default maximum entries per process-lifetime loader cache (LRU) when
  * `loaderCache: "process"` is used. Bounds memory: enumerating distinct entity
  * IDs (misses are cached too) can't grow the caches without limit. Evicted

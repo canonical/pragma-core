@@ -121,6 +121,23 @@ describe("request handling", () => {
     expect(json.errors[0]?.message).toMatch(/maximum depth/);
   });
 
+  it("rejects more search selections than maxSearches, one by default (hardening)", async () => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const twice = `{ a: search(text: "w") { edges { cursor } } b: search(text: "x") { edges { cursor } } }`;
+    const response = await handler(post({ query: twice }));
+    expect(response.status).toBe(400);
+    const json = (await response.json()) as { errors: { message: string }[] };
+    expect(json.errors[0]?.message).toBe(
+      "Query selects search 2 times; at most 1 allowed",
+    );
+    const { handler: open } = await setupHandler(
+      MINIMAL_TTL,
+      {},
+      { maxSearches: 0 },
+    );
+    expect((await open(post({ query: twice }))).status).toBe(200);
+  });
+
   it("filters a SPARQL-injection attempt in a uri argument to null (hardening)", async () => {
     const { handler } = await setupHandler(MINIMAL_TTL);
     const response = await handler(
