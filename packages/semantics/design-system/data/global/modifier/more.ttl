@@ -5,4 +5,5 @@
 ds:global.modifier.more a ds:ModeModifier;
     ds:name "More";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.contrast.

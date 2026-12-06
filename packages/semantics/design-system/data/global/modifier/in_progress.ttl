@@ -5,4 +5,5 @@
 ds:global.modifier.in_progress a ds:SemanticModifier;
     ds:name "In Progress";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.lifecycle.

@@ -5,4 +5,5 @@
 ds:global.modifier.deutan a ds:ModeModifier;
     ds:name "Deutan";
     ds:summary "";
+    ds:sort 3.0;
     ds:modifierFamily ds:global.modifier_family.color_vision.

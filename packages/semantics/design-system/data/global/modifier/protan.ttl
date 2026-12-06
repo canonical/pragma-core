@@ -5,4 +5,5 @@
 ds:global.modifier.protan a ds:ModeModifier;
     ds:name "Protan";
     ds:summary "";
+    ds:sort 2.0;
     ds:modifierFamily ds:global.modifier_family.color_vision.
