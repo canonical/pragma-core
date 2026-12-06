@@ -13,18 +13,19 @@
 # properties by owl:ObjectProperty or owl:DatatypeProperty, and a property's
 # place by rdfs:domain and rdfs:range.
 #
-# Every statement here is true of Schema.org 30.1 as a whole:
+# Every statement here is true of Schema.org 30.1 as a whole. The rule:
 #   - a property is a datatype property when every class in its
 #     rangeIncludes is a data type (Text, Number, Date, DateTime), and an
 #     object property when every one is a class of things;
-#   - rdfs:domain is stated when the property's domainIncludes is one class,
-#     or when every class in it is a subclass of the one stated (isVariantOf:
-#     Product and ProductModel, which is a Product);
-#   - rdfs:range likewise;
+#   - rdfs:domain is the nearest Schema.org class that is, or is a superclass
+#     of, every class in the property's domainIncludes, and rdfs:range the
+#     same for rangeIncludes when those are classes of things (brand: Brand
+#     and Organization, so Thing);
 #   - owl:inverseOf repeats a published schema:inverseOf.
-# A property whose range mixes data types and classes, or whose domain or
-# range is several classes, is typed or placed for this catalogue in
-# catalogue.ttl instead.
+# The engine reads one rdfs:domain and one rdfs:range per property (with two,
+# it puts the field on both classes, and takes whichever range it reads
+# first), so where catalogue.ttl narrows a property's domain, range or kind
+# for this catalogue, this file leaves that statement to it.
 # ═══════════════════════════════════════════════════════════════
 
 # ── Classes ──
@@ -45,21 +46,23 @@ schema:ItemAvailability a owl:Class .
 # ── Datatype properties ──
 
 schema:name          a owl:DatatypeProperty ; rdfs:domain schema:Thing .
-schema:sku           a owl:DatatypeProperty .
+schema:description   rdfs:domain schema:Thing .
+schema:sku           a owl:DatatypeProperty ; rdfs:domain schema:Thing .
 schema:releaseDate   a owl:DatatypeProperty ; rdfs:domain schema:Product .
+schema:color         a owl:DatatypeProperty ; rdfs:domain schema:Product .
+schema:variesBy      rdfs:domain schema:ProductGroup .
 schema:price         a owl:DatatypeProperty .
 schema:priceCurrency a owl:DatatypeProperty .
 schema:validFrom     a owl:DatatypeProperty .
 schema:reviewBody    a owl:DatatypeProperty ; rdfs:domain schema:Review .
 schema:ratingValue   a owl:DatatypeProperty ; rdfs:domain schema:Rating .
 schema:bestRating    a owl:DatatypeProperty ; rdfs:domain schema:Rating .
-schema:color         a owl:DatatypeProperty ; rdfs:domain schema:Product .
 
 # ── Object properties ──
 
-schema:brand        a owl:ObjectProperty .
+schema:brand        a owl:ObjectProperty ; rdfs:domain schema:Thing ; rdfs:range schema:Thing .
 schema:manufacturer a owl:ObjectProperty ; rdfs:domain schema:Product ; rdfs:range schema:Organization .
-schema:isVariantOf  a owl:ObjectProperty ; rdfs:domain schema:Product ; rdfs:range schema:Product ;
+schema:isVariantOf  a owl:ObjectProperty ; rdfs:domain schema:Product ;
     owl:inverseOf schema:hasVariant .
 schema:hasVariant   a owl:ObjectProperty ; rdfs:domain schema:ProductGroup ; rdfs:range schema:Product .
 schema:offers       a owl:ObjectProperty ;
