@@ -20,10 +20,16 @@ import { describe, expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../../..");
-const pragmaBin = join(repoRoot, "packages/cli/prism/src/testing/entry.ts");
+const pragmaBin = join(repoRoot, "packages/cli/pragma/src/index.ts");
 const summonCore = join(repoRoot, "packages/summon/core/dist/esm/index.js");
-const pickGen = join(here, "pickGenerator.ts");
-const installDistribution = join(here, "../../testing/setupDistribution.ts");
+const pickGen = join(
+  here,
+  "../../../../prism/src/capabilities/create/pickGenerator.ts",
+);
+const installDistribution = join(
+  here,
+  "../../../scripts/installDistribution.ts",
+);
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-xbin-"));
 
 function snapshot(dir: string): Map<string, string> {

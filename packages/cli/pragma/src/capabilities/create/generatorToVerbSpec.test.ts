@@ -8,13 +8,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { CREATE_SURFACE } from "./constants.js";
-import { createVerbs } from "./create.verb.js";
+import { CREATE_SURFACE } from "../../../../prism/src/capabilities/create/constants.js";
+import { createVerbs } from "../../../../prism/src/capabilities/create/create.verb.js";
 import {
   declarativeDoc,
   generatorToParams,
   promptToParam,
-} from "./generatorToVerbSpec.js";
+} from "../../../../prism/src/capabilities/create/generatorToVerbSpec.js";
 
 describe("declarativeDoc — wizard question to help sentence", () => {
   it("strips the trailing ?/: and ends with a period", () => {

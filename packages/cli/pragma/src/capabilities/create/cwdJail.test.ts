@@ -17,8 +17,8 @@ import { existsSync, mkdtempSync, readdirSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { projectMcp } from "../../testing/helpers/projectMcp.js";
-import { createModule } from "./index.js";
+import { createModule } from "../../../../prism/src/capabilities/create/index.js";
+import { projectMcp } from "../../../../prism/src/testing/helpers/projectMcp.js";
 
 const freshDir = (tag: string): string =>
   mkdtempSync(join(tmpdir(), `pragma-cwdjail-${tag}-`));
