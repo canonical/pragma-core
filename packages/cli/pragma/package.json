@@ -60,7 +60,7 @@
     "@canonical/summon-package": "^0.51.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@canonical/anatomy-dsl": "^0.51.0",
     "@canonical/biome-config": "^0.51.0",
     "@canonical/code-standards": "^0.51.0",
