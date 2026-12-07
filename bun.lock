@@ -22,10 +22,10 @@
       "name": "@canonical/biome-config",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
       },
       "peerDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
       },
     },
     "configs/renovate": {
@@ -39,7 +39,7 @@
       "name": "@canonical/typescript-config",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "typescript": "^7.0.2",
       },
@@ -60,7 +60,7 @@
         "@canonical/summon-package": "^0.51.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/anatomy-dsl": "^0.51.0",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/code-standards": "^0.51.0",
@@ -104,7 +104,7 @@
         "zod": "^4.0.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/catalogue-example": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
@@ -142,7 +142,7 @@
         "react": "^19.3.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -162,7 +162,7 @@
         "oxigraph": "^0.5.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -181,7 +181,7 @@
         "graphql": "17.1.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/ke": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
@@ -199,7 +199,7 @@
       "name": "@canonical/prism-contract",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/ke": "^0.51.0",
         "@canonical/ke-graphql": "^0.51.0",
@@ -223,7 +223,7 @@
         "graphql": "17.1.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -241,7 +241,7 @@
         "@canonical/task": "^0.51.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -278,7 +278,7 @@
       "name": "@canonical/catalogue-example",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/ke": "^0.51.0",
         "@canonical/ke-graphql": "^0.51.0",
@@ -337,7 +337,7 @@
       "name": "@canonical/product-design",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@types/node": "^26.4.1",
@@ -349,7 +349,7 @@
       "name": "@canonical/token-ontology",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/design-tokens": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
@@ -364,7 +364,7 @@
       "name": "@canonical/task",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -378,7 +378,7 @@
       "name": "@canonical/utils",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -398,7 +398,7 @@
         "@canonical/utils": "^0.51.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
         "@types/node": "^26.0.0",
@@ -413,7 +413,7 @@
         "@canonical/utils": "^0.51.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -442,7 +442,7 @@
         "react": "^19.3.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -463,7 +463,7 @@
         "@canonical/task": "^0.51.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -480,7 +480,7 @@
         "@canonical/utils": "^0.51.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/summon-core": "^0.51.0",
         "@canonical/task": "^0.51.0",
@@ -509,7 +509,7 @@
         "colorjs.io": "^0.7.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -526,7 +526,7 @@
         "terrazzo-lsp-install-vscode": "./install.mjs",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/terrazzo-lsp": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
@@ -544,7 +544,7 @@
         "@canonical/token-types": "^0.51.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@canonical/webarchitect": "^0.51.0",
@@ -558,7 +558,7 @@
       "name": "@canonical/design-tokens",
       "version": "0.51.0",
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/terrazzo-plugin-css": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
@@ -593,7 +593,7 @@
         "commander": "^15.0.0",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.9",
+        "@biomejs/biome": "2.6.10",
         "@canonical/biome-config": "^0.51.0",
         "@canonical/typescript-config": "^0.51.0",
         "@types/json-schema": "^7.0.15",
@@ -705,27 +705,27 @@
 
     "@bcoe/v8-coverage": ["@bcoe/v8-coverage@1.0.2", "", {}, "sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA=="],
 
-    "@biomejs/biome": ["@biomejs/biome@2.6.9", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.9", "@biomejs/cli-android-x64": "2.6.9", "@biomejs/cli-darwin-arm64": "2.6.9", "@biomejs/cli-darwin-x64": "2.6.9", "@biomejs/cli-linux-arm64": "2.6.9", "@biomejs/cli-linux-arm64-musl": "2.6.9", "@biomejs/cli-linux-x64": "2.6.9", "@biomejs/cli-linux-x64-musl": "2.6.9", "@biomejs/cli-win32-arm64": "2.6.9", "@biomejs/cli-win32-x64": "2.6.9" }, "bin": { "biome": "bin/biome" } }, "sha512-RelCBDzTXu4DBU8c35P4iMrDO80SUjW0OgjDA7CT1z3UcCU5IclWTZ2XnMelI4frQL//xg2K2BQxAhcOKxdPQA=="],
+    "@biomejs/biome": ["@biomejs/biome@2.6.10", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.10", "@biomejs/cli-android-x64": "2.6.10", "@biomejs/cli-darwin-arm64": "2.6.10", "@biomejs/cli-darwin-x64": "2.6.10", "@biomejs/cli-linux-arm64": "2.6.10", "@biomejs/cli-linux-arm64-musl": "2.6.10", "@biomejs/cli-linux-x64": "2.6.10", "@biomejs/cli-linux-x64-musl": "2.6.10", "@biomejs/cli-win32-arm64": "2.6.10", "@biomejs/cli-win32-x64": "2.6.10" }, "bin": { "biome": "bin/biome" } }, "sha512-cpdkEmVimYKUOu9GtaDQs7HEPLknqyfBzlBONfkI05VGR7WkL0kTdQ9Fy/dl7S7Do8KDE3dxO7BJx4teWQRwoQ=="],
 
-    "@biomejs/cli-android-arm64": ["@biomejs/cli-android-arm64@2.6.9", "", { "os": "android", "cpu": "arm64" }, "sha512-/3Aj5aiG+Iz8yDBJJb/GFDsptr9ONk3n1wZUIERuU+pVXMIslBaOnrTYJI5QVVXZ9jE494myQHiIvFrjQCBYeQ=="],
+    "@biomejs/cli-android-arm64": ["@biomejs/cli-android-arm64@2.6.10", "", { "os": "android", "cpu": "arm64" }, "sha512-VSeOiWI6nIKfqUnwTE9PIA5pzzVt/HGeYR+XR/sKZS2IK6Ow8XrHnYr21/G8gv49qKyJMIVGBg7LSQ+haYTLEQ=="],
 
-    "@biomejs/cli-android-x64": ["@biomejs/cli-android-x64@2.6.9", "", { "os": "android", "cpu": "x64" }, "sha512-erjbUpD9KJhzTsGHY9oStJ1bSiUJ1ikUXgdr0iOFoIAMiKqW+GdVdEqAlEyqiZA6CBiFqf2fV+g0AVl3hYOuYg=="],
+    "@biomejs/cli-android-x64": ["@biomejs/cli-android-x64@2.6.10", "", { "os": "android", "cpu": "x64" }, "sha512-2fDzSCkXkD3QdLP3KXVrZd9ZYzCf3RF4c1fJ8enTdBqo8osd4pxEgBOVdema45OXUqd2ETI9xMCAj4/jdv05Pw=="],
 
-    "@biomejs/cli-darwin-arm64": ["@biomejs/cli-darwin-arm64@2.6.9", "", { "os": "darwin", "cpu": "arm64" }, "sha512-fO67s0SF+lKGhNPQ7jUXiz0yXGl/1Qm3XTIn/4Hd2Z2z3ewQMrotWIMVdIPxZAgLJdQtRLBOzgsTRzTl981yWA=="],
+    "@biomejs/cli-darwin-arm64": ["@biomejs/cli-darwin-arm64@2.6.10", "", { "os": "darwin", "cpu": "arm64" }, "sha512-BHQz2DiXPM8V5B+Mj2cp9+Jva1iMXARf3now7eCy78gtKweKWThvoBxGwWnRRaGtChVasZiKbOwKKfsie8tlBA=="],
 
-    "@biomejs/cli-darwin-x64": ["@biomejs/cli-darwin-x64@2.6.9", "", { "os": "darwin", "cpu": "x64" }, "sha512-RdjT3Z6dLlii0x6EroncTp9jg38FMx2R1aeaaU4BbZ4//3TJ2mA2R39KMIrZYxHdHXcfv9X2V5hwKkXhg08w/g=="],
+    "@biomejs/cli-darwin-x64": ["@biomejs/cli-darwin-x64@2.6.10", "", { "os": "darwin", "cpu": "x64" }, "sha512-CbTvsWg1vO4d1Kqtik17RuRdkOkgcqfKvPfdfZa0LzSjexNNr4Jxlqu0T82htFhWwfApNKCmM3BzhJBThY+j5Q=="],
 
-    "@biomejs/cli-linux-arm64": ["@biomejs/cli-linux-arm64@2.6.9", "", { "os": "linux", "cpu": "arm64" }, "sha512-x73OpQSuQLuvNfzXWEjf0mK95NxlJQX4eG/jmuSrGWOz+/jcLUE4N/21yBu3n0X+wa8bJ3NsWNvmNacLnyc2CQ=="],
+    "@biomejs/cli-linux-arm64": ["@biomejs/cli-linux-arm64@2.6.10", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-mgdDObU9esnB4LHDTeHW5rNY97L0cnSBhgz3aVn3xN452kOUJ8aDfEDVdYxzrEL43ifkPFG8IYXvrJS93z9VlQ=="],
 
-    "@biomejs/cli-linux-arm64-musl": ["@biomejs/cli-linux-arm64-musl@2.6.9", "", { "os": "linux", "cpu": "arm64" }, "sha512-qoG0R5MhJ8VFozVFZQC42V3qCI1TInDhL/YcPPg0oTzfv3vuh0ZDXj+2nNahq8gboHUMv7MWpGjRDLhpQatJ+A=="],
+    "@biomejs/cli-linux-arm64-musl": ["@biomejs/cli-linux-arm64-musl@2.6.10", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-7FQYizRztwR3EKHB5KvT5EsFaql3QRjebOzI7yM896Kt5dVa+bYNqK8wEXWD/sSaQr0p9Acj60w10Dw47OSb/g=="],
 
-    "@biomejs/cli-linux-x64": ["@biomejs/cli-linux-x64@2.6.9", "", { "os": "linux", "cpu": "x64" }, "sha512-uVrqS0HDjRzFlx88ZpfmlZvJ+xIwTU+110vunzrYvZQ5OqXl/1ugMTNvAs61hejH7jh7iequKJwagRVarrYcSQ=="],
+    "@biomejs/cli-linux-x64": ["@biomejs/cli-linux-x64@2.6.10", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-GcVJ9SJjWBMQUgwn+VQwEzN5mlKk/XQRlK+Bunu25FohZOtr9wtygIKQSS+9ChWoauUbN/4Y/nFTltng5XghRA=="],
 
-    "@biomejs/cli-linux-x64-musl": ["@biomejs/cli-linux-x64-musl@2.6.9", "", { "os": "linux", "cpu": "x64" }, "sha512-o73Sk1hCbGOFOrDlxtpHGIubnLwMXscT32+ujMwUyq9o0f4onxO7OznzkFgcZGbwKy1R3ohroOkqZDXqj1u29g=="],
+    "@biomejs/cli-linux-x64-musl": ["@biomejs/cli-linux-x64-musl@2.6.10", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-stw0eamOkE2DJc3WwuC1KEBo9PGPmE6TJf/1ZHNXfR7JWYgspfRA9WimmFG1Nua2QWQP9+t2znkJfRFKamDLGw=="],
 
-    "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.9", "", { "os": "win32", "cpu": "arm64" }, "sha512-4yvNG4nQGJsJA/PTVAt8IBFXvY6hXk4UdjtPlTf4QTMIjH7ysOwBew78bKThkRv1eyRwH2mGLIk4lAZp8tfAdw=="],
+    "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.10", "", { "os": "win32", "cpu": "arm64" }, "sha512-Fmv2JxQbQRmx7qSMFZslzzcQVbQq4wo6wfXmql0w8AP6oa5EFPDDuh131kiGMjdmeXyxpc5l1JGhWT+tEOqgsQ=="],
 
-    "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.9", "", { "os": "win32", "cpu": "x64" }, "sha512-mwarNc4GEg5JknsRaJDyJDFr4kICD7snsGM8yYFOoIHimSU1ekWNbcZ44QDa6/30fUZC9077wbBpXE8fp03aug=="],
+    "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.10", "", { "os": "win32", "cpu": "x64" }, "sha512-JxmB7xWbMJxYhuEh/3E3GuVyp0aU1Yzw2RZDF6IstobKAlpXvh3FjBx1F6g66sETvqPuBzE6l2CNGWdptIILPA=="],
 
     "@breejs/later": ["@breejs/later@4.2.0", "", {}, "sha512-EVMD0SgJtOuFeg0lAVbCwa+qeTKILb87jqvLyUtQswGD9+ce2nB52Y5zbTF1Hc0MDFfbydcMcxb47jSdhikVHA=="],
 

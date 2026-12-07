@@ -51,7 +51,7 @@
     "test:vitest:watch": "vitest"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@canonical/biome-config": "^0.51.0",
     "@canonical/ke": "^0.51.0",
     "@canonical/ke-graphql": "^0.51.0",
