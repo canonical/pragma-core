@@ -1,6 +1,6 @@
 ---
 name: desk-triage
-description: Triage GitHub pull requests and issues by topic, review a single pull request, or produce a shortlist and reusable decision report without changing GitHub.
+description: Create a visual triage desk for a GitHub PR and issue queue, organise it by decision context, and review a shortlist without changing GitHub.
 ---
 
 # Triage a GitHub queue
@@ -8,6 +8,11 @@ description: Triage GitHub pull requests and issues by topic, review a single pu
 Use this skill for a single PR review, a PR shortlist, or an inventory of PRs and
 issues. A topic is a **decision context**: items that need similar evidence,
 reviewers, or an owner decision. Group by that, not by age or author.
+
+**The output for a queue is a populated desk**, not a Markdown report or a
+standalone HTML page. It opens from disk and has working Info, Progress, Graph,
+Topics, Reviews and Sample tabs. Use the shipped renderer in step 4. For a single
+PR without a queue, give the review directly unless the user asks for a desk.
 
 ## Boundaries
 
@@ -44,9 +49,10 @@ unavailable, say what is missing rather than claiming full coverage.
 
 ## 2. Group by topic and research what still matters
 
-Use existing topic definitions if they fit. Otherwise propose a small set from
-explicit overrides, labels, scopes, and title hints, in that order. Record why
-each item was placed. Use **Unsorted** when the placement is unclear. Do not
+Reuse the existing desk's topic rules and overrides by default. For a new desk,
+start from [the shipped topic rules](assets/desk/topic-rules.js), adapt to the
+queue, and use explicit overrides, labels or authors, scopes, then title hints.
+Record why each item was placed. Use **Unsorted** when placement is unclear. Do not
 infer disposition from a label, age, or title. Read dependencies base-first;
 flag missing, circular, or cross-topic dependencies rather than inventing an order.
 For an unfamiliar queue, try a small sample across different topics before
@@ -76,12 +82,12 @@ out contradictory evidence and distinguish PR failures from stale-base or shared
 CI failures. Check which heads were actually reviewed. Do not present a green
 check from an older head or base as current validation.
 
-## 4. Hand off a decision report
+## 4. Build and verify the visual desk
 
 Lead with scope and coverage, then a ranked table when a shortlist was requested.
 Group the inventory by topic. Per researched item, make the recommendation and
 its reason visible without expanding the evidence. Use **Merge**, **Request
-Changes**, **Close**, **Keep Open**, or **Needs Decision** as applicable. Keep
+Changes**, **Reroute**, **Close**, **Keep Open**, or **Needs Decision** as applicable. Keep
 observed GitHub state and maintainer decisions separate from recommendations.
 
 For items that remain open, record three separate fields: **next step**, **owner**,
@@ -90,10 +96,28 @@ never invent a person or date, or assume the author is the owner. Name the gate
 for a conditional merge or close and keep follow-up issue coverage visible.
 Record repeatable lessons as candidate rules outside individual recommendations.
 
-Return Markdown by default. For an offline report, read
-[the output contract](references/report.md) and copy
-[the HTML starter](assets/triage.html) to the requested location. Preserve the
-existing desk navigation if adding a tab by request. Replace all example data;
-the starter is not a second inventory. Include full reviews where requested,
-collapsible by PR, numbered section, and issue severity. State what was not
-verified and that nothing on GitHub changed.
+Before writing, find the requested desk or use `triage-desk/` in the current
+project for a new desk. Read [the desk data contract](references/report.md) and
+write one run JSON for the fetched inventory, edges, research, and reviews.
+Do not put invented research on unreviewed items. Surface conflicting Topics
+and Reviews recommendations with both sources and the reviewed head/base;
+do not let a shortlist silently replace a maintainer ruling.
+
+Materialize the desk using the installed skill's renderer (Node.js is only needed
+to create the files, not open them):
+
+```bash
+node <skill-folder>/assets/render-desk.mjs triage-run.json triage-desk
+```
+
+The renderer refuses an existing directory. For a refresh to a desk produced by
+this skill, compare the old and new runs and use `--refresh` to update only
+the saved data; preserve tabs, theme, decisions, topic rules and overrides.
+If the existing desk uses a different data format, keep it intact and offer a
+sibling desk.
+
+Before handing off, open `index.html` from the output folder and check all six
+tabs. On a populated desk, verify a graph edge, repository/kind/mergeability
+filters, a researched item's decision and evidence layers, and a shortlist link
+that opens the nested review. Check phone width and both desk themes. Link the
+working desk, state what is missing, and confirm nothing on GitHub changed.
