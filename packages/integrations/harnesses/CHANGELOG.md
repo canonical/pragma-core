@@ -3,6 +3,45 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/harnesses
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Bug Fixes
+
+* **pragma-cli,harnesses:** resolves the VS Code setup review follow-ups ([#233](https://github.com/canonical/pragma-core/issues/233)) ([324582b](https://github.com/canonical/pragma-core/commit/324582b94f430f01dc8c720265d06d2cb162354c))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/harnesses
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/harnesses
+
+
+
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+**Note:** Version bump only for package @canonical/harnesses
+
+
+
+
+
 # [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
 
 **Note:** Version bump only for package @canonical/harnesses

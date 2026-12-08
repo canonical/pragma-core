@@ -1,0 +1,1079 @@
+@prefix ds:      <https://ds.canonical.com/> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+# A token binding's style key and interaction state are anatomy terms, reused
+# rather than minted as ds: twins (see ontology.ttl, section 8).
+@prefix anatomy: <https://anatomy.canonical.com/> .
+
+# ═══════════════════════════════════════════════════════════════
+# SHACL SHAPES FOR THE DESIGN SYSTEM ONTOLOGY
+# ═══════════════════════════════════════════════════════════════
+#
+# What a valid block, modifier, tier and their neighbours look like.
+# Semantic definitions live in ontology.ttl; constraints live here.
+#
+# Every requirement comes from the ontology itself: a definition or an
+# acceptance criterion in ontology.ttl, or its rdfs:range and
+# owl:FunctionalProperty axioms. Nothing is required here only because
+# today's data happens to have it, and nothing is added for the sake of a
+# tool that reads these shapes.
+#
+# Cardinality:
+#   sh:maxCount 1 — only where the ontology says "at most one": an
+#                owl:FunctionalProperty axiom, or a definition that says so.
+#                Where a shape states no maximum, a reader keeps the
+#                property's own default.
+#   sh:minCount 1 — only where a definition or an acceptance criterion says
+#                the value is carried. The one exception is ds:name: the
+#                ontology calls it "the primary identifier" without saying it
+#                is mandatory, and it is required, at violation severity, on
+#                the classes where every instance has one.
+#
+# Severity:
+#   sh:Violation (the default) — stated by the ontology and met by every
+#                instance in data/ today. The package test fails on it, so a
+#                sync from the source document that breaks one fails CI.
+#   sh:Warning — stated by the ontology but not yet met by the data, or a
+#                reading of the ontology that no data tests yet. The package
+#                test prints these and passes. A warning states no
+#                cardinality to a reader that derives a schema from shapes.
+#
+# Presentation: sh:name, sh:order and sh:group say how a property is shown
+# on a page, a card or a table. They do not validate anything. The groups
+# are declared once, below, and shared by every shape.
+#
+# Shapes:
+#   UIBlockShape         — name, tier, documentation, structure, lifecycle
+#   SubcomponentShape    — its parent component, standalone
+#   LayoutShape          — grid, domain, grid areas, target devices
+#   ModifierShape        — name, family
+#   ModifierFamilyShape  — name, modifier type, values, tier
+#   TierShape            — name, sort
+#   StateShape           — name, tier
+#   ConceptShape         — name, content, concept type, tier
+#   ConceptTypeShape     — name
+#   TagShape             — name, category, apply and remove guidance
+#   TagCategoryShape     — name, sort
+#   PropertyShape        — a block's configurable property
+#   ChangeLogEntryShape  — a dated change record
+#   TokenBindingShape    — the derived (block, node, key, state, rank) record
+#   DeclaredClassShape   — every design-system class an instance is typed with
+# ═══════════════════════════════════════════════════════════════
+
+# ───────────────────────────────────────────────────────────────
+# PROPERTY GROUPS
+# ───────────────────────────────────────────────────────────────
+
+ds:property_group.identity a sh:PropertyGroup ;
+    rdfs:label "Identity"@en ;
+    sh:order 1 .
+
+ds:property_group.documentation a sh:PropertyGroup ;
+    rdfs:label "Documentation"@en ;
+    sh:order 2 .
+
+ds:property_group.structure a sh:PropertyGroup ;
+    rdfs:label "Structure"@en ;
+    sh:order 3 .
+
+ds:property_group.design a sh:PropertyGroup ;
+    rdfs:label "Design"@en ;
+    sh:order 4 .
+
+ds:property_group.lifecycle a sh:PropertyGroup ;
+    rdfs:label "Lifecycle"@en ;
+    sh:order 5 .
+
+# ───────────────────────────────────────────────────────────────
+# UI BLOCK (and so Component, Pattern, Layout, Subcomponent, Group, Variant)
+# ───────────────────────────────────────────────────────────────
+
+ds:UIBlockShape a sh:NodeShape ;
+    sh:targetClass ds:UIBlock ;
+    rdfs:label "UI Block Shape" ;
+    skos:definition "What every component, pattern, layout, subcomponent, group and variant carries." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A block needs a name, as non-empty text." ;
+    ] ;
+
+    # "Has to be mandatory and singular", and owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:tier ;
+        sh:name "Tier"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class ds:Tier ;
+        sh:message "A block needs exactly one tier, and it must be one of the design system's tiers." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:summary ;
+        sh:name "Summary"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 3 ;
+        sh:datatype xsd:string ;
+        sh:message "A block's summary must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:usage ;
+        sh:name "Usage"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 4 ;
+        sh:datatype xsd:string ;
+        sh:message "A block's usage must be text, in Markdown." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:guidelines ;
+        sh:name "Guidelines"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 5 ;
+        sh:datatype xsd:string ;
+        sh:message "A block's guidelines must be text." ;
+    ] ;
+
+    # The ontology says a parent reference must name a ds:Component. Today
+    # many subcomponents name a pattern or another subcomponent as their
+    # parent, so this is a warning until the source is fixed.
+    sh:property [
+        sh:path ds:parentComponent ;
+        sh:name "Parent"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 6 ;
+        sh:class ds:Component ;
+        sh:severity sh:Warning ;
+        sh:message "A block's parent should be a component." ;
+    ] ;
+
+    # The ontology says a subcomponent reference must name a ds:Subcomponent.
+    # Today some components and layouts list other components or layouts
+    # here, so this is a warning until the source is fixed.
+    sh:property [
+        sh:path ds:hasSubcomponent ;
+        sh:name "Subcomponents"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 7 ;
+        sh:class ds:Subcomponent ;
+        sh:severity sh:Warning ;
+        sh:message "A block's subcomponents should each be a subcomponent." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:hasModifierFamily ;
+        sh:name "Modifier families"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 8 ;
+        sh:class ds:ModifierFamily ;
+        sh:message "A block's modifier families must each be a modifier family." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:hasProperty ;
+        sh:name "Properties"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 9 ;
+        sh:class ds:Property ;
+        sh:message "A block's properties must each be a property record." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:inheritsFrom ;
+        sh:name "Inherits from"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 10 ;
+        sh:class ds:UIBlock ;
+        sh:message "A block can only inherit from another block." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:specializedBy ;
+        sh:name "Specialised by"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 10.5 ;
+        sh:class ds:UIBlock ;
+        sh:message "A block can only be specialised by another block." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:variantOf ;
+        sh:name "Variant of"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 11 ;
+        sh:class ds:UIBlock ;
+        sh:message "A block can only be a variant of another block." ;
+    ] ;
+
+    # The range of hasVariant is ds:UIBlock. Every variant meets it today, but
+    # the source table can type a block with a kind the ontology does not
+    # declare (it already types two as ds:View), so this is a warning until
+    # every kind it uses is declared.
+    sh:property [
+        sh:path ds:hasVariant ;
+        sh:name "Variants"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 11.5 ;
+        sh:class ds:UIBlock ;
+        sh:severity sh:Warning ;
+        sh:message "A block's variants should each be a block." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:anatomyDsl ;
+        sh:name "Anatomy"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 12 ;
+        sh:datatype xsd:string ;
+        sh:message "A block's anatomy must be Anatomy DSL YAML text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:anatomyClassic ;
+        sh:name "Classic anatomy"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 12.5 ;
+        sh:datatype xsd:string ;
+        sh:message "A block's classic anatomy must be text." ;
+    ] ;
+
+    # The ontology asks for "a valid URL pointing to the Figma design file";
+    # the host and path below are a reading of that, and no block has a Figma
+    # link yet to test it, so it is a warning.
+    sh:property [
+        sh:path ds:figmaLink ;
+        sh:name "Figma"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 13 ;
+        sh:pattern "^https://([a-z0-9-]+\\.)*figma\\.com/" ;
+        sh:severity sh:Warning ;
+        sh:message "A block's Figma link should be an https URL on figma.com." ;
+    ] ;
+
+    # The ontology types the link as xsd:anyURI; the sync writes plain text.
+    sh:property [
+        sh:path ds:figmaLink ;
+        sh:datatype xsd:anyURI ;
+        sh:severity sh:Warning ;
+        sh:message "A block's Figma link should be typed as a URL (xsd:anyURI), not plain text." ;
+    ] ;
+
+    # owl:FunctionalProperty. The range is ds:SemverString, a restriction of
+    # xsd:string by the pattern below, so the pattern is checked and either
+    # datatype is accepted.
+    sh:property [
+        sh:path ds:version ;
+        sh:name "Version"@en ;
+        sh:group ds:property_group.lifecycle ;
+        sh:order 14 ;
+        sh:maxCount 1 ;
+        sh:nodeKind sh:Literal ;
+        sh:pattern "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$" ;
+        sh:message "A block has at most one version, written as a semantic version (MAJOR.MINOR.PATCH)." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:documentationStage ;
+        sh:name "Documentation stage"@en ;
+        sh:group ds:property_group.lifecycle ;
+        sh:order 15 ;
+        sh:class ds:Tag ;
+        sh:message "A block's documentation stage must be a tag." ;
+    ] ;
+
+    # The ontology names the facet, not the category's IRI, which the sync
+    # generates from the source table's name; a warning, so a renamed
+    # category is reported rather than failing every block.
+    sh:property [
+        sh:path ds:documentationStage ;
+        sh:node ds:DocumentationStageTagShape ;
+        sh:severity sh:Warning ;
+        sh:message "A block's documentation stage should be a tag of the documentation-status category." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:changeLog ;
+        sh:name "Change log"@en ;
+        sh:group ds:property_group.lifecycle ;
+        sh:order 16 ;
+        sh:class ds:ChangeLogEntry ;
+        sh:message "A block's change log must hold change log entries." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:decisionLog ;
+        sh:name "Decision log"@en ;
+        sh:group ds:property_group.lifecycle ;
+        sh:order 17 ;
+        sh:datatype xsd:string ;
+        sh:message "A block's decision log must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:hasTokenBinding ;
+        sh:name "Token bindings"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 18 ;
+        sh:class ds:TokenBinding ;
+        sh:message "A block's token bindings must be token binding records." ;
+    ] .
+
+# A documentation stage is one facet of the tag vocabulary: a tag whose
+# category is the documentation-status category. Referenced from
+# UIBlockShape; it targets nothing on its own.
+ds:DocumentationStageTagShape a sh:NodeShape ;
+    rdfs:label "Documentation Stage Tag Shape" ;
+    skos:definition "A tag in the documentation-status category." ;
+    sh:property [
+        sh:path ds:category ;
+        sh:hasValue ds:tagcategory.design--documentation-status ;
+        sh:message "A documentation stage should be a tag of the documentation-status category." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# SUBCOMPONENT
+# ───────────────────────────────────────────────────────────────
+
+ds:SubcomponentShape a sh:NodeShape ;
+    sh:targetClass ds:Subcomponent ;
+    rdfs:label "Subcomponent Shape" ;
+    skos:definition "A named part of a component, and the component it belongs to." ;
+
+    # A subcomponent is "a named part of a Component"; 40 have no parent
+    # today, so this is a warning until the source is filled in.
+    sh:property [
+        sh:path ds:parentComponent ;
+        sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "A subcomponent should name the component it belongs to." ;
+    ] ;
+
+    # owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:standalone ;
+        sh:name "Standalone"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 7.5 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:boolean ;
+        sh:message "A subcomponent's standalone flag is at most one true or false." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# LAYOUT
+# ───────────────────────────────────────────────────────────────
+
+ds:LayoutShape a sh:NodeShape ;
+    sh:targetClass ds:Layout ;
+    rdfs:label "Layout Shape" ;
+    skos:definition "The grid and the information domain a layout divides space for." ;
+
+    sh:property [
+        sh:path ds:domain ;
+        sh:name "Information domain"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 12.1 ;
+        sh:datatype xsd:string ;
+        sh:message "A layout's information domain must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:grid ;
+        sh:name "Grid template"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 12.2 ;
+        sh:datatype xsd:string ;
+        sh:message "A layout's grid template must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:gridAreas ;
+        sh:name "Grid areas"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 12.3 ;
+        sh:datatype xsd:string ;
+        sh:message "A layout's grid areas must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:targetDevices ;
+        sh:name "Target devices"@en ;
+        sh:group ds:property_group.design ;
+        sh:order 12.4 ;
+        sh:datatype xsd:string ;
+        sh:message "A layout's target devices must be text." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# MODIFIER (and so its four types)
+# ───────────────────────────────────────────────────────────────
+
+ds:ModifierShape a sh:NodeShape ;
+    sh:targetClass ds:Modifier ;
+    rdfs:label "Modifier Shape" ;
+    skos:definition "A value of a modifier family." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A modifier needs a name, as non-empty text." ;
+    ] ;
+
+    # owl:FunctionalProperty. The ontology does not say a modifier must
+    # name its family, so the family is not required.
+    sh:property [
+        sh:path ds:modifierFamily ;
+        sh:name "Family"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:maxCount 1 ;
+        sh:class ds:ModifierFamily ;
+        sh:message "A modifier has at most one modifier family." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:sort ;
+        sh:name "Sort"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 3 ;
+        sh:maxCount 1 ;
+        sh:or ( [ sh:datatype xsd:decimal ] [ sh:datatype xsd:integer ] ) ;
+        sh:message "A modifier has at most one sort position, as a number." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:summary ;
+        sh:name "Summary"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 4 ;
+        sh:datatype xsd:string ;
+        sh:message "A modifier's summary must be text." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# MODIFIER FAMILY
+# ───────────────────────────────────────────────────────────────
+
+ds:ModifierFamilyShape a sh:NodeShape ;
+    sh:targetClass ds:ModifierFamily ;
+    rdfs:label "Modifier Family Shape" ;
+    skos:definition "An aspect of a block, partitioned by its modifier values, all of one modifier type." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A modifier family needs a name, as non-empty text." ;
+    ] ;
+
+    # owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:tier ;
+        sh:name "Tier"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:maxCount 1 ;
+        sh:class ds:Tier ;
+        sh:message "A modifier family has at most one tier, and it must be one of the design system's tiers." ;
+    ] ;
+
+    # owl:FunctionalProperty, and the definition names the four types. The
+    # ontology does not say a family must state its type, so it is not
+    # required.
+    sh:property [
+        sh:path ds:modifierType ;
+        sh:name "Modifier type"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 3 ;
+        sh:maxCount 1 ;
+        sh:in ( ds:ThemeModifier ds:ModeModifier ds:SurfaceModifier ds:SemanticModifier ) ;
+        sh:message "A modifier family has at most one modifier type: theme, mode, surface or semantic." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:sort ;
+        sh:name "Sort"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 4 ;
+        sh:maxCount 1 ;
+        sh:or ( [ sh:datatype xsd:decimal ] [ sh:datatype xsd:integer ] ) ;
+        sh:message "A modifier family has at most one sort position, as a number." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:summary ;
+        sh:name "Summary"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 5 ;
+        sh:datatype xsd:string ;
+        sh:message "A modifier family's summary must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:hasModifier ;
+        sh:name "Values"@en ;
+        sh:group ds:property_group.structure ;
+        sh:order 6 ;
+        sh:class ds:Modifier ;
+        sh:message "A modifier family's values must each be a modifier." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# TIER
+# ───────────────────────────────────────────────────────────────
+
+ds:TierShape a sh:NodeShape ;
+    sh:targetClass ds:Tier ;
+    rdfs:label "Tier Shape" ;
+    skos:definition "A scope level that says where blocks are intended to be used." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A tier needs a name, as non-empty text." ;
+    ] ;
+
+    # owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:sort ;
+        sh:name "Sort"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:maxCount 1 ;
+        sh:or ( [ sh:datatype xsd:decimal ] [ sh:datatype xsd:integer ] ) ;
+        sh:message "A tier has at most one sort position, as a number." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# STATE
+# ───────────────────────────────────────────────────────────────
+
+ds:StateShape a sh:NodeShape ;
+    sh:targetClass ds:State ;
+    rdfs:label "State Shape" ;
+    skos:definition "A condition of a block that changes or signals the availability, progress or history of its content." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A state needs a name, as non-empty text." ;
+    ] ;
+
+    # owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:tier ;
+        sh:name "Tier"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:maxCount 1 ;
+        sh:class ds:Tier ;
+        sh:message "A state has at most one tier, and it must be one of the design system's tiers." ;
+    ] ;
+
+    # owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:sort ;
+        sh:name "Sort"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 3 ;
+        sh:maxCount 1 ;
+        sh:or ( [ sh:datatype xsd:decimal ] [ sh:datatype xsd:integer ] ) ;
+        sh:message "A state has at most one sort position, as a number." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:summary ;
+        sh:name "Summary"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 4 ;
+        sh:datatype xsd:string ;
+        sh:message "A state's summary must be text." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# CONCEPT
+# ───────────────────────────────────────────────────────────────
+
+ds:ConceptShape a sh:NodeShape ;
+    sh:targetClass ds:Concept ;
+    rdfs:label "Concept Shape" ;
+    skos:definition "A standalone piece of documentation: a Markdown body, an optional summary, a concept type and a tier." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A concept needs a name, as non-empty text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:conceptType ;
+        sh:name "Type"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:class ds:ConceptType ;
+        sh:message "A concept's concept type must be one of the concept types." ;
+    ] ;
+
+    # The ontology says a concept carries a concept type; two do not yet.
+    sh:property [
+        sh:path ds:conceptType ;
+        sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "A concept should have a concept type." ;
+    ] ;
+
+    # A concept "carries ... a tier"; and owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:tier ;
+        sh:name "Tier"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 3 ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class ds:Tier ;
+        sh:message "A concept needs exactly one tier, and it must be one of the design system's tiers." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:summary ;
+        sh:name "Summary"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 4 ;
+        sh:datatype xsd:string ;
+        sh:message "A concept's summary must be text." ;
+    ] ;
+
+    # A concept "carries a long-form Markdown body (content)".
+    sh:property [
+        sh:path ds:content ;
+        sh:name "Content"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 5 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A concept needs a content body, as Markdown text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:knownEdgeCases ;
+        sh:name "Known edge cases"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 6 ;
+        sh:datatype xsd:string ;
+        sh:message "A concept's known edge cases note must be text." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# CONCEPT TYPE
+# ───────────────────────────────────────────────────────────────
+
+ds:ConceptTypeShape a sh:NodeShape ;
+    sh:targetClass ds:ConceptType ;
+    rdfs:label "Concept Type Shape" ;
+    skos:definition "A controlled-vocabulary classification of a concept." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A concept type needs a name, as non-empty text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:summary ;
+        sh:name "Summary"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 2 ;
+        sh:datatype xsd:string ;
+        sh:message "A concept type's summary must be text." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# TAG
+# ───────────────────────────────────────────────────────────────
+
+ds:TagShape a sh:NodeShape ;
+    sh:targetClass ds:Tag ;
+    rdfs:label "Tag Shape" ;
+    skos:definition "A controlled-vocabulary label: its name, its category, and when to apply and remove it." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A tag needs a name, as non-empty text." ;
+    ] ;
+
+    # "A Tag carries its name, category, and apply/remove guidance."
+    sh:property [
+        sh:path ds:category ;
+        sh:name "Category"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:minCount 1 ;
+        sh:class ds:TagCategory ;
+        sh:message "A tag needs a tag category." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:whenToApply ;
+        sh:name "When to apply"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 3 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A tag needs guidance text on when to apply it." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:whenToRemove ;
+        sh:name "When to remove"@en ;
+        sh:group ds:property_group.documentation ;
+        sh:order 4 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A tag needs guidance text on when to remove it." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# TAG CATEGORY
+# ───────────────────────────────────────────────────────────────
+
+ds:TagCategoryShape a sh:NodeShape ;
+    sh:targetClass ds:TagCategory ;
+    rdfs:label "Tag Category Shape" ;
+    skos:definition "A facet that groups related tags." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:message "A tag category needs a name, as non-empty text." ;
+    ] ;
+
+    # owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:sort ;
+        sh:name "Sort"@en ;
+        sh:group ds:property_group.identity ;
+        sh:order 2 ;
+        sh:maxCount 1 ;
+        sh:or ( [ sh:datatype xsd:decimal ] [ sh:datatype xsd:integer ] ) ;
+        sh:message "A tag category has at most one sort position, as a number." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# PROPERTY (a block's configurable property)
+# ───────────────────────────────────────────────────────────────
+
+ds:PropertyShape a sh:NodeShape ;
+    sh:targetClass ds:Property ;
+    rdfs:label "Property Shape" ;
+    skos:definition "A configurable property of a block, shown as a row of the block's property table." ;
+
+    sh:property [
+        sh:path ds:name ;
+        sh:name "Name"@en ;
+        sh:order 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A block property's name must be text." ;
+    ] ;
+
+    # The name is "the primary identifier"; three property rows have none.
+    sh:property [
+        sh:path ds:name ;
+        sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "A block property should have a name." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:propertyType ;
+        sh:name "Type"@en ;
+        sh:order 2 ;
+        sh:datatype xsd:string ;
+        sh:message "A block property's type must be text." ;
+    ] ;
+
+    # owl:FunctionalProperty.
+    sh:property [
+        sh:path ds:optional ;
+        sh:name "Optional"@en ;
+        sh:order 3 ;
+        sh:maxCount 1 ;
+        sh:message "A block property has at most one optional flag." ;
+    ] ;
+
+    # The ontology says true or false; the sync writes the source document's
+    # text ("true", "false", "Yes", "No").
+    sh:property [
+        sh:path ds:optional ;
+        sh:datatype xsd:boolean ;
+        sh:severity sh:Warning ;
+        sh:message "A block property's optional flag should be a boolean (true or false), not text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:defaultValue ;
+        sh:name "Default"@en ;
+        sh:order 4 ;
+        sh:datatype xsd:string ;
+        sh:message "A block property's default value must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:constraints ;
+        sh:name "Constraints"@en ;
+        sh:order 5 ;
+        sh:datatype xsd:string ;
+        sh:message "A block property's constraints must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:summary ;
+        sh:name "Summary"@en ;
+        sh:order 6 ;
+        sh:datatype xsd:string ;
+        sh:message "A block property's summary must be text." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# CHANGE LOG ENTRY
+# ───────────────────────────────────────────────────────────────
+
+ds:ChangeLogEntryShape a sh:NodeShape ;
+    sh:targetClass ds:ChangeLogEntry ;
+    rdfs:label "Change Log Entry Shape" ;
+    skos:definition "A dated record of a change to a block: timestamp, change, owner, optional GitHub link and change type." ;
+
+    # "A single dated record ... with a timestamp".
+    sh:property [
+        sh:path ds:timestamp ;
+        sh:name "Date"@en ;
+        sh:order 1 ;
+        sh:minCount 1 ;
+        sh:message "A change log entry needs a timestamp." ;
+    ] ;
+
+    # The ontology says a valid ISO-8601 dateTime; the sync writes the
+    # timestamp as plain text.
+    sh:property [
+        sh:path ds:timestamp ;
+        sh:datatype xsd:dateTime ;
+        sh:severity sh:Warning ;
+        sh:message "A change log entry's timestamp should be typed as a date and time (xsd:dateTime), not plain text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:changeType ;
+        sh:name "Type"@en ;
+        sh:order 2 ;
+        sh:datatype xsd:string ;
+        sh:message "A change log entry's change type must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:changeType ;
+        sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "A change log entry should say what type of change it records." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:change ;
+        sh:name "Change"@en ;
+        sh:order 3 ;
+        sh:datatype xsd:string ;
+        sh:message "A change log entry's change must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:change ;
+        sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "A change log entry should describe what changed." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:owner ;
+        sh:name "Owner"@en ;
+        sh:order 4 ;
+        sh:datatype xsd:string ;
+        sh:message "A change log entry's owner must be text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:owner ;
+        sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "A change log entry should name the person responsible for the change." ;
+    ] ;
+
+    # The ontology asks for "a link to a GitHub issue, PR or discussion"; the
+    # host below is a reading of that (it leaves out www.github.com), so it
+    # is a warning.
+    sh:property [
+        sh:path ds:githubLink ;
+        sh:name "GitHub"@en ;
+        sh:order 5 ;
+        sh:pattern "^https://github\\.com/" ;
+        sh:severity sh:Warning ;
+        sh:message "A change log entry's GitHub link should be an https URL on github.com." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:githubLink ;
+        sh:datatype xsd:anyURI ;
+        sh:severity sh:Warning ;
+        sh:message "A change log entry's GitHub link should be typed as a URL (xsd:anyURI), not plain text." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# TOKEN BINDING (derived by the transform, never authored)
+# ───────────────────────────────────────────────────────────────
+
+# A binding's "identity is the six-tuple (block, viaBlock, node, styleKey,
+# styleState, rank)" and it consumes "exactly one" symbol, so each part is
+# exactly one.
+ds:TokenBindingShape a sh:NodeShape ;
+    sh:targetClass ds:TokenBinding ;
+    rdfs:label "Token Binding Shape" ;
+    skos:definition "Each part of a binding's identity (block, via block, node, style key, interaction state, rank) and its consumed symbol, exactly once." ;
+
+    sh:property [
+        sh:path [ sh:inversePath ds:hasTokenBinding ] ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "A token binding belongs to exactly one block." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:viaBlock ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:nodeKind sh:IRI ;
+        sh:message "A token binding needs exactly one via block." ;
+    ] ;
+
+    # The range of viaBlock is ds:UIBlock. Every binding meets it today, but a
+    # block typed with a kind the ontology does not declare (two are typed
+    # ds:View) would fail it as soon as its anatomy yields bindings, so this
+    # is a warning until every kind the source table uses is declared.
+    sh:property [
+        sh:path ds:viaBlock ;
+        sh:class ds:UIBlock ;
+        sh:severity sh:Warning ;
+        sh:message "A token binding's via block should be a block." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:node ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A token binding needs exactly one node path, as text." ;
+    ] ;
+
+    sh:property [
+        sh:path anatomy:styleKey ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A token binding needs exactly one style key, as text." ;
+    ] ;
+
+    sh:property [
+        sh:path anatomy:styleState ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "A token binding needs exactly one interaction state, as text." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:rank ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "A token binding needs exactly one rank, a positive integer." ;
+    ] ;
+
+    sh:property [
+        sh:path ds:consumesSymbol ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:nodeKind sh:IRI ;
+        sh:message "A token binding consumes exactly one token symbol." ;
+    ] .
+
+# ───────────────────────────────────────────────────────────────
+# DECLARED CLASSES
+# ───────────────────────────────────────────────────────────────
+
+# An instance typed only with a design-system class the ontology does not
+# declare is reached by no shape above, so it is never checked. This flags
+# each such type: a value of rdf:type in the ds: namespace must be a class
+# that ontology.ttl declares.
+ds:DeclaredClassShape a sh:NodeShape ;
+    sh:targetSubjectsOf rdf:type ;
+    rdfs:label "Declared Class Shape" ;
+    skos:definition "Every design-system class an instance is typed with is declared by the ontology." ;
+    sh:property [
+        sh:path rdf:type ;
+        sh:or (
+            [ sh:class owl:Class ]
+            [ sh:not [ sh:pattern "^https://ds\\.canonical\\.com/" ] ]
+        ) ;
+        sh:severity sh:Warning ;
+        sh:message "An instance should be typed with a class the design-system ontology declares; no shape checks this one." ;
+    ] .

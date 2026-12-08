@@ -3,6 +3,72 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+### Bug Fixes
+
+* **pragma-cli:** writes the bundled graph snapshot where the distribution reads it ([#322](https://github.com/canonical/pragma-core/issues/322)) ([36d834d](https://github.com/canonical/pragma-core/commit/36d834d991a611455319a518c14d6bdfeb45bb73))
+* **pragma-cli:** writes the embedded pack where the CLI split moved it ([#323](https://github.com/canonical/pragma-core/issues/323)) ([3a4cbd3](https://github.com/canonical/pragma-core/commit/3a4cbd3539c639431d73e457238e1d4889bf196a))
+* **terrazzo-lsp:** stops tracking the generated version.json ([#316](https://github.com/canonical/pragma-core/issues/316)) ([fd6e3a0](https://github.com/canonical/pragma-core/commit/fd6e3a02451f09887620eb4e9c1840925704d4cb))
+
+### Features
+
+* **catalogue-example:** adds an example product catalogue as a graph package ([#315](https://github.com/canonical/pragma-core/issues/315)) ([34fb08b](https://github.com/canonical/pragma-core/commit/34fb08befb4d549755545f1248ca2103cf9e15dd))
+* **prism-cli,pragma-cli,ke-graphql:** adds serve and check to every distribution of the command line ([#317](https://github.com/canonical/pragma-core/issues/317)) ([99c44ae](https://github.com/canonical/pragma-core/commit/99c44ae6b39ca708cc3d529c34a782acf46c4e13))
+* **summon-monorepo:** writes workflows on pragma-core's shared CI actions instead of copying them ([#321](https://github.com/canonical/pragma-core/issues/321)) ([0c6b02c](https://github.com/canonical/pragma-core/commit/0c6b02c15cf63c40f9b9bc67318b99e92ccaaef1))
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Bug Fixes
+
+* **ci:** bumps the minor for a breaking change before 1.0.0 in pre-releases too ([#305](https://github.com/canonical/pragma-core/issues/305)) ([39c561b](https://github.com/canonical/pragma-core/commit/39c561ba400d6e222eee7939c2df679671d5b66f))
+* **pragma-cli,harnesses:** resolves the VS Code setup review follow-ups ([#233](https://github.com/canonical/pragma-core/issues/233)) ([324582b](https://github.com/canonical/pragma-core/commit/324582b94f430f01dc8c720265d06d2cb162354c))
+* **summon-application:** keeps spa-arm template comments accurate ([#232](https://github.com/canonical/pragma-core/issues/232)) ([479bf20](https://github.com/canonical/pragma-core/commit/479bf20f37d97a38c3aebc427b51789a73993f92))
+
+### Features
+
+* **design-system,code-standards:** states what a valid block, modifier and tier is as shapes ([#309](https://github.com/canonical/pragma-core/issues/309)) ([ea0a0cf](https://github.com/canonical/pragma-core/commit/ea0a0cf1487ce5ca24c4cdd593856ed7dd8fd239))
+* **summon-component:** scaffolds documented custom properties in interleaved style ([#230](https://github.com/canonical/pragma-core/issues/230)) ([1658026](https://github.com/canonical/pragma-core/commit/1658026fc7c5c9b7ea5cccd5392927544763735f))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package pragma-core
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Bug Fixes
+
+* **ci:** checks out the repository before the release checks its branch ([#301](https://github.com/canonical/pragma-core/issues/301)) ([f28ffd5](https://github.com/canonical/pragma-core/commit/f28ffd5880894ca9f485a12774d020408b13d355))
+* **ke:** fixes the findings of the SHACL validation review ([#282](https://github.com/canonical/pragma-core/issues/282)) ([0aae597](https://github.com/canonical/pragma-core/commit/0aae597bfd89b8bda02d38eb046514a456d5ae38))
+
+### Features
+
+* **code-standards:** allows tests of promised rejections by computed public types ([#286](https://github.com/canonical/pragma-core/issues/286)) ([c25b458](https://github.com/canonical/pragma-core/commit/c25b4588786892502ec66b359c9bf52d7dc686f0))
+* **design-system:** checks that the token resolver's modifiers match the graph's modifier families ([#299](https://github.com/canonical/pragma-core/issues/299)) ([36950d7](https://github.com/canonical/pragma-core/commit/36950d737cc9aeb85f910ab1ad8799535a906f75))
+* **design-system:** defines the modifier types and an entity sort order ([#288](https://github.com/canonical/pragma-core/issues/288)) ([6a3b3af](https://github.com/canonical/pragma-core/commit/6a3b3af403b43d86c33e9f10cd102531743b9f6e))
+* **design-system:** orders the block and modifier types ([#296](https://github.com/canonical/pragma-core/issues/296)) ([67db106](https://github.com/canonical/pragma-core/commit/67db10661e0501cb2b68a074247e457b00a1fa63))
+* **ke:** validates the store against SHACL shapes ([#280](https://github.com/canonical/pragma-core/issues/280)) ([18c21cb](https://github.com/canonical/pragma-core/commit/18c21cb0d2d258496e7879b94462cddfc9ed4769))
+* **product-design:** add desk-map-blocks, mapping a product's views to design-system blocks ([#283](https://github.com/canonical/pragma-core/issues/283)) ([71c12ce](https://github.com/canonical/pragma-core/commit/71c12ce406677f24a5ae7672663fb9622a1015a9))
+* **product-design:** add desk-plan-ladder, planning a product's work as a ladder ([#284](https://github.com/canonical/pragma-core/issues/284)) ([948b2cf](https://github.com/canonical/pragma-core/commit/948b2cf5a38aa0320e2f10fd846de0c3072d37fc))
+* **summon-application,pragma-cli:** brings the application templates up to date with the reference apps ([#259](https://github.com/canonical/pragma-core/issues/259)) ([7d365c8](https://github.com/canonical/pragma-core/commit/7d365c87ef2f8558eaac0aa1f7835f1bded0cd02))
+* **summon-application:** brings the React application templates to pragma-web 0.49.0 ([#290](https://github.com/canonical/pragma-core/issues/290)) ([de3c571](https://github.com/canonical/pragma-core/commit/de3c571cf7230d2108747d4c131f1f31547bbbfd))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+### Features
+
+* **product-design:** adds the product-design skills and the desk they fill ([#273](https://github.com/canonical/pragma-core/issues/273)) ([3f0af55](https://github.com/canonical/pragma-core/commit/3f0af55dd6edf49f75792e23a89a6855d00df738))
+* **summon-application,pragma-cli:** adds a Svelte application generator ([#239](https://github.com/canonical/pragma-core/issues/239)) ([c34122c](https://github.com/canonical/pragma-core/commit/c34122c202e5f5b45d7b4e1a8a6d36a942207685))
+* **summon-package,pragma-cli:** adds pragma create desk ([#274](https://github.com/canonical/pragma-core/issues/274)) ([da07832](https://github.com/canonical/pragma-core/commit/da07832b87cd1a5d64e950e20b957d0fb0eb8edc))
+
+
 # [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
 
 ### Bug Fixes

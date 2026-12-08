@@ -3,7 +3,7 @@
 `pragma` must stay fast enough that agents and humans reach for it without
 hesitation. These budgets are enforced by the protected perf tests
 (`src/testing/perf/*`), which spawn the shipped entry the way a consumer does
-(`node dist/src/bin.js`), discard warmups, and assert median/p95 against the
+(`node dist/src/index.js`), discard warmups, and assert median/p95 against the
 ceilings in `src/testing/perf/budgets.ts`. Node's own startup is INSIDE every
 sample, because the user pays it.
 
@@ -136,7 +136,7 @@ measurement: the pre-refactor tree (`2aaf368`) and this branch's tree were each
 built to their own `dist/`, and every spawn alternates arms case by case, so
 machine drift on a shared box lands on both arms equally instead of on
 whichever was measured second. 40 kept samples per cell (5 warmup rounds),
-`node dist/src/bin.js` through `spawnSync`, fresh XDG dirs, load average ~1.5.
+`node dist/src/index.js` through `spawnSync`, fresh XDG dirs, load average ~1.5.
 
 | Path | before (median) | after (median) | ceiling |
 |---|---|---|---|
@@ -486,7 +486,7 @@ indirectly — see "Durability of the ruling" at the end of this section.
 |---|---|
 | OS / CPU | Linux 6.18.44 x86_64 · Intel Core Ultra 7 165U (14 threads) · 62 GB RAM |
 | Runtime | `node` v24.18.1 (the runtime the entry ships for), `bun` 1.4.0, `vitest` 4.1.2 |
-| Artifact | `dist/src/bin.js` — the `tsc` emit from `bun run build`, spawned as `node dist/src/bin.js`, exactly as `budgets.test.ts` does |
+| Artifact | `dist/src/index.js` — the `tsc` emit from `bun run build`, spawned as `node dist/src/index.js`, exactly as `budgets.test.ts` does |
 | Embedded pack | 49 630 triples / 4 167 entities (`contentHash 83746a38…`, generated 2026-09-08) |
 | Surface | 22 capability modules (16 authored + 6 declared stories) · 42 MCP tools |
 
@@ -1063,7 +1063,7 @@ Ceilings × 1.5: 34,000 and 310,000. Warm cost of `token lookup 'color.*'`:
 
 **One looked-up entity, largest of any noun per level:** 2,425 bytes at
 `summary` (a code standard), 25,282 at `standard` (a concept), 70,097 at
-`detailed` (a block). Ceilings × 1.5: 3,700 / 38,000 / 105,000. A lookup that
+`detailed` (a block). Ceilings × 1.5: 3,700 / 38,000 / 105,000. `summary` re-measured 2026-12-01: the largest is a block, ApplicationLayout, at 4,139 bytes, so its ceiling is now 6,200. A lookup that
 declares no levels is given the canonical three with untagged expands from
 `standard`, so for it `standard` equals `detailed`; `summary` vs `detailed` per
 such noun: token 548 / 4,174, variable 393 / 4,854, tier 101 / 3,847, modifier

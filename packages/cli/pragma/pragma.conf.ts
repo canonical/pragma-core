@@ -1,27 +1,33 @@
 /**
- * The pragma distribution config — identity, default packs, and the read
- * stories those packs supply.
+ * The pragma distribution — identity, default packs, the read stories those
+ * packs supply, and the package, skills and graph snapshot it ships.
  *
- * Consumed three times: statically imported by `src/kernel/config/defaults.ts`
- * as the lowest config layer (compiled with the source — no fs), by
- * `src/capabilities/distribution.ts` (which compiles the declared stories into
- * capability modules at module load), and at build time by the bundler. A
- * NON-magic name on purpose: `findProjectConfig` only discovers
- * `pragma.config.{ts,js}`, so this file is never mistaken for a project config.
- * Validated by the same `parseRawConfig` as every layer.
+ * `distribution` (the last export) is what `src/index.ts` hands to the program;
+ * the default export is its configuration, which is also the lowest config
+ * layer, validated by the same `parseRawConfig` as every layer, and read at
+ * build time by the bundler. A NON-magic name on purpose: `findProjectConfig`
+ * only discovers `pragma.config.{ts,js}`, so this file is never mistaken for a
+ * project config.
  *
- * INERT DATA. It must never gain a value import: `src/constants.ts` statically
- * imports it to project the program's identity, so anything that runs at this
- * module's load runs on `--help`, `__complete` and `--version`. That also makes
- * the reverse edge impossible — importing `constants.js` from here is a
- * temporal-dead-zone cycle. It is also why no string below names the binary
- * except `name` itself: an `emptyRecovery.call` names a verb path, never the
- * binary, and the renderer spells it for the consuming distribution.
+ * INERT DATA. It must never gain a value import of code — only its own
+ * `package.json` and the generated snapshot's small data modules: the entry
+ * imports it statically, so anything that runs at this module's load runs on
+ * `--help`, `__complete` and `--version`. It is also why no string below names
+ * the binary except `name` itself: an `emptyRecovery.call` names a verb path,
+ * never the binary, and the renderer spells it for the consuming distribution.
  * `capabilities/lazy.test.ts` pins both halves of that.
  */
 
-import type { RawConfig } from "./src/kernel/config/types.js";
-import type { PackDefinition } from "./src/kernel/packs/types.js";
+import type {
+  Distribution,
+  DistributionConfig,
+  PackDefinition,
+} from "@canonical/prism-cli";
+import type { GeneratorDefinition } from "@canonical/summon-core";
+import pkg from "./package.json" with { type: "json" };
+import { generatorSurface } from "./src/embedded/createSurface.generated.js";
+import { manifestJson } from "./src/embedded/pack.manifest.generated.js";
+import { storiesJson } from "./src/embedded/pack.stories.generated.js";
 
 /**
  * The design-system domain colophon — the ontology + graph story, surfaced by
@@ -1046,7 +1052,7 @@ const designSystemStories: readonly PackDefinition[] = [
         "  OPTIONAL { ?uri dt:visibility ?visibilityUri }",
         // A variable is selected at a coordinate two ways, and both count: the
         // CONDITION its declaration sits under selects one
-        // (`.success` → `criticality.success`), and a declaration may assert a
+        // (`.error` → `severity.error`), and a declaration may assert a
         // second directly (`dt:alsoAt`, which is `mode.dark` for all 261 of
         // them). 305 of the 1,156 variables reach at least one coordinate.
         "  OPTIONAL {",
@@ -1259,7 +1265,7 @@ const designSystemStories: readonly PackDefinition[] = [
               property: "dt:under/dt-web:inAtRule/rdf:rest*/rdf:first",
             },
             { name: "emits", property: "dt:emits" },
-            // `dt:at` is the SOURCE LOCATION (`modifiers.theme.css:322`), not a
+            // `dt:at` is the SOURCE LOCATION (`modifiers.color.css:322`), not a
             // coordinate; `dt:alsoAt` is the coordinate. The two read alike and
             // mean different things, which is why both are labelled.
             { name: "at", property: "dt:at", label: "source" },
@@ -1370,7 +1376,7 @@ const designSystemStories: readonly PackDefinition[] = [
           select: [{ name: "name", property: "ds:name" }],
         },
         // The token side of the family, joined on the family's own IRI — an
-        // axis is not named after its family (`theme` encodes Mode). SPARQL
+        // axis need not be named after its family. SPARQL
         // lane: three of the four start on an inverse edge, which a generated
         // document cannot walk.
         {
@@ -1974,7 +1980,7 @@ const codeStandardsStories: readonly PackDefinition[] = [
   },
 ];
 
-export default {
+const config = {
   name: "pragma",
   help: "Explore the design system",
   // The `--help` wordmark. Data, not code: `kernel/copy.test.ts` forbids any
@@ -2055,6 +2061,16 @@ Made by the Canonical Webteam — https://canonical.com.`,
         "git+https://github.com/canonical/pragma-core.git#main:packages/semantics/code-standards",
       stories: codeStandardsStories,
     },
+    // Skills only: how a product is designed before it is built (journeys,
+    // domain model, frames, studio rounds, clips, signage) and the artifact that
+    // holds those pages. It contributes no triples and no stories; it is
+    // declared so that its `skills/` travel with the release like every other
+    // pack's.
+    {
+      name: "@canonical/product-design",
+      source:
+        "git+https://github.com/canonical/pragma-core.git#main:packages/semantics/product-design",
+    },
     // The implementation graph: ds:ImplementationLibrary / ds:ImplementationObject
     // nodes collected from `@implements` annotations across the component
     // packages of canonical/pragma-web (regenerated each release into that
@@ -2091,7 +2107,281 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
-} satisfies RawConfig;
+  // The ceiling on the MCP tool catalogue: 53 tools measured at about 9,587
+  // estimated tokens. Raise it from measurement, as BUDGETS.md records.
+  catalogueBudget: 9600,
+  // What messages call the packs this distribution reads.
+  packsLabel: "design-system packs",
+  // What an agent is told about this graph when it connects: how tier scope
+  // works, and that every kind of component is read through the block tools.
+  orientation: {
+    model:
+      'Reads of tiered entities are SCOPED to the top-level tiers (global > apps > apps_lxd): pass tier: "<name>" for that tier plus its ancestors, or tier: "all". Each answer states its scope; channels scope nothing.',
+    // The words people use are not the noun the tools carry: an agent looking
+    // for a "component" tool finds none. Said in the handshake and in
+    // `block_list`'s own `useWhen`, and not a third time in the catalogue.
+    notes: [
+      "Components, patterns, layouts and subcomponents are all blocks: read every one of them through the block tools (block_list, block_lookup).",
+    ],
+    domainTools: ["block_list", "standard_lookup"],
+    exampleEntity: "ds:global.component.button",
+  },
+  // The kernel's own verbs, worded with this graph's entities and settings.
+  verbs: {
+    "graph connect": {
+      doc: "Finds every shortest path of RELATION edges between two entities, and says which kind of nothing it found when there is no path. An edge counts as a relation only where it does not fan out into a roster — membership of a class, a tier or a family is answered by that noun's list verb, not by a path — so most pairs are correctly reported as unconnected. Address each endpoint by prefixed name (ds:global.component.button) or absolute IRI. Every answer states the hop limit, the fan-in threshold, and the packs searched.",
+      example: { a: "ds:global.component.button", b: "dt:color.text" },
+      examples: [
+        {
+          args: "graph connect ds:global.component.button dt:color.text",
+          note: "a block and a token symbol",
+        },
+        {
+          args: "graph connect ds:global.component.button ds:apps.pattern.datatable --format json",
+          note: "an honest unlinked answer, with the policy it was found under",
+        },
+      ],
+    },
+    "graph inspect": {
+      doc: "Inspect one entity: all predicate/object pairs asserted on the subject. Address it by prefixed name (ds:global.component.button) or absolute IRI.",
+      example: { uri: "ds:global.component.button" },
+      examples: [
+        { args: "graph inspect ds:global.component.button" },
+        {
+          args: "graph inspect https://ds.canonical.com/global.component.button",
+        },
+      ],
+    },
+    "graph query": {
+      example: { sparql: "SELECT ?s WHERE { ?s a ds:Component } LIMIT 5" },
+      examples: [
+        {
+          args: 'graph query "SELECT ?s WHERE { ?s a ds:Component }"',
+          note: "list every component subject",
+        },
+        {
+          args: 'graph query "ASK { <https://ds.canonical.com/global.component.button> a ds:Component }" --format json',
+        },
+      ],
+    },
+    "config get": {
+      example: { key: "tier" },
+      examples: [
+        { args: "config get tier" },
+        { args: "config get channel --format json" },
+      ],
+    },
+    "config set": {
+      useWhen:
+        "when asked to change a setting, such as making one product's tier the default for every read",
+      example: { key: "tier", value: "apps/lxd" },
+      examples: [
+        { args: "config set tier apps/lxd", note: "scope reads to a tier" },
+        { args: "config set channel experimental" },
+        { args: "config unset tier", note: "clear the tier" },
+      ],
+    },
+    "config unset": {
+      example: { key: "tier" },
+      examples: [
+        { args: "config unset tier", note: "read the full graph again" },
+        { args: "config unset channel" },
+      ],
+    },
+    "ontology lookup": {
+      example: { prefix: "ds" },
+      examples: [
+        { args: "ontology lookup ds" },
+        { args: "ontology lookup ds --properties" },
+        { args: "ontology lookup ds --class Component" },
+      ],
+    },
+    "prompt list": {
+      summary: "List the workflow prompt templates the design system offers.",
+      doc: "Browse the prompt entities the active graph declares (ds:Prompt in this distribution) — name, description, and argument names. This distribution's graph carries none today. The same prompts are offered natively over MCP prompts/list; use prompt_lookup for the full template body.",
+      useWhen:
+        "when asked which ready-made workflow prompts the design system offers",
+    },
+    "prompt lookup": { example: { name: "build-a-block" } },
+    "skill lookup": { example: { name: "specify-component" } },
+    "sources update": {
+      useWhen:
+        "when asked to fetch or rebuild the design-system data, or when a read reports that the store is unavailable",
+    },
+  },
+  // The summon generators `create` scaffolds with, one noun per binding. Their prompts become the params and flags, projected at build
+  // time into `src/embedded/createSurface.generated.ts`.
+  generators: {
+    summary: "Scaffold components, packages, and apps",
+    bindings: [
+      {
+        noun: "component",
+        paths: ["component/react", "component/svelte", "component/lit"],
+        summary: "Scaffold a React, Svelte, or Lit component.",
+        useWhen:
+          "when asked to start a new React, Svelte or Lit component with its tests, stories and styles",
+        example: { framework: "react", componentPath: "src/components/Button" },
+        examples: [
+          {
+            args: "create component react src/components/Button",
+            note: "React component with tests, stories, and styles",
+          },
+          {
+            args: "create component svelte src/lib/Card --dry-run",
+            note: "preview the files without writing",
+          },
+        ],
+        choice: {
+          name: "framework",
+          doc: "Component framework — the tree segment (`create component <framework>`).",
+        },
+        output: { param: "componentPath" },
+      },
+      {
+        noun: "package",
+        paths: ["package"],
+        summary: "Scaffold a new npm package for the monorepo.",
+        useWhen: "when asked to start a new npm package inside the monorepo",
+        example: { name: "@canonical/my-lib", type: "library" },
+        examples: [
+          { args: "create package --name @canonical/my-lib --type library" },
+          { args: "create package --name @canonical/my-tool --no-run-install" },
+        ],
+      },
+      {
+        noun: "playground",
+        paths: ["playground"],
+        summary:
+          "Scaffold a Storybook playground with the design system installed, to prototype components in.",
+        useWhen:
+          "when asked for a quick place to prototype or experiment with design-system components in Storybook, in React or Svelte",
+        example: { playgroundPath: "my-prototype", framework: "react" },
+        examples: [
+          {
+            args: "create playground my-prototype",
+            note: "React, with ds-global and ds-global-form",
+          },
+          {
+            args: "create playground my-prototype --framework svelte --packages ds-global,ds-app",
+          },
+        ],
+        output: { param: "playgroundPath" },
+      },
+      {
+        noun: "desk",
+        paths: ["desk"],
+        summary:
+          "Start a desk: plain HTML pages, one tab per subject of a product's design.",
+        useWhen:
+          "when asked for one place to keep a product's design and its decisions",
+        example: { deskPath: "desk", name: "Adoption tracker" },
+        examples: [
+          {
+            args: 'create desk docs/desk --name "Adoption tracker"',
+            note: "Info, with journeys, domain, frames and studio, each empty and saying what fills it",
+          },
+          { args: "create desk desk --tabs journeys,domain,studio" },
+        ],
+        output: { param: "deskPath" },
+      },
+      {
+        noun: "application",
+        paths: ["application/react", "application/svelte"],
+        summary:
+          "Scaffold a React or Svelte application with server rendering or a client-only SPA.",
+        useWhen: "when asked to start a new React or Svelte application",
+        example: { appPath: "my-app" },
+        examples: [
+          { args: "create application react my-app" },
+          { args: "create application react my-app --relay" },
+          { args: "create application react my-app --rendering spa" },
+          { args: "create application react my-app --no-app-shell" },
+          { args: "create application svelte my-app" },
+        ],
+        choice: {
+          name: "framework",
+          doc: "Application framework (defaults to React over MCP).",
+          default: "react",
+        },
+        output: { param: "appPath" },
+        refuse: [
+          {
+            path: "application/svelte",
+            param: "relay",
+            message:
+              "Relay is not supported for Svelte applications. The --relay option is React-only.",
+          },
+        ],
+      },
+      {
+        noun: "page",
+        paths: ["page"],
+        summary:
+          "Add a React page to an existing domain or a SvelteKit page to an existing route.",
+        useWhen:
+          "when asked to add a page to an existing domain of an application scaffolded with create application",
+        example: { pagePath: "invoices/detail" },
+        examples: [
+          {
+            args: "create page invoices/detail",
+            note: "writes src/domains/invoices/DetailPage.tsx and prints route examples",
+          },
+          {
+            args: "create page invoices/detail --undo",
+            note: "delete the page again",
+          },
+          {
+            args: "create page invoices/detail --framework svelte",
+            note: "creates src/routes/invoices/detail/+page.svelte",
+          },
+        ],
+        // A page path is two name segments under the framework's root.
+        output: {
+          param: "pagePath",
+          under: {
+            param: "framework",
+            roots: { svelte: "src/routes" },
+            otherwise: "src/domains",
+          },
+        },
+      },
+    ],
+    // `create component --framework` (R1): the framework became a path segment.
+    retired: [
+      {
+        noun: "component",
+        flag: "--framework",
+        reason: "the framework is now a path segment",
+        replacement: "create component <react|svelte|lit> [component-path]",
+      },
+    ],
+  },
+  // The design-token language server's VS Code extension, which `setup lsp`
+  // sideloads from the VSIX its npm package bundles (there is no marketplace
+  // listing yet).
+  editorExtension: {
+    title: "Terrazzo LSP extension",
+    label: "Terrazzo extension",
+    summary:
+      "Install the Terrazzo design-token extension into the VS Code-family editors on this machine (on PATH, under /Applications or ~/Applications, or by its user directory).",
+    useWhen: "when asked to install only the design-token editor extension",
+    publisher: "canonical",
+    name: "terrazzo-lsp-extension",
+    // The oldest release whose bundled language server actually starts. Every
+    // VSIX before it ships the server as ~166 loose modules importing
+    // `colorjs.io`, `@lezer/common` and `@lezer/css` by bare specifier, with no
+    // `node_modules` beside them, so the server dies on load under `node` and
+    // under `bun --no-install`. It appeared to work only because the extension
+    // prefers Bun, and Bun silently fetches missing packages at spawn time.
+    // Fixed in 0.8.3, which bundles the server into one file
+    // (canonical/design-tokens#110).
+    minVersion: "0.8.3",
+    package: "@canonical/terrazzo-lsp-extension",
+    vsix: "terrazzo-lsp.vsix",
+  },
+} satisfies DistributionConfig;
+
+export default config;
 
 /**
  * The domain terms the kernel reads this distribution's graph with.
@@ -2120,5 +2410,49 @@ export const vocabulary = {
     argument: "ds:promptArgument",
     argName: "ds:argName",
     argRequired: "ds:argRequired",
+  },
+};
+
+/**
+ * Everything the command line is built from, handed to the program by
+ * `src/index.ts` and installed by the test setup the same way.
+ */
+export const distribution: Distribution = {
+  config,
+  configFile: "pragma.conf.ts",
+  vocabulary,
+  package: {
+    name: pkg.name,
+    version: pkg.version,
+    engines: pkg.engines,
+    url: import.meta.url,
+  },
+  // Relative to the package root, which prism finds from `package.url`.
+  skillsDir: "bundled-skills",
+  // The graph snapshot `bun run bundle` writes. The index and the payload are
+  // loaded only by the paths that read them.
+  embedded: {
+    manifest: manifestJson,
+    stories: storiesJson,
+    index: async () =>
+      (await import("./src/embedded/pack.index.generated.js")).indexJson,
+    data: () => import("./src/embedded/pack.generated.js"),
+  },
+  // The generators `config.generators` binds: their build-time projection, and
+  // a loader written here so the generator packages resolve from this package.
+  generatorSurface,
+  loadGenerators: async () => {
+    const [application, component, packages] = await Promise.all([
+      import("@canonical/summon-application"),
+      import("@canonical/summon-component"),
+      import("@canonical/summon-package"),
+    ]);
+    // Each package's map is typed by its own answers; the program runs them
+    // through the shared definition, as summon's own bin does.
+    return {
+      ...application.generators,
+      ...component.generators,
+      ...packages.generators,
+    } as unknown as Readonly<Record<string, GeneratorDefinition>>;
   },
 };

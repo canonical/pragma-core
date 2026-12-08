@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= name %> · <%= tab.title %></title>
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<main class="desk-page">
+
+<header data-desk-tab="<%= tab.id %>" data-desk-state="empty" data-desk-skill="<%= tab.skill %>">
+  <h1><%= tab.title %></h1>
+  <p class="desk-purpose"><%= tab.purpose %></p>
+  <p class="desk-filled"><span class="desk-state">empty</span> Filled by <code><%= tab.skill %></code>, from <%= tab.filledFrom %>.</p>
+</header>
+
+<section class="desk-empty">
+  <strong><%= tab.empty.headline %></strong>
+  <span><%= tab.empty.until %></span>
+</section>
+<% if (tab.rules) { -%>
+
+<section id="rules">
+  <h2>The rules of this tab</h2>
+  <p>Proposed rules, to start with. Change them here: from then on, these are the ones that hold, over anything a skill says.</p>
+  <ol data-desk-rules>
+<% for (const rule of tab.rules) { -%>
+    <li><%= rule %></li>
+<% } -%>
+  </ol>
+</section>
+<% } -%>
+
+</main>
+</body>
+</html>

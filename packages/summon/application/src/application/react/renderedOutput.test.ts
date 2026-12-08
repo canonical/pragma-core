@@ -8,15 +8,15 @@
  * scaffold by hand would ever catch it.
  *
  * This closes that gap for the class it can close hermetically: every emitted
- * TypeScript file must PARSE, and every emitted JSON file must be JSON. It
- * needs no dependency resolution, so it runs anywhere the package's own tests
- * run, and it covers all 32 combinations rather than the two the fixtures pin.
+ * TypeScript file must PARSE and come out of the formatter unchanged, and
+ * every emitted JSON file must be JSON. It needs no dependency resolution, so
+ * it runs anywhere the package's own tests run, and it covers every
+ * combination of the answers the templates branch on rather than the few the
+ * fixtures pin.
  *
  * What it deliberately does NOT cover is type errors and build failures: those
- * need the generated app's dependencies resolved, and a scaffolded app pins
- * `@canonical/*` at versions that are not on npm yet, so `bun install` inside
- * one cannot succeed in CI. The reference app (`apps/react/boilerplate-vite`)
- * is the mechanism that covers that class today, for the SSR shape only.
+ * need the generated app's dependencies installed from the registry, which CI
+ * does not reach.
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { renderString, withHelpers } from "@canonical/summon-core";
 import { describe, expect, it } from "vitest";
 import { formatWithBiome } from "../../testing/formatWithBiome.js";
+import scaffoldedDomains from "./scaffoldedDomains.js";
 import { textHelpers } from "./textHelpers.js";
 
 const templatesDir = fileURLToPath(new URL("./templates", import.meta.url));
@@ -36,45 +37,63 @@ const templates = readdirSync(templatesDir, { recursive: true })
   .filter((rel) => rel.endsWith(".ejs"))
   .sort();
 
+/** One combination of the answers the templates branch on. */
+interface Combo {
+  readonly forms: boolean;
+  readonly appShell: boolean;
+  readonly intl: boolean;
+  readonly relay: boolean;
+  readonly spa: boolean;
+  readonly demo: boolean;
+  readonly server: "bun" | "express";
+}
+
+/**
+ * Whether a combination renders as a standalone app (with its own patches)
+ * or as one inside a bun workspace. It gates only the patches block in
+ * package.json and one README paragraph, so it alternates across the
+ * combinations and each side renders under every flag.
+ */
+const standaloneFor = (combo: Combo) =>
+  (combo.forms !== combo.appShell) !== (combo.intl !== combo.relay);
+
 /** The generator's own variable set, minus the parts that do not affect syntax. */
-function varsFor(combo: {
-  forms: boolean;
-  appShell: boolean;
-  intl: boolean;
-  relay: boolean;
-  spa: boolean;
-}) {
+function varsFor(combo: Combo) {
   return withHelpers({
     name: "my-app",
     ...combo,
-    // `standalone` gates only the patches block in package.json; both arms are
-    // exercised because the combination list below flips it with `relay`.
-    standalone: true,
+    domains: scaffoldedDomains(combo),
+    standalone: standaloneFor(combo),
     pragmaVersion: "^0.0.0-test",
     pragmaWebVersion: "^0.0.0-web-test",
     ...textHelpers(combo.intl),
   });
 }
 
-/** All 32 combinations of the five booleans the templates branch on. */
-const combos = [false, true].flatMap((forms) =>
-  [false, true].flatMap((appShell) =>
-    [false, true].flatMap((intl) =>
-      [false, true].flatMap((relay) =>
-        [false, true].map((spa) => ({ forms, appShell, intl, relay, spa })),
+const BOTH = [false, true];
+
+/**
+ * Every combination of the six booleans the templates branch on, and of the
+ * server stack where there is a server: 96 in all.
+ */
+const combos: readonly Combo[] = BOTH.flatMap((forms) =>
+  BOTH.flatMap((appShell) =>
+    BOTH.flatMap((intl) =>
+      BOTH.flatMap((relay) =>
+        BOTH.flatMap((demo) =>
+          BOTH.flatMap((spa) =>
+            (spa ? (["bun"] as const) : (["bun", "express"] as const)).map(
+              (server) => ({ forms, appShell, intl, relay, demo, spa, server }),
+            ),
+          ),
+        ),
       ),
     ),
   ),
 );
 
-const label = (c: {
-  forms: boolean;
-  appShell: boolean;
-  intl: boolean;
-  relay: boolean;
-  spa: boolean;
-}) =>
-  `${c.spa ? "spa" : "ssr"}${c.forms ? " +forms" : ""}${c.appShell ? " +app-shell" : ""}${c.intl ? " +intl" : ""}${c.relay ? " +relay" : ""}`;
+const label = (c: Combo) =>
+  `${c.spa ? "spa" : `ssr on ${c.server}`}${c.forms ? " +forms" : ""}${c.appShell ? " +app-shell" : ""}${c.intl ? " +intl" : ""}${c.relay ? " +relay" : ""}${c.demo ? " +demo" : ""}`;
 
 describe("rendered template output is well-formed in every combination", () => {
   for (const combo of combos) {
@@ -115,10 +134,19 @@ describe("rendered template output is well-formed in every combination", () => {
       }
 
       expect(Object.keys(typescript).length).toBeGreaterThan(0);
+      const { failures, formatted } = formatWithBiome(typescript);
       expect(
-        formatWithBiome(typescript).failures,
+        failures,
         `emitted TypeScript does not parse for ${label(combo)}`,
       ).toBeNull();
+      // 4. Emitted TypeScript is already formatted, so a scaffolded app
+      //    passes its own `biome check` before anyone edits it.
+      for (const [file, source] of Object.entries(typescript)) {
+        expect(
+          formatted[file],
+          `${file} is not formatted for ${label(combo)}`,
+        ).toBe(source);
+      }
     });
   }
 });
@@ -161,7 +189,7 @@ describe("the rendered application declares its context and density", () => {
       // gives it — a bare `/<html/` would also match the prose in the comment
       // above it. Each rendered root carries the classes, with the theme
       // appended at runtime.
-      const server = render("src/server/entry.tsx.ejs", combo);
+      const server = render("src/server/renderPage.tsx.ejs", combo);
       const roots = [...server.matchAll(/^\s*<html$/gm)];
       expect(roots.length).toBeGreaterThan(0);
       expect(
@@ -177,15 +205,15 @@ describe("the rendered application declares its context and density", () => {
       const firstImport = (source: string) => source.match(/^import .*$/m)?.[0];
 
       expect(firstImport(render("src/client/entry.tsx.ejs", combo))).toBe(
-        'import "#styles/index.css";',
+        'import "../styles/index.css";',
       );
       expect(firstImport(render(".storybook/preview.ts.ejs", combo))).toBe(
         'import "../src/styles/index.css";',
       );
       if (!combo.spa) {
-        expect(firstImport(render("src/server/entry.tsx.ejs", combo))).toBe(
-          'import "#styles/app.css";',
-        );
+        expect(
+          firstImport(render("src/server/renderPage.tsx.ejs", combo)),
+        ).toBe('import "../styles/app.css";');
       }
     });
 
@@ -218,9 +246,9 @@ describe("the rendered application declares its context and density", () => {
  * error: a `<Head>` added to an entry or a layout, or a `<title>` restored to
  * the HTML shell that the server renderer re-emits ahead of the hoisted tags.
  *
- * So: pages own the title, entries own the template that composes it, and the
- * shell owns a title only in the client-only arm, where React inserts the
- * page's ahead of it.
+ * So: pages own the title, `Shell` (which both entries render) owns the
+ * template that composes it, and the HTML shell owns a title only in the
+ * client-only arm, where React inserts the page's ahead of it.
  */
 describe("the rendered application has one document-title owner", () => {
   /** Occurrences of the `Head` element — `HeadProvider` deliberately excluded. */
@@ -264,21 +292,25 @@ describe("the rendered application has one document-title owner", () => {
       expect(countHead(rendered)).toBe(1);
     });
 
-    it(`${label(combo)}: the entries install the template and own no title`, () => {
-      const entries = combo.spa
-        ? ["src/client/entry.tsx.ejs"]
-        : ["src/client/entry.tsx.ejs", "src/server/entry.tsx.ejs"];
+    it(`${label(combo)}: Shell installs the template and nothing owns a title`, () => {
+      const shell = render("src/Shell.tsx.ejs", combo);
 
-      for (const rel of entries) {
-        const rendered = render(rel, combo);
+      expect(shell).toContain(
+        'import formatDocumentTitle from "./formatDocumentTitle.js";',
+      );
+      expect(shell).toContain(
+        "<HeadProvider titleTemplate={formatDocumentTitle}>",
+      );
 
-        expect(rendered, rel).toContain(
-          'import formatDocumentTitle from "../formatDocumentTitle.js";',
-        );
-        expect(rendered, rel).toContain(
-          "<HeadProvider titleTemplate={formatDocumentTitle}>",
-        );
-        expect(countHead(rendered), rel).toBe(0);
+      const owners = combo.spa
+        ? ["src/Shell.tsx.ejs", "src/client/entry.tsx.ejs"]
+        : [
+            "src/Shell.tsx.ejs",
+            "src/client/entry.tsx.ejs",
+            "src/server/renderPage.tsx.ejs",
+          ];
+      for (const rel of owners) {
+        expect(countHead(render(rel, combo)), rel).toBe(0);
       }
     });
 
@@ -358,4 +390,188 @@ describe("the rendered package.json keeps Storybook out of production dependenci
       ).toEqual([]);
     });
   }
+});
+
+/** The rendered package.json of one combination. */
+function manifestFor(combo: Combo) {
+  return JSON.parse(
+    renderString(
+      readFileSync(path.join(templatesDir, "package.json.ejs"), "utf8"),
+      varsFor(combo),
+    ),
+  ) as {
+    readonly imports: Record<string, string>;
+    readonly scripts: Record<string, string>;
+    readonly dependencies: Record<string, string>;
+    readonly devDependencies: Record<string, string>;
+    readonly patchedDependencies?: Record<string, string>;
+  };
+}
+
+/** One rendered template of one combination. */
+const renderFor = (rel: string, combo: Combo) =>
+  renderString(
+    readFileSync(path.join(templatesDir, rel), "utf8"),
+    varsFor(combo),
+  );
+
+describe("the rendered application runs on one server stack", () => {
+  for (const combo of combos.filter((c) => !c.spa)) {
+    it(`${label(combo)}: only the ${combo.server} scripts and dependencies`, () => {
+      const { scripts, dependencies, devDependencies } = manifestFor(combo);
+      const other = combo.server === "bun" ? "express" : "bun";
+      const names = Object.keys(scripts);
+
+      expect(names).toContain(`dev:${combo.server}`);
+      expect(names).toContain(`preview:${combo.server}`);
+      expect(names.filter((name) => name.endsWith(`:${other}`))).toEqual([]);
+      expect("express" in dependencies).toBe(combo.server === "express");
+      expect("tsx" in devDependencies).toBe(combo.server === "express");
+      expect("bun-types" in devDependencies).toBe(combo.server === "bun");
+    });
+  }
+
+  for (const combo of combos.filter((c) => c.spa)) {
+    it(`${label(combo)}: no server script and no server dependency`, () => {
+      const { scripts, dependencies, devDependencies } = manifestFor(combo);
+
+      expect(
+        Object.keys(scripts).filter((name) => /:(bun|express)$/.test(name)),
+      ).toEqual([]);
+      expect("express" in dependencies).toBe(false);
+      expect("@canonical/react-ssr" in dependencies).toBe(false);
+      expect("bun-types" in devDependencies).toBe(false);
+    });
+  }
+});
+
+describe("the rendered application imports each barrel through one alias", () => {
+  for (const combo of combos) {
+    it(`${label(combo)}: no wildcard, one alias per domain`, () => {
+      const { imports } = manifestFor(combo);
+
+      expect(
+        Object.keys(imports).filter((alias) => alias.includes("*")),
+      ).toEqual([]);
+      expect(
+        Object.keys(imports)
+          .filter((alias) => alias.startsWith("#domains/"))
+          .map((alias) => alias.slice("#domains/".length)),
+      ).toEqual(scaffoldedDomains(combo));
+      expect("#relay" in imports).toBe(combo.relay);
+      expect("#i18n" in imports).toBe(combo.intl);
+    });
+  }
+});
+
+describe("the rendered Relay layer compiles first and is never committed", () => {
+  for (const combo of combos) {
+    it(`${label(combo)}: the compiler, its output and the network library`, () => {
+      const { scripts, dependencies, patchedDependencies } = manifestFor(combo);
+
+      if (!combo.relay) {
+        expect(
+          Object.keys(scripts).filter((name) => name.includes("relay")),
+        ).toEqual([]);
+        expect(
+          Object.keys(scripts).filter((name) => /^pre(?!view)/.test(name)),
+        ).toEqual([]);
+        expect(renderFor("biome.json.ejs", combo)).not.toContain(
+          "__generated__",
+        );
+        expect(renderFor("gitignore.ejs", combo)).not.toContain(
+          "__generated__",
+        );
+        return;
+      }
+
+      // The two named processes, after one compile.
+      expect(scripts.predev).toBe("bun run relay");
+      expect(scripts.dev).toBe("bun run --parallel relay:watch client");
+      if (!combo.spa) {
+        expect(scripts[`dev:${combo.server}`]).toBe(
+          `bun run --parallel relay:watch server:${combo.server}`,
+        );
+      }
+      for (const script of ["build:client", "check:ts", "test", "storybook"]) {
+        expect(scripts[`pre${script}`], script).toBe("bun run relay");
+      }
+      // The library at its release, with no patch of its own.
+      expect(dependencies["relay-runtime-network"]).toBe("0.1.2");
+      expect(Object.keys(patchedDependencies ?? {})).toEqual(
+        standaloneFor(combo)
+          ? ["react-relay@21.0.1", "relay-runtime@21.0.1"]
+          : [],
+      );
+      // The generated folders, excluded where the application can see it.
+      expect(
+        JSON.parse(renderFor("biome.json.ejs", combo)).files.includes,
+      ).toContain("!**/__generated__");
+      expect(renderFor("gitignore.ejs", combo)).toMatch(/^__generated__\/$/m);
+    });
+  }
+});
+
+describe("the rendered browser entry is written out step by step", () => {
+  for (const combo of combos) {
+    it(`${label(combo)}: ${combo.spa ? "renders" : "hydrates"} with the router's context`, () => {
+      const entry = renderFor("src/client/entry.tsx.ejs", combo);
+
+      expect(entry.includes("createRoot(")).toBe(combo.spa);
+      expect(entry.includes("hydrateRoot(")).toBe(!combo.spa);
+      // Only a server-rendered page carries records to read.
+      expect(entry.includes("readInitialData")).toBe(!combo.spa);
+      expect(entry.includes("records:")).toBe(combo.relay && !combo.spa);
+      // The environment reaches every `warm` as the router's context.
+      expect(entry.includes("context: { environment }")).toBe(combo.relay);
+      expect(entry.includes('from "#relay"')).toBe(combo.relay);
+    });
+  }
+});
+
+describe("the rendered demo carries the page guard, and nothing else does", () => {
+  for (const combo of combos) {
+    it(`${label(combo)}: the guard ${combo.demo ? "guards /account" : "is left out"}`, () => {
+      const routes = renderFor("src/routes.tsx.ejs", combo);
+
+      expect(routes.includes("withAuth(")).toBe(combo.demo);
+      expect(routes.includes("#domains/account")).toBe(combo.demo);
+      if (!combo.demo) {
+        expect(routes).toContain(
+          "export const middleware: readonly RouteMiddleware[] = [];",
+        );
+        // An application that asked for the shell gets it, around its pages.
+        expect(
+          routes.includes("group(applicationLayout, marketingRoutes)"),
+        ).toBe(combo.appShell);
+      }
+    });
+  }
+});
+
+describe("the rendered README shows the two recipes", () => {
+  for (const combo of combos) {
+    it(`${label(combo)}: a page guard${combo.relay ? ", and a token or cookies" : ""}`, () => {
+      const readme = renderFor("README.md.ejs", combo);
+
+      expect(readme).toContain("### Adding a page guard");
+      expect(
+        readme.includes("### Sending a token or cookies to the graph"),
+      ).toBe(combo.relay);
+    });
+  }
+});
+
+describe("the templates stand on their own", () => {
+  it("never name the application they were first written from", () => {
+    const every = readdirSync(templatesDir, { recursive: true })
+      .map((entry) => String(entry))
+      .filter((rel) => statSync(path.join(templatesDir, rel)).isFile());
+
+    for (const rel of every) {
+      const source = readFileSync(path.join(templatesDir, rel), "utf8");
+
+      expect(source, rel).not.toMatch(/boilerplate-vite|reference app/i);
+    }
+  });
 });

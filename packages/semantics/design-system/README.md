@@ -154,7 +154,7 @@ pragma graph inspect ds:global.component.button
 
 # Arbitrary SPARQL — e.g. components drawing from a modifier family (a local
 # name with more than one dot does not parse in a query body; use the full IRI)
-pragma graph query "SELECT ?c WHERE { ?c ds:hasModifierFamily <https://ds.canonical.com/global.modifier_family.criticality> }"
+pragma graph query "SELECT ?c WHERE { ?c ds:hasModifierFamily <https://ds.canonical.com/global.modifier_family.severity> }"
 ```
 
 ---
@@ -263,6 +263,53 @@ The node is a **path**, not a role, because a role alone collides:
 styles. No parsed anatomy tree is written to the graph — the literal ships, and a
 consumer that wants the tree parses it with the package.
 
+### Shapes
+
+`definitions/shapes.ttl` states, as SHACL, what a valid instance of each class with
+data is: a block needs exactly one tier, a concept a content body and exactly one
+tier, a tag its category and its apply and remove guidance, a modifier at most one
+family, and so on. Every requirement comes from the ontology itself (a definition,
+an acceptance criterion, a range or a functional-property axiom), never from what
+today's data happens to hold, and never from what a tool reading the shapes needs.
+
+- **At most one** (`sh:maxCount 1`) is stated only where the ontology says so: an
+  `owl:FunctionalProperty` axiom, or a definition such as the tier's "mandatory and
+  singular" or a token binding's six-part identity. A shape that states no maximum
+  leaves the property's own cardinality alone.
+- **At least one** (`sh:minCount 1`) is stated only where a definition says the value
+  is carried. The one exception is `ds:name`: the ontology calls it "the primary
+  identifier" without saying it is mandatory, and it is required on every class
+  whose instances all have one.
+
+| Severity | Meaning | In CI |
+| --- | --- | --- |
+| `sh:Violation` | Stated by the ontology and met by all of `data/` | Fails the package test |
+| `sh:Warning` | Stated by the ontology and not yet met by the data, or a reading of it no data tests yet | Printed, never fails |
+
+A warning states no cardinality: the GraphQL schema compiled from the graph reads
+`sh:minCount` and `sh:maxCount` only from shapes at violation severity.
+
+The package test (`src/shapes/checkShapes.tests.ts`) loads `ontology.ttl` and
+`data/`, validates them with `store.validate()` from `@canonical/ke`, and prints each
+warning, grouped by message, with the things and properties it names. A record held
+in a blank node is named by its holder: `ds:global.component.button › hasProperty`.
+The check refuses to pass on nothing: it fails when the shapes hold fewer node shapes,
+or the graph fewer targeted nodes, than the test expects.
+
+A shape only reaches instances of the class it targets. Two views in `data/` are typed
+`ds:View`, a class the ontology does not declare and does not describe, so no
+requirement checks them; a warning names every instance typed with an undeclared
+design-system class until the ontology says what a view is. Variants, typed
+`ds:Variant`, are blocks: `ds:variantOf` and `ds:hasVariant` already say so, and the
+ontology declares `ds:Variant` as a subclass of `ds:UIBlock`.
+
+The property shapes of the classes people browse also carry `sh:name`, `sh:order`
+and `sh:group` (one of five `sh:PropertyGroup`s: Identity, Documentation, Structure,
+Design, Lifecycle). They say how a property is shown and validate nothing.
+
+To make a warning a violation, fix the data at the source, let the sync land, then
+remove the shape's `sh:severity sh:Warning`.
+
 ---
 
 ## Explanation
@@ -294,7 +341,7 @@ Not all components belong everywhere. Tiers make scope explicit - global compone
 
 **3. Systematic Variation**
 
-ModifierFamilies provide principled variation. Instead of ad-hoc props like `isImportant`, `isPrimary`, `variant="critical"`, the ontology models Importance and Criticality as distinct axes that components can opt into.
+ModifierFamilies provide principled variation. Instead of ad-hoc props like `isImportant`, `isPrimary`, `variant="critical"`, the ontology models Importance and Severity as distinct axes that components can opt into.
 
 **4. Documentation as Data**
 
@@ -307,7 +354,8 @@ Usage guidelines, when-to-use patterns, and design rationale are first-class pro
 ```
 design-system/
 ├── definitions/
-│   └── ontology.ttl          # TBox: Classes, properties
+│   ├── ontology.ttl          # TBox: Classes, properties
+│   └── shapes.ttl            # SHACL: what a valid instance is, and how it is shown
 ├── data/                     # Instance data — regenerated from Coda, never hand-edited
 │   ├── global/               # Global tier instances
 │   │   ├── component/        # Button, Badge, Card...
@@ -316,7 +364,7 @@ design-system/
 │   │   ├── pattern/          # Empty state, Loading...
 │   │   ├── layout/           # Grid layouts
 │   │   ├── modifier/         # Primary, Secondary...
-│   │   ├── modifier_family/  # Importance, Criticality...
+│   │   ├── modifier_family/  # Importance, Severity...
 │   │   └── ...               # Other block classes
 │   ├── apps/                 # Apps tier
 │   ├── sites/                # Sites tier
@@ -688,6 +736,12 @@ something the document says exists, so losing it must be loud.
 On any guard failure the run fails without committing, the job summary names
 *which* guard tripped and what to fix, and an issue is opened/annotated with
 the same text.
+
+The sync's pull request is then tested like any other, and the package test
+validates the new `data/` against `definitions/shapes.ttl`. A sync that breaks a
+violation-severity requirement fails that pull request, which does not merge itself;
+the message names the block, the property and what it lacks ("A block needs exactly one tier"), and
+the fix is made in Coda. Warnings are printed and never block a sync.
 
 #### Escape hatches
 

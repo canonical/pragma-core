@@ -1,0 +1,94 @@
+name: Set up the environment
+description: Installs Node and Bun, restores the caches, installs the dependencies, starts the Nx cache server and runs the build command.
+inputs:
+  node-version:
+    # Node is required for Storybook and Lerna (Bun is used as package manager only)
+    required: true
+    description: "The Node version to install, such as '24'. Required: each job writes its own, or its matrix value."
+  build-command:
+    required: true
+    description: "The command that builds the packages, run in bash from the repository root, such as `bunx lerna run build:all` or an `nx affected` command for pull requests. Required: each job writes its own."
+outputs:
+  nx-cache-key:
+    description: "The key this job's Nx remote cache is saved under, for save-nx-cache."
+    value: ${{ steps.nx-cache.outputs.cache-primary-key }}
+  nx-cache-hit:
+    description: "'true' when the Nx remote cache of this very key was restored, so saving it again would only fail."
+    value: ${{ steps.nx-cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+      # Every cache key carries the OS release, not only runner.os ("Linux"):
+      # when ubuntu-latest moves to a new release, a cache saved on the old one
+      # would otherwise be restored onto the new one, and its binaries can need
+      # system libraries the new release no longer ships. A step output, not
+      # the job environment: nothing later in the job can be steered by it.
+    - name: Detect the operating system release
+      id: os
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/detect-os-version.sh"'
+
+    - name: Set up Node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        # The repo pins Bun once, in .bun-version at the root. Renovate reads that
+        # file natively, so a bump moves every job together instead of the subset
+        # a `bun-version:` literal happens to be visible in.
+        bun-version-file: .bun-version
+
+    - name: Restore the installed dependencies
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        # .bun-version is in the key deliberately: the lockfile does not change
+        # when Bun does, so hashing it alone would restore the previous Bun's
+        # node_modules and the new version would never install anything.
+        key: node-modules-${{ runner.os }}-${{ steps.os.outputs.version }}-${{ inputs.node-version }}-${{ hashFiles('bun.lock', '.bun-version') }}
+
+    - name: Restore the package download cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.bun/install/cache
+        key: bun-cache-${{ runner.os }}-${{ steps.os.outputs.version }}-${{ hashFiles('bun.lock', '.bun-version') }}
+
+      # Restored only: a job that should keep its results saves them with
+      # save-nx-cache as its last step. The key ends with the commit, and the
+      # prefix restores the newest entry of this branch, then of the base
+      # branch and main, which GitHub's cache scoping searches in that order.
+      # Nx hashes every task's inputs, so a restored result is used only when
+      # its inputs match: reuse cannot change an outcome.
+    - name: Restore the task cache
+      id: nx-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/nx-remote-cache
+        key: nx-remote-cache-${{ runner.os }}-${{ steps.os.outputs.version }}-${{ inputs.node-version }}-${{ github.sha }}
+        restore-keys: |
+          nx-remote-cache-${{ runner.os }}-${{ steps.os.outputs.version }}-${{ inputs.node-version }}-
+
+    - name: Install the dependencies
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/install-dependencies.sh"'
+
+      # Browsers are not installed here: a repository with browser suites
+      # installs them in its own workflow, as a named step after this action.
+      # This action is the first thing a job runs against the project graph,
+      # and a query of a cold graph can resolve an empty project set while the
+      # test step later still runs the browser suites, so an install decided
+      # here could skip silently (#901).
+    - name: Start the task cache server
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/start-nx-cache-server.sh"'
+
+      # The command goes through the environment, not the command line, so its
+      # own quotes and expansions reach bash unchanged.
+    - name: Build the packages
+      shell: bash
+      env:
+        BUILD_COMMAND: ${{ inputs.build-command }}
+      run: '"$GITHUB_ACTION_PATH/build.sh"'

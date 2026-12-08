@@ -1,8 +1,8 @@
 /**
- * PROTECTED — MCP plan-first + confirm parity for `create`:
- * a tool call WITHOUT `confirm` returns a plan (`planOnly`/`confirmRequired`)
- * and writes nothing; WITH `confirm: true` it runs for real. The plan mirrors
- * the CLI `--dry-run` preview (both filter out Prompt effects).
+ * PROTECTED — `create` over MCP for pragma's shipped generators: their
+ * schemas, the Svelte application and its Relay refusal, and `create page`
+ * against an existing domain. The plan-first/confirm machinery itself is
+ * prism's, tested there on the example distribution's generators.
  */
 
 import {
@@ -16,16 +16,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { GlobalFlags, VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  asPragmaError,
+  bootRuntime,
+  createModule,
+  createVerbs,
+  executeVerb,
+  mapExitCode,
+  projectMcp,
+} from "@canonical/prism-cli/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { asPragmaError } from "../../kernel/error/fromTaskError.js";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { mapExitCode } from "../../kernel/project/cli/exitCodes.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
-import { projectMcp } from "../../testing/helpers/projectMcp.js";
-import { createVerbs } from "./create.verb.js";
-import { createModule } from "./index.js";
 
 const FLAGS: GlobalFlags = {
   llm: false,
@@ -42,25 +43,7 @@ afterEach(async () => {
   cleanup = undefined;
 });
 
-describe("create over MCP (PROTECTED)", () => {
-  it("exposes create_component as mutating but NON-destructive", async () => {
-    const dir = freshCwd();
-    const mcp = await projectMcp([createModule], dir);
-    cleanup = mcp.cleanup;
-    const tools = await mcp.listTools();
-    const component = tools.find((t) => t.name === "create_component");
-    expect(component).toBeDefined();
-    expect(component?.annotations).toMatchObject({
-      readOnlyHint: false,
-      destructiveHint: false,
-      openWorldHint: false,
-    });
-    // Explicit: create only writes NEW files. An unset destructiveHint on a
-    // non-read-only tool defaults to `true`, so it must be emitted as false —
-    // agents otherwise treat scaffolding as a destructive operation (D4).
-    expect(component?.annotations?.destructiveHint).toBe(false);
-  });
-
+describe("pragma's create over MCP (PROTECTED)", () => {
   it("schemas DERIVE from the prompts: framework is a required enum with no default; application args are the bare prompt names (L-CIS)", async () => {
     const dir = freshCwd();
     const mcp = await projectMcp([createModule], dir);
@@ -128,9 +111,11 @@ describe("create over MCP (PROTECTED)", () => {
         confirm: true,
       });
       expect(applied.ok).toBe(true);
-      expect(existsSync(join(dir, "svelte-app/src/routes/+page.svelte"))).toBe(
-        true,
-      );
+      expect(
+        existsSync(
+          join(dir, "svelte-app/src/routes/(top-bar)/(public)/+page.svelte"),
+        ),
+      ).toBe(true);
       mkdirSync(join(dir, "src/routes/invoices"), { recursive: true });
       writeFileSync(
         join(dir, "src/routes/invoices/+page.svelte"),
@@ -163,136 +148,6 @@ describe("create over MCP (PROTECTED)", () => {
       });
       expect(react.ok).toBe(true);
       expect(existsSync(join(dir, "react-app/src/routes.tsx"))).toBe(true);
-    } finally {
-      process.chdir(prev);
-    }
-  });
-
-  it("plan-first: no confirm → a plan, no files written", async () => {
-    const dir = freshCwd();
-    const prev = process.cwd();
-    process.chdir(dir);
-    try {
-      const mcp = await projectMcp([createModule], dir);
-      cleanup = mcp.cleanup;
-      const result = await mcp.callTool("create_component", {
-        framework: "react",
-        componentPath: "src/components/Button",
-      });
-      expect(result.ok).toBe(true);
-      expect(result.meta).toMatchObject({
-        planOnly: true,
-        confirmRequired: true,
-      });
-      const plan = (result.data as { plan: string[] }).plan;
-      expect(plan.some((line) => line.includes("Button.tsx"))).toBe(true);
-      expect(plan.some((line) => line.includes("Prompt"))).toBe(false);
-      expect(readdirSync(dir)).toEqual([]); // nothing written
-    } finally {
-      process.chdir(prev);
-    }
-  });
-
-  it("the plan payload is the FILTERED plan, not the interpreter transcript", async () => {
-    // This payload is read by an LLM on a token budget. Every internal probe
-    // and every repeat of the output directory spent tokens burying the real
-    // artifacts, so the rows pass the shared `visiblePlanEffects` filter — the
-    // same one the CLI preview applies — and stay `describeEffect` strings,
-    // which is what makes them comparable to the CLI's own `--format json`
-    // plan rather than to its terminal rendering.
-    const dir = freshCwd();
-    const prev = process.cwd();
-    process.chdir(dir);
-    try {
-      const mcp = await projectMcp([createModule], dir);
-      cleanup = mcp.cleanup;
-      const result = await mcp.callTool("create_component", {
-        framework: "react",
-        componentPath: "Button",
-        withStyles: false,
-        withStories: false,
-        withSsrTests: false,
-      });
-      const plan = (result.data as { plan: string[] }).plan;
-      const body = plan.join("\n");
-      // The interpreter's own bookkeeping is gone: no existence probes, and
-      // no debug commentary (this run is not verbose).
-      expect(body).not.toContain("Check exists:");
-      expect(body).not.toContain("Log [debug]");
-      // The output directory is planned ONCE, however many files it holds.
-      expect(plan.filter((line) => line.startsWith("Created "))).toEqual([
-        "Created Button/",
-      ]);
-      // What the generator meant to say survives; what it whispered does not.
-      expect(plan.at(-1)).toContain("Log [info]: ");
-      expect(readdirSync(dir)).toEqual([]); // nothing written
-    } finally {
-      process.chdir(prev);
-    }
-  });
-
-  it("confirm: true → runs for real and writes files", async () => {
-    const dir = freshCwd();
-    const prev = process.cwd();
-    process.chdir(dir);
-    try {
-      const mcp = await projectMcp([createModule], dir);
-      cleanup = mcp.cleanup;
-      const result = await mcp.callTool("create_component", {
-        framework: "react",
-        componentPath: "src/components/Button",
-        withStyles: false,
-        withStories: false,
-        withSsrTests: false,
-        confirm: true,
-      });
-      expect(result.ok).toBe(true);
-      expect(existsSync(join(dir, "src/components/Button/Button.tsx"))).toBe(
-        true,
-      );
-    } finally {
-      process.chdir(prev);
-    }
-  });
-
-  it("the MCP plan matches the CLI --dry-run preview", async () => {
-    const dir = freshCwd();
-    const prev = process.cwd();
-    process.chdir(dir);
-    try {
-      const mcp = await projectMcp([createModule], dir);
-      cleanup = mcp.cleanup;
-      const mcpResult = await mcp.callTool("create_component", {
-        framework: "react",
-        componentPath: "src/components/Button",
-        withStyles: false,
-        withStories: false,
-        withSsrTests: false,
-      });
-      const mcpPlan = (mcpResult.data as { plan: string[] }).plan;
-
-      const cliOutcome = await executeVerb(
-        createVerbs.component as VerbSpec,
-        {
-          framework: "react",
-          componentPath: "src/components/Button",
-          withStyles: false,
-          withStories: false,
-          withSsrTests: false,
-        },
-        { dryRun: true, undo: false, yes: false },
-        bootRuntime({ ...FLAGS, format: "json" }, dir),
-      );
-      // The two STRUCTURED surfaces carry one plan, string for string. They
-      // are compared against each other rather than against the terminal
-      // rendering, which is deliberately a different shape: a person reads
-      // kind-columned rows, a machine reads the described effects.
-      const cliPlan = (
-        JSON.parse(cliOutcome.stdout as string) as {
-          data: { plan: string[] };
-        }
-      ).data.plan;
-      expect(mcpPlan).toEqual(cliPlan);
     } finally {
       process.chdir(prev);
     }

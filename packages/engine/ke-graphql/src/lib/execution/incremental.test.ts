@@ -13,11 +13,7 @@ import {
   MINIMAL_TTL,
   PREFIXES,
 } from "../../testing/index.js";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../compiler/index.js";
+import { type CompilerResult, compile } from "../compiler/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import extractStatic from "./extractStatic.js";
 import {
@@ -45,11 +41,11 @@ afterEach(() => {
 
 const setup = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<{ result: CompilerResult; context: CompilerContext }> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   return { result, context: result.createContext(store) };
 };
 

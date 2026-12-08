@@ -17,8 +17,8 @@ bun run test         # every package's tests
 bun run build        # the dev/link build
 ```
 
-Node `^22.13.0 || ^24.0.0 || ^26.0.0` must also be present — the range Lerna requires and the range
-the gate runs under. Use the command-line tool without cloning anything:
+Node `^24.0.0 || ^26.0.0` must also be present — the Node lines the CI tests and the range the
+gate runs under. Use the command-line tool without cloning anything:
 
 ```bash
 bunx @canonical/pragma-cli --help
@@ -36,7 +36,7 @@ not, and the npm name of every package beside its folder.
 | `packages/tools` | Checks and maintenance tools builds run on our own code | `webarchitect`, the architecture linter |
 | `packages/shared` | Libraries with no domain of their own, used by at least two domains | the task runner, the shared utilities |
 | `packages/tokens` | Design values and their build | the DTCG token source, its types, its build plugin, its language server and VS Code extension |
-| `packages/engine` | Storing and querying knowledge | the knowledge-engine compiler and its GraphQL layer |
+| `packages/engine` | Storing and querying knowledge | the knowledge-engine compiler, its GraphQL layer, and the Prism contract a site reads from any provider of it |
 | `packages/integrations` | Adapters to third-party tools and services | the AI-harness detection and MCP configuration |
 | `packages/semantics` | The design system's models (ontologies, data, skills) | the `ds:` ontology and Coda-synchronised data, the anatomy DSL, the code-standards corpus, the `dt:` token ontology |
 | `packages/summon` | Code generation, its engine and generators | `summon-core` and the generators |

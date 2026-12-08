@@ -33,7 +33,7 @@ export default function buildSetsPrimitive(
     // Skip dark / per-product permutations — only use the base
     if (
       t.input &&
-      Object.keys(t.input).some((k) => k === "theme" && t.input[k] !== "light")
+      Object.keys(t.input).some((k) => k === "color" && t.input[k] !== "light")
     )
       continue;
     if (t.input && "product" in t.input && t.input.product !== "global")

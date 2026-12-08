@@ -3,6 +3,44 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Features
+
+* **design-system,code-standards:** states what a valid block, modifier and tier is as shapes ([#309](https://github.com/canonical/pragma-core/issues/309)) ([ea0a0cf](https://github.com/canonical/pragma-core/commit/ea0a0cf1487ce5ca24c4cdd593856ed7dd8fd239))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Features
+
+* **code-standards:** allows tests of promised rejections by computed public types ([#286](https://github.com/canonical/pragma-core/issues/286)) ([c25b458](https://github.com/canonical/pragma-core/commit/c25b4588786892502ec66b359c9bf52d7dc686f0))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
 # [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
 
 ### Bug Fixes

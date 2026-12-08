@@ -327,8 +327,19 @@ inside the component's package in the pragma monorepo (e.g. `packages/react/ds-g
 > The covered set is whatever the graph answers today. Query it live — never copy its
 > output into documentation, PRs, or this skill.
 
-A gap found is a FINDING to report (and a `specify-component` candidate) — skip that
-type and keep swapping the types the system does cover; never hand-roll a lookalike
+A gap found is a FINDING to report (and a `specify-component` candidate). A type the
+system does not document at all is skipped: keep swapping the types it does cover.
+When the block the element's intent needs IS documented but the package does not
+ship it, fall back in order:
+
+1. The nearest shipped sibling whose anatomy and intent match the block. For
+   example, if the export check finds no `Tag`, a read-only status can use a `Chip`
+   with no `onClick` or `onDismiss`, which renders a static `<span>`. Check that the
+   sibling renders the state you need before adopting it.
+2. Otherwise an app-local stand-in that follows the block's anatomy (`block lookup`)
+   and the design-system tokens — never the old app's look.
+
+Either fallback is still reported as a finding. Never hand-roll a lookalike
 silently.
 
 ## One component type per PR
@@ -410,6 +421,38 @@ transform and a CSS stub. Under both, jsdom has no dialog API, so a test that op
 - [ ] Zero dev-console warnings from the swapped components.
 - [ ] Keyboard pass on each swapped instance (focus, activation, escape where relevant).
 - [ ] Visual pass against the component's Storybook stories.
+
+## Design-conformance pass
+
+The per-PR checklist and a green build prove that a swap renders, not that the app
+conforms to the design system. A migration can clear every check above and still
+carry design problems a designer finds in minutes — spacing, token use, alignment,
+hierarchy. So at the END of the swap work — the last PR, or the end of a
+single-change migration — run a conformance pass before hand-off.
+
+The code half comes from the `design-auditor` skill. It audits the design system
+itself, and only its Standards Audit dimension applies to an app: pull the live
+code standards and read their Do/Don't pairs against the swapped code. Pull every
+category the swapped code touches, not only the app's framework: css, styling,
+ui-blocks, icons and testing apply to a web app whatever renders it, and the
+`pragma standard categories` output names the rest.
+
+```bash
+pragma skill lookup design-auditor          # the skill in full (MCP: skill_lookup)
+pragma standard categories                  # then, per applicable category:
+pragma standard list --category <category>  # the app's framework AND the
+                                           # tech-independent ones — css,
+                                           # styling, ui-blocks, icons, ...
+```
+
+Treat each violation like any other adoption finding: fix it, or report it with the
+standard's name attached.
+
+The visual half needs eyes. Neither the auditor nor the build sees pixels. When the
+run has no browser or screenshots to check against, its summary says so and lists
+what a person still has to check by eye: spacing, colour and token use, alignment,
+density, heading hierarchy, and focus and hover treatment. Passing type-checks,
+tests and the build is never a claim of visual conformance.
 
 ## Next
 

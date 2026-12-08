@@ -55,6 +55,7 @@ export default function runPasses(
     provider: options.provider,
     revision: options.revision,
     prefixing: options.prefixing,
+    validationReport: options.validationReport,
   });
   diagnostics.push(...composed.diagnostics);
 

@@ -111,22 +111,17 @@ describe("computeModifierContext", () => {
     };
     const overlay = {
       "color.foreground.checkbox.unselected": token(
-        ["color.foreground.input", "color.foreground.input.success"],
-        { colorSpace: "oklch", components: [0.5, 0.1, 140], alpha: 1 },
+        ["color.foreground.input", "color.foreground.input.error"],
+        { colorSpace: "oklch", components: [0.5, 0.1, 25], alpha: 1 },
       ),
     };
 
-    const result = computeModifierContext(
-      "criticality",
-      "success",
-      base,
-      overlay,
-    );
+    const result = computeModifierContext("severity", "error", base, overlay);
     expect(result.declarations).toEqual([
       {
         type: "Declaration",
         property: "--modifier-color-foreground-checkbox-unselected",
-        value: "var(--color-foreground-input-success)",
+        value: "var(--color-foreground-input-error)",
       },
     ]);
   });
@@ -135,7 +130,7 @@ describe("computeModifierContext", () => {
     const base = { "color.bg": token(undefined, "#fff") };
     const overlay = { "color.bg": token(undefined, "#000") };
 
-    const result = computeModifierContext("theme", "dark", base, overlay);
+    const result = computeModifierContext("color", "dark", base, overlay);
     expect(result.declarations).toEqual([
       {
         type: "Declaration",
@@ -153,6 +148,12 @@ describe("computeModifierContext", () => {
       { "color.new": token(["color.palette.pink.500"]) },
     );
     expect(result.declarations).toHaveLength(0);
+  });
+
+  it("emits a kebab-case class for a camelCase context", () => {
+    const result = computeModifierContext("lifecycle", "inProgress", {}, {});
+    expect(result.context).toBe("inProgress");
+    expect(result.selector).toBe(".in-progress");
   });
 
   it("honours a selector override", () => {

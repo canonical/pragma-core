@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestStore } from "@canonical/ke/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { compile, createStoreQueryFn } from "../../lib/compiler/index.js";
+import { compile } from "../../lib/compiler/index.js";
 import {
   BLANK_NODES_TTL,
   DOMAINLESS_TTL,
@@ -41,11 +41,7 @@ afterEach(() => {
   cleanups = [];
 });
 
-/**
- * The eight-fixture corpus. These goldens are also what the conformance check
- * reads from outside this package, so regenerating them can turn that
- * package's suite red — see the README.
- */
+/** The eight-fixture corpus. */
 const FIXTURES: Record<string, string> = {
   minimal: MINIMAL_TTL,
   inheritance: INHERITANCE_TTL,
@@ -71,7 +67,7 @@ describe("golden SDL pin: default emissions are byte-identical to the captured g
         prefixes: PREFIXES,
       });
       cleanups.push(cleanup);
-      const result = await compile(createStoreQueryFn(store), PREFIXES, {});
+      const result = await compile(store, {});
       // Guard against a vacuous pass: an empty golden would equal an empty
       // emission without pinning anything.
       expect(result.sdl.length).toBeGreaterThan(0);

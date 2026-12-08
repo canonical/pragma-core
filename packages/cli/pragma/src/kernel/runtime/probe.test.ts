@@ -1,6 +1,5 @@
+import { embeddedManifest, runStoreProbe } from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { embeddedManifest } from "./graphpack/embedded.js";
-import { runStoreProbe } from "./probe.js";
 
 describe("store probe (in-process)", () => {
   it("boots the embedded pack and finds the triples its manifest claims", async () => {

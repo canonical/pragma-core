@@ -107,8 +107,12 @@ a model, not a value), the stylesheets that *consume* the tokens (`@canonical/st
 |---|---|
 | `packages/engine/ke` | `@canonical/ke` |
 | `packages/engine/ke-graphql` | `@canonical/ke-graphql` |
+| `packages/engine/prism-contract` | `@canonical/prism-contract` |
+| `packages/engine/prism-graph-example` | `@canonical/prism-graph-example` (private) |
 
-**Belongs here:** the knowledge-engine compiler and store, and the GraphQL layer that queries it.
+**Belongs here:** the knowledge-engine compiler and store, the GraphQL layer that queries it, and
+the contract a Prism site reads from any provider of that layer, with the example graph it is
+tested against.
 
 **Does not belong here:** the knowledge itself (the models are `semantics`), and the commands that
 read it (`cli`).
@@ -138,13 +142,19 @@ adapter is the package's purpose, not a detail of it.
 | `packages/semantics/anatomy-dsl` | `@canonical/anatomy-dsl` |
 | `packages/semantics/code-standards` | `@canonical/code-standards` |
 | `packages/semantics/token-ontology` | `@canonical/token-ontology` |
+| `packages/semantics/product-design` | `@canonical/product-design` |
+| `packages/semantics/catalogue-example` | `@canonical/catalogue-example` (private) |
 
 **Belongs here:** the models that say what a design-system entity *is*, independent of any
 implementation of it: the `ds:` ontology, the component and UI-block specifications synchronised from
 Coda into `data/`, the `collect` library, the agent skills the command-line tool bundles, the grammar
 (plus validating shapes) for writing a component's anatomy as data, the code-standards corpus (its
-ontology, the generated documentation and the `add-standard` skill), and the `dt:` ontology that
-models the design tokens.
+ontology, the generated documentation and the `add-standard` skill), the `dt:` ontology that
+models the design tokens, and the skills for designing a product before it is built (journeys,
+domain model, frames, studio rounds, clips and signage), which carry no ontology yet. It also holds
+one private example laid out like these models (definitions, data, skills): a small product
+catalogue in a subset of Schema.org, which tools that serve and check such a package are tested and
+documented on. It is not a model of the design system and no command reads it as one.
 
 **Does not belong here:** the *implementation* graph — which React or Svelte component realises
 which specification. That is collected from the annotations in the component packages and lives in
@@ -174,12 +184,15 @@ in core: they are generators, and a generator is toolchain no matter what its te
 
 | Folder | npm name |
 |---|---|
+| `packages/cli/prism` | `@canonical/prism-cli` |
 | `packages/cli/pragma` | `@canonical/pragma-cli` |
 | `packages/cli/summon` | `@canonical/summon` |
 
 **Belongs here:** a program with a `bin` entry that people or agents invoke, its command grammar,
-and — for `pragma` — the MCP server projected from that same grammar and the embedded graph snapshot
-it answers reads from offline.
+and — for `prism` — the MCP server projected from that same grammar. `prism` is the command line
+over any knowledge graph; `pragma` is one distribution of it: data only (its configuration, nouns,
+skills and the embedded graph snapshot it answers reads from offline) and one entry that hands the
+data to `prism`.
 
 **Does not belong here:** the libraries the binaries are built from. `pragma` compiles a knowledge
 graph, but the compiler is `packages/engine/ke`; `summon` generates code, but the generator

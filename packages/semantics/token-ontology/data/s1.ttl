@@ -95,30 +95,6 @@
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
     w3c-tokens:description "Anticipation: destructive context." .
 
-<global/semantic/modifier/criticality/error.tokens.json>
-    a w3c-tokens:File ;
-    w3c-tokens:path "global/semantic/modifier/criticality/error.tokens.json" ;
-    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "Criticality: error context." .
-
-<global/semantic/modifier/criticality/information.tokens.json>
-    a w3c-tokens:File ;
-    w3c-tokens:path "global/semantic/modifier/criticality/information.tokens.json" ;
-    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "Criticality: information context." .
-
-<global/semantic/modifier/criticality/success.tokens.json>
-    a w3c-tokens:File ;
-    w3c-tokens:path "global/semantic/modifier/criticality/success.tokens.json" ;
-    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "Criticality: success context." .
-
-<global/semantic/modifier/criticality/warning.tokens.json>
-    a w3c-tokens:File ;
-    w3c-tokens:path "global/semantic/modifier/criticality/warning.tokens.json" ;
-    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "Criticality: warning context." .
-
 <global/semantic/modifier/emphasis/branded.tokens.json>
     a w3c-tokens:File ;
     w3c-tokens:path "global/semantic/modifier/emphasis/branded.tokens.json" ;
@@ -202,6 +178,24 @@
     w3c-tokens:path "global/semantic/modifier/release/stable.tokens.json" ;
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
     w3c-tokens:description "Release: stable context. Maps to success (green) colours pending design confirmation." .
+
+<global/semantic/modifier/severity/error.tokens.json>
+    a w3c-tokens:File ;
+    w3c-tokens:path "global/semantic/modifier/severity/error.tokens.json" ;
+    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
+    w3c-tokens:description "Severity: error context." .
+
+<global/semantic/modifier/severity/information.tokens.json>
+    a w3c-tokens:File ;
+    w3c-tokens:path "global/semantic/modifier/severity/information.tokens.json" ;
+    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
+    w3c-tokens:description "Severity: information context." .
+
+<global/semantic/modifier/severity/warning.tokens.json>
+    a w3c-tokens:File ;
+    w3c-tokens:path "global/semantic/modifier/severity/warning.tokens.json" ;
+    w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
+    w3c-tokens:description "Severity: warning context." .
 
 <global/semantic/modifier/spacing/apps.tokens.json>
     a w3c-tokens:File ;
@@ -11767,306 +11761,6 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     dt:tokenType w3c-tokens:color ;
     dt:aliasOf dt:color.text.destructive .
 
-<global/semantic/modifier/criticality/error.tokens.json#color.border.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.border.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.border ;
-    w3c-tokens:value "\"{color.border.error.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Border color for elements indicating errors or critical issues that require immediate action" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.border.error .
-
-<global/semantic/modifier/criticality/error.tokens.json#color.focusRing.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.focusRing.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.focusRing ;
-    w3c-tokens:value "\"{color.focusRing.error}\""^^rdf:JSON ;
-    w3c-tokens:description "Focus ring color for elements in an error state" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.focusRing.error .
-
-<global/semantic/modifier/criticality/error.tokens.json#color.foreground.input.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.input.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.foreground.input ;
-    w3c-tokens:value "\"{color.foreground.input.error.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for input elements in an error validation state" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.input.error .
-
-<global/semantic/modifier/criticality/error.tokens.json#color.foreground.primary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.primary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.foreground.primary ;
-    w3c-tokens:value "\"{color.foreground.primary.error.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for primary interactive elements indicating errors or critical issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.primary.error .
-
-<global/semantic/modifier/criticality/error.tokens.json#color.foreground.secondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.secondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.foreground.secondary ;
-    w3c-tokens:value "\"{color.foreground.secondary.error.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for secondary interactive elements indicating errors or critical issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.secondary.error .
-
-<global/semantic/modifier/criticality/error.tokens.json#color.icon.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.icon.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.icon ;
-    w3c-tokens:value "\"{color.icon.error.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Icon color for indicating errors or critical issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.icon.error .
-
-<global/semantic/modifier/criticality/error.tokens.json#color.text.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.text ;
-    w3c-tokens:value "\"{color.text.error.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Text color for indicating errors or critical issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.error .
-
-<global/semantic/modifier/criticality/error.tokens.json#color.text.onForegroundSecondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.onForegroundSecondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    dt:symbol dt:color.text.onForegroundSecondary ;
-    w3c-tokens:value "\"{color.text.onForegroundSecondary.error.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Error text color for text placed on secondary foreground surfaces" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.onForegroundSecondary.error .
-
-<global/semantic/modifier/criticality/information.tokens.json#color.border.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.border.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/information.tokens.json> ;
-    dt:symbol dt:color.border ;
-    w3c-tokens:value "\"{color.border.information.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Border color for elements conveying informational or neutral feedback" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.border.information .
-
-<global/semantic/modifier/criticality/information.tokens.json#color.foreground.primary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.primary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/information.tokens.json> ;
-    dt:symbol dt:color.foreground.primary ;
-    w3c-tokens:value "\"{color.foreground.primary.information.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for primary interactive elements conveying informational or neutral feedback" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.primary.information .
-
-<global/semantic/modifier/criticality/information.tokens.json#color.foreground.secondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.secondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/information.tokens.json> ;
-    dt:symbol dt:color.foreground.secondary ;
-    w3c-tokens:value "\"{color.foreground.secondary.information.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for secondary interactive elements conveying informational or neutral feedback" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.secondary.information .
-
-<global/semantic/modifier/criticality/information.tokens.json#color.icon.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.icon.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/information.tokens.json> ;
-    dt:symbol dt:color.icon ;
-    w3c-tokens:value "\"{color.icon.information.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Icon color for conveying informational or neutral feedback" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.icon.information .
-
-<global/semantic/modifier/criticality/information.tokens.json#color.text.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/information.tokens.json> ;
-    dt:symbol dt:color.text ;
-    w3c-tokens:value "\"{color.text.information.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Text color for conveying informational or neutral feedback" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.information .
-
-<global/semantic/modifier/criticality/information.tokens.json#color.text.onForegroundSecondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.onForegroundSecondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/information.tokens.json> ;
-    dt:symbol dt:color.text.onForegroundSecondary ;
-    w3c-tokens:value "\"{color.text.onForegroundSecondary.information.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Information text color for text placed on secondary foreground surfaces" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.onForegroundSecondary.information .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.border.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.border.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.border ;
-    w3c-tokens:value "\"{color.border.success.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Border color for elements indicating successful completion or positive outcomes" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.border.success .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.focusRing.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.focusRing.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.focusRing ;
-    w3c-tokens:value "\"{color.focusRing.success}\""^^rdf:JSON ;
-    w3c-tokens:description "Focus ring color for elements in a success state" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.focusRing.success .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.foreground.input.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.input.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.foreground.input ;
-    w3c-tokens:value "\"{color.foreground.input.success.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for input elements in a success validation state" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.input.success .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.foreground.primary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.primary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.foreground.primary ;
-    w3c-tokens:value "\"{color.foreground.primary.success.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for primary interactive elements indicating successful completion or positive outcomes" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.primary.success .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.foreground.secondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.secondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.foreground.secondary ;
-    w3c-tokens:value "\"{color.foreground.secondary.success.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for secondary interactive elements indicating successful completion or positive outcomes" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.secondary.success .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.icon.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.icon.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.icon ;
-    w3c-tokens:value "\"{color.icon.success.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Icon color for indicating successful completion or positive outcomes" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.icon.success .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.text.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.text ;
-    w3c-tokens:value "\"{color.text.success.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Text color for indicating successful completion or positive outcomes" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.success .
-
-<global/semantic/modifier/criticality/success.tokens.json#color.text.onForegroundSecondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.onForegroundSecondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    dt:symbol dt:color.text.onForegroundSecondary ;
-    w3c-tokens:value "\"{color.text.onForegroundSecondary.success.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Success text color for text placed on secondary foreground surfaces" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.onForegroundSecondary.success .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.border.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.border.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.border ;
-    w3c-tokens:value "\"{color.border.warning.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Border color for elements conveying caution or potential issues that require attention" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.border.warning .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.focusRing.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.focusRing.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.focusRing ;
-    w3c-tokens:value "\"{color.focusRing.warning}\""^^rdf:JSON ;
-    w3c-tokens:description "Focus ring color for elements in a warning state" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.focusRing.warning .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.foreground.input.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.input.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.foreground.input ;
-    w3c-tokens:value "\"{color.foreground.input.warning.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for input elements in a warning validation state" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.input.warning .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.foreground.primary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.primary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.foreground.primary ;
-    w3c-tokens:value "\"{color.foreground.primary.warning.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for primary interactive elements conveying caution or potential issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.primary.warning .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.foreground.secondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.foreground.secondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.foreground.secondary ;
-    w3c-tokens:value "\"{color.foreground.secondary.warning.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Fill color for secondary interactive elements conveying caution or potential issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.foreground.secondary.warning .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.icon.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.icon.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.icon ;
-    w3c-tokens:value "\"{color.icon.warning.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Icon color for conveying caution or potential issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.icon.warning .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.text.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.text ;
-    w3c-tokens:value "\"{color.text.warning.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Text color for conveying caution or potential issues" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.warning .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color.text.onForegroundSecondary.$root>
-    a w3c-tokens:Token ;
-    w3c-tokens:name "color.text.onForegroundSecondary.$root" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    dt:symbol dt:color.text.onForegroundSecondary ;
-    w3c-tokens:value "\"{color.text.onForegroundSecondary.warning.$root}\""^^rdf:JSON ;
-    w3c-tokens:description "Warning text color for text placed on secondary foreground surfaces" ;
-    dt:tokenType w3c-tokens:color ;
-    dt:aliasOf dt:color.text.onForegroundSecondary.warning .
-
 <global/semantic/modifier/emphasis/branded.tokens.json#color.border.$root>
     a w3c-tokens:Token ;
     w3c-tokens:name "color.border.$root" ;
@@ -12476,6 +12170,226 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:description "Text color for indicating a stable release" ;
     dt:tokenType w3c-tokens:color ;
     dt:aliasOf dt:color.text.success .
+
+<global/semantic/modifier/severity/error.tokens.json#color.border.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.border.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.border ;
+    w3c-tokens:value "\"{color.border.error.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Border color for elements indicating errors or critical issues that require immediate action" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.border.error .
+
+<global/semantic/modifier/severity/error.tokens.json#color.focusRing.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.focusRing.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.focusRing ;
+    w3c-tokens:value "\"{color.focusRing.error}\""^^rdf:JSON ;
+    w3c-tokens:description "Focus ring color for elements in an error state" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.focusRing.error .
+
+<global/semantic/modifier/severity/error.tokens.json#color.foreground.input.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.input.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.foreground.input ;
+    w3c-tokens:value "\"{color.foreground.input.error.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for input elements in an error validation state" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.input.error .
+
+<global/semantic/modifier/severity/error.tokens.json#color.foreground.primary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.primary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.foreground.primary ;
+    w3c-tokens:value "\"{color.foreground.primary.error.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for primary interactive elements indicating errors or critical issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.primary.error .
+
+<global/semantic/modifier/severity/error.tokens.json#color.foreground.secondary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.secondary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.foreground.secondary ;
+    w3c-tokens:value "\"{color.foreground.secondary.error.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for secondary interactive elements indicating errors or critical issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.secondary.error .
+
+<global/semantic/modifier/severity/error.tokens.json#color.icon.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.icon.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.icon ;
+    w3c-tokens:value "\"{color.icon.error.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Icon color for indicating errors or critical issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.icon.error .
+
+<global/semantic/modifier/severity/error.tokens.json#color.text.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.text.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.text ;
+    w3c-tokens:value "\"{color.text.error.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Text color for indicating errors or critical issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.text.error .
+
+<global/semantic/modifier/severity/error.tokens.json#color.text.onForegroundSecondary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.text.onForegroundSecondary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    dt:symbol dt:color.text.onForegroundSecondary ;
+    w3c-tokens:value "\"{color.text.onForegroundSecondary.error.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Error text color for text placed on secondary foreground surfaces" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.text.onForegroundSecondary.error .
+
+<global/semantic/modifier/severity/information.tokens.json#color.border.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.border.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/information.tokens.json> ;
+    dt:symbol dt:color.border ;
+    w3c-tokens:value "\"{color.border.information.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Border color for elements conveying informational or neutral feedback" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.border.information .
+
+<global/semantic/modifier/severity/information.tokens.json#color.foreground.primary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.primary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/information.tokens.json> ;
+    dt:symbol dt:color.foreground.primary ;
+    w3c-tokens:value "\"{color.foreground.primary.information.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for primary interactive elements conveying informational or neutral feedback" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.primary.information .
+
+<global/semantic/modifier/severity/information.tokens.json#color.foreground.secondary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.secondary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/information.tokens.json> ;
+    dt:symbol dt:color.foreground.secondary ;
+    w3c-tokens:value "\"{color.foreground.secondary.information.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for secondary interactive elements conveying informational or neutral feedback" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.secondary.information .
+
+<global/semantic/modifier/severity/information.tokens.json#color.icon.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.icon.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/information.tokens.json> ;
+    dt:symbol dt:color.icon ;
+    w3c-tokens:value "\"{color.icon.information.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Icon color for conveying informational or neutral feedback" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.icon.information .
+
+<global/semantic/modifier/severity/information.tokens.json#color.text.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.text.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/information.tokens.json> ;
+    dt:symbol dt:color.text ;
+    w3c-tokens:value "\"{color.text.information.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Text color for conveying informational or neutral feedback" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.text.information .
+
+<global/semantic/modifier/severity/information.tokens.json#color.text.onForegroundSecondary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.text.onForegroundSecondary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/information.tokens.json> ;
+    dt:symbol dt:color.text.onForegroundSecondary ;
+    w3c-tokens:value "\"{color.text.onForegroundSecondary.information.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Information text color for text placed on secondary foreground surfaces" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.text.onForegroundSecondary.information .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.border.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.border.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.border ;
+    w3c-tokens:value "\"{color.border.warning.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Border color for elements conveying caution or potential issues that require attention" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.border.warning .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.focusRing.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.focusRing.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.focusRing ;
+    w3c-tokens:value "\"{color.focusRing.warning}\""^^rdf:JSON ;
+    w3c-tokens:description "Focus ring color for elements in a warning state" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.focusRing.warning .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.foreground.input.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.input.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.foreground.input ;
+    w3c-tokens:value "\"{color.foreground.input.warning.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for input elements in a warning validation state" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.input.warning .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.foreground.primary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.primary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.foreground.primary ;
+    w3c-tokens:value "\"{color.foreground.primary.warning.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for primary interactive elements conveying caution or potential issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.primary.warning .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.foreground.secondary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.foreground.secondary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.foreground.secondary ;
+    w3c-tokens:value "\"{color.foreground.secondary.warning.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Fill color for secondary interactive elements conveying caution or potential issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.foreground.secondary.warning .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.icon.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.icon.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.icon ;
+    w3c-tokens:value "\"{color.icon.warning.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Icon color for conveying caution or potential issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.icon.warning .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.text.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.text.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.text ;
+    w3c-tokens:value "\"{color.text.warning.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Text color for conveying caution or potential issues" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.text.warning .
+
+<global/semantic/modifier/severity/warning.tokens.json#color.text.onForegroundSecondary.$root>
+    a w3c-tokens:Token ;
+    w3c-tokens:name "color.text.onForegroundSecondary.$root" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
+    dt:symbol dt:color.text.onForegroundSecondary ;
+    w3c-tokens:value "\"{color.text.onForegroundSecondary.warning.$root}\""^^rdf:JSON ;
+    w3c-tokens:description "Warning text color for text placed on secondary foreground surfaces" ;
+    dt:tokenType w3c-tokens:color ;
+    dt:aliasOf dt:color.text.onForegroundSecondary.warning .
 
 <global/semantic/modifier/spacing/apps.tokens.json#spacing.baseline>
     a w3c-tokens:Token ;
@@ -14538,30 +14452,6 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:inFile <global/semantic/modifier/anticipation/destructive.tokens.json> ;
     w3c-tokens:type "color" .
 
-<global/semantic/modifier/criticality/error.tokens.json#color>
-    a w3c-tokens:Group ;
-    w3c-tokens:name "color" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/error.tokens.json> ;
-    w3c-tokens:type "color" .
-
-<global/semantic/modifier/criticality/information.tokens.json#color>
-    a w3c-tokens:Group ;
-    w3c-tokens:name "color" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/information.tokens.json> ;
-    w3c-tokens:type "color" .
-
-<global/semantic/modifier/criticality/success.tokens.json#color>
-    a w3c-tokens:Group ;
-    w3c-tokens:name "color" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/success.tokens.json> ;
-    w3c-tokens:type "color" .
-
-<global/semantic/modifier/criticality/warning.tokens.json#color>
-    a w3c-tokens:Group ;
-    w3c-tokens:name "color" ;
-    w3c-tokens:inFile <global/semantic/modifier/criticality/warning.tokens.json> ;
-    w3c-tokens:type "color" .
-
 <global/semantic/modifier/emphasis/branded.tokens.json#color>
     a w3c-tokens:Group ;
     w3c-tokens:name "color" ;
@@ -14620,6 +14510,24 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     a w3c-tokens:Group ;
     w3c-tokens:name "color" ;
     w3c-tokens:inFile <global/semantic/modifier/release/stable.tokens.json> ;
+    w3c-tokens:type "color" .
+
+<global/semantic/modifier/severity/error.tokens.json#color>
+    a w3c-tokens:Group ;
+    w3c-tokens:name "color" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/error.tokens.json> ;
+    w3c-tokens:type "color" .
+
+<global/semantic/modifier/severity/information.tokens.json#color>
+    a w3c-tokens:Group ;
+    w3c-tokens:name "color" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/information.tokens.json> ;
+    w3c-tokens:type "color" .
+
+<global/semantic/modifier/severity/warning.tokens.json#color>
+    a w3c-tokens:Group ;
+    w3c-tokens:name "color" ;
+    w3c-tokens:inFile <global/semantic/modifier/severity/warning.tokens.json> ;
     w3c-tokens:type "color" .
 
 <global/semantic/modifier/spacing/apps.tokens.json#spacing>
@@ -14770,15 +14678,15 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:set dt:set.primitive ;
     w3c-tokens:modifier dt:axis.anticipation ;
     w3c-tokens:modifier dt:axis.breakpoint ;
-    w3c-tokens:modifier dt:axis.criticality ;
+    w3c-tokens:modifier dt:axis.color ;
     w3c-tokens:modifier dt:axis.emphasis ;
     w3c-tokens:modifier dt:axis.importance ;
     w3c-tokens:modifier dt:axis.lifecycle ;
     w3c-tokens:modifier dt:axis.product ;
     w3c-tokens:modifier dt:axis.release ;
+    w3c-tokens:modifier dt:axis.severity ;
     w3c-tokens:modifier dt:axis.surface ;
-    w3c-tokens:modifier dt:axis.theme ;
-    w3c-tokens:resolutionOrder ( dt:set.primitive dt:axis.breakpoint dt:axis.theme dt:axis.product dt:axis.anticipation dt:axis.criticality dt:axis.emphasis dt:axis.importance dt:axis.lifecycle dt:axis.release dt:axis.surface ) .
+    w3c-tokens:resolutionOrder ( dt:set.primitive dt:axis.breakpoint dt:axis.color dt:axis.product dt:axis.anticipation dt:axis.severity dt:axis.emphasis dt:axis.importance dt:axis.lifecycle dt:axis.release dt:axis.surface ) .
 
 dt:set.primitive
     a w3c-tokens:TokenSet ;
@@ -14846,41 +14754,23 @@ dt:context.breakpoint.xLarge
     w3c-tokens:name "xLarge" ;
     w3c-tokens:includes ( <global/semantic/dimension/xLarge.tokens.json> ) .
 
-dt:axis.criticality
+dt:axis.color
     a w3c-tokens:ResolverModifier ;
-    w3c-tokens:name "criticality" ;
-    w3c-tokens:description "Criticality modifier family (WD433). Contexts: success, error, warning, information." ;
-    w3c-tokens:context dt:context.criticality.error ;
-    w3c-tokens:context dt:context.criticality.information ;
-    w3c-tokens:context dt:context.criticality.none ;
-    w3c-tokens:context dt:context.criticality.success ;
-    w3c-tokens:context dt:context.criticality.warning ;
-    w3c-tokens:default dt:context.criticality.none .
+    w3c-tokens:name "color" ;
+    w3c-tokens:description "Color modifier for light and dark color tokens. Output uses light-dark()." ;
+    w3c-tokens:context dt:context.color.dark ;
+    w3c-tokens:context dt:context.color.light ;
+    w3c-tokens:default dt:context.color.light .
 
-dt:context.criticality.error
+dt:context.color.dark
     a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "error" ;
-    w3c-tokens:includes ( <global/semantic/modifier/criticality/error.tokens.json> ) .
+    w3c-tokens:name "dark" ;
+    w3c-tokens:includes ( <global/semantic/color/dark.tokens.json> ) .
 
-dt:context.criticality.information
+dt:context.color.light
     a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "information" ;
-    w3c-tokens:includes ( <global/semantic/modifier/criticality/information.tokens.json> ) .
-
-dt:context.criticality.none
-    a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "none" ;
-    w3c-tokens:includes () .
-
-dt:context.criticality.success
-    a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "success" ;
-    w3c-tokens:includes ( <global/semantic/modifier/criticality/success.tokens.json> ) .
-
-dt:context.criticality.warning
-    a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "warning" ;
-    w3c-tokens:includes ( <global/semantic/modifier/criticality/warning.tokens.json> ) .
+    w3c-tokens:name "light" ;
+    w3c-tokens:includes ( <global/semantic/color/light.tokens.json> ) .
 
 dt:axis.emphasis
     a w3c-tokens:ResolverModifier ;
@@ -15050,6 +14940,36 @@ dt:context.release.stable
     w3c-tokens:name "stable" ;
     w3c-tokens:includes ( <global/semantic/modifier/release/stable.tokens.json> ) .
 
+dt:axis.severity
+    a w3c-tokens:ResolverModifier ;
+    w3c-tokens:name "severity" ;
+    w3c-tokens:description "Severity modifier family, aligned with log levels. Contexts: information, warning, error." ;
+    w3c-tokens:context dt:context.severity.error ;
+    w3c-tokens:context dt:context.severity.information ;
+    w3c-tokens:context dt:context.severity.none ;
+    w3c-tokens:context dt:context.severity.warning ;
+    w3c-tokens:default dt:context.severity.none .
+
+dt:context.severity.error
+    a w3c-tokens:ResolverContext ;
+    w3c-tokens:name "error" ;
+    w3c-tokens:includes ( <global/semantic/modifier/severity/error.tokens.json> ) .
+
+dt:context.severity.information
+    a w3c-tokens:ResolverContext ;
+    w3c-tokens:name "information" ;
+    w3c-tokens:includes ( <global/semantic/modifier/severity/information.tokens.json> ) .
+
+dt:context.severity.none
+    a w3c-tokens:ResolverContext ;
+    w3c-tokens:name "none" ;
+    w3c-tokens:includes () .
+
+dt:context.severity.warning
+    a w3c-tokens:ResolverContext ;
+    w3c-tokens:name "warning" ;
+    w3c-tokens:includes ( <global/semantic/modifier/severity/warning.tokens.json> ) .
+
 dt:axis.surface
     a w3c-tokens:ResolverModifier ;
     w3c-tokens:name "surface" ;
@@ -15091,22 +15011,4 @@ dt:context.surface.none
     a w3c-tokens:ResolverContext ;
     w3c-tokens:name "none" ;
     w3c-tokens:includes () .
-
-dt:axis.theme
-    a w3c-tokens:ResolverModifier ;
-    w3c-tokens:name "theme" ;
-    w3c-tokens:description "Theme modifier for light/dark color tokens. Output uses light-dark() per DE015B section 2.E.a." ;
-    w3c-tokens:context dt:context.theme.dark ;
-    w3c-tokens:context dt:context.theme.light ;
-    w3c-tokens:default dt:context.theme.light .
-
-dt:context.theme.dark
-    a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "dark" ;
-    w3c-tokens:includes ( <global/semantic/color/dark.tokens.json> ) .
-
-dt:context.theme.light
-    a w3c-tokens:ResolverContext ;
-    w3c-tokens:name "light" ;
-    w3c-tokens:includes ( <global/semantic/color/light.tokens.json> ) .
 

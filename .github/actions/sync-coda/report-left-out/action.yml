@@ -1,0 +1,16 @@
+name: Report what the sync left out
+description: Writes what a passing sync still left out (a bypassed guard, skipped rows or references) to the run summary and to a report the pull request carries.
+inputs:
+  allow-shrink:
+    description: "'1' when the run bypassed the content-loss guards; '0' otherwise."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Write the report
+      shell: bash
+      # The input goes through the environment, not the command line, so no
+      # expression is expanded into the shell script.
+      env:
+        ALLOW_SHRINK: ${{ inputs.allow-shrink }}
+      run: '"$GITHUB_ACTION_PATH/report-left-out.sh" "$ALLOW_SHRINK"'

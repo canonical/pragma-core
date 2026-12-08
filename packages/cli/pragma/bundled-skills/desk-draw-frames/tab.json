@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "frames",
+  "title": "Frames",
+  "file": "frames.html",
+  "rank": 40,
+  "kind": "shared",
+  "purpose": "The product's views drawn in real HTML, one frame per view and state, each named so a ruling, a clip or a conversation can cite it.",
+  "filledFrom": "the views on the Domain model tab and what the studio has ruled",
+  "empty": {
+    "headline": "No frames yet.",
+    "until": "Only what is ruled is drawn here. The first frames arrive when the domain model names the views, or when a studio round rules one."
+  }
+}

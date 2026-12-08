@@ -1,0 +1,19 @@
+name: Set the committer identity
+description: Sets the name and email the release commit is made with
+inputs:
+  name:
+    required: true
+    description: Git username
+  email:
+    required: true
+    description: Git email
+
+runs:
+  using: composite
+  steps:
+    - name: Set the committer identity
+      shell: bash
+      env:
+        GIT_NAME: ${{ inputs.name }}
+        GIT_EMAIL: ${{ inputs.email }}
+      run: '"$GITHUB_ACTION_PATH/setup-git.sh" "$GIT_NAME" "$GIT_EMAIL"'

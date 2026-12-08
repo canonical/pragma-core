@@ -3,25 +3,26 @@
  * domain barrels: the compiler pipeline and its artifact codec, the ke
  * plugin, local/static execution, and the connection helpers. The internal
  * cross-domain surface (loaders, vocabulary constants, resolver templates)
- * is deliberately not re-exported.
+ * is deliberately not re-exported, with one exception: `GRAPHQL_TERMS`, the
+ * `graphql:` terms the compiler binds, which ontologies write and which a
+ * tool checking an ontology must read from the engine rather than copy.
  *
  * @module lib
  */
 
 export {
   ARTIFACT_VERSION,
-  type CardinalitySpec,
   type ClassNode,
   CompilationError,
   type CompilerContext,
   type CompilerResult,
+  type CompileSource,
   type ContextFactory,
   type CustomMapping,
   type CustomMappings,
   compile,
   compileFromExtraction,
   createContextFactory,
-  createStoreQueryFn,
   type Diagnostic,
   type DiagnosticCode,
   type DiagnosticSeverity,
@@ -41,7 +42,6 @@ export {
   type PassResult,
   type ProjectionMode,
   type PropertyNode,
-  type QueryFn,
   type RangeSpec,
   type RawExtraction,
   type ResolverTemplate,
@@ -51,6 +51,7 @@ export {
   type SchemaPluginApi,
   type SchemaPluginOptions,
   type SerializedExtraction,
+  type ShapeSpec,
   serializeExtraction,
   type TripleSet,
   type TripleValue,
@@ -74,10 +75,17 @@ export {
   sha256Hex,
 } from "./execution/index.js";
 export {
+  STORE_NOT_CONFORMING,
+  type StoreRefusal,
+  storeRefusal,
+} from "./gate/index.js";
+export {
   clampConnectionArgs,
   createBoundedCache,
   createDepthLimitRule,
+  createSearchLimitRule,
   DEFAULT_MAX_QUERY_DEPTH,
+  DEFAULT_MAX_SEARCHES,
   DEFAULT_PAGE_SIZE,
   DEFAULT_PROCESS_CACHE_SIZE,
   isAbsoluteIri,
@@ -98,3 +106,5 @@ export {
   type UriPage,
   unwrapEntities,
 } from "./resolver/index.js";
+export { GRAPHQL_TERMS } from "./shared/index.js";
+export { orderClassFields } from "./tbox/index.js";

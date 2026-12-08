@@ -3,7 +3,7 @@
  * Embedded-pack parity gate
  *
  * Fails when the graph snapshot the CLI ships
- * (`src/kernel/runtime/graphpack/embedded/pack.generated.ts`) cannot be shown
+ * (`src/embedded/pack.generated.ts`) cannot be shown
  * to match the pack sources `pragma.conf.ts` declares.
  *
  * Where it lives, and why: this is ONE package's data-provenance concern — it
@@ -11,7 +11,7 @@
  * in this package's `scripts/` and runs through this package's own `check`
  * (local mode) and `test` (its bun suite), which the root fan-out and the
  * build matrix already cover. Do NOT copy `scripts/check-workspace-ranges.ts`
- * here as a precedent for a root script + dedicated pr.yml job: that guard is
+ * here as a precedent for a root script + dedicated pull request job: that guard is
  * a genuine repo-wide invariant over every workspace sibling, which is what
  * earns shared CI infrastructure.
  *
@@ -19,7 +19,7 @@
  * ---------------
  * The CLI answers store-backed reads offline from a committed snapshot. That
  * snapshot is refreshed at release time by
- * `.github/actions/lerna-version/refresh-pack.sh`, which is token-gated and
+ * the `regenerate-command` of `tag.yml`'s version step, which is token-gated and
  * skips loudly when no token is supplied (#1042). An honest skip is not a
  * gate: v0.36.0 shipped a snapshot whose manifest still said `0.34.0`, with
  * `@canonical/code-standards` built from commit `ab7ae14` while the config
@@ -65,10 +65,10 @@
  * unverifiability — NEVER a coverage violation or a pin mismatch the gate
  * managed to prove: a human may accept "possibly stale", no one may accept
  * "provably wrong". Nothing in CI passes these flags: wiring this into the
- * release pipeline (`.github/actions/lerna-version`, where the pack refresh
+ * release pipeline (`ci/actions/bump-versions`, where the pack refresh
  * runs) was considered and deliberately left out — CI workflow changes are
  * global infrastructure with their own bar (see AGENTS.md). What that leaves
- * OPEN, stated plainly: `refresh-pack.sh` still skips loudly without a token,
+ * OPEN, stated plainly: `regenerate.sh` still skips loudly without a token,
  * and a release can still ship a snapshot that does not match its declared
  * sources with no bar turning red. Until that wiring exists, the release-mode
  * flags are the MANUAL check: run
@@ -632,9 +632,7 @@ async function main(): Promise<number> {
   const [{ default: conf }, { manifestJson }, { SELF_PACK, SOURCE_OVERRIDES }] =
     await Promise.all([
       import("../pragma.conf.js"),
-      import(
-        "../src/kernel/runtime/graphpack/embedded/pack.manifest.generated.js"
-      ),
+      import("../src/embedded/pack.manifest.generated.js"),
       import("./embedSources.js"),
     ]);
   const manifest = JSON.parse(manifestJson) as {

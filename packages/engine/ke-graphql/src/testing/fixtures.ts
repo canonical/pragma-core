@@ -384,3 +384,129 @@ ex:title graphql:nonNull true ; graphql:searchable true .
 ex:tag graphql:singular false .
 ex:wrote graphql:name "authored" ; graphql:inverse ex:writtenBy .
 `;
+
+/**
+ * Slots: a ruled tree and an unruled class. `ex:Block` names the property
+ * behind each slot with the class-to-property terms, and `ex:Part` inherits
+ * them and adds its own parent rule. `ex:Note` carries no rule, so every slot
+ * it fills comes from a standard-vocabulary default. `ex:Detail` is
+ * embeddable: a value with no IRI still answers every slot.
+ */
+export const SLOTS_TTL = `
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix graphql: <${GRAPHQL}> .
+
+ex:Block a owl:Class ; rdfs:label "Block" ; skos:definition "A unit of interface." ;
+  graphql:titleFrom ex:heading ;
+  graphql:commentFrom ex:summary ;
+  graphql:locationFrom ex:tier ;
+  graphql:statusFrom ex:stage ;
+  graphql:versionFrom ex:release .
+ex:Part a owl:Class ; rdfs:subClassOf ex:Block ; rdfs:label "Part" ;
+  graphql:parentFrom ex:partOf .
+ex:Tier a owl:Class ; rdfs:label "Tier" .
+ex:Note a owl:Class .
+ex:Detail a owl:Class ; rdfs:label "Detail" ; graphql:embeddable true .
+
+ex:heading a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:Block ; rdfs:range xsd:string .
+ex:summary a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:Block ; rdfs:range xsd:string .
+ex:stage a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:Block ; rdfs:range xsd:string .
+ex:release a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:Block ; rdfs:range xsd:string .
+ex:weight a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:Block ; rdfs:range xsd:integer .
+ex:alias a owl:DatatypeProperty ; rdfs:domain ex:Block ; rdfs:range xsd:string ; graphql:singular false .
+ex:tier a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ex:Block ; rdfs:range ex:Tier .
+ex:partOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ex:Part ; rdfs:range ex:Block .
+ex:detail a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ex:Note ; rdfs:range ex:Detail .
+ex:code a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:Detail ; rdfs:range xsd:string .
+
+ex:global a ex:Tier ; rdfs:label "Global" .
+
+ex:button a ex:Block ;
+  ex:heading "Button" ;
+  ex:summary "Starts an action." , "Lance une action."@fr ;
+  ex:tier ex:global ;
+  ex:stage "stable" ;
+  ex:release "1.2.0" ;
+  ex:weight 3 ;
+  ex:alias "btn" , "action" ;
+  rdfs:comment "Ignored: the summary rule heads the chain." .
+
+ex:icon a ex:Part ;
+  ex:heading "Icon" ;
+  ex:partOf ex:button ;
+  skos:broader ex:global ;
+  ex:stage "draft" .
+
+ex:label a ex:Part ;
+  ex:heading "Label" ;
+  skos:broader ex:button .
+
+ex:bare a ex:Block .
+
+ex:first a ex:Note ;
+  rdfs:label "First note" ;
+  skos:definition "Defined, not commented." ;
+  dcterms:isPartOf ex:button ;
+  owl:versionInfo "2" ;
+  ex:detail [ a ex:Detail ; ex:code "x = 1" ] .
+
+ex:second a ex:Note ;
+  dcterms:description "Described only." ;
+  skos:broader ex:Block ;
+  dcterms:isPartOf ex:first ;
+  owl:versionInfo <http://www.w3.org/2002/07/owl#Class> .
+
+ex:third a ex:Note ;
+  dcterms:isPartOf ex:nowhere .
+
+ex:fourth a ex:Note ;
+  dcterms:isPartOf ex:button , "a literal wins" .
+
+ex:loop a ex:Note ;
+  skos:broader ex:loop ;
+  dcterms:isPartOf ex:first .
+
+ex:ping a ex:Note ; skos:broader ex:pong .
+ex:pong a ex:Note ; skos:broader ex:ping .
+
+ex:crowded a ex:Note ;
+  skos:broader ex:gone-01 , ex:gone-02 , ex:gone-03 , ex:gone-04 , ex:gone-05 ,
+    ex:gone-06 , ex:gone-07 , ex:gone-08 , ex:gone-09 , ex:gone-10 , ex:gone-11 ,
+    ex:gone-12 , ex:gone-13 , ex:gone-14 , ex:gone-15 , ex:gone-16 , ex:zz-real ;
+  dcterms:isPartOf ex:first .
+
+ex:zz-real a ex:Note .
+
+ex:fifth a ex:Note ;
+  skos:broader [ rdfs:label "A blank node is no parent" ] ;
+  dcterms:isPartOf ex:first .
+
+# The design system's own shape: a subcomponent's parent is the component it
+# belongs to. Some have none, some point at a thing that is not a node, and
+# one names two parents, so the slot reads a single- and a multi-valued
+# property the same way.
+@prefix ds: <https://ds.canonical.com/> .
+
+ds:Component a owl:Class ; rdfs:label "Component" ;
+  graphql:locationFrom ds:tier ;
+  graphql:statusFrom ds:documentationStage .
+ds:Subcomponent a owl:Class ; rdfs:subClassOf ds:Component ; rdfs:label "Subcomponent" ;
+  graphql:parentFrom ds:parentComponent .
+ds:tier a owl:ObjectProperty ; rdfs:domain ds:Component ; rdfs:range ex:Tier .
+ds:documentationStage a owl:DatatypeProperty , owl:FunctionalProperty ;
+  rdfs:domain ds:Component ; rdfs:range xsd:string .
+ds:parentComponent a owl:ObjectProperty ; rdfs:domain ds:Subcomponent ; rdfs:range ds:Component .
+
+ds:card a ds:Component ; rdfs:label "Card" ; ds:tier ex:global ; ds:documentationStage "stable" .
+ds:panel a ds:Component ; rdfs:label "Panel" .
+ds:card-header a ds:Subcomponent ; rdfs:label "Card header" ; ds:parentComponent ds:card .
+ds:orphan a ds:Subcomponent ; rdfs:label "Orphan" .
+ds:astray a ds:Subcomponent ; rdfs:label "Astray" ; ds:parentComponent ds:not-a-component .
+ds:shared a ds:Subcomponent ; rdfs:label "Shared" ;
+  ds:parentComponent ds:panel , ds:card , ds:not-a-component .
+`;

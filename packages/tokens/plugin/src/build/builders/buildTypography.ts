@@ -12,7 +12,11 @@ import {
 import type { CSSNode } from "../../css-ast/types.js";
 import { wrapInLayer } from "../../layers/index.js";
 import type { ResolvedLayerConfig } from "../../layers/types.js";
-import { convertTokenIdToCssVar, legacyCssVarForToken } from "../../naming.js";
+import {
+  convertContextToClassSelector,
+  convertTokenIdToCssVar,
+  legacyCssVarForToken,
+} from "../../naming.js";
 import { classifySourceRole, isSemanticTypography } from "../classification.js";
 import { FORMAT } from "../constants/format.js";
 import { HEADER } from "../constants/header.js";
@@ -116,7 +120,9 @@ export default function buildTypography(
       declarationSignature(contextDecls) !==
         declarationSignature(baseTypographyDecls)
     ) {
-      allNodes.push(createRule([`.${ctx}`], contextDecls));
+      allNodes.push(
+        createRule([convertContextToClassSelector(ctx)], contextDecls),
+      );
     }
   }
   const wrapped = wrapInLayer(layers.modifiers, allNodes);

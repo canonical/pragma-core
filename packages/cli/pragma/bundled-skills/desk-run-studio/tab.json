@@ -1,0 +1,23 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "studio",
+  "title": "Studio",
+  "file": "studio.html",
+  "rank": 90,
+  "kind": "method",
+  "purpose": "Where open questions are explored before they are decided: rounds of drawn options that commit to nothing, each ending in questions, with a ledger of what was asked, ruled and carried forward.",
+  "filledFrom": "a design question the owner wants options for",
+  "empty": {
+    "headline": "No rounds yet.",
+    "until": "A round opens when a question has several plausible answers that are cheaper to draw than to argue. What a round rules moves to Info and to the tab it concerns."
+  },
+  "rules": [
+    "A round is updated in place only to repair it: a drawing that is wrong, unclear, or against something already ruled. A repair adds no option and changes no question, and is logged in the round.",
+    "Anything else is a new round: alternatives or a variant, a review that came back, a change in the model behind the drawings, or a new set of questions. The round it supersedes is marked replaced, naming the new one.",
+    "A closed or replaced round is never redrawn. It is the record of what was shown when its questions were answered.",
+    "Nothing shown is lost. A new round that adds an option links back to the earlier ones where they were drawn.",
+    "Every drawing has a number, the round's and its place in it (8.3), printed beside it. An exploration's letter (8.B) names the idea.",
+    "The page reads newest first: a compact index of every round, then where the design stands, then the rounds from the newest back.",
+    "Every question has one of six states: open, interviewed, leaning, ruled, carried or dropped. Leaning is not ruled: it is asked again before anything is built on it."
+  ]
+}

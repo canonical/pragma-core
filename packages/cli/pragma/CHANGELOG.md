@@ -3,6 +3,50 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+### Bug Fixes
+
+* **pragma-cli:** writes the embedded pack where the CLI split moved it ([#323](https://github.com/canonical/pragma-core/issues/323)) ([3a4cbd3](https://github.com/canonical/pragma-core/commit/3a4cbd3539c639431d73e457238e1d4889bf196a))
+
+### Features
+
+* **prism-cli,pragma-cli,ke-graphql:** adds serve and check to every distribution of the command line ([#317](https://github.com/canonical/pragma-core/issues/317)) ([99c44ae](https://github.com/canonical/pragma-core/commit/99c44ae6b39ca708cc3d529c34a782acf46c4e13))
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Bug Fixes
+
+* **pragma-cli,harnesses:** resolves the VS Code setup review follow-ups ([#233](https://github.com/canonical/pragma-core/issues/233)) ([324582b](https://github.com/canonical/pragma-core/commit/324582b94f430f01dc8c720265d06d2cb162354c))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/pragma-cli
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Features
+
+* **product-design:** add desk-map-blocks, mapping a product's views to design-system blocks ([#283](https://github.com/canonical/pragma-core/issues/283)) ([71c12ce](https://github.com/canonical/pragma-core/commit/71c12ce406677f24a5ae7672663fb9622a1015a9))
+* **product-design:** add desk-plan-ladder, planning a product's work as a ladder ([#284](https://github.com/canonical/pragma-core/issues/284)) ([948b2cf](https://github.com/canonical/pragma-core/commit/948b2cf5a38aa0320e2f10fd846de0c3072d37fc))
+* **summon-application,pragma-cli:** brings the application templates up to date with the reference apps ([#259](https://github.com/canonical/pragma-core/issues/259)) ([7d365c8](https://github.com/canonical/pragma-core/commit/7d365c87ef2f8558eaac0aa1f7835f1bded0cd02))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+### Features
+
+* **product-design:** adds the product-design skills and the desk they fill ([#273](https://github.com/canonical/pragma-core/issues/273)) ([3f0af55](https://github.com/canonical/pragma-core/commit/3f0af55dd6edf49f75792e23a89a6855d00df738))
+* **summon-application,pragma-cli:** adds a Svelte application generator ([#239](https://github.com/canonical/pragma-core/issues/239)) ([c34122c](https://github.com/canonical/pragma-core/commit/c34122c202e5f5b45d7b4e1a8a6d36a942207685))
+* **summon-package,pragma-cli:** adds pragma create desk ([#274](https://github.com/canonical/pragma-core/issues/274)) ([da07832](https://github.com/canonical/pragma-core/commit/da07832b87cd1a5d64e950e20b957d0fb0eb8edc))
+
+
 # [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
 
 ### Bug Fixes

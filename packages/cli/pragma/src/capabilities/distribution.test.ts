@@ -11,15 +11,18 @@
  * with a fatal CONFIG_ERROR. Round-tripping ALL five is what keeps that shut.
  */
 
+import type { VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  capabilities,
+  compilePack,
+  DEFAULT_PREFIX_MAP,
+  declaredStories,
+  parsePackDefinition,
+  storyIssues,
+  storyModules,
+  VOCABULARY,
+} from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { compilePack } from "../kernel/packs/compile.js";
-import { parsePackDefinition } from "../kernel/packs/schema.js";
-import { storyIssues } from "../kernel/packs/storyRules.js";
-import { DEFAULT_PREFIX_MAP } from "../kernel/render/prefixes.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { VOCABULARY } from "../kernel/vocabulary.js";
-import { declaredStories, storyModules } from "./distribution.js";
-import { capabilities } from "./index.js";
 
 /** A verb's DECLARED shape — everything but the closures a compile mints fresh. */
 function declaredShape(verb: VerbSpec): Record<string, unknown> {

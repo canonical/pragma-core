@@ -3,6 +3,45 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/design-system
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Features
+
+* **design-system,code-standards:** states what a valid block, modifier and tier is as shapes ([#309](https://github.com/canonical/pragma-core/issues/309)) ([ea0a0cf](https://github.com/canonical/pragma-core/commit/ea0a0cf1487ce5ca24c4cdd593856ed7dd8fd239))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/design-system
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Features
+
+* **design-system:** checks that the token resolver's modifiers match the graph's modifier families ([#299](https://github.com/canonical/pragma-core/issues/299)) ([36950d7](https://github.com/canonical/pragma-core/commit/36950d737cc9aeb85f910ab1ad8799535a906f75))
+* **design-system:** defines the modifier types and an entity sort order ([#288](https://github.com/canonical/pragma-core/issues/288)) ([6a3b3af](https://github.com/canonical/pragma-core/commit/6a3b3af403b43d86c33e9f10cd102531743b9f6e))
+* **design-system:** orders the block and modifier types ([#296](https://github.com/canonical/pragma-core/issues/296)) ([67db106](https://github.com/canonical/pragma-core/commit/67db10661e0501cb2b68a074247e457b00a1fa63))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+### Features
+
+* **product-design:** adds the product-design skills and the desk they fill ([#273](https://github.com/canonical/pragma-core/issues/273)) ([3f0af55](https://github.com/canonical/pragma-core/commit/3f0af55dd6edf49f75792e23a89a6855d00df738))
+
+
 # [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
 
 ### Bug Fixes

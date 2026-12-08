@@ -23,6 +23,12 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { GlobalFlags, VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  createVerbs,
+  executeVerb,
+} from "@canonical/prism-cli/testing";
 import {
   CONFORMANCE_FIXTURES,
   diffTrees,
@@ -33,13 +39,7 @@ import {
   type TreeSnapshot,
 } from "@canonical/summon-core/testing";
 import { describe, expect, it } from "vitest";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
 import { blankCanonicalRanges } from "../../testing/helpers/blankCanonicalRanges.js";
-import { createVerbs } from "./create.verb.js";
-import type { CreateKind } from "./types.js";
 
 const FLAGS: GlobalFlags = {
   llm: false,
@@ -51,7 +51,7 @@ const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-golden-"));
 
 /** Producer (1): the full pragma kernel path — dispatcher runs the create verb. */
 async function producePragma(
-  kind: CreateKind,
+  kind: string,
   params: Record<string, unknown>,
 ): Promise<TreeSnapshot> {
   const dir = freshCwd();
@@ -79,11 +79,11 @@ async function producePragma(
  * summon-core sits below both bins.
  */
 async function produceSummon(
-  kind: CreateKind,
+  kind: string,
   framework: string,
   answers: Readonly<Record<string, unknown>>,
 ): Promise<TreeSnapshot> {
-  const { pickGenerator } = await import("./pickGenerator.js");
+  const { pickGenerator } = await import("@canonical/prism-cli/testing");
   // pickGenerator is keyed by FULL COMMAND PATH now; this surface still
   // thinks in kind+framework, so map first (exactly as runCreate does).
   const commandPath =
@@ -93,7 +93,7 @@ async function produceSummon(
         ? "package"
         : "application/react";
   return produceReference({
-    generator: pickGenerator(commandPath),
+    generator: await pickGenerator(commandPath),
     answers,
   });
 }
@@ -105,7 +105,7 @@ async function produceSummon(
  */
 interface Case {
   readonly fixture: string;
-  readonly kind: CreateKind;
+  readonly kind: string;
   readonly framework: string;
   readonly params: Record<string, unknown>;
 }

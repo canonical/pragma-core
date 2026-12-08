@@ -75,6 +75,12 @@ export interface RowFilter {
 export interface TableTransform {
   "@context": JsonLdContext;
   class: string;
+  /**
+   * Class for a row whose `class` template resolves to nothing (an empty
+   * column), in prefixed form (e.g. "ds:Modifier"). Absent → such a row is
+   * skipped and reported as unclassifiable.
+   */
+  classFallback?: string;
   uriTemplate: string;
   /**
    * Additional literal column→predicate mappings applied only when the

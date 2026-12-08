@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "motion",
+  "title": "Motion",
+  "file": "motion.html",
+  "rank": 50,
+  "kind": "method",
+  "purpose": "Short clips of the interactions between frames: a tap, a slide, a scroll, typed words, one clip per journey, with one symbol per kind of interaction and a caption per step.",
+  "filledFrom": "the frames on the Frames tab and the journeys they serve",
+  "empty": {
+    "headline": "No clips yet.",
+    "until": "A clip plays over frames that exist. The first one arrives once a journey's frames are drawn."
+  }
+}

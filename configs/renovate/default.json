@@ -24,9 +24,10 @@
       "groupName": "vitest"
     },
     {
-      "description": "Group Lerna + Nx orchestration",
+      "description": "Group Lerna + Nx orchestration, pinned exactly: Lerna drives Nx, so both resolve to one Nx version only when nx and @nx/* are pinned to the same release and move together",
       "matchPackageNames": ["lerna", "nx", "@nx/{/,}**"],
-      "groupName": "lerna-nx"
+      "groupName": "lerna-nx",
+      "rangeStrategy": "pin"
     },
     {
       "description": "Group Canonical internal packages",
@@ -110,6 +111,13 @@
       "matchSourceUrls": ["https://github.com/canonical/pragma-core"],
       "matchPackageNames": ["!@canonical/biome-config"],
       "groupName": "pragma-core",
+      "automerge": false
+    },
+    {
+      "description": "One pull request per pragma-core release for the shared CI actions pinned from it (canonical/pragma-core/ci/actions/<name>), so the whole pipeline runs against the new commit before it merges",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["canonical/pragma-core"],
+      "groupName": "pragma-core CI actions",
       "automerge": false
     }
   ]

@@ -31,8 +31,13 @@ export default mergeConfig(
           "src/transform/tokenBindings.ts",
           "src/transform/bindingGuard.ts",
           "src/transform/symbols.ts",
+          // The check that each modifier family's values equal its resolver
+          // modifier's contexts is new work too.
+          "src/transform/modifierAxes.ts",
           "src/anatomies/**/*.ts",
           "src/commands/anatomies.ts",
+          // The check of the graph against its own shapes is new work.
+          "src/shapes/**/*.ts",
         ],
         exclude: [
           "**/index.ts",

@@ -1,0 +1,22 @@
+name: Open the sync pull request
+description: Commits the regenerated data on a new branch, opens a pull request for it and sets it to merge itself once the required checks pass. Does nothing when nothing changed.
+inputs:
+  working-directory:
+    description: "The design-system package folder, where the sync runs."
+    required: true
+  title:
+    description: "The commit message and pull request title."
+    required: true
+  run-url:
+    description: "The URL of this workflow run, quoted in the pull request body."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Commit, push and open the pull request
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TITLE: ${{ inputs.title }}
+        RUN_URL: ${{ inputs.run-url }}
+      run: '"$GITHUB_ACTION_PATH/open-pull-request.sh" "$TITLE" "$RUN_URL"'

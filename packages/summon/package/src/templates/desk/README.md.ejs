@@ -1,0 +1,49 @@
+---
+title: <%- name %> desk
+---
+
+# <%- name %> desk
+
+The design of <%- name %>, one tab per subject, in plain HTML that people and agents both
+read. Every tab says what it is for, how far it is and who fills it, even while it is
+empty, so the next person or agent to arrive knows where things stand.
+
+## Open it
+
+Open `index.html` in a browser, straight from disk. Nothing is built and nothing is
+served: each page loads `desk.css` and `desk.js` beside it, and `desk.js` draws the line
+of tabs and the theme switch.
+
+## Work on it
+
+- **Read first.** Read Info (`index.html`), then the head of the tab you will work on.
+  Each head carries its state in `data-desk-state`: `empty`, `draft` or `settled`.
+  `grep -o 'data-desk-state="[a-z]*"' *.html` shows every tab's state at once.
+- **Fill a tab.** Write under its head, and set its state. Its skill, below, knows how.
+- **Add a tab about anything.** Add it to the list at the top of `desk.js`, where the
+  owner wants it, and give its page the same first lines as the others: the
+  `<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>`, the
+  `<script src="desk.js"></script>` after it, and a head. A tab may have no skill.
+- **Record what is decided.** Info holds the decisions (`proposed`, `accepted`,
+  `deprecated`) and the open questions (`open`, `resolved`), each with an identifier
+  that never changes. Where the decisions are already kept as Markdown records, Info
+  links to them instead of copying them.
+- **Delete nothing.** A replaced page moves to `archive/`, is listed under `archive` in
+  `desk.js`, and is linked from Info.
+
+## The skills that fill its tabs
+
+Each is a skill an agent can run, with this desk or without one. Run in this folder, a
+skill finds `desk.js`, adds its tab if it is missing, and fills it.
+
+| Tab | Skill | What it does |
+|---|---|---|
+<% for (const tab of skills) { -%>
+| <%- tab.title %> | `<%- tab.skill %>` | <%- tab.purpose %> |
+<% } -%>
+| Info | `desk-assemble` | Keeps the desk itself: its list of tabs, the head of each, Info with its decisions and open questions, and the archive. |
+
+The skills come with the `@canonical/product-design` package. With the `pragma` command
+installed, `pragma skill lookup <skill>` reads one, and `pragma setup skills` adds them
+to the folders your agent reads skills from. Without it, copy the folders under
+`skills/` in that package into those folders.

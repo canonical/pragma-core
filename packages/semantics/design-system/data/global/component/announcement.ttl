@@ -16,7 +16,7 @@ ds:global.component.announcement a ds:Component;
         ds:changeType "decision"
     ];
     ds:documentationStage ds:tag.needsfulldocumentation;
-    ds:hasModifierFamily ds:global.modifier_family.criticality;
+    ds:hasModifierFamily ds:global.modifier_family.severity;
     ds:hasTokenBinding [
         a ds:TokenBinding;
         ds:viaBlock ds:global.component.announcement;

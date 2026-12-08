@@ -3,14 +3,14 @@
   "compilerOptions": {
     "skipLibCheck": true,
     "types": [
-<% if (!spa) { -%>
+<% if (!spa && server === "bun") { -%>
       "bun-types",
 <% } -%>
       "node",
       "react",
       "react-dom",
       "vitest/globals",
-      "@testing-library/jest-dom"
+      "@testing-library/jest-dom/vitest"
     ],
     "noEmit": true
   },

@@ -51,7 +51,7 @@ describe("the channels minted from coverage", () => {
     // the rung filter ever went, the channel count would jump by hundreds.
     // Read off the coverage the populator itself computed, not a remembered
     // number.
-    const mode = built.coverage.find((c) => c.axis === "theme");
+    const mode = built.coverage.find((c) => c.axis === "color");
     expect(mode?.symbols.length).toBeGreaterThan(300);
     expect(channels.filter((c) => c.name.startsWith("theme."))).toEqual([]);
     // The three channel variables the build emits without coverage behind
@@ -96,15 +96,15 @@ describe("the channels minted from coverage", () => {
 });
 
 describe("the routings the channels carry", () => {
-  it("holds one node per (channel x coordinate) pair — 165, not 330", () => {
-    expect(resolution.routings).toHaveLength(165);
-    // S3's total: 733 at the all-defaults position, 354 at mode.dark, 165 on
+  it("holds one node per (channel x coordinate) pair — 157, not 314", () => {
+    expect(resolution.routings).toHaveLength(157);
+    // S3's total: 733 at the all-defaults position, 354 at color.dark, 157 on
     // the channels. It was 1,402 while every channel row also carried a copy
     // of its target's value and so needed a second row per mode; a routing
     // holds no value, so the mode row has nothing to say and is gone.
     expect(
       built.s3.counts.base + built.s3.counts.dark + resolution.routings.length,
-    ).toBe(1252);
+    ).toBe(1244);
   });
 
   it("invents nothing where the platform routes nowhere", () => {
@@ -129,7 +129,7 @@ describe("the routings the channels carry", () => {
     const families = new Set(
       resolution.routings.map((r) => r.coordinate.split(".")[0]),
     );
-    expect(families.has("mode")).toBe(false);
+    expect(families.has("color")).toBe(false);
     // And the pairs are distinct: one node per pair, not two.
     const pairs = new Set(
       resolution.routings.map((r) => `${r.channel}@${r.coordinate}`),
@@ -151,14 +151,10 @@ describe("the routings the channels carry", () => {
     // One case per covering family, each a routing the naming rule this model
     // first proposed gets wrong — which is why the routing is read out of the
     // catalogue. `lifecycle.planned` is the plainest: it routes to the
-    // criticality ramp's `information`, and no `color.text.planned` exists.
+    // severity ramp's `information`, and no `color.text.planned` exists.
     const routes: [string, string, string][] = [
       ["modifier.color.text", "anticipation.caution", "color.text.warning"],
-      [
-        "modifier.color.text",
-        "criticality.information",
-        "color.text.information",
-      ],
+      ["modifier.color.text", "severity.information", "color.text.information"],
       ["modifier.color.text", "emphasis.muted", "color.text.muted"],
       ["modifier.color.text", "lifecycle.planned", "color.text.information"],
       ["modifier.color.text", "release.stable", "color.text.success"],
@@ -181,10 +177,10 @@ describe("the routings the channels carry", () => {
     }
     expect(Object.fromEntries([...byFamily].sort())).toEqual({
       anticipation: 18,
-      criticality: 30,
       emphasis: 9,
       lifecycle: 16,
       release: 16,
+      severity: 22,
       surface: 76,
     });
   });
@@ -208,7 +204,7 @@ describe("the routings the channels carry", () => {
       if (!block.includes("dt:derivedFrom")) continue;
       expect(block).not.toContain("dt:resolutionChain");
       expect(block).not.toContain("dt:resolvesTo");
-      expect(block).not.toContain("dt:coordinate.mode.");
+      expect(block).not.toContain("dt:coordinate.color.");
     }
   });
 });
@@ -273,11 +269,11 @@ describe("the value of a channel at a position, as a consumer reads it", () => {
   const valueAt = (symbol: string, mode: "light" | "dark"): unknown => {
     const nodes = nodesAt(
       symbol,
-      mode === "dark" ? ["coordinate.mode.dark"] : [],
+      mode === "dark" ? ["coordinate.color.dark"] : [],
     );
-    expect(nodes, `${symbol} at mode.${mode}`).toHaveLength(1);
+    expect(nodes, `${symbol} at color.${mode}`).toHaveLength(1);
     const raw = resolvesTo.get(nodes[0]);
-    expect(raw, `${symbol} at mode.${mode}`).toBeDefined();
+    expect(raw, `${symbol} at color.${mode}`).toBeDefined();
     return JSON.parse(raw as string);
   };
 
@@ -311,7 +307,7 @@ describe("the value of a channel at a position, as a consumer reads it", () => {
     expect(
       nodesAt("modifier.color.text", [
         "coordinate.anticipation.constructive",
-        "coordinate.mode.dark",
+        "coordinate.color.dark",
       ]),
     ).toEqual([]);
   });

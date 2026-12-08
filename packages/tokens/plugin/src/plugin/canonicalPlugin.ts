@@ -66,7 +66,7 @@ export default function canonicalPlugin(options: CanonicalPluginOptions = {}) {
   const surfaceResets = options.profile?.surfaceResets ?? SURFACE_RESETS;
   const families = options.families ?? [
     "anticipation",
-    "criticality",
+    "severity",
     "emphasis",
     "importance",
     "lifecycle",
@@ -236,7 +236,7 @@ function transformDarkTheme(
   resolver: ResolverLike,
   setTransform: SetTransformFn,
 ) {
-  const darkSet = resolver.apply({ theme: "dark" });
+  const darkSet = resolver.apply({ color: "dark" });
   for (const [id, token] of Object.entries(darkSet)) {
     if (!isColorTokenLike(token)) {
       continue;
@@ -244,7 +244,7 @@ function transformDarkTheme(
     const cssVar = convertTokenIdToCssVar(id);
     const value = transformCSSValue(token as never, {
       tokensSet: darkSet as never,
-      permutation: { theme: "dark" },
+      permutation: { color: "dark" },
     });
     const stringValue = convertCssValueToString(
       value as string | Record<string, string>,
@@ -254,7 +254,7 @@ function transformDarkTheme(
         format: FORMAT,
         localID: cssVar,
         value: stringValue,
-        input: { theme: "dark" },
+        input: { color: "dark" },
       });
     }
   }

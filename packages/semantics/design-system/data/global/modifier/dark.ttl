@@ -2,7 +2,8 @@
 @prefix anatomy: <https://anatomy.canonical.com/>.
 @prefix dt: <https://dt.canonical.com/>.
 
-ds:global.modifier.dark a ds:Modifier;
+ds:global.modifier.dark a ds:ModeModifier;
     ds:name "Dark";
     ds:summary "";
-    ds:modifierFamily ds:global.modifier_family.mode.
+    ds:sort 2.0;
+    ds:modifierFamily ds:global.modifier_family.color.

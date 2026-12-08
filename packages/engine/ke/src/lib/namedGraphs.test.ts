@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import createTestStore from "../../testing/createTestStore.js";
+import createTestStore from "../testing/createTestStore.js";
 import {
   COMPONENTS_TTL,
   ONTOLOGY_TTL,
   STANDARDS_TTL,
-} from "../../testing/fixtures.js";
-import { registerMatchers } from "../../testing/registerMatchers.js";
-import type { TestStoreResult } from "../../testing/types.js";
+} from "../testing/fixtures.js";
+import { registerMatchers } from "../testing/registerMatchers.js";
+import type { TestStoreResult } from "../testing/types.js";
 import definePlugin from "./definePlugin.js";
 import { sparql } from "./sparql.js";
 import type { AskResult, ResolvedSource, SelectResult } from "./types.js";

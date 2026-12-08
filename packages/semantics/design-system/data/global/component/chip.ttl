@@ -77,4 +77,4 @@ ds:global.component.chip a ds:Component;
         ds:defaultValue "none"
     ];
     ds:documentationStage ds:tag.needscoredocumentation;
-    ds:hasModifierFamily ds:global.modifier_family.criticality.
+    ds:hasModifierFamily ds:global.modifier_family.severity, ds:global.modifier_family.release.

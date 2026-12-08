@@ -1,0 +1,9 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.state.invalid a ds:State;
+    ds:name "Invalid";
+    ds:summary "";
+    ds:tier ds:global;
+    ds:sort 5.0.

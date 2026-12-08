@@ -21,14 +21,15 @@
  * throws before the action, so no runtime boots and no store is needed.
  */
 
+import type { GlobalFlags, VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  dispatch,
+  projectCli,
+  storyModules,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import type { Command } from "commander";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { dispatch } from "../kernel/project/cli/dispatch.js";
-import type { GlobalFlags } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { projectCli } from "../testing/helpers/projectCli.js";
-import { storyModules } from "./distribution.js";
 
 const modules = ["token", "variable"].map((noun) => {
   const module = storyModules.get(noun);

@@ -20,11 +20,7 @@ import {
   specifiedDirectives,
 } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../lib/compiler/index.js";
+import { type CompilerResult, compile } from "../lib/compiler/index.js";
 import type { CompilerContext } from "../lib/shared/index.js";
 import { DS_REALISTIC_TTL, MINIMAL_TTL, PREFIXES } from "../testing/index.js";
 import createGraphQLHandler from "./createGraphQLHandler.js";
@@ -41,7 +37,7 @@ afterEach(() => {
 
 const setupHandler = async (
   ttl: string,
-  compileOptions: Parameters<typeof compile>[2] = {},
+  compileOptions: Parameters<typeof compile>[1] = {},
   handlerOptions: Partial<Parameters<typeof createGraphQLHandler>[1]> = {},
 ): Promise<{
   handler: (request: Request) => Promise<Response>;
@@ -49,11 +45,7 @@ const setupHandler = async (
 }> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(
-    createStoreQueryFn(store),
-    PREFIXES,
-    compileOptions,
-  );
+  const result = await compile(store, compileOptions);
   const handler = createGraphQLHandler(result.schema, {
     context: () => result.createContext(store),
     graphiql: true,
@@ -129,6 +121,23 @@ describe("request handling", () => {
     expect(json.errors[0]?.message).toMatch(/maximum depth/);
   });
 
+  it("rejects more search selections than maxSearches, one by default (hardening)", async () => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const twice = `{ a: search(text: "w") { edges { cursor } } b: search(text: "x") { edges { cursor } } }`;
+    const response = await handler(post({ query: twice }));
+    expect(response.status).toBe(400);
+    const json = (await response.json()) as { errors: { message: string }[] };
+    expect(json.errors[0]?.message).toBe(
+      "Query selects search 2 times; at most 1 allowed",
+    );
+    const { handler: open } = await setupHandler(
+      MINIMAL_TTL,
+      {},
+      { maxSearches: 0 },
+    );
+    expect((await open(post({ query: twice }))).status).toBe(200);
+  });
+
   it("filters a SPARQL-injection attempt in a uri argument to null (hardening)", async () => {
     const { handler } = await setupHandler(MINIMAL_TTL);
     const response = await handler(
@@ -190,6 +199,7 @@ describe("request handling", () => {
     const bad = await handler(
       new Request("http://localhost/graphql", {
         method: "POST",
+        headers: { "content-type": "application/json; charset=utf-8" },
         body: "not json",
       }),
     );
@@ -242,6 +252,92 @@ describe("request handling", () => {
       last = await handler(post({ query: `{ field${i} }` }));
     }
     expect(last?.status).toBe(400);
+  });
+});
+
+describe("malformed requests", () => {
+  it.each<[string, unknown, string]>([
+    ["a query that is not a string", { query: 12 }, "query must be a string"],
+    [
+      "variables that are not an object",
+      { query: "{ __typename }", variables: [1] },
+      "variables must be an object",
+    ],
+    [
+      "variables that are a string",
+      { query: "{ __typename }", variables: "x" },
+      "variables must be an object",
+    ],
+    [
+      "an operationName that is not a string",
+      { query: "{ __typename }", operationName: 3 },
+      "operationName must be a string",
+    ],
+    [
+      "a persisted-query extension that is not an object",
+      { query: "{ __typename }", extensions: "x" },
+      "extensions must be an object",
+    ],
+  ])("answers %s with a 400", async (_, body, message) => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(post(body));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ errors: [{ message }] });
+  });
+
+  it("answers a POST that is not JSON with a 415", async () => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(
+      new Request("http://localhost/graphql", {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ query: "{ __typename }" }),
+      }),
+    );
+    expect(response.status).toBe(415);
+    expect(await response.json()).toEqual({
+      errors: [{ message: "A POST body must be application/json" }],
+    });
+  });
+
+  it("answers a declared size above the limit with a 413, unread", async () => {
+    const { handler } = await setupHandler(
+      MINIMAL_TTL,
+      {},
+      { maxBodyBytes: 64 },
+    );
+    const response = await handler(
+      post({ query: "{ __typename }" }, { "content-length": "999999" }),
+    );
+    expect(response.status).toBe(413);
+  });
+
+  it("answers a body above the size limit with a 413", async () => {
+    const { handler } = await setupHandler(
+      MINIMAL_TTL,
+      {},
+      { maxBodyBytes: 64 },
+    );
+    const response = await handler(
+      post({ query: `{ __typename } # ${"x".repeat(100)}` }),
+    );
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      errors: [{ message: "The request body exceeds 64 bytes" }],
+    });
+  });
+
+  it("answers GET variables that are not an object with a 400", async () => {
+    const { handler } = await setupHandler(MINIMAL_TTL);
+    const response = await handler(
+      new Request(
+        "http://localhost/graphql?query=%7B__typename%7D&variables=%5B1%5D",
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      errors: [{ message: "variables must be an object" }],
+    });
   });
 });
 

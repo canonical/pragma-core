@@ -1,0 +1,9 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.modifier.layer1 a ds:SurfaceModifier;
+    ds:name "Layer1";
+    ds:summary "";
+    ds:sort 1.0;
+    ds:modifierFamily ds:global.modifier_family.surface.

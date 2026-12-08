@@ -3,7 +3,7 @@ import { useFormatters, useTranslation } from "@canonical/i18n-react";
 <% } -%>
 import type { ReactElement } from "react";
 import { graphql, useFragment } from "react-relay";
-import type { ProductCard_product$key } from "#relay/__generated__/ProductCard_product.graphql.js";
+import type { ProductCard_product$key } from "./__generated__/ProductCard_product.graphql.js";
 
 // Data this card needs, colocated with the component. The parent query
 // spreads the fragment, so the card can evolve its field selection without
@@ -59,11 +59,11 @@ export default function ProductCard({
       <p>
 <% if (intl) { -%>
         <strong>
-          {formatters.currency(data.priceCents / 100, data.currency)}
+          {formatters.formatCurrency(data.priceCents / 100, data.currency)}
         </strong>{" "}
         ·{" "}
         {t("catalog.rating", {
-          rating: formatters.number(data.rating, {
+          rating: formatters.formatNumber(data.rating, {
             minimumFractionDigits: 1,
             maximumFractionDigits: 1,
           }),

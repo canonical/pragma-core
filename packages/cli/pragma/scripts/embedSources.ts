@@ -12,7 +12,7 @@
  * make impossible.
  */
 
-import type { PackDeclaration } from "../src/kernel/config/types.js";
+import type { PackDeclaration } from "@canonical/prism-cli/build";
 
 /**
  * Build-environment source overrides: a declared pack whose source is not
@@ -38,6 +38,7 @@ export const SOURCE_OVERRIDES: Readonly<Record<string, PackDeclaration>> = {
   // rather than cloning.
   "@canonical/design-system": { name: "@canonical/design-system" },
   "@canonical/code-standards": { name: "@canonical/code-standards" },
+  "@canonical/product-design": { name: "@canonical/product-design" },
 };
 
 /**

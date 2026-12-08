@@ -1,23 +1,33 @@
 // =============================================================================
 // Pass 1 — Extract: ke store → RawExtraction
 //
-// The only pass that touches the store. Seventeen SPARQL queries: eleven TBox
-// queries plus six ABox probes, which is what keeps Passes 2–7 pure.
+// The only pass that touches the store. Fifteen SPARQL queries — nine TBox
+// queries plus six ABox probes — and one description of the SHACL shapes
+// from the knowledge engine, which is what keeps Passes 2–7 pure.
 //
 // The Q1…Q12 markers below number the extraction STEPS, not the queries: Q6
-// (namespace discovery) runs in code and issues none, Q7a and Q8 issue two
-// each, and the graphql-vocabulary, annotation, and depth-guard probes carry
-// no Q number at all. Two of the seventeen are conditional — Q11 runs only
-// when the TBox declares an owl:FunctionalProperty, the annotation probe only
-// when it declares an annotation property.
+// (namespace discovery) runs in code and issues none, Q7 asks the engine to
+// describe the shapes and issues no SPARQL of its own, Q5 and Q8 issue two
+// each, and the
+// graphql-vocabulary, annotation, and depth-guard probes carry no Q number at
+// all. Two of the fifteen are conditional — Q11 runs only when the TBox
+// declares an owl:FunctionalProperty, the annotation probe only when it
+// declares an annotation property.
 //
 // Queries use absolute IRIs so they are independent of registered prefixes,
 // and consume ke's term-preserving results (termBindings) so that NamedNodes,
 // literals, and blank nodes are distinguishable.
 // =============================================================================
 
-import type { SelectResult, Term } from "@canonical/ke";
 import {
+  DEFINITIONS_GRAPH,
+  type SelectResult,
+  type SPARQL,
+  type Term,
+  VALIDATION_GRAPH,
+} from "@canonical/ke";
+import {
+  DEFAULT_LANG,
   type Diagnostic,
   GRAPHQL,
   GRAPHQL_TERMS,
@@ -32,10 +42,12 @@ import {
   type RawProperty,
   type RawPropertyKind,
   type RawShaclConstraint,
+  type RawShapeGroup,
   type RawUnion,
   RDF_TYPE,
   RDFS_COMMENT,
   RDFS_LABEL,
+  SH,
   SKOS_DEFINITION,
 } from "../shared/index.js";
 import {
@@ -50,20 +62,16 @@ import {
   OWL_WITH_RESTRICTIONS,
   RDF_FIRST,
   RDF_REST,
+  RDFS_DATATYPE,
   RDFS_DOMAIN,
   RDFS_RANGE,
   RDFS_SUBCLASS_OF,
-  SH_IN,
-  SH_MAX_COUNT,
-  SH_MIN_COUNT,
-  SH_OR,
-  SH_PATH,
-  SH_PROPERTY,
-  SH_TARGET_CLASS,
   XSD_PATTERN,
 } from "./constants.js";
 import getNamespace from "./getNamespace.js";
 import isStandardVocab from "./isStandardVocab.js";
+import readShapeDescription from "./readShapeDescription.js";
+import type { CompileSource } from "./types.js";
 
 const PHASE = "extract";
 
@@ -111,6 +119,71 @@ const getNamedValue = (term: Term | undefined): string | undefined =>
 const getLiteralValue = (term: Term | undefined): string | undefined =>
   term?.termType === "Literal" ? term.value : undefined;
 
+/**
+ * The text an entity is shown by, among the literals it has for one
+ * predicate: the one tagged with the default language, else the untagged
+ * one, else the least by (tag, value), so the same graph always gives the
+ * same text whatever the store's row order. The same fallback the `lang`
+ * argument of a value-per-language field uses.
+ */
+const pickText = (terms: readonly Term[]): string | undefined => {
+  const keyOf = (term: Term & { termType: "Literal" }) => {
+    const tag = term.language ?? "";
+    const rank =
+      tag.toLowerCase() === DEFAULT_LANG ? "0" : tag === "" ? "1" : "2";
+    return `${rank}\u0000${tag}\u0000${term.value}`;
+  };
+  let best: string | undefined;
+  let bestKey = "";
+  for (const term of terms) {
+    if (term.termType !== "Literal") {
+      continue;
+    }
+    const key = keyOf(term);
+    if (best === undefined || key < bestKey) {
+      best = term.value;
+      bestKey = key;
+    }
+  }
+  return best;
+};
+
+/** Collects the literals of each entity for one predicate, by entity IRI. */
+const collectTexts = () => {
+  const texts = new Map<string, Term[]>();
+  return {
+    add: (uri: string, term: Term | undefined) => {
+      if (term) {
+        texts.set(uri, [...(texts.get(uri) ?? []), term]);
+      }
+    },
+    pick: (uri: string) => pickText(texts.get(uri) ?? []),
+  };
+};
+
+/** Set an entity's label and definition (else comment) from its collected texts. */
+type Texts = Record<
+  "labels" | "definitions" | "comments",
+  ReturnType<typeof collectTexts>
+>;
+
+const createTexts = (): Texts => ({
+  labels: collectTexts(),
+  definitions: collectTexts(),
+  comments: collectTexts(),
+});
+
+const applyTexts = (
+  entry: { uri: string; label?: string; definition?: string },
+  texts: Texts,
+) => {
+  const label = texts.labels.pick(entry.uri);
+  const definition =
+    texts.definitions.pick(entry.uri) ?? texts.comments.pick(entry.uri);
+  if (label !== undefined) entry.label = label;
+  if (definition !== undefined) entry.definition = definition;
+};
+
 /** Get a literal term parsed as a base-10 integer, undefined when not parseable. */
 const getIntValue = (term: Term | undefined): number | undefined => {
   const value = getLiteralValue(term);
@@ -125,52 +198,126 @@ const getIntValue = (term: Term | undefined): number | undefined => {
  * Extract the TBox structure and ABox probes from a ke store as a
  * RawExtraction (Pass 1) — the only pipeline step that queries the store.
  *
- * @note Impure — executes the extraction SPARQL queries (seventeen; two of
- * them conditional) against the store through the provided query function.
+ * @note Impure — executes the extraction SPARQL queries (seventeen; three of
+ * them conditional) against the store and asks it to describe its shapes.
  */
 export default async function extract(
-  query: QueryFn,
-  prefixes: Readonly<Record<string, string>>,
+  source: CompileSource,
 ): Promise<PassResult<RawExtraction>> {
   const diagnostics: Diagnostic[] = [];
+  const query: QueryFn = (sparqlText) =>
+    source.query(sparqlText as SPARQL<string>);
+  const { prefixes } = source;
+
+  // ── Q0: whether the definitions are told apart from the data ──
+  // A store whose definitions were loaded into DEFINITIONS_GRAPH has its
+  // classes and properties described there: their labels, definitions and
+  // comments are read from that graph alone, so data that says something
+  // about the same IRI (an individual sharing a property's IRI) changes no
+  // description. Otherwise they are read from the whole store.
+  let separated = false;
+  try {
+    const probe = await query(
+      `ASK { GRAPH <${DEFINITIONS_GRAPH}> { ?s ?p ?o } }`,
+    );
+    separated = probe.type === "ask" && probe.result;
+  } catch (error) {
+    diagnostics.push({
+      severity: "error",
+      code: "E001",
+      message: `Q0 definitions graph: ${error instanceof Error ? error.message : String(error)}`,
+      phase: PHASE,
+    });
+  }
+  const defs = (pattern: string): string =>
+    separated ? `GRAPH <${DEFINITIONS_GRAPH}> { ${pattern} }` : pattern;
+
+  // ── Q0b: definitions stated outside the definitions graph ──
+  // With a definitions graph, the schema reads no definition from anywhere
+  // else; each subject described there by the definitions vocabulary is
+  // named, so the author sees what is ignored (a shape there still
+  // validates the store; it never shapes the schema).
+  if (separated) {
+    const strayRows = await select(
+      query,
+      `SELECT DISTINCT ?subject ?described WHERE {
+        ?subject ?p ?o .
+        BIND(EXISTS { GRAPH <${DEFINITIONS_GRAPH}> { ?subject ?anyP ?anyO } } AS ?described)
+        FILTER(?p IN (<${RDFS_SUBCLASS_OF}>, <${RDFS_DOMAIN}>, <${RDFS_RANGE}>, <${OWL_INVERSE_OF}>, <${OWL_ON_DATATYPE}>, <${OWL_UNION_OF}>)
+          || STRSTARTS(STR(?p), "${SH}") || STRSTARTS(STR(?p), "${GRAPHQL}")
+          || (sameTerm(?p, <${RDF_TYPE}>) && ?o IN (<${OWL_CLASS}>, <${OWL_OBJECT_PROPERTY}>, <${OWL_DATATYPE_PROPERTY}>, <${OWL_ANNOTATION_PROPERTY}>, <${OWL_FUNCTIONAL_PROPERTY}>, <${RDFS_DATATYPE}>)))
+        FILTER NOT EXISTS { GRAPH <${DEFINITIONS_GRAPH}> { ?subject ?p ?o } }
+        FILTER NOT EXISTS { GRAPH <${VALIDATION_GRAPH}> { ?subject ?p ?o } }
+      } ORDER BY STR(?subject)`,
+      diagnostics,
+      "Q0b stray definitions",
+    );
+    const strays = new Map<string, boolean>();
+    for (const row of strayRows) {
+      const subject =
+        row.subject?.termType === "NamedNode" ? row.subject.value : "_:";
+      strays.set(
+        subject,
+        (strays.get(subject) ?? false) || row.described?.value === "true",
+      );
+    }
+    for (const [subject, described] of strays) {
+      diagnostics.push({
+        severity: "warning",
+        code: "V021",
+        message: described
+          ? `${subject} is described in the definitions graph and again outside it; what is said outside is ignored, by the schema and by validation alike`
+          : `${subject === "_:" ? "a blank node" : subject} is described by the definitions vocabulary outside the definitions graph; the schema reads definitions from that graph only, so it ignores this (a shape there still validates the store)`,
+        ...(subject === "_:" ? {} : { source: subject }),
+        phase: PHASE,
+      });
+    }
+  }
 
   // ── Q1: classes with labels, definitions, superclasses ──
   // Blank-node superclasses (owl:Restriction) are excluded with isIRI.
   const classRows = await select(
     query,
     `SELECT ?class ?label ?definition ?comment ?superclass WHERE {
+      ${defs(`
       ?class <${RDF_TYPE}> <${OWL_CLASS}> .
       FILTER(isIRI(?class))
       OPTIONAL { ?class <${RDFS_LABEL}> ?label }
       OPTIONAL { ?class <${SKOS_DEFINITION}> ?definition }
       OPTIONAL { ?class <${RDFS_COMMENT}> ?comment }
       OPTIONAL { ?class <${RDFS_SUBCLASS_OF}> ?superclass . FILTER(isIRI(?superclass)) }
+    `)}
     }`,
     diagnostics,
     "Q1 classes",
   );
 
   const classMap = new Map<string, RawClass>();
+  const classTexts = createTexts();
   for (const row of classRows) {
     const uri = getNamedValue(row.class);
     if (!uri || isStandardVocab(uri)) {
       continue;
     }
     const entry = classMap.get(uri) ?? { uri, superclasses: [] };
-    entry.label ??= getLiteralValue(row.label);
-    entry.definition ??=
-      getLiteralValue(row.definition) ?? getLiteralValue(row.comment);
+    classTexts.labels.add(uri, row.label);
+    classTexts.definitions.add(uri, row.definition);
+    classTexts.comments.add(uri, row.comment);
     const superclass = getNamedValue(row.superclass);
     if (superclass && !entry.superclasses.includes(superclass)) {
       entry.superclasses.push(superclass);
     }
     classMap.set(uri, entry);
   }
+  for (const entry of classMap.values()) {
+    applyTexts(entry, classTexts);
+  }
 
   // ── Q2: properties with kind, domains, ranges ──
   const propertyRows = await select(
     query,
     `SELECT ?prop ?kind ?label ?definition ?comment ?domain ?range WHERE {
+      ${defs(`
       ?prop <${RDF_TYPE}> ?kind .
       VALUES ?kind { <${OWL_OBJECT_PROPERTY}> <${OWL_DATATYPE_PROPERTY}> <${OWL_ANNOTATION_PROPERTY}> }
       OPTIONAL { ?prop <${RDFS_LABEL}> ?label }
@@ -178,6 +325,7 @@ export default async function extract(
       OPTIONAL { ?prop <${RDFS_COMMENT}> ?comment }
       OPTIONAL { ?prop <${RDFS_DOMAIN}> ?domain }
       OPTIONAL { ?prop <${RDFS_RANGE}> ?range . FILTER(isIRI(?range)) }
+    `)}
     }`,
     diagnostics,
     "Q2 properties",
@@ -194,6 +342,7 @@ export default async function extract(
   };
 
   const propertyMap = new Map<string, RawProperty>();
+  const propertyTexts = createTexts();
   for (const row of propertyRows) {
     const uri = getNamedValue(row.prop);
     if (!uri || isStandardVocab(uri)) {
@@ -205,9 +354,9 @@ export default async function extract(
       domains: [],
       ranges: [],
     };
-    entry.label ??= getLiteralValue(row.label);
-    entry.definition ??=
-      getLiteralValue(row.definition) ?? getLiteralValue(row.comment);
+    propertyTexts.labels.add(uri, row.label);
+    propertyTexts.definitions.add(uri, row.definition);
+    propertyTexts.comments.add(uri, row.comment);
     const domain = getNamedValue(row.domain);
     if (domain && !entry.domains.includes(domain)) {
       entry.domains.push(domain);
@@ -218,11 +367,14 @@ export default async function extract(
     }
     propertyMap.set(uri, entry);
   }
+  for (const entry of propertyMap.values()) {
+    applyTexts(entry, propertyTexts);
+  }
 
   // ── Q3: inverse declarations ──
   const inverseRows = await select(
     query,
-    `SELECT ?prop ?inverse WHERE { ?prop <${OWL_INVERSE_OF}> ?inverse }`,
+    `SELECT ?prop ?inverse WHERE { ${defs(`?prop <${OWL_INVERSE_OF}> ?inverse`)} }`,
     diagnostics,
     "Q3 inverses",
   );
@@ -235,7 +387,7 @@ export default async function extract(
   // ── Q4: functional property markers ──
   const functionalRows = await select(
     query,
-    `SELECT ?prop WHERE { ?prop <${RDF_TYPE}> <${OWL_FUNCTIONAL_PROPERTY}> }`,
+    `SELECT ?prop WHERE { ${defs(`?prop <${RDF_TYPE}> <${OWL_FUNCTIONAL_PROPERTY}>`)} }`,
     diagnostics,
     "Q4 functionals",
   );
@@ -253,6 +405,7 @@ export default async function extract(
   const datatypeRows = await select(
     query,
     `SELECT ?dt ?base ?pattern WHERE {
+      ${defs(`
       ?dt <${OWL_ON_DATATYPE}> ?base .
       FILTER(isIRI(?dt))
       OPTIONAL {
@@ -260,6 +413,7 @@ export default async function extract(
         ?list <${RDF_REST}>*/<${RDF_FIRST}> ?restriction .
         ?restriction <${XSD_PATTERN}> ?pattern .
       }
+    `)}
     }`,
     diagnostics,
     "Q5 datatypes",
@@ -276,6 +430,33 @@ export default async function extract(
     datatypeMap.set(uri, entry);
   }
 
+  // Union datatypes (an rdfs:Datatype with owl:unionOf), whose members the
+  // datatype check of Pass 3 weighs one by one.
+  const unionDatatypeRows = await select(
+    query,
+    `SELECT ?dt ?member WHERE {
+      ${defs(`
+      ?dt <${RDF_TYPE}> <${RDFS_DATATYPE}> ;
+          <${OWL_UNION_OF}> ?list .
+      FILTER(isIRI(?dt))
+      ?list <${RDF_REST}>*/<${RDF_FIRST}> ?member .
+      FILTER(isIRI(?member))
+    `)}
+    }`,
+    diagnostics,
+    "Q5 union datatypes",
+  );
+  for (const row of unionDatatypeRows) {
+    const uri = getNamedValue(row.dt) as string;
+    const entry = datatypeMap.get(uri) ?? { uri };
+    // Sorted: the store returns list members in no stable order here.
+    entry.members = [
+      ...(entry.members ?? []),
+      getNamedValue(row.member) as string,
+    ].sort();
+    datatypeMap.set(uri, entry);
+  }
+
   // ── graphql: vocabulary probe (no Q number, like the annotation probe) ──
   // Captures EVERY assertion whose predicate lives in the graphql: namespace,
   // unrecognized local names included — Pass 2 diagnoses those (A004) instead
@@ -288,8 +469,10 @@ export default async function extract(
   const graphqlRows = await select(
     query,
     `SELECT ?target ?term ?value WHERE {
+      ${defs(`
       ?target ?term ?value .
       FILTER(STRSTARTS(STR(?term), "${GRAPHQL}"))
+    `)}
     }`,
     diagnostics,
     "graphql vocabulary assertions",
@@ -398,98 +581,31 @@ export default async function extract(
     namespaces.set(ns, prefix);
   }
 
-  // ── Q7a: direct SHACL cardinality constraints ──
-  const shaclConstraints: RawShaclConstraint[] = [];
-  const directShaclRows = await select(
-    query,
-    `SELECT ?targetClass ?path ?minCount ?maxCount ?inList WHERE {
-      ?shape <${SH_TARGET_CLASS}> ?targetClass ;
-             <${SH_PROPERTY}> ?propShape .
-      ?propShape <${SH_PATH}> ?path .
-      OPTIONAL { ?propShape <${SH_MIN_COUNT}> ?minCount }
-      OPTIONAL { ?propShape <${SH_MAX_COUNT}> ?maxCount }
-      OPTIONAL { ?propShape <${SH_IN}> ?inList }
-    }`,
-    diagnostics,
-    "Q7a shacl direct",
-  );
-
-  // sh:in values are an RDF list; resolve them per (targetClass, property) so
-  // two shapes that constrain the same property with different sh:in lists do
-  // not bleed into a single over-broad enumeration. The key uses the named
-  // targetClass + path (no blank-node identity to match across queries).
-  const shInKey = (targetClass: string, path: string): string =>
-    `${targetClass}\u0000${path}`;
-  const shIn = new Map<string, string[]>();
-  const inListRows = await select(
-    query,
-    `SELECT ?targetClass ?path ?value WHERE {
-      ?shape <${SH_TARGET_CLASS}> ?targetClass ;
-             <${SH_PROPERTY}> ?propShape .
-      ?propShape <${SH_PATH}> ?path ;
-                 <${SH_IN}> ?list .
-      ?list <${RDF_REST}>*/<${RDF_FIRST}> ?value .
-    }`,
-    diagnostics,
-    "Q7a sh:in values",
-  );
-  for (const row of inListRows) {
-    const targetClass = getNamedValue(row.targetClass);
-    const path = getNamedValue(row.path);
-    const value = getLiteralValue(row.value) ?? getNamedValue(row.value);
-    if (!targetClass || !path || value === undefined) {
-      continue;
-    }
-    const key = shInKey(targetClass, path);
-    const values = shIn.get(key) ?? [];
-    values.push(value);
-    shIn.set(key, values);
-  }
-
-  for (const row of directShaclRows) {
-    const targetClass = getNamedValue(row.targetClass);
-    const path = getNamedValue(row.path);
-    if (!targetClass || !path) {
-      continue;
-    }
-    shaclConstraints.push({
-      targetClass,
-      property: path,
-      minCount: getIntValue(row.minCount),
-      maxCount: getIntValue(row.maxCount),
-      inValues: row.inList ? shIn.get(shInKey(targetClass, path)) : undefined,
-    });
-  }
-
-  // ── Q7b: SHACL sh:or branches ──
-  // sh:or points at an RDF list of branch blank nodes; each branch carries
-  // its own sh:property shapes. The direct pattern in Q7a cannot see them.
-  const orShaclRows = await select(
-    query,
-    `SELECT ?targetClass ?path ?minCount ?maxCount WHERE {
-      ?shape <${SH_TARGET_CLASS}> ?targetClass ;
-             <${SH_OR}> ?orList .
-      ?orList <${RDF_REST}>*/<${RDF_FIRST}> ?branch .
-      ?branch <${SH_PROPERTY}> ?propShape .
-      ?propShape <${SH_PATH}> ?path .
-      OPTIONAL { ?propShape <${SH_MIN_COUNT}> ?minCount }
-      OPTIONAL { ?propShape <${SH_MAX_COUNT}> ?maxCount }
-    }`,
-    diagnostics,
-    "Q7b shacl sh:or",
-  );
-  for (const row of orShaclRows) {
-    const targetClass = getNamedValue(row.targetClass);
-    const path = getNamedValue(row.path);
-    if (!targetClass || !path) {
-      continue;
-    }
-    shaclConstraints.push({
-      targetClass,
-      property: path,
-      minCount: getIntValue(row.minCount),
-      maxCount: getIntValue(row.maxCount),
-      fromOr: true,
+  // ── Q7: what the shapes say, as the knowledge engine reads them ──
+  // The engine is the one reader of SHACL: the same reader validation runs,
+  // so the schema and the validator agree on what is deactivated,
+  // conditional or below sh:Violation.
+  let shaclConstraints: RawShaclConstraint[] = [];
+  let shapeGroups: RawShapeGroup[] = [];
+  try {
+    // Shapes found outside the definitions graph never shape the schema
+    // (the store still validates with them).
+    const description = await source.describeShapes(
+      separated ? { graph: DEFINITIONS_GRAPH } : undefined,
+    );
+    const read = readShapeDescription(description);
+    shaclConstraints = read.constraints;
+    shapeGroups = read.groups;
+  } catch (error) {
+    // A schema is never built from a partial reading of the shapes: one
+    // shape the engine cannot read refuses the compile, naming it. (A store
+    // that validates itself records the same failure as a failed run and
+    // keeps serving its data; that is the store's concern, not the schema's.)
+    diagnostics.push({
+      severity: "error",
+      code: "E001",
+      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)} — the schema is not built from a partial reading of the shapes; fix the shape`,
+      phase: PHASE,
     });
   }
 
@@ -498,10 +614,12 @@ export default async function extract(
   const namedUnionRows = await select(
     query,
     `SELECT ?class ?member WHERE {
+      ${defs(`
       ?class <${RDF_TYPE}> <${OWL_CLASS}> ;
              <${OWL_UNION_OF}> ?list .
       FILTER(isIRI(?class))
       ?list <${RDF_REST}>*/<${RDF_FIRST}> ?member .
+    `)}
     }`,
     diagnostics,
     "Q8 named unions",
@@ -524,10 +642,12 @@ export default async function extract(
   const anonUnionRows = await select(
     query,
     `SELECT ?property ?member WHERE {
+      ${defs(`
       ?property <${RDFS_RANGE}> ?range .
       FILTER(isBlank(?range))
       ?range <${OWL_UNION_OF}> ?list .
       ?list <${RDF_REST}>*/<${RDF_FIRST}> ?member .
+    `)}
     }`,
     diagnostics,
     "Q8 anonymous unions",
@@ -552,6 +672,7 @@ export default async function extract(
     query,
     `SELECT ?class (COUNT(?i) AS ?total) (SUM(IF(isBlank(?i), 0, 1)) AS ?named) WHERE {
       ?i <${RDF_TYPE}> ?class .
+      FILTER(!STRSTARTS(STR(?class), "${SH}"))
     } GROUP BY ?class`,
     diagnostics,
     "Q9 instance stats",
@@ -629,9 +750,11 @@ export default async function extract(
     const rows = await select(
       query,
       `SELECT ?target ?prop ?value WHERE {
+      ${defs(`
         VALUES ?prop { ${values} }
         ?target ?prop ?value .
-      }`,
+    `)}
+    }`,
       diagnostics,
       "annotation assertions",
     );
@@ -683,6 +806,7 @@ export default async function extract(
       namespaces,
       deferredSyntheticNamespaces,
       shaclConstraints,
+      shapeGroups,
       unions,
       instanceStats,
       selfReferential,

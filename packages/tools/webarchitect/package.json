@@ -1,7 +1,7 @@
 {
   "name": "@canonical/webarchitect",
   "description": "A tool to test the compliance with architecture specifications for packages and applications.",
-  "version": "0.47.0",
+  "version": "0.51.0",
   "type": "module",
   "module": "src/index.ts",
   "types": "src/index.ts",
@@ -40,9 +40,9 @@
     "check:webarchitect": "bun run src/cli.ts tool-ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@canonical/biome-config": "^0.47.0",
-    "@canonical/typescript-config": "^0.47.0",
+    "@biomejs/biome": "2.6.10",
+    "@canonical/biome-config": "^0.51.0",
+    "@canonical/typescript-config": "^0.51.0",
     "@types/json-schema": "^7.0.15",
     "@types/node": "^26.0.0",
     "typescript": "^7.0.2",
@@ -54,6 +54,6 @@
     "commander": "^15.0.0"
   },
   "engines": {
-    "node": ">=22.18 <23 || >=23.6"
+    "node": ">=24"
   }
 }

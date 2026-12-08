@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   assertUniqueCssVarNames,
+  convertContextToClassSelector,
   convertLegacyTokenIdToCssVar,
   convertTokenIdToCssVar,
+  formatModifierFile,
   legacyCssVarForToken,
   prefixVar,
 } from "./naming.js";
+
+describe("formatModifierFile", () => {
+  it("names the file after the resolver modifier's key", () => {
+    expect(formatModifierFile("color")).toBe("modifiers.color.css");
+    expect(formatModifierFile("surface")).toBe("modifiers.surface.css");
+  });
+});
 
 describe("convertTokenIdToCssVar", () => {
   it("converts dots to hyphens and prepends --", () => {
@@ -132,5 +141,19 @@ describe("prefixVar", () => {
     expect(prefixVar("--hover-color-foreground-primary", "delta")).toBe(
       "--delta-hover-color-foreground-primary",
     );
+  });
+});
+
+describe("convertContextToClassSelector", () => {
+  it("keeps a single-word context as is", () => {
+    expect(convertContextToClassSelector("warning")).toBe(".warning");
+  });
+
+  it("converts a camelCase context to a kebab-case class", () => {
+    expect(convertContextToClassSelector("inProgress")).toBe(".in-progress");
+  });
+
+  it("keeps digits attached to their word", () => {
+    expect(convertContextToClassSelector("layer2")).toBe(".layer2");
   });
 });

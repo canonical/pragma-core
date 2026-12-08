@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "domain",
+  "title": "Domain model",
+  "file": "domain.html",
+  "rank": 30,
+  "kind": "shared",
+  "purpose": "How the product is divided: its domains, the paths a reader takes through them, the views each path shows, and the layouts those views share, compared across more than one way of dividing it.",
+  "filledFrom": "the personas, jobs and journeys on the Journeys tab",
+  "empty": {
+    "headline": "No domain model yet.",
+    "until": "It is drawn once the Journeys tab holds journeys: the domains are read off what people need to get done, not invented before."
+  }
+}
