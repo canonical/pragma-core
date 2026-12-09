@@ -3386,8 +3386,38 @@ describe("setup mcp — the VS Code family's per-user mcp.json", () => {
     );
     expect(outcome.exitCode).toBe(0);
     expect(existsSync(userMcp("Code"))).toBe(false);
-    // The row says there is nothing here, rather than inventing a location.
-    expect(outcome.stdout).toContain("no AI harness on this machine");
+    // VS Code was detected via `.vscode/`, so the row names it and says it
+    // keeps no per-user config here rather than claiming nothing was found.
+    expect(outcome.stdout).toContain(
+      "detected VS Code — keeps no per-user config here",
+    );
+  });
+
+  it("tells 'no harness detected' from 'detected, no per-user config here'", async () => {
+    const empty = await executeVerb(
+      verbOf("mcp"),
+      { global: true },
+      YES,
+      bootRuntime(FLAGS, tmp("pragma-setup-proj-")),
+    );
+    expect(empty.exitCode).toBe(0);
+    expect(empty.stdout).toContain(
+      "no AI harness on this machine keeps a global config",
+    );
+
+    const multiple = tmp("pragma-setup-proj-");
+    mkdirSync(join(multiple, ".vscode"), { recursive: true });
+    mkdirSync(join(multiple, ".roo"), { recursive: true });
+    const withHarnesses = await executeVerb(
+      verbOf("mcp"),
+      { global: true },
+      YES,
+      bootRuntime(FLAGS, multiple),
+    );
+    expect(withHarnesses.exitCode).toBe(0);
+    expect(withHarnesses.stdout).toContain(
+      "detected Roo Code, VS Code — none keeps a per-user config here",
+    );
   });
 
   it("a home with Code/User earns it, `.vscode/` or not", async () => {
