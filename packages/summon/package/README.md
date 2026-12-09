@@ -234,7 +234,13 @@ generates a package that installs, checks, builds and tests on its own.
 sample `Example` component with a jsdom test.
 
 **`svelte`** targets [`@sveltejs/package`](https://svelte.dev/docs/kit/packaging)
-— a component library, not a SvelteKit app. It emits `svelte.config.js`, a
+— a plain Svelte component library, not a SvelteKit app. Do not use SvelteKit
+when publishing a shareable package for consumption in other projects; keeping
+libraries on plain Svelte avoids coupling downstream consumers to SvelteKit's
+routing or runtime. If you are building a standalone application and want
+SvelteKit, use `summon application/svelte` from
+[`@canonical/summon-application`](../application/) instead. The library
+generator emits `svelte.config.js`, a
 `vite.config.ts` declaring the `client` / `ssr` / `server` Vitest projects, an
 `exports` map carrying the `types`/`import`/`svelte` conditions the
 `package-svelte` ruleset enforces, and a sample `Example` component with an SSR
