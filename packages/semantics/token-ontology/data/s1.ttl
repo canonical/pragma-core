@@ -221,31 +221,31 @@
     a w3c-tokens:File ;
     w3c-tokens:path "global/semantic/modifier/surface/contrasted.tokens.json" ;
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "[EXPERIMENTAL] Surface: contrasted context. A fully-provisioned high-contrast surface that inverts against the ambient theme via light-dark() (dark chip on light UI, light chip on dark UI). All 15 rest roles are bound to contrasted base tokens (background/text plus every foreground channel: ghost, input, navigation, checkbox, radio, switch). States derived at runtime." .
+    w3c-tokens:description "[EXPERIMENTAL] Surface: contrasted context. A fully-provisioned high-contrast surface that inverts against the ambient theme via light-dark() (dark chip on light UI, light chip on dark UI). All 16 rest roles are bound to contrasted base tokens (background/text plus every foreground channel: ghost, input, navigation, checkbox, radio, switch). States derived at runtime." .
 
 <global/semantic/modifier/surface/layer1.tokens.json>
     a w3c-tokens:File ;
     w3c-tokens:path "global/semantic/modifier/surface/layer1.tokens.json" ;
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "Surface: layer1 context. 15 rest roles. Aliases base semantic tokens to populate the surface channel at depth 1." .
+    w3c-tokens:description "Surface: layer1 context. 16 rest roles. Aliases base semantic tokens to populate the surface channel at depth 1." .
 
 <global/semantic/modifier/surface/layer2.tokens.json>
     a w3c-tokens:File ;
     w3c-tokens:path "global/semantic/modifier/surface/layer2.tokens.json" ;
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "Surface: layer2 context. 15 rest roles. States derived at runtime." .
+    w3c-tokens:description "Surface: layer2 context. 16 rest roles. States derived at runtime." .
 
 <global/semantic/modifier/surface/layer3.tokens.json>
     a w3c-tokens:File ;
     w3c-tokens:path "global/semantic/modifier/surface/layer3.tokens.json" ;
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "Surface: layer3 context. 15 rest roles. States derived at runtime." .
+    w3c-tokens:description "Surface: layer3 context. 16 rest roles. States derived at runtime." .
 
 <global/semantic/modifier/surface/modal.tokens.json>
     a w3c-tokens:File ;
     w3c-tokens:path "global/semantic/modifier/surface/modal.tokens.json" ;
     w3c-tokens:schema "https://designtokens.org/schemas/2025.10/format.json" ;
-    w3c-tokens:description "[EXPERIMENTAL] Surface: modal context. 15 rest roles. Aliases the same base semantic tokens as layer1, populating the surface channel under a distinct .modal selector so modal content can opt into the base surface treatment directly." .
+    w3c-tokens:description "[EXPERIMENTAL] Surface: modal context. 16 rest roles. Aliases the same base semantic tokens as layer1, populating the surface channel under a distinct .modal selector so modal content can opt into the base surface treatment directly." .
 
 <global/semantic/modifier/typography/apps.tokens.json>
     a w3c-tokens:File ;
@@ -12979,7 +12979,7 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:inFile <global/semantic/modifier/surface/contrasted.tokens.json> ;
     dt:symbol dt:color.text ;
     w3c-tokens:value "\"{color.text.contrasted}\""^^rdf:JSON ;
-    w3c-tokens:description "[EXPERIMENTAL] Text color for a contrasted surface, legible against the contrasted background. This channel is unique to `contrasted` (and any future polarity-inverting surface): a depth surface (layer1/2/3) keeps the ambient page polarity, so its text stays `--color-text` and it deliberately emits no `--surface-color-text`. Consume as `var(--surface-color-text, var(--color-text))` — the fallback is the surface family's consistency mechanism: polarity-inverting surfaces override, same-polarity surfaces fall through." ;
+    w3c-tokens:description "[EXPERIMENTAL] Text color for a contrasted surface, legible against the contrasted background. Every surface declares `--surface-color-text` (same-polarity surfaces reset it to `var(--color-text)`) so a surface nested inside `.contrasted` resets the text colour instead of inheriting the inverted channel. Consume as `var(--surface-color-text, var(--color-text))`." ;
     dt:tokenType w3c-tokens:color ;
     dt:aliasOf dt:color.text.contrasted .
 

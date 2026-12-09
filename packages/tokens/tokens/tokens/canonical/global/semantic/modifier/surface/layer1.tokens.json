@@ -3,5 +3,5 @@
   "color": {
     "$type": "color"
   },
-  "$description": "Surface: layer1 context. 15 rest roles. Aliases base semantic tokens to populate the surface channel at depth 1."
+  "$description": "Surface: layer1 context. 16 rest roles. Aliases base semantic tokens to populate the surface channel at depth 1."
 }

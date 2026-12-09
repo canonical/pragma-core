@@ -28,6 +28,7 @@ export const SURFACE_EMITS: Record<string, readonly string[]> = {
     "color-foreground-radio-checkmark",
     "color-foreground-radio-unselected",
     "color-foreground-switch-knob",
+    "color-text",
   ],
   layer2: [
     "color-background",
@@ -45,6 +46,7 @@ export const SURFACE_EMITS: Record<string, readonly string[]> = {
     "color-foreground-radio-checkmark",
     "color-foreground-radio-unselected",
     "color-foreground-switch-knob",
+    "color-text",
   ],
   layer3: [
     "color-background",
@@ -62,6 +64,7 @@ export const SURFACE_EMITS: Record<string, readonly string[]> = {
     "color-foreground-radio-checkmark",
     "color-foreground-radio-unselected",
     "color-foreground-switch-knob",
+    "color-text",
   ],
   contrasted: [
     "color-background",
@@ -97,6 +100,7 @@ export const SURFACE_EMITS: Record<string, readonly string[]> = {
     "color-foreground-radio-checkmark",
     "color-foreground-radio-unselected",
     "color-foreground-switch-knob",
+    "color-text",
   ],
 };
 
@@ -121,7 +125,10 @@ export const SURFACE_RESETS: Record<string, readonly string[]> = {
     "color-foreground-radio-checkmark",
     "color-foreground-radio-unselected",
     "color-foreground-switch-knob",
+    "color-text",
   ],
+  layer2: ["color-text"],
+  layer3: ["color-text"],
   modal: [
     "color-background",
     "color-foreground-ghost",
@@ -138,5 +145,6 @@ export const SURFACE_RESETS: Record<string, readonly string[]> = {
     "color-foreground-radio-checkmark",
     "color-foreground-radio-unselected",
     "color-foreground-switch-knob",
+    "color-text",
   ],
 };
