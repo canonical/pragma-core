@@ -13,7 +13,7 @@ describe("typographyExtensionDecls", () => {
       typographyExtensionDecls(
         ext({ letterCase: ref("letterCase/smallcaps") }),
       ),
-    ).toEqual({ "font-variant": "small-caps" });
+    ).toEqual({ "font-variant": "all-small-caps" });
   });
 
   it("maps an oldStyleFigure figureStyle ref to font-variant-numeric", () => {
@@ -33,7 +33,7 @@ describe("typographyExtensionDecls", () => {
         }),
       ),
     ).toEqual({
-      "font-variant": "small-caps",
+      "font-variant": "all-small-caps",
       "font-variant-numeric": "lining-nums",
     });
   });
