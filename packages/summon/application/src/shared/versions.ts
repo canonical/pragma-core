@@ -45,7 +45,7 @@ export const PRAGMA_WEB_VERSION = "0.51.0";
  * are reviewed against the newer release; pragma-web releases every package at
  * one version, so the two meet again then.
  */
-export const SVELTE_PRAGMA_WEB_VERSION = "0.49.0";
+export const SVELTE_PRAGMA_WEB_VERSION = "0.51.0";
 
 const OWN_PACKAGE = "@canonical/summon-application";
 
