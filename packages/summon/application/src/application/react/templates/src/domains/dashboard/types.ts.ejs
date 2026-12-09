@@ -56,6 +56,8 @@ export interface ActivityEvent {
   /** The event's text. */
   readonly message: string;
 <% } -%>
-  /** Status of the event, mapped onto the timeline's criticality. */
-  readonly criticality?: "success" | "warning" | "error";
+  /** A condition the event reports, mapped onto the timeline's severity. */
+  readonly severity?: "warning" | "error";
+  /** An operation the event reports as finished, as Lifecycle's class. */
+  readonly lifecycle?: "completed";
 }

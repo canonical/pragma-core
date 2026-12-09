@@ -37,7 +37,7 @@ import { info, map } from "@canonical/task";
  * that minor line. Renovate tracks it through `@canonical/react-ds-global`; a
  * bump is reviewed against the templates rather than merged on sight.
  */
-export const PRAGMA_WEB_VERSION = "0.50.0";
+export const PRAGMA_WEB_VERSION = "0.51.0";
 
 /**
  * The pragma-web release the Svelte templates are written against, on the
