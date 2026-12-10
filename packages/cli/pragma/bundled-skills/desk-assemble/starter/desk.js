@@ -29,12 +29,20 @@ window.desk = {
 
 // Draws the line of tabs into the page's <nav data-desk-nav>, with the theme switch at its end: system, light or
 // dark, remembered for every page of the desk. Links are made relative to this file, so a page in archive/ links
-// back correctly. A page opened without this file still reads, without its tabs.
+// back correctly. Also gives every page the desk's icon, favicon.svg beside this file, unless the page names one
+// of its own. A page opened without this file still reads, without its tabs and its icon.
 (() => {
   const desk = window.desk;
+  const here = document.currentScript?.src ?? location.href;
+  if (!document.querySelector('link[rel~="icon"]')) {
+    const icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.type = "image/svg+xml";
+    icon.href = new URL("favicon.svg", here).href;
+    document.head.append(icon);
+  }
   const nav = document.querySelector("[data-desk-nav]");
   if (!nav) return;
-  const here = document.currentScript?.src ?? location.href;
   const page = location.href.split(/[?#]/)[0];
   const element = (name, attributes, text) => {
     const made = document.createElement(name);

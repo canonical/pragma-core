@@ -148,6 +148,19 @@ describe("the desk", () => {
     }
   });
 
+  it("starts with an icon drawn as SVG, which desk.js gives to every page", () => {
+    const icon = page("favicon.svg");
+    expect(icon).toMatch(
+      /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 (\d+) \1">/,
+    );
+    expect(icon).toContain("<title>Adoption tracker</title>");
+    expect(icon).toContain("@media (prefers-color-scheme: dark)");
+    expect(icon).not.toMatch(/<image|<text|<script|href=|url\(/);
+    expect(page("desk.js")).toContain('new URL("favicon.svg", here)');
+    expect(skill).toContain("### The icon");
+    expect(skill).toContain("Draw `favicon.svg` for this product or topic");
+  });
+
   it("starts a skill's empty tab with the words its tab.json declares", () => {
     const tab = JSON.parse(read("desk-map-journeys", "tab.json"));
     const text = page(tab.file).replace(/<[^>]+>/g, "");

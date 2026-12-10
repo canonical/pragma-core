@@ -129,6 +129,7 @@ One folder:
 ```text
 desk.js          the desk: its name and its tabs in order, and what draws the line of tabs
 desk.css         the few styles every page shares, on one grid
+favicon.svg      the desk's icon: one drawing that says what the product or topic is
 README.md        what the desk is, for whoever finds the folder
 index.html       Info, always the first tab
 journeys.html    one page per tab
@@ -138,7 +139,8 @@ archive/         pages that were replaced, kept and still linked
 
 `starter/`, in this skill's folder (the `sourcePath` that
 `pragma skill lookup desk-assemble --format json` reports), is a complete desk with
-three tabs. Start from it.
+three tabs. Start from it, and draw its `favicon.svg` again: the starter's says
+"adoption tracker", not your product.
 
 ### One file per tab
 
@@ -152,6 +154,31 @@ A page opened from disk cannot fetch a JSON file, but it can load a script, so t
 of tabs lives in `desk.js` and every page draws its line of tabs from it. A page that
 carries data of its own keeps it in a data block (`<script type="application/json">`)
 in the page itself.
+
+### The icon
+
+Every desk has an icon, `favicon.svg`, beside `desk.js`. A person who works on several
+products has several desks open, and the icon is how each one's tabs are told apart in
+the browser. `desk.js` gives it to every page, so no page links it itself; a page that
+needs another icon names its own with a `<link rel="icon">`.
+
+**The icon shows the product or the topic, very clearly.** Draw the thing the desk is
+about, the way its people would recognise it: four bars filled to different lengths
+for a tracker of four apps, a folded page for a documentation site. A letter in a
+square, a generic gear or the design system's own mark say nothing about this desk, and
+are not an icon for it.
+
+- It is an SVG file, written by hand, with a square `viewBox` (`0 0 32 32`) and a
+  `<title>` naming the product. No raster image inside it, no font, no script, and
+  nothing fetched from elsewhere.
+- It reads at 16 pixels: two or three plain shapes, no thin lines, and no words.
+- It reads on a light and on a dark tab strip. Give its colours in a `<style>` with a
+  `@media (prefers-color-scheme: dark)` block.
+- `pragma create desk` does not draw it, because it cannot know the product. Until the
+  file exists the pages show the browser's blank icon; draw it in step 3.
+
+The icon is a design decision like any other: say in one sentence what you will draw
+and why it means this product, draw it, and show it to the operator.
 
 ### The list of tabs
 
@@ -323,9 +350,11 @@ name and the tabs in `desk.js`. Write each page: the `<nav data-desk-nav>` and t
 script after it, the head, and either the content that already exists or the empty
 block. For a skill's tab, take its head and empty block from that skill's `tab.json`.
 Write Info: the product in a sentence, who decides, and the decisions and open questions the operator gives
-you, each with its identifier and state.
+you, each with its identifier and state. Draw `favicon.svg` for this product or topic,
+as "The icon" above says.
 
-Outcome gate: **every tab in the list has a page, and every page's head names its tab.**
+Outcome gate: **every tab in the list has a page, every page's head names its tab, and
+the desk has an icon the operator recognises the product in.**
 
 ### 4. Bring existing pages in
 
@@ -339,11 +368,12 @@ to leave it out.**
 ### 5. Check and hand on
 
 Open the desk from disk. Go through every tab in both themes and at a phone's width.
-Follow a link to one section (`frames.html#list-rest`). Then tell the operator, from
+Follow a link to one section (`frames.html#list-rest`). Look at the icon in the browser's
+tab, at its real size, in a light and a dark browser. Then tell the operator, from
 the heads' states, which tabs are empty and which skill fills each one next.
 
-Outcome gate: **every tab reads in both themes, a link to a section lands on it, and
-the operator knows what to fill next.**
+Outcome gate: **every tab reads in both themes, a link to a section lands on it, the
+icon reads in the browser's tab, and the operator knows what to fill next.**
 
 ## Running as an update
 
@@ -358,6 +388,8 @@ the operator knows what to fill next.**
 - **A page is replaced.** Move it under `archive/`, add it to `archive` with
   `replacedBy`, and link it from Info.
 - **The order changes.** Only on the operator's word.
+- **The desk has no icon, or the product changed.** Draw `favicon.svg`, or draw it
+  again, and show it to the operator.
 
 **Say what else may now be out of date.** A ruling on one tab often changes what
 another should say. Name those tabs; do not rewrite them yourself.
@@ -370,9 +402,9 @@ Desk state: <each tab and its head's state, one line per tab>
 
 - [ ] 1. Folder: <path>; first tabs: …
 - [ ] 2. Order agreed: …
-- [ ] 3. Desk written; every tab in the list has a page and a head
+- [ ] 3. Desk written; every tab in the list has a page and a head; icon drawn: <what it shows>
 - [ ] 4. Existing pages brought in: …; left out: …
-- [ ] 5. Checked: every tab, both themes, phone width, a link to a section
+- [ ] 5. Checked: every tab, both themes, phone width, a link to a section, the icon in the browser's tab
 
 Empty tabs and who fills them: …
 Rulings added: <ids>
@@ -391,7 +423,9 @@ What the tutorial should bring out:
   next agent reads the empty tabs to know what is missing.
 - **Step 2.** Release notes is a tab of this product alone. The operator placed it
   straight after Info, because stewards read it first.
-- **Step 3.** The owner's first remark, "stewards come first", became AT.1, accepted.
+- **Step 3.** The icon is four bars, each filled as far as one app has moved: the
+  tracker's own picture, readable at 16 pixels, where a letter "A" would have said
+  nothing. The owner's first remark, "stewards come first", became AT.1, accepted.
   A remark of the agent's own about what "stalled" means went in as AT.2, proposed. Who
   sees a stalled app had no answer yet, so it went in as an open question, AQ.1.
 - **Running as an update.** When `desk-map-journeys` ran, it found `desk.js`, filled
