@@ -12,7 +12,7 @@ empty, so the next person or agent to arrive knows where things stand.
 
 Open `index.html` in a browser, straight from disk. Nothing is built and nothing is
 served: each page loads `desk.css` and `desk.js` beside it, and `desk.js` draws the line
-of tabs and the theme switch.
+of tabs and the theme switch, and gives every page the desk's icon, `favicon.svg`.
 
 ## Work on it
 
@@ -28,6 +28,9 @@ of tabs and the theme switch.
   `deprecated`) and the open questions (`open`, `resolved`), each with an identifier
   that never changes. Where the decisions are already kept as Markdown records, Info
   links to them instead of copying them.
+- **Keep the icon true.** `favicon.svg` is one small drawing that says what this
+  product or topic is, so its tabs are found among a browser's others. If there is none
+  yet, or it no longer says that, `desk-assemble` draws it.
 - **Delete nothing.** A replaced page moves to `archive/`, is listed under `archive` in
   `desk.js`, and is linked from Info.
 
