@@ -228,9 +228,32 @@ These are worked out from the rungs, never kept by hand:
   waits for is merged or ruled. Later: the rest.
 - **The order.** Any order that respects `waitsFor`.
 - **The longest path.** The chain of `waitsFor` to the top that takes longest.
+- **The graph.** Every rung a node, and an arrow from a rung to each rung that waits for
+  it, drawn from `waitsFor`. It shows what the board cannot: which rungs hold up which.
 - **What is blocked on the owner.** Every rung waiting for a ruling.
 
 When a view and the facts disagree, the facts win, and the view is drawn again.
+
+**A rung under way stands out.** Wherever rungs are drawn as nodes, on the graph or the
+board, a reader should find the work in hand at a glance, before reading a word. So a
+view gives each rung one of three looks, worked out from its `state`:
+
+| Look | States | How it is drawn |
+|---|---|---|
+| Under way | `building`, `open` | The strongest mark on the view: a heavy outline in the desk's accent, a tinted fill, and a short label such as "under way" in the node |
+| Not started | `proposed`, `approved` | The plain node |
+| Finished | `merged`, `cut` | Faded, so it recedes |
+
+Three rules hold for the look of a rung under way:
+
+- **Never by colour alone.** The outline's weight and the label carry it too, so it reads
+  in greyscale, for a reader who does not see the accent, and in print.
+- **Still when the reader asks for stillness.** If the mark moves, a slow pulse for
+  instance, it stops under `prefers-reduced-motion`, and the look survives without it.
+- **Said once on the page.** The lines above the view name the three looks, as a legend.
+
+The look is a view like any other: it follows `state`, and nobody sets it by hand. A rung
+whose pull request merged loses it at the next update, with no one touching the drawing.
 
 ## The output
 
