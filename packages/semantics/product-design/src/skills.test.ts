@@ -150,7 +150,9 @@ describe("the desk", () => {
 
   it("starts with an icon drawn as SVG, which desk.js gives to every page", () => {
     const icon = page("favicon.svg");
-    expect(icon).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 (\d+) \1">/);
+    expect(icon).toMatch(
+      /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 (\d+) \1">/,
+    );
     expect(icon).toContain("<title>Adoption tracker</title>");
     expect(icon).toContain("@media (prefers-color-scheme: dark)");
     expect(icon).not.toMatch(/<image|<text|<script|href=|url\(/);
