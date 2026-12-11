@@ -72,6 +72,15 @@ type SerializeTomlInlineEntry =
  */
 export interface McpDetection {
   readonly groups: readonly TargetGroup[];
+  /**
+   * Names of every AI harness detected on this host/project, sorted — even
+   * when none yields a config target for the chosen scope (for example a
+   * project-only harness, a WSL VS Code install with no Linux-side per-user
+   * file, or a committed `.vscode/` without a user-level signal). Lets the
+   * empty-groups skip distinguish "nothing detected" from "detected, no
+   * per-user config here".
+   */
+  readonly detectedHarnessNames: readonly string[];
   readonly stateByPath: ReadonlyMap<string, McpTargetState>;
   /** Each write's own state, keyed by {@link mcpWriteKey} — see the docblock. */
   readonly stateByWrite: ReadonlyMap<string, McpTargetState>;
@@ -246,6 +255,9 @@ export async function detectMcp(
   ]);
   const platform = readPlatformEnv();
   const detected = await runTask(detectHarnesses(cwd, platform));
+  const detectedHarnessNames = [
+    ...new Set(detected.map((d) => d.harness.name)),
+  ].sort();
   const groups = groupTargetsForScope(detected, cwd, scope, platform);
 
   // Read each group's existing config (for real, up front) so the recap/preview
@@ -291,6 +303,7 @@ export async function detectMcp(
 
   return {
     groups,
+    detectedHarnessNames,
     stateByPath,
     stateByWrite,
     blockedByPath,
