@@ -276,6 +276,27 @@ table, one row per rung (id, what it brings together, what it waits for, state),
 its card under the table, closed until a reader opens it or selects its row; then what
 was folded and cut. The board is drawn from the data on the page, not written.
 
+A lane's table reads well when the pull request and the state each have a column of
+their own, and the state is one word a reader can find at a glance:
+
+> | Rung | What it does | Waits for | Pull request | State |
+> |---|---|---|---|---|
+> | [R2](#card-R2) | Group a record of routes | Nothing | [#1494](https://github.com/acme/web/pull/1494) | `open` Conflicts with main |
+> | [A0](#card-A0) | Can the package ship its own compiled queries | Nothing | None, an experiment | `done` Yes, with a condition |
+> | [B2](#card-B2) | The generator's templates emit the same | [B1](#card-B1) | Not opened | `proposed` |
+
+The same table gets hard to read when the state turns into a paragraph, or when one row
+holds two pull requests that can move apart:
+
+> | Pull request | What it does | State |
+> |---|---|---|
+> | R2 | Group a record of routes | Pull request 1494, open, based on main. It predates R1 and must be rebased; the root gate was not run |
+> | 1493, 1497 | The schema gate and the Markdown package land as they are | Nothing |
+
+A short sentence after the word is useful for what a reader needs to act on, such as
+what blocks the rung. `done` reads better than `merged` for an experiment or a decision,
+where nothing was merged.
+
 **Link every pull request.** Wherever a rung with a pull request appears (its row, its
 card, the board, a rung that waits for it, what was folded or cut) its number is a link
 to the pull request. The same goes for a paired tracker item. A reader should never have
@@ -419,6 +440,18 @@ anything.
 
 A new edition gets the date. Nothing is removed: a rung that is no longer wanted is
 `cut`, with why.
+
+When the owner has ruled on several things since the last edition, a small table of
+those rulings, in order, shows what each one did to the plan:
+
+> | Ruling | What was ruled | Rungs it changed |
+> |---|---|---|
+> | [T.26](index.html#T.26) | The open Markdown pull request is reworked, not followed by a second one | A3: same pull request, new scope |
+> | [T.27](index.html#T.27) | A core package, and a Svelte one later | A3; a new rung, A6 |
+
+Two things are easy to miss on an update. A ruling recorded on Info while the row it
+changes still says the old thing. And a sentence after a state that has stopped being
+true, such as "Conflicts with main" on a rung that has since been brought up to date.
 
 ## Response format
 
