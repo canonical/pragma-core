@@ -13,6 +13,10 @@
     "./http": {
       "types": "./dist/types/http/index.d.ts",
       "import": "./dist/esm/http/index.js"
+    },
+    "./naming": {
+      "types": "./dist/types/naming/index.d.ts",
+      "import": "./dist/esm/naming/index.js"
     }
   },
   "files": [

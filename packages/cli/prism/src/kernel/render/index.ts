@@ -20,6 +20,7 @@ export { DETAIL_LEVELS, resolveDetail } from "./disclosure.js";
 export type { ErrorEnvelope, SuccessEnvelope } from "./envelope.js";
 export { errorEnvelope, successEnvelope } from "./envelope.js";
 export { selectFormatter } from "./formatters.js";
+export { compactName, expandName } from "./prefixedNames.js";
 export { DEFAULT_PREFIX_MAP } from "./prefixes.js";
 export {
   renderListLlm,

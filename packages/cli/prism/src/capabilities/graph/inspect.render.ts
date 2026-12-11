@@ -80,10 +80,12 @@ export const inspectFormatters: Formatters<InspectResult> = {
     return lines.join("\n").trimEnd();
   },
   /**
-   * The agent-facing format IS Turtle — same bytes the `pragma:{+uri}` resource
-   * read serves, which is what keeps the mirror contract meaningful now that the
-   * two are no longer both JSON. Measured on one button: 15.8 KB of JSON against
-   * 4.5 KB of Turtle for the same neighbourhood.
+   * The `llm` format is Turtle — the same bytes the `pragma:{+uri}` resource
+   * read serves, so the command line's `--format llm` and the resource mirror
+   * each other. Measured on one button: 15.8 KB of JSON against 4.5 KB of
+   * Turtle for the same neighbourhood. The MCP `graph_inspect` tool answers with
+   * the `json` format instead, like every read tool, so the JSON's size is what
+   * a tool call costs an agent.
    *
    * `prefixes` comes from the reader, not from this formatter: it compacted the
    * terms against the store's own merged map, so re-deriving a map here could

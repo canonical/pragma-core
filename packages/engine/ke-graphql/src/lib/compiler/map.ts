@@ -9,6 +9,12 @@
 // =============================================================================
 
 import {
+  camelize,
+  pluralize,
+  pluralizeSingular,
+  stripVerbPrefix,
+} from "../../naming/index.js";
+import {
   type ClassNode,
   type Diagnostic,
   EMBEDDABLE_STRUCTURAL_FIELD_NAMES,
@@ -33,13 +39,7 @@ import {
 import areAllImplementorsEmbeddable from "./areAllImplementorsEmbeddable.js";
 import BidirectionalNameMap from "./BidirectionalNameMap.js";
 import { DEFAULT_MODE, DEFAULT_PREFIXING } from "./constants.js";
-import {
-  camelize,
-  pluralize,
-  sanitizeGraphQLName,
-  sanitizePrefixComponent,
-  stripVerbPrefix,
-} from "./nameMap.js";
+import { sanitizeGraphQLName, sanitizePrefixComponent } from "./sanitizers.js";
 import type { CustomMapping, SchemaPluginOptions } from "./types.js";
 
 const PHASE = "map";
@@ -753,7 +753,7 @@ export default function map(
       embeddable: node.embeddable,
       namespace: node.namespace,
       singularName: camelize(typeName),
-      pluralName: pluralize(camelize(typeName)),
+      pluralName: pluralizeSingular(camelize(typeName)),
     });
   }
 

@@ -16,6 +16,7 @@ import { BAKERY_PROBES_TTL } from "../../testing/fixtures/example/bakery.js";
 import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
 import { RECIPE_PREFIXES } from "../../testing/fixtures/packs/recipe.js";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
+import readTriples from "../../testing/helpers/readTriples.js";
 import { graphModule } from "./index.js";
 
 const EX = "https://example.com/recipes#";
@@ -403,5 +404,56 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
     expect(turtle).toContain(
       "  # ex:binds — 12 objects, showing 10\n  ex:binds\n",
     );
+  });
+});
+
+describe("graph inspect keeps IRIs that compact to one name apart", () => {
+  // Under a prefix `urn` bound to `https://example.com/urn/`, the absolute IRI
+  // `urn:isbn:1` reads as the prefixed name of `https://example.com/urn/isbn:1`.
+  // The read writes the second as `urn:isbn:1` and the first as `<urn:isbn:1>`,
+  // so the Turtle it prints asserts exactly the triples the graph holds.
+  const URN = "https://example.com/urn/";
+  const TTL = `
+@prefix ex: <https://example.com/recipes#> .
+ex:clash ex:edition "5"^^<urn:isbn:1>, "6"^^<${URN}isbn:1> ;
+  ex:note [ <urn:isbn:1> "a" ], [ <${URN}isbn:1> "b" ] .
+`;
+  let clashRt: PragmaRuntime;
+  beforeAll(async () => {
+    ({ rt: clashRt } = await buildFixtureRuntime({
+      ttl: TTL,
+      prefixes: { ...RECIPE_PREFIXES, urn: URN },
+    }));
+  });
+  afterAll(async () => {
+    (await clashRt.store.get()).store.dispose();
+  });
+
+  it("prints Turtle that reads back to the graph's triples", async () => {
+    const result = (await inspectVerb.run(
+      { uri: "ex:clash" },
+      clashRt,
+    )) as InspectResult;
+    const turtle = inspectVerb.output.formatters.llm(result);
+    expect(await readTriples(turtle)).toEqual(await readTriples(TTL));
+  });
+
+  it("writes the IRI that reads as a prefixed name in angle brackets", async () => {
+    const result = (await inspectVerb.run(
+      { uri: "ex:clash" },
+      clashRt,
+    )) as InspectResult;
+    const rows = result.nested["ex:note"] ?? [];
+    expect(rows.map((row) => Object.keys(row)).sort()).toEqual([
+      ["<urn:isbn:1>"],
+      ["urn:isbn:1"],
+    ]);
+    const edition = result.groups.find(
+      (g) => g.predicate.value === `${EX}edition`,
+    );
+    expect(edition?.objects.map((o) => o.datatype).sort()).toEqual([
+      "<urn:isbn:1>",
+      "urn:isbn:1",
+    ]);
   });
 });
