@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR triage · Info</title>
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<main class="desk-page">
+<header data-desk-tab="info" data-desk-state="draft" data-desk-skill="desk-triage">
+  <h1>PR triage</h1>
+  <p class="desk-purpose">A working desk for reviewing pull requests and working through an issue queue, one decision context at a time.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Proposals are not rulings. Nothing was changed on GitHub.</p>
+</header>
+<section id="scope">
+  <h2>Scope and coverage</h2>
+  <p id="scope-repositories"></p><p id="scope-fetched"></p><p id="scope-counts"></p>
+  <div id="scope-limits"></div>
+</section>
+<section id="rulings"><h2>Rulings</h2><div id="scope-rulings"></div></section>
+<section id="questions"><h2>Open questions</h2><div id="scope-questions"></div></section>
+</main>
+<script src="triage-data.js"></script>
+<script src="triage.js"></script>
+</body>
+</html>

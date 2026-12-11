@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR triage · Progress</title>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="progress.css">
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<main class="desk-page">
+<header data-desk-tab="progress" data-desk-state="draft" data-desk-skill="desk-triage">
+  <h1>Progress</h1>
+  <p class="desk-purpose">What has been fetched, sampled, researched and reviewed, and what decision comes next.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Counts describe the saved run, not live GitHub.</p>
+</header>
+<section><h2>Coverage</h2><p id="progress-counts"></p><p id="progress-remaining"></p></section>
+<section id="steps"><h2>The steps</h2>
+  <p>Observe first, then group. Validate the topics and sample reviews before triaging the full queue.</p>
+  <div class="flow">
+    <svg aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--desk-quiet)"/></marker></defs></svg>
+    <article class="step" id="observe" data-next="group"><h3><span class="n">1</span> <a href="graph.html">Observe the queue</a></h3><span class="state" id="progress-observe"></span><p>Check scope, closing links, stacks and missing dependencies.</p></article>
+    <article class="step" id="group" data-next="validate sample"><h3><span class="n">2</span> <a href="topics.html">Group by decision</a></h3><span class="state" id="progress-group"></span><p>Reuse the topic rules and make exceptions visible.</p></article>
+    <article class="step left" id="validate" data-next="triage"><h3><span class="n">3a</span> <a href="topics.html#overview">Validate the topics</a></h3><span class="state" id="progress-validate"></span><p>Confirm the groups describe real decision contexts.</p></article>
+    <article class="step right" id="sample" data-next="triage"><h3><span class="n">3b</span> <a href="sample.html">Review a sample</a></h3><span class="state" id="progress-sample"></span><p>Try the item view and compare findings before scaling.</p></article>
+    <article class="step" id="triage"><h3><span class="n">4</span> <a href="reviews.html">Decide the shortlist</a></h3><span class="state" id="progress-triage"></span><p>Read the evidence and record a maintainer ruling or follow-up.</p></article>
+  </div>
+</section>
+<section id="decision-flow"><h2>Decision tree</h2>
+  <p>Is the work still relevant? If it is obsolete, propose closing it with evidence. If it belongs elsewhere, record the destination and keep any unresolved issue open.</p>
+  <p>For current work, verify scope, dependencies, checks and review gates. Recommend merge only if those gates can be met; otherwise record what needs to change, who will take it, and when to check back.</p>
+</section>
+</main>
+<script src="triage-data.js"></script>
+<script src="triage.js"></script>
+<script src="progress.js"></script>
+</body>
+</html>

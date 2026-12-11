@@ -1,0 +1,14 @@
+/* The item view: one pull request or issue, in two layers. Shared by Sample and Topics. */
+.item-view { display: grid; gap: calc(var(--desk-lead) / 2); min-width: 0; }
+.item-view h4 { margin: 0; font-size: inherit; }
+.item-view p, .item-view ul, .item-view ol { margin: 0; max-width: none; }
+.item-view dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.item-view dt { color: var(--desk-quiet); }
+.item-view dd { margin: 0; }
+.item-decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 34ch), 1fr)); gap: calc(var(--desk-lead) / 2) calc(var(--desk-lead) * 1.5); align-items: start; }
+.item-col { display: grid; gap: calc(var(--desk-lead) / 2); align-content: start; min-width: 0; }
+.item-zoom { border: 1px solid var(--desk-rule); border-radius: 6px; padding: 8px 12px; }
+.item-zoom > summary { cursor: pointer; color: var(--desk-quiet); }
+.item-zoom[open] > summary { margin-bottom: 4px; }
+.item-zoom .item-view { padding: 8px 0 4px; }
+.item-view .action { font-weight: 600; }
