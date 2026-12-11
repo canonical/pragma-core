@@ -262,6 +262,28 @@ Five rules hold for the look of a rung under way:
 The look is a view like any other: it follows `state`, and nobody sets it by hand. A rung
 whose pull request merged loses it at the next update, with no one touching the drawing.
 
+**The graph has a canvas and a panel.** A ladder outgrows the page in both directions, and
+a node is too small to say what its rung is. So the graph is laid out in two parts:
+
+| Part | Where | What it does |
+|---|---|---|
+| The canvas | The rest of the width | Holds the drawing and scrolls inside its own frame, so the page itself stays still. Its height is capped near the height of the window |
+| The panel | On the right, as wide as its text needs and at most a quarter of the width | Says what the rung under the pointer is: its identifier, kind and state, its name, then every column of its row, links kept. It does not scroll, and it stays in view as the page moves |
+
+Four rules hold for the panel:
+
+- **It is filled from the row.** The panel shows the rung's own cells under the table's own
+  headings. Nothing is written twice, so the panel cannot disagree with the table.
+- **The keyboard fills it too.** A node reached by the keyboard shows in the panel as one
+  under the pointer does, and the change is announced to a screen reader.
+- **It keeps the last rung shown.** When the pointer leaves a node the panel stays as it
+  is, so that a reader can move to it and follow a link.
+- **On a narrow screen it goes below.** A quarter of a phone's width is too little to
+  read, so the panel takes the full width under the canvas.
+
+A click on a node still goes to its row. With the script missing, the page reads from its
+tables alone, as before.
+
 ## The output
 
 The ladder sits on the desk's `ladder` tab, or on a page of its own. With the
