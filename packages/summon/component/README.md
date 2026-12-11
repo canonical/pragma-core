@@ -45,6 +45,14 @@ summon component react --component-path=src/components/Button --dry-run
 
 ### Svelte Component
 
+Generated Svelte components use plain Svelte with no SvelteKit runtime imports,
+so they work in both shareable component libraries (scaffolded with plain Svelte
+via `summon package --type=library --framework=svelte` in
+[`@canonical/summon-package`](../package/)) and standalone SvelteKit
+applications (scaffolded via `summon application/svelte` in
+[`@canonical/summon-application`](../application/)). Avoid introducing SvelteKit
+dependencies into shareable component packages.
+
 ```bash
 # Interactive
 summon component svelte
