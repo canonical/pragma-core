@@ -85,7 +85,14 @@
     "chroma": {
       "disabled": {
         "$value": 0.1,
-        "$description": "Chroma value for disabled state colors"
+        "$description": "Legacy absolute chroma for disabled state colors; no longer used by disabled color tokens.",
+        "$deprecated": "Use number.saturation.disabled to scale the original OKHSL saturation instead."
+      }
+    },
+    "saturation": {
+      "disabled": {
+        "$value": 0.5,
+        "$description": "Multiplier applied to the original color's OKHSL saturation when calculating disabled colors. Preserve the disabled OKLCH lightness and base hue, then convert back to OKLCH and round chroma down to four decimals."
       }
     },
     "opacity": {

@@ -178,9 +178,7 @@
               {
                 "$ref": "#/number/lightness/border/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0456,
               {
                 "$ref": "#/color/border/information/$root/$value/components/2"
               }
@@ -218,9 +216,7 @@
               {
                 "$ref": "#/number/lightness/border/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0633,
               {
                 "$ref": "#/color/border/warning/$root/$value/components/2"
               }
@@ -258,9 +254,7 @@
               {
                 "$ref": "#/number/lightness/border/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0502,
               {
                 "$ref": "#/color/border/error/$root/$value/components/2"
               }
@@ -298,9 +292,7 @@
               {
                 "$ref": "#/number/lightness/border/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0735,
               {
                 "$ref": "#/color/border/success/$root/$value/components/2"
               }
@@ -338,9 +330,7 @@
               {
                 "$ref": "#/number/lightness/border/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0735,
               {
                 "$ref": "#/color/border/constructive/$root/$value/components/2"
               }
@@ -378,9 +368,7 @@
               {
                 "$ref": "#/number/lightness/border/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0502,
               {
                 "$ref": "#/color/border/destructive/$root/$value/components/2"
               }
@@ -418,9 +406,7 @@
               {
                 "$ref": "#/number/lightness/border/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0548,
               {
                 "$ref": "#/color/border/branded/$root/$value/components/2"
               }
@@ -2259,9 +2245,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/input/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0018,
                 {
                   "$ref": "#/color/palette/yellow/20/$value/components/2"
                 }
@@ -2336,9 +2320,7 @@
                   {
                     "$ref": "#/number/lightness/foreground/input/disabled/onLayer2/onLight/$value"
                   },
-                  {
-                    "$ref": "#/number/chroma/disabled/$value"
-                  },
+                  0.0019,
                   {
                     "$ref": "#/color/foreground/input/warning/layer2/$root/$value/components/2"
                   }
@@ -2414,9 +2396,7 @@
                   {
                     "$ref": "#/number/lightness/foreground/input/disabled/onLayer3/onLight/$value"
                   },
-                  {
-                    "$ref": "#/number/chroma/disabled/$value"
-                  },
+                  0.0018,
                   {
                     "$ref": "#/color/foreground/input/warning/layer3/$root/$value/components/2"
                   }
@@ -2514,9 +2494,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/input/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0015,
                 {
                   "$ref": "#/color/palette/red/20/$value/components/2"
                 }
@@ -2591,9 +2569,7 @@
                   {
                     "$ref": "#/number/lightness/foreground/input/disabled/onLayer2/onLight/$value"
                   },
-                  {
-                    "$ref": "#/number/chroma/disabled/$value"
-                  },
+                  0.0016,
                   {
                     "$ref": "#/color/foreground/input/error/layer2/$root/$value/components/2"
                   }
@@ -2669,9 +2645,7 @@
                   {
                     "$ref": "#/number/lightness/foreground/input/disabled/onLayer3/onLight/$value"
                   },
-                  {
-                    "$ref": "#/number/chroma/disabled/$value"
-                  },
+                  0.0015,
                   {
                     "$ref": "#/color/foreground/input/error/layer3/$root/$value/components/2"
                   }
@@ -2769,9 +2743,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/input/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.002,
                 {
                   "$ref": "#/color/palette/green/20/$value/components/2"
                 }
@@ -2846,9 +2818,7 @@
                   {
                     "$ref": "#/number/lightness/foreground/input/disabled/onLayer2/onLight/$value"
                   },
-                  {
-                    "$ref": "#/number/chroma/disabled/$value"
-                  },
+                  0.0022,
                   {
                     "$ref": "#/color/foreground/input/success/layer2/$root/$value/components/2"
                   }
@@ -2924,9 +2894,7 @@
                   {
                     "$ref": "#/number/lightness/foreground/input/disabled/onLayer3/onLight/$value"
                   },
-                  {
-                    "$ref": "#/number/chroma/disabled/$value"
-                  },
+                  0.002,
                   {
                     "$ref": "#/color/foreground/input/success/layer3/$root/$value/components/2"
                   }
@@ -3102,9 +3070,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0502,
                 {
                   "$ref": "#/color/foreground/primary/destructive/$root/$value/components/2"
                 }
@@ -3180,9 +3146,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0735,
                 {
                   "$ref": "#/color/foreground/primary/constructive/$root/$value/components/2"
                 }
@@ -3258,9 +3222,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0633,
                 {
                   "$ref": "#/color/foreground/primary/caution/$root/$value/components/2"
                 }
@@ -3336,9 +3298,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0548,
                 {
                   "$ref": "#/color/foreground/primary/branded/$root/$value/components/2"
                 }
@@ -3414,9 +3374,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0633,
                 {
                   "$ref": "#/color/foreground/primary/warning/$root/$value/components/2"
                 }
@@ -3492,9 +3450,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0456,
                 {
                   "$ref": "#/color/foreground/primary/information/$root/$value/components/2"
                 }
@@ -3570,9 +3526,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0502,
                 {
                   "$ref": "#/color/foreground/primary/error/$root/$value/components/2"
                 }
@@ -3648,9 +3602,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0735,
                 {
                   "$ref": "#/color/foreground/primary/success/$root/$value/components/2"
                 }
@@ -3804,9 +3756,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/secondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0088,
                 {
                   "$ref": "#/color/foreground/secondary/information/$root/$value/components/2"
                 }
@@ -3882,9 +3832,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/secondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0108,
                 {
                   "$ref": "#/color/foreground/secondary/warning/$root/$value/components/2"
                 }
@@ -3960,9 +3908,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/secondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0091,
                 {
                   "$ref": "#/color/foreground/secondary/error/$root/$value/components/2"
                 }
@@ -4038,9 +3984,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/secondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0127,
                 {
                   "$ref": "#/color/foreground/secondary/success/$root/$value/components/2"
                 }
@@ -4116,9 +4060,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/secondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0095,
                 {
                   "$ref": "#/color/foreground/secondary/branded/$root/$value/components/2"
                 }
@@ -4236,9 +4178,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0456,
                 {
                   "$ref": "#/color/foreground/slider/progress/$root/$value/components/2"
                 }
@@ -4454,9 +4394,7 @@
                 {
                   "$ref": "#/number/lightness/foreground/primary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0456,
                 {
                   "$ref": "#/color/foreground/checkbox/selected/$root/$value/components/2"
                 }
@@ -4924,9 +4862,7 @@
               {
                 "$ref": "#/number/lightness/text/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0739,
               {
                 "$ref": "#/color/text/information/$root/$value/components/2"
               }
@@ -4964,9 +4900,7 @@
               {
                 "$ref": "#/number/lightness/text/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.082,
               {
                 "$ref": "#/color/text/warning/$root/$value/components/2"
               }
@@ -5004,9 +4938,7 @@
               {
                 "$ref": "#/number/lightness/text/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0841,
               {
                 "$ref": "#/color/text/error/$root/$value/components/2"
               }
@@ -5044,9 +4976,7 @@
               {
                 "$ref": "#/number/lightness/text/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0814,
               {
                 "$ref": "#/color/text/success/$root/$value/components/2"
               }
@@ -5084,9 +5014,7 @@
               {
                 "$ref": "#/number/lightness/text/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0841,
               {
                 "$ref": "#/color/text/destructive/$root/$value/components/2"
               }
@@ -5124,9 +5052,7 @@
               {
                 "$ref": "#/number/lightness/text/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0814,
               {
                 "$ref": "#/color/text/constructive/$root/$value/components/2"
               }
@@ -5164,9 +5090,7 @@
               {
                 "$ref": "#/number/lightness/text/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0894,
               {
                 "$ref": "#/color/text/branded/$root/$value/components/2"
               }
@@ -5244,9 +5168,7 @@
               {
                 "$ref": "#/number/lightness/text/link/disabled/onLight/$value"
               },
-              {
-                "$ref": "#/number/chroma/disabled/$value"
-              },
+              0.0523,
               {
                 "$ref": "#/color/text/link/$root/$value/components/2"
               }
@@ -5283,9 +5205,7 @@
                 {
                   "$ref": "#/number/lightness/text/link/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0615,
                 {
                   "$ref": "#/color/text/link/visited/$root/$value/components/2"
                 }
@@ -5403,9 +5323,7 @@
                 {
                   "$ref": "#/number/lightness/text/onForegroundSecondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0556,
                 {
                   "$ref": "#/color/text/onForegroundSecondary/information/$root/$value/components/2"
                 }
@@ -5443,9 +5361,7 @@
                 {
                   "$ref": "#/number/lightness/text/onForegroundSecondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0714,
                 {
                   "$ref": "#/color/text/onForegroundSecondary/warning/$root/$value/components/2"
                 }
@@ -5483,9 +5399,7 @@
                 {
                   "$ref": "#/number/lightness/text/onForegroundSecondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0619,
                 {
                   "$ref": "#/color/text/onForegroundSecondary/error/$root/$value/components/2"
                 }
@@ -5523,9 +5437,7 @@
                 {
                   "$ref": "#/number/lightness/text/onForegroundSecondary/disabled/onLight/$value"
                 },
-                {
-                  "$ref": "#/number/chroma/disabled/$value"
-                },
+                0.0732,
                 {
                   "$ref": "#/color/text/onForegroundSecondary/success/$root/$value/components/2"
                 }
