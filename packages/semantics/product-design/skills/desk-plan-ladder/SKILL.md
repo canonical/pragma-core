@@ -240,13 +240,20 @@ view gives each rung one of three looks, worked out from its `state`:
 
 | Look | States | How it is drawn |
 |---|---|---|
-| Under way | `building`, `open` | The strongest mark on the view: a heavy outline in the desk's accent, a tinted fill, and a short label such as "under way" in the node |
+| Under way | `building`, `open` | The strongest mark on the view, added to the look of the rung's kind and never in place of it: a heavier outline, a solid bar down one edge, and the words "under way" after the kind's name |
 | Not started | `proposed`, `approved` | The plain node |
 | Finished | `merged`, `cut` | Faded, so it recedes |
 
-Three rules hold for the look of a rung under way:
+Five rules hold for the look of a rung under way:
 
-- **Never by colour alone.** The outline's weight and the label carry it too, so it reads
+- **It keeps its kind.** A decision under way still reads as a decision, and code as code:
+  the kind's outline, fill and name stay, and the mark is added on top. A reader asks two
+  things of a node, what it is and where it stands, and neither answer may hide the other.
+- **It borrows no kind's colour.** The mark is drawn in the colour the node's kind already
+  has, or in ink. A colour that means a kind elsewhere on the view, the one for
+  infrastructure for instance, would make a rung under way read as that kind.
+
+- **Never by colour alone.** The outline's weight, the bar and the words carry it, so it reads
   in greyscale, for a reader who does not see the accent, and in print.
 - **Still when the reader asks for stillness.** If the mark moves, a slow pulse for
   instance, it stops under `prefers-reduced-motion`, and the look survives without it.
