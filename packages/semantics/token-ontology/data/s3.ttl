@@ -7870,3 +7870,27 @@
     dt:coordinate dt:coordinate.surface.contrasted ;
     dt:derivedFrom dt:color.text.contrasted .
 
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:surface.color.text ;
+    dt:coordinate dt:coordinate.surface.layer1 ;
+    dt:derivedFrom dt:color.text .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:surface.color.text ;
+    dt:coordinate dt:coordinate.surface.layer2 ;
+    dt:derivedFrom dt:color.text .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:surface.color.text ;
+    dt:coordinate dt:coordinate.surface.layer3 ;
+    dt:derivedFrom dt:color.text .
+
+[]
+    a dt:ResolvedValue ;
+    dt:forSymbol dt:surface.color.text ;
+    dt:coordinate dt:coordinate.surface.modal ;
+    dt:derivedFrom dt:color.text .
+

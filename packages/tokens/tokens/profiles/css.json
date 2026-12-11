@@ -22,7 +22,8 @@
       "color-foreground-navigation-primary",
       "color-foreground-radio-checkmark",
       "color-foreground-radio-unselected",
-      "color-foreground-switch-knob"
+      "color-foreground-switch-knob",
+      "color-text"
     ],
     "layer2": [
       "color-background",
@@ -39,7 +40,8 @@
       "color-foreground-navigation-primary",
       "color-foreground-radio-checkmark",
       "color-foreground-radio-unselected",
-      "color-foreground-switch-knob"
+      "color-foreground-switch-knob",
+      "color-text"
     ],
     "layer3": [
       "color-background",
@@ -56,7 +58,8 @@
       "color-foreground-navigation-primary",
       "color-foreground-radio-checkmark",
       "color-foreground-radio-unselected",
-      "color-foreground-switch-knob"
+      "color-foreground-switch-knob",
+      "color-text"
     ],
     "contrasted": [
       "color-background",
@@ -91,7 +94,8 @@
       "color-foreground-navigation-primary",
       "color-foreground-radio-checkmark",
       "color-foreground-radio-unselected",
-      "color-foreground-switch-knob"
+      "color-foreground-switch-knob",
+      "color-text"
     ]
   },
   "surfaceResets": {
@@ -110,8 +114,11 @@
       "color-foreground-checkbox-unselected",
       "color-foreground-radio-checkmark",
       "color-foreground-radio-unselected",
-      "color-foreground-switch-knob"
+      "color-foreground-switch-knob",
+      "color-text"
     ],
+    "layer2": ["color-text"],
+    "layer3": ["color-text"],
     "modal": [
       "color-background",
       "color-foreground-ghost",
@@ -127,7 +134,8 @@
       "color-foreground-checkbox-unselected",
       "color-foreground-radio-checkmark",
       "color-foreground-radio-unselected",
-      "color-foreground-switch-knob"
+      "color-foreground-switch-knob",
+      "color-text"
     ]
   }
 }

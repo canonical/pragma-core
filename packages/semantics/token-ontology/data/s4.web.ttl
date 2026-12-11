@@ -13331,7 +13331,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-background-layer2)" ;
-        dt:at "modifiers.surface.css:21" ;
+        dt:at "modifiers.surface.css:22" ;
         dt:references ( <--color-background-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-background-layer2> ] ,
@@ -13339,7 +13339,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-background-layer3)" ;
-        dt:at "modifiers.surface.css:38" ;
+        dt:at "modifiers.surface.css:40" ;
         dt:references ( <--color-background-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-background-layer3> ] ,
@@ -13347,7 +13347,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-background-contrasted)" ;
-        dt:at "modifiers.surface.css:55" ;
+        dt:at "modifiers.surface.css:58" ;
         dt:references ( <--color-background-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-background-contrasted> ] ,
@@ -13355,7 +13355,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-background)" ;
-        dt:at "modifiers.surface.css:73" ;
+        dt:at "modifiers.surface.css:76" ;
         dt:references ( <--color-background> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-background> ] .
@@ -13378,7 +13378,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-checkbox-checkmark-layer2)" ;
-        dt:at "modifiers.surface.css:22" ;
+        dt:at "modifiers.surface.css:23" ;
         dt:references ( <--color-foreground-checkbox-checkmark-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-checkmark-layer2> ] ,
@@ -13386,7 +13386,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-checkbox-checkmark-layer3)" ;
-        dt:at "modifiers.surface.css:39" ;
+        dt:at "modifiers.surface.css:41" ;
         dt:references ( <--color-foreground-checkbox-checkmark-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-checkmark-layer3> ] ,
@@ -13394,7 +13394,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-checkbox-checkmark-contrasted)" ;
-        dt:at "modifiers.surface.css:56" ;
+        dt:at "modifiers.surface.css:59" ;
         dt:references ( <--color-foreground-checkbox-checkmark-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-checkmark-contrasted> ] ,
@@ -13402,7 +13402,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-checkbox-checkmark)" ;
-        dt:at "modifiers.surface.css:74" ;
+        dt:at "modifiers.surface.css:77" ;
         dt:references ( <--color-foreground-checkbox-checkmark> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-checkmark> ] .
@@ -13425,7 +13425,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-checkbox-unselected-layer2)" ;
-        dt:at "modifiers.surface.css:23" ;
+        dt:at "modifiers.surface.css:24" ;
         dt:references ( <--color-foreground-checkbox-unselected-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-unselected-layer2> ] ,
@@ -13433,7 +13433,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-checkbox-unselected-layer3)" ;
-        dt:at "modifiers.surface.css:40" ;
+        dt:at "modifiers.surface.css:42" ;
         dt:references ( <--color-foreground-checkbox-unselected-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-unselected-layer3> ] ,
@@ -13441,7 +13441,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-checkbox-unselected-contrasted)" ;
-        dt:at "modifiers.surface.css:57" ;
+        dt:at "modifiers.surface.css:60" ;
         dt:references ( <--color-foreground-checkbox-unselected-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-unselected-contrasted> ] ,
@@ -13449,7 +13449,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-checkbox-unselected)" ;
-        dt:at "modifiers.surface.css:75" ;
+        dt:at "modifiers.surface.css:78" ;
         dt:references ( <--color-foreground-checkbox-unselected> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-checkbox-unselected> ] .
@@ -13472,7 +13472,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-ghost-layer2)" ;
-        dt:at "modifiers.surface.css:24" ;
+        dt:at "modifiers.surface.css:25" ;
         dt:references ( <--color-foreground-ghost-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-layer2> ] ,
@@ -13480,7 +13480,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-ghost-layer3)" ;
-        dt:at "modifiers.surface.css:41" ;
+        dt:at "modifiers.surface.css:43" ;
         dt:references ( <--color-foreground-ghost-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-layer3> ] ,
@@ -13488,7 +13488,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-ghost-contrasted)" ;
-        dt:at "modifiers.surface.css:58" ;
+        dt:at "modifiers.surface.css:61" ;
         dt:references ( <--color-foreground-ghost-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-contrasted> ] ,
@@ -13496,7 +13496,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-ghost)" ;
-        dt:at "modifiers.surface.css:76" ;
+        dt:at "modifiers.surface.css:79" ;
         dt:references ( <--color-foreground-ghost> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost> ] .
@@ -13519,7 +13519,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-ghost-branded-layer2)" ;
-        dt:at "modifiers.surface.css:25" ;
+        dt:at "modifiers.surface.css:26" ;
         dt:references ( <--color-foreground-ghost-branded-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-branded-layer2> ] ,
@@ -13527,7 +13527,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-ghost-branded-layer3)" ;
-        dt:at "modifiers.surface.css:42" ;
+        dt:at "modifiers.surface.css:44" ;
         dt:references ( <--color-foreground-ghost-branded-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-branded-layer3> ] ,
@@ -13535,7 +13535,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-ghost-branded-contrasted)" ;
-        dt:at "modifiers.surface.css:59" ;
+        dt:at "modifiers.surface.css:62" ;
         dt:references ( <--color-foreground-ghost-branded-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-branded-contrasted> ] ,
@@ -13543,7 +13543,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-ghost-branded)" ;
-        dt:at "modifiers.surface.css:77" ;
+        dt:at "modifiers.surface.css:80" ;
         dt:references ( <--color-foreground-ghost-branded> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-branded> ] .
@@ -13566,7 +13566,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-ghost-constructive-layer2)" ;
-        dt:at "modifiers.surface.css:26" ;
+        dt:at "modifiers.surface.css:27" ;
         dt:references ( <--color-foreground-ghost-constructive-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-constructive-layer2> ] ,
@@ -13574,7 +13574,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-ghost-constructive-layer3)" ;
-        dt:at "modifiers.surface.css:43" ;
+        dt:at "modifiers.surface.css:45" ;
         dt:references ( <--color-foreground-ghost-constructive-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-constructive-layer3> ] ,
@@ -13582,7 +13582,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-ghost-constructive-contrasted)" ;
-        dt:at "modifiers.surface.css:60" ;
+        dt:at "modifiers.surface.css:63" ;
         dt:references ( <--color-foreground-ghost-constructive-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-constructive-contrasted> ] ,
@@ -13590,7 +13590,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-ghost-constructive)" ;
-        dt:at "modifiers.surface.css:78" ;
+        dt:at "modifiers.surface.css:81" ;
         dt:references ( <--color-foreground-ghost-constructive> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-constructive> ] .
@@ -13613,7 +13613,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-ghost-destructive-layer2)" ;
-        dt:at "modifiers.surface.css:27" ;
+        dt:at "modifiers.surface.css:28" ;
         dt:references ( <--color-foreground-ghost-destructive-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-destructive-layer2> ] ,
@@ -13621,7 +13621,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-ghost-destructive-layer3)" ;
-        dt:at "modifiers.surface.css:44" ;
+        dt:at "modifiers.surface.css:46" ;
         dt:references ( <--color-foreground-ghost-destructive-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-destructive-layer3> ] ,
@@ -13629,7 +13629,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-ghost-destructive-contrasted)" ;
-        dt:at "modifiers.surface.css:61" ;
+        dt:at "modifiers.surface.css:64" ;
         dt:references ( <--color-foreground-ghost-destructive-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-destructive-contrasted> ] ,
@@ -13637,7 +13637,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-ghost-destructive)" ;
-        dt:at "modifiers.surface.css:79" ;
+        dt:at "modifiers.surface.css:82" ;
         dt:references ( <--color-foreground-ghost-destructive> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-ghost-destructive> ] .
@@ -13660,7 +13660,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-input-layer2)" ;
-        dt:at "modifiers.surface.css:28" ;
+        dt:at "modifiers.surface.css:29" ;
         dt:references ( <--color-foreground-input-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-layer2> ] ,
@@ -13668,7 +13668,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-input-layer3)" ;
-        dt:at "modifiers.surface.css:45" ;
+        dt:at "modifiers.surface.css:47" ;
         dt:references ( <--color-foreground-input-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-layer3> ] ,
@@ -13676,7 +13676,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-input-contrasted)" ;
-        dt:at "modifiers.surface.css:62" ;
+        dt:at "modifiers.surface.css:65" ;
         dt:references ( <--color-foreground-input-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-contrasted> ] ,
@@ -13684,7 +13684,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-input)" ;
-        dt:at "modifiers.surface.css:80" ;
+        dt:at "modifiers.surface.css:83" ;
         dt:references ( <--color-foreground-input> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input> ] .
@@ -13707,7 +13707,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-input-error-layer2)" ;
-        dt:at "modifiers.surface.css:29" ;
+        dt:at "modifiers.surface.css:30" ;
         dt:references ( <--color-foreground-input-error-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-error-layer2> ] ,
@@ -13715,7 +13715,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-input-error-layer3)" ;
-        dt:at "modifiers.surface.css:46" ;
+        dt:at "modifiers.surface.css:48" ;
         dt:references ( <--color-foreground-input-error-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-error-layer3> ] ,
@@ -13723,7 +13723,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-input-error-contrasted)" ;
-        dt:at "modifiers.surface.css:63" ;
+        dt:at "modifiers.surface.css:66" ;
         dt:references ( <--color-foreground-input-error-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-error-contrasted> ] ,
@@ -13731,7 +13731,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-input-error)" ;
-        dt:at "modifiers.surface.css:81" ;
+        dt:at "modifiers.surface.css:84" ;
         dt:references ( <--color-foreground-input-error> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-error> ] .
@@ -13754,7 +13754,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-input-success-layer2)" ;
-        dt:at "modifiers.surface.css:30" ;
+        dt:at "modifiers.surface.css:31" ;
         dt:references ( <--color-foreground-input-success-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-success-layer2> ] ,
@@ -13762,7 +13762,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-input-success-layer3)" ;
-        dt:at "modifiers.surface.css:47" ;
+        dt:at "modifiers.surface.css:49" ;
         dt:references ( <--color-foreground-input-success-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-success-layer3> ] ,
@@ -13770,7 +13770,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-input-success-contrasted)" ;
-        dt:at "modifiers.surface.css:64" ;
+        dt:at "modifiers.surface.css:67" ;
         dt:references ( <--color-foreground-input-success-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-success-contrasted> ] ,
@@ -13778,7 +13778,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-input-success)" ;
-        dt:at "modifiers.surface.css:82" ;
+        dt:at "modifiers.surface.css:85" ;
         dt:references ( <--color-foreground-input-success> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-success> ] .
@@ -13801,7 +13801,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-input-warning-layer2)" ;
-        dt:at "modifiers.surface.css:31" ;
+        dt:at "modifiers.surface.css:32" ;
         dt:references ( <--color-foreground-input-warning-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-warning-layer2> ] ,
@@ -13809,7 +13809,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-input-warning-layer3)" ;
-        dt:at "modifiers.surface.css:48" ;
+        dt:at "modifiers.surface.css:50" ;
         dt:references ( <--color-foreground-input-warning-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-warning-layer3> ] ,
@@ -13817,7 +13817,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-input-warning-contrasted)" ;
-        dt:at "modifiers.surface.css:65" ;
+        dt:at "modifiers.surface.css:68" ;
         dt:references ( <--color-foreground-input-warning-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-warning-contrasted> ] ,
@@ -13825,7 +13825,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-input-warning)" ;
-        dt:at "modifiers.surface.css:83" ;
+        dt:at "modifiers.surface.css:86" ;
         dt:references ( <--color-foreground-input-warning> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-input-warning> ] .
@@ -13848,7 +13848,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-navigation-primary-layer2)" ;
-        dt:at "modifiers.surface.css:32" ;
+        dt:at "modifiers.surface.css:33" ;
         dt:references ( <--color-foreground-navigation-primary-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-navigation-primary-layer2> ] ,
@@ -13856,7 +13856,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-navigation-primary-layer3)" ;
-        dt:at "modifiers.surface.css:49" ;
+        dt:at "modifiers.surface.css:51" ;
         dt:references ( <--color-foreground-navigation-primary-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-navigation-primary-layer3> ] ,
@@ -13864,7 +13864,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-navigation-primary-contrasted)" ;
-        dt:at "modifiers.surface.css:66" ;
+        dt:at "modifiers.surface.css:69" ;
         dt:references ( <--color-foreground-navigation-primary-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-navigation-primary-contrasted> ] ,
@@ -13872,7 +13872,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-navigation-primary)" ;
-        dt:at "modifiers.surface.css:84" ;
+        dt:at "modifiers.surface.css:87" ;
         dt:references ( <--color-foreground-navigation-primary> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-navigation-primary> ] .
@@ -13895,7 +13895,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-radio-checkmark-layer2)" ;
-        dt:at "modifiers.surface.css:33" ;
+        dt:at "modifiers.surface.css:34" ;
         dt:references ( <--color-foreground-radio-checkmark-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-checkmark-layer2> ] ,
@@ -13903,7 +13903,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-radio-checkmark-layer3)" ;
-        dt:at "modifiers.surface.css:50" ;
+        dt:at "modifiers.surface.css:52" ;
         dt:references ( <--color-foreground-radio-checkmark-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-checkmark-layer3> ] ,
@@ -13911,7 +13911,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-radio-checkmark-contrasted)" ;
-        dt:at "modifiers.surface.css:67" ;
+        dt:at "modifiers.surface.css:70" ;
         dt:references ( <--color-foreground-radio-checkmark-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-checkmark-contrasted> ] ,
@@ -13919,7 +13919,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-radio-checkmark)" ;
-        dt:at "modifiers.surface.css:85" ;
+        dt:at "modifiers.surface.css:88" ;
         dt:references ( <--color-foreground-radio-checkmark> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-checkmark> ] .
@@ -13942,7 +13942,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-radio-unselected-layer2)" ;
-        dt:at "modifiers.surface.css:34" ;
+        dt:at "modifiers.surface.css:35" ;
         dt:references ( <--color-foreground-radio-unselected-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-unselected-layer2> ] ,
@@ -13950,7 +13950,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-radio-unselected-layer3)" ;
-        dt:at "modifiers.surface.css:51" ;
+        dt:at "modifiers.surface.css:53" ;
         dt:references ( <--color-foreground-radio-unselected-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-unselected-layer3> ] ,
@@ -13958,7 +13958,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-radio-unselected-contrasted)" ;
-        dt:at "modifiers.surface.css:68" ;
+        dt:at "modifiers.surface.css:71" ;
         dt:references ( <--color-foreground-radio-unselected-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-unselected-contrasted> ] ,
@@ -13966,7 +13966,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-radio-unselected)" ;
-        dt:at "modifiers.surface.css:86" ;
+        dt:at "modifiers.surface.css:89" ;
         dt:references ( <--color-foreground-radio-unselected> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-radio-unselected> ] .
@@ -13989,7 +13989,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface> ;
         dt:emits "var(--color-foreground-switch-knob-layer2)" ;
-        dt:at "modifiers.surface.css:35" ;
+        dt:at "modifiers.surface.css:36" ;
         dt:references ( <--color-foreground-switch-knob-layer2> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-switch-knob-layer2> ] ,
@@ -13997,7 +13997,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
         dt:emits "var(--color-foreground-switch-knob-layer3)" ;
-        dt:at "modifiers.surface.css:52" ;
+        dt:at "modifiers.surface.css:54" ;
         dt:references ( <--color-foreground-switch-knob-layer3> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-switch-knob-layer3> ] ,
@@ -14005,7 +14005,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-foreground-switch-knob-contrasted)" ;
-        dt:at "modifiers.surface.css:69" ;
+        dt:at "modifiers.surface.css:72" ;
         dt:references ( <--color-foreground-switch-knob-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-switch-knob-contrasted> ] ,
@@ -14013,7 +14013,7 @@
         a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/modal> ;
         dt:emits "var(--color-foreground-switch-knob)" ;
-        dt:at "modifiers.surface.css:87" ;
+        dt:at "modifiers.surface.css:90" ;
         dt:references ( <--color-foreground-switch-knob> ) ;
         dt:derives dt:derivation.channel-surface ;
         dt:computedFrom <--color-foreground-switch-knob> ] .
@@ -14026,12 +14026,44 @@
     dt:visibility dt:visibility.internal ;
     dt:declaredAt [
         a dt:Declaration ;
+        dt:under <cond/layer-ds-surfaces/surface> ;
+        dt:emits "var(--color-text)" ;
+        dt:at "modifiers.surface.css:19" ;
+        dt:references ( <--color-text> ) ;
+        dt:derives dt:derivation.channel-surface ;
+        dt:computedFrom <--color-text> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-surfaces/surface-surface> ;
+        dt:emits "var(--color-text)" ;
+        dt:at "modifiers.surface.css:37" ;
+        dt:references ( <--color-text> ) ;
+        dt:derives dt:derivation.channel-surface ;
+        dt:computedFrom <--color-text> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-surfaces/surface-surface-surface> ;
+        dt:emits "var(--color-text)" ;
+        dt:at "modifiers.surface.css:55" ;
+        dt:references ( <--color-text> ) ;
+        dt:derives dt:derivation.channel-surface ;
+        dt:computedFrom <--color-text> ] ,
+    [
+        a dt:Declaration ;
         dt:under <cond/layer-ds-surfaces/contrasted> ;
         dt:emits "var(--color-text-contrasted)" ;
-        dt:at "modifiers.surface.css:70" ;
+        dt:at "modifiers.surface.css:73" ;
         dt:references ( <--color-text-contrasted> ) ;
         dt:derives dt:derivation.channel-surface ;
-        dt:computedFrom <--color-text-contrasted> ] .
+        dt:computedFrom <--color-text-contrasted> ] ,
+    [
+        a dt:Declaration ;
+        dt:under <cond/layer-ds-surfaces/modal> ;
+        dt:emits "var(--color-text)" ;
+        dt:at "modifiers.surface.css:91" ;
+        dt:references ( <--color-text> ) ;
+        dt:derives dt:derivation.channel-surface ;
+        dt:computedFrom <--color-text> ] .
 
 <--typography-font-family-code>
     a dt:Variable ;
