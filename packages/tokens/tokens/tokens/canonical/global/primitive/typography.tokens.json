@@ -171,7 +171,7 @@
         "$extensions": {
           "com.canonical.typography": {
             "$type": "letterCase",
-            "$value": "small-caps"
+            "$value": "all-small-caps"
           }
         },
         "$description": "Primitive letter case smallcaps (This token type is not yet supported by the W3C DTCG specification, so it is stored in $extensions and requires a token transformer compatible with Canonical design system extensions.)"

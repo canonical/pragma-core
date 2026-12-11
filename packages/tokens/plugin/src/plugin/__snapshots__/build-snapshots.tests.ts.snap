@@ -872,7 +872,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-heading-5-line-height: var(--number-line-height-350);
 		--typography-heading-5-letter-spacing: var(--dimension-letter-spacing-wide);
 		--typography-heading-5-line-height-dimension: var(--dimension-300);
-		--typography-heading-5-font-variant: small-caps;
+		--typography-heading-5-font-variant: all-small-caps;
 		--typography-heading-5-font-variant-numeric: oldstyle-nums;
 		--typography-heading-5-bold-font-family: var(--typography-font-family-default);
 		--typography-heading-5-bold-font-size: var(--dimension-size-font-size-350);
@@ -930,7 +930,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-text-primary-smallcaps-line-height: var(--number-line-height-350);
 		--typography-text-primary-smallcaps-letter-spacing: var(--dimension-letter-spacing-wide);
 		--typography-text-primary-smallcaps-line-height-dimension: var(--dimension-300);
-		--typography-text-primary-smallcaps-font-variant: small-caps;
+		--typography-text-primary-smallcaps-font-variant: all-small-caps;
 		--typography-text-primary-smallcaps-font-variant-numeric: oldstyle-nums;
 		--typography-text-secondary-font-family: var(--typography-font-family-default);
 		--typography-text-secondary-font-size: var(--dimension-size-font-size-300);
@@ -1048,7 +1048,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-heading-5-line-height: var(--number-line-height-300);
 		--typography-heading-5-letter-spacing: var(--dimension-letter-spacing-wide);
 		--typography-heading-5-line-height-dimension: var(--dimension-250);
-		--typography-heading-5-font-variant: small-caps;
+		--typography-heading-5-font-variant: all-small-caps;
 		--typography-heading-5-font-variant-numeric: oldstyle-nums;
 		--typography-heading-5-bold-font-family: var(--typography-font-family-default);
 		--typography-heading-5-bold-font-size: var(--dimension-size-font-size-300);
@@ -1106,7 +1106,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-text-primary-smallcaps-line-height: var(--number-line-height-300);
 		--typography-text-primary-smallcaps-letter-spacing: var(--dimension-letter-spacing-wide);
 		--typography-text-primary-smallcaps-line-height-dimension: var(--dimension-250);
-		--typography-text-primary-smallcaps-font-variant: small-caps;
+		--typography-text-primary-smallcaps-font-variant: all-small-caps;
 		--typography-text-primary-smallcaps-font-variant-numeric: oldstyle-nums;
 		--typography-text-secondary-font-family: var(--typography-font-family-default);
 		--typography-text-secondary-font-size: var(--dimension-size-font-size-300);
@@ -1281,7 +1281,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-text-primary-smallcaps-line-height: var(--number-line-height-300);
 		--typography-text-primary-smallcaps-letter-spacing: var(--dimension-letter-spacing-wide);
 		--typography-text-primary-smallcaps-line-height-dimension: var(--dimension-250);
-		--typography-text-primary-smallcaps-font-variant: small-caps;
+		--typography-text-primary-smallcaps-font-variant: all-small-caps;
 		--typography-text-primary-smallcaps-font-variant-numeric: oldstyle-nums;
 		--typography-text-secondary-font-family: var(--typography-font-family-default);
 		--typography-text-secondary-font-size: var(--dimension-size-font-size-300);
@@ -1399,7 +1399,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-heading-5-line-height: var(--number-line-height-350);
 		--typography-heading-5-letter-spacing: var(--dimension-letter-spacing-wide);
 		--typography-heading-5-line-height-dimension: var(--dimension-300);
-		--typography-heading-5-font-variant: small-caps;
+		--typography-heading-5-font-variant: all-small-caps;
 		--typography-heading-5-font-variant-numeric: oldstyle-nums;
 		--typography-heading-5-bold-font-family: var(--typography-font-family-default);
 		--typography-heading-5-bold-font-size: var(--dimension-size-font-size-350);
@@ -1457,7 +1457,7 @@ exports[`build output snapshots > modifiers.typography.css matches snapshot 1`] 
 		--typography-text-primary-smallcaps-line-height: var(--number-line-height-350);
 		--typography-text-primary-smallcaps-letter-spacing: var(--dimension-letter-spacing-wide);
 		--typography-text-primary-smallcaps-line-height-dimension: var(--dimension-300);
-		--typography-text-primary-smallcaps-font-variant: small-caps;
+		--typography-text-primary-smallcaps-font-variant: all-small-caps;
 		--typography-text-primary-smallcaps-font-variant-numeric: oldstyle-nums;
 		--typography-text-secondary-font-family: var(--typography-font-family-default);
 		--typography-text-secondary-font-size: var(--dimension-size-font-size-300);
@@ -26129,8 +26129,8 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
         }
       }
     },
-    "valueLight": "small-caps",
-    "valueDark": "small-caps",
+    "valueLight": "all-small-caps",
+    "valueDark": "all-small-caps",
     "sourceFile": "global/semantic/modifier/typography/global.tokens.json",
     "declarations": [
       {
@@ -30410,8 +30410,8 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
         }
       }
     },
-    "valueLight": "small-caps",
-    "valueDark": "small-caps",
+    "valueLight": "all-small-caps",
+    "valueDark": "all-small-caps",
     "sourceFile": "global/semantic/modifier/typography/global.tokens.json",
     "declarations": [
       {

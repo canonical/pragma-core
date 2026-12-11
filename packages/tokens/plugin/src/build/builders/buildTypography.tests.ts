@@ -160,7 +160,9 @@ describe("buildTypography", () => {
     );
 
     const css = outputFile.mock.calls[0][1] as string;
-    expect(css).toContain("--typography-heading-5-font-variant: small-caps;");
+    expect(css).toContain(
+      "--typography-heading-5-font-variant: all-small-caps;",
+    );
     expect(artifact["--typography-heading-5-font-variant"]).toBeDefined();
   });
 
