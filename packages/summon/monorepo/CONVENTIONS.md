@@ -56,7 +56,7 @@
 | M3.6 | Package `tsconfig.json` extends root or appropriate variant | extends field present |
 | M3.7 | `tsconfig.build.json` used for production builds | file exists for library pkgs |
 | M3.8 | Build output: `dist/esm/` for JS, `dist/types/` for declarations | output dirs correct |
-| M3.9 | `declarationMap: true` and `sourceMap: true` enabled | flags set |
+| M3.9 | `declarationMap: true` enabled; no `sourceMap`, because `src` is not published | flags set |
 | M3.10 | Root `biome.json` extends `@canonical/biome-config` with repo-specific scope | extends + scope |
 | M3.11 | Package `biome.json` extends `@canonical/biome-config` directly | extends set |
 | M3.12 | Quote style: double quotes | biome default |
