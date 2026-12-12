@@ -270,7 +270,7 @@ a node is too small to say what its rung is. So the graph is laid out in two par
 | The canvas | The rest of the width | Holds the drawing and scrolls inside its own frame, so the page itself stays still. Its height is capped near the height of the window |
 | The panel | On the right, as wide as its text needs and at most a quarter of the width | Says what the rung under the pointer is: its identifier, kind and state, its name, then every column of its row, links kept. It does not scroll, and it stays in view as the page moves |
 
-Four rules hold for the panel:
+Five rules hold for the panel:
 
 - **It is filled from the row.** The panel shows the rung's own cells under the table's own
   headings. Nothing is written twice, so the panel cannot disagree with the table.
@@ -280,6 +280,9 @@ Four rules hold for the panel:
   is, so that a reader can move to it and follow a link.
 - **On a narrow screen it goes below.** A quarter of a phone's width is too little to
   read, so the panel takes the full width under the canvas.
+- **It folds away.** A button at the panel's top corner folds it to a narrow strip and gives
+  the canvas the full width; the same button brings it back. The button says which of the
+  two it will do, works from the keyboard, and the choice is kept for the reader's next visit.
 
 A click on a node still goes to its row. With the script missing, the page reads from its
 tables alone, as before.
