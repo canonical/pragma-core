@@ -228,9 +228,64 @@ These are worked out from the rungs, never kept by hand:
   waits for is merged or ruled. Later: the rest.
 - **The order.** Any order that respects `waitsFor`.
 - **The longest path.** The chain of `waitsFor` to the top that takes longest.
+- **The graph.** Every rung a node, and an arrow from a rung to each rung that waits for
+  it, drawn from `waitsFor`. It shows what the board cannot: which rungs hold up which.
 - **What is blocked on the owner.** Every rung waiting for a ruling.
 
 When a view and the facts disagree, the facts win, and the view is drawn again.
+
+**A rung under way stands out.** Wherever rungs are drawn as nodes, on the graph or the
+board, a reader should find the work in hand at a glance, before reading a word. So a
+view gives each rung one of three looks, worked out from its `state`:
+
+| Look | States | How it is drawn |
+|---|---|---|
+| Under way | `building`, `open` | The strongest mark on the view, added to the look of the rung's kind and never in place of it: a heavier outline, a solid bar down one edge, and the words "under way" after the kind's name |
+| Not started | `proposed`, `approved` | The plain node |
+| Finished | `merged`, `cut` | Faded, so it recedes |
+
+Five rules hold for the look of a rung under way:
+
+- **It keeps its kind.** A decision under way still reads as a decision, and code as code:
+  the kind's outline, fill and name stay, and the mark is added on top. A reader asks two
+  things of a node, what it is and where it stands, and neither answer may hide the other.
+- **It borrows no kind's colour.** The mark is drawn in the colour the node's kind already
+  has, or in ink. A colour that means a kind elsewhere on the view, the one for
+  infrastructure for instance, would make a rung under way read as that kind.
+
+- **Never by colour alone.** The outline's weight, the bar and the words carry it, so it reads
+  in greyscale, for a reader who does not see the accent, and in print.
+- **Still when the reader asks for stillness.** If the mark moves, a slow pulse for
+  instance, it stops under `prefers-reduced-motion`, and the look survives without it.
+- **Said once on the page.** The lines above the view name the three looks, as a legend.
+
+The look is a view like any other: it follows `state`, and nobody sets it by hand. A rung
+whose pull request merged loses it at the next update, with no one touching the drawing.
+
+**The graph has a canvas and a panel.** A ladder outgrows the page in both directions, and
+a node is too small to say what its rung is. So the graph is laid out in two parts:
+
+| Part | Where | What it does |
+|---|---|---|
+| The canvas | The rest of the width | Holds the drawing and scrolls inside its own frame, so the page itself stays still. Its height is capped near the height of the window |
+| The panel | On the right, as wide as its text needs and at most a quarter of the width | Says what the rung under the pointer is: its identifier, kind and state, its name, then every column of its row, links kept. It does not scroll, and it stays in view as the page moves |
+
+Five rules hold for the panel:
+
+- **It is filled from the row.** The panel shows the rung's own cells under the table's own
+  headings. Nothing is written twice, so the panel cannot disagree with the table.
+- **The keyboard fills it too.** A node reached by the keyboard shows in the panel as one
+  under the pointer does, and the change is announced to a screen reader.
+- **It keeps the last rung shown.** When the pointer leaves a node the panel stays as it
+  is, so that a reader can move to it and follow a link.
+- **On a narrow screen it goes below.** A quarter of a phone's width is too little to
+  read, so the panel takes the full width under the canvas.
+- **It folds away.** A button at the panel's top corner folds it to a narrow strip and gives
+  the canvas the full width; the same button brings it back. The button says which of the
+  two it will do, works from the keyboard, and the choice is kept for the reader's next visit.
+
+A click on a node still goes to its row. With the script missing, the page reads from its
+tables alone, as before.
 
 ## The output
 
