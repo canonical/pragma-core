@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/canonical/pragma-core/packages/semantics/product-design/skills/desk-write-types/types.schema.json",
+  "title": "Types contract facts",
+  "description": "What the Types tab keeps about a library's types contract, in types.json beside its page. Each fact is stored once: a name's home is its group and the group's entry; what a barrel re-exports is worked out from dependsOn. The page and any graph are drawn from it.",
+  "type": "object",
+  "required": ["name", "contract", "writing", "entries", "groups", "names"],
+  "additionalProperties": false,
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "state": {
+      "description": "A group's state in the review: open until the owner goes through it; held, approved without a name-by-name review until its unit comes.",
+      "enum": ["open", "gone-through", "held"]
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": {
+      "description": "The library, in words.",
+      "type": "string",
+      "minLength": 1
+    },
+    "contract": {
+      "description": "The path of the declarations file, from the page.",
+      "type": "string",
+      "minLength": 1
+    },
+    "writing": {
+      "description": "The number of the current writing.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "approved": {
+      "description": "The writing the owner approved by name, when, and the ruling that records it.",
+      "type": "object",
+      "required": ["writing", "date"],
+      "additionalProperties": false,
+      "properties": {
+        "writing": { "type": "integer", "minimum": 1 },
+        "date": { "type": "string" },
+        "ruling": { "type": "string" }
+      }
+    },
+    "entries": {
+      "description": "Every entry a program can import: a package's main entry, a layer's sub-path, a testing entry, a trait. The edges of the graph are dependsOn, stored here once.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "package", "layer", "dependsOn"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "package": { "$ref": "#/$defs/id" },
+          "layer": {
+            "description": "core, a named layer (store, runner, …), barrel, testing, or trait.",
+            "type": "string",
+            "minLength": 1
+          },
+          "dependsOn": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+          "experimental": { "type": "boolean" }
+        }
+      }
+    },
+    "groups": {
+      "description": "The groups of the file, each a domain of the code: in one entry, built by one unit of the ladder, serving one domain of the domain model.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "entry", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "minLength": 1 },
+          "entry": { "$ref": "#/$defs/id" },
+          "unit": {
+            "description": "The ladder's rung id that builds it.",
+            "type": "string"
+          },
+          "domain": {
+            "description": "The domain of the domain model it serves, by name.",
+            "type": "string"
+          },
+          "state": { "$ref": "#/$defs/state" },
+          "decided": {
+            "description": "The rulings the review gave on it.",
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "names": {
+      "description": "Every exported name, with its one home. A cut name stays, with state cut and its ruling.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "kind", "group", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["function", "type", "interface", "const"] },
+          "group": { "$ref": "#/$defs/id" },
+          "state": { "enum": ["approved", "proposed", "cut", "owed"] },
+          "from": { "description": "The ruling it follows.", "type": "string" },
+          "replaces": {
+            "description": "The old name, for a rename.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unions": {
+      "description": "The closed unions of codes and kinds, with the members taken from the code.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "group", "members"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "#/$defs/id" },
+          "group": { "$ref": "#/$defs/id" },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "from": {
+            "description": "The sweep or ruling that closed it.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "examples": {
+      "description": "The programs that must check, each for one need, with the names it uses.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "need"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string" },
+          "need": { "type": "string" },
+          "uses": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "refusals": {
+      "description": "The file of wrong programs, how many it holds, and when it was last probed.",
+      "type": "object",
+      "required": ["file", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "count": { "type": "integer", "minimum": 0 },
+        "probed": { "type": "string" }
+      }
+    },
+    "writings": {
+      "description": "The writings, newest first, with what the checker cost on the examples.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["n", "date"],
+        "additionalProperties": false,
+        "properties": {
+          "n": { "type": "integer", "minimum": 1 },
+          "date": { "type": "string" },
+          "after": {
+            "description": "The rulings it follows.",
+            "type": "string"
+          },
+          "changes": { "type": "integer", "minimum": 0 },
+          "owed": { "type": "array", "items": { "type": "string" } },
+          "cost": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "types": { "type": "integer", "minimum": 0 },
+              "instantiations": { "type": "integer", "minimum": 0 },
+              "checkMs": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "principles": {
+      "description": "Rules the owner gave on the way, in their words, with what each decides.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "words", "decides"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "words": { "type": "string" },
+          "decides": { "type": "string" },
+          "from": { "type": "string" }
+        }
+      }
+    },
+    "differences": {
+      "description": "The sweep's list: where the code and the declaration differ, and what happens next.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["group", "code", "contract", "next"],
+        "additionalProperties": false,
+        "properties": {
+          "group": { "$ref": "#/$defs/id" },
+          "code": { "type": "string" },
+          "contract": { "type": "string" },
+          "next": { "type": "string" }
+        }
+      }
+    }
+  }
+}
