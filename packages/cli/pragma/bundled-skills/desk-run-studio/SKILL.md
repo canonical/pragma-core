@@ -24,6 +24,10 @@ pragma capabilities
 The design-system graph holds no rounds. Use it for the blocks and tokens the
 explorations are drawn with (`pragma block list`, `pragma token list`).
 
+## Optional local components
+
+In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Embed drawings with desk-frame or desk-motion-frame in a desk-gallery. Keep standalone rounds and full-size links intact. Check the combined page from disk and preserve the ledger and existing fragment IDs. See desk-assemble for setup.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator who owns the design. They are the

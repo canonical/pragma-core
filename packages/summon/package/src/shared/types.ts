@@ -135,4 +135,6 @@ export interface DeskAnswers {
   name: string;
   /** The tabs to start with, each empty and saying what will fill it; Info is always there */
   tabs: DeskTab[];
+  /** Copy an installed or linked @canonical/lit-desk build into the desk. */
+  withComponents?: boolean;
 }

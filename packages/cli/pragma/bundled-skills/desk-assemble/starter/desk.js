@@ -103,3 +103,15 @@ window.desk = {
     });
   }
 })();
+
+// Progressive enhancement for a local bundle. The existing links remain the fallback.
+(() => {
+  const base = document.currentScript.src;
+  document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+      window.PragmaDesk?.mountDesk(window.desk, base);
+    },
+    { once: true }
+  );
+})();

@@ -285,7 +285,7 @@ export const generatorSurface: GeneratorSurface = {
       "path": [
         "desk"
       ],
-      "description": "Generate a desk: a folder of plain HTML pages, one per tab, that a product's people and agents both read",
+      "description": "Create a product desk with one HTML page per tab",
       "prompts": [
         {
           "name": "deskPath",
@@ -305,7 +305,7 @@ export const generatorSurface: GeneratorSurface = {
         {
           "name": "tabs",
           "type": "multiselect",
-          "message": "Tabs to start with (Info is always first):",
+          "message": "Tabs after Info:",
           "default": [
             "journeys",
             "domain",
@@ -351,6 +351,14 @@ export const generatorSurface: GeneratorSurface = {
             }
           ],
           "group": "Desk"
+        },
+        {
+          "name": "withComponents",
+          "type": "confirm",
+          "message": "Copy local @canonical/lit-desk?",
+          "default": false,
+          "group": "Desk",
+          "conditional": true
         }
       ]
     },
@@ -719,6 +727,11 @@ export const generatorSurface: GeneratorSurface = {
         "flag": "--tabs",
         "takesValue": true,
         "kebabName": "tabs"
+      },
+      "withComponents": {
+        "flag": "--with-components",
+        "takesValue": false,
+        "kebabName": "with-components"
       }
     },
     "package": {

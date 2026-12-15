@@ -121,6 +121,21 @@ describe("the desk", () => {
     },
   );
 
+  it("allows nested desk links and opt-in presentation in the manifest", () => {
+    const item = deskSchema.$defs.menuItem;
+    expect(item.properties.items.items.$ref).toBe("#/$defs/menuItem");
+    expect(deskSchema.properties.navigationItems.items.$ref).toBe(
+      "#/$defs/menuItem",
+    );
+    expect(item.properties.mode.enum).toEqual(["tree", "drill"]);
+    expect(deskSchema.properties.presentation.enum).toEqual([
+      "plain",
+      "groups",
+      "ids",
+      "both",
+    ]);
+  });
+
   it("starts from a list of tabs the schema describes, with Info first", () => {
     const manifest = listOf(page("desk.js"));
     for (const key of Object.keys(manifest)) {

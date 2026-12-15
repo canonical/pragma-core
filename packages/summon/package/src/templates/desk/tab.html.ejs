@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><%= name %> · <%= tab.title %></title>
-<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="desk.css"><% if (withComponents) { %>
+<link rel="stylesheet" href="vendor/desk.css">
+<script defer src="vendor/desk.js"></script><% } %>
 </head>
 <body>
 <nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
