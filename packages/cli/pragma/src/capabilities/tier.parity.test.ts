@@ -22,6 +22,7 @@ import {
   compilePack,
   DEFAULT_PREFIX_MAP,
   declaredStories,
+  distributionSource,
   verbKey,
 } from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -59,7 +60,12 @@ ds:modal a ds:Component ; ds:name "Modal" ; ds:tier ds:global .
 ds:lxdPanel a ds:Component ; ds:name "LXD Panel" ; ds:tier ds:apps_lxd .
 `;
 
-const verbs = () => compilePack(tierPack, "pragma.conf.ts", DEFAULT_PREFIX_MAP);
+const verbs = () =>
+  compilePack(
+    tierPack,
+    distributionSource("pragma.conf.ts"),
+    DEFAULT_PREFIX_MAP,
+  );
 const verb = (label: string) =>
   verbs().find((v) => verbKey(v.path) === `tier ${label}`) as VerbSpec;
 
