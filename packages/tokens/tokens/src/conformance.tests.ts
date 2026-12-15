@@ -75,7 +75,7 @@ function findTokenFiles(dir: string): string[] {
 
 function compile(schemaFile: string): ValidateFunction {
   const ajv = new Ajv({ allErrors: true, strict: false });
-  addFormats(ajv);
+  addFormats.default(ajv);
   return ajv.compile(readJson(join(SCHEMA_DIR, schemaFile)) as object);
 }
 
