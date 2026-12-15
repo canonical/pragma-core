@@ -387,9 +387,19 @@ const withTooltip = (C: ComponentType) => { /* ... */ };
 
 Choose the verb that says what the call does, and split a function no single verb describes
 ```typescript
-const watchCalls = (room: Room) => { /* listens, reports the calls seen */ };
-const startCall = (watch: CallWatch) => { /* starts one call */ };
-const joinCall = (watch: CallWatch, seen: SeenCall) => { /* joins one call */ };
+const watchCalls = (
+  room: Room,
+  onSeen: (calls: SeenCall[]) => void,
+): CallWatch => {
+  const stop = room.on("call.signal", onSeen);
+  return { room, stop };
+};
+
+const startCall = (watch: CallWatch): Promise<Call> =>
+  watch.room.createCall();
+
+const joinCall = (watch: CallWatch, seen: SeenCall): Promise<Call> =>
+  watch.room.connectCall(seen.id);
 ```
 
 ### Don't
@@ -402,10 +412,27 @@ const label = f.number(count); // f is not keyed by data
 
 Put a verb in front of a noun to pass the rule, when the name then says something the function does not do
 ```typescript
-// Listens to a room's call signals. It opens no call.
-const openCalls = (room: Room) => { /* ... */ };
-// Starts, joins and lists calls: three things behind a verb that says none of them.
-const manageCalls = (room: Room) => { /* ... */ };
+// Bad: name says it opens calls, but it only listens for call signals and returns a watcher.
+const openCalls = (
+  room: Room,
+  onSeen: (calls: SeenCall[]) => void,
+): CallWatch => {
+  const stop = room.on("call.signal", onSeen);
+  return { room, stop };
+};
+
+// Bad: lists, starts and joins calls behind a vague verb that says none of them — split it.
+const manageCalls = (
+  room: Room,
+  action:
+    | { kind: "list" }
+    | { kind: "start" }
+    | { kind: "join"; seen: SeenCall },
+): SeenCall[] | Promise<Call> => {
+  if (action.kind === "list") return room.listSeenCalls();
+  if (action.kind === "start") return room.createCall();
+  return room.connectCall(action.seen.id);
+};
 ```
 
 ---
