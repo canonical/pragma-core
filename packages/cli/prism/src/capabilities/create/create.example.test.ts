@@ -178,11 +178,9 @@ describe("create over declared generators (PROTECTED)", () => {
   it("maps an MCP call's noun and choice onto the command path, plan first", async () => {
     const verb = createVerbs.note;
     expect(verb).toBeDefined();
-    await expect(
-      Promise.resolve().then(() =>
-        verb?.run({ style: "loud", notePath: "x" }, runtimeIn(freshCwd())),
-      ),
-    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(async () => {
+      await verb?.run({ style: "loud", notePath: "x" }, runtimeIn(freshCwd()));
+    }).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
 
   it("places the noun on the front door with the declared summary", () => {

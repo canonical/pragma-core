@@ -20,6 +20,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { projectMcp } from "../../testing/helpers/projectMcp.js";
 import { createModule } from "./index.js";
 
+if (createModule === undefined) {
+  throw new Error("expected createModule to be declared");
+}
+const declaredCreateModule = createModule;
+
 const freshDir = (tag: string): string =>
   mkdtempSync(join(tmpdir(), `create-cwdjail-${tag}-`));
 
@@ -35,7 +40,7 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
   it("writes under the injected cwd, NOT the server's launch dir", async () => {
     const serverDir = freshDir("server");
     const projA = freshDir("projA");
-    const mcp = await projectMcp([createModule], serverDir);
+    const mcp = await projectMcp([declaredCreateModule], serverDir);
     cleanup = mcp.cleanup;
 
     const result = await mcp.callTool("create_note", {
@@ -63,7 +68,7 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
     // refuse it. A `..`/absolute vector would be consumed by the validator
     // one gate earlier and prove nothing about which root the jail reads.
     symlinkSync(escapeSibling, join(projA, "link"));
-    const mcp = await projectMcp([createModule], serverDir);
+    const mcp = await projectMcp([declaredCreateModule], serverDir);
     cleanup = mcp.cleanup;
 
     const result = await mcp.callTool("create_note", {
@@ -95,7 +100,7 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
   it("rejects a non-directory cwd with INVALID_INPUT", async () => {
     const serverDir = freshDir("server");
     const projA = freshDir("projA");
-    const mcp = await projectMcp([createModule], serverDir);
+    const mcp = await projectMcp([declaredCreateModule], serverDir);
     cleanup = mcp.cleanup;
 
     const result = await mcp.callTool("create_note", {
@@ -111,7 +116,7 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
 
   it("rejects a relative cwd with INVALID_INPUT", async () => {
     const serverDir = freshDir("server");
-    const mcp = await projectMcp([createModule], serverDir);
+    const mcp = await projectMcp([declaredCreateModule], serverDir);
     cleanup = mcp.cleanup;
 
     const result = await mcp.callTool("create_note", {
@@ -128,7 +133,7 @@ describe("create cwd/jail atomicity (PROTECTED)", () => {
   it("with no cwd arg, still writes under the server's runtime cwd", async () => {
     // Parity: the CLI never sends `cwd`; the server default is its runtime cwd.
     const serverDir = freshDir("server");
-    const mcp = await projectMcp([createModule], serverDir);
+    const mcp = await projectMcp([declaredCreateModule], serverDir);
     cleanup = mcp.cleanup;
 
     const result = await mcp.callTool("create_note", {
