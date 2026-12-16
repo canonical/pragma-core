@@ -81,10 +81,7 @@ export interface MultiselectPrompt extends PromptQuestionBase {
  * Union of all prompt question types.
  */
 export type PromptQuestion =
-  | TextPrompt
-  | ConfirmPrompt
-  | SelectPrompt
-  | MultiselectPrompt;
+  TextPrompt | ConfirmPrompt | SelectPrompt | MultiselectPrompt;
 
 // =============================================================================
 // Effect Types - Pure data descriptions of operations

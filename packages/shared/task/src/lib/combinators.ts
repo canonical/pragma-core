@@ -217,8 +217,7 @@ export const optional = <A>(task: Task<A>): Task<A | undefined> =>
   );
 
 type AttemptResult<A> =
-  | { ok: true; value: A }
-  | { ok: false; error: TaskError };
+  { ok: true; value: A } | { ok: false; error: TaskError };
 
 /**
  * Attempt a task, capturing the result or error.
