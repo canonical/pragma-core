@@ -16,18 +16,14 @@ import {
   ORGANIZATIONS_TTL,
   PEOPLE_TTL,
 } from "../testing/fixtures.js";
+import { expectAsk, expectConstruct, expectSelect } from "../testing/index.js";
 import { registerMatchers } from "../testing/registerMatchers.js";
 import type { TestStoreResult } from "../testing/types.js";
 import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import definePlugin from "./definePlugin.js";
 import { sparql } from "./sparql.js";
-import type {
-  AskResult,
-  ConstructResult,
-  PluginContext,
-  SelectResult,
-} from "./types.js";
+import type { PluginContext, QueryResult } from "./types.js";
 
 registerMatchers();
 
@@ -46,7 +42,8 @@ describe("Store creation", () => {
       sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
     );
     expect(result.type).toBe("select");
-    expect(result.bindings.length).toBeGreaterThan(0);
+    const selectResult = expectSelect(result);
+    expect(selectResult.bindings.length).toBeGreaterThan(0);
   });
 
   it("creates a store from multiple TTL sources", async () => {
@@ -58,7 +55,8 @@ describe("Store creation", () => {
       sparql`SELECT ?name WHERE { ?s a <http://schema.org/Organization> ; <http://schema.org/name> ?name }`,
     );
     expect(result.type).toBe("select");
-    expect(result.bindings.length).toBe(2);
+    const selectResult = expectSelect(result);
+    expect(selectResult.bindings.length).toBe(2);
   });
 
   it("creates a store from inline sources without touching the filesystem", async () => {
@@ -78,7 +76,7 @@ describe("Store creation", () => {
       sparql`SELECT ?s ?o WHERE { ?s <http://example.org/p> ?o }`,
     );
     expect(result.type).toBe("select");
-    expect((result as SelectResult).bindings.length).toBe(2);
+    expect(expectSelect(result).bindings.length).toBe(2);
     store.dispose();
   });
 
@@ -111,7 +109,8 @@ describe("Store creation", () => {
       sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
     );
     expect(result.type).toBe("ask");
-    expect(result.result).toBe(true);
+    const askResult = expectAsk(result);
+    expect(askResult.result).toBe(true);
   });
 });
 
@@ -130,7 +129,7 @@ describe("SPARQL query execution", () => {
       sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name } ORDER BY ?name`,
     );
     expect(result.type).toBe("select");
-    const selectResult = result as SelectResult;
+    const selectResult = expectSelect(result);
     expect(selectResult.variables).toContain("name");
     expect(selectResult.bindings.length).toBe(3);
     expect(selectResult.bindings.map((b) => b.name)).toContain("Alice");
@@ -145,7 +144,7 @@ describe("SPARQL query execution", () => {
       sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
     );
     expect(result.type).toBe("construct");
-    const constructResult = result as ConstructResult;
+    const constructResult = expectConstruct(result);
     expect(constructResult.triples.length).toBeGreaterThan(0);
     expect(constructResult).toContainTriple({
       predicate: "http://schema.org/name",
@@ -161,13 +160,13 @@ describe("SPARQL query execution", () => {
       sparql`ASK { ?s <http://schema.org/name> "Alice" }`,
     );
     expect(trueResult.type).toBe("ask");
-    expect((trueResult as AskResult).result).toBe(true);
+    expect(expectAsk(trueResult).result).toBe(true);
 
     const falseResult = await store.query(
       sparql`ASK { ?s <http://schema.org/name> "NonExistent" }`,
     );
     expect(falseResult.type).toBe("ask");
-    expect((falseResult as AskResult).result).toBe(false);
+    expect(expectAsk(falseResult).result).toBe(false);
   });
 
   it("preserves term kinds, datatypes, and language tags in termBindings", async () => {
@@ -183,9 +182,11 @@ describe("SPARQL query execution", () => {
       `,
     });
     const { store } = testResult;
-    const result = (await store.query(
-      sparql`SELECT ?p ?o WHERE { <http://example.org/thing> ?p ?o }`,
-    )) as SelectResult;
+    const result = expectSelect(
+      await store.query(
+        sparql`SELECT ?p ?o WHERE { <http://example.org/thing> ?p ?o }`,
+      ),
+    );
 
     expect(result.termBindings.length).toBe(result.bindings.length);
     const objects = result.termBindings.map((b) => b.o);
@@ -219,9 +220,11 @@ describe("SPARQL query execution", () => {
       `,
     });
     const { store } = testResult;
-    const result = (await store.query(
-      sparql`SELECT ?o WHERE { <http://example.org/thing> <http://example.org/greeting> ?o }`,
-    )) as SelectResult;
+    const result = expectSelect(
+      await store.query(
+        sparql`SELECT ?o WHERE { <http://example.org/thing> <http://example.org/greeting> ?o }`,
+      ),
+    );
     // language + direction kept; the implied rdf:dirLangString datatype omitted.
     expect(result.termBindings[0]?.o).toEqual({
       termType: "Literal",
@@ -239,9 +242,9 @@ describe("SPARQL query execution", () => {
       `,
     });
     const { store } = testResult;
-    const result = (await store.query(
-      sparql`CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }`,
-    )) as ConstructResult;
+    const result = expectConstruct(
+      await store.query(sparql`CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }`),
+    );
 
     expect(result.quads.length).toBe(result.triples.length);
     for (const quad of result.quads) {
@@ -277,7 +280,7 @@ describe("Cache", () => {
     const result1 = await store1.query(
       sparql`ASK { ?s <http://schema.org/name> "Alice" }`,
     );
-    expect((result1 as AskResult).result).toBe(true);
+    expect(expectAsk(result1).result).toBe(true);
 
     // Dispose first store
     store1.dispose();
@@ -292,7 +295,7 @@ describe("Cache", () => {
     const result2 = await store2.query(
       sparql`ASK { ?s <http://schema.org/name> "Alice" }`,
     );
-    expect((result2 as AskResult).result).toBe(true);
+    expect(expectAsk(result2).result).toBe(true);
 
     store2.dispose();
   });
@@ -341,7 +344,7 @@ describe("Plugin hooks", () => {
       sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
     );
     expect(result.type).toBe("select");
-    expect((result as SelectResult).bindings.length).toBe(1);
+    expect(expectSelect(result).bindings.length).toBe(1);
   });
 
   it("handles onResult that returns undefined", async () => {
@@ -381,7 +384,7 @@ describe("Plugin hooks", () => {
       sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
     );
     expect(result.type).toBe("select");
-    const selectResult = result as SelectResult;
+    const selectResult = expectSelect(result);
     for (const binding of selectResult.bindings) {
       expect(binding.modified).toBe("true");
     }
@@ -408,7 +411,7 @@ describe("Prefix expansion", () => {
       sparql`SELECT ?name WHERE { ?s schema:name ?name }`,
     );
     expect(result.type).toBe("select");
-    expect((result as SelectResult).bindings.length).toBeGreaterThan(0);
+    expect(expectSelect(result).bindings.length).toBeGreaterThan(0);
   });
 
   it("reports its quad count without a query", async () => {
@@ -420,9 +423,9 @@ describe("Prefix expansion", () => {
     });
     const { store } = testResult;
 
-    const counted = (await store.query(
-      "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never,
-    )) as SelectResult;
+    const counted = expectSelect(
+      await store.query("SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never),
+    );
 
     expect(store.size).toBe(Number(counted.bindings.at(0)?.n));
     expect(store.size).toBeGreaterThan(0);
@@ -458,7 +461,7 @@ describe("Reload", () => {
     const before = await store.query(
       sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
     );
-    expect((before as AskResult).result).toBe(true);
+    expect(expectAsk(before).result).toBe(true);
 
     // Modify the source file
     const filePath = join(tmpDir, "test-0.ttl");
@@ -475,7 +478,7 @@ describe("Reload", () => {
     const after = await store.query(
       sparql`ASK { <http://example.org/newSubject> <http://example.org/newPredicate> "newObject" }`,
     );
-    expect((after as AskResult).result).toBe(true);
+    expect(expectAsk(after).result).toBe(true);
   });
 });
 
@@ -497,7 +500,7 @@ describe("Plugin lifecycle — onReady", () => {
           sparql`ASK { ?s <http://schema.org/name> "Alice" }`,
         );
         expect(result.type).toBe("ask");
-        expect((result as AskResult).result).toBe(true);
+        expect(expectAsk(result).result).toBe(true);
         readyCount++;
       },
     });
@@ -524,7 +527,7 @@ describe("Plugin lifecycle — onReady", () => {
     const result = await store.query(
       sparql`ASK { <http://example.org/injected> <http://example.org/by> "plugin" }`,
     );
-    expect((result as AskResult).result).toBe(true);
+    expect(expectAsk(result).result).toBe(true);
   });
 
   it("can inject triples via ctx.load() in onReady", async () => {
@@ -544,7 +547,7 @@ describe("Plugin lifecycle — onReady", () => {
     const result = await store.query(
       sparql`ASK { <http://example.org/loaded> <http://example.org/via> "ctx.load" }`,
     );
-    expect((result as AskResult).result).toBe(true);
+    expect(expectAsk(result).result).toBe(true);
   });
 });
 
@@ -643,9 +646,11 @@ describe("Plugin API — store.api()", () => {
     const plugin = definePlugin<CountApi>({
       name: "counter",
       async onReady(ctx) {
-        const result = (await ctx.query(
-          sparql`SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }`,
-        )) as SelectResult;
+        const result = expectSelect(
+          await ctx.query(
+            sparql`SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }`,
+          ),
+        );
         const binding = result.bindings[0] as (typeof result.bindings)[number];
         const total = Number.parseInt(binding.count ?? "0", 10);
         return { getTotal: () => total };
@@ -742,7 +747,7 @@ describe("inferFormat — file extension detection", () => {
       const result = await store.query(
         sparql`ASK { <http://example.org/s> <http://example.org/p> "ntriples" }`,
       );
-      expect((result as AskResult).result).toBe(true);
+      expect(expectAsk(result).result).toBe(true);
       store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -772,7 +777,7 @@ describe("inferFormat — file extension detection", () => {
       const result = await store.query(
         sparql`ASK { <http://example.org/s> <http://example.org/p> "rdfxml" }`,
       );
-      expect((result as AskResult).result).toBe(true);
+      expect(expectAsk(result).result).toBe(true);
       store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -802,7 +807,7 @@ describe("termToString — BlankNode handling", () => {
       sparql`SELECT ?s WHERE { ?s <http://example.org/name> "anon" }`,
     );
     expect(result.type).toBe("select");
-    const selectResult = result as SelectResult;
+    const selectResult = expectSelect(result);
     expect(selectResult.bindings[0].s).toMatch(/^_:/);
   });
 });
@@ -831,7 +836,7 @@ describe("Cache edge cases", () => {
       const result = await store.query(
         sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
       );
-      expect((result as AskResult).result).toBe(true);
+      expect(expectAsk(result).result).toBe(true);
       store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -896,7 +901,7 @@ describe("Cache edge cases", () => {
       const result = await store.query(
         sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
       );
-      expect((result as AskResult).result).toBe(true);
+      expect(expectAsk(result).result).toBe(true);
       expect(existsSync(cachePath)).toBe(true);
       store.dispose();
     } finally {
@@ -926,11 +931,11 @@ describe("Cache edge cases", () => {
       const valid = await store.query(
         sparql`ASK { <http://example.org/a> <http://example.org/p> "valid" }`,
       );
-      expect((valid as AskResult).result).toBe(true);
+      expect(expectAsk(valid).result).toBe(true);
       const unvalidated = await store.query(
         sparql`ASK { <http://example.org/b> ?p "skipped" }`,
       );
-      expect((unvalidated as AskResult).result).toBe(true);
+      expect(expectAsk(unvalidated).result).toBe(true);
       store.dispose();
 
       rmSync(`${cachePath}.sha256`, { force: true });
@@ -941,7 +946,7 @@ describe("Cache edge cases", () => {
       const result = await strict.query(
         sparql`ASK { <http://example.org/a> <http://example.org/p> "valid" }`,
       );
-      expect((result as AskResult).result).toBe(false);
+      expect(expectAsk(result).result).toBe(false);
       strict.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -970,7 +975,7 @@ describe("Cache edge cases", () => {
       const result = await store.query(
         sparql`ASK { <http://example.org/a> <http://example.org/p> "valid" }`,
       );
-      expect((result as AskResult).result).toBe(false);
+      expect(expectAsk(result).result).toBe(false);
       store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -1002,11 +1007,11 @@ describe("Cache edge cases", () => {
       const original = await store2.query(
         sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
       );
-      expect((original as AskResult).result).toBe(true);
+      expect(expectAsk(original).result).toBe(true);
       const extra = await store2.query(
         sparql`ASK { <http://example.org/extra> <http://example.org/p> "added" }`,
       );
-      expect((extra as AskResult).result).toBe(true);
+      expect(expectAsk(extra).result).toBe(true);
       store2.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -1034,7 +1039,7 @@ describe("Cache edge cases", () => {
       const result = await store2.query(
         sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
       );
-      expect((result as AskResult).result).toBe(true);
+      expect(expectAsk(result).result).toBe(true);
       store2.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -1064,7 +1069,7 @@ describe("Reload edge cases", () => {
     const result = await store.query(
       sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
     );
-    expect((result as AskResult).result).toBe(true);
+    expect(expectAsk(result).result).toBe(true);
   });
 
   it("onReload plugin can return updated API", async () => {
@@ -1108,7 +1113,7 @@ describe("Reload edge cases", () => {
     const result = await store.query(
       sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
     );
-    expect((result as AskResult).result).toBe(true);
+    expect(expectAsk(result).result).toBe(true);
   });
 
   it("reload calls onLoad for each source", async () => {
@@ -1215,7 +1220,7 @@ describe("Prefix expansion — empty prefix map", () => {
     const result = await store.query(
       sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
     );
-    expect((result as AskResult).result).toBe(true);
+    expect(expectAsk(result).result).toBe(true);
   });
 });
 
@@ -1239,8 +1244,8 @@ describe("Query result parsing", () => {
       sparql`SELECT ?x WHERE { <http://nonexistent/> <http://no/> ?x }`,
     );
     expect(result.type).toBe("select");
-    expect((result as SelectResult).bindings.length).toBe(0);
-    expect((result as SelectResult).termBindings).toEqual([]);
+    expect(expectSelect(result).bindings.length).toBe(0);
+    expect(expectSelect(result).termBindings).toEqual([]);
   });
 });
 
@@ -1271,7 +1276,7 @@ describe("Source resolution — glob patterns", () => {
       const result = await store.query(
         sparql`SELECT ?x WHERE { ?s <http://example.org/type> ?x } ORDER BY ?x`,
       );
-      expect((result as SelectResult).bindings.length).toBe(2);
+      expect(expectSelect(result).bindings.length).toBe(2);
       store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -1291,7 +1296,7 @@ describe("Source resolution — glob patterns", () => {
       const result = await store.query(
         sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
       );
-      expect((result as AskResult).result).toBe(true);
+      expect(expectAsk(result).result).toBe(true);
       store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
@@ -1319,9 +1324,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as ConstructResult;
+    const result = expectConstruct(
+      await store.query(
+        sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(result).toContainTriple({ object: "Alice" });
   });
@@ -1330,9 +1337,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as ConstructResult;
+    const result = expectConstruct(
+      await store.query(
+        sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     // Find an actual subject from results to match against
     const alice = result.triples.find((t) => t.object === "Alice");
@@ -1348,9 +1357,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as ConstructResult;
+    const result = expectConstruct(
+      await store.query(
+        sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(result).not.toContainTriple({ object: "NonExistent" });
   });
@@ -1359,9 +1370,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as SelectResult;
+    const result = expectSelect(
+      await store.query(
+        sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(result).toContainBinding("name", "Alice");
   });
@@ -1370,9 +1383,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as SelectResult;
+    const result = expectSelect(
+      await store.query(
+        sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(result).not.toContainBinding("name", "NonExistent");
   });
@@ -1381,9 +1396,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as ConstructResult;
+    const result = expectConstruct(
+      await store.query(
+        sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(() =>
       expect(result).toContainTriple({ object: "NonExistent" }),
@@ -1394,9 +1411,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as ConstructResult;
+    const result = expectConstruct(
+      await store.query(
+        sparql`CONSTRUCT { ?s <http://schema.org/name> ?name } WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(() =>
       expect(result).not.toContainTriple({ object: "Alice" }),
@@ -1407,9 +1426,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as SelectResult;
+    const result = expectSelect(
+      await store.query(
+        sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(() =>
       expect(result).toContainBinding("name", "NonExistent"),
@@ -1420,9 +1441,11 @@ describe("Custom matchers", () => {
     testResult = await createTestStore();
     const { store } = testResult;
 
-    const result = (await store.query(
-      sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
-    )) as SelectResult;
+    const result = expectSelect(
+      await store.query(
+        sparql`SELECT ?name WHERE { ?s <http://schema.org/name> ?name }`,
+      ),
+    );
 
     expect(() => expect(result).not.toContainBinding("name", "Alice")).toThrow(
       "Expected result not to contain binding",
@@ -1454,7 +1477,35 @@ describe("PluginContext.load() — default graph", () => {
     const result = await store.query(
       sparql`ASK { <http://example.org/defaultLoaded> <http://example.org/via> "ctx.load-no-graph" }`,
     );
-    expect((result as AskResult).result).toBe(true);
+    expect(expectAsk(result).result).toBe(true);
+  });
+});
+
+describe("query result narrowing helpers", () => {
+  let testResult: TestStoreResult | undefined;
+
+  afterEach(() => {
+    testResult?.cleanup();
+    testResult = undefined;
+  });
+
+  it("fails loudly when a result is not the expected query form", async () => {
+    testResult = await createTestStore();
+    const { store } = testResult;
+    const select = await store.query(
+      sparql`SELECT ?s WHERE { ?s ?p ?o } LIMIT 1`,
+    );
+    const ask = await store.query(sparql`ASK { ?s ?p ?o }`);
+
+    expect(() => expectAsk(select)).toThrow(
+      "expected an ASK result, got select",
+    );
+    expect(() => expectConstruct(select)).toThrow(
+      "expected a CONSTRUCT result, got select",
+    );
+    expect(() => expectSelect(ask)).toThrow(
+      "expected a SELECT result, got ask",
+    );
   });
 });
 
@@ -1537,7 +1588,7 @@ ex:S sh:targetClass ex:C ;
   it("does not validate by default", async () => {
     const store = await createStore({ sources: [{ content: SOURCE }] });
     expect(store.validation).toBeUndefined();
-    expect((await store.query(RESULTS)).bindings).toEqual([]);
+    expect(expectSelect(await store.query(RESULTS)).bindings).toEqual([]);
     store.dispose();
   });
 
@@ -1551,7 +1602,7 @@ ex:S sh:targetClass ex:C ;
       profile: "shacl-1.2",
       results: [{ focus: { value: "http://example.org/b" } }],
     });
-    const rows = (await store.query(RESULTS)).bindings;
+    const rows = expectSelect(await store.query(RESULTS)).bindings;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       focus: "http://example.org/b",
@@ -1576,8 +1627,10 @@ ex:S sh:targetClass ex:C ;
       ],
       validation: "report",
     });
-    const info = await store.query(
-      sparql`SELECT ?m WHERE { GRAPH <urn:ke:validation> { ?r <http://www.w3.org/ns/shacl#resultMessage> ?m } FILTER(LANGDIR(?m) = "ltr") }`,
+    const info = expectSelect(
+      await store.query(
+        sparql`SELECT ?m WHERE { GRAPH <urn:ke:validation> { ?r <http://www.w3.org/ns/shacl#resultMessage> ?m } FILTER(LANGDIR(?m) = "ltr") }`,
+      ),
     );
     expect(info.bindings).toEqual([{ m: "Names are optional." }]);
     store.dispose();
@@ -1601,9 +1654,11 @@ ex:S sh:targetClass ex:C ;
       validation: "report",
     });
     const reports = sparql`ASK { ?r a <http://www.w3.org/ns/shacl#ValidationReport> }`;
-    expect(((await store.query(reports)) as AskResult).result).toBe(true);
-    const names = await store.query(
-      sparql`SELECT DISTINCT ?name WHERE { ?s <http://example.org/name> ?name }`,
+    expect(expectAsk(await store.query(reports)).result).toBe(true);
+    const names = expectSelect(
+      await store.query(
+        sparql`SELECT DISTINCT ?name WHERE { ?s <http://example.org/name> ?name }`,
+      ),
     );
     expect(names.bindings.map((row) => row.name).sort()).toEqual(["A", "C"]);
     // No run reads a report: not a reload, not a run by hand, not a description.
@@ -1618,7 +1673,7 @@ ex:S sh:targetClass ex:C ;
     ).toBe(false);
     // The report is not counted as data, and a run by hand puts it back.
     expect(store.size).toBe(size);
-    expect(((await store.query(reports)) as AskResult).result).toBe(true);
+    expect(expectAsk(await store.query(reports)).result).toBe(true);
     store.dispose();
   });
 
@@ -1627,8 +1682,10 @@ ex:S sh:targetClass ex:C ;
     const file = join(dir, "data.ttl");
     writeFileSync(file, SOURCE);
     const store = await createStore({ sources: [file], validation: "report" });
-    const firstIri = await store.query(
-      sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+    const firstIri = expectSelect(
+      await store.query(
+        sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+      ),
     );
     writeFileSync(
       file,
@@ -1636,20 +1693,26 @@ ex:S sh:targetClass ex:C ;
     );
     await store.reload();
     expect(store.validation).toMatchObject({ conforms: true, results: [] });
-    const conforms = await store.query(
-      sparql`SELECT ?c WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#conforms> ?c } }`,
+    const conforms = expectSelect(
+      await store.query(
+        sparql`SELECT ?c WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#conforms> ?c } }`,
+      ),
     );
     expect(conforms.bindings).toEqual([{ c: "true" }]);
     writeFileSync(file, SOURCE);
     await store.reload();
-    const again = await store.query(
-      sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+    const again = expectSelect(
+      await store.query(
+        sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`,
+      ),
     );
     expect(again.bindings).toEqual(firstIri.bindings);
-    const joined = await store.query(
-      sparql`SELECT ?focus WHERE {
+    const joined = expectSelect(
+      await store.query(
+        sparql`SELECT ?focus WHERE {
         GRAPH <urn:ke:validation> { ?r <http://www.w3.org/ns/shacl#focusNode> ?focus }
         ?focus a <http://example.org/C> }`,
+      ),
     );
     expect(joined.bindings).toEqual([{ focus: "http://example.org/b" }]);
     store.dispose();
@@ -1698,11 +1761,11 @@ ex:S sh:targetClass ex:C ;
       ],
     });
     const ask = sparql`ASK { <http://example.org/x> <http://example.org/y> 1 }`;
-    expect(((await store.query(ask)) as AskResult).result).toBe(false);
+    expect(expectAsk(await store.query(ask)).result).toBe(false);
     write?.(
       "INSERT DATA { GRAPH <urn:late> { <http://example.org/x> <http://example.org/y> 1 } }",
     );
-    expect(((await store.query(ask)) as AskResult).result).toBe(true);
+    expect(expectAsk(await store.query(ask)).result).toBe(true);
     store.dispose();
   });
 
@@ -1740,14 +1803,18 @@ ex:S sh:targetClass ex:C ;
     expect(store.validation?.error).toBe(
       "SHACL: the property shape on <http://example.org/p> of <http://example.org/S> has a non-constant node expression in sh:defaultValue, which is not supported",
     );
-    const error = await store.query(
-      sparql`SELECT ?e WHERE { GRAPH <urn:ke:validation> { ?r <urn:ke:validation#error> ?e } }`,
+    const error = expectSelect(
+      await store.query(
+        sparql`SELECT ?e WHERE { GRAPH <urn:ke:validation> { ?r <urn:ke:validation#error> ?e } }`,
+      ),
     );
     expect(error.bindings).toEqual([{ e: store.validation?.error }]);
-    const data = await store.query(
-      sparql`ASK { <http://example.org/a> <http://example.org/p> 1 }`,
+    const data = expectAsk(
+      await store.query(
+        sparql`ASK { <http://example.org/a> <http://example.org/p> 1 }`,
+      ),
     );
-    expect((data as AskResult).result).toBe(true);
+    expect(data.result).toBe(true);
     store.dispose();
   });
 
@@ -1774,18 +1841,20 @@ ex:S sh:targetClass ex:C ;
     });
     const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
     const before = store.validation;
-    const reportSize = (await store.query(count)).bindings;
+    const reportSize = expectSelect(await store.query(count)).bindings;
     writeFileSync(file, SOURCE.replace("ex:b a ex:C .", ""));
     fail = true;
     await expect(store.reload()).rejects.toThrow("reload failed");
     // The previous graph is still served whole, with its run and its report.
     expect(store.validation).toBe(before);
-    expect((await store.query(count)).bindings).toEqual(reportSize);
+    expect(expectSelect(await store.query(count)).bindings).toEqual(reportSize);
     expect(store.api("breaks")).toEqual({ generation: 0 });
-    const b = await store.query(
-      sparql`ASK { <http://example.org/b> a <http://example.org/C> }`,
+    const b = expectAsk(
+      await store.query(
+        sparql`ASK { <http://example.org/b> a <http://example.org/C> }`,
+      ),
     );
-    expect((b as AskResult).result).toBe(true);
+    expect(b.result).toBe(true);
     fail = false;
     await store.reload();
     expect(store.validation?.results).toHaveLength(0);
@@ -1820,11 +1889,15 @@ ex:S sh:targetClass ex:C ;
     const reloading = store.reload();
     // Mid-reload: the old graph, whole, and its run.
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect((await store.query(names)).bindings).toEqual([{ n: "A" }]);
+    expect(expectSelect(await store.query(names)).bindings).toEqual([
+      { n: "A" },
+    ]);
     expect(store.validation).toBe(before);
     release();
     await reloading;
-    expect((await store.query(names)).bindings).toEqual([{ n: "Z" }]);
+    expect(expectSelect(await store.query(names)).bindings).toEqual([
+      { n: "Z" },
+    ]);
     expect(store.validation).not.toBe(before);
     store.dispose();
     rmSync(dir, { recursive: true, force: true });
@@ -1852,12 +1925,14 @@ ex:S sh:targetClass ex:C ;
     });
     expect(store.validationMode).toBe("enforce");
     expect(store.validation?.results).toHaveLength(1);
-    expect((await store.query(RESULTS)).bindings).toHaveLength(1);
+    expect(expectSelect(await store.query(RESULTS)).bindings).toHaveLength(1);
     // The data stays readable: the store records, its consumers refuse.
-    const data = await store.query(
-      sparql`ASK { <http://example.org/b> a <http://example.org/C> }`,
+    const data = expectAsk(
+      await store.query(
+        sparql`ASK { <http://example.org/b> a <http://example.org/C> }`,
+      ),
     );
-    expect((data as AskResult).result).toBe(true);
+    expect(data.result).toBe(true);
     writeFileSync(
       file,
       SOURCE.replace("ex:b a ex:C .", 'ex:b a ex:C ; ex:name "B" .'),
@@ -1879,15 +1954,14 @@ ex:S sh:targetClass ex:C ;
         { content: '@prefix ex: <http://example.org/> . ex:a ex:name "A" .' },
       ],
     });
-    const inDefinitions = await store.query(
-      sparql`ASK { GRAPH <urn:ke:definitions> { ?s ?p "A" } }`,
+    const inDefinitions = expectAsk(
+      await store.query(
+        sparql`ASK { GRAPH <urn:ke:definitions> { ?s ?p "A" } }`,
+      ),
     );
-    const anywhere = await store.query(sparql`ASK { ?s ?p "A" }`);
+    const anywhere = expectAsk(await store.query(sparql`ASK { ?s ?p "A" }`));
     expect(DEFINITIONS_GRAPH).toBe("urn:ke:definitions");
-    expect([
-      (inDefinitions as AskResult).result,
-      (anywhere as AskResult).result,
-    ]).toEqual([false, true]);
+    expect([inDefinitions.result, anywhere.result]).toEqual([false, true]);
     store.dispose();
   });
 
@@ -1956,7 +2030,7 @@ ex:S sh:targetClass ex:C ;
     writeFileSync(file, SOURCE);
     let held: PluginContext | undefined;
     let fromReload: PluginContext | undefined;
-    let atLoad: unknown;
+    let atLoad: QueryResult | undefined;
     const store = await createStore({
       sources: [file],
       plugins: [
@@ -1977,24 +2051,27 @@ ex:S sh:targetClass ex:C ;
       ],
     });
     // At load the graph is still empty: the context reads the one built.
-    expect((atLoad as AskResult).result).toBe(false);
+    expect(atLoad).toBeDefined();
+    expect(atLoad && expectAsk(atLoad).result).toBe(false);
     const names = sparql`SELECT ?n WHERE { ?s <http://example.org/name> ?n }`;
     for (const name of ["Z", "Y", "X"]) {
       writeFileSync(file, SOURCE.replace('ex:name "A"', `ex:name "${name}"`));
       await store.reload();
       // The context handed at boot reads the graph now served, never a
       // released one.
-      expect(
-        ((await held?.query(names)) as SelectResult | undefined)?.bindings,
-      ).toEqual([{ n: name }]);
+      expect(held).toBeDefined();
+      expect(held && expectSelect(await held.query(names)).bindings).toEqual([
+        { n: name },
+      ]);
     }
     // A reload's context, once its reload is over, follows the served graph.
     writeFileSync(file, SOURCE.replace('ex:name "A"', 'ex:name "W"'));
     const last = fromReload;
     await store.reload();
-    expect(
-      ((await last?.query(names)) as SelectResult | undefined)?.bindings,
-    ).toEqual([{ n: "W" }]);
+    expect(last).toBeDefined();
+    expect(last && expectSelect(await last.query(names)).bindings).toEqual([
+      { n: "W" },
+    ]);
     store.dispose();
     rmSync(dir, { recursive: true, force: true });
   });
@@ -2026,7 +2103,9 @@ ex:S sh:targetClass ex:C ;
     release();
     await first;
     const names = sparql`SELECT ?n WHERE { ?s <http://example.org/name> ?n }`;
-    expect((await store.query(names)).bindings).toEqual([{ n: "v2" }]);
+    expect(expectSelect(await store.query(names)).bindings).toEqual([
+      { n: "v2" },
+    ]);
     store.dispose();
     rmSync(dir, { recursive: true, force: true });
   });
@@ -2166,7 +2245,7 @@ ex:S sh:targetClass ex:C ;
     // Lifting the report out for a run by hand touches only the engine's quads.
     await store.validate();
     const mine = sparql`ASK { GRAPH <urn:ke:validation> { <urn:mine> <urn:p> <urn:o> } }`;
-    expect(((await store.query(mine)) as AskResult).result).toBe(true);
+    expect(expectAsk(await store.query(mine)).result).toBe(true);
     store.dispose();
     const off = await createStore({
       sources: [{ content: SOURCE }],
@@ -2182,7 +2261,7 @@ ex:S sh:targetClass ex:C ;
       ],
     });
     // With validation off, the engine never drops a graph it did not write.
-    expect(((await off.query(mine)) as AskResult).result).toBe(true);
+    expect(expectAsk(await off.query(mine)).result).toBe(true);
     off.dispose();
   });
 
@@ -2280,9 +2359,9 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     expect(key(store.validation?.results)).toEqual(recorded);
     // The report is back after a run by hand, whole.
     const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
-    const before = (await store.query(count)).bindings;
+    const before = expectSelect(await store.query(count)).bindings;
     await store.validate();
-    expect((await store.query(count)).bindings).toEqual(before);
+    expect(expectSelect(await store.query(count)).bindings).toEqual(before);
     store.dispose();
     rmSync(dir, { recursive: true, force: true });
   });

@@ -155,9 +155,9 @@ describe("script safety (PROTECTED)", () => {
   });
 
   it("fish command substitutions are exactly the __complete delegation", async () => {
-    const substitutions = [
-      ...code(scripts.fish).matchAll(/-a "\(([^)]*)/g),
-    ].map((use) => use[1]);
+    const substitutions = [...code(scripts.fish).matchAll(/-a "\(([^)]*)/g)]
+      .map((use) => use[1])
+      .filter((s): s is string => s !== undefined);
     expect(substitutions.length).toBeGreaterThan(0);
     for (const substitution of substitutions) {
       expect(substitution.startsWith(`${BIN_NAME} __complete -- `)).toBe(true);
@@ -166,11 +166,13 @@ describe("script safety (PROTECTED)", () => {
 
   it("every inlined fish/zsh value list is inert", async () => {
     for (const [, list] of code(scripts.fish).matchAll(/-a "([^"(][^"]*)"/g)) {
+      if (list === undefined) continue;
       expect(list).toMatch(/^[A-Za-z0-9@/:._+ -]*$/);
     }
     for (const [, list] of code(scripts.zsh).matchAll(
       /compadd -- ([^\n"]+)$/gm,
     )) {
+      if (list === undefined) continue;
       const words = list.split(";")[0] ?? "";
       expect(words.trimEnd()).toMatch(/^[A-Za-z0-9@/:._+ -]*$/);
     }

@@ -33,11 +33,12 @@
   "scripts": {
     "build": "tz build",
     "build:all": "bun run build",
-    "check": "bun run check:biome && bun run check:tokens && bun run check:webarchitect",
+    "check": "bun run check:biome && bun run check:ts && bun run check:tokens && bun run check:webarchitect",
     "check:biome": "biome check",
     "check:biome:fix": "biome check --write",
-    "check:fix": "bun run check:biome:fix",
+    "check:fix": "bun run check:biome:fix && bun run check:ts",
     "check:tokens": "tz check",
+    "check:ts": "tsc --noEmit",
     "check:webarchitect": "webarchitect assets",
     "test": "vitest run"
   },
@@ -52,6 +53,7 @@
     "@types/node": "^26.4.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
+    "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   },
   "gitHead": "715800edd9e0cf4743af85aca438b37b08d55667"

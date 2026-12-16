@@ -7,7 +7,13 @@
 // result's subject and what the report itself states.
 // =============================================================================
 
-import { createStore, DEFINITIONS_GRAPH, type Store } from "@canonical/ke";
+import {
+  createStore,
+  DEFINITIONS_GRAPH,
+  type Store,
+  sparql,
+} from "@canonical/ke";
+import { expectSelect } from "@canonical/ke/testing";
 import {
   type GraphQLField,
   type GraphQLNamedType,
@@ -188,10 +194,12 @@ describe("a refused store withholds its data on every path", () => {
           ownerSecret: {
             type: GraphQLString,
             resolve: async () => {
-              const answer = await store.query(
-                "SELECT ?v WHERE { ?o <http://example.org/secret> ?v }" as never,
+              const answer = expectSelect(
+                await store.query(
+                  sparql`SELECT ?v WHERE { ?o <http://example.org/secret> ?v }`,
+                ),
               );
-              return (answer as { bindings: { v: string }[] }).bindings[0]?.v;
+              return answer.bindings[0]?.v;
             },
           },
         },

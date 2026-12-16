@@ -38,12 +38,30 @@ const JSON_FLAGS: GlobalFlags = { ...FLAGS, format: "json" };
 const YES: MutationFlags = { dryRun: false, undo: false, yes: true };
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-create-"));
 
+function requireDefined<T>(value: T | undefined, label: string): T {
+  if (value === undefined) {
+    throw new Error(`expected ${label} to be declared`);
+  }
+  return value;
+}
+
+const declaredCreateModule = requireDefined(createModule, "createModule");
+const componentVerb = requireDefined(
+  createVerbs.component,
+  "createVerbs.component",
+);
+const packageVerb = requireDefined(createVerbs.package, "createVerbs.package");
+const applicationVerb = requireDefined(
+  createVerbs.application,
+  "createVerbs.application",
+);
+
 /** Run a create verb inside `dir` (relative generator paths resolve there). */
 async function runIn(
   dir: string,
   params: Record<string, unknown>,
   mutation: MutationFlags = YES,
-  verb = createVerbs.component,
+  verb = componentVerb,
   flags: GlobalFlags = FLAGS,
 ) {
   const prev = process.cwd();
@@ -111,7 +129,7 @@ describe("create — real generation + stamp", () => {
         runInstall: false,
       },
       { dryRun: false, undo: false, yes: true },
-      createVerbs.package,
+      packageVerb,
     );
 
     expect(outcome.exitCode).toBe(0);
@@ -137,7 +155,7 @@ describe("create — real generation + stamp", () => {
         runInstall: false,
       },
       YES,
-      createVerbs.package,
+      packageVerb,
       JSON_FLAGS,
     );
 
@@ -168,11 +186,7 @@ describe("create — real generation + stamp", () => {
     let outcome: Awaited<ReturnType<typeof executeVerb>>;
     try {
       outcome = await executeVerb(
-        // The honest variance cast from this file's typed
-        // VerbSpec<…, GeneratorResult> down to the unknown-result shape
-        // executeVerb takes — the same erasure the mount's `leafVerb`
-        // performs (`as VerbSpec`) on the production path.
-        createVerbs.application as unknown as Parameters<typeof executeVerb>[0],
+        applicationVerb,
         { appPath: "my-app", runInstall: false },
         { dryRun: true, undo: false, yes: false },
         bootRuntime(JSON_FLAGS, dir),
@@ -198,7 +212,7 @@ describe("create — real generation + stamp", () => {
     // `link/app` passes `validateAppPath` (relative, no `..`); only the
     // jail's realpath check — bound to `appPath` via PATH_PARAM — refuses.
     await expect(
-      runIn(root, { appPath: "link/app" }, YES, createVerbs.application),
+      runIn(root, { appPath: "link/app" }, YES, applicationVerb),
     ).rejects.toMatchObject({
       name: "PragmaError",
       code: "INVALID_INPUT",
@@ -292,7 +306,7 @@ describe("projection fidelity — the committed surface IS the live generators (
   });
 
   it("component params are the FRAMEWORK UNION of the declared leaves", () => {
-    const params = createVerbs.component.params;
+    const params = componentVerb.params;
     const names = params.map((p) => p.name);
     // First-seen order over declared framework order, positional enum first.
     expect(names).toEqual([
@@ -338,7 +352,7 @@ describe("projection fidelity — the committed surface IS the live generators (
   });
 
   it("the framework enum DERIVES from the declared tree segments: required, positional, no default", () => {
-    const framework = createVerbs.component.params.find(
+    const framework = componentVerb.params.find(
       (p) => p.name === "framework",
     ) as Record<string, unknown> | undefined;
     expect(framework).toMatchObject({
@@ -354,7 +368,7 @@ describe("projection fidelity — the committed surface IS the live generators (
   });
 
   it("package and application params are the projected prompts VERBATIM (no aliases, no overrides)", () => {
-    expect(createVerbs.package.params.map((p) => p.name)).toEqual([
+    expect(packageVerb.params.map((p) => p.name)).toEqual([
       "name",
       "type",
       "description",
@@ -370,7 +384,7 @@ describe("projection fidelity — the committed surface IS the live generators (
     // deprecated compatibility prompt; ssr/router are gone WITH their
     // prompts (always-on facts whose only explicit spelling the generator's
     // old guard rejected).
-    expect(createVerbs.application.params.map((p) => p.name)).toEqual([
+    expect(applicationVerb.params.map((p) => p.name)).toEqual([
       "framework",
       "appPath",
       "forms",
@@ -384,15 +398,13 @@ describe("projection fidelity — the committed surface IS the live generators (
     ]);
     // The generators' own default governs: install is ON unless --no-run-install.
     expect(
-      createVerbs.package.params.find((p) => p.name === "runInstall"),
+      packageVerb.params.find((p) => p.name === "runInstall"),
     ).toMatchObject({ kind: "boolean", default: true });
     expect(
-      createVerbs.application.params.find((p) => p.name === "runInstall"),
+      applicationVerb.params.find((p) => p.name === "runInstall"),
     ).toMatchObject({ kind: "boolean", default: true });
     // The package type enum still carries its load-bearing choices.
-    expect(
-      createVerbs.package.params.find((p) => p.name === "type"),
-    ).toMatchObject({
+    expect(packageVerb.params.find((p) => p.name === "type")).toMatchObject({
       kind: "enum",
       values: ["tool-ts", "library", "css"],
       default: "tool-ts",
@@ -423,23 +435,23 @@ describe("declared generator bindings (PROTECTED)", () => {
     // three byte-for-byte), so no verb may reintroduce the "Source-run only."
     // marker or an UNSUPPORTED doc. Publishing one would now be a false
     // statement to every agent enumerating the tools.
-    for (const verb of createModule.verbs) {
+    for (const verb of declaredCreateModule.verbs) {
       expect(verb.summary).not.toContain("Source-run only.");
       expect(verb.doc ?? "").not.toContain("UNSUPPORTED");
     }
   });
 
   it("the framework enum offers the declared segments — non-empty, and NO default", () => {
-    const framework = createVerbs.component.params.find(
-      (p) => p.name === "framework",
-    );
+    const framework = componentVerb.params.find((p) => p.name === "framework");
     // A `values: []` enum would leave every `create component <framework>`
     // rejected — the hazard this names. (That every value resolves is the
     // test above; the derivation shape is pinned in the projection describe.)
     expect(framework?.kind).toBe("enum");
-    const values = (framework as { values: readonly string[] }).values;
-    expect(values.length).toBeGreaterThan(0);
-    expect(framework?.default).toBeUndefined();
+    if (framework === undefined || framework.kind !== "enum") {
+      throw new Error("expected an enum framework param");
+    }
+    expect(framework.values.length).toBeGreaterThan(0);
+    expect(framework.default).toBeUndefined();
   });
 
   it("create surfaces exactly the six declared nouns", () => {
@@ -450,7 +462,7 @@ describe("declared generator bindings (PROTECTED)", () => {
     // `domain` and `wrapper`). Pinning OUR six nouns rather than any
     // third-party package's generator list keeps an upstream release from
     // turning this red.
-    expect(createModule.verbs.map((v) => v.path[1])).toEqual([
+    expect(declaredCreateModule.verbs.map((v) => v.path[1])).toEqual([
       "component",
       "package",
       "playground",

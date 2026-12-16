@@ -114,7 +114,7 @@ export interface ResolverLike {
 /** Callback for writing output files. */
 export type OutputFileFn = (
   filename: string,
-  contents: string | Uint8Array,
+  contents: string | Buffer,
 ) => void;
 
 /** Narrow a token to the color-token shape. */

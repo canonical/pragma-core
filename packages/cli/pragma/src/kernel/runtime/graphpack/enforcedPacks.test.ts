@@ -46,16 +46,16 @@ const turtleUnder = (dir: string): string[] =>
  * schema reads its classes and properties from them alone, and, unless
  * `data` is false, every pack's data.
  */
-const sources = (data = true, extra: string[] = []): SourceSpec[] =>
-  DEFINITIONS.flatMap((definitions) => {
-    return [
-      ...turtleUnder(definitions).map((path) => ({
-        patterns: [path],
-        graph: DEFINITIONS_GRAPH,
-      })),
-      ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
-    ];
-  }).concat(extra.map((content) => ({ content })));
+const sources = (data = true, extra: string[] = []): SourceSpec[] => [
+  ...DEFINITIONS.flatMap((definitions) => [
+    ...turtleUnder(definitions).map((path) => ({
+      patterns: [path],
+      graph: DEFINITIONS_GRAPH,
+    })),
+    ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
+  ]),
+  ...extra.map((content) => ({ content })),
+];
 
 /** The SDL compiled from the packs under a validation mode. */
 const sdlUnder = async (

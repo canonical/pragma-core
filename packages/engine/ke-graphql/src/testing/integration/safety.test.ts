@@ -17,7 +17,12 @@ import {
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
-import { type ExecutionResult, GraphQLString, graphql } from "graphql";
+import {
+  type ExecutionResult,
+  type GraphQLSchema,
+  GraphQLString,
+  graphql,
+} from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CompilationError,
