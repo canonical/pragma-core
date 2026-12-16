@@ -56,13 +56,7 @@ export interface RangeConstraint {
  * Scope classification for a CSS declaration's selector context.
  */
 export type ScopeType =
-  | "global"
-  | "universal"
-  | "class"
-  | "media"
-  | "layer"
-  | "supports"
-  | "other";
+  "global" | "universal" | "class" | "media" | "layer" | "supports" | "other";
 
 /** At-rule context wrapping a declaration (innermost first). */
 export type AtRuleContext = ArtifactAtRule;

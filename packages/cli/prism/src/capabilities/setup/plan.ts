@@ -50,12 +50,7 @@ export const OFFERED_TARGET_IDS: readonly TargetId[] = TARGET_IDS.filter(
  * act here", and always carries a {@link PlanRow.reason}.
  */
 export type PlanAction =
-  | "install"
-  | "update"
-  | "link"
-  | "remove"
-  | "none"
-  | "skip";
+  "install" | "update" | "link" | "remove" | "none" | "skip";
 
 // How one row ended. Defined with the rendering vocabulary (one module owns
 // the states and their glyphs); re-exported here because the plan is where

@@ -8,12 +8,7 @@
  * static import of the generator ops — keeping them dynamic-only (lazy-React).
  */
 export type SetupMode =
-  | "all"
-  | "config"
-  | "completions"
-  | "lsp"
-  | "mcp"
-  | "skills";
+  "all" | "config" | "completions" | "lsp" | "mcp" | "skills";
 
 // The scope types are part of the rendering vocabulary — the one module that
 // owns both the states and the words for them. Re-exported here so setup's

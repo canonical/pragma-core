@@ -44,10 +44,7 @@ export interface UnknownTypedTokenLike extends BaseTokenLike {
 
 /** Minimal token shape for classification and transform hooks. */
 export type TokenLike =
-  | BaseTokenLike
-  | ColorTokenLike
-  | TypographyTokenLike
-  | UnknownTypedTokenLike;
+  BaseTokenLike | ColorTokenLike | TypographyTokenLike | UnknownTypedTokenLike;
 
 /** Token dictionary threaded through transform/build hooks. */
 export type TokenMap = Record<string, TokenLike>;
@@ -92,8 +89,7 @@ export interface MultiValueTransformResult<TToken extends TokenLike = TokenLike>
 
 /** Any transform result returned by `getTransforms()`. */
 export type TransformResult<TToken extends TokenLike = TokenLike> =
-  | SingleValueTransformResult<TToken>
-  | MultiValueTransformResult<TToken>;
+  SingleValueTransformResult<TToken> | MultiValueTransformResult<TToken>;
 
 /** Query-style callback for retrieving registered transforms. */
 export type GetTransformsFn = (params: {

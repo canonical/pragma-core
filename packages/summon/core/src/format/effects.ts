@@ -124,12 +124,7 @@ export interface EffectStyle {
 
 /** The colours {@link getActionColor} may ask for. */
 export type EffectColor =
-  | "green"
-  | "red"
-  | "yellow"
-  | "cyan"
-  | "blue"
-  | "magenta";
+  "green" | "red" | "yellow" | "cyan" | "blue" | "magenta";
 
 /** The identity styler — every function returns its input unchanged. */
 const PLAIN_EFFECT_STYLE: EffectStyle = {
