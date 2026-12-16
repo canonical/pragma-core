@@ -52,7 +52,7 @@ sample, because the user pays it.
 | warm store-backed verb       | < 300 ms        |
 | MCP p95 (warm)               | < 100 ms        |
 | `resources/list` payload     | < 60 KB         |
-| condensed SDL (tool catalog) | ≤ 9600 tokens   |
+| condensed SDL (tool catalog) | ≤ 9850 tokens   |
 
 The `resources/list` ceiling is a SIZE budget, not a latency one, and it is
 enforced where the payload is built rather than by the perf pass:
@@ -1095,3 +1095,10 @@ did not move, and neither did the single-entity lookup ceilings.
 The guard went red on `main` only after the release, because it measures the
 shipped snapshot and the release is what refreshes it: the pull requests that
 added the data ran against the previous one.
+
+## 2026-12-16 — context generator
+
+Adding `create_context` brings the live catalogue to 54 tools. The
+`content-condensed-sdl-token-budget` evaluation measured 9,806 estimated
+tokens, up from about 9,587 for 53 tools. The new ceiling of 9,850 leaves
+44 tokens for small wording changes. Another tool requires a new measurement.

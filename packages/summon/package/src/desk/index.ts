@@ -161,7 +161,7 @@ const withList = (
 ): string =>
   script.replace(
     LIST,
-    `window.desk = ${JSON.stringify(manifest(name, tabs), null, 2)};`,
+    () => `window.desk = ${JSON.stringify(manifest(name, tabs), null, 2)};`,
   );
 
 /** Resolve from the author's project, even when the CLI is installed globally. */
@@ -174,13 +174,25 @@ function deskAssets(directory: string) {
   }));
 }
 
-function generateFiles(
+/** Generate an autonomous desk with optional links to its collection. */
+export function generateDeskFiles(
   dir: string,
   name: string,
-  tabs: TabDeclaration[],
-  withComponents = false,
-  cwd = process.cwd(),
+  selected: DeskTab[],
+  options: {
+    withComponents?: boolean;
+    cwd?: string;
+    collection?: boolean;
+  } = {},
 ): Task<void> {
+  const {
+    withComponents = false,
+    cwd = process.cwd(),
+    collection = false,
+  } = options;
+  const tabs = declarations()
+    .filter((tab) => selected.includes(tab.id))
+    .sort((one, other) => one.rank - other.rank);
   let assets: ReturnType<typeof deskAssets> = [];
   if (withComponents) {
     try {
@@ -200,7 +212,7 @@ function generateFiles(
       source: loaded.source,
       content: loaded.content,
       dest: path.join(dir, file.replace(/\.ejs$/, "")),
-      vars: { ...vars, withComponents },
+      vars: { ...vars, withComponents, collection },
     });
   };
   const page = load("tab.html.ejs");
@@ -228,7 +240,7 @@ function generateFiles(
         source: page.source,
         content: page.content,
         dest: path.join(dir, tab.file),
-        vars: { name, tab, withComponents },
+        vars: { name, tab, withComponents, collection },
       }),
     ),
   ]);
@@ -290,11 +302,6 @@ The desk opens from disk: open index.html. Fill a tab with its skill
   generate: (answers, cwd) => {
     const deskPath = answers.deskPath.trim().replace(/\/+$/, "");
     const name = answers.name.trim();
-    const chosen = new Set<DeskTab>(answers.tabs ?? []);
-    const tabs = declarations()
-      .filter((tab) => chosen.has(tab.id))
-      .sort((one, other) => one.rank - other.rank);
-
     return flatMap(exists(deskPath), (present) => {
       if (present) {
         return fail({
@@ -307,7 +314,10 @@ The desk opens from disk: open index.html. Fill a tab with its skill
       }
       return sequence_([
         info(`Creating the desk of ${name}: ${deskPath}`),
-        generateFiles(deskPath, name, tabs, answers.withComponents, cwd),
+        generateDeskFiles(deskPath, name, answers.tabs ?? [], {
+          withComponents: answers.withComponents,
+          cwd,
+        }),
         info(""),
         info("Open it from disk:"),
         info(`  ${path.join(deskPath, "index.html")}`),

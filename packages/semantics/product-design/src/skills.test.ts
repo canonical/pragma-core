@@ -35,9 +35,9 @@ const TABS: [id: string, rank: number, skill: string][] = [
 const FILLED = TABS.filter(([id]) => id !== "info");
 
 describe("the skills this package ships", () => {
-  it("has one skill per tab, and the one that keeps the desk", () => {
+  it("ships the tab skills and the collection skill", () => {
     expect(folders.sort()).toEqual(
-      [...new Set(TABS.map(([, , skill]) => skill))].sort(),
+      ["desk-context", ...new Set(TABS.map(([, , skill]) => skill))].sort(),
     );
   });
 
@@ -59,7 +59,7 @@ describe("the skills this package ships", () => {
       read(folder).matchAll(/`([a-z]+(?:-[a-z0-9]+)+)`/g),
       (match) => match[1] as string,
     ).filter((word) =>
-      /^(desk-(map|model|draw|run|animate|design|assemble|plan)|specify-)/.test(
+      /^(desk-(map|model|draw|run|animate|design|assemble|context|plan)|specify-)/.test(
         word,
       ),
     );

@@ -299,6 +299,7 @@ describe("projection fidelity — the committed surface IS the live generators (
       "component/lit:componentPath",
       "component/react:componentPath",
       "component/svelte:componentPath",
+      "context:contextPath",
       "desk:deskPath",
       "page:pagePath",
       "playground:playgroundPath",
@@ -459,7 +460,7 @@ describe("declared generator bindings (PROTECTED)", () => {
     // surfacing a noun also needs a hand-written prompt mirror, path param and
     // examples in create.verb.ts, so the surface is a deliberate SUBSET of what
     // the declared packages ship (`@canonical/summon-application` also ships
-    // `domain` and `wrapper`). Pinning OUR six nouns rather than any
+    // `domain` and `wrapper`). Pinning OUR seven nouns rather than any
     // third-party package's generator list keeps an upstream release from
     // turning this red.
     expect(declaredCreateModule.verbs.map((v) => v.path[1])).toEqual([
@@ -467,6 +468,7 @@ describe("declared generator bindings (PROTECTED)", () => {
       "package",
       "playground",
       "desk",
+      "context",
       "application",
       "page",
     ]);

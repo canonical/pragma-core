@@ -281,6 +281,43 @@ export const generatorSurface: GeneratorSurface = {
         }
       ]
     },
+    "context": {
+      "path": [
+        "context"
+      ],
+      "description": "Create a context repository with numbered topics and a collection of desks",
+      "prompts": [
+        {
+          "name": "contextPath",
+          "type": "text",
+          "message": "Context directory:",
+          "default": "my-product-context",
+          "positional": true,
+          "group": "Context"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "message": "Collection name:",
+          "default": "My product",
+          "group": "Context"
+        },
+        {
+          "name": "topic",
+          "type": "text",
+          "message": "First topic:",
+          "default": "Product foundations",
+          "group": "Context"
+        },
+        {
+          "name": "install",
+          "type": "confirm",
+          "message": "Install shared desk components with npm?",
+          "default": false,
+          "group": "Context"
+        }
+      ]
+    },
     "desk": {
       "path": [
         "desk"
@@ -710,6 +747,28 @@ export const generatorSurface: GeneratorSurface = {
         "flag": "--use-ts-stories",
         "takesValue": false,
         "kebabName": "use-ts-stories"
+      }
+    },
+    "context": {
+      "contextPath": {
+        "flag": "--context-path",
+        "takesValue": true,
+        "kebabName": "context-path"
+      },
+      "name": {
+        "flag": "--name",
+        "takesValue": true,
+        "kebabName": "name"
+      },
+      "topic": {
+        "flag": "--topic",
+        "takesValue": true,
+        "kebabName": "topic"
+      },
+      "install": {
+        "flag": "--install",
+        "takesValue": false,
+        "kebabName": "install"
       }
     },
     "desk": {

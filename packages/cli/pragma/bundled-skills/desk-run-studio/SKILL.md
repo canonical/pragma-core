@@ -5,6 +5,8 @@ description: Run a design studio in rounds, each a set of drawn explorations tha
 
 # Run Studio
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Explore a design question by drawing answers to it, in rounds. A round is a set of
 explorations, from the classical to the daring, drawn in the product's own language and
 ending in the questions it needs answered. The result is a studio: the rounds, a ledger

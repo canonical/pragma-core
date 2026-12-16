@@ -5,6 +5,8 @@ description: Map a product's views to the blocks of the design system, read thro
 
 # Map Blocks
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 List the layouts, patterns and components a product's views need, and map each to the
 design system. This is where a product starts connecting with Pragma: every row is read
 against the design-system graph, and every row ends in a verdict with its reason.

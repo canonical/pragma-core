@@ -5,6 +5,8 @@ description: Set up and keep a product's desk, a folder of plain HTML pages with
 
 # Assemble Desk
 
+For a repository of desks, use `desk-context` to create the collection or add a numbered topic. Keep each desk independent.
+
 Give a product's design one place: a desk. A desk is a folder of plain HTML pages, one
 per tab, behind a line of tabs in a fixed order. Any agent or person can write a page,
 and any subject can have a tab.

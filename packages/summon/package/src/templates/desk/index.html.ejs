@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><%= name %> · Info</title>
-<link rel="stylesheet" href="desk.css"><% if (withComponents) { %>
+<link rel="stylesheet" href="desk.css"><% if (collection) { %>
+<link rel="icon" href="../../../../desks/favicon.svg">
+<link rel="stylesheet" href="../../../../desks/collection.css">
+<link rel="stylesheet" href="../../../../desks/runtime/desk.css">
+<script defer src="../../../../desks/runtime/desk.js"></script>
+<script defer src="../../../../desks/shell.js"></script><% } else if (withComponents) { %>
 <link rel="stylesheet" href="vendor/desk.css">
 <script defer src="vendor/desk.js"></script><% } %>
 </head>

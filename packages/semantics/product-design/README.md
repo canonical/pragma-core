@@ -4,10 +4,18 @@ Skills for designing a product before it is built. Each skill fills one subject 
 
 The package holds skills and the files they start from. It carries no ontology: what the skills write is HTML and JSON beside the pages, and how that relates to the design-system graph is an open question that `desk-design-signage` states for its own part.
 
+## Start a collection
+
+Run `pragma create context transit-context --name "Transit" --topic "Route planning" --yes`.
+Open `transit-context/desks/index.html` from disk. Add `--install` to install
+the optional shared components. Use `desk-context` to maintain the repository
+and `desk-assemble` for each desk.
+
 ## The skills
 
 | Skill | Produces | Tab |
 |---|---|---|
+| `desk-context` | Topic records, directories and cross-desk plans | None |
 | `desk-map-journeys` | Personas, jobs and journeys | `journeys` |
 | `desk-model-domains` | Domains, paths, views and layouts, judged against the journeys | `domain` |
 | `desk-model-settings` | One settings schema: who holds each setting, what it takes, its default, what it depends on | `settings` |
@@ -17,7 +25,7 @@ The package holds skills and the files they start from. It carries no ontology: 
 | `desk-design-signage` | A register of signs and the rules they obey (a working draft) | `signage` |
 | `desk-plan-ladder` | The work in lanes of pull requests, each with a card the owner approves; optionally mirrored into Jira, Linear or GitHub | `ladder` |
 | `desk-run-studio` | Rounds of explorations that commit to nothing, and a ledger of their questions | `studio` |
-| `desk-assemble` | The desk: its manifest, its build, and Info with the rulings | `info` |
+| `desk-assemble` | Individual desk, tab list and Info with the rulings | `info` |
 
 Read them through the CLI:
 

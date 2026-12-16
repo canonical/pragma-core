@@ -2107,9 +2107,9 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
-  // The ceiling on the MCP tool catalogue: 53 tools measured at about 9,587
+  // The ceiling on the MCP tool catalogue: 54 tools measured at about 9,806
   // estimated tokens. Raise it from measurement, as BUDGETS.md records.
-  catalogueBudget: 9600,
+  catalogueBudget: 9850,
   // What messages call the packs this distribution reads.
   packsLabel: "design-system packs",
   // What an agent is told about this graph when it connects: how tier scope
@@ -2282,6 +2282,25 @@ Made by the Canonical Webteam — https://canonical.com.`,
           { args: "create desk desk --tabs journeys,domain,studio" },
         ],
         output: { param: "deskPath" },
+      },
+      {
+        noun: "context",
+        paths: ["context"],
+        summary:
+          "Start a context repository with numbered topics and a collection of desks.",
+        useWhen: "to keep decisions, research and plans across multiple desks",
+        example: {
+          contextPath: "transit-context",
+          name: "Transit",
+          topic: "Route planning",
+        },
+        examples: [
+          {
+            args: 'create context transit-context --name "Transit" --topic "Route planning"',
+          },
+          { args: "create context product-context --install" },
+        ],
+        output: { param: "contextPath" },
       },
       {
         noun: "application",

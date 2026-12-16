@@ -5,6 +5,8 @@ description: Decide a product's settings as one schema, each setting with who ho
 
 # Model Settings
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Decide what a product lets its people change, and write it down once: a settings schema.
 Each setting says who holds it, what values it takes, what it starts as, what it needs
 or excludes, and where it is shown. The schema is what the product's code, its settings

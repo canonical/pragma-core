@@ -470,6 +470,41 @@ pragma create component react src/components/Button  # React component with test
 pragma create component svelte src/lib/Card --dry-run  # preview the files without writing
 ```
 
+### pragma create context
+
+Start a context repository with numbered topics and a collection of desks.
+
+Use to keep decisions, research and plans across multiple desks.
+
+```
+pragma create context [context-path] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[context-path]` | no | Context directory. (default: my-product-context) |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | Collection name. (default: My product) |
+| `--topic` | `<string>` | First topic. (default: Product foundations) |
+| `--install` | — | Install shared desk components with npm. (default: false) |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `create_context` tool.
+
+**Examples**
+
+```bash
+pragma create context transit-context --name "Transit" --topic "Route planning"
+pragma create context product-context --install
+```
+
 ### pragma create desk
 
 Start a desk: plain HTML pages, one tab per subject of a product's design.

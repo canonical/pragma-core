@@ -5,6 +5,8 @@ description: Model an application's domains, paths, views and layouts from its p
 
 # Model Domains
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Decide how an application is organised: its domains, its paths, its views and the
 layout of each view. The input is the output of `desk-map-journeys`: personas, jobs and
 journeys. This skill adds the views, and notes on each job the views where it gets

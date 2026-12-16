@@ -1,0 +1,83 @@
+:root {
+  color-scheme: light dark;
+  --desk-mark: light-dark(#174bbb, #9abfff);
+  --desk-rule: color-mix(in srgb, currentColor 20%, transparent);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  font:
+    1rem / 1.55 system-ui,
+    sans-serif;
+}
+body.desk-shell {
+  font-family: var(
+    --typography-font-family-default,
+    var(--desk-font, system-ui)
+  );
+}
+.desk-shell .desk-bar > :first-child {
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+.desk-shell .desk-grid > main {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.desk-shell .desk-grid > main > :is(header, section) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.desk-shell .desk-page > :is(section, header) > :is(p, ol, ul) {
+  max-width: 70ch;
+}
+body:not(.desk-shell) > nav[aria-label="Collection"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: 1rem 5%;
+  border-bottom: 1px solid var(--desk-rule);
+}
+body:not(.desk-shell) > nav[aria-label="Collection"] + main {
+  margin: 2rem 5%;
+}
+.directory {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  margin-block: 2rem;
+}
+.directory article {
+  border-top: 1px solid var(--desk-rule);
+  overflow-wrap: anywhere;
+}
+.directory h2 {
+  font-size: 1.1rem;
+}
+.directory small {
+  font:
+    0.85rem ui-monospace,
+    monospace;
+  opacity: 0.7;
+}
+.directory a,
+nav[aria-label="Collection"] a {
+  color: var(--desk-mark);
+  text-underline-offset: 0.2em;
+}
+.directory ul {
+  padding-inline-start: 1.25rem;
+}
+.directory li {
+  margin-block: 0.5rem;
+}
+.desk-page input[type="search"] {
+  font: inherit;
+  max-width: 100%;
+  padding: 0.35rem 0.65rem;
+}

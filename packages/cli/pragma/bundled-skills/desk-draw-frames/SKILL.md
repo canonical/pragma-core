@@ -5,6 +5,8 @@ description: Draw a product's views as a catalogue of frames in real HTML, one f
 
 # Draw Frames
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Draw what the product looks like, one frame at a time. A frame is one view in one
 state, drawn in real HTML with the product's own blocks, tokens and content. The result
 is a catalogue: every frame named, grouped by view, and tied to the job it serves.

@@ -5,6 +5,8 @@ description: Plan how a product gets built as a ladder of lanes and pull request
 
 # Plan the Ladder
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Plan how a product gets built: the work in order, as lanes, and in each lane the
 pull requests that climb it. This is the ladder. Every rung has a card that says what it
 does, what it leaves out, what it waits for, and how to tell it is done.

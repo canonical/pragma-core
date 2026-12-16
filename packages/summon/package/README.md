@@ -2,6 +2,23 @@
 
 Package scaffolding for the pragma monorepo. Generates new npm packages with proper TypeScript configuration, linting, and workspace integration, and Storybook playgrounds for prototyping components with the design system.
 
+## Product knowledge
+
+Use `pragma create desk my-desk` for one autonomous desk. For a collection,
+run the context generator from Pragma or Summon.
+
+```sh
+pragma create context transit-context --name "Transit" --topic "Route planning" --yes
+# Equivalent invocation through Summon
+summon context transit-context --name "Transit" --topic "Route planning" --yes
+```
+
+Open `desks/index.html` inside the new folder. It links to an initial topic,
+its plan and its studio. `--install` opts into a shared npm dependency on
+`@canonical/lit-desk`. The default writes only local files. Run
+`node tools/context.mjs check` inside the collection to validate it.
+See `pragma skill lookup desk-context` for maintenance.
+
 ## Why Use This?
 
 Setting up a new package in a monorepo involves:

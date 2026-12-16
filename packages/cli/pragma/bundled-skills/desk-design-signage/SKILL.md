@@ -5,6 +5,8 @@ description: Define a product's signage, the small fixed set of signs (a colour,
 
 # Design Signage
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Write down the signs a product uses and what each one means. A sign is anything a
 reader learns once and then reads everywhere: a colour that means "this is what the
 line is about", a rule that appears only where content scrolls under it, a letter that

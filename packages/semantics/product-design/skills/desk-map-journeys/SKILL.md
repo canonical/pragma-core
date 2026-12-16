@@ -5,6 +5,8 @@ description: Map who uses an application, what each of them needs, and in what o
 
 # Map Journeys
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Write down who uses an application, what each of them needs, and in what order. The
 result is three lists: personas, jobs and journeys. They are written before anything is
 designed, and they are what a design is later judged against.

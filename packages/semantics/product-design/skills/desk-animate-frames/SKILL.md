@@ -5,6 +5,8 @@ description: Show an interaction over a product's drawn frames as a short clip (
 
 # Animate Frames
 
+When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+
 Show what happens between two frames. A clip plays over the frames `desk-draw-frames`
 produced: it shows a frame, draws the interaction on it (a finger, a pointer, a key),
 then cuts to the frame that results. The result is a page of clips, each tied to the
