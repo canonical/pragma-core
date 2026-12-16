@@ -62,6 +62,25 @@ describe("execute — the summon↔pragma seam", () => {
     expect(value.effects.some((e) => e._tag === "WriteFile")).toBe(true);
   });
 
+  it("resolves preview and generation inputs from the calling project", () => {
+    const project: GeneratorDefinition = {
+      ...fixture,
+      generate: (_answers, cwd) => writeFile("resolved.txt", cwd ?? "none"),
+    };
+    const { value, effects } = dryRun(
+      execute(project, {
+        prompt: autoPrompt({}),
+        params: {},
+        cwd: "/projects/current",
+      }),
+    );
+    for (const list of [value.effects, effects]) {
+      expect(list.find((e) => e._tag === "WriteFile")).toMatchObject({
+        content: "/projects/current",
+      });
+    }
+  });
+
   it("reconciles the answer set before generating and returns it", () => {
     const reconciling: GeneratorDefinition = {
       ...fixture,

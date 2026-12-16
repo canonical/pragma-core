@@ -359,7 +359,7 @@
         {
           "v": "desk",
           "args": ["[desk-path]"],
-          "flags": ["--name", "--tabs"],
+          "flags": ["--name", "--tabs", "--with-components"],
           "mutates": true,
           "mcp": "create_desk"
         },

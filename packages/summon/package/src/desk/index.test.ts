@@ -2,9 +2,17 @@
  * Tests for the desk generator (dry-run)
  */
 
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { explicitAnswersComplete } from "@canonical/summon-core/projection";
 import { dryRun, dryRunWith } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json" with { type: "json" };
@@ -71,11 +79,12 @@ describe("desk generator", () => {
     expect(generator.meta.version).toBe(pkg.version);
   });
 
-  it("asks for the directory as a positional answer, then the name and the tabs", () => {
+  it("asks for the directory as a positional answer, then the name, tabs and optional components", () => {
     expect(generator.prompts.map((p) => p.name)).toEqual([
       "deskPath",
       "name",
       "tabs",
+      "withComponents",
     ]);
     const deskPath = generator.prompts.find((p) => p.name === "deskPath");
     expect(deskPath?.positional).toBe(true);
@@ -234,6 +243,52 @@ describe("desk generator", () => {
         new Map([["Exists", () => true]]),
       ),
     ).toThrow(/already exists/);
+  });
+});
+
+describe("optional local components", () => {
+  it("keeps a fully specified legacy invocation noninteractive", () => {
+    expect(explicitAnswersComplete(generator.prompts, { ...answers() })).toBe(
+      true,
+    );
+    expect(files(answers()).get("desk/index.html")).not.toContain("vendor/");
+  });
+  it("requires a complete local bundle and carries it verbatim to every desk", () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "summon-desk-"));
+    try {
+      const dist = path.join(cwd, "node_modules/@canonical/lit-desk/dist");
+      mkdirSync(dist, { recursive: true });
+      const run = () =>
+        dryRun(generator.generate(answers({ withComponents: true }), cwd));
+      writeFileSync(
+        path.join(dist, "../package.json"),
+        JSON.stringify({
+          name: "@canonical/lit-desk",
+          exports: { "./desk.css": "./dist/desk.css" },
+        }),
+      );
+      writeFileSync(path.join(dist, "desk.css"), "/* CSS */");
+      expect(run).toThrow(/Build and link/);
+      writeFileSync(path.join(dist, "desk.js"), "// JS");
+      writeFileSync(path.join(dist, "NOTICE.txt"), "Notice");
+      const writes = run().effects.filter(
+        (e): e is WriteFile => e._tag === "WriteFile",
+      );
+      const copied = writes.filter((e) => e.path.startsWith("desk/vendor/"));
+      expect(copied.map((e) => e.content)).toEqual([
+        "// JS",
+        "/* CSS */",
+        "Notice",
+      ]);
+      for (const effect of copied)
+        expect(effect).toHaveProperty("verbatim", true);
+      for (const page of writes.filter((e) => e.path.endsWith(".html"))) {
+        expect(page.content).toContain('href="vendor/desk.css"');
+        expect(page.content).toContain('defer src="vendor/desk.js"');
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });
 

@@ -2272,9 +2272,8 @@ Made by the Canonical Webteam — https://canonical.com.`,
         paths: ["desk"],
         summary:
           "Start a desk: plain HTML pages, one tab per subject of a product's design.",
-        useWhen:
-          "when asked for one place to keep a product's design and its decisions",
-        example: { deskPath: "desk", name: "Adoption tracker" },
+        useWhen: "to document product design decisions",
+        example: { name: "Transit" },
         examples: [
           {
             args: 'create desk docs/desk --name "Adoption tracker"',

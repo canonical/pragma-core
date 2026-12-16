@@ -249,7 +249,7 @@ describe("surface conformance — capabilities ⊆ covenant (PROTECTED)", () => 
         v: "desk",
         args: ["[desk-path]"],
         // `tabs` is a multiselect: one comma-separated value flag.
-        flags: ["--name", "--tabs"],
+        flags: ["--name", "--tabs", "--with-components"],
         mutates: true,
         mcp: "create_desk",
       },

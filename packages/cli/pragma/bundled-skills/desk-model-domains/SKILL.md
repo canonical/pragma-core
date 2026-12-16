@@ -31,6 +31,10 @@ In a fresh session, orient first:
 pragma capabilities
 ```
 
+## Optional local components
+
+In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Use desk-grammar-table for verbs by entity. Set entities to an array of named nouns and verbs to objects with name, on (target IDs or names), force, key, gesture and note. Keep the native account in its default slot. Use desk-request-stack with a pre of one message per line for calls (A → B), answers (B ⇢ A) and notes. Follow the layer names with a colon and the message. See desk-assemble for setup.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator: a designer, an engineer or a product

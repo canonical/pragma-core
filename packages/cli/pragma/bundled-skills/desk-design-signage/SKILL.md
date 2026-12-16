@@ -33,6 +33,10 @@ pragma capabilities
 Use the design-system graph for the forms a sign can take: `pragma token list` for
 colours and borders, `pragma modifier list` for variants a block already has.
 
+## Optional local components
+
+In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. When a sign is bound to an action, check its key, gesture and hint against the entity and verb in desk-grammar-table. Distinguish an unbound action from an inapplicable pairing. See desk-assemble for setup.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator who owns the design. They are the

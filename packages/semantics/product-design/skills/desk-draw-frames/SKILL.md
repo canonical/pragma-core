@@ -23,6 +23,10 @@ pragma capabilities
 Use the design-system graph for what the frames are drawn with: `pragma block list`,
 `pragma block lookup <name>`, `pragma token list`.
 
+## Optional local components
+
+In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Use desk-frame for a drawing with caption and notes slots, and desk-gallery for a collection. Layout accepts wall, pairs or study. Set intrinsic dimensions on images and embedded pages. Check captions, clipping and excess space at narrow and wide sizes. See desk-assemble for setup.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator who owns the design. They are the

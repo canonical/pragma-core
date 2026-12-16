@@ -23,6 +23,10 @@ pragma capabilities
 The design-system graph holds no personas, jobs or journeys. This skill is interview
 work.
 
+## Optional local components
+
+In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Use desk-journey-map for a persona’s ordered jobs. Set journeys to objects with id, label, persona and steps of {job, frame, note}. Reuse job names for coverage. A plan chart answers a different question about dependencies. See desk-assemble for setup.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator: a designer, an engineer or a product

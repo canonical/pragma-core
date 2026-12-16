@@ -29,6 +29,10 @@ In a fresh session, orient first:
 pragma capabilities
 ```
 
+## Optional local components
+
+In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Keep every task in a tr with a unique id and space-separated data-needs. Use data-kind code, infra, design, decision, experiment or pull-request. Assign chart.kinds for local labels and symbols. Use data-state doing for in-progress work and keep the status in td.s. Add <desk-plan-chart id="tasks" for="work"></desk-plan-chart> next to a table or section with id="work". Check dependencies, table, inspector and deep links. Keep the original table readable without scripts. See desk-assemble for setup.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator: the owner of the product, or someone

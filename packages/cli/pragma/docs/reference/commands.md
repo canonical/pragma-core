@@ -474,7 +474,7 @@ pragma create component svelte src/lib/Card --dry-run  # preview the files witho
 
 Start a desk: plain HTML pages, one tab per subject of a product's design.
 
-Use when asked for one place to keep a product's design and its decisions.
+Use to document product design decisions.
 
 ```
 pragma create desk [desk-path] [options]
@@ -491,7 +491,8 @@ pragma create desk [desk-path] [options]
 | Flag | Value | Description |
 | --- | --- | --- |
 | `--name` | `<string>` | Product name. (default: My product) |
-| `--tabs` | `<value...>` | Tabs to start with (Info is always first). |
+| `--tabs` | `<value...>` | Tabs after Info. |
+| `--with-components` | — | Copy local @canonical/lit-desk. (default: false) |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.

@@ -26,6 +26,10 @@ small player with no dependencies; its own skill, `design-motion-frames`, ships 
 that package and is the reference for the cast format and the player's options. This
 skill is the method around it: which clips to make, and what each must prove.
 
+## Optional local components
+
+In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Use desk-motion-frame for trusted data-frame snapshots and one application/json scene. Supply the caption and notes slots, including a text account of the change. The component includes motion-control. Do not mount another player on the same frame. See desk-assemble for setup.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator who owns the design. They are the

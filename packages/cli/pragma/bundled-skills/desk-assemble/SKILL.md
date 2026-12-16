@@ -30,6 +30,36 @@ The design-system graph holds no desks. This skill reads and writes files. Where
 writes; without it, copy the starter. Either way nothing is built and nothing is served:
 a desk is plain files opened from disk.
 
+## Optional desk components
+
+Start with ordinary HTML. For a searchable sidebar and interactive views, run
+`pragma create desk my-desk --with-components` from a project with
+`@canonical/lit-desk` installed. Before its first release, build the library and
+run `bun link` there, then `bun link @canonical/lit-desk` in the authoring project.
+The generator copies a snapshot into vendor. Keep desk.js, desk.css and
+NOTICE.txt there together. No package manager or server is needed to read the desk.
+
+Keep the plain nav and main in every page. Add these lines after the local
+stylesheet on any additional page that uses the bundle.
+
+```html
+<link rel="stylesheet" href="vendor/desk.css">
+<script defer src="vendor/desk.js"></script>
+```
+
+The tabs are the default menu. For a custom page tree set navigationItems in
+window.desk, using label, key, url and nested items. URLs resolve from desk.js.
+Root links with children drill down. Deeper branches expand. Override mode with
+"tree" or "drill". Use presentation "ids", "groups" or "both" for numeric keys
+or presentational headings. The default is "plain". Supply entries for all pages
+when overriding the menu. Use unique URLs or keys for persistence.
+
+Keep prose on eight tracks at most. Use .desk-wide for diagrams and .desk-cards
+for collections. Keep the title and metadata inside the page header. Use the
+existing CSS variables or override Pragma tokens locally. No global stylesheet
+is needed. To use one element in a bundled project, import only its module,
+for example `import "@canonical/lit-desk/Frame"`.
+
 ## Working mode: assistant to a design authority
 
 Most of the time this skill runs with an operator: a designer, an engineer or a product

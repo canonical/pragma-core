@@ -281,3 +281,34 @@ th {
     margin-bottom: 8px;
   }
 }
+
+/* Let the canvas width decide how much room each section has. */
+.desk-scaffold {
+  --color-text: var(--desk-ink);
+  --color-text-muted: var(--desk-quiet);
+  --color-background: var(--desk-paper);
+  --color-background-container: var(--desk-panel);
+  --color-text-link: var(--desk-mark);
+  --color-border-muted: var(--desk-rule);
+}
+.desk-scaffold
+  .desk-grid
+  > main
+  > :is(.desk-wide, section:has(.desk-scroll, svg)) {
+  grid-column: 1 / -1;
+}
+.desk-scaffold .desk-page > header > .desk-purpose,
+.desk-scaffold .desk-page > header > .desk-filled {
+  grid-column: 1 / span 8;
+}
+@container (min-width: 1376px) {
+  .desk-scaffold .desk-page > header > .desk-filled {
+    grid-column: -5 / -1;
+  }
+}
+.desk-scaffold .desk-page {
+  overflow-wrap: anywhere;
+}
+.desk-scaffold .desk-page > section > * {
+  min-width: 0;
+}

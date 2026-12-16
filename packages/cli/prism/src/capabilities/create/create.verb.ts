@@ -304,7 +304,12 @@ export async function runCreate(
       onLog: (_level, message) => process.stderr.write(`${message}\n`),
       signal,
     };
-    return summon.execute(generator, { prompt, params: answers, signal });
+    return summon.execute(generator, {
+      prompt,
+      params: answers,
+      cwd: rt.cwd,
+      signal,
+    });
   }
 
   // The ONE interaction decision (R2) — the same function, over the same five
@@ -365,6 +370,7 @@ export async function runCreate(
     return summon.execute(generator, {
       prompt: session.promptHandler,
       params: answers,
+      cwd: rt.cwd,
       signal,
     });
   }
@@ -382,7 +388,12 @@ export async function runCreate(
     onLog: (_level, message) => process.stderr.write(`${message}\n`),
     signal,
   };
-  return summon.execute(generator, { prompt, params: answers, signal });
+  return summon.execute(generator, {
+    prompt,
+    params: answers,
+    cwd: rt.cwd,
+    signal,
+  });
 }
 
 /**

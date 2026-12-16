@@ -8,6 +8,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -96,7 +97,7 @@ const prompts: PromptDefinition[] = [
   {
     name: "tabs",
     type: "multiselect",
-    message: "Tabs to start with (Info is always first):",
+    message: "Tabs after Info:",
     choices: [
       { label: "journeys - personas, jobs and journeys", value: "journeys" },
       { label: "domain - the domain model", value: "domain" },
@@ -109,6 +110,15 @@ const prompts: PromptDefinition[] = [
       { label: "studio - rounds of open explorations", value: "studio" },
     ],
     default: ["journeys", "domain", "frames", "studio"],
+    group: "Desk",
+  },
+  {
+    name: "withComponents",
+    // Flag only. Existing complete batch invocations must stay complete.
+    when: () => false,
+    type: "confirm",
+    message: "Copy local @canonical/lit-desk?",
+    default: false,
     group: "Desk",
   },
 ];
@@ -154,23 +164,58 @@ const withList = (
     `window.desk = ${JSON.stringify(manifest(name, tabs), null, 2)};`,
   );
 
+/** Resolve from the author's project, even when the CLI is installed globally. */
+function deskAssets(directory: string) {
+  const local = createRequire(path.resolve(directory, "package.json"));
+  const dist = path.dirname(local.resolve("@canonical/lit-desk/desk.css"));
+  return ["desk.js", "desk.css", "NOTICE.txt"].map((file) => ({
+    file,
+    content: readFileSync(path.join(dist, file), "utf8"),
+  }));
+}
+
 function generateFiles(
   dir: string,
   name: string,
   tabs: TabDeclaration[],
+  withComponents = false,
+  cwd = process.cwd(),
 ): Task<void> {
+  let assets: ReturnType<typeof deskAssets> = [];
+  if (withComponents) {
+    try {
+      assets = deskAssets(cwd);
+    } catch (error) {
+      return fail({
+        code: "DESK_COMPONENTS_MISSING",
+        message:
+          "Build and link @canonical/lit-desk in the current project or omit --with-components. " +
+          String(error),
+      });
+    }
+  }
   const write = (file: string, vars: Record<string, unknown> = {}) => {
     const loaded = load(file);
     return template({
       source: loaded.source,
       content: loaded.content,
       dest: path.join(dir, file.replace(/\.ejs$/, "")),
-      vars,
+      vars: { ...vars, withComponents },
     });
   };
   const page = load("tab.html.ejs");
   return sequence_([
     mkdir(dir),
+    ...(assets.length
+      ? [
+          mkdir(path.join(dir, "vendor")),
+          ...assets.map(({ file, content }) =>
+            writeFile(path.join(dir, "vendor", file), content, {
+              verbatim: true,
+            }),
+          ),
+        ]
+      : []),
     writeFile(
       path.join(dir, "desk.js"),
       withList(load("desk.js").content, name, tabs),
@@ -183,7 +228,7 @@ function generateFiles(
         source: page.source,
         content: page.content,
         dest: path.join(dir, tab.file),
-        vars: { name, tab },
+        vars: { name, tab, withComponents },
       }),
     ),
   ]);
@@ -197,8 +242,7 @@ export const generator: GeneratorDefinition<DeskAnswers> = {
   meta: {
     name: "desk",
     displayName: PACKAGE_NAME,
-    description:
-      "Generate a desk: a folder of plain HTML pages, one per tab, that a product's people and agents both read",
+    description: "Create a product desk with one HTML page per tab",
     version: packageVersion(),
     help: `Generate a desk for a product's design.
 
@@ -227,6 +271,10 @@ TABS (--tabs, comma-separated; Info is always there):
   ladder    the work in lanes of pull requests   (desk-plan-ladder)
   studio    rounds of open explorations          (desk-run-studio)
 
+Use --with-components to copy a locally installed or linked @canonical/lit-desk
+build into vendor/ for a searchable sidebar and optional interactive views.
+No packages are fetched. Omit the flag for plain HTML tabs.
+
 The desk opens from disk: open index.html. Fill a tab with its skill
 (\`pragma skill lookup desk-map-journeys\`); keep the desk with desk-assemble.`,
     examples: [
@@ -239,7 +287,7 @@ The desk opens from disk: open index.html. Fill a tab with its skill
 
   prompts,
 
-  generate: (answers) => {
+  generate: (answers, cwd) => {
     const deskPath = answers.deskPath.trim().replace(/\/+$/, "");
     const name = answers.name.trim();
     const chosen = new Set<DeskTab>(answers.tabs ?? []);
@@ -259,7 +307,7 @@ The desk opens from disk: open index.html. Fill a tab with its skill
       }
       return sequence_([
         info(`Creating the desk of ${name}: ${deskPath}`),
-        generateFiles(deskPath, name, tabs),
+        generateFiles(deskPath, name, tabs, answers.withComponents, cwd),
         info(""),
         info("Open it from disk:"),
         info(`  ${path.join(deskPath, "index.html")}`),
