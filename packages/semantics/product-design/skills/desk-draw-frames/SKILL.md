@@ -23,9 +23,15 @@ pragma capabilities
 Use the design-system graph for what the frames are drawn with: `pragma block list`,
 `pragma block lookup <name>`, `pragma token list`.
 
-## Optional local components
+## Optional desk components
 
-In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Use desk-frame for a drawing with caption and notes slots, and desk-gallery for a collection. Layout accepts wall, pairs or study. Set intrinsic dimensions on images and embedded pages. Check captions, clipping and excess space at narrow and wide sizes. See desk-assemble for setup.
+When drawing the frame gallery, check the page for the element or its
+runtime and the project for an installed or linked `@canonical/lit-desk`.
+Reuse it automatically when available. If missing, offer to install
+`@canonical/lit-desk` for the frame gallery and wait for consent before installing.
+Keep the HTML fallback in every case. Respect a plain HTML choice across the desk.
+
+Use desk-frame for a drawing with caption and notes slots, and desk-gallery for a collection. Layout accepts wall, pairs or study. Set intrinsic dimensions on images and embedded pages. Check captions, clipping and excess space at narrow and wide sizes. See `desk-assemble` for installation and integration.
 
 ## Working mode: assistant to a design authority
 

@@ -189,7 +189,7 @@ function generateFiles(
       return fail({
         code: "DESK_COMPONENTS_MISSING",
         message:
-          "Build and link @canonical/lit-desk in the current project or omit --with-components. " +
+          "Install or link @canonical/lit-desk in the current project or omit --with-components. " +
           String(error),
       });
     }

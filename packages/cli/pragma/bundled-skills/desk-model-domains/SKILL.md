@@ -31,9 +31,15 @@ In a fresh session, orient first:
 pragma capabilities
 ```
 
-## Optional local components
+## Optional desk components
 
-In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Use desk-grammar-table for verbs by entity. Set entities to an array of named nouns and verbs to objects with name, on (target IDs or names), force, key, gesture and note. Keep the native account in its default slot. Use desk-request-stack with a pre of one message per line for calls (A → B), answers (B ⇢ A) and notes. Follow the layer names with a colon and the message. See desk-assemble for setup.
+When drawing the interactive grammar table or layer view, check the page for the element or its
+runtime and the project for an installed or linked `@canonical/lit-desk`.
+Reuse it automatically when available. If missing, offer to install
+`@canonical/lit-desk` for the interactive grammar table or layer view and wait for consent before installing.
+Keep the HTML fallback in every case. Respect a plain HTML choice across the desk.
+
+Use desk-grammar-table for verbs by entity. Set entities to an array of named nouns and verbs to objects with name, on (target IDs or names), force, key, gesture and note. Keep the native account in its default slot. Use desk-layer-stack for a model explained through successive layers. Use desk-request-stack with a pre of one message per line for calls (A → B), answers (B ⇢ A) and notes. Follow the layer names with a colon and the message. See `desk-assemble` for installation and integration.
 
 ## Working mode: assistant to a design authority
 

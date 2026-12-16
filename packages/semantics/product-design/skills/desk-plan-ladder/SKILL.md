@@ -29,9 +29,22 @@ In a fresh session, orient first:
 pragma capabilities
 ```
 
-## Optional local components
+## Optional desk components
 
-In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Keep every task in a tr with a unique id and space-separated data-needs. Use data-kind code, infra, design, decision, experiment or pull-request. Assign chart.kinds for local labels and symbols. Use data-state doing for in-progress work and keep the status in td.s. Add <desk-plan-chart id="tasks" for="work"></desk-plan-chart> next to a table or section with id="work". Check dependencies, table, inspector and deep links. Keep the original table readable without scripts. See desk-assemble for setup.
+When adding a plan to any desk, check for a loaded plan chart, a shared runtime
+or an installed or linked `@canonical/lit-desk`. Use the chart automatically
+when available. Otherwise, offer to install it once for the desk and wait for
+consent. If the author prefers plain HTML, keep that choice for later rounds.
+
+Keep the HTML table as the single source of truth and fallback. Give each row
+a unique ID and space-separated `data-needs`. Use `data-band` for workstreams,
+`data-period` for releases and `data-kind` for code, infra, design, decision,
+experiment or pull-request. Override labels and symbols with `chart.kinds`.
+Mark work in progress with `data-state="doing"` and keep readable status in `td.s`.
+
+Place `<desk-plan-chart id="tasks" for="work"></desk-plan-chart>` beside the
+table or section with `id="work"`. Check dependencies, inspector and deep links,
+then read the table with scripts disabled. See `desk-assemble` for setup.
 
 ## Working mode: assistant to a design authority
 

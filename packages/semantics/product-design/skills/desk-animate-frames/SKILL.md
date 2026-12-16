@@ -26,9 +26,15 @@ small player with no dependencies; its own skill, `design-motion-frames`, ships 
 that package and is the reference for the cast format and the player's options. This
 skill is the method around it: which clips to make, and what each must prove.
 
-## Optional local components
+## Optional desk components
 
-In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Use desk-motion-frame for trusted data-frame snapshots and one application/json scene. Supply the caption and notes slots, including a text account of the change. The component includes motion-control. Do not mount another player on the same frame. See desk-assemble for setup.
+When drawing motion controls, check the page for the element or its
+runtime and the project for an installed or linked `@canonical/lit-desk`.
+Reuse it automatically when available. If missing, offer to install
+`@canonical/lit-desk` for motion controls and wait for consent before installing.
+Keep the HTML fallback in every case. Respect a plain HTML choice across the desk.
+
+Use desk-motion-frame for trusted data-frame snapshots and one application/json scene. Supply the caption and notes slots, including a text account of the change. The component includes motion-control. Do not mount another player on the same frame. See `desk-assemble` for installation and integration.
 
 ## Working mode: assistant to a design authority
 

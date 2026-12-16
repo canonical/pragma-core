@@ -24,9 +24,15 @@ pragma capabilities
 The design-system graph holds no rounds. Use it for the blocks and tokens the
 explorations are drawn with (`pragma block list`, `pragma token list`).
 
-## Optional local components
+## Optional desk components
 
-In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. Embed drawings with desk-frame or desk-motion-frame in a desk-gallery. Keep standalone rounds and full-size links intact. Check the combined page from disk and preserve the ledger and existing fragment IDs. See desk-assemble for setup.
+When drawing the studio gallery, check the page for the element or its
+runtime and the project for an installed or linked `@canonical/lit-desk`.
+Reuse it automatically when available. If missing, offer to install
+`@canonical/lit-desk` for the studio gallery and wait for consent before installing.
+Keep the HTML fallback in every case. Respect a plain HTML choice across the desk.
+
+Embed drawings with desk-frame or desk-motion-frame in a desk-gallery. Keep standalone rounds and full-size links intact. Check the combined page from disk and preserve the ledger and existing fragment IDs. See `desk-assemble` for installation and integration.
 
 ## Working mode: assistant to a design authority
 

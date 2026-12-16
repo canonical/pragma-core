@@ -33,9 +33,15 @@ pragma capabilities
 Use the design-system graph for the forms a sign can take: `pragma token list` for
 colours and borders, `pragma modifier list` for variants a block already has.
 
-## Optional local components
+## Optional desk components
 
-In a desk generated with `--with-components`, keep the HTML fallback and reuse the bundled elements. When a sign is bound to an action, check its key, gesture and hint against the entity and verb in desk-grammar-table. Distinguish an unbound action from an inapplicable pairing. See desk-assemble for setup.
+When drawing the action and entity matrix, check the page for the element or its
+runtime and the project for an installed or linked `@canonical/lit-desk`.
+Reuse it automatically when available. If missing, offer to install
+`@canonical/lit-desk` for the action and entity matrix and wait for consent before installing.
+Keep the HTML fallback in every case. Respect a plain HTML choice across the desk.
+
+When a sign is bound to an action, check its key, gesture and hint against the entity and verb in desk-grammar-table. Distinguish an unbound action from an inapplicable pairing. See `desk-assemble` for installation and integration.
 
 ## Working mode: assistant to a design authority
 

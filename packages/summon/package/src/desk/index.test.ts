@@ -268,7 +268,7 @@ describe("optional local components", () => {
         }),
       );
       writeFileSync(path.join(dist, "desk.css"), "/* CSS */");
-      expect(run).toThrow(/Build and link/);
+      expect(run).toThrow(/Install or link/);
       writeFileSync(path.join(dist, "desk.js"), "// JS");
       writeFileSync(path.join(dist, "NOTICE.txt"), "Notice");
       const writes = run().effects.filter(
