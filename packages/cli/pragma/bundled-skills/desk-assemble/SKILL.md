@@ -150,6 +150,8 @@ two agents never edit the same page at once. A page's sections carry `id`s, so
 
 The pages link `desk.css` and load `desk.js` beside them, so the desk opens from disk
 with a double-click and publishes as plain files. **There is no build and no server.**
+While working, a static server that reloads on change is handy; use one that serves the
+files as they are and bundles nothing.
 A page opened from disk cannot fetch a JSON file, but it can load a script, so the list
 of tabs lives in `desk.js` and every page draws its line of tabs from it. A page that
 carries data of its own keeps it in a data block (`<script type="application/json">`)
@@ -320,7 +322,8 @@ from disk, and it has no build to read it beforehand.
 A desk is the same folder wherever it is made. Where it sits among numbered records,
 such as a context topic's exhibits, name its folder the way they are numbered when you
 create it (`pragma create desk exhibits/03.desk`). Its `README.md` carries a `title`, so
-it reads as one more exhibit.
+it reads as one more exhibit. Where the folder keeps a `log.md` for contributors' notes,
+add a line to it when you change the desk.
 
 ## The five steps
 
