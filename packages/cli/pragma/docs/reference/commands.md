@@ -492,7 +492,8 @@ pragma create context [context-path] [options]
 | --- | --- | --- |
 | `--name` | `<string>` | Collection name. (default: My product) |
 | `--topic` | `<string>` | First topic. (default: Product foundations) |
-| `--install` | — | Install shared desk components with npm. (default: false) |
+| `--plain` | — | Use local HTML and CSS only. (default: false) |
+| `--local` | — | Use npm-installed reading tools. (default: false) |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
@@ -502,7 +503,7 @@ pragma create context [context-path] [options]
 
 ```bash
 pragma create context transit-context --name "Transit" --topic "Route planning"
-pragma create context product-context --install
+pragma create context product-context --local
 ```
 
 ### pragma create desk
@@ -527,7 +528,8 @@ pragma create desk [desk-path] [options]
 | --- | --- | --- |
 | `--name` | `<string>` | Product name. (default: My product) |
 | `--tabs` | `<value...>` | Tabs after Info. |
-| `--with-components` | — | Copy local @canonical/lit-desk. (default: false) |
+| `--plain` | — | Use local HTML and CSS only. (default: false) |
+| `--local` | — | Use npm-installed reading tools. (default: false) |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
@@ -536,7 +538,7 @@ pragma create desk [desk-path] [options]
 **Examples**
 
 ```bash
-pragma create desk docs/desk --name "Adoption tracker"  # Info, with journeys, domain, frames and studio, each empty and saying what fills it
+pragma create desk docs/desk --name "Adoption tracker"  # Four files with pinned CDN reading tools. Use --plain for HTML and CSS only.
 pragma create desk desk --tabs journeys,domain,studio
 ```
 

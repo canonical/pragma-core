@@ -7,7 +7,7 @@ The package holds skills and the files they start from. It carries no ontology: 
 ## Start a collection
 
 Run `pragma create context transit-context --name "Transit" --topic "Route planning" --yes`.
-Open `transit-context/desks/index.html` from disk. Add `--install` to install
+Open `transit-context/desks/index.html` from disk. Add `--local` to declare
 the optional shared components. Use `desk-context` to maintain the repository
 and `desk-assemble` for each desk.
 
@@ -37,13 +37,13 @@ pragma skill lookup desk-assemble
 ## How the skills fit together
 
 - **A tab stands alone.** Every skill's page opens by itself, from disk. No skill needs a desk; without one, it writes its page wherever the operator says.
-- **A skill finds the desk.** A desk exists where a file named `desk.js` sets `window.desk` with a `tabs` list. A skill that finds one reads Info and its own tab's head first, adds its tab to the list if it is new, and writes its page.
+- **A skill finds the desk.** A desk exists where `desk.js` declares `navigationItems` or a plain desk links its pages in native navigation. A skill that finds one reads Info and its own tab's head first, adds its tab to the list if it is new, and writes its page.
 - **Every tab explains itself.** A tab opens with a head that says what it is for, how far it is (`empty`, `draft`, `settled`) and who fills it, even before it holds anything. Each skill declares its tab's words once, in `tab.json` beside its `SKILL.md`.
 - **Info keeps the rulings.** Every decision has an identifier and a state (`ruled`, `proposed`, `open`), so the next session can cite it and the next agent can read where things stand.
-- **One list orders the tabs.** The order of `tabs` in `desk.js` is the order of the tabs. Info is first and the studio last; a new tab lands by its skill's rank. A product adds tabs of its own about anything.
+- **One list orders the tabs.** The order of `navigationItems` in `desk.js` is the order of the tabs. Info is first and the studio last; a new tab lands by its skill's rank. A product adds tabs of its own about anything.
 - **The studio commits to nothing.** What is drawn in a round reaches the frames only once it is ruled.
 
-- **No build, no server.** A desk is plain files: every page loads `desk.js` beside it and draws its line of tabs from the list there, so it opens from disk with a double-click.
+- **No build, no server.** A desk is plain files: open index.html from disk. The default uses pinned CDN references. Use `--plain` for local HTML and CSS only.
 
 `skills/desk-assemble/starter/` is a complete desk to start from. `desk.schema.json` describes its list of tabs, and `tab.schema.json` what each skill declares about its tab.
 

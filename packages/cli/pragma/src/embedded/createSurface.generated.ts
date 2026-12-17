@@ -310,11 +310,18 @@ export const generatorSurface: GeneratorSurface = {
           "group": "Context"
         },
         {
-          "name": "install",
+          "name": "plain",
           "type": "confirm",
-          "message": "Install shared desk components with npm?",
+          "message": "Use local HTML and CSS only?",
           "default": false,
-          "group": "Context"
+          "conditional": true
+        },
+        {
+          "name": "local",
+          "type": "confirm",
+          "message": "Use npm-installed reading tools?",
+          "default": false,
+          "conditional": true
         }
       ]
     },
@@ -343,12 +350,7 @@ export const generatorSurface: GeneratorSurface = {
           "name": "tabs",
           "type": "multiselect",
           "message": "Tabs after Info:",
-          "default": [
-            "journeys",
-            "domain",
-            "frames",
-            "studio"
-          ],
+          "default": [],
           "choices": [
             {
               "label": "journeys - personas, jobs and journeys",
@@ -390,11 +392,17 @@ export const generatorSurface: GeneratorSurface = {
           "group": "Desk"
         },
         {
-          "name": "withComponents",
+          "name": "plain",
           "type": "confirm",
-          "message": "Copy local @canonical/lit-desk?",
+          "message": "Use local HTML and CSS only?",
           "default": false,
-          "group": "Desk",
+          "conditional": true
+        },
+        {
+          "name": "local",
+          "type": "confirm",
+          "message": "Use npm-installed reading tools?",
+          "default": false,
           "conditional": true
         }
       ]
@@ -765,10 +773,15 @@ export const generatorSurface: GeneratorSurface = {
         "takesValue": true,
         "kebabName": "topic"
       },
-      "install": {
-        "flag": "--install",
+      "plain": {
+        "flag": "--plain",
         "takesValue": false,
-        "kebabName": "install"
+        "kebabName": "plain"
+      },
+      "local": {
+        "flag": "--local",
+        "takesValue": false,
+        "kebabName": "local"
       }
     },
     "desk": {
@@ -787,10 +800,15 @@ export const generatorSurface: GeneratorSurface = {
         "takesValue": true,
         "kebabName": "tabs"
       },
-      "withComponents": {
-        "flag": "--with-components",
+      "plain": {
+        "flag": "--plain",
         "takesValue": false,
-        "kebabName": "with-components"
+        "kebabName": "plain"
+      },
+      "local": {
+        "flag": "--local",
+        "takesValue": false,
+        "kebabName": "local"
       }
     },
     "package": {

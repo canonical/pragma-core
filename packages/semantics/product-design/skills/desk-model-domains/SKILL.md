@@ -5,7 +5,8 @@ description: Model an application's domains, paths, views and layouts from its p
 
 # Model Domains
 
-When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+Keep the existing delivery mode. In a collection follow `desk-context` and link new plans from All plans.
+For visualisations replace `dist/reading.js` with `dist/desk.js` at the same pin or local path. Load one bundle. Preserve HTML fallback content.
 
 Decide how an application is organised: its domains, its paths, its views and the
 layout of each view. The input is the output of `desk-map-journeys`: personas, jobs and
@@ -122,10 +123,9 @@ guess, and never change earlier output on a guess.**
 | **New application** | Lay out several designs from the jobs alone. | Change only what the request touches. |
 | **Existing application** | Today's routes are the first design in the comparison. | Also report where today's routes and the earlier views have drifted apart. |
 
-**Is there a desk?** One exists where a file named `desk.js` sets `window.desk`
-with a `tabs` list. If so, read its Info tab and the head of this tab first: they say
+**Is there a desk?** One exists where `desk.js` declares `navigationItems` or a plain desk links its pages in native navigation. If so, read its Info tab and the head of this tab first: they say
 what is ruled and how far the tab is. The page is the desk's `domain` tab: if it is new,
-add it to the list in `desk.js` and start its page from this skill's `tab.json`;
+add it to navigationItems or the plain navigation and start its page from this skill's `tab.json`;
 write the page under its head, set the head's state, and add what the owner rules
 to Info. Nothing needs building. If there is no desk, the page stands alone, as it
 always can.

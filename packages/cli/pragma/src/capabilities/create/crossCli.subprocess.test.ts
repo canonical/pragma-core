@@ -84,7 +84,7 @@ const FIXTURES: readonly CrossCliFixture[] = [
       contextPath: "transit-context",
       name: "Transit",
       topic: "Route planning",
-      install: false,
+      local: true,
     },
   },
   {

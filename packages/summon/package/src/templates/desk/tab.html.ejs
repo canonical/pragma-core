@@ -1,30 +1,17 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><%= name %> · <%= tab.title %></title>
-<link rel="stylesheet" href="desk.css"><% if (collection) { %>
-<link rel="icon" href="../../../../desks/favicon.svg">
-<link rel="stylesheet" href="../../../../desks/collection.css">
-<link rel="stylesheet" href="../../../../desks/runtime/desk.css">
-<script defer src="../../../../desks/runtime/desk.js"></script>
-<script defer src="../../../../desks/shell.js"></script><% } else if (withComponents) { %>
-<link rel="stylesheet" href="vendor/desk.css">
-<script defer src="vendor/desk.js"></script><% } %>
-</head>
-<body>
-<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
-<script src="desk.js"></script>
-<main class="desk-page">
 
-<header data-desk-tab="<%= tab.id %>" data-desk-state="empty" data-desk-skill="<%= tab.skill %>">
-  <h1><%= tab.title %></h1>
-  <p class="desk-purpose"><%= tab.purpose %></p>
-  <p class="desk-filled"><span class="desk-state">empty</span> Filled by <code><%= tab.skill %></code>, from <%= tab.filledFrom %>.</p>
+<header>
+  <hgroup>
+    <h1><%= tab.title %></h1>
+    <p><%= tab.purpose %></p>
+  </hgroup>
+  <dl>
+    <div><dt>Status</dt><dd><strong>Empty</strong></dd></div>
+    <div><dt>Skill</dt><dd><code><%= tab.skill %></code></dd></div>
+    <div><dt>Sources</dt><dd><%= tab.filledFrom %></dd></div>
+  </dl>
 </header>
 
-<section class="desk-empty">
+<section>
   <strong><%= tab.empty.headline %></strong>
   <span><%= tab.empty.until %></span>
 </section>

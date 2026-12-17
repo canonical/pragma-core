@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { dryRunWith } from "@canonical/task";
 import { describe, expect, it } from "vitest";
-import { PRAGMA_WEB_VERSION } from "../shared/index.js";
 import { type ContextAnswers, generator } from "./index.js";
 
 const answers: ContextAnswers = {
@@ -25,33 +24,51 @@ function preview(overrides: Partial<ContextAnswers> = {}, exists = false) {
   ).effects;
 }
 describe("context generator", () => {
-  it("keeps every page local and reserves installation for opt-in", () => {
+  it("uses one installation for nested pages and native links in plain mode", () => {
+    const file = (mode: Partial<ContextAnswers>, target: string) => {
+      const match = preview(mode).find(
+        (e) => e._tag === "WriteFile" && e.path.endsWith(target),
+      );
+      if (match?._tag !== "WriteFile") throw Error("Missing " + target);
+      return match.content;
+    };
+    expect(file({ local: true }, "studio.html")).toContain(
+      "../../../../desks/node_modules/@canonical/lit-desk/dist/reading.js",
+    );
+    for (const mode of [{}, { local: true }]) {
+      expect(file(mode, "studio.html")).toContain(
+        'href="../../../../desks/index.html"',
+      );
+      expect(file(mode, "desks/index.html")).toContain('href="plans.html"');
+    }
+    const plain = file({ plain: true }, "studio.html");
+    expect(plain).toContain('href="../../../../desks/index.html"');
+    expect(plain).not.toContain("<script");
+    expect(file({}, "desks/desk.js")).toContain(
+      "../topics/001.route-planning/exhibits/01.desk/favicon.svg",
+    );
+    expect(() => preview({ plain: true, local: true })).toThrow(/either/);
+  });
+  it("uses the shared delivery model and reserves installation for opt-in", () => {
     const effects = preview();
     const files = new Map<string, string>();
     for (const action of effects) {
       if (action._tag === "WriteFile") files.set(action.path, action.content);
     }
     expect(effects.filter((e) => e._tag === "Exec")).toEqual([]);
+    expect(files.get("transit/desks/index.html")).toContain("cdn.jsdelivr.net");
     expect(
-      preview({ install: true }).filter((e) => e._tag === "Exec"),
-    ).toHaveLength(1);
-    expect(
-      [...files.keys()].some((p) =>
-        /\/(vendor|runtime|node_modules)\//.test(p),
+      preview({ local: true }).some(
+        (e) =>
+          e._tag === "WriteFile" && e.path === "transit/desks/package.json",
       ),
-    ).toBe(false);
-    expect(
-      JSON.parse(files.get("transit/desks/package.json") ?? "{}").dependencies[
-        "@canonical/lit-desk"
-      ],
-    ).toBe(PRAGMA_WEB_VERSION);
+    ).toBe(true);
     expect(files.get("transit/desks/index.html")).toContain(
       "Transit &amp; Rail",
     );
     const desk = "transit/topics/001.route-planning/exhibits/01.desk/";
     for (const file of ["index.html", "studio.html", "ladder.html"]) {
-      expect(files.get(desk + file)).toContain("../../../../desks/shell.js");
-      expect(files.get("transit/desks/pages.html")).toContain(file);
+      expect(files.get(desk + file)).toContain("desk.js");
     }
   });
   it("refuses overwrites and invalid input", () => {
@@ -59,7 +76,7 @@ describe("context generator", () => {
     expect(() => preview({ contextPath: "../outside" })).toThrow(/relative/);
     expect(() => preview({ topic: "  " })).toThrow(/non-empty/);
   });
-  it("validates a fresh checkout and reports unlisted exhibits without replacing hand edits", () => {
+  it("validates a fresh checkout and reports missing links without replacing hand edits", () => {
     const temp = mkdtempSync(join(tmpdir(), "summon-context-"));
     try {
       for (const action of preview()) {
@@ -85,8 +102,8 @@ describe("context generator", () => {
       expect(run("index").status).toBe(0);
       expect(readFileSync(home, "utf8")).toContain("curated");
       expect(run("check").status).toBe(0);
-      writeFileSync(join(next, "prototype.html"), "<h1>Search</h1>");
-      expect(run("check").stderr).toContain("missing from All pages");
+      writeFileSync(home, '<a href="missing.html">Broken</a>', { flag: "a" });
+      expect(run("check").stderr).toContain("Missing desks/missing.html");
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }

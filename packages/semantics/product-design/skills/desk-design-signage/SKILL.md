@@ -5,7 +5,8 @@ description: Define a product's signage, the small fixed set of signs (a colour,
 
 # Design Signage
 
-When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+Keep the existing delivery mode. In a collection follow `desk-context` and link new plans from All plans.
+For visualisations replace `dist/reading.js` with `dist/desk.js` at the same pin or local path. Load one bundle. Preserve HTML fallback content.
 
 Write down the signs a product uses and what each one means. A sign is anything a
 reader learns once and then reads everywhere: a colour that means "this is what the
@@ -106,10 +107,9 @@ Work out three things before step 1, and say what you took them to be in one lin
   list.
 - **Are there frames?** Signs are read off what is drawn. With no frames, the register
   can only hold intentions; say so.
-- **Is there a desk?** One exists where a file named `desk.js` sets `window.desk`
-  with a `tabs` list. If so, read its Info tab and the head of this tab first: they say
+- **Is there a desk?** One exists where `desk.js` declares `navigationItems` or a plain desk links its pages in native navigation. If so, read its Info tab and the head of this tab first: they say
   what is ruled and how far the tab is. The register is the desk's `signage` tab: if it is new,
-  add it to the list in `desk.js` and start its page from this skill's `tab.json`;
+  add it to navigationItems or the plain navigation and start its page from this skill's `tab.json`;
   write the page under its head, set the head's state, and add what the owner rules
   to Info. Nothing needs building. If there is no desk, the register stands alone, as it
   always can.

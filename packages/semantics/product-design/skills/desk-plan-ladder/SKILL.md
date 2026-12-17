@@ -5,7 +5,8 @@ description: Plan how a product gets built as a ladder of lanes and pull request
 
 # Plan the Ladder
 
-When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+Keep the existing delivery mode. In a collection follow `desk-context` and link new plans from All plans.
+For visualisations replace `dist/reading.js` with `dist/desk.js` at the same pin or local path. Load one bundle. Preserve HTML fallback content.
 
 Plan how a product gets built: the work in order, as lanes, and in each lane the
 pull requests that climb it. This is the ladder. Every rung has a card that says what it
@@ -124,11 +125,10 @@ line.
 **When in doubt about create or update, ask in one plain line with two options. Never
 guess, and never change an earlier ladder on a guess.**
 
-**Is there a desk?** One exists where a file named `desk.js` sets `window.desk` with a
-`tabs` list. If so, read its Info tab and the head of this tab first: they say what is
+**Is there a desk?** One exists where `desk.js` declares `navigationItems` or a plain desk links its pages in native navigation. If so, read its Info tab and the head of this tab first: they say what is
 ruled and how far the tab is. Read the Domain model and Blocks tabs too: the views and
 the blocks are what most rungs build. The page is the desk's `ladder` tab: if it is new,
-add it to the list in `desk.js` and start its page from this skill's `tab.json`; write
+add it to navigationItems or the plain navigation and start its page from this skill's `tab.json`; write
 the page under its head, set the head's state, and add what the owner rules to Info.
 Nothing needs building. If there is no desk, the page stands alone, as it always can.
 

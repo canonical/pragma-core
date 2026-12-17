@@ -8,7 +8,6 @@
  */
 
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -109,144 +108,176 @@ const prompts: PromptDefinition[] = [
       { label: "ladder - the work in lanes of pull requests", value: "ladder" },
       { label: "studio - rounds of open explorations", value: "studio" },
     ],
-    default: ["journeys", "domain", "frames", "studio"],
+    default: [],
     group: "Desk",
   },
-  {
-    name: "withComponents",
-    // Flag only. Existing complete batch invocations must stay complete.
-    when: () => false,
-    type: "confirm",
-    message: "Copy local @canonical/lit-desk?",
-    default: false,
-    group: "Desk",
-  },
+  ...deliveryPrompts(),
 ];
 
-// =============================================================================
-// Generation
-// =============================================================================
+export type Delivery = Pick<DeskAnswers, "plain" | "local">;
 
-/** The desk's list: Info, then the chosen tabs in the order their ranks give. */
-const manifest = (name: string, tabs: TabDeclaration[]) => ({
-  name,
-  tabs: [
-    { id: "info", title: "Info", file: "index.html", kind: "desk" },
-    ...tabs.map((tab) => ({
-      id: tab.id,
-      title: tab.title,
-      file: tab.file,
-      kind: tab.kind,
-      skill: tab.skill,
-    })),
-  ],
-  archive: [],
-});
-
-/** Where the list sits in desk.js: plain JSON between `window.desk =` and the closing `};`. */
-const LIST = /^window\.desk = \{[\s\S]*?\n\};$/m;
-
-/**
- * The starter's desk.js with this desk's list in place of the starter's.
- *
- * @param script - The starter's desk.js.
- * @param name - The product's name.
- * @param tabs - The chosen tabs, in order.
- * @returns The desk.js to write.
- */
-const withList = (
-  script: string,
-  name: string,
-  tabs: TabDeclaration[],
-): string =>
-  script.replace(
-    LIST,
-    () => `window.desk = ${JSON.stringify(manifest(name, tabs), null, 2)};`,
-  );
-
-/** Resolve from the author's project, even when the CLI is installed globally. */
-function deskAssets(directory: string) {
-  const local = createRequire(path.resolve(directory, "package.json"));
-  const dist = path.dirname(local.resolve("@canonical/lit-desk/desk.css"));
-  return ["desk.js", "desk.css", "NOTICE.txt"].map((file) => ({
-    file,
-    content: readFileSync(path.join(dist, file), "utf8"),
-  }));
+export function deliveryPrompts(): PromptDefinition[] {
+  return [
+    {
+      name: "plain",
+      type: "confirm",
+      message: "Use local HTML and CSS only?",
+      when: () => false,
+      default: false,
+    },
+    {
+      name: "local",
+      type: "confirm",
+      message: "Use npm-installed reading tools?",
+      when: () => false,
+      default: false,
+    },
+  ];
 }
 
-/** Generate an autonomous desk with optional links to its collection. */
+// Release gate: check both assets on npm and jsDelivr before publishing the generators.
+const readingVersion = () => {
+  const version = process.env.PRAGMA_DESK_VERSION ?? "0.52.0";
+  if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))
+    throw new Error("PRAGMA_DESK_VERSION must pin an exact version");
+  return version;
+};
+export function deliveryInfo({ local, plain }: Delivery, dir: string) {
+  return info(
+    plain
+      ? "Plain HTML and CSS."
+      : local
+        ? `Install the pinned styles and controls once: npm install --prefix "${dir}"`
+        : `Reading tools and styles load from cdn.jsdelivr.net at version ${readingVersion()}. Use --local for npm or --plain for no network.`,
+  );
+}
+
+type Link = {
+  key: string;
+  label: string;
+  url: string;
+  icon?: string;
+  items?: Link[];
+  mode?: "tree";
+};
+export function deskFiles(
+  dir: string,
+  name: string,
+  links: Link[],
+  delivery: Delivery,
+  collection = false,
+) {
+  const version = readingVersion();
+  const modules =
+    (collection ? "../../../../desks/" : "") + "node_modules/@canonical/";
+  const asset = (pkg: string, file: string) =>
+    delivery.local
+      ? `${modules}${pkg}/${file}`
+      : `https://cdn.jsdelivr.net/npm/@canonical/${pkg}@${version}/${file}`;
+  const icon = "favicon.svg";
+  const manifest = { name, icon, navigationItems: links };
+  const script = `const desk = ${JSON.stringify(manifest, null, 2)};\n\n${load("desk.js").content}`;
+  const write = (file: string, content: string) =>
+    writeFile(path.join(dir, file), content, { verbatim: true });
+  const assets = [
+    write(icon, load(icon).content),
+    write("desk.css", load("desk.css").content),
+    ...(!delivery.plain ? [write("desk.js", script)] : []),
+    ...(delivery.local && !collection
+      ? [
+          write(".gitignore", "node_modules/\n"),
+          write(
+            "package.json",
+            JSON.stringify(
+              {
+                private: true,
+                dependencies: {
+                  "@canonical/styles": version,
+                  "@canonical/lit-desk": version,
+                },
+              },
+              null,
+              2,
+            ) + "\n",
+          ),
+        ]
+      : []),
+  ];
+  const page = (
+    file: string,
+    title: string,
+    body: ReturnType<typeof load>,
+    vars: Record<string, unknown>,
+  ) =>
+    template({
+      source: body.source,
+      content: load("page.html.ejs").content + body.content,
+      dest: path.join(dir, file),
+      vars: {
+        ...vars,
+        title,
+        name,
+        links,
+        plain: !!delivery.plain,
+        styles: asset("styles", "src/desk.css"),
+        reading: asset("lit-desk", "dist/reading.js"),
+      },
+    });
+  return { assets, page };
+}
+
 export function generateDeskFiles(
   dir: string,
   name: string,
   selected: DeskTab[],
-  options: {
-    withComponents?: boolean;
-    cwd?: string;
-    collection?: boolean;
-  } = {},
+  delivery: Delivery,
+  collection = false,
 ): Task<void> {
-  const {
-    withComponents = false,
-    cwd = process.cwd(),
-    collection = false,
-  } = options;
   const tabs = declarations()
     .filter((tab) => selected.includes(tab.id))
-    .sort((one, other) => one.rank - other.rank);
-  let assets: ReturnType<typeof deskAssets> = [];
-  if (withComponents) {
-    try {
-      assets = deskAssets(cwd);
-    } catch (error) {
-      return fail({
-        code: "DESK_COMPONENTS_MISSING",
-        message:
-          "Install or link @canonical/lit-desk in the current project or omit --with-components. " +
-          String(error),
+    .sort((a, b) => a.rank - b.rank);
+  const links: Link[] = [
+    { key: "info", label: "Info", url: "index.html" },
+    ...tabs.map(({ id, title, file }) => ({
+      key: id,
+      label: title,
+      url: file,
+    })),
+  ];
+  if (collection) {
+    const home = {
+      key: "home",
+      label: "All desks",
+      url: "../../../../desks/index.html",
+      icon: "../../../../desks/favicon.svg",
+    };
+    if (delivery.plain) links.unshift(home);
+    else
+      links.splice(0, links.length, {
+        ...home,
+        mode: "tree",
+        items: [
+          {
+            ...links[0],
+            label: name,
+            icon: "favicon.svg",
+            mode: "tree",
+            items: links.slice(1),
+          },
+        ],
       });
-    }
   }
-  const write = (file: string, vars: Record<string, unknown> = {}) => {
-    const loaded = load(file);
-    return template({
-      source: loaded.source,
-      content: loaded.content,
-      dest: path.join(dir, file.replace(/\.ejs$/, "")),
-      vars: { ...vars, withComponents, collection },
-    });
-  };
-  const page = load("tab.html.ejs");
+  const { assets, page } = deskFiles(dir, name, links, delivery, collection);
   return sequence_([
     mkdir(dir),
-    ...(assets.length
-      ? [
-          mkdir(path.join(dir, "vendor")),
-          ...assets.map(({ file, content }) =>
-            writeFile(path.join(dir, "vendor", file), content, {
-              verbatim: true,
-            }),
-          ),
-        ]
-      : []),
-    writeFile(
-      path.join(dir, "desk.js"),
-      withList(load("desk.js").content, name, tabs),
-    ),
-    write("desk.css"),
-    write("README.md.ejs", { name, skills: declarations() }),
-    write("index.html.ejs", { name, tabs }),
+    ...assets,
+    page("index.html", "Info", load("index.html.ejs"), { tabs }),
     ...tabs.map((tab) =>
-      template({
-        source: page.source,
-        content: page.content,
-        dest: path.join(dir, tab.file),
-        vars: { name, tab, withComponents, collection },
-      }),
+      page(tab.file, tab.title, load("tab.html.ejs"), { tab }),
     ),
   ]);
 }
 
-// =============================================================================
 // Generator Definition
 // =============================================================================
 
@@ -258,19 +289,7 @@ export const generator: GeneratorDefinition<DeskAnswers> = {
     version: packageVersion(),
     help: `Generate a desk for a product's design.
 
-A desk is a folder of plain HTML pages, one per tab, behind a line of tabs:
-  - index.html: Info, always first. What the product is, who decides, and
-    the rulings, each with an identifier and a state
-  - one page per tab chosen, empty, saying what it is for, which skill fills
-    it, and when it will be filled
-  - desk.js: the tabs in order, and what draws them on every page. Add a tab
-    about anything here
-  - desk.css: the shared styles, on one grid
-  - README.md: what the desk is, for whoever finds the folder
-
-Nothing is built and nothing is served: open index.html from disk. The
-folder is named as given, so a desk among numbered records takes a
-numbered name (exhibits/03.desk).
+Open index.html from disk. desk.js declares navigationItems. The menu and browser tab share favicon.svg. Override the defaults in desk.css.
 
 TABS (--tabs, comma-separated; Info is always there):
   journeys  personas, jobs and journeys          (desk-map-journeys)
@@ -283,9 +302,8 @@ TABS (--tabs, comma-separated; Info is always there):
   ladder    the work in lanes of pull requests   (desk-plan-ladder)
   studio    rounds of open explorations          (desk-run-studio)
 
-Use --with-components to copy a locally installed or linked @canonical/lit-desk
-build into vendor/ for a searchable sidebar and optional interactive views.
-No packages are fetched. Omit the flag for plain HTML tabs.
+The default loads pinned styles and reading tools from cdn.jsdelivr.net.
+Use --plain for local HTML and CSS, or --local to generate an npm manifest for offline reading.
 
 The desk opens from disk: open index.html. Fill a tab with its skill
 (\`pragma skill lookup desk-map-journeys\`); keep the desk with desk-assemble.`,
@@ -293,15 +311,20 @@ The desk opens from disk: open index.html. Fill a tab with its skill
       "summon desk",
       'summon desk docs/desk --name="Adoption tracker"',
       "summon desk desk --tabs=journeys,domain,studio",
-      'summon desk exhibits/03.desk --name="Idioma"',
+      'summon desk exhibits/03.desk --name="Task list"',
     ],
   },
 
   prompts,
 
-  generate: (answers, cwd) => {
+  generate: (answers) => {
     const deskPath = answers.deskPath.trim().replace(/\/+$/, "");
     const name = answers.name.trim();
+    if (answers.plain && answers.local)
+      return fail({
+        code: "DESK_DELIVERY",
+        message: "Choose either --plain or --local.",
+      });
     return flatMap(exists(deskPath), (present) => {
       if (present) {
         return fail({
@@ -314,10 +337,8 @@ The desk opens from disk: open index.html. Fill a tab with its skill
       }
       return sequence_([
         info(`Creating the desk of ${name}: ${deskPath}`),
-        generateDeskFiles(deskPath, name, answers.tabs ?? [], {
-          withComponents: answers.withComponents,
-          cwd,
-        }),
+        deliveryInfo(answers, deskPath),
+        generateDeskFiles(deskPath, name, answers.tabs ?? [], answers),
         info(""),
         info("Open it from disk:"),
         info(`  ${path.join(deskPath, "index.html")}`),

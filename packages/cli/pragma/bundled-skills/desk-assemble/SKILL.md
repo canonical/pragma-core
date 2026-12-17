@@ -8,7 +8,7 @@ description: Set up and keep a product's desk, a folder of plain HTML pages with
 For a repository of desks, use `desk-context` to create the collection or add a numbered topic. Keep each desk independent.
 
 Give a product's design one place: a desk. A desk is a folder of plain HTML pages, one
-per tab, behind a line of tabs in a fixed order. Any agent or person can write a page,
+per tab, with navigation in a fixed order. Any agent or person can write a page,
 and any subject can have a tab.
 
 **The desk is the product's memory.** Its text is written for the people who own the
@@ -32,46 +32,26 @@ The design-system graph holds no desks. This skill reads and writes files. Where
 writes; without it, copy the starter. Either way nothing is built and nothing is served:
 a desk is plain files opened from disk.
 
-## Optional desk components
+## Delivery and interactions
 
-For a new or existing desk, look for a loaded runtime, a shared asset directory
-or a project dependency. Resolve `@canonical/lit-desk/desk.css` from the
-authoring project to detect installed and linked packages. Reuse an available
-component automatically unless the author prefers plain HTML.
+Run `pragma create desk my-desk --yes` to get four files. The default loads pinned
+classless styles and reading tools from cdn.jsdelivr.net. Disclose that external
+dependency. Use `--plain` for native navigation and local CSS only. Use `--local`
+for npm-managed offline reading. Offer to run `npm install --prefix my-desk` once,
+then commit the lockfile. Existing installations use `npm ci` from the desk folder.
+Reuse a collection's shared installation. Keep node_modules out of source control.
 
-If missing, offer to install `@canonical/lit-desk` once for the desk. Name the
-feature and the project that would change. For example, “Install
-`@canonical/lit-desk` here to add an interactive chart beside the plan table?”
-Wait for consent before installing. On refusal or failure, continue with the
-HTML fallback. Keep the same fallback when components are enabled.
+Inspect the page for a registered component and its script before adding one.
+Keep plain desks plain unless the owner opts in. Offer the pinned CDN script or
+a local installation when a visualisation would help. Where reading.js already
+loads, switch that page to dist/desk.js at the same version for charts and
+galleries. Load only one bundle. Keep tables, captions and links available
+when the script fails. Check from disk with the network disabled.
 
-Use the project's package manager, for example `npm install @canonical/lit-desk`
-or `bun add @canonical/lit-desk`. In a bundled project, import only the element
-you need, for example `import "@canonical/lit-desk/PlanChart"`. Keep the page's
-existing data and navigation. No new scaffold is needed.
-
-For a collection of plain pages, serve the installed package's `dist/desk.js`,
-`dist/desk.css` and `dist/NOTICE.txt` from one shared location. Use the existing
-asset pipeline if available and keep generated files out of Git.
-For a new, self-contained offline desk, `pragma create desk my-desk --with-components`
-copies those files into its own vendor directory. Keep the plain nav and main.
-
-```html
-<link rel="stylesheet" href="vendor/desk.css">
-<script defer src="vendor/desk.js"></script>
-```
-
-The tabs are the default menu. For a custom page tree set navigationItems in
-window.desk, using label, key, url and nested items. URLs resolve from desk.js.
-Root links with children drill down. Deeper branches expand. Override mode with
-"tree" or "drill". Use presentation "ids", "groups" or "both" for numeric keys
-or presentational headings. The default is "plain". Supply entries for all pages
-when overriding the menu. Use unique URLs or keys for persistence.
-
-Keep prose on eight tracks at most. Use .desk-wide for diagrams and .desk-cards
-for collections. Keep the title and metadata inside the page header. Use the
-existing CSS variables or override Pragma tokens locally. No global stylesheet
-is needed.
+Use explicit HTML. The default header contains desk-breadcrumbs for the menu,
+desk-grid-toggle for the canvas, desk-font-selector and desk-color-mode.
+Each can be removed separately. Keep the structure in the HTML and use
+desk.css for local overrides. No automatic document mounting.
 
 ## Working mode: assistant to a design authority
 
@@ -135,19 +115,12 @@ keep what was built.
 
 Work out two things before step 1, and say what you took them to be in one line.
 
-- **Is there a desk already?** A desk exists where a file named `desk.js` sets
-  `window.desk` with a `tabs` list. Look in the folder you were pointed at, then in the
-  folders the repository keeps design pages in. Every skill detects a desk by this
-  file, so its name is not negotiable.
-- **Create or update.** Update when `desk.js` exists. Create when it does not.
+- **Find the desk.** Check index.html for the Info head and desk.js for navigationItems. Plain desks use native links. Update an existing desk in its own mode.
 
 **When in doubt about create or update, ask. Never guess.** Two desks in one repository
 is doubt. Ask in one plain line with two options.
 
-**On an existing desk, read before you write.** Read the list in `desk.js`, then Info,
-then the head of every tab you will touch. Every head states the tab's state, so
-`grep -o 'data-desk-state="[a-z]*"' *.html` gives the whole desk's state in one line
-each. That is what the desk already knows.
+**On an existing desk, read before you write.** Match each page path to its link in navigationItems or the plain navigation. Read Info and the visible header of each page you will edit.
 
 ## Every step is narrated: outcome, path, conclusion
 
@@ -170,10 +143,9 @@ Asked what this skill does, give the method and the outcome before the list of s
 One folder:
 
 ```text
-desk.js          the desk: its name and its tabs in order, and what draws the line of tabs
+desk.js          navigationItems and the explicit menu binding in interactive mode
 desk.css         the few styles every page shares, on one grid
 favicon.svg      the desk's icon: one drawing that says what the product or topic is
-README.md        what the desk is, for whoever finds the folder
 index.html       Info, always the first tab
 journeys.html    one page per tab
 …
@@ -191,19 +163,11 @@ Each tab is its own page, so each skill and each person writes only its own file
 two agents never edit the same page at once. A page's sections carry `id`s, so
 `frames.html#list-rest` reaches one part of one tab. There is no other routing.
 
-The pages link `desk.css` and load `desk.js` beside them, so the desk opens from disk
-with a double-click and publishes as plain files. **There is no build and no server.**
-A page opened from disk cannot fetch a JSON file, but it can load a script, so the list
-of tabs lives in `desk.js` and every page draws its line of tabs from it. A page that
-carries data of its own keeps it in a data block (`<script type="application/json">`)
-in the page itself.
+Open index.html from disk. Shared navigation data lives in a classic script so there is no local fetch. Plain pages list their own links.
 
 ### The icon
 
-Every desk has an icon, `favicon.svg`, beside `desk.js`. A person who works on several
-products has several desks open, and the icon is how each one's tabs are told apart in
-the browser. `desk.js` gives it to every page, so no page links it itself; a page that
-needs another icon names its own with a `<link rel="icon">`.
+Use the same favicon.svg in every page’s <link rel="icon"> and menu title. Reference that SVG from the collection menu item. Reserve image dimensions.
 
 **The icon shows the product or the topic, very clearly.** Draw the thing the desk is
 about, the way its people would recognise it: four bars filled to different lengths
@@ -217,53 +181,19 @@ are not an icon for it.
 - It reads at 16 pixels: two or three plain shapes, no thin lines, and no words.
 - It reads on a light and on a dark tab strip. Give its colours in a `<style>` with a
   `@media (prefers-color-scheme: dark)` block.
-- `pragma create desk` does not draw it, because it cannot know the product. Until the
-  file exists the pages show the browser's blank icon; draw it in step 3.
+- Replace the generated placeholder in step 3.
 
 The icon is a design decision like any other: say in one sentence what you will draw
 and why it means this product, draw it, and show it to the operator.
 
 ### The list of tabs
 
-`desk.js` starts with the desk itself. Between `window.desk =` and the closing `};` it
-is plain JSON, so a tool or an agent can read it as data:
-
-```js
-window.desk = {
-  "name": "Adoption tracker",
-  "tabs": [
-    { "id": "info", "title": "Info", "file": "index.html", "kind": "desk" },
-    { "id": "journeys", "title": "Journeys", "file": "journeys.html",
-      "kind": "shared", "skill": "desk-map-journeys" },
-    { "id": "release-notes", "title": "Release notes",
-      "file": "release-notes.html", "kind": "product" }
-  ],
-  "archive": [
-    { "title": "First signage", "file": "archive/first-signage.html",
-      "replacedBy": "signage" }
-  ]
-};
-```
-
-The rest of `desk.js` draws the line of tabs into the page's
-`<nav class="desk-nav" data-desk-nav>`, with the theme switch at its end. Never edit
-that part for one desk; change the list.
-
-- **The order of `tabs` is the order of the tabs.** A reader of the file sees what a
-  reader of the page sees.
-- `kind` says what sort of tab it is, and all kinds are equal on the desk:
-  - `desk`: Info, kept by this skill.
-  - `shared`: a subject every product can have, filled by a skill (journeys, domain
-    model, frames).
-  - `method`: a way of working any product can use, filled by a skill (studio, motion,
-    signage).
-  - `product`: a subject of this product alone, written by hand, with no skill behind
-    it.
-- `skill` names the skill that fills the tab. A product's own tab has none.
-- `archive` holds replaced pages. Nothing is deleted from a desk; it is archived, and
-  Info links to it.
-
-`desk.schema.json`, in this skill's folder, is the list as a JSON schema.
+Use `desk.schema.json`. Parse the JSON between `const desk = ` and the closing `};`
+without executing it. Each navigationItems entry has a key, label and URL.
+Add children under items. Use mode tree or drill only to override the default.
+URLs resolve relative to desk.js, including from nested pages. In plain mode,
+edit the links directly on each page. Retain the Info link and the product’s
+custom pages. Only edit the desk you were asked to change.
 
 ### Where a new tab goes
 
@@ -286,23 +216,27 @@ while empty. `tab.schema.json`, in this skill's folder, is that file's schema.
 
 A new tab lands by its rank. Info is always first. Studio is last, because it is where
 things are still open. A product's own tab has no rank: ask the operator where it goes.
-After that, the order of `tabs` rules.
+After that, the order of `navigationItems` rules.
 
 ### The head every tab opens with
 
 ```html
-<header data-desk-tab="journeys" data-desk-state="empty" data-desk-skill="desk-map-journeys">
-  <h1>Journeys</h1>
-  <p class="desk-purpose">Who uses the product, what each of them needs …</p>
-  <p class="desk-filled"><span class="desk-state">empty</span>
-    Filled by <code>desk-map-journeys</code>, from what the owner knows of …</p>
+<header>
+  <hgroup>
+    <h1>Journeys</h1>
+    <p>Who uses the product, what each person needs and in what order.</p>
+  </hgroup>
+  <dl>
+    <div><dt>Status</dt><dd><strong>Draft</strong></dd></div>
+    <div><dt>Skill</dt><dd><code>desk-map-journeys</code></dd></div>
+    <div><dt>Sources</dt><dd>Interviews with the product owner</dd></div>
+  </dl>
 </header>
 ```
 
-- `data-desk-tab` is the tab's `id` in the list.
-- `data-desk-state` is how far the tab is: `empty`, nothing yet; `draft`, content that
-  is not settled; `settled`, content the owner has ruled on.
-- `data-desk-skill` names the skill that fills it, when one does.
+- Identify a tab by its file path and corresponding navigation entry.
+- Status is Empty before work, Draft during review and Settled after the owner rules.
+- Read Skill and Sources directly from the definition list. Omit fields that do not apply.
 - The purpose says what the tab is for, in a reader's words. For a skill's tab it is
   the `purpose` of its `tab.json`, word for word.
 
@@ -362,8 +296,7 @@ from disk, and it has no build to read it beforehand.
 
 A desk is the same folder wherever it is made. Where it sits among numbered records,
 such as a context topic's exhibits, name its folder the way they are numbered when you
-create it (`pragma create desk exhibits/03.desk`). Its `README.md` carries a `title`, so
-it reads as one more exhibit.
+create it (`pragma create desk exhibits/03.desk`). Link its Info page from the topic README.
 
 ## The five steps
 
@@ -389,9 +322,7 @@ Outcome gate: **every tab has a place the operator agreed to.**
 ### 3. Write the desk
 
 Run `pragma create desk <folder>` where it is installed, or copy the starter. Set the
-name and the tabs in `desk.js`. Write each page: the `<nav data-desk-nav>` and the
-script after it, the head, and either the content that already exists or the empty
-block. For a skill's tab, take its head and empty block from that skill's `tab.json`.
+name and navigation in the chosen format. Copy the page structure from Info. For a skill's tab, take its head and empty block from that skill's `tab.json`.
 Write Info: the product in a sentence, who decides, and the decisions and open questions the operator gives
 you, each with its identifier and state. Draw `favicon.svg` for this product or topic,
 as "The icon" above says.
@@ -428,8 +359,7 @@ icon reads in the browser's tab, and the operator knows what to fill next.**
 - **Something is ruled.** Add it to Info with the next identifier and the operator's
   words, as `accepted`. Never rewrite a decision's meaning in place: a change is a new
   decision, and the old one becomes `deprecated`, naming it.
-- **A page is replaced.** Move it under `archive/`, add it to `archive` with
-  `replacedBy`, and link it from Info.
+- **A page is replaced.** Move it under `archive/`, name its replacement, and link it from Info.
 - **The order changes.** Only on the operator's word.
 - **The desk has no icon, or the product changed.** Draw `favicon.svg`, or draw it
   again, and show it to the operator.

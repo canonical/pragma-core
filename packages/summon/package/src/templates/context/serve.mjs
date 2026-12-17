@@ -23,13 +23,18 @@ createServer(async (req, res) => {
       res.writeHead(302, { location: "/desks/index.html" }).end();
       return;
     }
+    const asset =
+      /^\/desks\/node_modules\/@canonical\/(?:styles\/src\/desk\.css|lit-desk\/dist\/(?:desk|reading)\.js)$/.test(
+        url.pathname,
+      );
     const file = await realpath(join(root, decodeURIComponent(url.pathname)));
     const parts = relative(root, file).split(sep);
     const type = types[extname(file)];
     if (
       !type ||
-      !["desks", "topics"].includes(parts[0]) ||
-      parts.some((p) => p.startsWith(".") || p === "node_modules")
+      (!asset &&
+        (!["desks", "topics"].includes(parts[0]) ||
+          parts.some((p) => p.startsWith(".") || p === "node_modules")))
     )
       throw Error();
     const data = await readFile(file);

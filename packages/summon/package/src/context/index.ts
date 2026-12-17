@@ -6,7 +6,6 @@ import {
   template,
 } from "@canonical/summon-core";
 import {
-  exec,
   exists,
   fail,
   flatMap,
@@ -15,19 +14,23 @@ import {
   sequence_,
   writeFile,
 } from "@canonical/task";
-import { generateDeskFiles } from "../desk/index.js";
+import {
+  type Delivery,
+  deliveryInfo,
+  deliveryPrompts,
+  deskFiles,
+  generateDeskFiles,
+} from "../desk/index.js";
 import {
   PACKAGE_NAME,
-  PRAGMA_WEB_VERSION,
   packageVersion,
   validateDeskPath,
 } from "../shared/index.js";
 
-export interface ContextAnswers {
+export interface ContextAnswers extends Delivery {
   contextPath: string;
   name: string;
   topic: string;
-  install?: boolean;
 }
 
 const source = fileURLToPath(new URL("../templates/context/", import.meta.url));
@@ -44,7 +47,7 @@ export const generator: GeneratorDefinition<ContextAnswers> = {
       "Create a context repository with numbered topics and a collection of desks",
     help: `Start a context repository in a new directory. Open desks/index.html from disk.
 The first topic includes an autonomous desk with Info, Ladder and Studio.
-Use --install to run npm install once in desks/ for the shared interactive views.
+Pinned styles and controls load from cdn.jsdelivr.net. Use --local for npm or --plain for HTML and CSS.
 Keep the collection with desk-context and individual desks with desk-assemble.`,
     examples: [
       'summon context product-context --name "Transit" --topic "Route planning"',
@@ -76,15 +79,14 @@ Keep the collection with desk-context and individual desks with desk-assemble.`,
       default: "Product foundations",
       validate: title,
     },
-    {
-      name: "install",
-      type: "confirm",
-      group: "Context",
-      message: "Install shared desk components with npm?",
-      default: false,
-    },
+    ...deliveryPrompts(),
   ],
   generate: (answers) => {
+    if (answers.plain && answers.local)
+      return fail({
+        code: "DESK_DELIVERY",
+        message: "Choose either --plain or --local.",
+      });
     const dir = answers.contextPath.trim().replace(/\/+$/, "");
     const name = answers.name.trim();
     const topic = answers.topic.trim();
@@ -107,7 +109,30 @@ Keep the collection with desk-context and individual desks with desk-assemble.`,
     const folder = `001.${slug}`;
     const root = `topics/${folder}`;
     const desk = `${root}/exhibits/01.desk`;
-    const vars = { name, topic, folder, desk, version: PRAGMA_WEB_VERSION };
+    const vars = {
+      name,
+      topic,
+      folder,
+      desk,
+      plain: answers.plain,
+      local: answers.local,
+    };
+    const base = path.join(dir, "desks");
+    const { assets, page } = deskFiles(
+      base,
+      name,
+      [
+        { key: "home", label: "All desks", url: "index.html" },
+        { key: "plans", label: "All plans", url: "plans.html" },
+        {
+          key: "001",
+          label: topic,
+          url: `../${desk}/index.html`,
+          icon: `../${desk}/favicon.svg`,
+        },
+      ],
+      answers,
+    );
     const write = (
       file: string,
       dest = file.replace(/\.ejs$/, ""),
@@ -139,36 +164,29 @@ Keep the collection with desk-context and individual desks with desk-assemble.`,
         write("AGENTS.md"),
         write("INDEX.md.ejs"),
         write("topic.md.ejs", `${root}/README.md`),
-        writeFile(
-          path.join(dir, ".gitignore"),
-          "/desks/node_modules/\n/desks/runtime/\n",
-        ),
-        write("package.json.ejs", "desks/package.json"),
-        ...["runtime.mjs", "shell.js", "collection.css", "favicon.svg"].map(
-          (f) => write(f, `desks/${f}`),
-        ),
+        deliveryInfo(answers, base),
+        ...assets,
         ...["context.mjs", "check-desks.mjs", "serve.mjs"].map((f) =>
           write(f, `tools/${f}`),
         ),
         ...Object.entries({
           "index.html": "All desks",
-          "pages.html": "All pages",
           "plans.html": "All plans",
         }).map(([file, view]) =>
-          write("directory.html.ejs", `desks/${file}`, { view }),
+          page(
+            file,
+            view,
+            loadTemplateSync(path.join(source, "directory.html.ejs")),
+            { ...vars, view },
+          ),
         ),
-        generateDeskFiles(path.join(dir, desk), topic, ["ladder", "studio"], {
-          collection: true,
-        }),
-        ...(answers.install
-          ? [
-              exec(
-                "npm",
-                ["install", "--no-audit", "--no-fund"],
-                path.join(dir, "desks"),
-              ),
-            ]
-          : []),
+        generateDeskFiles(
+          path.join(dir, desk),
+          topic,
+          ["ladder", "studio"],
+          answers,
+          true,
+        ),
         info(`Open ${path.join(dir, "desks/index.html")} from disk.`),
         info("Run node tools/context.mjs check from the context root."),
       ]);

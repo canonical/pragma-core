@@ -5,7 +5,8 @@ description: Map who uses an application, what each of them needs, and in what o
 
 # Map Journeys
 
-When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+Keep the existing delivery mode. In a collection follow `desk-context` and link new plans from All plans.
+For visualisations replace `dist/reading.js` with `dist/desk.js` at the same pin or local path. Load one bundle. Preserve HTML fallback content.
 
 Write down who uses an application, what each of them needs, and in what order. The
 result is three lists: personas, jobs and journeys. They are written before anything is
@@ -114,10 +115,9 @@ more than one earlier output. Ask in one plain line with two options:
 | **New application** | Interview from scratch. | Change only what the request touches. |
 | **Existing application** | Read the application for candidates, then interview. | Also report where the application and the earlier output have drifted apart. |
 
-**Is there a desk?** One exists where a file named `desk.js` sets `window.desk`
-with a `tabs` list. If so, read its Info tab and the head of this tab first: they say
+**Is there a desk?** One exists where `desk.js` declares `navigationItems` or a plain desk links its pages in native navigation. If so, read its Info tab and the head of this tab first: they say
 what is ruled and how far the tab is. The page is the desk's `journeys` tab: if it is new,
-add it to the list in `desk.js` and start its page from this skill's `tab.json`;
+add it to navigationItems or the plain navigation and start its page from this skill's `tab.json`;
 write the page under its head, set the head's state, and add what the owner rules
 to Info. Nothing needs building. If there is no desk, the page stands alone, as it
 always can.

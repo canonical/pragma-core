@@ -10,29 +10,14 @@ empty, so the next person or agent to arrive knows where things stand.
 
 ## Open it
 
-Open `index.html` in a browser, straight from disk. Nothing is built and nothing is
-served: each page loads `desk.css` and `desk.js` beside it, and `desk.js` draws the line
-of tabs and the theme switch, and gives every page the desk's icon, `favicon.svg`.
+Open index.html from disk. The reading tools and styles load from cdn.jsdelivr.net. Links and content remain local.
 
 ## Work on it
 
 - **Read first.** Read Info (`index.html`), then the head of the tab you will work on.
-  Each head carries its state in `data-desk-state`: `empty`, `draft` or `settled`.
-  `grep -o 'data-desk-state="[a-z]*"' *.html` shows every tab's state at once.
+  Match the file path to its link in desk.js. Read the visible Status, Skill and Sources fields where present.
 - **Fill a tab.** Write under its head, and set its state. Its skill, below, knows how.
-- **Add a tab about anything.** Add it to the list at the top of `desk.js`, where the
-  owner wants it, and give its page the same first lines as the others: the
-  `<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>`, the
-  `<script src="desk.js"></script>` after it, and a head. A tab may have no skill.
-- **Record what is decided.** Info holds the decisions (`proposed`, `accepted`,
-  `deprecated`) and the open questions (`open`, `resolved`), each with an identifier
-  that never changes. Where the decisions are already kept as Markdown records, Info
-  links to them instead of copying them.
-- **Keep the icon true.** `favicon.svg` is one small drawing that says what this
-  product or topic is, so its tabs are found among a browser's others. If there is none
-  yet, or it no longer says that, `desk-assemble` draws it.
-- **Delete nothing.** A replaced page moves to `archive/`, is listed under `archive` in
-  `desk.js`, and is linked from Info.
+- Add a page to navigationItems in desk.js, copy a sibling page, and update its header. Link archived pages from Info.
 
 ## The skills that fill its tabs
 

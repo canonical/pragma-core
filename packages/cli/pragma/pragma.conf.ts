@@ -2277,7 +2277,7 @@ Made by the Canonical Webteam — https://canonical.com.`,
         examples: [
           {
             args: 'create desk docs/desk --name "Adoption tracker"',
-            note: "Info, with journeys, domain, frames and studio, each empty and saying what fills it",
+            note: "Four files with pinned CDN reading tools. Use --plain for HTML and CSS only.",
           },
           { args: "create desk desk --tabs journeys,domain,studio" },
         ],
@@ -2298,7 +2298,7 @@ Made by the Canonical Webteam — https://canonical.com.`,
           {
             args: 'create context transit-context --name "Transit" --topic "Route planning"',
           },
-          { args: "create context product-context --install" },
+          { args: "create context product-context --local" },
         ],
         output: { param: "contextPath" },
       },

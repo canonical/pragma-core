@@ -198,7 +198,8 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | `contextPath` | string | no | Context directory. (default: my-product-context) |
 | `name` | string | no | Collection name. (default: My product) |
 | `topic` | string | no | First topic. (default: Product foundations) |
-| `install` | boolean | no | Install shared desk components with npm. (default: false) |
+| `plain` | boolean | no | Use local HTML and CSS only. (default: false) |
+| `local` | boolean | no | Use npm-installed reading tools. (default: false) |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
@@ -215,7 +216,8 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | `deskPath` | string | no | Desk directory. (default: desk) |
 | `name` | string | no | Product name. (default: My product) |
 | `tabs` | string[] | no | Tabs after Info. |
-| `withComponents` | boolean | no | Copy local @canonical/lit-desk. (default: false) |
+| `plain` | boolean | no | Use local HTML and CSS only. (default: false) |
+| `local` | boolean | no | Use npm-installed reading tools. (default: false) |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 

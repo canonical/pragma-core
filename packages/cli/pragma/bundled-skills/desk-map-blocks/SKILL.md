@@ -5,7 +5,8 @@ description: Map a product's views to the blocks of the design system, read thro
 
 # Map Blocks
 
-When adding a page inside a collection, follow `desk-context` to register it in All pages and link new plans from All plans. Reuse the shared runtime.
+Keep the existing delivery mode. In a collection follow `desk-context` and link new plans from All plans.
+For visualisations replace `dist/reading.js` with `dist/desk.js` at the same pin or local path. Load one bundle. Preserve HTML fallback content.
 
 List the layouts, patterns and components a product's views need, and map each to the
 design system. This is where a product starts connecting with Pragma: every row is read
@@ -105,12 +106,11 @@ line.
 **When in doubt about create or update, ask in one plain line with two options. Never
 guess, and never change an earlier inventory on a guess.**
 
-**Is there a desk?** One exists where a file named `desk.js` sets `window.desk` with a
-`tabs` list. If so, read its Info tab and the head of this tab first: they say what is
+**Is there a desk?** One exists where `desk.js` declares `navigationItems` or a plain desk links its pages in native navigation. If so, read its Info tab and the head of this tab first: they say what is
 ruled and how far the tab is. Read the Domain model, Frames and Signage tabs too: the
 views come from the first, the parts from the second, and the third may rule a block out
 (a sign the block cannot carry, a box the signage forbids). The page is the desk's
-`blocks` tab: if it is new, add it to the list in `desk.js` and start its page from this
+`blocks` tab: if it is new, add it to navigationItems or the plain navigation and start its page from this
 skill's `tab.json`; write the page under its head, set the head's state, and add what the
 owner rules to Info. Nothing needs building. If there is no desk, the page stands alone,
 as it always can.

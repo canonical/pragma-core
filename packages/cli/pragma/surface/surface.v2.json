@@ -359,14 +359,14 @@
         {
           "v": "desk",
           "args": ["[desk-path]"],
-          "flags": ["--name", "--tabs", "--with-components"],
+          "flags": ["--name", "--tabs", "--plain", "--local"],
           "mutates": true,
           "mcp": "create_desk"
         },
         {
           "v": "context",
           "args": ["[context-path]"],
-          "flags": ["--name", "--topic", "--install"],
+          "flags": ["--name", "--topic", "--plain", "--local"],
           "mutates": true,
           "mcp": "create_context"
         },

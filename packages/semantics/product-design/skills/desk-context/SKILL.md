@@ -21,14 +21,7 @@ For a new directory, adapt this example to the owner's product and first questio
 pragma create context transit-context --name "Transit" --topic "Route planning" --yes
 ```
 
-Offer to install the shared interactive components once. Explain that they add
-a searchable sidebar, breadcrumbs and reading controls. Add `--install` only
-with agreement. For an existing collection reuse its runtime or linked package.
-If the generated package is already declared, run `npm ci --prefix desks` with
-a lockfile or `npm install --prefix desks` without one after approval. Keep the
-lockfile and leave node_modules and runtime output ignored. HTML remains readable
-with no packages. If installation fails, inspect the files already created and
-retry only the installation.
+Default styles and controls come from cdn.jsdelivr.net. Use `--plain` for local HTML and CSS only. Use `--local` for npm-managed assets and offer to run `npm install --prefix desks` once. Commit its lockfile. On subsequent checkouts run `npm ci --prefix desks`. Reuse the same installation across desks.
 
 For an existing repository, first identify its hand-edited directories and
 local checks. Adopt only the requested pieces. Never scaffold over its root.
@@ -41,8 +34,9 @@ local checks. Adopt only the requested pieces. Never scaffold over its root.
    and supporting records. Keep evidence in research/, rulings in decisions/
    and delivery notes in plans/ when that matches the local contract.
 2. For a new desk, use `pragma create desk topics/002.search/exhibits/01.desk --name "Search" --tabs ladder,studio --yes`.
+   Match the existing delivery flag (`--plain` or `--local`). For a shared local install, remove the newly scaffolded redundant child package.json and .gitignore after adjusting the asset paths. Preserve the link back to All desks.
    Choose only the tabs needed. Follow the first desk's HTML head for the shared
-   stylesheet, favicon, runtime and shell. Recalculate relative paths for nested
+   stylesheet and runtime. Reuse each desk’s favicon.svg for its own menu icon and browser tab. Recalculate relative paths for nested
    pages. Keep the local desk.js and desk.css. Reuse one installation across desks.
 3. Delegate design work to the appropriate method. Use `desk-map-journeys` for
    goals and ordered jobs, `desk-model-domains` for entities and actions,
@@ -55,9 +49,9 @@ local checks. Adopt only the requested pieces. Never scaffold over its root.
 ## Maintain the directories
 
 For the generated layout, copy a neighbouring article in desks/index.html for
-a new desk, list every HTML exhibit in desks/pages.html and link delivery plans
+a new desk, add its home and SVG to desks/desk.js if present and link delivery plans
 in desks/plans.html. Use relative links. Preserve custom pages, ordering and
-group labels. A new tab also needs its local desk.js entry. Leave authored
+group labels. A new tab also needs a navigationItems entry or native link. Leave authored
 HTML untouched when refreshing the Markdown index.
 
 Run `node tools/context.mjs index` when topic titles or paths change, then

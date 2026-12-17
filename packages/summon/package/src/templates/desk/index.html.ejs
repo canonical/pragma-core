@@ -1,32 +1,18 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><%= name %> · Info</title>
-<link rel="stylesheet" href="desk.css"><% if (collection) { %>
-<link rel="icon" href="../../../../desks/favicon.svg">
-<link rel="stylesheet" href="../../../../desks/collection.css">
-<link rel="stylesheet" href="../../../../desks/runtime/desk.css">
-<script defer src="../../../../desks/runtime/desk.js"></script>
-<script defer src="../../../../desks/shell.js"></script><% } else if (withComponents) { %>
-<link rel="stylesheet" href="vendor/desk.css">
-<script defer src="vendor/desk.js"></script><% } %>
-</head>
-<body>
-<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
-<script src="desk.js"></script>
-<main class="desk-page">
 
-<header data-desk-tab="info" data-desk-state="empty">
-  <h1><%= name %></h1>
-  <p class="desk-purpose">What <%= name %> is, who decides about its design, what is ruled and what is open. Read this tab before any other.</p>
-  <p class="desk-filled"><span class="desk-state">empty</span> Kept by <code>desk-assemble</code> and by every skill that rules something.</p>
+<header>
+  <hgroup>
+    <h1><%= name %></h1>
+    <p>What <%= name %> is, who decides about its design, what is ruled and what is open. Read this tab before any other.</p>
+  </hgroup>
+  <dl>
+    <div><dt>Status</dt><dd><strong>Empty</strong></dd></div>
+    <div><dt>Skill</dt><dd><code>desk-assemble</code></dd></div>
+  </dl>
 </header>
 
 <section id="product">
   <h2>The product</h2>
-  <div class="desk-empty">
+  <div>
     <strong>Not described yet.</strong>
     <span>One sentence: what <%= name %> is for, and who it is for. The owner gives it; an agent writes it down.</span>
   </div>
@@ -34,7 +20,7 @@
 
 <section id="owner">
   <h2>Who decides</h2>
-  <div class="desk-empty">
+  <div>
     <strong>No owner named yet.</strong>
     <span>Who owns the design. Agents propose; a ruling is the owner's.</span>
   </div>
@@ -43,20 +29,21 @@
 <section id="decisions">
   <h2>Decisions</h2>
   <p>Each decision has an identifier that never changes, so tabs and conversations can cite it, and a status: <code>proposed</code> (written down to be discussed; nothing rests on it), <code>accepted</code> (the owner ruled it) or <code>deprecated</code> (no longer holds, naming what replaced it). A change is a new decision, never an old one edited into its opposite.</p>
-  <dl class="desk-decisions">
+  <dl>
   </dl>
 </section>
 
 <section id="questions">
   <h2>Open questions</h2>
   <p>What has no answer yet, each with its own identifier: <code>open</code>, or <code>resolved</code> with the decision that settled it.</p>
-  <dl class="desk-questions">
+  <dl>
   </dl>
 </section>
 
+<% if (tabs.length) { -%>
 <section id="tabs">
   <h2>What each tab holds</h2>
-  <div class="desk-scroll"><table>
+  <div><table>
     <tr><th>Tab</th><th>For</th><th>Filled by</th></tr>
 <% for (const tab of tabs) { -%>
     <tr><td><a href="<%= tab.file %>"><%= tab.title %></a></td><td><%= tab.purpose %></td><td><code><%= tab.skill %></code></td></tr>
@@ -64,14 +51,14 @@
   </table></div>
 </section>
 
+<% } -%>
 <section id="working">
   <h2>Working on this desk</h2>
   <ul>
-    <li>Before working, read the list of tabs at the top of <code>desk.js</code>, this tab, and the head of every tab you will touch: each head says how far its tab is.</li>
-    <li>Each tab is its own page. Write only the page you are filling, under its head, and set the head's <code>data-desk-state</code>: <code>empty</code>, <code>draft</code> or <code>settled</code>.</li>
-    <li>A new tab about anything is welcome: add it to the list in <code>desk.js</code> where the owner wants it, and give its page the line of tabs and a head like the others. Nothing needs building.</li>
+    <li>Each tab is its own page. Write only the page you are filling, under its head, and update the visible Status field to Empty, Draft or Settled.</li>
+    <li>Copy an HTML page and add its link to <%= plain ? "the navigation on every page" : "navigationItems in desk.js" %>. Open it directly in a browser.</li>
     <li>What the owner rules goes into Decisions, in the owner's words, with the next identifier, as <code>accepted</code>. What has no answer yet goes into Open questions.</li>
-    <li>Nothing is deleted: a replaced page moves to <code>archive/</code>, is listed under <code>archive</code> in <code>desk.js</code>, and is linked from Archive below.</li>
+    <li>Nothing is deleted: a replaced page moves to <code>archive/</code> and is linked from Archive below.</li>
   </ul>
 </section>
 
