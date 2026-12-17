@@ -119,14 +119,13 @@ export interface PlaygroundAnswers {
 /** A tab a desk can start with: one per skill that fills a tab. */
 export type DeskTab =
   | "journeys"
+  | "language"
   | "domain"
   | "settings"
   | "blocks"
   | "frames"
-  | "motion"
-  | "signage"
-  | "ladder"
-  | "studio";
+  | "studio"
+  | "plan";
 
 export interface DeskAnswers {
   /** Directory to create, relative to the working directory */

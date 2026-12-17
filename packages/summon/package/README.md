@@ -4,8 +4,10 @@ Package scaffolding for the pragma monorepo. Generates new npm packages with pro
 
 ## Product knowledge
 
-Use `pragma create desk my-desk` for one autonomous desk. For a collection,
-run the context generator from Pragma or Summon.
+Use `pragma create desk my-desk` for one autonomous desk. Add only the pages
+you need with `--tabs journeys,language,domain,settings,blocks,frames,studio,plan`.
+Language covers grammar and signage. Frames can include stills and motion.
+Use the context generator for a collection.
 
 ```sh
 pragma create context transit-context --name "Transit" --topic "Route planning" --yes

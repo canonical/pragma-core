@@ -55,8 +55,6 @@ interface TabDeclaration {
   purpose: string;
   filledFrom: string;
   empty: { headline: string; until: string };
-  /** Rules the tab starts with, printed as proposed rules the operator may change. */
-  rules?: string[];
 }
 
 /** Read on the first `generate()`, never at module evaluation. */
@@ -98,15 +96,14 @@ const prompts: PromptDefinition[] = [
     type: "multiselect",
     message: "Tabs after Info:",
     choices: [
-      { label: "journeys - personas, jobs and journeys", value: "journeys" },
-      { label: "domain - the domain model", value: "domain" },
-      { label: "settings - the settings schema", value: "settings" },
-      { label: "blocks - the blocks the views need", value: "blocks" },
-      { label: "frames - the views, drawn in HTML", value: "frames" },
-      { label: "motion - clips of the interactions", value: "motion" },
-      { label: "signage - the signs every view shares", value: "signage" },
-      { label: "ladder - the work in lanes of pull requests", value: "ladder" },
-      { label: "studio - rounds of open explorations", value: "studio" },
+      { label: "Journeys — shared goals and jobs", value: "journeys" },
+      { label: "Language — words, actions and signage", value: "language" },
+      { label: "Domain — entities, views and boundaries", value: "domain" },
+      { label: "Settings — choices and defaults", value: "settings" },
+      { label: "Blocks — design-system inventory", value: "blocks" },
+      { label: "Frames — stills, sequences and motion", value: "frames" },
+      { label: "Studio — open explorations", value: "studio" },
+      { label: "Plan — delivery and dependencies", value: "plan" },
     ],
     default: [],
     group: "Desk",
@@ -289,18 +286,17 @@ export const generator: GeneratorDefinition<DeskAnswers> = {
     version: packageVersion(),
     help: `Generate a desk for a product's design.
 
-Open index.html from disk. desk.js declares navigationItems. The menu and browser tab share favicon.svg. Override the defaults in desk.css.
+Open index.html from disk. Edit navigationItems in desk.js or the native links in plain mode. The menu and browser tab share favicon.svg. Override the defaults in desk.css.
 
 TABS (--tabs, comma-separated; Info is always there):
-  journeys  personas, jobs and journeys          (desk-map-journeys)
-  domain    the domain model                     (desk-model-domains)
-  settings  the settings schema                  (desk-model-settings)
-  blocks    the blocks the views need            (desk-map-blocks)
-  frames    the views, drawn in HTML             (desk-draw-frames)
-  motion    clips of the interactions            (desk-animate-frames)
-  signage   the signs every view shares          (desk-design-signage)
-  ladder    the work in lanes of pull requests   (desk-plan-ladder)
-  studio    rounds of open explorations          (desk-run-studio)
+  journeys  Journeys    (desk-map-journeys)
+  language  Language    (desk-model-language)
+  domain    Domain      (desk-model-domains)
+  settings  Settings    (desk-model-settings)
+  blocks    Blocks      (desk-map-blocks)
+  frames    Frames      (desk-draw-frames)
+  studio    Studio      (desk-run-studio)
+  plan      Plan        (desk-plan-ladder)
 
 The default loads pinned styles and reading tools from cdn.jsdelivr.net.
 Use --plain for local HTML and CSS, or --local to generate an npm manifest for offline reading.
@@ -310,7 +306,7 @@ The desk opens from disk: open index.html. Fill a tab with its skill
     examples: [
       "summon desk",
       'summon desk docs/desk --name="Adoption tracker"',
-      "summon desk desk --tabs=journeys,domain,studio",
+      "summon desk desk --tabs=journeys,language,domain,studio",
       'summon desk exhibits/03.desk --name="Task list"',
     ],
   },

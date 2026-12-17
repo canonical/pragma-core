@@ -353,40 +353,36 @@ export const generatorSurface: GeneratorSurface = {
           "default": [],
           "choices": [
             {
-              "label": "journeys - personas, jobs and journeys",
+              "label": "Journeys — shared goals and jobs",
               "value": "journeys"
             },
             {
-              "label": "domain - the domain model",
+              "label": "Language — words, actions and signage",
+              "value": "language"
+            },
+            {
+              "label": "Domain — entities, views and boundaries",
               "value": "domain"
             },
             {
-              "label": "settings - the settings schema",
+              "label": "Settings — choices and defaults",
               "value": "settings"
             },
             {
-              "label": "blocks - the blocks the views need",
+              "label": "Blocks — design-system inventory",
               "value": "blocks"
             },
             {
-              "label": "frames - the views, drawn in HTML",
+              "label": "Frames — stills, sequences and motion",
               "value": "frames"
             },
             {
-              "label": "motion - clips of the interactions",
-              "value": "motion"
-            },
-            {
-              "label": "signage - the signs every view shares",
-              "value": "signage"
-            },
-            {
-              "label": "ladder - the work in lanes of pull requests",
-              "value": "ladder"
-            },
-            {
-              "label": "studio - rounds of open explorations",
+              "label": "Studio — open explorations",
               "value": "studio"
+            },
+            {
+              "label": "Plan — delivery and dependencies",
+              "value": "plan"
             }
           ],
           "group": "Desk"

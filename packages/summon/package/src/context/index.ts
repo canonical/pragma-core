@@ -46,7 +46,7 @@ export const generator: GeneratorDefinition<ContextAnswers> = {
     description:
       "Create a context repository with numbered topics and a collection of desks",
     help: `Start a context repository in a new directory. Open desks/index.html from disk.
-The first topic includes an autonomous desk with Info, Ladder and Studio.
+The first topic includes an autonomous desk with Info, Studio and Plan.
 Pinned styles and controls load from cdn.jsdelivr.net. Use --local for npm or --plain for HTML and CSS.
 Keep the collection with desk-context and individual desks with desk-assemble.`,
     examples: [
@@ -183,7 +183,7 @@ Keep the collection with desk-context and individual desks with desk-assemble.`,
         generateDeskFiles(
           path.join(dir, desk),
           topic,
-          ["ladder", "studio"],
+          ["studio", "plan"],
           answers,
           true,
         ),

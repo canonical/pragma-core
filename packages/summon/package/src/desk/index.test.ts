@@ -85,21 +85,20 @@ describe("desk generator", () => {
     const tabs = generator.prompts.find((p) => p.name === "tabs");
     expect(tabs?.choices?.map((c) => c.value)).toEqual([
       "journeys",
+      "language",
       "domain",
       "settings",
       "blocks",
       "frames",
-      "motion",
-      "signage",
-      "ladder",
       "studio",
+      "plan",
     ]);
   });
 
   it("refuses an empty product name", () => {
     const name = generator.prompts.find((p) => p.name === "name");
     expect(name?.validate?.("  ")).toBe("Product name is required");
-    expect(name?.validate?.("Idioma")).toBe(true);
+    expect(name?.validate?.("Todo")).toBe(true);
   });
 
   it("starts every tab empty, with the words its skill declares", () => {
@@ -116,15 +115,34 @@ describe("desk generator", () => {
     expect(text).toContain("<title>Adoption tracker · Frames</title>");
   });
 
-  it("starts the studio with its proposed rules, which the page then owns", () => {
-    const written = files(answers());
-    const studio = written.get("desk/studio.html") ?? "";
-    expect(studio).toContain("<h2>The rules of this tab</h2>");
-    expect(read(studio)).toContain(
-      "A closed or replaced round is never redrawn.",
-    );
-    expect(written.get("desk/journeys.html")).not.toContain("data-desk-rules");
-  });
+  it.each([{}, { plain: true }, { local: true }])(
+    "keeps reading order, ownership and links across delivery modes %j",
+    (mode) => {
+      const written = files(
+        answers({
+          ...mode,
+          tabs: ["plan", "domain", "frames", "language", "studio", "language"],
+        }),
+      );
+      const tabs = ["language", "domain", "frames", "studio", "plan"];
+      const home = written.get("desk/index.html") ?? "";
+      expect(
+        [...home.matchAll(/<tr><td><a href="([a-z]+).html"/g)].map((m) => m[1]),
+      ).toEqual(tabs);
+      for (const id of tabs) {
+        const page = written.get("desk/" + id + ".html") ?? "";
+        expect(page).toContain('<a href="index.html">');
+        expect(page).not.toContain("data-desk-rules");
+        expect(page).not.toContain("<%");
+      }
+      expect(written.get("desk/language.html")).toContain(
+        "desk-model-language",
+      );
+      expect(written.get("desk/plan.html")).toContain("desk-plan-ladder");
+      expect(written.has("desk/motion.html")).toBe(false);
+      expect(written.has("desk/signage.html")).toBe(false);
+    },
+  );
 
   it("takes a numbered folder name as given", () => {
     const written = files(answers({ deskPath: "exhibits/03.desk" }));
@@ -237,6 +255,6 @@ describe("the desk's files", () => {
       );
       expect(tab, skill).toEqual(declared);
     }
-    expect(tabs).toHaveLength(9);
+    expect(tabs).toHaveLength(8);
   });
 });

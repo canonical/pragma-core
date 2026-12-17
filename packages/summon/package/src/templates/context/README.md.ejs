@@ -13,7 +13,7 @@ port with `node tools/serve.mjs 4120`. Use Node 22 or newer for these tools.
 1. Choose the next unused number. Create a folder such as `topics/002.search`
    with a README whose first heading names the topic. Add decisions, research
    and plans as needed.
-2. Run `pragma create desk topics/002.search/exhibits/01.desk --name "Search" --tabs ladder,studio<%= local ? " --local" : plain ? " --plain" : "" %>`.
+2. Run `pragma create desk topics/002.search/exhibits/01.desk --name "Search" --tabs studio,plan<%= local ? " --local" : plain ? " --plain" : "" %>`.
 <% if (local) { %>   Reuse the first desk’s links to `desks/node_modules` and remove the new desk’s redundant package.json and .gitignore.
 <% } %>   Include the same return link to All desks as the first desk.
 3. Link the desk from All desks and its plans from All plans. Keep the

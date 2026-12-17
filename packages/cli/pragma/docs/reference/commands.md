@@ -539,7 +539,7 @@ pragma create desk [desk-path] [options]
 
 ```bash
 pragma create desk docs/desk --name "Adoption tracker"  # Four files with pinned CDN reading tools. Use --plain for HTML and CSS only.
-pragma create desk desk --tabs journeys,domain,studio
+pragma create desk desk --tabs journeys,language,domain,studio
 ```
 
 ### pragma create package

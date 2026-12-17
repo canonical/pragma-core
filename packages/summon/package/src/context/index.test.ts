@@ -67,7 +67,7 @@ describe("context generator", () => {
       "Transit &amp; Rail",
     );
     const desk = "transit/topics/001.route-planning/exhibits/01.desk/";
-    for (const file of ["index.html", "studio.html", "ladder.html"]) {
+    for (const file of ["index.html", "studio.html", "plan.html"]) {
       expect(files.get(desk + file)).toContain("desk.js");
     }
   });
