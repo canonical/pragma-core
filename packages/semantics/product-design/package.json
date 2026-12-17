@@ -1,6 +1,6 @@
 {
   "name": "@canonical/product-design",
-  "description": "Skills for designing a product before it is built: journeys, domain model, frames, studio rounds, clips and signage, and the artifact that holds them.",
+  "description": "Product design skills for interviews, journeys, language, domains, settings, blocks, frames, studio explorations and delivery plans on editable HTML desks.",
   "version": "0.51.0",
   "type": "module",
   "files": [

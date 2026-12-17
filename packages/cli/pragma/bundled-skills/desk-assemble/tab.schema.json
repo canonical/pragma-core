@@ -32,9 +32,9 @@
       "pattern": "^[\\w-]+\\.html$"
     },
     "rank": {
-      "description": "Where the tab lands when it is first added: Info is 10, the studio 90. After that the order of the list in desk.js rules.",
+      "description": "Suggested reading order for new pages. Info starts at zero. Authors can reorder pages.",
       "type": "integer",
-      "minimum": 11,
+      "minimum": 1,
       "maximum": 99
     },
     "kind": {
@@ -46,7 +46,7 @@
       "minLength": 40
     },
     "filledFrom": {
-      "description": "What the skill needs to fill the tab, completing 'Filled by <skill>, from …'.",
+      "description": "Possible sources for the page.",
       "type": "string",
       "minLength": 10
     },
@@ -64,14 +64,6 @@
           "type": "string",
           "minLength": 20
         }
-      }
-    },
-    "rules": {
-      "description": "Rules the tab starts with, printed on its page as proposed rules the operator may change. The page's rules then win over the skill's.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 20
       }
     }
   }

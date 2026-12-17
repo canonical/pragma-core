@@ -5,13 +5,18 @@ description: Create or maintain a context repository of numbered topics and auto
 
 # Keep a collection of desks
 
-## Choose the scope
+## Check in before designing
 
 Look up from the working directory for a README, INDEX.md, topics/ and a desks/
 directory. Read the local contract, any AGENTS.md and one neighbouring topic
 before editing. Follow existing paths, record formats and numbering. A custom
 collection can keep its own structure. A single desk only needs `desk-assemble`.
-This skill owns no tab.
+Recommend a structure, explain why and ask which design preferences or
+conventions to keep or change. One check-in can cover several skills. Wait for a
+reply before designing or editing unless the author already approved the
+direction or explicitly delegated it. For example, “I’d keep your current
+folders and add a hand-written plans index. Would you prefer a different
+entry point?” Follow up on what should remain private, independent or shared.
 
 ## Start a collection
 
@@ -33,13 +38,14 @@ local checks. Adopt only the requested pieces. Never scaffold over its root.
    Write a README with a title, question, owner if known, and links to the desk
    and supporting records. Keep evidence in research/, rulings in decisions/
    and delivery notes in plans/ when that matches the local contract.
-2. For a new desk, use `pragma create desk topics/002.search/exhibits/01.desk --name "Search" --tabs ladder,studio --yes`.
+2. For a new desk, use `pragma create desk topics/002.search/exhibits/01.desk --name "Search" --tabs studio,plan --yes`.
    Match the existing delivery flag (`--plain` or `--local`). For a shared local install, remove the newly scaffolded redundant child package.json and .gitignore after adjusting the asset paths. Preserve the link back to All desks.
    Choose only the tabs needed. Follow the first desk's HTML head for the shared
    stylesheet and runtime. Reuse each desk’s favicon.svg for its own menu icon and browser tab. Recalculate relative paths for nested
    pages. Keep the local desk.js and desk.css. Reuse one installation across desks.
 3. Delegate design work to the appropriate method. Use `desk-map-journeys` for
-   goals and ordered jobs, `desk-model-domains` for entities and actions,
+   goals and ordered jobs, `desk-model-language` for words, signs and actions,
+   `desk-model-domains` for boundaries and behaviour,
    `desk-plan-ladder` for dependencies and `desk-run-studio` for alternatives.
    Keep the written evidence behind each interactive view. A studio proposal
    becomes a decision only when the owner rules on it.

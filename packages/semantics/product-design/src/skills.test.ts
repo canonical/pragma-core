@@ -21,16 +21,15 @@ const frontmatter = (text: string): Record<string, string> =>
 
 /** The tabs a desk knows, in the order they land, and the skill that fills each. */
 const TABS: [id: string, rank: number, skill: string][] = [
-  ["info", 10, "desk-assemble"],
-  ["journeys", 20, "desk-map-journeys"],
+  ["info", 0, "desk-assemble"],
+  ["journeys", 10, "desk-map-journeys"],
+  ["language", 20, "desk-model-language"],
   ["domain", 30, "desk-model-domains"],
-  ["settings", 35, "desk-model-settings"],
-  ["blocks", 38, "desk-map-blocks"],
-  ["frames", 40, "desk-draw-frames"],
-  ["motion", 50, "desk-animate-frames"],
-  ["signage", 60, "desk-design-signage"],
-  ["ladder", 80, "desk-plan-ladder"],
-  ["studio", 90, "desk-run-studio"],
+  ["settings", 40, "desk-model-settings"],
+  ["blocks", 50, "desk-map-blocks"],
+  ["frames", 60, "desk-draw-frames"],
+  ["studio", 70, "desk-run-studio"],
+  ["plan", 80, "desk-plan-ladder"],
 ];
 const FILLED = TABS.filter(([id]) => id !== "info");
 
@@ -59,13 +58,11 @@ describe("the skills this package ships", () => {
       read(folder).matchAll(/`([a-z]+(?:-[a-z0-9]+)+)`/g),
       (match) => match[1] as string,
     ).filter((word) =>
-      /^(desk-(map|model|draw|run|animate|design|assemble|context|plan)|specify-)/.test(
+      /^(desk-(map-|model-|draw-|run-|animate-|design-|assemble$|context$|plan-ladder$)|specify-)/.test(
         word,
       ),
     );
     for (const skill of named) {
-      // `design-motion-frames` is the skill the player's own package ships.
-      if (skill === "design-motion-frames") continue;
       expect(here.has(skill) || elsewhere.has(skill), skill).toBe(true);
     }
   });
@@ -112,14 +109,12 @@ describe("the desk", () => {
     },
   );
 
-  it.each(FILLED)(
-    "is how the skill of %s finds a desk and adds its tab",
-    (_id, _rank, made) => {
-      expect(read(made)).toContain("`desk.js` declares `navigationItems`");
-      expect(read(made)).toContain("`tab.json`");
-      expect(read(made)).toContain("Nothing needs building.");
-    },
-  );
+  it.each(folders)("%s ships its linked guidance", (folder) => {
+    for (const [, target] of read(folder).matchAll(/\]\(([^)#]+)\)/g)) {
+      if (!target.includes("://"))
+        expect(existsSync(join(root, folder, target)), target).toBe(true);
+    }
+  });
 
   it("allows nested desk links and opt-in presentation in the manifest", () => {
     expect(deskSchema.properties.presentation.enum).toEqual([
@@ -172,8 +167,7 @@ describe("the desk", () => {
     expect(icon).toContain("@media (prefers-color-scheme: dark)");
     expect(icon).not.toMatch(/<image|<text|<script|href=|url\(/);
     expect(page("index.html")).toContain('rel="icon" href="favicon.svg"');
-    expect(skill).toContain("### The icon");
-    expect(skill).toContain("Draw `favicon.svg` for this product or topic");
+    expect(page("index.html")).toContain('src="favicon.svg"');
   });
 
   it("starts a skill's empty tab with the words its tab.json declares", () => {
