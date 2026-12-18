@@ -34,6 +34,17 @@ summon application/svelte my-app --intl
 summon application/svelte my-app --rendering spa
 ```
 
+#### Svelte or SvelteKit
+
+Use **SvelteKit** (`summon application/svelte`) when building a standalone
+application. Do not use SvelteKit for a shareable package published for
+consumption in other projects: publishable Svelte libraries should target plain
+Svelte (`@sveltejs/package`) with
+`summon package --type=library --framework=svelte`
+([`@canonical/summon-package`](../package/)) and `summon component svelte`
+([`@canonical/summon-component`](../component/)), so consumers are not coupled
+to SvelteKit's routing or runtime.
+
 ### `summon application/react <name>`
 
 Scaffolds a complete React application with routing, Storybook, starter domains and an application shell with a dashboard — server-rendered by default, on Bun or on Node with Express, or client-only with `--rendering spa`.
