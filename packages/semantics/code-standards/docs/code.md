@@ -373,7 +373,7 @@ function getConfig() {
 
 **Identifier:** `cs:code.naming.function_verb`
 
-Function and method names start with a verb: `findPathToModule`, not `pathToModule`. Except: names a framework or tool fixes (`Button`, `onChange`, `viteFinal`); keys of a record keyed by data, such as messages or a table looked up by kind; `with…` wrappers.
+Function and method names start with a verb: `findPathToModule`, not `pathToModule`. The verb and its object say what the call does: read the name as a sentence. `openCalls` opens several calls, so a function that only listens for them is `watchCalls`. If no honest verb fits, the function does more than one thing: split it. Except: names a framework or tool fixes (`Button`, `onChange`, `viteFinal`); keys of a record keyed by data, such as messages or a table looked up by kind; `with…` wrappers.
 
 ### Do
 
@@ -385,12 +385,54 @@ const read = READERS[field.kind];
 const withTooltip = (C: ComponentType) => { /* ... */ };
 ```
 
+Choose the verb that says what the call does, and split a function no single verb describes
+```typescript
+const watchCalls = (
+  room: Room,
+  onSeen: (calls: SeenCall[]) => void,
+): CallWatch => {
+  const stop = room.on("call.signal", onSeen);
+  return { room, stop };
+};
+
+const startCall = (watch: CallWatch): Promise<Call> =>
+  watch.room.createCall();
+
+const joinCall = (watch: CallWatch, seen: SeenCall): Promise<Call> =>
+  watch.room.connectCall(seen.id);
+```
+
 ### Don't
 
 Name a non-component function or a method as a noun
 ```typescript
 const pathToModule = (name: string) => { /* ... */ };
 const label = f.number(count); // f is not keyed by data
+```
+
+Put a verb in front of a noun to pass the rule, when the name then says something the function does not do
+```typescript
+// Bad: name says it opens calls, but it only listens for call signals and returns a watcher.
+const openCalls = (
+  room: Room,
+  onSeen: (calls: SeenCall[]) => void,
+): CallWatch => {
+  const stop = room.on("call.signal", onSeen);
+  return { room, stop };
+};
+
+// Bad: lists, starts and joins calls behind a vague verb that says none of them — split it.
+const manageCalls = (
+  room: Room,
+  action:
+    | { kind: "list" }
+    | { kind: "start" }
+    | { kind: "join"; seen: SeenCall },
+): SeenCall[] | Promise<Call> => {
+  if (action.kind === "list") return room.listSeenCalls();
+  if (action.kind === "start") return room.createCall();
+  return room.connectCall(action.seen.id);
+};
 ```
 
 ---
