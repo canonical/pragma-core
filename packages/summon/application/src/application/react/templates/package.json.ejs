@@ -73,7 +73,7 @@
     "relay": "relay-compiler",
     "relay:watch": "node --watch-path=src --watch-path=schema.graphql --watch-preserve-output node_modules/relay-compiler/cli.js",
 <% } -%>
-<%- pre("storybook") %>    "storybook": "storybook dev -p 6010 --no-open --host 0.0.0.0",
+<%- pre("storybook") %>    "storybook": "storybook dev -p 6010 --host 0.0.0.0",
 <%- pre("test") %>    "test": "vitest run",
 <%- pre("test:watch") %>    "test:watch": "vitest",
 <%- pre("test:coverage") %>    "test:coverage": "vitest run --coverage",
@@ -125,7 +125,7 @@
     "@canonical/storybook-addon-utils": "<%= pragmaWebVersion %>",
     "@canonical/storybook-config": "<%= pragmaWebVersion %>",
     "@canonical/typescript-config-react": "<%= pragmaWebVersion %>",
-    "@storybook/react-vite": "^10.6.0",
+    "@storybook/react-vite": "^11.0.7",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
 <% if (express) { -%>
@@ -151,11 +151,11 @@
     "relay-compiler": "^21.0.1",
     "relay-test-utils": "^21.0.1",
 <% } -%>
-    "storybook": "^10.6.0",
+    "storybook": "^11.0.7",
 <% if (express) { -%>
     "tsx": "^4.19.0",
 <% } -%>
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.0",
     "vite": "^8.0.1",
 <% if (relay) { -%>
     "vite-plugin-relay-lite": "^0.12.0",
