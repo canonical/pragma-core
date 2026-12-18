@@ -79,6 +79,28 @@ describe("Svelte application generator", () => {
     expect(route).not.toContain("$app/forms");
   });
 
+  it("writes Svelte CSF stories for Storybook 11, which builds it in", async () => {
+    const tree = await produce({ intl: true });
+    const manifest = JSON.parse(tree.get("my-app/package.json") ?? "");
+    expect(manifest.devDependencies.storybook).toMatch(/^\^11\./);
+    expect(manifest.devDependencies["@storybook/sveltekit"]).toMatch(/^\^11\./);
+    // Storybook 11 refuses to start while the addon is installed.
+    expect(manifest.devDependencies["@storybook/addon-svelte-csf"]).toBe(
+      undefined,
+    );
+    expect(manifest.scripts.storybook).not.toContain("--no-open");
+    const stories = [...tree].filter(([file]) =>
+      file.endsWith(".stories.svelte"),
+    );
+    expect(stories.length).toBeGreaterThan(0);
+    for (const [file, content] of stories) {
+      expect(content, file).toContain(
+        'import { defineMeta } from "@storybook/sveltekit";',
+      );
+      expect(content, file).not.toContain("@storybook/addon-svelte-csf");
+    }
+  });
+
   it("names the application in the top bar and the document title", async () => {
     const tree = await produce();
     expect(tree.get("my-app/src/lib/TopBar/TopBar.svelte")).toContain(
