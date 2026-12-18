@@ -1018,3 +1018,40 @@ describe("doctor — an unwritable MCP location", () => {
     expect(mcp?.items?.filter((i) => i.status === "skip")).toHaveLength(1);
   });
 });
+
+describe("doctor — global mcp skip distinguishes nothing detected from no global location", () => {
+  it("reports today's wording when no AI harness was detected", async () => {
+    const rows = await scopedChecks(
+      bootRuntime(FLAGS, tmp("pragma-doctor-proj-")),
+      BIN_NAME,
+    );
+    const mcp = rows.find((r) => r.name === "mcp" && r.scope === "global");
+    expect(mcp?.status).toBe("skip");
+    expect(mcp?.detail).toBe(
+      "no AI harness on this machine keeps a global config",
+    );
+  });
+
+  it("names a single detected harness that keeps no per-user config here", async () => {
+    const cwd = tmp("pragma-doctor-proj-");
+    mkdirSync(join(cwd, ".vscode"), { recursive: true });
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
+    const mcp = rows.find((r) => r.name === "mcp" && r.scope === "global");
+    expect(mcp?.status).toBe("skip");
+    expect(mcp?.detail).toBe(
+      "detected VS Code — keeps no per-user config here",
+    );
+  });
+
+  it("names multiple detected harnesses when none keeps a per-user config here", async () => {
+    const cwd = tmp("pragma-doctor-proj-");
+    mkdirSync(join(cwd, ".vscode"), { recursive: true });
+    mkdirSync(join(cwd, ".roo"), { recursive: true });
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
+    const mcp = rows.find((r) => r.name === "mcp" && r.scope === "global");
+    expect(mcp?.status).toBe("skip");
+    expect(mcp?.detail).toBe(
+      "detected Roo Code, VS Code — none keeps a per-user config here",
+    );
+  });
+});

@@ -63,7 +63,7 @@ import {
   type Roots,
   shortenPath,
 } from "../../setup/plan.js";
-import { MCP_NO_LOCATION } from "../../setup/targets.js";
+import { mcpNoLocationDetail } from "../../setup/targets.js";
 import type { CheckItem, CheckResult, Scope } from "../types.js";
 import { checkShellCompletions } from "./checkShellCompletions.js";
 import {
@@ -189,7 +189,7 @@ async function mcpHealth(
   roots: { global: string; project: string },
 ): Promise<Health> {
   if (d.groups.length === 0) {
-    return { status: "skip", detail: MCP_NO_LOCATION[scope] };
+    return { status: "skip", detail: mcpNoLocationDetail(d, scope) };
   }
   const resolves = await commandResolves(MCP_SERVER_NAME, cwd);
   const items: CheckItem[] = d.groups.map((group) => {
