@@ -1,0 +1,37 @@
+{
+  "fetched": "2026-01-01T12:00:00Z",
+  "repos": ["owner/widgets", "owner/tooling"],
+  "defaultBranches": { "owner/widgets": "main", "owner/tooling": "trunk" },
+  "limits": ["Illustrative data only; nothing was fetched from GitHub."],
+  "rulings": [],
+  "questions": ["Which empty-input cases must the first fix cover?"],
+  "prs": [
+    {"id":"owner/widgets#12","repo":"owner/widgets","number":12,"url":"https://github.com/owner/widgets/pull/12","title":"fix(forms): shows invalid date feedback","created":"2026-01-01","author":"contributor","labels":[],"draft":false,"base":"main","head":"fix/date-feedback","mergeable":"MERGEABLE","mergeState":"UNSTABLE"},
+    {"id":"owner/widgets#13","repo":"owner/widgets","number":13,"url":"https://github.com/owner/widgets/pull/13","title":"fix(forms): explains date format","created":"2026-01-01","author":"contributor","labels":[],"draft":true,"base":"fix/date-feedback","head":"fix/date-help","mergeable":"UNKNOWN"},
+    {"id":"owner/tooling#4","repo":"owner/tooling","number":4,"url":"https://github.com/owner/tooling/pull/4","title":"fix(ci): updates the release check","created":"2026-01-01","author":"contributor","labels":["ci"],"draft":false,"base":"trunk","head":"fix/release-check","mergeable":"CONFLICTING","mergeState":"DIRTY"}
+  ],
+  "issues": [
+    {"id":"owner/widgets#8","repo":"owner/widgets","number":8,"url":"https://github.com/owner/widgets/issues/8","title":"Date input validation errors are not visible","created":"2026-01-01","author":"reporter","labels":[],"assignees":[]}
+  ],
+  "edges": [
+    {"kind":"link","from":"owner/widgets#12","to":"owner/widgets#8"},
+    {"kind":"stack","from":"owner/widgets#13","to":"owner/widgets#12"}
+  ],
+  "research": {
+    "owner/widgets#12": {
+      "about":"Shows a validation message for invalid dates.",
+      "done":"Adds one error case and wire-up.",
+      "current":{"status":"current","evidence":"The current base has no invalid or empty date messages."},
+      "action":"Request Changes",
+      "actionWhy":"The PR has a closing link, but only fixes the invalid-date case.",
+      "nextSteps":["Cover the empty case or change the closing reference."],
+      "followUp":{"nextStep":"Confirm empty-input scope.","owner":"Unassigned","date":"Unscheduled"},
+      "facts":{"state":"open","links":"GitHub closing link to #8; scope is partial."},
+      "researched":"2026-01-01"
+    }
+  },
+  "sample": ["owner/widgets#12"],
+  "reviews": [
+    {"id":"owner/widgets#12","issues":[{"id":"owner/widgets#8","coverage":"partial"}],"mergeability":"No conflicts; checks pending","action":"Request Changes","why":"Do not close the whole issue with a partial fix.","summary":"The change covers invalid dates but not empty submissions.","blockers":"The linked issue would close even though the empty-input case remains.","suggestions":"Add an empty-input regression case or use a non-closing reference.","comments":"Could you record which case this PR fixes and keep the remaining work visible? Nothing was posted."}
+  ]
+}

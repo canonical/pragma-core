@@ -1,0 +1,36 @@
+.flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 320px));
+  justify-content: center;
+  gap: 56px 64px;
+  padding-block: 8px;
+}
+.flow .step { grid-column: 1 / -1; justify-self: center; width: min(100%, 320px); }
+.flow .left { grid-column: 1; }
+.flow .right { grid-column: 2; }
+.step {
+  position: relative;
+  z-index: 1;
+  background: var(--desk-panel);
+  border: 1px solid var(--desk-rule);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.step[data-progress="done"] { border-color: var(--desk-mark); }
+.step[data-progress="doing"] { border-color: var(--desk-open); border-style: dashed; }
+.step h3 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: baseline; }
+.step h3 .n { color: var(--desk-quiet); font-family: var(--desk-mono); font-size: 13px; }
+.step p { margin: 0; font-size: 14px; }
+.step .state { justify-self: start; font-size: 11px; border: 1px solid currentColor; border-radius: 3px; padding: 0 5px; line-height: 17px; color: var(--desk-quiet); }
+.step[data-progress="done"] .state { color: var(--desk-mark); }
+.step[data-progress="doing"] .state { color: var(--desk-open); }
+.flow svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.flow path.edge { fill: none; stroke: var(--desk-quiet); stroke-width: 1.5; marker-end: url(#arrow); }
+@media (max-width: 720px) {
+  .flow { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .flow .left, .flow .right { grid-column: 1; }
+}

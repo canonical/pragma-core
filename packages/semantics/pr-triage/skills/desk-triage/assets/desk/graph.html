@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR triage · Graph</title>
+<link rel="stylesheet" href="desk.css">
+<style>
+  .graph-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+  .graph-legend .tag { margin: 0; }
+  .graph-legend { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--desk-quiet); font-size: 14px; }
+  .graph-legend svg { vertical-align: middle; margin-right: 6px; }
+  .graph-wrap { overflow-x: auto; }
+  .graph {
+    --row: 26px;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) 160px minmax(320px, 1fr) 130px;
+    min-width: 960px;
+    font-size: 13px;
+    line-height: var(--row);
+  }
+  .graph-col { grid-row: 1; align-self: start; display: block; max-width: none; list-style: none; margin: 0; padding: 0; }
+  .graph-col.issues { grid-column: 1; }
+  .graph-col.prs { grid-column: 3; }
+  .graph-col li { height: var(--row); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; border-radius: 3px; }
+  .graph-col li.head { color: var(--desk-quiet); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+  .graph-col li.node:hover, .graph-col li.node.lit { background: var(--desk-panel); }
+  .graph-col li a { font-family: var(--desk-mono); margin-right: 6px; }
+  .graph .tag, .graph-legend .tag { font-size: 11px; color: var(--desk-quiet); border: 1px solid var(--desk-rule); border-radius: 3px; padding: 0 4px; margin-right: 6px; line-height: 16px; display: inline-block; }
+  .graph .tag.draft, .graph-legend .tag.draft { border-style: dashed; }
+  .graph-col .alone { color: var(--desk-quiet); }
+  .graph svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .edges path { fill: none; stroke-width: 1.25; opacity: .55; }
+  .edges path.link { stroke: var(--desk-mark); }
+  .edges path.stack { stroke: var(--desk-open); }
+  .edges.focus path { opacity: .12; }
+  .edges.focus path.lit { opacity: 1; stroke-width: 2; }
+</style>
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<script src="triage-data.js"></script>
+<script src="triage.js"></script>
+<main class="desk-page">
+
+<header data-desk-tab="graph" data-desk-state="draft">
+  <h1>Graph</h1>
+  <p class="desk-purpose">The open issues and pull requests in this run, side by side, with the edges between them: which pull request closes which issue, and which pull request is stacked on which.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Drawn from the saved queue in <code>triage-data.js</code>.</p>
+</header>
+
+<section id="reading">
+  <h2>Reading it</h2>
+  <p id="graph-counts"></p>
+  <div class="graph-legend">
+    <span><svg width="28" height="10"><path d="M0 5 H28" stroke="var(--desk-mark)" stroke-width="2"/></svg>Link: the pull request closes the issue (GitHub's linked issues)</span>
+    <span><svg width="28" height="10"><path d="M0 5 H28" stroke="var(--desk-open)" stroke-width="2"/></svg>Stack: the pull request is based on the other one's branch</span>
+    <span><span class="tag draft">draft</span>marked draft on GitHub</span>
+    <span><span class="tag">on branch</span>based on a branch that has no open pull request</span>
+  </div>
+  <p>Pull requests are ordered stack by stack, each stack read from its base down. Issues are ordered beside the first pull request that links them; issues with no link follow, newest first. Hover a row to light its edges. A link is counted only when GitHub records it; a mention in a description is not a link.</p>
+</section>
+
+<section id="graph">
+  <h2>Issues and pull requests</h2>
+  <div class="graph-wrap" tabindex="0" role="region" aria-label="Scrollable issues and pull request graph"><div class="graph" id="graph-canvas">
+    <noscript>The graph is drawn by script, from triage-data.js.</noscript>
+  </div></div>
+</section>
+
+</main>
+<script>
+(() => {
+  const data = window.triageRun;
+  const canvas = document.getElementById("graph-canvas");
+  if (!data) { canvas.textContent = "No queue data yet. Run desk-triage to fill this desk."; return; }
+  const el = (name, attrs = {}, text) => {
+    const made = document.createElement(name);
+    for (const [k, v] of Object.entries(attrs)) made.setAttribute(k, v);
+    if (text !== undefined) made.textContent = text;
+    return made;
+  };
+
+  const prById = new Map(data.prs.map((pr) => [pr.id, pr]));
+  const children = new Map();
+  const parentOf = new Map();
+  const links = new Map();
+  for (const edge of data.edges) {
+    if (edge.kind === "stack") {
+      parentOf.set(edge.from, edge.to);
+      if (!children.has(edge.to)) children.set(edge.to, []);
+      children.get(edge.to).push(edge.from);
+    } else {
+      if (!links.has(edge.to)) links.set(edge.to, []);
+      links.get(edge.to).push(edge.from);
+    }
+  }
+
+  // Pull requests: per repository, stack by stack, each from its base down.
+  const prRows = [];
+  const prRow = new Map();
+  for (const repo of data.repos) {
+    prRows.push({ head: `${repo} · pull requests` });
+    const roots = data.prs.filter((pr) => pr.repo === repo && !parentOf.has(pr.id));
+    const size = (id) => 1 + (children.get(id) ?? []).reduce((sum, child) => sum + size(child), 0);
+    roots.sort((a, b) => size(b.id) - size(a.id) || b.number - a.number);
+    const visit = (pr) => {
+      prRow.set(pr.id, prRows.length);
+      prRows.push({ pr });
+      for (const child of (children.get(pr.id) ?? []).map((id) => prById.get(id)).sort((a, b) => a.number - b.number)) visit(child);
+    };
+    roots.forEach(visit);
+  }
+
+  // Issues: per repository, beside the first pull request that links them; the rest newest first.
+  const issueRows = [];
+  const issueRow = new Map();
+  for (const repo of data.repos) {
+    issueRows.push({ head: `${repo} · issues` });
+    const mine = data.issues.filter((issue) => issue.repo === repo);
+    const first = (issue) => Math.min(...(links.get(issue.id) ?? []).map((id) => prRow.get(id)));
+    mine.sort((a, b) => first(a) - first(b) || b.number - a.number);
+    for (const issue of mine) { issueRow.set(issue.id, issueRows.length); issueRows.push({ issue }); }
+  }
+
+  const issueList = el("ul", { class: "graph-col issues" });
+  for (const row of issueRows) {
+    if (row.head) { issueList.append(el("li", { class: "head" }, row.head)); continue; }
+    const { issue } = row;
+    const li = el("li", { class: "node", "data-id": issue.id, title: `${issue.title}\n${issue.labels.join(", ") || "no labels"} · ${issue.assignees.join(", ") || "no owner"}` });
+    li.append(el("a", { href: issue.url }, `#${issue.number}`));
+    if (!issue.labels.length) li.append(el("span", { class: "tag" }, "no label"));
+    if (!issue.assignees.length) li.append(el("span", { class: "tag" }, "no owner"));
+    li.append(el("span", links.has(issue.id) ? {} : { class: "alone" }, issue.title));
+    issueList.append(li);
+  }
+
+  const prList = el("ul", { class: "graph-col prs" });
+  for (const row of prRows) {
+    if (row.head) { prList.append(el("li", { class: "head" }, row.head)); continue; }
+    const { pr } = row;
+    const li = el("li", { class: "node", "data-id": pr.id, title: `${pr.title}\n${pr.author} · ${pr.head} → ${pr.base} · opened ${pr.created}` });
+    li.append(el("a", { href: pr.url }, `#${pr.number}`));
+    if (pr.draft) li.append(el("span", { class: "tag draft" }, "draft"));
+    if (!parentOf.has(pr.id) && pr.base !== data.defaultBranches[pr.repo]) li.append(el("span", { class: "tag", title: pr.base }, `on ${pr.base}`));
+    li.append(el("span", {}, pr.title));
+    prList.append(li);
+  }
+
+  canvas.replaceChildren(issueList, prList);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "edges");
+  canvas.append(svg);
+
+  const draw = () => {
+    svg.replaceChildren();
+    const box = canvas.getBoundingClientRect();
+    const issueRight = issueList.getBoundingClientRect().right - box.left;
+    const prLeft = prList.getBoundingClientRect().left - box.left;
+    const prRight = prList.getBoundingClientRect().right - box.left;
+    const rows = (list) => [...list.children].map((li) => { const r = li.getBoundingClientRect(); return r.top - box.top + r.height / 2; });
+    const issueY = rows(issueList);
+    const prY = rows(prList);
+    for (const edge of data.edges) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.dataset.from = edge.from;
+      path.dataset.to = edge.to;
+      if (edge.kind === "link") {
+        const y0 = issueY[issueRow.get(edge.to)];
+        const y1 = prY[prRow.get(edge.from)];
+        const bend = (prLeft - issueRight) / 2;
+        path.setAttribute("d", `M${issueRight} ${y0} C${issueRight + bend} ${y0} ${prLeft - bend} ${y1} ${prLeft} ${y1}`);
+        path.setAttribute("class", "link");
+      } else {
+        const y0 = prY[prRow.get(edge.from)];
+        const y1 = prY[prRow.get(edge.to)];
+        const reach = Math.min(120, 14 + Math.abs(y1 - y0) / 26 * 10);
+        path.setAttribute("d", `M${prRight} ${y0} C${prRight + reach} ${y0} ${prRight + reach} ${y1} ${prRight} ${y1}`);
+        path.setAttribute("class", "stack");
+      }
+      svg.append(path);
+    }
+  };
+  draw();
+  addEventListener("resize", draw);
+
+  // Light a row's edges and the rows at their other ends.
+  canvas.addEventListener("mouseover", (event) => {
+    const li = event.target.closest("li.node");
+    if (!li) return;
+    const id = li.dataset.id;
+    const near = new Set([id]);
+    svg.classList.add("focus");
+    for (const path of svg.children) {
+      const on = path.dataset.from === id || path.dataset.to === id;
+      path.classList.toggle("lit", on);
+      if (on) { near.add(path.dataset.from); near.add(path.dataset.to); }
+    }
+    for (const node of canvas.querySelectorAll("li.node")) node.classList.toggle("lit", near.has(node.dataset.id));
+  });
+  canvas.addEventListener("mouseleave", () => {
+    svg.classList.remove("focus");
+    for (const node of canvas.querySelectorAll(".lit")) node.classList.remove("lit");
+  });
+
+  const stacked = data.edges.filter((e) => e.kind === "stack").length;
+  const linked = data.edges.filter((e) => e.kind === "link").length;
+  const orphan = data.prs.filter((pr) => !parentOf.has(pr.id) && pr.base !== data.defaultBranches[pr.repo]).length;
+  const lonely = data.issues.filter((issue) => !links.has(issue.id)).length;
+  document.getElementById("graph-counts").textContent =
+    `Fetched ${data.fetched.slice(0, 16).replace("T", " ")} UTC: ${data.prs.length} pull requests, ${data.issues.length} issues; ` +
+    `${stacked} stack edges, ${linked} link edges. ${orphan} pull requests are based on a branch with no open pull request; ` +
+    `${lonely} issues have no linked pull request.`;
+})();
+</script>
+</body>
+</html>

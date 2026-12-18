@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR triage · Topics</title>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="item-view.css">
+<style>
+  .topics-table { font-size: 13px; }
+  .topics-table td, .topics-table th { vertical-align: top; }
+  .topics-table td.num { font-family: var(--desk-mono); white-space: nowrap; }
+  .topics-table td.title { min-width: 28ch; }
+  .topics-table td.links, .topics-table td.why { color: var(--desk-quiet); white-space: nowrap; }
+  .topic { border-top: 1px solid var(--desk-rule); padding-top: 8px; }
+  .topic > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+  .topic > summary h3 { display: inline; margin: 0; font-size: 16px; }
+  .topic > summary span { color: var(--desk-quiet); font-size: 13px; }
+  .topic[open] > summary { margin-bottom: 12px; }
+  .tag { font-size: 11px; color: var(--desk-quiet); border: 1px solid var(--desk-rule); border-radius: 3px; padding: 0 4px; margin-right: 4px; line-height: 16px; display: inline-block; white-space: nowrap; }
+  .tag.draft { border-style: dashed; }
+  .tag.kind { color: var(--desk-ink); }
+  #topics-overview tr.total th { border-top: 2px solid var(--desk-ink); color: var(--desk-ink); font-weight: 600; }
+  .tag.merge-mergeable { color: var(--desk-mark); border-color: currentColor; }
+  .tag.merge-conflicting { color: var(--desk-open); border-color: currentColor; }
+  .topics-bar {
+    position: sticky;
+    top: var(--desk-nav-height, 45px);
+    z-index: 8;
+    background: var(--desk-paper);
+    border-bottom: 1px solid var(--desk-rule);
+  }
+  .topics-bar .desk-wrap { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center; padding-block: 8px; }
+  .topics-bar #topics-shown { margin: 0 0 0 auto; color: var(--desk-quiet); font-size: 13px; }
+  .topics-bar + .desk-page section[id], .topic { scroll-margin-top: calc(var(--desk-nav-height, 45px) + 72px); }
+  .topics-filter { display: flex; flex-wrap: wrap; gap: 8px 24px; border: 0; padding: 0; margin: 0; }
+  .topics-filter > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .topics-filter > div > span { color: var(--desk-quiet); font-size: 13px; margin-right: 4px; }
+  .topics-filter label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--desk-rule); border-radius: 999px; padding: 2px 12px; cursor: pointer; font-size: 14px; user-select: none; }
+  .topics-filter label:has(input:checked) { border-color: var(--desk-mark); color: var(--desk-mark); }
+  .topics-filter label:has(input:focus-visible) { outline: 2px solid var(--desk-mark); outline-offset: 2px; }
+  .item-toggle { font: inherit; font-size: 12px; width: 20px; height: 20px; padding: 0; margin-right: 6px; border: 1px solid var(--desk-rule); border-radius: 3px; background: none; color: var(--desk-ink); cursor: pointer; line-height: 1; vertical-align: 1px; }
+  .item-toggle[aria-expanded="true"] { border-color: var(--desk-mark); color: var(--desk-mark); }
+  .item-toggle-none { display: inline-block; width: 20px; margin-right: 6px; }
+  .topics-table tr.item-detail > td { padding: 12px 8px 20px 34px; background: var(--desk-panel); font-size: 14px; white-space: normal; }
+  .topics-table tr.item-detail .item-view { max-width: 120ch; }
+</style>
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<script src="triage-data.js"></script>
+<script src="topic-rules.js"></script>
+<script src="triage.js"></script>
+<script src="item-view.js"></script>
+<div class="topics-bar" id="filter">
+  <div class="desk-wrap">
+    <fieldset class="topics-filter" aria-label="Show">
+      <div id="repo-filters"><span>Repositories</span></div>
+      <div><span>Items</span>
+        <label><input type="checkbox" data-filter="kind" value="prs" checked> Pull requests</label>
+        <label><input type="checkbox" data-filter="kind" value="issues" checked> Issues</label>
+      </div>
+      <div><span>Pull requests that are</span>
+        <label><input type="checkbox" data-filter="merge" value="MERGEABLE" checked> Mergeable</label>
+        <label><input type="checkbox" data-filter="merge" value="CONFLICTING" checked> Conflicting</label>
+        <label><input type="checkbox" data-filter="merge" value="UNKNOWN" checked> Unknown</label>
+      </div>
+    </fieldset>
+    <p id="topics-shown"></p>
+  </div>
+</div>
+<script>
+  // The bar sticks right under the line of tabs, whatever height the tabs wrap to.
+  (() => {
+    const nav = document.querySelector("[data-desk-nav]");
+    const set = () => document.documentElement.style.setProperty("--desk-nav-height", `${nav.getBoundingClientRect().height}px`);
+    set();
+    new ResizeObserver(set).observe(nav);
+  })();
+</script>
+<main class="desk-page">
+
+<header data-desk-tab="topics" data-desk-state="draft">
+  <h1>Topics</h1>
+  <p class="desk-purpose">The open issues and pull requests in this run, grouped by topic, one table per topic, so the queue can be read a subject at a time.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Drawn from <code>triage-data.js</code>, the same data as the Graph tab. The topics and the rules that sort items into them are recorded in the same file.</p>
+</header>
+
+<section id="reading">
+  <h2>Reading it</h2>
+  <p id="topics-counts"></p>
+  <p>Each topic is one decision context: the same reviewers, the same files, the same kind of decision. An item goes to the first topic whose rule it meets, from its labels and author, then the scope of its title (<code>feat(scope): …</code>), then words in its title; a few are placed by hand. The <em>Sorted by</em> column says which rule placed it, so a wrong placement shows where the rule is wrong. Items no rule places are under Unsorted. The Merge column is GitHub's answer to whether the pull request merges into its base without conflict; the filter bar can hide either kind. Within a topic, pull requests come first, stack by stack, each stack from its base up; issues follow, newest first.</p>
+</section>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <div class="desk-scroll"><table id="topics-overview">
+    <tr><th>Topic</th><th>Pull requests</th><th>Of them draft</th><th>Of them conflicting</th><th>Issues</th><th>Of them without a label</th><th>Of them without an owner</th></tr>
+  </table></div>
+</section>
+
+<section id="topics">
+  <h2>By topic</h2>
+  <div id="topics-list"><noscript>The tables are drawn by script, from triage-data.js.</noscript></div>
+</section>
+
+</main>
+
+<script>
+(() => {
+  const data = window.triageRun;
+  // Researched items, shown as an expanded view under their row; `expanded` keeps rows open across filter changes.
+  const items = { get: (id) => window.triageItemView?.get(id), view: (item) => window.triageItemView.view(item) };
+  const expanded = new Set();
+  const list = document.getElementById("topics-list");
+  if (!data) { list.textContent = "No queue data yet. Run desk-triage to fill this desk."; return; }
+  const rules = data.topicRules;
+  const overrides = data.topicOverrides;
+  const el = (name, attrs = {}, text) => {
+    const made = document.createElement(name);
+    for (const [k, v] of Object.entries(attrs)) made.setAttribute(k, v);
+    if (text !== undefined) made.textContent = text;
+    return made;
+  };
+  const short = (repo) => repo;
+  for (const repo of data.repos) {
+    const label = el("label");
+    const input = el("input", { type: "checkbox", "data-filter": "repo", value: repo });
+    input.checked = true;
+    label.append(input, ` ${repo}`);
+    document.getElementById("repo-filters").append(label);
+  }
+
+  // Sort each item into the first topic whose rule it meets, remembering why.
+  const scopesOf = (title) => {
+    const match = title.match(/^\w+\(([^)]+)\)!?:/);
+    return match ? match[1].split(",").map((s) => s.trim().replace("/", "-")) : [];
+  };
+  const place = (item) => {
+    if (Object.hasOwn(overrides, item.id) && rules.some((rule) => rule.id === overrides[item.id])) return [overrides[item.id], "by hand"];
+    const scopes = scopesOf(item.title);
+    const text = item.title.toLowerCase();
+    for (const rule of rules) {
+      const label = item.labels.find((l) => (rule.labels ?? []).includes(l));
+      if (label) return [rule.id, `label ${label}`];
+      if ((rule.authors ?? []).includes(item.author)) return [rule.id, `author ${item.author}`];
+    }
+    for (const rule of rules) {
+      const scope = scopes.find((s) => (rule.scopes ?? []).some((r) => s.startsWith(r)));
+      if (scope) return [rule.id, `scope ${scope}`];
+    }
+    for (const rule of rules) {
+      const word = (rule.words ?? []).find((w) => {
+        const literal = w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`\\b${literal}s?\\b`).test(text);
+      });
+      if (word) return [rule.id, `word “${word}”`];
+    }
+    return ["unsorted", "no rule"];
+  };
+
+  const topics = [...rules, { id: "unsorted", title: "Unsorted" }].map((rule) => ({ ...rule, prs: [], issues: [] }));
+  const byTopic = new Map(topics.map((t) => [t.id, t]));
+  const why = new Map();
+  for (const pr of data.prs) { const [id, reason] = place(pr); why.set(pr.id, reason); byTopic.get(id).prs.push(pr); }
+  for (const issue of data.issues) { const [id, reason] = place(issue); why.set(issue.id, reason); byTopic.get(id).issues.push(issue); }
+
+  const parentOf = new Map();
+  const closedBy = new Map();
+  for (const edge of data.edges) {
+    if (edge.kind === "stack") parentOf.set(edge.from, edge.to);
+    else { if (!closedBy.has(edge.to)) closedBy.set(edge.to, []); closedBy.get(edge.to).push(edge.from); }
+  }
+  const ref = (id) => { const [repo, n] = id.split("#"); return `${short(repo)}#${n}`; };
+
+  // Pull requests of one topic, stack by stack: a pull request follows its base when the base is in the same topic.
+  const stackOrder = (prs) => {
+    const here = new Set(prs.map((pr) => pr.id));
+    const kids = new Map();
+    for (const pr of prs) {
+      const parent = parentOf.get(pr.id);
+      if (parent && here.has(parent)) { if (!kids.has(parent)) kids.set(parent, []); kids.get(parent).push(pr); }
+    }
+    const out = [];
+    const visit = (pr, depth) => {
+      out.push([pr, depth]);
+      for (const kid of (kids.get(pr.id) ?? []).sort((a, b) => a.number - b.number)) visit(kid, depth + 1);
+    };
+    prs.filter((pr) => !(parentOf.has(pr.id) && here.has(parentOf.get(pr.id))))
+      .sort((a, b) => a.repo.localeCompare(b.repo) || a.number - b.number)
+      .forEach((pr) => visit(pr, 0));
+    return out;
+  };
+
+  // What the toggles let through; every toggle starts on.
+  const overview = document.getElementById("topics-overview");
+  const header = overview.querySelector("tr");
+  const inputs = [...document.querySelectorAll(".topics-filter input")];
+  const render = () => {
+  const on = (kind) => inputs.filter((i) => i.dataset.filter === kind && i.checked).map((i) => i.value);
+  const repos = new Set(on("repo"));
+  const kinds = new Set(on("kind"));
+  const merges = new Set(on("merge"));
+  const mergeShown = (pr) => merges.has(pr.mergeable);
+  const wasOpen = new Set([...list.querySelectorAll("details[open]")].map((d) => d.id));
+  overview.replaceChildren(header);
+  list.replaceChildren();
+  let shownPrs = 0, shownIssues = 0;
+  const total = [0, 0, 0, 0, 0, 0];
+  for (const all of topics) {
+    const topic = {
+      ...all,
+      prs: kinds.has("prs") ? all.prs.filter((pr) => repos.has(pr.repo) && mergeShown(pr)) : [],
+      issues: kinds.has("issues") ? all.issues.filter((issue) => repos.has(issue.repo)) : []
+    };
+    shownPrs += topic.prs.length;
+    shownIssues += topic.issues.length;
+    if (!topic.prs.length && !topic.issues.length) continue;
+    const drafts = topic.prs.filter((pr) => pr.draft).length;
+    const conflicting = topic.prs.filter((pr) => pr.mergeable === "CONFLICTING").length;
+    const noLabel = topic.issues.filter((i) => !i.labels.length).length;
+    const noOwner = topic.issues.filter((i) => !i.assignees.length).length;
+
+    const row = el("tr");
+    const name = el("td");
+    name.append(el("a", { href: `#topic-${topic.id}` }, topic.title));
+    [topic.prs.length, drafts, conflicting, topic.issues.length, noLabel, noOwner].forEach((n, i) => { total[i] += n; });
+    row.append(name, el("td", {}, topic.prs.length), el("td", {}, drafts), el("td", {}, conflicting), el("td", {}, topic.issues.length), el("td", {}, noLabel), el("td", {}, noOwner));
+    overview.append(row);
+
+    const details = el("details", { class: "topic", id: `topic-${topic.id}` });
+    if (wasOpen.has(details.id)) details.open = true;
+    const summary = el("summary");
+    summary.append(el("h3", {}, topic.title),
+      el("span", {}, `${topic.prs.length} pull requests (${drafts} draft, ${conflicting} conflicting) · ${topic.issues.length} issues (${noLabel} without a label, ${noOwner} without an owner) · ${[...topic.prs, ...topic.issues].filter((i) => items.get(i.id)).length} researched`));
+    details.append(summary);
+
+    const wrap = el("div", { class: "desk-scroll" });
+    const table = el("table", { class: "topics-table" });
+    table.append(Object.assign(el("tr"), { innerHTML: "<th>Item</th><th>Title</th><th>Merge</th><th>State</th><th>Links</th><th>Sorted by</th>" }));
+    const add = (item, kind, depth = 0) => {
+      const tr = el("tr");
+      const num = el("td", { class: "num" });
+      const researched = items.get(item.id);
+      if (researched) {
+        const toggle = el("button", { type: "button", class: "item-toggle", "aria-expanded": "false", "aria-label": `Details of ${item.id}` }, "+");
+        toggle.addEventListener("click", () => {
+          const open = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", String(open));
+          toggle.textContent = open ? "−" : "+";
+          if (open) {
+            expanded.add(item.id);
+            const detail = el("tr", { class: "item-detail" });
+            const cell = el("td", { colspan: "6" });
+            cell.append(items.view(researched));
+            detail.append(cell);
+            tr.after(detail);
+          } else {
+            expanded.delete(item.id);
+            if (tr.nextElementSibling?.classList.contains("item-detail")) tr.nextElementSibling.remove();
+          }
+        });
+        num.append(toggle);
+        if (expanded.has(item.id)) queueMicrotask(() => toggle.click()); // reopen what was open before a filter change
+      } else num.append(el("span", { class: "item-toggle-none", title: "Not researched yet" }));
+      num.append(el("span", { class: "tag kind" }, kind), el("a", { href: item.url }, `${short(item.repo)}#${item.number}`));
+      const title = el("td", { class: "title" }, `${depth ? "↳ " : ""}${item.title}`);
+      if (depth) title.style.paddingLeft = `${depth * 14}px`;
+      const merge = el("td", { class: "merge" });
+      if (kind === "PR") {
+        const word = { MERGEABLE: "mergeable", CONFLICTING: "conflicting" }[item.mergeable] ?? "unknown";
+        merge.append(el("span", { class: `tag merge-${word}` }, word));
+      }
+      const state = el("td");
+      const links = el("td", { class: "links" });
+      if (kind === "PR") {
+        if (item.draft) state.append(el("span", { class: "tag draft" }, "draft"));
+        const parent = parentOf.get(item.id);
+        if (parent) links.append(`stacked on ${ref(parent)}`);
+        else if (item.base !== data.defaultBranches[item.repo]) state.append(el("span", { class: "tag", title: item.base }, "on branch"));
+        const closes = data.edges.filter((e) => e.kind === "link" && e.from === item.id).map((e) => ref(e.to));
+        if (closes.length) links.append(`${parent ? " · " : ""}closes ${closes.join(", ")}`);
+        state.append(el("span", { class: "tag" }, item.author || "unknown author"));
+        if (item.mergeState) state.append(el("span", { class: "tag" }, item.mergeState.toLowerCase()));
+      } else {
+        if (!item.labels.length) state.append(el("span", { class: "tag" }, "no label"));
+        if (!item.assignees.length) state.append(el("span", { class: "tag" }, "no owner"));
+        else state.append(el("span", { class: "tag" }, item.assignees.join(", ")));
+        const by = closedBy.get(item.id);
+        if (by) links.append(`closed by ${by.map(ref).join(", ")}`);
+      }
+      tr.append(num, title, merge, state, links, el("td", { class: "why" }, why.get(item.id)));
+      table.append(tr);
+    };
+    for (const [pr, depth] of stackOrder(topic.prs)) add(pr, "PR", depth);
+    for (const issue of [...topic.issues].sort((a, b) => b.created.localeCompare(a.created))) add(issue, "Issue");
+    wrap.append(table);
+    details.append(wrap);
+    list.append(details);
+  }
+  const totalRow = el("tr", { class: "total" });
+  totalRow.append(el("th", { scope: "row" }, "Total"), ...total.map((n) => el("th", {}, n)));
+  overview.append(totalRow);
+  if (!list.children.length) list.append(el("p", {}, "Nothing to show: turn on at least one repository and one kind of item."));
+  document.getElementById("topics-shown").textContent =
+    `Showing ${shownPrs} of ${data.prs.length} pull requests and ${shownIssues} of ${data.issues.length} issues.`;
+  };
+  for (const input of inputs) input.addEventListener("change", render);
+  render();
+
+  // Open the topic a link points at.
+  const openFromHash = () => { const target = document.getElementById(location.hash.slice(1)); if (target?.tagName === "DETAILS") target.open = true; };
+  addEventListener("hashchange", openFromHash);
+  openFromHash();
+
+  const unsorted = byTopic.get("unsorted");
+  document.getElementById("topics-counts").textContent =
+    `Fetched ${data.fetched.slice(0, 16).replace("T", " ")} UTC: ${data.prs.length} pull requests and ${data.issues.length} issues in ` +
+    `${topics.filter((t) => t.prs.length || t.issues.length).length} topics; ${unsorted.prs.length + unsorted.issues.length} unsorted.`;
+})();
+</script>
+</body>
+</html>

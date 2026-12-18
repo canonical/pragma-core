@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR triage · Sample</title>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="item-view.css">
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<main class="desk-page">
+<header data-desk-tab="sample" data-desk-state="draft" data-desk-skill="desk-triage">
+  <h1>Sample</h1>
+  <p class="desk-purpose">A few researched items to check the decision format before working through the queue.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Same research and item view as Topics.</p>
+</header>
+<section id="sample-items"><h2>Sample items</h2></section>
+</main>
+<script src="triage-data.js"></script>
+<script src="triage.js"></script>
+<script src="item-view.js"></script>
+<script>
+  (() => {
+    const { el, byId, githubLink } = window.triageDesk;
+    const target = document.getElementById("sample-items");
+    for (const id of window.triageRun.sample) {
+      const item = byId.get(id);
+      const research = window.triageItemView.get(id);
+      if (!item || !research) continue;
+      const heading = el("h3");
+      heading.append(githubLink(id, item.url), ` · ${item.title}`);
+      target.append(heading, window.triageItemView.view(research));
+    }
+    if (target.children.length === 1) target.append(el("p", "No researched sample selected yet."));
+  })();
+</script>
+</body>
+</html>

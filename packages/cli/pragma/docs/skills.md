@@ -28,6 +28,14 @@ pragma sources update
 
 `pragma setup` (with no sub-command) runs the skills installer alongside the MCP, completions, and LSP installers as one wizard — preview it with `pragma setup --dry-run`.
 
+## Add an optional skill package
+
+`pragma add` can pin a skill package without changing the distribution's bundled
+skills. For an example, see the [PR triage add-on](../../../semantics/pr-triage/README.md).
+Add the package in the scope where you want to use it, then run
+`pragma setup skills --local` for the project or `pragma setup skills --global`
+for use outside projects.
+
 ## See also
 
 - [MCP integration](./mcp-integration.md) — the tool and prompt surface an agent uses alongside skills.

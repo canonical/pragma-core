@@ -1,0 +1,285 @@
+/* Scaffolded by @canonical/summon-package v0.51.0 */
+
+/* Layout: one type size on an intrinsic grid of 96px columns, as many as the screen holds, up to 1440px. Every
+   block spans the whole grid; text keeps to a reading measure inside it, and the last columns hold what a block
+   says about itself (a tab's state, who fills it). Every colour is a named token, so a product restyles the whole
+   desk by redefining them. */
+:root {
+  --desk-paper: #f5f6f7;
+  --desk-panel: #eceef0;
+  --desk-ink: #15181c;
+  --desk-quiet: #626b76;
+  --desk-rule: #cfd4da;
+  --desk-mark: #1d4ed8;
+  --desk-open: #8a5a00;
+  --desk-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --desk-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --desk-lead: 22px;
+  --desk-column: 96px;
+  --desk-gap: 16px;
+  --desk-width: 1440px;
+  --desk-measure: 68ch;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --desk-paper: #121417;
+    --desk-panel: #1b1e22;
+    --desk-ink: #eceef0;
+    --desk-quiet: #9aa3ad;
+    --desk-rule: #30353b;
+    --desk-mark: #8fb0ff;
+    --desk-open: #e0b45c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --desk-paper: #121417;
+  --desk-panel: #1b1e22;
+  --desk-ink: #eceef0;
+  --desk-quiet: #9aa3ad;
+  --desk-rule: #30353b;
+  --desk-mark: #8fb0ff;
+  --desk-open: #e0b45c;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--desk-paper);
+  color: var(--desk-ink);
+  font: 400 15px / var(--desk-lead) var(--desk-font);
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  font: inherit;
+}
+
+/* The grid every page and the line of tabs share. */
+.desk-wrap,
+.desk-page {
+  max-width: var(--desk-width);
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.desk-page {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--desk-column), 1fr));
+  column-gap: var(--desk-gap);
+  row-gap: calc(var(--desk-lead) * 2);
+  padding-block: var(--desk-lead) calc(var(--desk-lead) * 3);
+}
+.desk-page > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+section[id] {
+  scroll-margin-top: calc(var(--desk-lead) * 3);
+}
+
+/* The line of tabs, written into every page by the build. */
+.desk-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 9;
+  background: var(--desk-paper);
+  border-bottom: 1px solid var(--desk-rule);
+}
+.desk-nav .desk-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: baseline;
+  padding-block: 11px;
+}
+.desk-nav b {
+  font-weight: 600;
+  margin-inline-end: 8px;
+}
+.desk-nav a {
+  color: var(--desk-quiet);
+  text-decoration: none;
+}
+.desk-nav a[aria-current="page"] {
+  color: var(--desk-ink);
+  font-weight: 600;
+  box-shadow: 0 2px 0 var(--desk-mark);
+}
+.desk-theme {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+}
+.desk-theme button {
+  all: unset;
+  cursor: pointer;
+  color: var(--desk-quiet);
+}
+.desk-theme button[aria-pressed="true"] {
+  color: var(--desk-ink);
+  font-weight: 600;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--desk-mark);
+  outline-offset: 2px;
+}
+
+/* Text. One size; weight, case and colour do the rest. */
+h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 600;
+  text-wrap: balance;
+}
+h2 {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-top: 2px solid var(--desk-ink);
+  padding-top: calc(var(--desk-lead) / 2 - 2px);
+}
+h3 {
+  font-weight: 600;
+}
+section {
+  display: grid;
+  gap: var(--desk-lead);
+  align-content: start;
+}
+p,
+ul,
+ol {
+  max-width: var(--desk-measure);
+}
+ul,
+ol {
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 4px;
+}
+.desk-page a {
+  color: var(--desk-mark);
+  text-underline-offset: 3px;
+}
+code {
+  font-family: var(--desk-mono);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.desk-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: start;
+  vertical-align: top;
+  font-weight: 400;
+  padding: 5px 16px 5px 0;
+  border-top: 1px solid var(--desk-rule);
+}
+th {
+  color: var(--desk-quiet);
+  border-top: 0;
+  white-space: nowrap;
+}
+
+/* The head every tab opens with: what it is for, and in the last columns how far it is and who fills it. */
+.desk-page > header {
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: var(--desk-lead);
+}
+.desk-page > header > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .desk-page > header > .desk-purpose {
+    grid-column: 1 / -5;
+  }
+  .desk-page > header > .desk-filled {
+    grid-column: -5 / -1;
+  }
+}
+.desk-purpose {
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--desk-quiet);
+}
+.desk-filled {
+  color: var(--desk-quiet);
+}
+.desk-state {
+  display: inline-block;
+  margin-inline-end: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--desk-quiet);
+  white-space: nowrap;
+}
+[data-desk-state="settled"] .desk-state {
+  border-color: var(--desk-mark);
+  color: var(--desk-mark);
+}
+.desk-empty {
+  display: grid;
+  gap: 6px;
+  padding: var(--desk-lead) 20px;
+  border: 1px dashed var(--desk-rule);
+  color: var(--desk-quiet);
+}
+.desk-empty > strong,
+.desk-empty > span {
+  max-width: var(--desk-measure);
+}
+
+/* Decisions and open questions: an identifier, what it says, and its status when it is not settled. */
+.desk-decisions,
+.desk-questions {
+  display: grid;
+  grid-template-columns: max-content minmax(0, var(--desk-measure));
+  gap: 6px 16px;
+}
+.desk-decisions dt,
+.desk-questions dt {
+  font-family: var(--desk-mono);
+  font-size: 0.9em;
+  color: var(--desk-quiet);
+}
+[data-desk-status]:not([data-desk-status="accepted"])::before {
+  content: attr(data-desk-status);
+  margin-inline-end: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--desk-open);
+  color: var(--desk-open);
+}
+@media (max-width: 520px) {
+  .desk-decisions,
+  .desk-questions {
+    grid-template-columns: 1fr;
+    gap: 2px 0;
+  }
+  .desk-decisions dd,
+  .desk-questions dd {
+    margin-bottom: 8px;
+  }
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR triage · Reviews</title>
+<link rel="stylesheet" href="desk.css">
+<style>
+  .review-stack { display: grid; gap: var(--desk-lead); }
+  .review-stack > details { border-top: 1px solid var(--desk-rule); padding-block-start: var(--desk-lead); }
+  .review-stack summary { cursor: pointer; }
+  .review-stack summary :is(h3, h4, h5) { display: inline; }
+  .review-stack details > section { padding-block-start: var(--desk-lead); }
+  .review-fold-content {
+    display: grid;
+    gap: calc(var(--desk-lead) / 2);
+    padding-block-start: calc(var(--desk-lead) / 2);
+    padding-inline-start: 1rem;
+    min-width: 0;
+  }
+  .review-stack :is(code, pre) { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .review-stack blockquote { border-inline-start: 2px solid var(--desk-rule); margin: 0; padding-inline-start: 1rem; }
+  .review-stack :is(h4, h5, h6) { margin: 0; font-size: inherit; }
+  .review-summary td:first-child { min-width: 13rem; }
+  .review-summary tr[id], .review-stack details > section { scroll-margin-top: calc(var(--desk-lead) * 6); }
+</style>
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<script src="triage-data.js"></script>
+<script src="triage.js"></script>
+<main class="desk-page">
+<header data-desk-tab="reviews" data-desk-state="draft" data-desk-skill="desk-triage">
+  <h1>PR reviews</h1>
+  <p class="desk-purpose">A ranked shortlist and full reviews for maintainers deciding what to merge, send back, close, or reroute.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Read-only recommendations; not submitted on GitHub.</p>
+</header>
+<section id="shortlist">
+  <h2>Shortlist</h2>
+  <p>Mergeability describes observed state, not permission to bypass checks, owners, or unresolved threads.</p>
+  <div class="desk-scroll" tabindex="0" role="region" aria-label="PR recommendations">
+    <table class="review-summary">
+      <thead><tr><th scope="col">PR</th><th scope="col">Linked Issue</th><th scope="col">Mergeability</th><th scope="col">Recommended Action</th></tr></thead>
+      <tbody id="review-shortlist"></tbody>
+    </table>
+  </div>
+</section>
+<section id="reviews">
+  <h2>Full review outputs</h2>
+  <div class="review-stack" id="review-stack"></div>
+</section>
+</main>
+<script src="review-view.js"></script>
+</body>
+</html>
