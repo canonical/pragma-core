@@ -381,6 +381,10 @@ export const generatorSurface: GeneratorSurface = {
               "value": "studio"
             },
             {
+              "label": "Types — public contracts",
+              "value": "types"
+            },
+            {
               "label": "Plan — delivery and dependencies",
               "value": "plan"
             }

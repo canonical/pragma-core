@@ -98,6 +98,20 @@
     }
   },
   {
+    "skill": "desk-write-types",
+    "id": "types",
+    "title": "Types",
+    "file": "types.html",
+    "rank": 75,
+    "kind": "shared",
+    "purpose": "The library’s public types, dependencies, examples and rejected calls.",
+    "filledFrom": "Language, Domain, existing code and the people who use the library",
+    "empty": {
+      "headline": "No contract yet.",
+      "until": "Start with a call a consumer needs to make and one the contract should reject."
+    }
+  },
+  {
     "skill": "desk-plan-ladder",
     "id": "plan",
     "title": "Plan",

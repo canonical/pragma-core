@@ -91,6 +91,7 @@ describe("desk generator", () => {
       "blocks",
       "frames",
       "studio",
+      "types",
       "plan",
     ]);
   });
@@ -121,10 +122,18 @@ describe("desk generator", () => {
       const written = files(
         answers({
           ...mode,
-          tabs: ["plan", "domain", "frames", "language", "studio", "language"],
+          tabs: [
+            "plan",
+            "types",
+            "domain",
+            "frames",
+            "language",
+            "studio",
+            "language",
+          ],
         }),
       );
-      const tabs = ["language", "domain", "frames", "studio", "plan"];
+      const tabs = ["language", "domain", "frames", "studio", "types", "plan"];
       const home = written.get("desk/index.html") ?? "";
       expect(
         [...home.matchAll(/<tr><td><a href="([a-z]+).html"/g)].map((m) => m[1]),
@@ -138,6 +147,7 @@ describe("desk generator", () => {
       expect(written.get("desk/language.html")).toContain(
         "desk-model-language",
       );
+      expect(written.get("desk/types.html")).toContain("desk-write-types");
       expect(written.get("desk/plan.html")).toContain("desk-plan-ladder");
       expect(written.has("desk/motion.html")).toBe(false);
       expect(written.has("desk/signage.html")).toBe(false);
@@ -255,6 +265,6 @@ describe("the desk's files", () => {
       );
       expect(tab, skill).toEqual(declared);
     }
-    expect(tabs).toHaveLength(8);
+    expect(tabs).toHaveLength(9);
   });
 });

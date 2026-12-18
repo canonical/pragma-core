@@ -103,6 +103,7 @@ const prompts: PromptDefinition[] = [
       { label: "Blocks — design-system inventory", value: "blocks" },
       { label: "Frames — stills, sequences and motion", value: "frames" },
       { label: "Studio — open explorations", value: "studio" },
+      { label: "Types — public contracts", value: "types" },
       { label: "Plan — delivery and dependencies", value: "plan" },
     ],
     default: [],
@@ -296,6 +297,7 @@ TABS (--tabs, comma-separated; Info is always there):
   blocks    Blocks      (desk-map-blocks)
   frames    Frames      (desk-draw-frames)
   studio    Studio      (desk-run-studio)
+  types     Types       (desk-write-types)
   plan      Plan        (desk-plan-ladder)
 
 The default loads pinned styles and reading tools from cdn.jsdelivr.net.

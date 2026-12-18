@@ -32,6 +32,7 @@ Use `desk-assemble` for Info or a custom page. Ask for the subject you need. The
 | Blocks | `desk-map-blocks` | Which parts of a view can use existing building blocks and which need local design. |
 | Frames | `desk-draw-frames` | Views and states shown as stills, comparisons or playable interactions. |
 | Studio | `desk-run-studio` | Open design questions explored through sketches, comparisons or working prototypes. |
+| Types | `desk-write-types` | The library’s public types, dependencies, examples and rejected calls. |
 | Plan | `desk-plan-ladder` | Delivery work, decisions and dependencies, with links to the changes in progress. |
 
 The skills come with the `@canonical/product-design` package. With the `pragma` command

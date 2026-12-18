@@ -125,6 +125,7 @@ export type DeskTab =
   | "blocks"
   | "frames"
   | "studio"
+  | "types"
   | "plan";
 
 export interface DeskAnswers {

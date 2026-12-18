@@ -29,6 +29,7 @@ const TABS: [id: string, rank: number, skill: string][] = [
   ["blocks", 50, "desk-map-blocks"],
   ["frames", 60, "desk-draw-frames"],
   ["studio", 70, "desk-run-studio"],
+  ["types", 75, "desk-write-types"],
   ["plan", 80, "desk-plan-ladder"],
 ];
 const FILLED = TABS.filter(([id]) => id !== "info");
@@ -58,7 +59,7 @@ describe("the skills this package ships", () => {
       read(folder).matchAll(/`([a-z]+(?:-[a-z0-9]+)+)`/g),
       (match) => match[1] as string,
     ).filter((word) =>
-      /^(desk-(map-|model-|draw-|run-|animate-|design-|assemble$|context$|plan-ladder$)|specify-)/.test(
+      /^(desk-(write-|map-|model-|draw-|run-|animate-|design-|assemble$|context$|plan-ladder$)|specify-)/.test(
         word,
       ),
     );

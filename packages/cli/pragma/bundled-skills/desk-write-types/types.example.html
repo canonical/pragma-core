@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job queue · Types</title>
+<link rel="stylesheet" href="desk.css">
+<!--
+  Example output of the desk-write-types skill: the Types tab of a desk, drawn from one JSON document.
+  The data block below is the whole source. Leave it empty and the page reads types.json from the
+  same folder instead. Its form is types.schema.json, beside this file in the skill's folder.
+  Opened alone, without desk.css and desk.js, the page still reads.
+-->
+<style>
+.types-graph { width: 100%; max-width: 900px; height: auto; }
+.types-graph rect { fill: Canvas; stroke: CanvasText; stroke-width: 1; }
+.types-graph rect.trait { stroke-dasharray: 5 4; }
+.types-graph text { fill: CanvasText; font: 13px system-ui, sans-serif; }
+.types-graph text.small { font-size: 11px; opacity: .7; }
+.types-graph path { fill: none; stroke: CanvasText; stroke-width: 1.2; opacity: .6; }
+.types-graph path.bent { stroke: #c62828; opacity: 1; stroke-width: 2; }
+.types-check { font-weight: 600; }
+.types-check[data-ok="false"] { color: #c62828; }
+.types-names { font: 12px ui-monospace, Menlo, Consolas, monospace; }
+.types-cut { text-decoration: line-through; opacity: .7; }
+</style>
+</head>
+<body>
+<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>
+<script src="desk.js"></script>
+<main class="desk-page">
+
+<header data-desk-tab="types" data-desk-state="draft" data-desk-skill="desk-write-types">
+  <h1>Types</h1>
+  <p class="desk-purpose">The contract the code is built against: every public name of the library as types, in packages and layers whose dependencies point one way, with the examples that must check, the wrong programs that must fail, and the writing the owner approved.</p>
+  <p class="desk-filled"><span class="desk-state">draft</span> Filled by <code>desk-write-types</code>, from the domains and words on the Domain model tab, the authors who will write against the library, and any code that already exists.</p>
+</header>
+
+<script type="application/json" id="types-data">
+{
+  "name": "Job queue",
+  "contract": "contract/jobq.d.ts",
+  "writing": 4,
+  "approved": { "writing": 3, "date": "2026-03-12", "ruling": "J.20" },
+  "entries": [
+    { "id": "jobq/core", "package": "jobq", "layer": "core", "dependsOn": [] },
+    { "id": "jobq/store", "package": "jobq", "layer": "store", "dependsOn": ["jobq/core"] },
+    { "id": "jobq/runner", "package": "jobq", "layer": "runner", "dependsOn": ["jobq/core", "jobq/store"] },
+    { "id": "jobq", "package": "jobq", "layer": "barrel", "dependsOn": ["jobq/core", "jobq/store", "jobq/runner"] },
+    { "id": "jobq/testing", "package": "jobq", "layer": "testing", "dependsOn": ["jobq/core", "jobq/store", "jobq/runner"], "experimental": true },
+    { "id": "@jobq/trait-schedule", "package": "@jobq/trait-schedule", "layer": "trait", "dependsOn": ["jobq"] }
+  ],
+  "groups": [
+    { "id": "plain", "title": "Plain data", "entry": "jobq/core", "unit": "Q2", "domain": "Jobs", "state": "gone-through", "decided": ["J.11"] },
+    { "id": "jobs", "title": "Jobs and results", "entry": "jobq/core", "unit": "Q3", "domain": "Jobs", "state": "gone-through", "decided": ["J.12", "J.13", "J.14"] },
+    { "id": "producers", "title": "Producers", "entry": "jobq/core", "unit": "Q3", "domain": "Producers", "state": "gone-through", "decided": ["J.15"] },
+    { "id": "store", "title": "The store", "entry": "jobq/store", "unit": "Q4", "domain": "Storage", "state": "gone-through", "decided": ["J.16"] },
+    { "id": "runner", "title": "The runner's contract", "entry": "jobq/runner", "unit": "Q5", "domain": "Running", "state": "held", "decided": ["J.18"] },
+    { "id": "testing", "title": "Test support", "entry": "jobq/testing", "unit": "Q6", "domain": "Running", "state": "held", "decided": ["J.18"] },
+    { "id": "schedule", "title": "Schedules", "entry": "@jobq/trait-schedule", "unit": "Q7", "domain": "Schedules", "state": "gone-through", "decided": ["J.17"] }
+  ],
+  "names": [
+    { "name": "Plain", "kind": "type", "group": "plain", "state": "approved" },
+    { "name": "Size", "kind": "type", "group": "plain", "state": "cut", "from": "J.11" },
+    { "name": "defineJob", "kind": "function", "group": "jobs", "state": "approved" },
+    { "name": "Job", "kind": "interface", "group": "jobs", "state": "approved" },
+    { "name": "Result", "kind": "type", "group": "jobs", "state": "approved" },
+    { "name": "Refusal", "kind": "type", "group": "jobs", "state": "approved", "from": "J.12" },
+    { "name": "retryAfter", "kind": "function", "group": "jobs", "state": "approved", "from": "J.13" },
+    { "name": "isolation", "kind": "const", "group": "jobs", "state": "cut", "from": "J.14" },
+    { "name": "createProducer", "kind": "function", "group": "producers", "state": "approved", "from": "J.15", "replaces": "createClient" },
+    { "name": "enqueue", "kind": "function", "group": "producers", "state": "approved" },
+    { "name": "Store", "kind": "interface", "group": "store", "state": "approved" },
+    { "name": "createMemoryStore", "kind": "function", "group": "store", "state": "approved" },
+    { "name": "createFileStore", "kind": "function", "group": "store", "state": "approved" },
+    { "name": "createRunner", "kind": "function", "group": "runner", "state": "approved" },
+    { "name": "definePerformer", "kind": "function", "group": "runner", "state": "approved" },
+    { "name": "listBuiltins", "kind": "function", "group": "runner", "state": "approved" },
+    { "name": "testStore", "kind": "function", "group": "testing", "state": "approved" },
+    { "name": "waitForTick", "kind": "const", "group": "schedule", "state": "approved", "from": "J.17" },
+    { "name": "listSchedulePerformers", "kind": "function", "group": "schedule", "state": "approved", "from": "J.17" }
+  ],
+  "unions": [
+    { "name": "Refusal", "group": "jobs", "members": ["full", "duplicate", "closed", "tooLarge", "notPlain", "pastDeadline"], "from": "sweep of the prototype, J.12" }
+  ],
+  "examples": [
+    { "file": "examples/1.first-job.ts", "need": "Queue a job and run it", "uses": ["defineJob", "createProducer", "enqueue", "createMemoryStore", "createRunner", "listBuiltins"] },
+    { "file": "examples/2.retry.ts", "need": "Retry a job that failed", "uses": ["defineJob", "retryAfter", "createRunner"] },
+    { "file": "examples/3.on-disk.ts", "need": "Keep the queue across restarts", "uses": ["createFileStore", "createRunner"] },
+    { "file": "examples/4.schedule.ts", "need": "Run a job every morning", "uses": ["defineJob", "createRunner", "listBuiltins", "waitForTick", "listSchedulePerformers"] }
+  ],
+  "refusals": { "file": "contract/refusals.ts", "count": 22, "probed": "2026-03-14" },
+  "writings": [
+    { "n": 4, "date": "2026-03-14", "after": "J.21 to J.22", "changes": 2, "owed": ["a job retried past its deadline is refused at run time only"], "cost": { "types": 3120, "instantiations": 4410, "checkMs": 31 } },
+    { "n": 3, "date": "2026-03-12", "after": "J.11 to J.20", "changes": 9, "owed": ["isolation, for the next release (J.14)"], "cost": { "types": 3105, "instantiations": 4380, "checkMs": 30 } },
+    { "n": 2, "date": "2026-03-10", "after": "J.1 to J.10", "changes": 14, "owed": [], "cost": { "types": 3390, "instantiations": 5020, "checkMs": 36 } }
+  ],
+  "principles": [
+    { "id": "P1", "words": "As much type safety as we can get.", "decides": "Cut names, options and second ways; never a check the types make.", "from": "the review of Plain data" },
+    { "id": "P2", "words": "Don't bend the graph.", "decides": "Whoever declares a thing ships it; when a lower part needs a higher one, the thing moves.", "from": "J.17" },
+    { "id": "P3", "words": "The core checks, the service decides.", "decides": "No policy in the core; a choice is an argument with a default.", "from": "J.13" }
+  ],
+  "differences": [
+    { "group": "store", "code": "Store's members are methods", "contract": "Properties, checked strictly", "next": "Q4" },
+    { "group": "jobs", "code": "Throws with a code queueBusy", "contract": "No such code; full covers it", "next": "Q3" }
+  ]
+}
+</script>
+
+<section id="layout">
+  <h2>The layout</h2>
+  <p>Every entry a program can import, with its dependencies. An edge points from a part to what it needs: inward, toward the core, and from a trait to the library, never the reverse. A dashed box is a trait.</p>
+  <p><span class="types-check" id="types-checks"></span></p>
+  <svg class="types-graph" id="types-graph" role="img" aria-label="The entries and their dependencies. The table below holds the same information."></svg>
+  <div class="desk-scroll"><table>
+    <thead><tr><th>Entry</th><th>Package</th><th>Layer</th><th>Depends on</th></tr></thead>
+    <tbody id="types-entries"></tbody>
+  </table></div>
+</section>
+
+<section id="groups">
+  <h2>The groups</h2>
+  <p>Each group is one domain of the code, in one entry, built by one unit of the ladder. Each name has one home: its group. A cut name stays listed, struck through, so it is not proposed again.</p>
+  <div class="desk-scroll"><table>
+    <thead><tr><th>Group</th><th>Entry</th><th>Unit</th><th>Domain</th><th>State</th><th>Names</th><th>Decided</th></tr></thead>
+    <tbody id="types-groups"></tbody>
+  </table></div>
+</section>
+
+<section id="writings">
+  <h2>The writings</h2>
+  <p id="types-approved"></p>
+  <div class="desk-scroll"><table>
+    <thead><tr><th>Writing</th><th>Date</th><th>After</th><th>Changes</th><th>Types</th><th>Instantiations</th><th>Check</th><th>Owed</th></tr></thead>
+    <tbody id="types-writings"></tbody>
+  </table></div>
+</section>
+
+<section id="tests">
+  <h2>Examples and refusals</h2>
+  <p id="types-refusals"></p>
+  <div class="desk-scroll"><table>
+    <thead><tr><th>Name</th><th>Examples that use it</th></tr></thead>
+    <tbody id="types-use"></tbody>
+  </table></div>
+</section>
+
+<section id="principles">
+  <h2>Principles</h2>
+  <div class="desk-scroll"><table>
+    <thead><tr><th>No.</th><th>In the owner's words</th><th>What it decides</th><th>Where it was said</th></tr></thead>
+    <tbody id="types-principles"></tbody>
+  </table></div>
+</section>
+
+<section id="differences">
+  <h2>Where the code differs</h2>
+  <p>The sweep's list: each difference is repaired, owed by a named unit, or brought to the owner.</p>
+  <div class="desk-scroll"><table>
+    <thead><tr><th>Group</th><th>The code</th><th>The contract</th><th>Next</th></tr></thead>
+    <tbody id="types-differences"></tbody>
+  </table></div>
+</section>
+
+</main>
+
+<script type="module">
+const block = document.getElementById("types-data").textContent.trim();
+const data = block ? JSON.parse(block) : await (await fetch("types.json")).json();
+const { entries, groups, names } = data;
+
+const row = (body, cells) => {
+  const tr = document.createElement("tr");
+  for (const cell of cells) {
+    const td = document.createElement("td");
+    if (cell instanceof Node) td.append(cell);
+    else td.textContent = cell ?? "";
+    tr.append(td);
+  }
+  document.getElementById(body).append(tr);
+};
+
+// The checks the facts must pass: every dependency names an entry, the graph has no cycle, and no edge points
+// outward, from an inner layer to an outer one, or from the library to a trait.
+const byId = new Map(entries.map((entry) => [entry.id, entry]));
+const ORDER = ["core", "store", "runner", "barrel", "testing", "trait"];
+const rank = (entry) => {
+  const at = ORDER.indexOf(entry.layer);
+  return at === -1 ? ORDER.indexOf("runner") : at;
+};
+const depth = new Map();
+const visiting = new Set();
+let cycle = false;
+const depthOf = (entry) => {
+  if (depth.has(entry.id)) return depth.get(entry.id);
+  if (visiting.has(entry.id)) { cycle = true; return 0; }
+  visiting.add(entry.id);
+  const below = entry.dependsOn.map((id) => byId.get(id)).filter(Boolean);
+  const value = below.length ? 1 + Math.max(...below.map(depthOf)) : 0;
+  visiting.delete(entry.id);
+  depth.set(entry.id, value);
+  return value;
+};
+for (const entry of entries) depthOf(entry);
+const missing = entries.flatMap((entry) => entry.dependsOn.filter((id) => !byId.has(id)));
+const bent = (from, to) =>
+  (from.package === to.package && rank(to) > rank(from)) || (to.layer === "trait" && from.layer !== "trait");
+const outward = entries.flatMap((from) =>
+  from.dependsOn.map((id) => [from, byId.get(id)]).filter(([, to]) => to && bent(from, to)));
+const homes = new Map();
+for (const name of names) homes.set(name.name, (homes.get(name.name) ?? 0) + 1);
+const twice = [...homes].filter(([, count]) => count > 1).map(([name]) => name);
+const ok = !cycle && !missing.length && !outward.length && !twice.length;
+const checks = document.getElementById("types-checks");
+checks.dataset.ok = String(ok);
+checks.textContent = ok
+  ? "Checks pass: no cycle, every edge points inward, every name has one home."
+  : [cycle && "a cycle", missing.length && `unknown entries: ${missing.join(", ")}`,
+     outward.length && `edges that point outward: ${outward.map(([f, t]) => `${f.id} to ${t.id}`).join(", ")}`,
+     twice.length && `names with two homes: ${twice.join(", ")}`].filter(Boolean).join("; ");
+
+// The graph: one column per depth, the core on the left.
+const svg = document.getElementById("types-graph");
+const NS = "http://www.w3.org/2000/svg";
+const W = 190, H = 44, CW = 240, RH = 64;
+const columns = new Map();
+for (const entry of entries) {
+  const d = depth.get(entry.id);
+  columns.set(d, [...(columns.get(d) ?? []), entry]);
+}
+const at = new Map();
+for (const [d, column] of columns) {
+  for (const [i, entry] of column.entries()) at.set(entry.id, { x: 10 + d * CW, y: 10 + i * RH });
+}
+const tallest = Math.max(...[...columns.values()].map((column) => column.length));
+svg.setAttribute("viewBox", `0 0 ${20 + columns.size * CW} ${20 + tallest * RH}`);
+const draw = (tag, attributes, text) => {
+  const made = document.createElementNS(NS, tag);
+  for (const [key, value] of Object.entries(attributes)) made.setAttribute(key, value);
+  if (text !== undefined) made.textContent = text;
+  svg.append(made);
+  return made;
+};
+for (const from of entries) {
+  for (const id of from.dependsOn) {
+    const to = byId.get(id);
+    if (!to) continue;
+    const a = at.get(from.id), b = at.get(id);
+    draw("path", {
+      d: `M${a.x} ${a.y + H / 2} C${a.x - 40} ${a.y + H / 2} ${b.x + W + 40} ${b.y + H / 2} ${b.x + W} ${b.y + H / 2}`,
+      class: bent(from, to) ? "bent" : "",
+    });
+  }
+}
+for (const entry of entries) {
+  const { x, y } = at.get(entry.id);
+  draw("rect", { x, y, width: W, height: H, rx: 4, class: entry.layer === "trait" ? "trait" : "" });
+  draw("text", { x: x + 10, y: y + 18 }, entry.id);
+  draw("text", { x: x + 10, y: y + 34, class: "small" }, entry.experimental ? `${entry.layer}, experimental` : entry.layer);
+}
+
+for (const entry of entries) row("types-entries", [entry.id, entry.package, entry.layer, entry.dependsOn.join(", ")]);
+
+for (const group of groups) {
+  const list = document.createElement("span");
+  list.className = "types-names";
+  names.filter((name) => name.group === group.id).forEach((name, i) => {
+    if (i) list.append(", ");
+    const one = document.createElement("span");
+    one.textContent = name.replaces ? `${name.name} (was ${name.replaces})` : name.name;
+    if (name.state === "cut") one.className = "types-cut";
+    list.append(one);
+  });
+  row("types-groups", [group.title, group.entry, group.unit, group.domain, group.state, list, (group.decided ?? []).join(", ")]);
+}
+
+const approved = data.approved
+  ? `Writing ${data.writing} is current. The owner approved writing ${data.approved.writing} by name on ${data.approved.date} (${data.approved.ruling}); later writings carry the rulings since and do not reopen it.`
+  : `Writing ${data.writing} is current. No writing is approved yet.`;
+document.getElementById("types-approved").textContent = `${approved} The contract is ${data.contract}.`;
+for (const w of data.writings ?? []) {
+  row("types-writings", [String(w.n), w.date, w.after, String(w.changes ?? ""), String(w.cost?.types ?? ""),
+    String(w.cost?.instantiations ?? ""), w.cost?.checkMs === undefined ? "" : `${w.cost.checkMs} ms`, (w.owed ?? []).join("; ")]);
+}
+
+const refusals = data.refusals;
+document.getElementById("types-refusals").textContent = refusals
+  ? `${refusals.count} wrong programs in ${refusals.file}, each failing at its own line for its stated reason, last probed on ${refusals.probed}. Every runtime name with the examples that use it; a name no example uses is reported, not failed.`
+  : "No refusals yet.";
+for (const name of names.filter((one) => one.state !== "cut" && one.kind !== "type" && one.kind !== "interface")) {
+  const users = (data.examples ?? []).filter((example) => (example.uses ?? []).includes(name.name)).map((example) => example.file);
+  row("types-use", [name.name, users.length ? users.join(", ") : "none: reported"]);
+}
+
+for (const p of data.principles ?? []) row("types-principles", [p.id, p.words, p.decides, p.from]);
+for (const d of data.differences ?? []) row("types-differences", [d.group, d.code, d.contract, d.next]);
+</script>
+</body>
+</html>
