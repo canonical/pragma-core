@@ -96,15 +96,15 @@ describe("the channels minted from coverage", () => {
 });
 
 describe("the routings the channels carry", () => {
-  it("holds one node per (channel x coordinate) pair — 157, not 314", () => {
-    expect(resolution.routings).toHaveLength(157);
-    // S3's total: 733 at the all-defaults position, 354 at color.dark, 157 on
+  it("holds one node per (channel x coordinate) pair — 161, not 322", () => {
+    expect(resolution.routings).toHaveLength(161);
+    // S3's total: 733 at the all-defaults position, 354 at color.dark, 161 on
     // the channels. It was 1,402 while every channel row also carried a copy
     // of its target's value and so needed a second row per mode; a routing
     // holds no value, so the mode row has nothing to say and is gone.
     expect(
       built.s3.counts.base + built.s3.counts.dark + resolution.routings.length,
-    ).toBe(1244);
+    ).toBe(1248);
   });
 
   it("invents nothing where the platform routes nowhere", () => {
@@ -181,7 +181,7 @@ describe("the routings the channels carry", () => {
       lifecycle: 16,
       release: 16,
       severity: 22,
-      surface: 76,
+      surface: 80,
     });
   });
 
