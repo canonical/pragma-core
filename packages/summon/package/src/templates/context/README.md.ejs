@@ -1,0 +1,22 @@
+# <%- name %>
+
+Open [All desks](desks/index.html) or [All plans](desks/plans.html) from disk.
+[INDEX.md](INDEX.md) lists the topics. Start with [the first desk](<%= desk %>/index.html).
+<% if (local) { %>Install once with `npm install --prefix desks` and commit the lockfile. On subsequent checkouts run `npm ci --prefix desks`.<% } else if (!plain) { %>Styles and controls load from cdn.jsdelivr.net. Every page includes a local link home.<% } %>
+
+For an HTTP preview run `node tools/serve.mjs` and open
+[the collection](http://127.0.0.1:4110/desks/index.html). Use a different
+port with `node tools/serve.mjs 4120`. Use Node 22 or newer for these tools.
+
+## Add a topic
+
+1. Choose the next unused number. Create a folder such as `topics/002.search`
+   with a README whose first heading names the topic. Add decisions, research
+   and plans as needed.
+2. Run `pragma create desk topics/002.search/exhibits/01.desk --name "Search" --tabs studio,plan<%= local ? " --local" : plain ? " --plain" : "" %>`.
+<% if (local) { %>   Reuse the first desk’s links to `desks/node_modules` and remove the new desk’s redundant package.json and .gitignore.
+<% } %>   Include the same return link to All desks as the first desk.
+3. Link the desk from All desks and its plans from All plans. Keep the
+   collection menu in sync with the desk home links.
+4. Run `node tools/context.mjs index` to refresh only INDEX.md. Run
+   `node tools/context.mjs check` to verify the index, directories and tabs.

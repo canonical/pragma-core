@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "language",
+  "title": "Language",
+  "file": "language.html",
+  "rank": 20,
+  "kind": "shared",
+  "purpose": "The words people use, the actions they can take and the signs that communicate meaning.",
+  "filledFrom": "Conversations, labels, gestures and feedback",
+  "empty": {
+    "headline": "No language examples yet.",
+    "until": "Start with a phrase people use or a sign they find confusing."
+  }
+}

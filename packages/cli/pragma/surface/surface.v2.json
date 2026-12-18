@@ -359,9 +359,16 @@
         {
           "v": "desk",
           "args": ["[desk-path]"],
-          "flags": ["--name", "--tabs", "--with-components"],
+          "flags": ["--name", "--tabs", "--plain", "--local"],
           "mutates": true,
           "mcp": "create_desk"
+        },
+        {
+          "v": "context",
+          "args": ["[context-path]"],
+          "flags": ["--name", "--topic", "--plain", "--local"],
+          "mutates": true,
+          "mcp": "create_context"
         },
         {
           "v": "application",
@@ -479,6 +486,7 @@
       "config_unset",
       "create_application",
       "create_component",
+      "create_context",
       "create_desk",
       "create_package",
       "create_page",
@@ -600,6 +608,6 @@
     "projectConfigLoad": "<10ms",
     "warmStoreVerb": "<300ms",
     "mcpP95Warm": "<100ms",
-    "condensedSDL": "<=9600 tokens"
+    "condensedSDL": "<=9850 tokens"
   }
 }
