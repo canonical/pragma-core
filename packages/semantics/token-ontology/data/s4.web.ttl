@@ -15925,17 +15925,17 @@
     dt:declaredAt [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/root> ;
-        dt:emits "small-caps" ;
+        dt:emits "all-small-caps" ;
         dt:at "modifiers.typography.css:67" ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/app> ;
-        dt:emits "small-caps" ;
+        dt:emits "all-small-caps" ;
         dt:at "modifiers.typography.css:243" ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/site> ;
-        dt:emits "small-caps" ;
+        dt:emits "all-small-caps" ;
         dt:at "modifiers.typography.css:594" ] .
 
 <--typography-heading-5-font-variant-numeric>
@@ -17619,22 +17619,22 @@
     dt:declaredAt [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/root> ;
-        dt:emits "small-caps" ;
+        dt:emits "all-small-caps" ;
         dt:at "modifiers.typography.css:125" ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/app> ;
-        dt:emits "small-caps" ;
+        dt:emits "all-small-caps" ;
         dt:at "modifiers.typography.css:301" ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/docs> ;
-        dt:emits "small-caps" ;
+        dt:emits "all-small-caps" ;
         dt:at "modifiers.typography.css:476" ] ,
     [
         a dt:Declaration ;
         dt:under <cond/layer-ds-modifiers/site> ;
-        dt:emits "small-caps" ;
+        dt:emits "all-small-caps" ;
         dt:at "modifiers.typography.css:652" ] .
 
 <--typography-text-primary-smallcaps-font-variant-numeric>

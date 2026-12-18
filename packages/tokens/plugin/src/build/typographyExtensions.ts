@@ -5,7 +5,7 @@
  * not model, so they live under
  * `$extensions.com.canonical.typography.$value`:
  *
- *   letterCase   → CSS `font-variant`         (e.g. small-caps)
+ *   letterCase   → CSS `font-variant`         (e.g. all-small-caps)
  *   figureStyle         → CSS `font-variant-numeric` (e.g. oldstyle-nums)
  *   lineHeightDimension → exact CSS `line-height-dimension` length
  *
@@ -74,7 +74,7 @@ function exactLineHeight(entry: unknown): string | undefined {
 
 /** letterCase primitive leaf → CSS `font-variant` value. `default`/`normal` omitted. */
 const LETTER_CASE_CSS: Record<string, string> = {
-  smallcaps: "small-caps",
+  smallcaps: "all-small-caps",
 };
 
 /** figureStyle primitive leaf → CSS `font-variant-numeric` value. */
