@@ -42,6 +42,14 @@ is separate. Use `planned` for pending work, `doing` for work underway, `done`
 for finished work, `owner` for an owner decision and `apart` for set-aside work.
 Unmet prerequisites can make a planned task show as waiting.
 
+Draw a decision taken as `decision` with `done`, and link its record from
+the ID cell. Draw one still open as `decision` with `owner`, with its question
+and any recommendation in the row. A finished check is `experiment` with
+`done` and its finding in the row. Work left with another team is `apart`
+and names the team. Link a code task's ID cell to its card. The chart's
+inspector reaches that link through the source row. The plan chart's README
+in `@canonical/lit-desk` shows the same patterns.
+
 Horizontal position shows dependency depth. `by-period` groups versions.
 Try Details for the inspector and Hide done to read the remaining work.
 Keep readable text for state and criteria. If the project already uses JSON,
