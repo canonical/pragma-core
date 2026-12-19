@@ -46,6 +46,7 @@ export const generator: GeneratorDefinition<ContextAnswers> = {
     description:
       "Create a context repository with numbered topics and a collection of desks",
     help: `Start a context repository in a new directory. Open desks/index.html from disk.
+For an HTTP preview, run node tools/serve.mjs from the new repository root.
 The first topic includes an autonomous desk with Info, Studio and Plan.
 Pinned styles and controls load from cdn.jsdelivr.net. Use --local for npm or --plain for HTML and CSS.
 Keep the collection with desk-context and individual desks with desk-assemble.`,
@@ -161,7 +162,6 @@ Keep the collection with desk-context and individual desks with desk-assemble.`,
           writeFile(path.join(dir, root, kind, ".gitkeep"), ""),
         ]),
         write("README.md.ejs"),
-        write("AGENTS.md"),
         write("INDEX.md.ejs"),
         write("topic.md.ejs", `${root}/README.md`),
         deliveryInfo(answers, base),
