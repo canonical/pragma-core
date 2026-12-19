@@ -24,6 +24,25 @@ function preview(overrides: Partial<ContextAnswers> = {}, exists = false) {
   ).effects;
 }
 describe("context generator", () => {
+  it.each([{}, { local: true }, { plain: true }])(
+    "keeps collaboration and preview guidance in the README alone for %j",
+    (mode) => {
+      const files = preview(mode).filter(
+        (action) => action._tag === "WriteFile",
+      );
+      expect(files.some((file) => file.path.endsWith("/AGENTS.md"))).toBe(
+        false,
+      );
+      const readme = files.find((file) => file.path === "transit/README.md");
+      expect(readme?.content).toContain("Use the existing checkout and branch");
+      expect(readme?.content).toContain("directly to `main`");
+      expect(readme?.content).toContain("coordinate with them first");
+      expect(readme?.content).toContain("desk-context");
+      expect(readme?.content).toContain("directly from disk");
+      expect(readme?.content).toContain("node tools/serve.mjs");
+    },
+  );
+
   it("uses one installation for nested pages and native links in plain mode", () => {
     const file = (mode: Partial<ContextAnswers>, target: string) => {
       const match = preview(mode).find(
