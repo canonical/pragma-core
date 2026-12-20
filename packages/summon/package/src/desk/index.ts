@@ -134,7 +134,7 @@ export function deliveryPrompts(): PromptDefinition[] {
 
 // Release gate: check both assets on npm and jsDelivr before publishing the generators.
 const readingVersion = () => {
-  const version = process.env.PRAGMA_DESK_VERSION ?? "0.52.0";
+  const version = process.env.PRAGMA_DESK_VERSION ?? "0.53.0";
   if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))
     throw new Error("PRAGMA_DESK_VERSION must pin an exact version");
   return version;
