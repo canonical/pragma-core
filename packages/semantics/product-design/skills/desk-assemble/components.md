@@ -19,6 +19,11 @@ controls. Avoid loading both. A local `desk.js` that declares the navigation is
 a separate author-owned file. Keep it. For a collection using staged assets,
 follow its staging instructions.
 
+Both scripts register `desk-code-snippet`. It colours source code and loads
+the grammar of a language the first time a page uses it. The pinned CDN serves
+the grammars. For a copied script, copy the package's `dist/languages` folder
+beside it. Without the folder the code stays readable and plain.
+
 If the dependency is missing, offer to install `@canonical/lit-desk` once or
 use the pinned CDN, explaining the size, network or maintenance trade-off.
 Get consent for new dependencies. Continue with readable HTML if declined.
@@ -48,6 +53,7 @@ Keep file URLs usable without fetch or a build.
 | How do layers or messages relate? | `desk-layer-stack`, `desk-request-stack` | `desk-model-domains` |
 | What changes between states? | `desk-gallery`, `desk-frame`, `desk-motion-frame` | `desk-draw-frames` |
 | What depends on this work? | `desk-plan-chart` | `desk-plan-ladder` |
+| What does one unit of work promise, and is that version approved? | `desk-implementation-card` (experimental) | `desk-plan-ladder` |
 
 Open the page without network and again with the runtime available. Check the
 active item, breadcrumbs, restored expansion, focus, theme and links. At phone

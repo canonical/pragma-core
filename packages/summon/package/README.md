@@ -19,7 +19,7 @@ Open `desks/index.html` inside the new folder. It links to an initial topic,
 its plan and its studio. The default uses pinned styles and controls from cdn.jsdelivr.net.
 Use `--plain` for local HTML and CSS only. Use `--local` for npm dependencies, then run
 `npm install --prefix desks` inside the collection or `npm install` in a standalone desk.
-Before releasing the generator verify @canonical/styles and @canonical/lit-desk 0.52.0
+Before releasing the generator verify @canonical/styles and @canonical/lit-desk 0.53.0
 are available on npm and jsDelivr. Set `PRAGMA_DESK_VERSION` to test an exact alternative pin. Run
 `node tools/context.mjs check` inside the collection to validate it.
 See `pragma skill lookup desk-context` for maintenance.
