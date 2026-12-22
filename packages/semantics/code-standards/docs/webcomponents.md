@@ -6,7 +6,7 @@ Standards for webcomponents development.
 
 **Identifier:** `cs:webcomponents.component.a11y.aria`
 
-Apply ARIA to the element that receives focus, usually an inner native control, not the custom-element host. Expose a dynamic accessible name as an explicit prop, such as `aria-label`, instead of inferring it from projected content.
+Apply ARIA to the element that receives focus—usually an inner native control, not the custom-element host. Expose dynamic accessible names via an explicit prop (such as `aria-label`) instead of inferring them from slotted content.
 
 ### Do
 

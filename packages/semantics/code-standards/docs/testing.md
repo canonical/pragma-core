@@ -432,11 +432,11 @@ it("uses parsed config", () => {
 
 **Identifier:** `cs:testing.unit.state_waits`
 
-Wait on observable state (an element, attribute, settled promise, or store), never on elapsed time or inflated timeouts. Except: faked clocks for time-scheduled code, frame-bounded polls, or delayed mocks where the test still waits on the answer.
+Wait for an observable state change (an element, attribute, settled promise, or store value), never a fixed `setTimeout` sleep or an inflated timeout. Except: fake timers for time-based code, polls bounded by animation frames, or delayed mocks where the test still awaits the result.
 
 ### Do
 
-Wait for the observable state the answer produces.
+Wait for the observable state change rather than a fixed delay.
 ```typescript
 it("shows rows once the source answers", async () => {
   const answer = Promise.withResolvers<Row[]>();

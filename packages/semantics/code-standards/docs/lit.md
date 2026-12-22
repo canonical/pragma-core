@@ -6,7 +6,7 @@ Standards for lit development.
 
 **Identifier:** `cs:lit.component.a11y.aria`
 
-Forward an explicit `aria-label` prop to the inner interactive element, never the host: it is the only accessible name in server-rendered markup. Render the icon from a typed `iconName` prop; a name derived from slotted text is a client-only extra.
+Forward an explicit `aria-label` prop to the inner interactive element, never the custom-element host—it is the only accessible name available during SSR. Pass icons via a typed `iconName` prop; deriving a label from slotted text (`@slotchange`) is client-only and cannot replace `aria-label`.
 
 ### Do
 

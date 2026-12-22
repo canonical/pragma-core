@@ -484,7 +484,7 @@ cs:lit.component.a11y.aria a cs:CodeStandard ;
     rdfs:label "ARIA on the inner element"@en ;
   cs:extends cs:webcomponents.component.a11y.aria ;
     cs:hasCategory cs:lit ;
-    cs:description "Forward an explicit `aria-label` prop to the inner interactive element, never the host: it is the only accessible name in server-rendered markup. Render the icon from a typed `iconName` prop; a name derived from slotted text is a client-only extra." ;
+    cs:description "Forward an explicit `aria-label` prop to the inner interactive element, never the custom-element host—it is the only accessible name available during SSR. Pass icons via a typed `iconName` prop; deriving a label from slotted text (`@slotchange`) is client-only and cannot replace `aria-label`." ;
     cs:do [
         cs:description "Forward the explicit prop to the inner button" ;
         cs:language "typescript" ;

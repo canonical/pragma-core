@@ -248,7 +248,7 @@ const meta = {
 
 **Identifier:** `cs:storybook.story.format`
 
-Write each story as a CSF3 object driven by `args`. Except: a story holding state or composing children adds a `render` function; stories sharing one template set `render` on `meta`; Svelte stories use Svelte CSF.
+Write stories as CSF3 objects (`StoryObj`) driven by `args` rather than bare function stories. Add a `render` function when a story needs local state or custom children, or set `render` once on `meta` to share a wrapper across stories. Except: Svelte stories use Svelte CSF.
 
 ### Do
 

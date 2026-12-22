@@ -204,9 +204,9 @@ interface QueueConfig {
 cs:code.naming.function_verb a cs:CodeStandard ;
     rdfs:label "Name functions with a verb"@en ;
     cs:hasCategory cs:code ;
-    cs:description "Function and method names start with an honest verb and object that read as a sentence: `findPathToModule`, not `pathToModule`; a listener is `watchCalls`, not `openCalls`. Split functions no single verb describes. Except: framework/tool names (`Button`, `onChange`, `viteFinal`), data-keyed record entries, `with…` wrappers." ;
+    cs:description "Start function and method names with a verb that accurately describes what they do (`findPathToModule`, not `pathToModule`; `watchCalls`, not `openCalls` for a listener). If no single verb fits, split the function. Except: framework-mandated names (`Button`, `onChange`, `viteFinal`), lookup-map keys, and `with…` wrappers." ;
     cs:do [
-        cs:description "Use one honest verb per job; allow data-keyed entries and `with…` wrappers" ;
+        cs:description "Use an accurate verb per responsibility; allow lookup-map keys and `with…` wrappers" ;
         cs:language "typescript" ;
         cs:code """
 const watchCalls = (room: Room, onSeen: (calls: SeenCall[]) => void): CallWatch =>
@@ -445,16 +445,16 @@ export const formatCurrency = (value: number, currency: Currency) => `${currency
 cs:code.assertion.non_null a cs:CodeStandard ;
     rdfs:label "Assert invariants at runtime"@en ;
     cs:hasCategory cs:code ;
-    cs:description "Assert an invariant at runtime instead of `!` or an `as T` that drops nullability, which fail silently. Except: inline `as T` or `!` with the proof on the same line, or a hot typed-array `a[i] as number` whose loop bound proves it." ;
+    cs:description "Check non-null assumptions at runtime instead of using `!` or `as T` to strip `null`/`undefined`, which hides bugs at runtime. Except: an inline `!` or `as T` already guarded on the same line, or `a[i] as number` inside a tight typed-array loop bounded by `a.length`." ;
     cs:do [
-        cs:description "Assert the invariant so it fails visibly" ;
+        cs:description "Check the value at runtime so broken assumptions fail visibly" ;
         cs:language "typescript" ;
         cs:code """
 const first = assertInvariant(items.at(0), "expected at least one item");
     """
     ] ;
     cs:dont [
-        cs:description "Silence the check with `!` or `as T`" ;
+        cs:description "Suppress nullability checks with `!` or `as T`" ;
         cs:language "typescript" ;
         cs:code """
 const first = items.at(0)!;
@@ -466,7 +466,7 @@ const admin = users.find(isAdmin) as User;
 cs:code.array.safe_access a cs:CodeStandard ;
     rdfs:label "Safe array access with .at()"@en ;
     cs:hasCategory cs:code ;
-    cs:description "Read array elements with `.at(i)`. Except: a hot loop over a number typed array may read `a[i] as number` when its loop bound holds `i` in range." ;
+    cs:description "Use `.at(i)` instead of `arr[i]` so TypeScript surfaces `undefined` for out-of-bounds indices. Except: performance-critical loops over numeric typed arrays (e.g. `Float64Array`) may use `a[i] as number` when the loop bounds `i` to `a.length`." ;
     cs:do [
         cs:description "Use `.at()` for index-based array access" ;
         cs:language "typescript" ;

@@ -353,9 +353,9 @@ ro.observe(card);
 cs:css.media.scripting a cs:CodeStandard ;
     rdfs:label "Guard hydration flash with scripting"@en ;
     cs:hasCategory cs:css ;
-    cs:description "Reveal a script-only control with `@media (scripting: enabled)`, or hide one under `@media (scripting: none)`, such as a trigger whose menu holds only actions. Never hide the only way to finish a task by query; hide that on `[data-hydrated]`." ;
+    cs:description "Use `@media (scripting: enabled)` to reveal controls that require JavaScript, and `@media (scripting: none)` to hide JS-only controls (such as an action-only menu trigger). Never hide the no-JS fallback with a media query—hide it only once `[data-hydrated]` is set." ;
     cs:do [
-        cs:description "Show or hide script-only controls by the query, and hide baseline ones on `[data-hydrated]`" ;
+        cs:description "Toggle JS-only controls with `scripting` media queries, and hide the no-JS fallback on `[data-hydrated]`" ;
         cs:language "css" ;
         cs:code """
 .ds.pager > .select, .ds.pager[data-hydrated] > .submit { display: none; }

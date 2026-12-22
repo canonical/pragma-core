@@ -364,9 +364,9 @@ describe("parseThing", () => {
 cs:testing.unit.state_waits a cs:CodeStandard ;
     rdfs:label "Wait on a state, never a duration"@en ;
     cs:hasCategory cs:testing.unit ;
-    cs:description "Wait on observable state (an element, attribute, settled promise, or store), never on elapsed time or inflated timeouts. Except: faked clocks for time-scheduled code, frame-bounded polls, or delayed mocks where the test still waits on the answer." ;
+    cs:description "Wait for an observable state change (an element, attribute, settled promise, or store value), never a fixed `setTimeout` sleep or an inflated timeout. Except: fake timers for time-based code, polls bounded by animation frames, or delayed mocks where the test still awaits the result." ;
     cs:do [
-        cs:description "Wait for the observable state the answer produces." ;
+        cs:description "Wait for the observable state change rather than a fixed delay." ;
         cs:language "typescript" ;
         cs:code """
 it("shows rows once the source answers", async () => {

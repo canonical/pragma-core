@@ -70,7 +70,7 @@ interface QueueConfig {
 
 **Identifier:** `cs:code.array.safe_access`
 
-Read array elements with `.at(i)`. Except: a hot loop over a number typed array may read `a[i] as number` when its loop bound holds `i` in range.
+Use `.at(i)` instead of `arr[i]` so TypeScript surfaces `undefined` for out-of-bounds indices. Except: performance-critical loops over numeric typed arrays (e.g. `Float64Array`) may use `a[i] as number` when the loop bounds `i` to `a.length`.
 
 ### Do
 
@@ -93,18 +93,18 @@ const first = items[0];
 
 **Identifier:** `cs:code.assertion.non_null`
 
-Assert an invariant at runtime instead of `!` or an `as T` that drops nullability, which fail silently. Except: inline `as T` or `!` with the proof on the same line, or a hot typed-array `a[i] as number` whose loop bound proves it.
+Check non-null assumptions at runtime instead of using `!` or `as T` to strip `null`/`undefined`, which hides bugs at runtime. Except: an inline `!` or `as T` already guarded on the same line, or `a[i] as number` inside a tight typed-array loop bounded by `a.length`.
 
 ### Do
 
-Assert the invariant so it fails visibly
+Check the value at runtime so broken assumptions fail visibly
 ```typescript
 const first = assertInvariant(items.at(0), "expected at least one item");
 ```
 
 ### Don't
 
-Silence the check with `!` or `as T`
+Suppress nullability checks with `!` or `as T`
 ```typescript
 const first = items.at(0)!;
 const admin = users.find(isAdmin) as User;
@@ -360,11 +360,11 @@ function getConfig() {
 
 **Identifier:** `cs:code.naming.function_verb`
 
-Function and method names start with an honest verb and object that read as a sentence: `findPathToModule`, not `pathToModule`; a listener is `watchCalls`, not `openCalls`. Split functions no single verb describes. Except: framework/tool names (`Button`, `onChange`, `viteFinal`), data-keyed record entries, `with…` wrappers.
+Start function and method names with a verb that accurately describes what they do (`findPathToModule`, not `pathToModule`; `watchCalls`, not `openCalls` for a listener). If no single verb fits, split the function. Except: framework-mandated names (`Button`, `onChange`, `viteFinal`), lookup-map keys, and `with…` wrappers.
 
 ### Do
 
-Use one honest verb per job; allow data-keyed entries and `with…` wrappers
+Use an accurate verb per responsibility; allow lookup-map keys and `with…` wrappers
 ```typescript
 const watchCalls = (room: Room, onSeen: (calls: SeenCall[]) => void): CallWatch =>
   ({ room, stop: room.on("call.signal", onSeen) });

@@ -101,7 +101,7 @@ export const InternalTestState: Story = {
 cs:storybook.story.format a cs:CodeStandard ;
     rdfs:label "Choosing a story format"@en ;
     cs:hasCategory cs:storybook ;
-    cs:description "Write each story as a CSF3 object driven by `args`. Except: a story holding state or composing children adds a `render` function; stories sharing one template set `render` on `meta`; Svelte stories use Svelte CSF." ;
+    cs:description "Write stories as CSF3 objects (`StoryObj`) driven by `args` rather than bare function stories. Add a `render` function when a story needs local state or custom children, or set `render` once on `meta` to share a wrapper across stories. Except: Svelte stories use Svelte CSF." ;
     cs:do [
         cs:description "Hold state in a CSF3 `render` function." ;
         cs:language "typescript" ;

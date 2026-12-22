@@ -172,11 +172,11 @@ ro.observe(card);
 
 **Identifier:** `cs:css.media.scripting`
 
-Reveal a script-only control with `@media (scripting: enabled)`, or hide one under `@media (scripting: none)`, such as a trigger whose menu holds only actions. Never hide the only way to finish a task by query; hide that on `[data-hydrated]`.
+Use `@media (scripting: enabled)` to reveal controls that require JavaScript, and `@media (scripting: none)` to hide JS-only controls (such as an action-only menu trigger). Never hide the no-JS fallback with a media query—hide it only once `[data-hydrated]` is set.
 
 ### Do
 
-Show or hide script-only controls by the query, and hide baseline ones on `[data-hydrated]`
+Toggle JS-only controls with `scripting` media queries, and hide the no-JS fallback on `[data-hydrated]`
 ```css
 .ds.pager > .select, .ds.pager[data-hydrated] > .submit { display: none; }
 @media (scripting: enabled) { .ds.pager > .select { display: flex; } }

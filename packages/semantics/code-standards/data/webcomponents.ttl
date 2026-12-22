@@ -292,7 +292,7 @@ this.addEventListener("focus", () => {
 cs:webcomponents.component.a11y.aria a cs:CodeStandard ;
     rdfs:label "ARIA on the interactive element"@en ;
     cs:hasCategory cs:webcomponents ;
-    cs:description "Apply ARIA to the element that receives focus, usually an inner native control, not the custom-element host. Expose a dynamic accessible name as an explicit prop, such as `aria-label`, instead of inferring it from projected content." ;
+    cs:description "Apply ARIA to the element that receives focus—usually an inner native control, not the custom-element host. Expose dynamic accessible names via an explicit prop (such as `aria-label`) instead of inferring them from slotted content." ;
     cs:do [
         cs:description "Name an icon-only control with the explicit prop" ;
         cs:language "html" ;
