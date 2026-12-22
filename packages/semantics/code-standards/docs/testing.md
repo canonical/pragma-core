@@ -427,3 +427,36 @@ it("uses parsed config", () => {
 ```
 
 ---
+
+## Wait on a state, never a duration
+
+**Identifier:** `cs:testing.unit.state_waits`
+
+Wait for an observable state change (an element, attribute, settled promise, or store value), never a fixed `setTimeout` sleep or an inflated timeout. Except: fake timers for time-based code, polls bounded by animation frames, or delayed mocks where the test still awaits the result.
+
+### Do
+
+Wait for the observable state change rather than a fixed delay.
+```typescript
+it("shows rows once the source answers", async () => {
+  const answer = Promise.withResolvers<Row[]>();
+  render(<Table load={() => answer.promise} />);
+  answer.resolve([{ id: "a" }]);
+  const table = screen.getByRole("table");
+  await waitFor(() => expect(table).toHaveAttribute("aria-busy", "false"));
+  expect(within(table).getAllByRole("row")).toHaveLength(2);
+});
+```
+
+### Don't
+
+Sleep or stretch a timeout to outwait latency.
+```typescript
+it("shows rows once the source answers", async () => {
+  render(<Table load={fetchRows} />);
+  await new Promise((r) => setTimeout(r, 500));
+  await screen.findByRole("img", {}, { timeout: 3000 });
+});
+```
+
+---
