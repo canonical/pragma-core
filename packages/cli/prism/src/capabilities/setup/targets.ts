@@ -49,10 +49,10 @@ import {
   editorExtension,
   firstLspBlock,
   installableEditors,
+  installedEditorNames,
   LSP_SKIP_REMEDY,
   type LspDetection,
   lspBlockReason,
-  lspEditorNames,
   lspSkipReason,
   ownedLspEditors,
 } from "./operations/setupLsp.js";
@@ -394,7 +394,7 @@ const lspTarget = defineTarget<LspDetection>({
     if (installable.length === 0) {
       return {
         action: "none",
-        detail: `${editorExtension().label} in ${lspEditorNames(d).join(", ")}`,
+        detail: `${editorExtension().label} in ${installedEditorNames(d).join(", ")}`,
         children,
       };
     }

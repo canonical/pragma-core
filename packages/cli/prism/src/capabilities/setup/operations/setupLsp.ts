@@ -537,9 +537,20 @@ export const installableEditors = (
 ): readonly RunnableEditor[] =>
   d.editors.filter((e): e is RunnableEditor => !e.installed && installable(e));
 
-/** The editor names in a detection (for messages/results). */
-export const lspEditorNames = (d: LspDetection): string[] =>
-  d.editors.map((e) => e.editor.name);
+/**
+ * The editors that carry the extension, by name — what both surfaces'
+ * "installed" headline is about.
+ *
+ * Naming every editor detection found made a host with VSCodium carrying the
+ * extension and VS Code found by its user directory alone report
+ * `installed in VS Code, VSCodium`, contradicting VS Code's own skip item a
+ * line below.
+ *
+ * @param d - The detection gathered up front.
+ * @returns Names of the editors that already carry the extension.
+ */
+export const installedEditorNames = (d: LspDetection): string[] =>
+  d.editors.filter((e) => e.installed).map((e) => e.editor.name);
 
 /**
  * The named-skip reason for a machine with no VS Code-family editor at all. It
