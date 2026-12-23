@@ -48,7 +48,7 @@
 #
 # Shapes:
 #   UIBlockShape         — name, tier, documentation, structure, lifecycle
-#   SubcomponentShape    — its parent component, standalone
+#   SubcomponentShape    — its parent block, standalone
 #   LayoutShape          — grid, domain, grid areas, target devices
 #   ModifierShape        — name, family
 #   ModifierFamilyShape  — name, modifier type, values, tier
@@ -147,17 +147,17 @@ ds:UIBlockShape a sh:NodeShape ;
         sh:message "A block's guidelines must be text." ;
     ] ;
 
-    # The ontology says a parent reference must name a ds:Component. Today
-    # many subcomponents name a pattern or another subcomponent as their
-    # parent, so this is a warning until the source is fixed.
+    # The ontology says a parent reference must name a ds:UIBlock: a
+    # component, a pattern, a layout or another subcomponent may own
+    # subcomponents. A warning, like the other structure checks.
     sh:property [
         sh:path ds:parentComponent ;
         sh:name "Parent"@en ;
         sh:group ds:property_group.structure ;
         sh:order 6 ;
-        sh:class ds:Component ;
+        sh:class ds:UIBlock ;
         sh:severity sh:Warning ;
-        sh:message "A block's parent should be a component." ;
+        sh:message "A block's parent should be a UI block." ;
     ] ;
 
     # The ontology says a subcomponent reference must name a ds:Subcomponent.
@@ -350,15 +350,15 @@ ds:DocumentationStageTagShape a sh:NodeShape ;
 ds:SubcomponentShape a sh:NodeShape ;
     sh:targetClass ds:Subcomponent ;
     rdfs:label "Subcomponent Shape" ;
-    skos:definition "A named part of a component, and the component it belongs to." ;
+    skos:definition "A named part of a UI block, and the block it belongs to." ;
 
-    # A subcomponent is "a named part of a Component"; 40 have no parent
+    # A subcomponent is "a named part of a UIBlock"; 40 have no parent
     # today, so this is a warning until the source is filled in.
     sh:property [
         sh:path ds:parentComponent ;
         sh:minCount 1 ;
         sh:severity sh:Warning ;
-        sh:message "A subcomponent should name the component it belongs to." ;
+        sh:message "A subcomponent should name the block it belongs to." ;
     ] ;
 
     # owl:FunctionalProperty.
