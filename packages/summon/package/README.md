@@ -2,6 +2,28 @@
 
 Package scaffolding for the pragma monorepo. Generates new npm packages with proper TypeScript configuration, linting, and workspace integration, and Storybook playgrounds for prototyping components with the design system.
 
+## Product knowledge
+
+Use `pragma create desk my-desk` for one autonomous desk. Add only the pages
+you need with `--tabs journeys,language,domain,settings,blocks,frames,studio,plan`.
+Language covers grammar and signage. Frames can include stills and motion.
+Use the context generator for a collection.
+
+```sh
+pragma create context transit-context --name "Transit" --topic "Route planning" --yes
+# Equivalent invocation through Summon
+summon context transit-context --name "Transit" --topic "Route planning" --yes
+```
+
+Open `desks/index.html` inside the new folder. It links to an initial topic,
+its plan and its studio. The default uses pinned styles and controls from cdn.jsdelivr.net.
+Use `--plain` for local HTML and CSS only. Use `--local` for npm dependencies, then run
+`npm install --prefix desks` inside the collection or `npm install` in a standalone desk.
+Before releasing the generator verify @canonical/styles and @canonical/lit-desk 0.53.0
+are available on npm and jsDelivr. Set `PRAGMA_DESK_VERSION` to test an exact alternative pin. Run
+`node tools/context.mjs check` inside the collection to validate it.
+See `pragma skill lookup desk-context` for maintenance.
+
 ## Why Use This?
 
 Setting up a new package in a monorepo involves:
@@ -262,13 +284,13 @@ summon package --name=@canonical/my-ui --type=library --framework=svelte --with-
 
 ### `--with-storybook`
 
-Adds Storybook configuration files:
+Adds a Storybook 11 configuration, built on `@canonical/storybook-config`:
 
 ```
 packages/my-lib/
 └── .storybook/
-    ├── main.ts
-    └── preview.ts
+    ├── main.ts      # the shared config, and the sidebar order (`storySorts`)
+    └── preview.ts   # the shared preview, and the root context and density
 ```
 
 And adds scripts:
@@ -276,8 +298,8 @@ And adds scripts:
 ```json
 {
   "scripts": {
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "storybook": "storybook dev -p 6006 --host 0.0.0.0",
+    "build:storybook": "storybook build"
   }
 }
 ```

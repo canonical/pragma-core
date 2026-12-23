@@ -3,17 +3,12 @@
   "id": "blocks",
   "title": "Blocks",
   "file": "blocks.html",
-  "rank": 38,
+  "rank": 50,
   "kind": "shared",
-  "purpose": "The layouts, patterns and components the product's views need, each read against the design system: what it reuses, what it adds of its own, what it proposes, and why.",
-  "filledFrom": "the views on the Domain model tab, the frames, and the design-system graph",
+  "purpose": "Which parts of a view can use existing building blocks and which need local design.",
+  "filledFrom": "Product views, design-system guidance and implementations",
   "empty": {
-    "headline": "No blocks yet.",
-    "until": "The list starts once the Domain model names the views: each view's parts are read off it, then looked up in the design system."
-  },
-  "rules": [
-    "A block is reused when its usage and guidelines fit the need. A name match alone is a candidate, not a fit.",
-    "Keeping a part in the application is a verdict, not a failure. The application never waits on the design system.",
-    "A part is proposed to a shared tier only when a second product needs it, and to the product's own tier only when a second view does."
-  ]
+    "headline": "No blocks mapped yet.",
+    "until": "Choose a view and compare its needs with the available building blocks."
+  }
 }

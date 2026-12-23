@@ -78,6 +78,16 @@ interface CrossCliFixture extends ConformanceFixture {
 const FIXTURES: readonly CrossCliFixture[] = [
   ...CONFORMANCE_FIXTURES,
   {
+    name: "context",
+    generator: "context",
+    answers: {
+      contextPath: "transit-context",
+      name: "Transit",
+      topic: "Route planning",
+      local: true,
+    },
+  },
+  {
     name: "desk",
     generator: "desk",
     answers: {

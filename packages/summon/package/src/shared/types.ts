@@ -119,14 +119,13 @@ export interface PlaygroundAnswers {
 /** A tab a desk can start with: one per skill that fills a tab. */
 export type DeskTab =
   | "journeys"
+  | "language"
   | "domain"
   | "settings"
   | "blocks"
   | "frames"
-  | "motion"
-  | "signage"
-  | "ladder"
-  | "studio";
+  | "studio"
+  | "plan";
 
 export interface DeskAnswers {
   /** Directory to create, relative to the working directory */
@@ -134,7 +133,7 @@ export interface DeskAnswers {
   /** The product's name, shown at the start of the line of tabs */
   name: string;
   /** The tabs to start with, each empty and saying what will fill it; Info is always there */
-  tabs: DeskTab[];
-  /** Copy an installed or linked @canonical/lit-desk build into the desk. */
-  withComponents?: boolean;
+  tabs?: DeskTab[];
+  plain?: boolean;
+  local?: boolean;
 }

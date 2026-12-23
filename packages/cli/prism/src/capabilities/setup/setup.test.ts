@@ -800,6 +800,39 @@ describe("setup lsp — per-editor multiselect (child rows)", () => {
     expect(row?.action).toBe("none");
     expect(row?.detail).toBe("no editor carries the extension");
   });
+
+  it("the unchanged headline names only editors that carry the extension on a mixed host", async () => {
+    const mixedDir = stubPath();
+    writeFileSync(join(mixedDir, "codium"), "");
+    process.env.PATH = mixedDir;
+    mkdirSync(
+      join(
+        process.env.HOME as string,
+        ".vscode-oss",
+        "extensions",
+        "example.recipes-lsp-extension-1.2.3",
+      ),
+      { recursive: true },
+    );
+    // VS Code found by its user directory alone: no CLI, no copy.
+    mkdirSync(join(process.env.XDG_CONFIG_HOME as string, "Code", "User"), {
+      recursive: true,
+    });
+
+    const { plan } = await buildSetupRun(
+      bootRuntime(FLAGS, tmp("pragma-setup-mixed-")),
+      "lsp",
+      "global",
+    );
+    const row = plan.rows.find((r) => r.target === "lsp");
+    expect(row?.action).toBe("none");
+    expect(row?.detail).toContain("in VSCodium");
+    expect(row?.detail).not.toContain("VS Code");
+    expect(row?.children?.map((c) => [c.key, c.action])).toEqual([
+      ["code", "skip"],
+      ["codium", "unchanged"],
+    ]);
+  });
 });
 
 describe("setup lsp — the removal contract the other four rows implement", () => {

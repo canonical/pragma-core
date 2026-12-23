@@ -209,14 +209,15 @@ ro.observe(card);
 
 **Identifier:** `cs:css.media.scripting`
 
-Reveal script-only controls with `@media (scripting: enabled)`. Never hide the only way to finish a task with it; hide that on `[data-hydrated]`.
+Use `@media (scripting: enabled)` to reveal controls that require JavaScript, and `@media (scripting: none)` to hide JS-only controls (such as an action-only menu trigger). Never hide the no-JS fallback with a media query—hide it only once `[data-hydrated]` is set.
 
 ### Do
 
-Reveal script-only controls by the query, and hide baseline ones on `[data-hydrated]`
+Toggle JS-only controls with `scripting` media queries, and hide the no-JS fallback on `[data-hydrated]`
 ```css
 .ds.pager > .select, .ds.pager[data-hydrated] > .submit { display: none; }
 @media (scripting: enabled) { .ds.pager > .select { display: flex; } }
+@media (scripting: none) { .ds.contextual-menu-trigger.script-only { display: none; } }
 ```
 
 ### Don't
@@ -340,10 +341,6 @@ Use verbose prefixed class names that repeat the component name.
 .ds.accordion-item .accordion-item-chevron {
   /* Already scoped by parent, no need to repeat */
 }
-
-.ds.timeline-event .timeline-event-marker {
-  /* Verbose and BEM-like */
-}
 ```
 
 ---
@@ -403,20 +400,25 @@ Omit the `.ds` namespace from component selectors.
 
 **Identifier:** `cs:css.selectors.naming_convention`
 
-Component CSS class names must be the kebab-case version of the component's PascalCase name.
+Name component root classes `.ds.<kebab-name>` (`UserProfile` → `.ds.user-profile`). Give a parent-owned subcomponent `.ds.<part>` and scope its rules under its parent (`.ds.accordion > .ds.item`) so parts never collide or repeat the parent name. Free-standing or portalled subcomponents use a self-identifying `.ds.<name>` (`.ds.combobox-popover`).
 
 ### Do
 
-Convert PascalCase component names to kebab-case for CSS classes:
-- `MyComponent` -> `.ds.my-component`
-- `UserProfile` -> `.ds.user-profile`
-- `Button` -> `.ds.button`
+Use kebab-case `.ds.<name>`, and scope parent-owned subcomponents under their parent with `>`
+```css
+.ds.user-profile { }
+.ds.accordion > .ds.item { }      /* parent-owned subcomponent */
+.ds.combobox-popover { }          /* free-standing / portalled subcomponent */
+```
 
 ### Don't
 
-Use PascalCase or other formats in CSS class names:
-- `.ds.MyComponent` (Bad: Not kebab-case)
-- `.ds.user_profile` (Bad: Not kebab-case)
+Use PascalCase, leave a generic part unscoped, or repeat the parent name in the part class
+```css
+.ds.UserProfile { }               /* Bad: not kebab-case */
+.ds.item { }                      /* Bad: generic part collides across parents */
+.ds.accordion-item { }            /* Bad: repeats parent when scoped under .ds.accordion > */
+```
 
 ---
 

@@ -6,65 +6,32 @@ Standards for lit development.
 
 **Identifier:** `cs:lit.component.a11y.aria`
 
-Apply ARIA attributes to the inner interactive element, not the host.
-
-In Lit components, model the accessible-name contract as an explicit reactive prop and forward it to the inner interactive element. Consumers must supply it when the component's slot contains non-text content (e.g. an icon-only button).
-
-As a client-only progressive enhancement, `aria-label` can also be derived from slotted text content via `@slotchange`. However, `slotchange` is a browser DOM event — it never fires during SSR. Components rendered server-side will have no derived label until hydration completes. Do not rely on the derived value as a substitute for an explicit `aria-label` prop in SSR contexts.
+Forward an explicit `aria-label` prop to the inner interactive element, never the custom-element host—it is the only accessible name available during SSR. Pass icons via a typed `iconName` prop; deriving a label from slotted text (`@slotchange`) is client-only and cannot replace `aria-label`.
 
 ### Do
 
-Require `aria-label` explicitly and treat slot-derived text as a client-side enhancement only.
+Forward the explicit prop to the inner button
 ```typescript
-@property({ type: String, attribute: "aria-label" })
-ariaLabel: string | null = null;
-
-// Client-only enhancement: populated after hydration via the slotchange event.
-// Never available during SSR — do not depend on it for accessible names.
-private slottedText = "";
-
-private onSlotChange(e: Event): void {
-  const slot = e.target as HTMLSlotElement;
-  this.slottedText = slot
-    .assignedNodes({ flatten: true })
-    .map((node) => node.textContent ?? "")
-    .join("")
-    .trim();
-}
-
+import "../Icon/Icon.js";
+@property({ attribute: "aria-label" }) ariaLabel: string | null = null;
+@property({ attribute: "icon-name" }) iconName = "";
 render() {
-  // ariaLabel is the SSR-safe path.
-  // slottedText is only populated after the browser fires slotchange.
-  const label = this.ariaLabel || this.slottedText || undefined;
-  return html`
-    <button
-      class="${componentCssClassName}"
-      aria-label=${ifDefined(label)}
-    >
-      <slot @slotchange=${this.onSlotChange}></slot>
-    </button>
-  `;
+  return html`<button class=${componentCssClassName}
+    aria-label=${this.ariaLabel ?? nothing}>
+    <ds-icon name=${this.iconName}></ds-icon>
+  </button>`;
 }
 ```
 
 ### Don't
 
-Set ARIA on the host when wrapping a native interactive element.
+Set ARIA on the host, or derive the name from light-DOM text
 ```typescript
-// Bad: aria-label on the host is ignored when the inner button is focused
+// Bad: the host is not focused, and connectedCallback skips SSR
 connectedCallback() {
   super.connectedCallback();
-  this.setAttribute('aria-label', 'Click me');
+  this.setAttribute("aria-label", this.textContent ?? "");
 }
-```
-
-Omit an explicit `aria-label` prop and rely solely on slot-derived text — this produces components with no accessible name during SSR.
-```html
-<!-- Bad: icon-only button with no aria-label prop. -->
-<!-- In SSR, slottedText is always empty, so aria-label is never written to the markup. -->
-<ds-button>
-  <ds-icon name="close"></ds-icon>
-</ds-button>
 ```
 
 ---
@@ -239,17 +206,11 @@ render() {
 
 Rely on `@slotchange` to derive values used in the server-rendered markup — the event never fires during SSR, so any value populated by it will be absent in the initial HTML.
 ```typescript
-// Bad: slottedText is always '' during SSR.
-// Any attribute derived from it (like aria-label) will be missing
-// in the server-rendered HTML.
-private slottedText = '';
-
-private onSlotChange(e: Event) {
-  const slot = e.target as HTMLSlotElement;
-  this.slottedText = slot.assignedNodes({ flatten: true })
-    .map(n => n.textContent ?? '')
-    .join('')
-    .trim();
+// Bad: slotText stays "" in SSR, so an aria-label built from it is missing
+@state() private slotText = "";
+private handleSlotChange({ target }: Event): void {
+  if (!(target instanceof HTMLSlotElement)) throw new Error("expected a slot");
+  this.slotText = target.assignedNodes().map((n) => n.textContent).join("");
 }
 ```
 
@@ -586,58 +547,32 @@ const icon = elem.shadowRoot?.querySelector("ds-icon[slot='icon']");
 
 **Identifier:** `cs:lit.component.tsdoc`
 
-Component TSDoc documentation must use the description from the design system ontology (DSL). The TSDoc should NOT include `@example` blocks since stories serve as the examples. The description should be copied verbatim from the DSL, maintaining the original wording and meaning.
+Copy the ontology block's `ds:summary` verbatim into the component's TSDoc, include `@implements <uri>`, and omit `@example` blocks (stories serve as examples). You may add one short paragraph after `ds:summary` describing framework-specific behaviour shipped beyond the abstract block.
 
 ### Do
 
-Use the description from the DSL ontology verbatim.
+Copy `ds:summary` verbatim, optionally add one implementation paragraph, and include `@implements`
 ```typescript
 /**
- * The label component is a compact, non-interactive visual element used to
- * categorize content or indicate a status. Its primary role is metadata
- * visualization. While it has similar visual properties to the
- * [Chip](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-N-fnT7n4mU),
- * it is purely informational and does not trigger actions or allow for removal.
+ * A tag is a compact, non-interactive visual element used to categorize
+ * content or indicate a status.
+ *
+ * This Lit implementation reflects `severity` as a host attribute for styling.
  *
  * @implements ds:global.component.tag
  */
-@customElement('ds-tag')
-export default class Tag extends LitElement implements TagProps {
-  @property() criticality?: string;
-}
+@customElement("ds-tag")
+export default class Tag extends LitElement implements TagProps {}
 ```
 
 ### Don't
 
-Write custom descriptions that deviate from the DSL.
+Paraphrase the ontology summary, add `@example` blocks, or omit `@implements`
 ```typescript
-// Bad: Custom title and paraphrased description
+// Bad: paraphrased summary, @example block, and missing @implements
 /**
- * Tag component
- *
- * A compact visual element for status indication.
- */
-```
-
-Include `@example` blocks — stories fulfill this role.
-```typescript
-// Bad: Examples belong in stories, not TSDoc
-/**
- * The tag component is a compact...
- *
- * @example
- * ```html
- * <ds-tag>Default</ds-tag>
- * <ds-tag criticality="warning">Warning</ds-tag>
- * ```
- */
-```
-
-Omit the `@implements` tag — it is the link between the component implementation and the DSL definition.
-```typescript
-// Bad: Missing @implements tag
-/**
- * The tag component is a compact...
+ * Tag element for labels.
+ * @example <ds-tag>Beta</ds-tag>
  */
 ```
 
