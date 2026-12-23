@@ -21,14 +21,11 @@ import {
   DS_REALISTIC_TTL,
   INHERITANCE_TTL,
   MINIMAL_TTL,
+  nodesOf,
   PREFIXES,
   SHACL_TTL,
 } from "../../testing/index.js";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../compiler/index.js";
+import { type CompilerResult, compile } from "../compiler/index.js";
 import {
   type ClassNode,
   type CompilerContext,
@@ -60,11 +57,11 @@ interface Compiled {
 
 const setup = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<Compiled> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   return {
     result,
     schema: result.schema,
@@ -110,8 +107,8 @@ describe("Ontology and lookups", () => {
           prefix
           namespace
           label
-          classes { label }
-          properties { label kind functional namespace }
+          classes { edges { node { label } } }
+          properties { edges { node { label kind functional namespace } } }
         }
         ontology(prefix: "ex") { prefix }
         unknown: ontology(prefix: "zz") { prefix }
@@ -123,8 +120,8 @@ describe("Ontology and lookups", () => {
     const ex = ontologies.find((o) => o.prefix === "ex");
     assertPresent(ex, "the ex ontology");
     expect(ex.namespace).toBe("http://example.org/");
-    expect((ex.classes as unknown[]).length).toBe(1);
-    expect((ex.properties as unknown[]).length).toBe(2);
+    expect(nodesOf(ex.classes)).toHaveLength(1);
+    expect(nodesOf(ex.properties)).toHaveLength(2);
     expect((result.data.ontology as { prefix: string }).prefix).toBe("ex");
     expect(result.data.unknown).toBeNull();
   });
@@ -239,13 +236,13 @@ describe("Ontology and lookups", () => {
           label
           isAbstract
           superclass { label }
-          superclasses { label }
-          subclasses { label }
+          superclasses { edges { node { label } } }
+          subclasses { edges { node { label } } }
         }
         root: ontologyClass(uri: "http://example.org/Entity") {
           isAbstract
           superclass { label }
-          subclasses { label }
+          subclasses { edges { node { label } } }
         }
       }`,
     );
@@ -254,13 +251,13 @@ describe("Ontology and lookups", () => {
     expect(widget.isAbstract).toBe(false);
     expect((widget.superclass as { label: string }).label).toBe("Tangible");
     expect(
-      (widget.superclasses as Array<{ label: string }>).map((c) => c.label),
+      nodesOf<{ label: string }>(widget.superclasses).map((c) => c.label),
     ).toEqual(["Tangible", "Entity"]);
     const root = result.data?.root as Record<string, unknown>;
     expect(root.isAbstract).toBe(true);
     expect(root.superclass).toBeNull();
     expect(
-      (root.subclasses as Array<{ label: string }>).map((c) => c.label),
+      nodesOf<{ label: string }>(root.subclasses).map((c) => c.label),
     ).toEqual(["Tangible"]);
   });
 
@@ -270,24 +267,23 @@ describe("Ontology and lookups", () => {
       compiled,
       `{
         ontologyClass(uri: "http://example.org/Spec") {
-          properties {
+          properties { edges { node {
             property { label }
             required
             singular
             inherited
-          }
+          } } }
         }
       }`,
     );
     expect(result.errors).toBeUndefined();
     assertData(result);
-    const properties = (result.data.ontologyClass as Record<string, unknown>)
-      .properties as Array<{
+    const properties = nodesOf<{
       property: { label: string };
       required: boolean;
       singular: boolean;
       inherited: boolean;
-    }>;
+    }>((result.data.ontologyClass as Record<string, unknown>).properties);
     const root = properties.find((p) => p.property.label === "root");
     expect(root?.required).toBe(true);
     expect(root?.singular).toBe(true);
@@ -319,18 +315,17 @@ ex:s1 a ex:Spec . ex:h1 a ex:Hop .
       compiled,
       `{
         ontologyClass(uri: "http://example.org/Spec") {
-          properties { property { label } required singular }
+          properties { edges { node { property { label } required singular } } }
         }
       }`,
     );
     expect(result.errors).toBeUndefined();
     assertData(result);
-    const properties = (result.data.ontologyClass as Record<string, unknown>)
-      .properties as Array<{
+    const properties = nodesOf<{
       property: { label: string };
       required: boolean;
       singular: boolean;
-    }>;
+    }>((result.data.ontologyClass as Record<string, unknown>).properties);
     const root = properties.find((p) => p.property.label === "root");
     expect(root?.singular).toBe(false);
     expect(root?.required).toBe(true);
@@ -466,9 +461,9 @@ ex:i1 a ex:Item . ex:n1 a ex:Named .
           namespace
           isAbstract
           superclass { uri }
-          superclasses { uri }
-          subclasses { uri }
-          properties { required }
+          superclasses { edges { node { uri } } }
+          subclasses { edges { node { uri } } }
+          properties { edges { node { required } } }
         }
         byPrefixed: ontologyClass(uri: "owl:Class") {
           _meta { title definition type { uri instanceCount } }
@@ -483,9 +478,9 @@ ex:i1 a ex:Item . ex:n1 a ex:Named .
       namespace: "owl",
       isAbstract: false,
       superclass: null,
-      superclasses: [],
-      subclasses: [],
-      properties: [],
+      superclasses: { edges: [] },
+      subclasses: { edges: [] },
+      properties: { edges: [] },
     });
     // The meta-class self-describes through the same adapter as every class:
     // its own type is itself, and its instanceCount speaks ir.classes.
@@ -795,7 +790,7 @@ describe("ClassProperty.name", () => {
       compiled,
       `{
         ontologyClass(uri: "ds:Component") {
-          properties { name property { uri } }
+          properties { edges { node { name property { uri } } } }
         }
         components(first: 1) { edges { node { _meta {
           fields { name property { uri } }
@@ -818,21 +813,20 @@ describe("ClassProperty.name", () => {
     }[];
     // Names are the EMITTED field names, pluralized where the class's
     // cardinality made the field a list — not the OWL local names.
+    // With no shape ordering them, fields come by the property's local name.
     expect(fields.map((f) => f.name)).toEqual([
-      "subcomponents",
-      "properties",
       "modifierFamilies",
-      "tier",
-      "summary",
+      "properties",
+      "subcomponents",
       "name",
+      "summary",
+      "tier",
     ]);
     // OntologyClass.properties agrees with EntityMeta.fields: one index.
     expect(
-      (
-        result.data.ontologyClass as {
-          properties: { name: string; property: { uri: string } }[];
-        }
-      ).properties,
+      nodesOf(
+        (result.data.ontologyClass as { properties: unknown }).properties,
+      ),
     ).toEqual(fields);
 
     // The round trip, driven from the answers rather than from a literal.
@@ -859,22 +853,14 @@ describe("ClassProperty.name", () => {
     const result = await run(
       compiled,
       `{
-        base: ontologyClass(uri: "ex:Base") { properties { name singular property { uri } } }
-        wide: ontologyClass(uri: "ex:Wide") { properties { name singular property { uri } } }
+        base: ontologyClass(uri: "ex:Base") { properties { edges { node { name singular property { uri } } } } }
+        wide: ontologyClass(uri: "ex:Wide") { properties { edges { node { name singular property { uri } } } } }
       }`,
     );
     expect(result.errors).toBeUndefined();
     assertData(result);
     const firstOf = (key: string) =>
-      (
-        result.data[key] as {
-          properties: {
-            name: string;
-            singular: boolean;
-            property: { uri: string };
-          }[];
-        }
-      ).properties[0];
+      nodesOf((result.data[key] as { properties: unknown }).properties).at(0);
     // Same ex:tag, two classes, two field names. This is the derivation a
     // consumer cannot perform from property.uri, which is why `name` exists.
     expect(firstOf("base")).toEqual({
@@ -896,9 +882,9 @@ describe("ClassProperty.name", () => {
       `{
         container: ontologyClass(uri: "ex:Container") {
           isAbstract
-          properties { name property { uri } }
+          properties { edges { node { name property { uri } } } }
         }
-        boxClass: ontologyClass(uri: "ex:Box") { properties { name property { uri } } }
+        boxClass: ontologyClass(uri: "ex:Box") { properties { edges { node { name property { uri } } } } }
         boxInstance: box(uri: "ex:b1") { _meta { field(name: "parts") { name } } }
       }`,
     );
@@ -906,7 +892,7 @@ describe("ClassProperty.name", () => {
     assertData(result);
     const container = result.data.container as {
       isAbstract: boolean;
-      properties: { name: string; property: { uri: string } }[];
+      properties: unknown;
     };
     // The fixture only bites while ex:Container really is instance-free — an
     // added instance would emit it as a type and the interface half of the
@@ -915,12 +901,12 @@ describe("ClassProperty.name", () => {
     // `parts`, the pluralized name the interface actually emits — NOT `part`,
     // the OWL local name the last-rung fallback hands back when the class is
     // missing from the index.
-    expect(container.properties).toEqual([
+    expect(nodesOf(container.properties)).toEqual([
       { name: "parts", property: { uri: "http://example.org/part" } },
     ]);
     expect(
-      (result.data.boxClass as { properties: unknown }).properties,
-    ).toEqual(container.properties);
+      nodesOf((result.data.boxClass as { properties: unknown }).properties),
+    ).toEqual(nodesOf(container.properties));
     // And it is a name field(name:) accepts, which `part` is not — the
     // round-trip guarantee the field's own description promises.
     expect(
@@ -965,21 +951,19 @@ describe("ClassProperty.name", () => {
     const result = await run(
       compiled,
       `{
-        ontologyClass(uri: "ex:Spec") { properties { name property { uri } } }
+        ontologyClass(uri: "ex:Spec") { properties { edges { node { name property { uri } } } } }
         spec(uri: "ex:s1") { _meta { field(name: "legacy") { name } } }
       }`,
     );
     expect(result.errors).toBeUndefined();
     assertData(result);
     expect(
-      (
-        result.data.ontologyClass as {
-          properties: { name: string; property: { uri: string } }[];
-        }
-      ).properties,
+      nodesOf(
+        (result.data.ontologyClass as { properties: unknown }).properties,
+      ),
     ).toEqual([
-      { name: "root", property: { uri: "http://example.org/root" } },
       { name: "legacy", property: { uri: "http://example.org/legacy" } },
+      { name: "root", property: { uri: "http://example.org/root" } },
     ]);
     expect(
       (result.data.spec as { _meta: { field: unknown } })._meta.field,
@@ -1022,7 +1006,7 @@ const unionProperty: PropertyNode = {
   domains: [KNOWN],
   range: { kind: "union", name: "PetUnion", members: ["Cat", "Dog"] },
   functional: false,
-  classCardinality: new Map(),
+  classShapes: new Map(),
   isAnnotation: false,
   annotations: new Map(),
 };
@@ -1056,7 +1040,10 @@ const buildSyntheticIR = (): MappedIR => {
     graphql: { classes: new Map(), properties: new Map(), prefixes: new Map() },
     // Only instanceStats is read by the TBox schema; an empty map drives the
     // `?? 0` fallback in instanceCount.
-    extraction: { instanceStats: new Map() } as unknown as RawExtraction,
+    extraction: {
+      instanceStats: new Map(),
+      shapeGroups: [],
+    } as unknown as RawExtraction,
   };
   return {
     ir,
@@ -1107,7 +1094,15 @@ const buildSyntheticSchema = (): GraphQLSchema => {
       name: "TestConnection",
       fields: { _empty: { type: GraphQLString } },
     });
-  const tbox = buildTBoxSchema(mapped, nodeInterface, nodeConnection);
+  const pageInfo = new GraphQLObjectType({
+    name: "PageInfo",
+    fields: { hasNextPage: { type: GraphQLString } },
+  });
+  const tbox = buildTBoxSchema(mapped, nodeInterface, nodeConnection, {
+    pageInfo,
+    explicit: false,
+    report: true,
+  });
 
   const query = new GraphQLObjectType({
     name: "Query",
@@ -1202,7 +1197,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
         knownClass {
           namespace
           instanceCount
-          properties { inherited }
+          properties { edges { node { inherited } } }
           instances(first: 5) { _empty }
         }
       }`,
@@ -1223,7 +1218,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
     // PropertyNode → the `?? false` default keeps it) — both the union prop
     // and the ghost survive, so the list has two entries. `property` is left
     // unqueried because the ghost has no resolvable OntologyProperty.
-    const props = cls.properties as Array<{ inherited: boolean }>;
+    const props = nodesOf<{ inherited: boolean }>(cls.properties);
     expect(props).toHaveLength(2);
   });
 
@@ -1255,7 +1250,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
     const result = await graphql({
       schema,
       contextValue: orphanContext,
-      source: `{ orphanProp { name required singular inherited } }`,
+      source: `{ orphanProp { name required singular inherited label description } }`,
     });
     expect(result.errors).toBeUndefined();
     const cp = result.data?.orphanProp as Record<string, unknown>;
@@ -1267,6 +1262,9 @@ describe("TBox defensive branches (synthetic parents)", () => {
     // The class is unknown → ownProperties lookup yields the `?? false` default,
     // so the property is reported as inherited.
     expect(cp.inherited).toBe(true);
+    // No property and no shape: the local name labels it, nothing describes it.
+    expect(cp.label).toBe("ghostProp");
+    expect(cp.description).toBeNull();
   });
 
   it("falls back to a known property's defaults when its class is unknown", async () => {
@@ -1278,7 +1276,7 @@ describe("TBox defensive branches (synthetic parents)", () => {
     });
     expect(result.errors).toBeUndefined();
     const cp = result.data?.orphanClassProp as Record<string, boolean>;
-    // resolveCardinality found no class node and no per-class spec → the kind
+    // resolveShapeSpec found no class node and no per-class spec → the kind
     // default (object property → not singular, not required) applies.
     expect(cp.required).toBe(false);
     expect(cp.singular).toBe(false);

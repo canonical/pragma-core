@@ -647,11 +647,11 @@ describe("generated stylesheet layer", () => {
   it("follows the target package for svelte too", () => {
     expect(
       generateStyles(
-        "/repo/packages/svelte/ds-app-wpe",
+        "/repo/packages/svelte/ds-app-workplace",
         "component/svelte",
         "src/lib/components/Banner",
       ),
-    ).toContain("@layer ds.components.apps-wpe {");
+    ).toContain("@layer ds.components.apps-workplace {");
     expect(
       generateStyles(
         "/repo/packages/svelte/ds-global",
@@ -687,7 +687,7 @@ describe("generated stylesheet layer", () => {
 
   it("leaves the lit stylesheet unlayered: a shadow tree has its own cascade", () => {
     const content = generateStyles(
-      "/repo/packages/lit/ds-app-wpe",
+      "/repo/packages/lit/ds-app-workplace",
       "component/lit",
       "src/lib/Banner",
     );
@@ -695,5 +695,22 @@ describe("generated stylesheet layer", () => {
     expect(content).not.toContain("@layer");
     expect(content).toContain("No layer here");
     expect(content).toContain(":host {");
+  });
+
+  it("documents each custom property directly above its declaration", () => {
+    const content = generateStyles(
+      "/repo/packages/react/ds-global",
+      "component/react",
+      "src/lib/component/Banner",
+    );
+
+    // The doc comment sits immediately above its --var:, never as a separate
+    // block removed from the declarations it describes.
+    expect(content).toContain(
+      `/* Border colour for the component's outline. */\n    --banner-color-border`,
+    );
+    expect(content).toContain(
+      `/* Text colour for the component's content. */\n    --banner-color-text`,
+    );
   });
 });

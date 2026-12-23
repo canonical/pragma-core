@@ -5,7 +5,6 @@
     "outDir": "dist/esm",
     "declarationDir": "dist/types",
     "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true
+    "declarationMap": true
   }
 }

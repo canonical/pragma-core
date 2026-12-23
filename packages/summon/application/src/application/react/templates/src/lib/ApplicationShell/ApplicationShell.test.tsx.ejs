@@ -1,0 +1,155 @@
+<%
+  // Side-navigation fixtures: the dashboard's pages in the demo, otherwise
+  // URLs of no particular page, since the application has only its home.
+  const first = demo ? "/dashboard" : "/";
+  const second = demo ? "/dashboard/instances" : "/settings";
+  const secondLabel = demo ? "Instances" : "Settings";
+  const footer = demo ? "/guides/router-core" : "/help";
+  const footerLabel = demo ? "Router guide" : "Help";
+-%>
+import type { FooterRoot, NavRoot } from "@canonical/react-ds-app";
+import { screen, within } from "@testing-library/react";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  installMatchMedia,
+  installResizeObserver,
+} from "../../testing/browserStubs.js";
+import renderWithProviders from "../../testing/renderWithProviders.js";
+import ApplicationShell from "./ApplicationShell.js";
+
+const APP_NAME = "<%= name %>";
+
+const root: NavRoot = {
+  key: "root",
+  items: [
+    {
+      key: "pages",
+      items: [
+        { url: "<%= first %>", label: "Overview" },
+        { url: "<%= second %>", label: "<%= secondLabel %>" },
+      ],
+    },
+    {
+      key: "later",
+      label: "Later",
+      items: [{ key: "networks", label: "Networks", disabled: true }],
+    },
+  ],
+};
+
+const footerRoot: FooterRoot = {
+  key: "footer",
+  items: [{ url: "<%= footer %>", label: "<%= footerLabel %>" }],
+};
+
+beforeAll(() => {
+  installMatchMedia();
+  installResizeObserver();
+});
+
+function renderShell(path = "<%= second %>") {
+  return renderWithProviders(
+    <ApplicationShell footerRoot={footerRoot} label="Dashboard" root={root}>
+      <h1>Page</h1>
+    </ApplicationShell>,
+    path,
+  );
+}
+
+describe("ApplicationShell", () => {
+  it("renders the page in the main landmark the skip link targets", () => {
+    renderShell();
+
+    const main = screen.getByRole("main");
+
+    expect(main).toHaveAttribute("id", "main-content");
+    expect(within(main).getByRole("heading", { name: "Page" })).toBeVisible();
+  });
+
+  it("names the side navigation landmark and shows the app's name", () => {
+    renderShell();
+
+    expect(
+      screen.getByRole("navigation", { name: "Dashboard" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(APP_NAME)).toBeInTheDocument();
+<% if (demo) { -%>
+    expect(
+      screen.getByRole("link", { name: "Dashboard overview" }),
+    ).toHaveAttribute("href", "/dashboard");
+<% } else { -%>
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+<% } -%>
+  });
+
+  it("marks the item for the current URL as the current page", () => {
+    renderShell("<%= second %>");
+
+    const navigation = screen.getByRole("navigation", { name: "Dashboard" });
+
+    expect(
+      within(navigation).getByRole("link", { name: "<%= secondLabel %>" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(navigation).getByRole("link", { name: "Overview" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+<% if (intl) { -%>
+
+  it("translates the side navigation's built-in text", () => {
+    renderWithProviders(
+      <ApplicationShell label="Tableau de bord" root={root}>
+        <p>Page</p>
+      </ApplicationShell>,
+      "<%= first %>",
+      "fr",
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Aller au contenu principal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Réduire la navigation" }),
+    ).toHaveTextContent("Fermer le menu");
+  });
+<% } -%>
+
+  it("renders a disabled item without a link", () => {
+    renderShell();
+
+    expect(screen.getByText("Networks").closest("a")).toBeNull();
+  });
+
+  it("renders the footer rows", () => {
+    renderShell();
+
+    expect(screen.getByRole("link", { name: "<%= footerLabel %>" })).toHaveAttribute(
+      "href",
+      "<%= footer %>",
+    );
+  });
+
+  it("merges a consumer class with its own and spreads native props", () => {
+    const { container } = renderWithProviders(
+      <ApplicationShell
+        className="custom"
+        data-testid="shell"
+        label="Dashboard"
+        root={root}
+      >
+        <p>Page</p>
+      </ApplicationShell>,
+    );
+
+    expect(screen.getByTestId("shell")).toHaveClass(
+      "ds",
+      "application-shell",
+      "surface",
+      "custom",
+    );
+    expect(container.firstElementChild).toBe(screen.getByTestId("shell"));
+  });
+});

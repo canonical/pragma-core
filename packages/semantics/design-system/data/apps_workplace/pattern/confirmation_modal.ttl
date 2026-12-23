@@ -1,0 +1,11 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:apps_workplace.pattern.confirmation_modal a ds:Pattern;
+    ds:name "ConfirmationModal";
+    ds:summary "";
+    ds:anatomyDsl "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:apps_workplace.

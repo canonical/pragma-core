@@ -7,8 +7,8 @@
 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { CapabilityModule } from "@canonical/prism-cli/testing";
 import { $, gen, readFile, succeed, writeFile } from "@canonical/task";
-import type { CapabilityModule } from "../../kernel/spec/types.js";
 
 /** A synthetic module: noun `widget`, three verbs (one hidden). */
 export const fixtureModule: CapabilityModule = {

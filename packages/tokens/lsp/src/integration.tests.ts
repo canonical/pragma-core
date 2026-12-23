@@ -89,7 +89,7 @@ const REALISTIC_ARTIFACT: RawArtifact = {
       syntax: "<color>",
       inherits: true,
       initialValue: "oklch(0% 0 0)",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       cssOutputLine: 5,
     },
     "--color-foreground-primary": {
@@ -110,7 +110,7 @@ const REALISTIC_ARTIFACT: RawArtifact = {
       syntax: "<color>",
       inherits: true,
       initialValue: "oklch(0% 0 0)",
-      cssOutputFile: "modifiers.theme.css",
+      cssOutputFile: "modifiers.color.css",
       cssOutputLine: 8,
     },
     "--spacing-unit-1x": {
@@ -231,7 +231,7 @@ const REALISTIC_ARTIFACT: RawArtifact = {
       syntax: null,
       inherits: null,
       initialValue: null,
-      cssOutputFile: "modifiers.surfaces.css",
+      cssOutputFile: "modifiers.surface.css",
       cssOutputLine: 3,
     },
   },
@@ -457,7 +457,11 @@ describe("Integration: artifact load → graph → reachability", () => {
     it("dimension token (px) is assignable to width property", () => {
       const graph = buildFullGraph();
       const spacing = graph.resolveToken("--spacing-unit-1x");
-      expect(isAssignable(spacing?.cssType, "<length-percentage>")).toBe(true);
+      expect(spacing?.cssType).toBeDefined();
+      if (spacing?.cssType === undefined) {
+        throw new Error("expected a resolved --spacing-unit-1x");
+      }
+      expect(isAssignable(spacing.cssType, "<length-percentage>")).toBe(true);
     });
 
     it("@property-registered color token has correct CSS type", () => {

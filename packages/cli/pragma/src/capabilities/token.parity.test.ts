@@ -25,16 +25,22 @@
  * `tokenGraph.shipped.exec.test.ts`, which asserts invariants instead.
  */
 
+import type {
+  LookupOutput,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  buildFixtureRuntime,
+  compilePack,
+  DEFAULT_PREFIX_MAP,
+  declaredLookups,
+  declaredStories,
+  distributionSource,
+  type PackPage,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compilePack } from "../kernel/packs/compile.js";
-import type { LookupOutput } from "../kernel/packs/resolveEntity.js";
-import { distributionSource, type PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { DEFAULT_PREFIX_MAP } from "../kernel/render/prefixes.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { declaredLookups, declaredStories } from "./distribution.js";
 
 const tokenPack = declaredStories.get("token");
 if (!tokenPack) {

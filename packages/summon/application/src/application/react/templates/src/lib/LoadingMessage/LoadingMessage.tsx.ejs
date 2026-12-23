@@ -1,0 +1,26 @@
+<% if (intl) { -%>
+import { useTranslation } from "@canonical/i18n-react";
+<% } -%>
+import type { ReactElement } from "react";
+
+/**
+<% if (spa) { -%>
+ * The route fallback the shell renders while a page suspends<% if (intl) { %>, in the
+ * active locale<% } %>.
+<% } else { -%>
+ * The route fallback both entries render while a page suspends<% if (intl) { %>, in the active
+ * locale<% } %>. The server and the client render the same one, so the streamed
+ * shell hydrates without a mismatch.
+<% } -%>
+ *
+ * `import { LoadingMessage } from "#lib";`
+ */
+export default function LoadingMessage(): ReactElement {
+<% if (intl) { -%>
+  const { t } = useTranslation();
+
+  return <p>{t("app.loading")}</p>;
+<% } else { -%>
+  return <p>Loading…</p>;
+<% } -%>
+}

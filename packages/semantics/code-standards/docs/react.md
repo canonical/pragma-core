@@ -100,48 +100,29 @@ Use string concatenation or template literals to add class names.
 
 **Identifier:** `cs:react.component.dependencies`
 
-Component dependencies must follow a strict unidirectional flow:
-- Subcomponents must be in a `common/` folder within the parent component's directory
-- Dependencies can flow downwards (parent to subcomponent) or sideways (between siblings)
-- Dependencies must not flow upwards (subcomponent to parent)
+Place every ontology subcomponent (`ds:Subcomponent`) in `src/lib/subcomponent/<Name>/`, whether or not it belongs to a parent. Keep private implementation helpers inside their parent's `common/` folder. Imports flow downward or sideways—never upward to a parent or into another component's `common/`. Except: a subcomponent that cannot render without its parent's provider may import its parent inside its test file.
 
 ### Do
 
-Place subcomponents in a `common/` folder inside the parent component directory.
-```
-Card/
-  ├── Card.tsx
-  ├── common/
-  │   ├── Header/
-  │   │   └── Header.tsx
-  │   ├── Footer/
-  │   │   └── Footer.tsx
-  │   └── utils/
-  │       └── helpers.ts
-  └── index.ts
-```
-
-Allow subcomponents to depend on siblings or shared utilities within the same component scope.
-```typescript
-// Header.tsx can import from utils/
-import { helper } from '../utils/helpers.js';
-
-// Footer.tsx can import from Header.tsx
-import Header from '../Header.js';
+Place ontology subcomponents in `src/lib/subcomponent/` and private helpers in `<Parent>/common/`
+```bash
+src/lib/
+  ├── component/Card/
+  │   ├── Card.tsx
+  │   └── common/utils/helpers.ts       # private to Card
+  └── subcomponent/
+      ├── CardHeader/CardHeader.tsx     # parent-owned ontology subcomponent
+      └── ComboboxPopover/              # free-standing ontology subcomponent
 ```
 
 ### Don't
 
-Create dependencies that flow upwards from a subcomponent to its parent.
+Import upward to a parent, or reach into another component's `common/` folder
 ```typescript
-// Bad: Header.tsx in Card/common/ should not import from Card.tsx
-import Card from '../../Card.js';
-```
-
-Allow external components to depend on the internal structure of another component.
-```typescript
-// Bad: AnotherComponent should not import from Card's internal common folder
-import Header from '../Card/common/Header.js';
+// Bad: subcomponent importing its parent
+import Card from "../../component/Card/Card.js";
+// Bad: reaching into another component's private common/
+import Helper from "../CheckboxField/common/Helper/index.js";
 ```
 
 ---
@@ -161,6 +142,7 @@ Prefix component-specific files and use generic names for domain-level files.
   ├── [MyComponent].stories.tsx   # Component-specific
   ├── [MyComponent].test.tsx      # Component-specific
   ├── Context.tsx               # Domain-level
+  ├── Context.test.tsx          # Domain-level
   ├── types.ts                  # Domain-level
   └── styles.css                # Domain-level
 ```
@@ -181,66 +163,28 @@ Add redundant prefixes to domain-level files.
 
 **Identifier:** `cs:react.component.link_component`
 
-A *complex* component — one that renders a set of navigable items (a list, tree, tab strip, breadcrumb trail, menu) and injects an inner link renderer for them — MUST integrate with a consumer's router through a single `LinkComponent` prop against the shared `LinkComponentProps` contract, NOT through a per-component re-authored interface and NOT through the polymorphic `as` prop. (A *simple* component that merely re-targets its own wrapper element uses `as` instead — see the boundary below.)
-
-The contract is deliberately narrow: `LinkComponent?: ComponentType<LinkComponentProps> | "a"`, defaulting to the intrinsic `"a"`. `LinkComponentProps` forwards only `href`, `className`, `children`, and `aria-current` — not the full anchor attribute set — so the same router `Link` adapter works across every component that uses it. Define `LinkComponentProps` once in a shared location and import it; do not copy the interface per component.
-
-Boundary with the polymorphic `as` prop — the deciding question is *what is being configured*: the component's own wrapper element, or an inner link renderer among other structure.
-
-- **Simple component → `as`.** When the component IS the element (its own root wrapper is what gets swapped for the consumer's link/element — e.g. a `Link`, `Button`, `Box`, or any single-element component the consumer re-targets), use the polymorphic `as`/`ElementType` prop. The consumer configures the wrapper directly.
-- **Complex component → `LinkComponent`.** When the component renders multiple navigable items and injects ONE inner link renderer for each (a list, tree, tab strip, breadcrumb trail, menu), use `LinkComponent`. Here `as` would be wrong: there is no single wrapper to re-target, and threading `as`-style generics through the subcomponents to reach each inner link is the anti-pattern this standard exists to prevent.
-
-Fallback semantics: a non-navigable item (one with no `url`/`href`) MUST render a plain element such as `<span>` — never the injected link, and never a `<button>`. When an item is disabled, its `href` is omitted. Active state drives `aria-current` (e.g. `"page"`) on the rendered link.
+Components that render multiple navigable items (menus, tabs, breadcrumbs) take a single `LinkComponent` prop (`ComponentType<LinkComponentProps> | "a"`, defaulting to `"a"`); single-element wrappers use polymorphic `as`. Render unlinked or disabled items as `<span>` and mark active items with `aria-current`. Except: a `role="menu"` `<a href>` intercepts unmodified primary clicks with `onSelect` (`preventDefault()`); an unreachable icon link renders `<button aria-disabled="true">`.
 
 ### Do
 
-Inject the link via a single `LinkComponent` prop typed against the shared `LinkComponentProps`, defaulting to the intrinsic anchor, and render a plain element for non-navigable items.
-```typescript
-// types.ts — shared contract, defined once and imported (not re-declared per component)
-export interface LinkComponentProps {
-  href?: string;
-  className?: string;
-  children?: ReactNode;
-  "aria-current"?: HTMLAttributes<HTMLElement>["aria-current"];
-}
-
-export interface TabsProps extends HTMLAttributes<HTMLElement> {
-  items: NavItem[];
-  /** Router integration. Defaults to "a". Pass a router Link (e.g. @canonical/router-react). */
-  LinkComponent?: ComponentType<LinkComponentProps> | "a";
-}
-
-// Item.tsx — navigable items render through the injected component; others fall back to a span
+Render navigable items through the shared `LinkComponent` prop and non-navigable items as `<span>`
+```tsx
 const Item = ({ url, label, active, disabled, LinkComponent = "a" }: ItemProps) => {
-  const Link = LinkComponent;
-  return url ? (
-    <Link href={disabled ? undefined : url} aria-current={active ? "page" : undefined}>
-      {label}
-    </Link>
-  ) : (
-    <span aria-current={active ? "page" : undefined}>{label}</span>
-  );
+  const current = active ? "page" : undefined;
+  return url && !disabled
+    ? <LinkComponent href={url} aria-current={current}>{label}</LinkComponent>
+    : <span aria-current={current}>{label}</span>;
 };
 ```
 
 ### Don't
 
-Re-author the link contract per component, reach for the polymorphic `as` prop for router integration, or render a link for a non-navigable item.
-```typescript
-// Bad: a bespoke, wider interface copied into this component instead of the shared LinkComponentProps
-interface TabsProps {
-  // Bad: `as` on a COMPLEX multi-item component — there is no single wrapper to
-  // re-target; the link renderer is inner. Use LinkComponent here. (`as` is for
-  // SIMPLE components whose own wrapper element is what gets configured.)
-  as?: ElementType;
-  items: { href: string }[];
-}
-
+Use polymorphic `as` on a multi-item component, copy a bespoke link interface, or render a link without a destination
+```tsx
+// Bad: `as` on a multi-item component, and rendering a link with no href
+interface TabsProps { as?: ElementType; items: { href?: string }[]; }
 const Item = ({ href, active, as: As = "a" }: ItemProps) => (
-  // Bad: renders the link even when there is no destination; forwards arbitrary anchor props
-  <As href={href} aria-selected={active}>   {/* Bad: aria-selected on a link is non-conformant */}
-    {label}
-  </As>
+  <As href={href} aria-selected={active}>{label}</As>
 );
 ```
 
@@ -250,10 +194,7 @@ const Item = ({ href, active, as: As = "a" }: ItemProps) => (
 
 **Identifier:** `cs:react.component.naming`
 
-Use PascalCase and descriptive names for components:
-UserProfile
-NavigationBar
-SearchResultList
+Components must use PascalCase naming and be descriptive of their purpose.
 
 ### Do
 
@@ -506,150 +447,30 @@ const ThumbnailSection = ({ src, alt, width, ...props }: ThumbnailSectionProps) 
 
 **Identifier:** `cs:react.component.structure.context`
 
-Context providers must use `Provider.tsx` as the main component file instead of the standard component naming pattern `[MyComponent].tsx`. Provider prop and return types must be defined in the hook-level types file `hooks/types.ts` with `UseProviderStateProps` (containing all `ProviderProps` minus `children`) and `UseProviderStateResult` (matching the context options).
+Use `Provider.tsx` as a context provider's main component file beside `Context.tsx`, `types.ts`, and `hooks/useProviderState.ts` (with `UseProviderStateProps` and `UseProviderStateResult` in `hooks/types.ts`). Re-export `Provider` as the folder's named component in `index.ts`. The context value returned by `useProviderState` may carry imperative handles (such as an announcer) alongside state and setters.
 
 ### Do
 
-Organize provider-related files by separating concerns into distinct files: place the context definition in `Context.tsx`, the provider implementation in `Provider.tsx`, and provider-specific hooks in a `hooks/` directory. Create a `hooks/useProviderState.ts` file to centrally manage the state of the provider.`
+Separate context, provider, and state hook into their dedicated files
 ```
 [MyComponent]/
-  ├── Context.tsx
-  ├── Provider.tsx
-  ├── index.ts
-  ├── types.ts
-  └── common/
-    └─ [SubComponent]/
-        ├── index.ts
-        ├── [SubComponent].tsx
-        └── types.ts
-  └── hooks/
-      ├── index.ts
-      ├── types.ts
-      └── useProviderState.ts
-```
-
-Create the context type within `types.ts`.
-```typescript
-// [MyComponent]/types.ts
-/** The value of the config context */
-export interface ContextOptions {
-  /** Whether the baseline grid should be shown */
-  showBaselineGrid: boolean;
-  /** Toggles the baseline grid's visibility. */
-  toggleShowBaselineGrid: () => void;
-}
-```
-
-create the provider props type within `types.ts`, accepting `children` at a minimum and more props as needed.
-```typescript
-// [MyComponent]/types.ts
-
-export interface ProviderProps {
-    // The child nodes which will have access to the provider state
-    children: React.ReactNode;
-    // ...other props...
-}
-```
-
-Create a `Context.tsx` file for the context definition.
-```tsx
-// [MyComponent]/Context.tsx
-import { createContext } from "react";
-import type { ContextOptions } from "./types.js";
-
-const Context = createContext<ContextOptions | undefined>(undefined);
-
-export default Context;
-```
-
-Use `Provider.tsx` as the main component file. The provider is responsible for wrapping children with the context.
-```tsx
-// [MyComponent]/Provider.tsx
-import Context from "./Context.js";
-import { useProviderState } from "./hooks/useProviderState.js";
-import type { ProviderProps } from "./types.js";
-
-const Provider = ({ children }: ProviderProps) => {
-  const state = useProviderState();
-  return <Context.Provider value={state}>{children}</Context.Provider>;
-};
-
-export default Provider;
-```
-
-Use `index.ts` to export the `Provider` as a named component that matches the folder name, casting it to the component type.
-```typescript
-// [MyComponent]/types.ts
-import type { ReactElement } from "react";
-
-export type [MyComponent]Component = ((props: ProviderProps) => ReactElement) & {
-  SubComponent: (props: SubComponentProps) => ReactElement | null;
-};
-
-// [MyComponent]/index.ts
-import Provider from "./Provider.js";
-import type { [MyComponent] } from "./types.js";
-
-export const [MyComponent] = Provider as [MyComponent]Component;
-export default [MyComponent];
-```
-
-Create provider state hook types in `hooks/types.ts` for context providers.
-```typescript
-// [MyComponent]/hooks/types.ts
-import type { ContextOptions, ProviderProps } from "../types.js";
-
-// The props expected by the provider state hook. The children prop is omitted, as it is not passed to the hook - it is only rendered by the provider component.
-export type UseProviderStateProps = Omit<ProviderProps, "children">;
-
-// The result of the provider state hook. This should match the context options defined in the main component types file.
-export type UseProviderStateResult = ContextOptions;
-```
-
-Create a provider state hook implementation.
-```tsx
-// [MyComponent]/hooks/useProviderState.ts
-import { useContext } from "react";
-import type { UseProviderStateProps, UseProviderStateResult } from "./types.js";
-
-/**
- * Hook to manage the state of the provider
- */
-const useProviderState = ({
-    // ..props...
-}: UseProviderStateProps): UseProviderStateResult => {
- // centralize the entire provider state here...
-}
+├── Context.tsx               # createContext<ContextOptions | undefined>(undefined)
+├── Provider.tsx              # calls useProviderState(), wraps children in Context.Provider
+├── index.ts                  # export { default as [MyComponent] } from "./Provider.js"
+├── types.ts                  # ProviderProps, ContextOptions (state, setters, optional handles)
+└── hooks/
+    ├── index.ts
+    ├── types.ts              # UseProviderStateProps (tuple, no children), UseProviderStateResult
+    └── useProviderState.ts   # owns provider state and returns ContextOptions
 ```
 
 ### Don't
 
-Create a separate component file (e.g., `[MyComponent].tsx`) when `Provider.tsx` exists. The provider is the main component.
-```
-[MyComponent]/
-  ├── [MyComponent].tsx
-  └── Provider.tsx
-```
-
-Nest context-related files in a `context/` subfolder.
-```
-[MyComponent]/
-  └── context/ # Unnecessary nesting
-      ├── Context.tsx
-      └── Provider.tsx
-```
-
-Create multiple provider files within the same component folder.
-```
-[MyComponent]/
-  ├── Provider.tsx
-  └── AnotherProvider.tsx # Only one provider per component
-```
-
-Mix concerns of the Provider and its state.
+Duplicate `[MyComponent].tsx` beside `Provider.tsx`, nest in `context/`, or inline state inside `Provider.tsx`
 ```tsx
-exort const Provider = ({ children }: ProviderProps) => {
-  const [state, setState] = useState(...); // Bad: State logic mixed in
+// Bad: state logic mixed directly into Provider.tsx
+export const Provider = ({ children }: ProviderProps) => {
+  const [state, setState] = useState(false);
   return <Context.Provider value={{ state, setState }}>{children}</Context.Provider>;
 };
 ```
@@ -694,75 +515,29 @@ styles/
 
 **Identifier:** `cs:react.component.subcomponent_export_api`
 
-Subcomponents are **public** if they are intended to be directly used by the consumer of the parent component to construct a UI.
-
-Subcomponents are **private** if they are internal implementation details of the parent component, and are not intended for direct use by the consumer.
-
-Public subcomponents must be:
-- Exported by attaching them to the parent component using dot notation.
-- Named semantically.
-- Kept to a single level of nesting.
-
-Private subcomponents must remain internal to the component's implementation and not be exported by any file.
+Attach tight, single-parent anatomical subcomponents to their parent with `Object.assign` (`Card.Header`, one level deep) so JSDoc survives TypeScript compilation. Export free-standing, shared, or heavy optional subcomponents by name from the package root (`ComboboxPopover`, `DataViewsQueryBar`) for tree-shaking. Keep data-rendered helpers private.
 
 ### Do
 
-Export public subcomponents by attaching them to the parent component using dot notation
-```typescript
-const Item = (props: ItemProps) => { /* ... */ };
-const Accordion = (props: AccordionProps) => { /* ... */ };
-Accordion.Item = Item;
-export default Accordion;
-```
+Attach tight anatomical parts via `Object.assign`; export independent or optional subcomponents by name
+```tsx
+// Tight anatomical compound (attached via Object.assign, one level deep)
+const Card = Object.assign(CardBase, { Header: CardHeader, Content: CardContent });
 
-Use semantic, self-descriptive names for subcomponents
-```typescript
-Accordion.Item
-Card.Header
-Card.Footer
-```
-
-Keep subcomponent nesting to a single level
-```typescript
-<Card>
-  <Card.Header />
-  <Card.Footer />
-</Card>
+// Free-standing or heavy optional subcomponent (named root export for tree-shaking)
+export { Card, ComboboxPopover, DataViews, DataViewsQueryBar } from "./lib/index.js";
 ```
 
 ### Don't
 
-Repeat the parent component name in subcomponent names
-```typescript
-Card.CardHeader = Header; // Bad: Redundant 'Card' prefix
-```
+Export private data-rendered helpers, nest dot notation two levels deep, or mutate properties directly
+```tsx
+// Bad: direct mutation strips JSDoc in TypeScript 7, and two-level nesting
+Card.Header = CardHeader;
+<Card><Card.Header><Card.Header.Title /></Card.Header></Card>
 
-Map a subcomponent to a different name (renaming)
-```typescript
-Card.Top = Header; // Bad: Mapping 'Header' to 'Top' is not allowed
-```
-
-Use non-semantic or unclear subcomponent names
-```
-Card/
-  └── common/
-      ├── Part/           # Bad: Too vague, not semantic - what part?
-      ├── Element/        # Bad: Too vague, not semantic - what element?
-```
-
-Nest subcomponents more than one level deep
-```typescript
-<Card>
-  <Card.Header>
-    <Card.Header.Title />
-  </Card.Header>
-</Card>
-```
-
-Export private subcomponents that are not intended for public use.
-```typescript
-// Bad: Exporting internal-only subcomponents
-export { InternalHelper };
+// Bad: exporting a private helper rendered from props/data
+export { SideNavigation, SideNavigationItem } from "./lib/index.js";
 ```
 
 ---
@@ -771,56 +546,33 @@ export { InternalHelper };
 
 **Identifier:** `cs:react.component.tsdoc`
 
-Component TSDoc documentation must use the description from the design system ontology (DSL). The TSDoc should NOT include @example blocks since stories serve as the examples. The description should be copied verbatim from the DSL, maintaining the original wording and meaning.
+Copy the ontology block's `ds:summary` verbatim into the component's TSDoc, include `@implements <uri>`, and omit `@example` blocks (stories serve as examples). You may add one short paragraph after `ds:summary` describing framework-specific behaviour shipped beyond the abstract block.
 
 ### Do
 
-Use the description from the DSL ontology verbatim.
+Copy `ds:summary` verbatim, optionally add one implementation paragraph, and include `@implements`
 ```typescript
 /**
- * The label component is a compact, non-interactive visual element used to
- * categorize content or indicate a status. Its primary role is metadata
- * visualization. While it has similar visual properties to the Chip, it is
- * purely informational and does not trigger actions or allow for removal.
+ * A tooltip displays a brief, non-interactive label when a user hovers or
+ * focuses its trigger.
  *
- * @implements ds:global.component.label
+ * This React implementation also exports `withTooltip` for wrapping existing
+ * triggers and supports controlled `open` state.
+ *
+ * `import { Tooltip } from "@canonical/react-ds-global";`
+ *
+ * @implements ds:global.component.tooltip
  */
-const Label = ({ children, criticality, className, ...props }: LabelProps) => (
-  <span className={[componentCssClassName, criticality, className].filter(Boolean).join(" ")} {...props}>
-    {children}
-  </span>
-);
 ```
 
 ### Don't
 
-Write custom descriptions that deviate from the DSL.
+Paraphrase the ontology summary, add `@example` blocks, or omit `@implements`
 ```typescript
-// Bad: Custom title and paraphrased description
+// Bad: custom paraphrase, @example block, and missing @implements
 /**
- * Label component
- *
- * A compact visual element for status indication.
- */
-```
-
-Include @example blocks - stories fulfill this role.
-```typescript
-// Bad: Examples belong in stories, not TSDoc
-/**
- * The label component is a compact...
- *
- * @example
- * <Label>Default</Label>
- * <Label criticality="warning">Warning</Label>
- */
-```
-
-Omit the @implements tag that links to the DSL.
-```typescript
-// Bad: Missing @implements tag
-/**
- * The label component is a compact...
+ * Tooltip component for hover hints.
+ * @example <Tooltip text="Hint"><button>Info</button></Tooltip>
  */
 ```
 
@@ -830,56 +582,30 @@ Omit the @implements tag that links to the DSL.
 
 **Identifier:** `cs:react.component.tsdoc.import`
 
-A component's TSDoc must show how a consumer imports it: a single import statement wrapped in backticks, on its own line, with a blank line before it, placed just before the @implements tag. This documents the public import surface without an @example block (which cs:react.component.tsdoc forbids). The imported name must match the component's exact public export API — the identifier a consumer actually imports from the package's published name — which is not always the local declaration name (a component may be renamed at its barrel, e.g. a local `FieldError` re-exported as `Error`).
+Include the consumer's import statement in backticks on its own TSDoc line before `@implements`: name the exported symbol (`import { ComboboxPopover }`), or the parent for a dot-attached part (`import { Card }` for `Card.Header`). Except: private subcomponents have none. Provisional: temporary until the design system docsite generates import snippets directly.
 
 ### Do
 
-Add the backtick-wrapped import line before @implements.
+Show the consumer's import on its own line before `@implements`
 ```typescript
 /**
- * The label component is a compact, non-interactive visual element used to
- * categorize content or indicate a status.
+ * The header of a card, holding its title and actions.
  *
- * `import { Label } from \"@canonical/react-ds-global\";`
+ * `import { Card } from "@canonical/react-ds-global";`
  *
- * @implements ds:global.component.label
+ * @implements ds:global.subcomponent.card-header
  */
 ```
 
 ### Don't
 
-Use an @example or a fenced code block instead of the single backtick line.
+Name a local unexported alias, or add an import line to a private helper
 ```typescript
-// Bad: @example is forbidden; a fenced block is heavier than needed
-/**
- * The label component is a compact...
- *
- * @example
- * import { Label } from \"@canonical/react-ds-global\";
- */
-```
+// Bad: the package exports FieldError as Error
+/** `import { FieldError } from "@canonical/react-ds-global-form";` */
 
-Omit the blank line before the import, or drop the backticks.
-```typescript
-// Bad: no blank line before, and no backticks
-/**
- * The label component is a compact...
- * import { Label } from \"@canonical/react-ds-global\";
- * @implements ds:global.component.label
- */
-```
-
-Use the local declaration name when the barrel re-exports it under a different name.
-```typescript
-// The component is declared locally as FieldError but exported as `Error`.
-// Bad: imports the local name, which the consumer cannot import
-/**
- * `import { FieldError } from \"@canonical/react-ds-global-form\";`
- */
-// Good: use the exported (consumer-facing) name
-/**
- * `import { Error } from \"@canonical/react-ds-global-form\";`
- */
+// Bad: Item is a private helper of SideNavigation
+/** `import { SideNavigation } from "@canonical/react-ds-global";` */
 ```
 
 ---
@@ -888,83 +614,32 @@ Use the local declaration name when the barrel re-exports it under a different n
 
 **Identifier:** `cs:react.hooks.custom`
 
-Custom hooks must separate concerns at the domain level. All hooks within a ComponentDomain/hooks directory are considered within the domain scope and should focus on a single concern. Custom hooks must be used when:
-    - Logic needs to be shared between components
-    - Component logic becomes complex
-    - State management needs to be abstracted
-    - Side effects need to be encapsulated
-
-All of the types for a domain level's hooks must be defined in the `hooks/types.ts` file of that folder.
-Each hook must define a [HookName]Props and [HookName]Result type in `hooks/types.ts`.
+A hook takes its required inputs positionally and its optional ones — any that may be omitted or has a default — in one trailing `options` object. `[HookName]Props` is the tuple of its arguments, in `hooks/types.ts`.
 
 ### Do
 
-Create a custom hook that focuses on a single concern within the domain.
+Pass required inputs by position and optional ones in `options`
 ```typescript
-// [MyComponent]/hooks/useWindowFitment.ts
-const useWindowFitment = ({
-  onBestPositionChange,
-  autoFit = false,
-}: UseWindowFitmentProps): UseWindowFitmentResult => {
-```
+// hooks/types.ts
+export type UseDataViewsValueProps<T, S> = [
+  channel: Channel<T>,
+  options?: { select?: (value: T) => S; isEqual?: (a: S, b: S) => boolean },
+];
 
-Create hook types in `hooks/types.ts`.
-```typescript
-// [MyComponent]/hooks/types.ts
-export interface UseWindowFitmentProps {
-  /**
-   * Whether the popup should automatically fit into the viewport.
-   * If true, the hook will try to fit the popup into the viewport if it doesn't fit in the preferred directions.
-   * Defaults to false.
-   */
-  autoFit?: boolean;
-  /**
-   * An optional callback to be called when the best position of the popup changes.
-   */
-  onBestPositionChange?: (bestPosition?: BestPosition) => void;
-}
-
-export interface UseWindowFitmentResult {
-  /**
-   * A ref to be attached to the target element.
-   */
-  targetRef: RefObject<HTMLDivElement | null>;
-  /**
-   * A ref to be attached to the popup element.
-   */
-  popupRef: RefObject<HTMLDivElement | null>;
-  /**
-   * The calculated best possible position of the popup element.
-   */
-  bestPosition?: BestPosition;
-  /**
-   * The style object to be applied to the popup element.
-   */
-  popupPositionStyle: CSSProperties;
-}
+useDataViewsValue(channel, { select, isEqual });
+useDataViewsFilter(collection, field, { operator });
+useLocalized(messages);
 ```
 
 ### Don't
 
-Create a custom hook for simple, non-reusable state.
-```tsx
-// Bad: Unnecessary abstraction for a simple counter
-const useCounter = () => {
-  const [count, setCount] = useState(0);
-  return { count, setCount };
-};
-```
-
-Mix multiple concerns in a single hook
+Put a required input in an object, or an optional one by position
 ```typescript
-// Bad: Multiple concerns in one hook
-const useUserData = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [profile, setProfile] = useState(null);
-  const [settings, setSettings] = useState({});
-  const [notifications, setNotifications] = useState([]);
-  return { isAuthenticated, profile, settings, notifications };
-};
+// Bad: channel is required
+useDataViewsValue({ channel, select });
+
+// Bad: disabled is optional
+useQueryChip(children, disabled);
 ```
 
 ---

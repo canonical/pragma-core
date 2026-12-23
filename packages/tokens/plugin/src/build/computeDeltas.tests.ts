@@ -18,7 +18,7 @@ describe("computeDeltas", () => {
     const artifact: Artifact = {};
     const resolver: ResolverLike = {
       apply(input) {
-        if (input.theme === "light") {
+        if (input.color === "light") {
           return {
             "color.foreground.primary": makeToken(0.5),
             "color.foreground.primary.hover": makeToken(0.56),
@@ -96,7 +96,7 @@ describe("computeDeltas", () => {
     const artifact: Artifact = {};
     const resolver: ResolverLike = {
       apply(input) {
-        if (input.theme === "light") {
+        if (input.color === "light") {
           return {
             "color.foreground.primary": { $value: "oklch(0.5 0.2 145)" },
             "color.foreground.primary.hover": makeToken(0.56),

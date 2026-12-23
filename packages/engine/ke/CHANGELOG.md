@@ -3,6 +3,87 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+### Bug Fixes
+
+* **monorepo:** stops publishing source maps without their sources ([#343](https://github.com/canonical/pragma-core/issues/343)) ([4b078c2](https://github.com/canonical/pragma-core/commit/4b078c2319a6422e63453c9479ccd37e4d7d351b))
+
+
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/ke
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/ke
+
+
+
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/ke
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Bug Fixes
+
+* **ke:** fixes the findings of the SHACL validation review ([#282](https://github.com/canonical/pragma-core/issues/282)) ([0aae597](https://github.com/canonical/pragma-core/commit/0aae597bfd89b8bda02d38eb046514a456d5ae38))
+
+### Features
+
+* **ke:** validates the store against SHACL shapes ([#280](https://github.com/canonical/pragma-core/issues/280)) ([18c21cb](https://github.com/canonical/pragma-core/commit/18c21cb0d2d258496e7879b94462cddfc9ed4769))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+**Note:** Version bump only for package @canonical/ke
+
+
+
+
+
+# [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
+
+**Note:** Version bump only for package @canonical/ke
+
+
+
+
+
+# [0.46.0](https://github.com/canonical/pragma-core/compare/v0.45.0...v0.46.0) (2026-11-14)
+
+**Note:** Version bump only for package @canonical/ke
+
+
+
+
+
+# [0.45.0](https://github.com/canonical/pragma-core/compare/v0.44.0...v0.45.0) (2026-11-13)
+
+**Note:** Version bump only for package @canonical/ke
+
+
+
+
+
+# [0.44.0](https://github.com/canonical/pragma-core/compare/v0.43.0...v0.44.0) (2026-10-23)
+
+### Features
+
+* **ke,pragma-cli:** adds a sha256 sidecar that lets verified store caches load leniently ([#100](https://github.com/canonical/pragma-core/issues/100)) ([b9777eb](https://github.com/canonical/pragma-core/commit/b9777eb7e0fa7c03679e5e4d4259c165118b3d0e))
+
+
 # [0.43.0](https://github.com/canonical/pragma-core/compare/v0.43.0-experimental.1...v0.43.0) (2026-09-30)
 
 **Note:** Version bump only for package @canonical/ke

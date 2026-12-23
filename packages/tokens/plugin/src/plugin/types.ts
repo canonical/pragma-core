@@ -121,7 +121,7 @@ export interface CanonicalPluginOptions {
   /** Typography modifier. */
   typography?: TypographyConfig;
 
-  /** Modifier family names (e.g. ["anticipation", "criticality"]). */
+  /** Modifier family names (e.g. ["anticipation", "severity"]). */
   families?: string[];
 
   /** Motion preference modifier. */

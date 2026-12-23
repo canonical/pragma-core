@@ -657,51 +657,42 @@ function emitS1(src: Source, resolver: Obj): string {
 
 /** Design-system counterparts, by the names the two vocabularies actually use. */
 const FAMILY_ENCODING: Record<string, string> = {
-  theme: "mode",
+  color: "color",
   surface: "surface",
   anticipation: "anticipation",
-  criticality: "criticality",
-  emphasis: "_emphasis",
+  severity: "severity",
+  emphasis: "emphasis",
   importance: "importance",
   lifecycle: "lifecycle",
   release: "release",
 };
 const CONTEXT_ENCODING: Record<string, string> = {
   "lifecycle.inProgress": "in_progress",
-  "surface.layer1": "surface1",
-  "surface.layer2": "surface2",
-  "surface.layer3": "surface3",
-  "surface.modal": "modal",
 };
 /**
  * Contexts with no design-system counterpart. Each is a gap in the concept
  * layer, not a property of the encoding: the context is real and the value it
  * produces is real; only the concept view is incomplete.
  */
-const UNENCODED_CONTEXTS = new Set(["surface.contrasted", "emphasis.branded"]);
+const UNENCODED_CONTEXTS = new Set(["surface.modal"]);
 
 /** Axes with no design-system family, and axes outside the contextual model. */
 const UNENCODED_AXES = new Set(["typography", "breakpoint"]);
 
 const LEVEL: Record<string, string> = {
-  theme: "dt:level.shell",
+  color: "dt:level.shell",
   typography: "dt:level.shell",
   surface: "dt:level.layout",
   anticipation: "dt:level.local",
-  criticality: "dt:level.local",
+  severity: "dt:level.local",
   emphasis: "dt:level.local",
   importance: "dt:level.local",
   lifecycle: "dt:level.local",
   release: "dt:level.local",
 };
 
-/**
- * The family's own name, which scopes its coordinates. Distinct from the IRI
- * local name: `_emphasis` carries a leading underscore the design-system data
- * uses to escape the term, and that spelling has no place in a coordinate.
- */
-const familyName = (axis: string): string =>
-  (FAMILY_ENCODING[axis] ?? axis).replace(/^_/, "");
+/** The family's own name, which scopes its coordinates. */
+const familyName = (axis: string): string => FAMILY_ENCODING[axis] ?? axis;
 
 /**
  * A family whose default is not one of its own contexts. The resolver names
@@ -712,9 +703,9 @@ const familyName = (axis: string): string =>
  */
 const INDETERMINATE: Record<string, { preference: string; otherwise: string }> =
   {
-    theme: {
+    color: {
       preference: "dt:preference.colorScheme",
-      otherwise: "dt:coordinate.mode.light",
+      otherwise: "dt:coordinate.color.light",
     },
   };
 const PROVIDES_TYPE: Record<string, string> = {
@@ -995,7 +986,7 @@ interface Routing {
  * because a naming rule is wrong: `modifier.X` at coordinate C is NOT the
  * symbol `X.<last segment of C>`. Measured against the catalogue's 175 channel
  * declarations, that rule names the right symbol 102 times and the wrong one
- * 73 — every lifecycle and release position aliases the criticality ramp,
+ * 73 — every lifecycle and release position aliases the severity ramp,
  * `caution` aliases `warning`, the surface channels are emitted at their base
  * symbol's own value under layer1 and modal — and it invents symbols the
  * platform never emits. The platform's own routing is right 175 times.
@@ -1155,10 +1146,10 @@ function channelBlock(r: ChannelRouting): string {
 
 function emitS3(src: Source, resolver: Obj): S3Result {
   const base = mergeFor(src, resolver, {});
-  const dark = mergeFor(src, resolver, { theme: "dark" });
+  const dark = mergeFor(src, resolver, { color: "dark" });
 
   const themeFiles = new Set<string>();
-  const themeContexts = ((resolver.modifiers as Obj).theme as Obj)
+  const themeContexts = ((resolver.modifiers as Obj).color as Obj)
     .contexts as Obj;
   for (const ctx of Object.keys(themeContexts)) {
     for (const s of (themeContexts[ctx] ?? []) as Json[]) {
@@ -1199,7 +1190,7 @@ function emitS3(src: Source, resolver: Obj): S3Result {
             symbol,
             d,
             dark,
-            coordinateIri(familyName("theme"), "dark"),
+            coordinateIri(familyName("color"), "dark"),
           ),
         );
         darkCount += 1;

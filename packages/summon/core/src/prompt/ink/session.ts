@@ -238,7 +238,7 @@ export class SessionController {
     let previewEffects: readonly Effect[] = [];
     try {
       const preview = await runPreview(
-        this.current.generator.generate(this.current.answers),
+        this.current.generator.generate(this.current.answers, this.cwd),
         { cwd: this.cwd },
       );
       previewEffects = preview.effects;

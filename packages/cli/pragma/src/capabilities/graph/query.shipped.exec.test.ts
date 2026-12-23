@@ -11,13 +11,14 @@
  * are the SHIPPED pack's, so this is where it is proven.
  */
 
+import type { PragmaRuntime, VerbSpec } from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  graphModule,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { verbKey } from "../../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../../kernel/runtime/types.js";
-import type { VerbSpec } from "../../kernel/spec/types.js";
-import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
-import { graphModule } from "./index.js";
 
 type Select = { type: string; bindings?: readonly unknown[] };
 

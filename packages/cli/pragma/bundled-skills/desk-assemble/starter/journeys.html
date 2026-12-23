@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adoption tracker · Journeys</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@canonical/styles@0.52.0/src/desk.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@canonical/lit-desk@0.52.0/dist/reading.js"></script>
+<script defer src="desk.js"></script>
+</head>
+<body>
+<desk-menu id="navigation" searchable>
+  <strong slot="title"><img src="favicon.svg" width="18" height="18" alt=""> Adoption tracker</strong>
+  <a href="index.html">Home</a>
+</desk-menu>
+<header>
+  <desk-breadcrumbs for="navigation"></desk-breadcrumbs>
+  <desk-grid-toggle for="canvas"></desk-grid-toggle>
+  <desk-font-selector></desk-font-selector>
+  <desk-color-mode></desk-color-mode>
+</header>
+<main id="canvas">
+
+<header>
+  <hgroup>
+    <h1>Journeys</h1>
+    <p>Who uses the product, what they want to accomplish and which steps they share.</p>
+  </hgroup>
+  <dl>
+    <div><dt>Status</dt><dd><strong>Empty</strong></dd></div>
+    <div><dt>Skill</dt><dd><code>desk-map-journeys</code></dd></div>
+    <div><dt>Sources</dt><dd>People’s accounts, observed work and research</dd></div>
+  </dl>
+</header>
+
+<section>
+  <strong>No journeys yet.</strong>
+  <span>Try describing a recent task from the first trigger to the result.</span>
+</section>
+
+</main>
+</body>
+</html>

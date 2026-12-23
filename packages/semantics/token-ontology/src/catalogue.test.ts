@@ -109,7 +109,7 @@ describe("KNOWN_CHANNELS partitions the channel variables", () => {
 
 describe("the six laws", () => {
   it("L1 records every declaration, and one foreign property", () => {
-    expect(findings.l1.declarations).toBe(1904);
+    expect(findings.l1.declarations).toBe(1908);
     expect(findings.l1.files).toBe(11);
     // `color-scheme` is not a custom property, so no term holds it. Pinned so
     // a second foreign property is a decision rather than a surprise.
@@ -117,18 +117,20 @@ describe("the six laws", () => {
   });
 
   it("L2 mints a distinct slug per condition", () => {
-    expect(findings.l2.conditions).toBe(31);
+    expect(findings.l2.conditions).toBe(30);
     expect(findings.l2.slugs).toBe(findings.l2.conditions);
   });
 
   it("L3 joins every symbol-bearing declaration to a resolved value", () => {
-    // Zero missing is the law. `matched` rose from 1,204 to 1,369 when the 25
+    // Zero missing is the law. `matched` rose from 1,204 to 1,384 when the 25
     // channels gained dt:ofSymbol and S3 gained their 165 positions, and
-    // `no-symbol` fell by the same 165.
+    // `no-symbol` fell by the same 165. It fell to 1,376 when severity lost
+    // the success context and its eight channel positions, and `no-symbol`
+    // to 793 with its three declarations that name no symbol.
     expect(findings.l3.missing).toBe(0);
     expect(findings.l3.declined).toBe(0);
-    expect(findings.l3.matched).toBe(1369);
-    expect(findings.l3.noSymbol).toBe(796);
+    expect(findings.l3.matched).toBe(1376);
+    expect(findings.l3.noSymbol).toBe(793);
     // The typography slots, PRA-157: artifact ids that are not symbols, so
     // they carry no dt:ofSymbol rather than a dangling IRI.
     expect(findings.l3.phantoms).toBe(187);
@@ -136,7 +138,7 @@ describe("the six laws", () => {
 
   it("L4 names no coordinate S2 does not have", () => {
     expect(findings.l4.unknown).toEqual([]);
-    expect(findings.l4.named).toBe(23);
+    expect(findings.l4.named).toBe(22);
   });
 
   it("L5 leaves no referenced variable outside the catalogue", () => {
@@ -144,7 +146,7 @@ describe("the six laws", () => {
   });
 
   it("L6 leaves 29 variables reaching no symbol, in two known populations", () => {
-    expect(findings.l6.total).toBe(1156);
+    expect(findings.l6.total).toBe(1171);
     expect(findings.l6.unreachable).toBe(29);
     expect(findings.l6.groups).toEqual({
       // 16 --delta-* lightness offsets: each is the value of a number.* symbol
@@ -313,7 +315,7 @@ describe("the variables a value names", () => {
 
 describe("the two spellings a symbol can carry", () => {
   /**
-   * S4 gives 204 of the 716 symbols that have a variable TWO variables — the
+   * S4 gives 204 of the 731 symbols that have a variable TWO variables — the
    * kebab-case name and the camelCase legacy name the build still emits — and
    * nothing in the graph marks either one canonical. ADR §3.4 assigns that
    * rule to J-1 and §3.7's row X9 records it as settled; it is neither, and it
@@ -340,10 +342,10 @@ describe("the two spellings a symbol can carry", () => {
     histogram.set(variables.length, (histogram.get(variables.length) ?? 0) + 1);
   const pairs = [...bySymbol].filter(([, v]) => v.length === 2);
 
-  it("gives 204 of the 716 symbols with a variable exactly two", () => {
-    expect(bySymbol.size).toBe(716);
+  it("gives 204 of the 731 symbols with a variable exactly two", () => {
+    expect(bySymbol.size).toBe(731);
     expect(Object.fromEntries([...histogram].sort())).toEqual({
-      1: 512,
+      1: 527,
       2: 204,
     });
   });

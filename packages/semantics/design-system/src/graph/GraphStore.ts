@@ -38,13 +38,19 @@ export default class GraphStore {
    * @param subject - Subject URI (e.g., "ds:button")
    * @param predicate - Predicate URI (e.g., "ds:name")
    * @param value - Literal string value
+   * @param datatype - Datatype URI; absent → a plain string literal
    */
-  addLiteral(subject: string, predicate: string, value: string): void {
+  addLiteral(
+    subject: string,
+    predicate: string,
+    value: string,
+    datatype?: string,
+  ): void {
     this.store.addQuad(
       quad(
         namedNode(subject),
         namedNode(predicate),
-        literal(value),
+        datatype ? literal(value, namedNode(datatype)) : literal(value),
         defaultGraph(),
       ),
     );

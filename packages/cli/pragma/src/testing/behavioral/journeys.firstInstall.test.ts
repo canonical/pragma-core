@@ -16,18 +16,24 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type {
+  CapabilityModule,
+  GlobalFlags,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  activePackPath,
+  bootRuntime,
+  checkPackageRefs,
+  collectStatus,
+  executeVerb,
+  PragmaError,
+  packDir,
+  projectMcp,
+  promptListVerb,
+  storyModules,
+} from "@canonical/prism-cli/testing";
 import { describe, expect, it, vi } from "vitest";
-import { storyModules } from "../../capabilities/distribution.js";
-import { checkPackageRefs } from "../../capabilities/doctor/checks/checkPackageRefs.js";
-import { promptListVerb } from "../../capabilities/prompt/verbs.js";
-import { collectStatus } from "../../capabilities/sources/collectStatus.js";
-import { PragmaError } from "../../kernel/error/PragmaError.js";
-import { executeVerb } from "../../kernel/project/cli/dispatch.js";
-import { bootRuntime } from "../../kernel/runtime/boot.js";
-import { activePackPath, packDir } from "../../kernel/runtime/paths.js";
-import type { GlobalFlags } from "../../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../../kernel/spec/types.js";
-import { projectMcp } from "../helpers/projectMcp.js";
 
 // Every case here boots its own runtime — a fresh install is what is under test —
 // and the first read in the process parses the embedded pack cold: 65,000 triples,

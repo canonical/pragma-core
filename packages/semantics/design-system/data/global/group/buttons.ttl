@@ -6,15 +6,7 @@ ds:global.group.buttons a ds:Group;
     ds:name "Buttons";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;
-    ds:documentationStage ds:tag.needsdefinition;
-    ds:hasProperty [
-        a ds:Property;
-        ds:optional "false"
-    ], [
-        a ds:Property;
-        ds:optional "false"
-    ].
+    ds:documentationStage ds:tag.needscoredocumentation.

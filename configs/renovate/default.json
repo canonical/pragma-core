@@ -3,6 +3,7 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "schedule": ["before 9am on monday"],
   "semanticCommits": "enabled",
+  "commitMessageAction": "bumps",
   "packageRules": [
     {
       "description": "Group Biome toolchain",
@@ -23,9 +24,10 @@
       "groupName": "vitest"
     },
     {
-      "description": "Group Lerna + Nx orchestration",
+      "description": "Group Lerna + Nx orchestration, pinned exactly: Lerna drives Nx, so both resolve to one Nx version only when nx and @nx/* are pinned to the same release and move together",
       "matchPackageNames": ["lerna", "nx", "@nx/{/,}**"],
-      "groupName": "lerna-nx"
+      "groupName": "lerna-nx",
+      "rangeStrategy": "pin"
     },
     {
       "description": "Group Canonical internal packages",
@@ -92,9 +94,30 @@
       ]
     },
     {
+      "description": "Bun patch entries are compatibility work that must be reviewed manually; a version bump without re-checking the patch can leave a stale patchedDependencies mapping behind",
+      "matchManagers": ["bun"],
+      "matchDepTypes": ["patchedDependencies"],
+      "automerge": false,
+      "prBodyNotes": [
+        "### Bun patch review — required before merge",
+        "This package is managed via `patchedDependencies`. Before approving:",
+        "- [ ] the patch still applies to the new version",
+        "- [ ] the patch file and the `patchedDependencies` entry are both still needed",
+        "- [ ] the lockfile resolves cleanly and no stale patch mapping remains"
+      ]
+    },
+    {
       "description": "One pull request per pragma-core release: its packages are published together at one version, so their updates land together and are reviewed rather than merged automatically",
       "matchSourceUrls": ["https://github.com/canonical/pragma-core"],
+      "matchPackageNames": ["!@canonical/biome-config"],
       "groupName": "pragma-core",
+      "automerge": false
+    },
+    {
+      "description": "One pull request per pragma-core release for the shared CI actions pinned from it (canonical/pragma-core/ci/actions/<name>), so the whole pipeline runs against the new commit before it merges",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["canonical/pragma-core"],
+      "groupName": "pragma-core CI actions",
       "automerge": false
     }
   ]

@@ -4,9 +4,9 @@ Machine-generated reference for the `pragma` CLI and MCP server, projected from 
 
 ## At a glance
 
-- **23** command nouns
-- **58** CLI commands
-- **51** MCP tools
+- **29** command nouns
+- **67** CLI commands
+- **54** MCP tools
 - **1** resource template(s)
 
 ## Pages

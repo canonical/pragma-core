@@ -31,38 +31,42 @@ export default function createDepthLimitRule(
       }
     }
 
-    const depthOf = (
-      selectionSet: SelectionSetNode | undefined,
-      seenFragments: ReadonlySet<string>,
-    ): number => {
+    // Each named fragment's depth is computed once and remembered, so the
+    // work is linear in the document's size however often a fragment is
+    // spread: re-expanding a fragment at every spread lets a few hundred bytes
+    // of fan-out (ten spreads of the next fragment, nine fragments deep) cost
+    // ten to the ninth expansions. A fragment met again while its own depth
+    // is still being computed is a cycle, which graphql-js's
+    // NoFragmentCyclesRule reports; it counts as nothing here.
+    const memo = new Map<string, number>();
+    const inProgress = new Set<string>();
+
+    const fragmentDepth = (name: string): number => {
+      const known = memo.get(name);
+      if (known !== undefined) return known;
+      const fragment = fragments.get(name);
+      if (!fragment || inProgress.has(name)) return 0;
+      inProgress.add(name);
+      const depth = depthOf(fragment.selectionSet);
+      inProgress.delete(name);
+      memo.set(name, depth);
+      return depth;
+    };
+
+    const depthOf = (selectionSet: SelectionSetNode | undefined): number => {
       if (!selectionSet) {
         return 0;
       }
       let deepest = 0;
       for (const selection of selectionSet.selections) {
         if (selection.kind === Kind.FIELD) {
-          const below = depthOf(selection.selectionSet, seenFragments);
-          deepest = Math.max(deepest, 1 + below);
+          deepest = Math.max(deepest, 1 + depthOf(selection.selectionSet));
         } else if (selection.kind === Kind.INLINE_FRAGMENT) {
           // Inline fragments do not add a level — their selections sit at the
           // current depth.
-          deepest = Math.max(
-            deepest,
-            depthOf(selection.selectionSet, seenFragments),
-          );
+          deepest = Math.max(deepest, depthOf(selection.selectionSet));
         } else {
-          // Fragment spread: expand the named fragment, guarding cycles.
-          const name = selection.name.value;
-          if (seenFragments.has(name)) {
-            continue;
-          }
-          const fragment = fragments.get(name);
-          if (fragment) {
-            deepest = Math.max(
-              deepest,
-              depthOf(fragment.selectionSet, new Set([...seenFragments, name])),
-            );
-          }
+          deepest = Math.max(deepest, fragmentDepth(selection.name.value));
         }
       }
       return deepest;
@@ -70,7 +74,7 @@ export default function createDepthLimitRule(
 
     return {
       OperationDefinition(node) {
-        const depth = depthOf(node.selectionSet, new Set());
+        const depth = depthOf(node.selectionSet);
         if (depth > maxDepth) {
           context.reportError(
             new GraphQLError(

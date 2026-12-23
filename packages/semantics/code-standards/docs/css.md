@@ -114,27 +114,25 @@ Don't style internal elements without the component namespace.
 
 **Identifier:** `cs:css.component.states`
 
-Component states must be handled using attribute selectors for native states and class modifiers for custom states.
+Native states use attribute selectors and custom states use modifier classes. Except: a transient interaction state, a value from a closed set the data supplies, and `data-hydrated`, present once the root's script runs, are `data-*` attributes on the root.
 
 ### Do
 
-Use attribute selectors for native element states.
+Select native states by attribute, and the admitted states by `data-*` on the root
 ```css
-.ds.button {
-  &[disabled] {
-    opacity: var(--button-disabled-opacity);
-  }
-}
+.ds.button[disabled] { opacity: var(--disabled-opacity); }
+.ds.data-table-resize-handle[data-mode="placing"] { cursor: col-resize; }
+.ds.load-status[data-status="failed"] { /* ... */ }
+.ds.pager[data-hydrated] > .submit { display: none; }
 ```
 
 ### Don't
 
-Use class modifiers for native states.
+Use a class for a native state, `data-*` for a variant, or a state on a part
 ```css
-/* Bad: Using class for native state */
-.ds.button.disabled {
-  opacity: var(--button-disabled-opacity);
-}
+.ds.button.disabled { /* ... */ }
+.ds.button[data-importance="primary"] { /* ... */ }
+.ds.data-table-resize-handle > .strip[data-mode="placing"] { /* ... */ }
 ```
 
 ---
@@ -174,30 +172,24 @@ ro.observe(card);
 
 **Identifier:** `cs:css.media.scripting`
 
-Use the `scripting` media feature when hydration gating would cause a FOUC-like "flash of un-javascripted content" on first paint.
+Use `@media (scripting: enabled)` to reveal controls that require JavaScript, and `@media (scripting: none)` to hide JS-only controls (such as an action-only menu trigger). Never hide the no-JS fallback with a media query—hide it only once `[data-hydrated]` is set.
 
 ### Do
 
-When hydration gating causes first-paint flash, hide JS-only affordances by default and reveal them when scripting is enabled.
+Toggle JS-only controls with `scripting` media queries, and hide the no-JS fallback on `[data-hydrated]`
 ```css
-.menu-button {
-  display: none;
-}
-
-@media (scripting: enabled) {
-  .menu-button { display: inline-flex; }
-}
+.ds.pager > .select, .ds.pager[data-hydrated] > .submit { display: none; }
+@media (scripting: enabled) { .ds.pager > .select { display: flex; } }
+@media (scripting: none) { .ds.contextual-menu-trigger.script-only { display: none; } }
 ```
 
 ### Don't
 
-Allow JS-only affordances to flash on first paint when they are hydration-gated.
-```html
-<button hidden class="menu-button">Menu</button>
-
-<script type="module">
-  document.querySelector('.menu-button').removeAttribute('hidden');
-</script>
+Hide the only way to finish a task under the query
+```css
+@media (scripting: enabled) {
+  .ds.pager > .submit { display: none; }
+}
 ```
 
 ---
@@ -312,10 +304,6 @@ Use verbose prefixed class names that repeat the component name.
 .ds.accordion-item .accordion-item-chevron {
   /* Already scoped by parent, no need to repeat */
 }
-
-.ds.timeline-event .timeline-event-marker {
-  /* Verbose and BEM-like */
-}
 ```
 
 ---
@@ -375,23 +363,25 @@ Omit the `.ds` namespace from component selectors.
 
 **Identifier:** `cs:css.selectors.naming_convention`
 
-Convert PascalCase component names to kebab-case for CSS classes:
-- `MyComponent` -> `.ds.my-component`
-- `UserProfile` -> `.ds.user-profile`
-- `Button` -> `.ds.button`
+Name component root classes `.ds.<kebab-name>` (`UserProfile` → `.ds.user-profile`). Give a parent-owned subcomponent `.ds.<part>` and scope its rules under its parent (`.ds.accordion > .ds.item`) so parts never collide or repeat the parent name. Free-standing or portalled subcomponents use a self-identifying `.ds.<name>` (`.ds.combobox-popover`).
 
 ### Do
 
-Convert PascalCase component names to kebab-case for CSS classes:
-- `MyComponent` -> `.ds.my-component`
-- `UserProfile` -> `.ds.user-profile`
-- `Button` -> `.ds.button`
+Use kebab-case `.ds.<name>`, and scope parent-owned subcomponents under their parent with `>`
+```css
+.ds.user-profile { }
+.ds.accordion > .ds.item { }      /* parent-owned subcomponent */
+.ds.combobox-popover { }          /* free-standing / portalled subcomponent */
+```
 
 ### Don't
 
-Use PascalCase or other formats in CSS class names:
-- `.ds.MyComponent` (Bad: Not kebab-case)
-- `.ds.user_profile` (Bad: Not kebab-case)
+Use PascalCase, leave a generic part unscoped, or repeat the parent name in the part class
+```css
+.ds.UserProfile { }               /* Bad: not kebab-case */
+.ds.item { }                      /* Bad: generic part collides across parents */
+.ds.accordion-item { }            /* Bad: repeats parent when scoped under .ds.accordion > */
+```
 
 ---
 

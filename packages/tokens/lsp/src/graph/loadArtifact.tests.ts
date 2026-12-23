@@ -369,7 +369,7 @@ describe("loadArtifact", () => {
             file: "modifiers.anticipation.css",
             line: 12,
           },
-          { selector: ":root", file: "modifiers.theme.css", line: 3 },
+          { selector: ":root", file: "modifiers.color.css", line: 3 },
         ],
       },
     });
@@ -398,7 +398,7 @@ describe("loadArtifact", () => {
         declarations: [
           {
             selector: ":root",
-            file: "modifiers.theme.css",
+            file: "modifiers.color.css",
             line: 26,
             atRules: [{ name: "layer", prelude: "ds.modifiers" }],
           },
@@ -426,7 +426,7 @@ describe("loadArtifact", () => {
         declarations: [
           {
             selector: ":root",
-            file: "modifiers.theme.css",
+            file: "modifiers.color.css",
             line: 26,
           },
         ],
@@ -437,7 +437,7 @@ describe("loadArtifact", () => {
     loadArtifact(artifact, graph, "", "/project/dist");
 
     expect(
-      graph.isArtifactFile("file:///project/dist/modifiers.theme.css"),
+      graph.isArtifactFile("file:///project/dist/modifiers.color.css"),
     ).toBe(true);
   });
 

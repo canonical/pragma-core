@@ -6,7 +6,6 @@ ds:global.view.settings_view a ds:View;
     ds:name "SettingsView";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;

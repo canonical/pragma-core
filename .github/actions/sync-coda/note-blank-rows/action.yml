@@ -1,0 +1,8 @@
+name: Note blank rows in the summary
+description: Notes in the run summary how many blank rows of the source document the row filters excluded. Silent when there are none.
+runs:
+  using: composite
+  steps:
+    - name: Write the note
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/note-blank-rows.sh"'

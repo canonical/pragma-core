@@ -1,6 +1,28 @@
 # @canonical/summon-package
 
-Package scaffolding for the pragma monorepo. Generates new npm packages with proper TypeScript configuration, linting, and workspace integration.
+Package scaffolding for the pragma monorepo. Generates new npm packages with proper TypeScript configuration, linting, and workspace integration, and Storybook playgrounds for prototyping components with the design system.
+
+## Product knowledge
+
+Use `pragma create desk my-desk` for one autonomous desk. Add only the pages
+you need with `--tabs journeys,language,domain,settings,blocks,frames,studio,plan`.
+Language covers grammar and signage. Frames can include stills and motion.
+Use the context generator for a collection.
+
+```sh
+pragma create context transit-context --name "Transit" --topic "Route planning" --yes
+# Equivalent invocation through Summon
+summon context transit-context --name "Transit" --topic "Route planning" --yes
+```
+
+Open `desks/index.html` inside the new folder. It links to an initial topic,
+its plan and its studio. The default uses pinned styles and controls from cdn.jsdelivr.net.
+Use `--plain` for local HTML and CSS only. Use `--local` for npm dependencies, then run
+`npm install --prefix desks` inside the collection or `npm install` in a standalone desk.
+Before releasing the generator verify @canonical/styles and @canonical/lit-desk 0.53.0
+are available on npm and jsDelivr. Set `PRAGMA_DESK_VERSION` to test an exact alternative pin. Run
+`node tools/context.mjs check` inside the collection to validate it.
+See `pragma skill lookup desk-context` for maintenance.
 
 ## Why Use This?
 
@@ -44,8 +66,8 @@ summon package
 # Direct — specify options
 summon package --name=@canonical/my-tool --type=tool-ts
 
-# With React support
-summon package --name=@canonical/my-lib --type=library --with-react
+# With a UI framework (library packages)
+summon package --name=@canonical/my-lib --type=library --framework=react
 
 # Preview first
 summon package --name=@canonical/my-tool --type=tool-ts --dry-run
@@ -73,12 +95,14 @@ Creates:
 
 ```
 packages/my-tool/
-├── package.json      # type: module, main: src/index.ts
-├── tsconfig.json     # extends workspace config
-├── biome.json        # extends workspace biome
+├── package.json      # type: module, module: src/index.ts
+├── tsconfig.json     # extends @canonical/typescript-config
+├── biome.json        # extends @canonical/biome-config
+├── vitest.config.ts
 ├── README.md
 └── src/
-    └── index.ts      # export entry point
+    ├── index.ts      # export entry point
+    └── index.test.ts # the sample test, so `bun run test` passes
 ```
 
 Example package.json:
@@ -116,13 +140,18 @@ Creates:
 ```
 packages/my-lib/
 ├── package.json         # type: module, main: dist/esm/index.js
-├── tsconfig.json        # extends workspace config
+├── tsconfig.json        # extends @canonical/typescript-config
 ├── tsconfig.build.json  # emit: dist/esm (JS) + dist/types (declarations)
 ├── biome.json
+├── vitest.config.ts
 ├── README.md
 └── src/
-    └── index.ts
+    ├── index.ts
+    └── index.test.ts
 ```
+
+`--framework=react` and `--framework=svelte` change this layout — see
+[`--framework`](#--framework).
 
 Example package.json:
 
@@ -191,7 +220,8 @@ packages/my-styles/
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `--with-react` | Add React dependencies and JSX config | `false` |
+| `--framework` | UI framework for a `library`: `none`, `react` or `svelte` | `none` |
+| `--with-react` | Deprecated alias for `--framework=react`; warns and maps onto it | — |
 | `--with-storybook` | Add Storybook configuration | `false` |
 | `--with-cli` | Add CLI binary entry point | `false` |
 | `--with-pr-template` | Add a `.github/PULL_REQUEST_TEMPLATE.md` | `false` |
@@ -210,42 +240,57 @@ packages/my-styles/
 
 ## Feature Details
 
-### `--with-react`
+### `--framework`
 
-Adds React as a peer dependency and configures JSX:
+A `library` can target a UI framework. The three values are peers — each one
+generates a package that installs, checks, builds and tests on its own.
 
-```json
-{
-  "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0",
-    "react-dom": "^18.0.0 || ^19.0.0"
-  },
-  "devDependencies": {
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0"
-  }
-}
-```
+| Value | Build | Type check | Tests | Ruleset |
+|-------|-------|------------|-------|---------|
+| `none` | `tsc -p tsconfig.build.json` → `dist/esm` + `dist/types` | `tsc --noEmit` | `vitest run` | `library` |
+| `react` | `tsc -p tsconfig.build.json` → `dist/esm` + `dist/types` | `tsc --noEmit` | `vitest run` (jsdom) | `package-react` |
+| `svelte` | `svelte-package` → a flat `dist/` | `svelte-check` | `ssr` + `server`; `test:all` adds `client` | `package-svelte` |
 
-tsconfig.json:
+**`react`** adds React and React DOM as dependencies, `@types/react*` and
+`@canonical/typescript-config-react` as devDependencies, and scaffolds a
+sample `Example` component with a jsdom test.
 
-```json
-{
-  "compilerOptions": {
-    "jsx": "react-jsx"
-  }
-}
+**`svelte`** targets [`@sveltejs/package`](https://svelte.dev/docs/kit/packaging)
+— a component library, not a SvelteKit app. It emits `svelte.config.js`, a
+`vite.config.ts` declaring the `client` / `ssr` / `server` Vitest projects, an
+`exports` map carrying the `types`/`import`/`svelte` conditions the
+`package-svelte` ruleset enforces, and a sample `Example` component with an SSR
+test, a client (real-browser) test, and a plain module test.
+
+`bun run test` runs the `ssr` and `server` projects, which need no browser. The
+`client` project drives a real browser through Playwright, so it is opt-in:
+run `bunx playwright install` once, then `bun run test:all`. That second command
+is the complete gate — `test` plus `test:client` — and is the command CI should
+run. Every arm names it, so a consumer can wire one command regardless of the
+framework: on `none` and `react` it is the same as `test` today, and on `svelte`
+it adds the browser project.
+
+**Coercions.** A framework applies to `library` packages only, and `svelte`
+cannot carry a CLI entry point (`svelte-package` emits a component tree, not an
+executable). Either combination is coerced with a warning rather than rejected:
+
+```bash
+# warns, then generates a plain tool-ts package
+summon package --name=@canonical/my-tool --type=tool-ts --framework=react
+
+# warns, then generates a svelte library with no bin entry
+summon package --name=@canonical/my-ui --type=library --framework=svelte --with-cli
 ```
 
 ### `--with-storybook`
 
-Adds Storybook configuration files:
+Adds a Storybook 11 configuration, built on `@canonical/storybook-config`:
 
 ```
 packages/my-lib/
 └── .storybook/
-    ├── main.ts
-    └── preview.ts
+    ├── main.ts      # the shared config, and the sidebar order (`storySorts`)
+    └── preview.ts   # the shared preview, and the root context and density
 ```
 
 And adds scripts:
@@ -253,8 +298,8 @@ And adds scripts:
 ```json
 {
   "scripts": {
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "storybook": "storybook dev -p 6006 --host 0.0.0.0",
+    "build:storybook": "storybook build"
   }
 }
 ```
@@ -281,6 +326,30 @@ package.json:
 ```
 
 The CLI template includes a basic argument parser setup.
+
+---
+
+## Playgrounds
+
+`summon playground` (and `pragma create playground`) generates a standalone Storybook project for prototyping components with the design system: Storybook configured through `@canonical/storybook-config`, `@canonical/styles` loaded once, the chosen design-system packages installed, and a sample component in `src/Prototype` whose stories use each of them.
+
+```bash
+summon playground my-prototype                      # asks the framework and the packages
+summon playground my-prototype --framework=svelte --packages=ds-global,ds-app
+summon playground my-prototype --packages=ds-global # React without the form fields
+
+cd my-prototype && bun run storybook
+```
+
+| Prompt | Flag | Default | Installs |
+|--------|------|---------|----------|
+| `playgroundPath` | positional | `playground` | the directory; its last segment, lowercased, is the package name |
+| `framework` | `--framework` | `react` | `react` or `svelte` |
+| `packages` | `--packages` (comma-separated) | `ds-global,ds-global-form` | a multi-select of `ds-global` (`@canonical/<framework>-ds-global`), `ds-global-form` (`@canonical/react-ds-global-form` and its stylesheet, React only: Svelte has no form package, so it is skipped there) and `ds-app` (`@canonical/<framework>-ds-app`, and for React the router packages it takes as peers). `@canonical/styles` is always installed |
+| `gitInit` | `--no-git-init` | on | runs `git init` in the playground, so Storybook can mark the stories that changed; skipped inside an existing repository and when git is missing, and undone with `--undo` |
+| `runInstall` | `--no-run-install` | on | runs the detected package manager's install |
+
+The playground is private and is not a monorepo package: it pins the design system to the pragma-web release line (`PRAGMA_WEB_VERSION`) and the toolchain configs to this generator's version. It refuses to generate into a directory that already exists.
 
 ---
 
@@ -338,9 +407,20 @@ summon package \
 summon package \
   --name=@canonical/ui-components \
   --type=library \
-  --with-react \
+  --framework=react \
   --with-storybook \
   --description="Shared UI components"
+```
+
+### Svelte Component Library
+
+```bash
+summon package \
+  --name=@canonical/svelte-ui-components \
+  --type=library \
+  --framework=svelte \
+  --with-storybook \
+  --description="Shared Svelte UI components"
 ```
 
 ### CSS Design Tokens

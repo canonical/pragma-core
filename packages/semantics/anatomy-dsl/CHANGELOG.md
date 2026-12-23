@@ -3,6 +3,88 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.46.0](https://github.com/canonical/pragma-core/compare/v0.45.0...v0.46.0) (2026-11-14)
+
+**Note:** Version bump only for package @canonical/anatomy-dsl
+
+
+
+
+
+# [0.45.0](https://github.com/canonical/pragma-core/compare/v0.44.0...v0.45.0) (2026-11-13)
+
+### Features
+
+* **design-tokens:** publishes the motion duration and easing stratum ([#129](https://github.com/canonical/pragma-core/issues/129)) ([c11f6ec](https://github.com/canonical/pragma-core/commit/c11f6ecfa79aaae9925640fdac46751071140dc2))
+
+
+# [0.44.0](https://github.com/canonical/pragma-core/compare/v0.43.0...v0.44.0) (2026-10-23)
+
+### Bug Fixes
+
+* **anatomy-dsl:** reject anatomy YAML with syntax errors ([#69](https://github.com/canonical/pragma-core/issues/69)) ([b01e6d4](https://github.com/canonical/pragma-core/commit/b01e6d4ae6484172b265bbb5ad4bf0aa86169207))
+
+### Features
+
+* **anatomy-dsl:** add a check command for anatomy YAML files ([#61](https://github.com/canonical/pragma-core/issues/61)) ([c385c0d](https://github.com/canonical/pragma-core/commit/c385c0d88800571199725a252a6d9d459e7042b6))
+
+
 # [0.43.0](https://github.com/canonical/pragma-core/compare/v0.43.0-experimental.1...v0.43.0) (2026-09-30)
 
 **Note:** Version bump only for package @canonical/anatomy-dsl

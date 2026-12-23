@@ -3,6 +3,111 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+### Features
+
+* **product-design,summon-package:** gives every desk an SVG icon that shows its product or topic ([#340](https://github.com/canonical/pragma-core/issues/340)) ([7128d8a](https://github.com/canonical/pragma-core/commit/7128d8a059f99ed1d0f4b181fbc4865908be784a))
+* **summon-package,pragma-cli:** adds an opt-in component bundle to generated desks ([#348](https://github.com/canonical/pragma-core/issues/348)) ([1692f2a](https://github.com/canonical/pragma-core/commit/1692f2a0c2d14f153dcf847ce21f98254a8e9636))
+
+
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+### Bug Fixes
+
+* **pragma-cli:** writes the embedded pack where the CLI split moved it ([#323](https://github.com/canonical/pragma-core/issues/323)) ([3a4cbd3](https://github.com/canonical/pragma-core/commit/3a4cbd3539c639431d73e457238e1d4889bf196a))
+
+### Features
+
+* **prism-cli,pragma-cli,ke-graphql:** adds serve and check to every distribution of the command line ([#317](https://github.com/canonical/pragma-core/issues/317)) ([99c44ae](https://github.com/canonical/pragma-core/commit/99c44ae6b39ca708cc3d529c34a782acf46c4e13))
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Bug Fixes
+
+* **pragma-cli,harnesses:** resolves the VS Code setup review follow-ups ([#233](https://github.com/canonical/pragma-core/issues/233)) ([324582b](https://github.com/canonical/pragma-core/commit/324582b94f430f01dc8c720265d06d2cb162354c))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/pragma-cli
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Features
+
+* **product-design:** add desk-map-blocks, mapping a product's views to design-system blocks ([#283](https://github.com/canonical/pragma-core/issues/283)) ([71c12ce](https://github.com/canonical/pragma-core/commit/71c12ce406677f24a5ae7672663fb9622a1015a9))
+* **product-design:** add desk-plan-ladder, planning a product's work as a ladder ([#284](https://github.com/canonical/pragma-core/issues/284)) ([948b2cf](https://github.com/canonical/pragma-core/commit/948b2cf5a38aa0320e2f10fd846de0c3072d37fc))
+* **summon-application,pragma-cli:** brings the application templates up to date with the reference apps ([#259](https://github.com/canonical/pragma-core/issues/259)) ([7d365c8](https://github.com/canonical/pragma-core/commit/7d365c87ef2f8558eaac0aa1f7835f1bded0cd02))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+### Features
+
+* **product-design:** adds the product-design skills and the desk they fill ([#273](https://github.com/canonical/pragma-core/issues/273)) ([3f0af55](https://github.com/canonical/pragma-core/commit/3f0af55dd6edf49f75792e23a89a6855d00df738))
+* **summon-application,pragma-cli:** adds a Svelte application generator ([#239](https://github.com/canonical/pragma-core/issues/239)) ([c34122c](https://github.com/canonical/pragma-core/commit/c34122c202e5f5b45d7b4e1a8a6d36a942207685))
+* **summon-package,pragma-cli:** adds pragma create desk ([#274](https://github.com/canonical/pragma-core/issues/274)) ([da07832](https://github.com/canonical/pragma-core/commit/da07832b87cd1a5d64e950e20b957d0fb0eb8edc))
+
+
+# [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
+
+### Bug Fixes
+
+* **design-system,pragma-cli:** lands the follow-ups left out of the journey skills and the doctor version check ([#253](https://github.com/canonical/pragma-core/issues/253)) ([030691d](https://github.com/canonical/pragma-core/commit/030691d44b36194a815ae6aadb5a88b8196dceb6))
+* **pragma-cli:** keeps packs written by another pragma version from crashing or under-counting ([#170](https://github.com/canonical/pragma-core/issues/170)) ([53f5338](https://github.com/canonical/pragma-core/commit/53f53383a7560e0aa7170537b674d3afe43721a6))
+
+### Features
+
+* **pragma-cli:** shows unreleased changes beside the version in info and doctor ([#252](https://github.com/canonical/pragma-core/issues/252)) ([b11b58c](https://github.com/canonical/pragma-core/commit/b11b58c1da37f880e291af93bf8afc00b0beedcc))
+* **summon-package,pragma-cli:** adds a Storybook playground for prototyping with the design system ([#195](https://github.com/canonical/pragma-core/issues/195)) ([c0c37ea](https://github.com/canonical/pragma-core/commit/c0c37eaef14b4a91ad76cc486aaea34802766eab))
+* **summon-package,pragma-cli:** asks for the playground's design-system packages in one multi-select ([#196](https://github.com/canonical/pragma-core/issues/196)) ([13f8cb9](https://github.com/canonical/pragma-core/commit/13f8cb9af1386f00b94d2744ee4bb7bfbee671ff))
+* **summon-package,pragma-cli:** initialises a git repository in new playgrounds ([#197](https://github.com/canonical/pragma-core/issues/197)) ([ebbeb56](https://github.com/canonical/pragma-core/commit/ebbeb564cd8b6410bca669746f3c7f185932a5b6))
+
+
+# [0.46.0](https://github.com/canonical/pragma-core/compare/v0.45.0...v0.46.0) (2026-11-14)
+
+### Bug Fixes
+
+* **deps:** bumps dependency graphql to v17.1.0 ([#145](https://github.com/canonical/pragma-core/issues/145)) ([b4610f4](https://github.com/canonical/pragma-core/commit/b4610f4155e8d707bcfac2bfbd45060c2f863f88))
+* **pragma-cli:** reports an update only for a strictly newer release ([#164](https://github.com/canonical/pragma-core/issues/164)) ([991dbb0](https://github.com/canonical/pragma-core/commit/991dbb0d5ea255f51ff926f5a1da3708439a55d6))
+
+### Features
+
+* **pragma-cli:** returns the next-page cursor as structured meta ([#167](https://github.com/canonical/pragma-core/issues/167)) ([417759e](https://github.com/canonical/pragma-core/commit/417759e2ee44e90914d629c099d827d5f3e01c6a))
+
+
+# [0.45.0](https://github.com/canonical/pragma-core/compare/v0.44.0...v0.45.0) (2026-11-13)
+
+### Features
+
+* **summon-application:** port the boilerplate's application shell and dashboard ([#108](https://github.com/canonical/pragma-core/issues/108)) ([3571216](https://github.com/canonical/pragma-core/commit/3571216c93a1c8f002dd8c95d36fbc4a98eb26df))
+* **summon-package:** scaffolds a Svelte library when --framework is svelte ([#46](https://github.com/canonical/pragma-core/issues/46)) ([c5a6055](https://github.com/canonical/pragma-core/commit/c5a6055c5dab831f8d867b5eb06d3024b0085557))
+
+
+# [0.44.0](https://github.com/canonical/pragma-core/compare/v0.43.0...v0.44.0) (2026-10-23)
+
+### Bug Fixes
+
+* **deps:** bumps dependency zod to v4 ([#38](https://github.com/canonical/pragma-core/issues/38)) ([b2af7d8](https://github.com/canonical/pragma-core/commit/b2af7d8aed95e73b25143c74c9374e66e7ac9635))
+* **pragma-cli:** read the implementation graph from canonical/pragma-web ([#43](https://github.com/canonical/pragma-core/issues/43)) ([f328d77](https://github.com/canonical/pragma-core/commit/f328d77bba26eb569bf404b8b9bd16f4412b63d0))
+* **pragma-cli:** report real instance counts, including blank-node instances ([#48](https://github.com/canonical/pragma-core/issues/48)) ([410907e](https://github.com/canonical/pragma-core/commit/410907e981f42de7ba9b3979f38686728ef8b499))
+* **pragma-cli:** setup and doctor detect skills that no longer match what the CLI ships ([#60](https://github.com/canonical/pragma-core/issues/60)) ([bfe159b](https://github.com/canonical/pragma-core/commit/bfe159baa9b84a46afae128c798776b5fcb0bb76))
+* **pragma-cli:** setup shows one line per row by default and the per-file detail behind a flag ([#62](https://github.com/canonical/pragma-core/issues/62)) ([685b6f4](https://github.com/canonical/pragma-core/commit/685b6f41c13afee19f4508813f3cca6d8f36a4df))
+* **summon:** stamp scaffolded files "Scaffolded by", not "Generated by" ([#40](https://github.com/canonical/pragma-core/issues/40)) ([c89e43b](https://github.com/canonical/pragma-core/commit/c89e43bea929d442d20fef7d668e6e36ff68eb69))
+
+### Features
+
+* **harnesses:** adds Junie, detected from any JetBrains IDE ([#107](https://github.com/canonical/pragma-core/issues/107)) ([ca69fc2](https://github.com/canonical/pragma-core/commit/ca69fc2f92e07266b7d87ec51eaf9e76355dc40e))
+* **harnesses:** register pi as an MCP harness ([#39](https://github.com/canonical/pragma-core/issues/39)) ([8ea3d3b](https://github.com/canonical/pragma-core/commit/8ea3d3bae6498e01adeea4504eb4b04d0c128f0f))
+* **ke,pragma-cli:** adds a sha256 sidecar that lets verified store caches load leniently ([#100](https://github.com/canonical/pragma-core/issues/100)) ([b9777eb](https://github.com/canonical/pragma-core/commit/b9777eb7e0fa7c03679e5e4d4259c165118b3d0e))
+
+
 # [0.43.0](https://github.com/canonical/pragma-core/compare/v0.43.0-experimental.1...v0.43.0) (2026-09-30)
 
 **Note:** Version bump only for package @canonical/pragma-cli

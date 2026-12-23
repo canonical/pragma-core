@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "journeys",
+  "title": "Journeys",
+  "file": "journeys.html",
+  "rank": 10,
+  "kind": "shared",
+  "purpose": "Who uses the product, what they want to accomplish and which steps they share.",
+  "filledFrom": "People’s accounts, observed work and research",
+  "empty": {
+    "headline": "No journeys yet.",
+    "until": "Try describing a recent task from the first trigger to the result."
+  }
+}

@@ -1,0 +1,13 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.subcomponent.contextual_menu-list a ds:Subcomponent;
+    ds:name "ContextualMenu.List";
+    ds:summary "The open list of a contextual menu: a `role=\"menu\"` of its items, separators and submenus, mounted only while the menu is open.";
+    ds:anatomyDsl "";
+    ds:anatomyClassic "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:global;
+    ds:parentComponent ds:global.component.contextual_menu.
