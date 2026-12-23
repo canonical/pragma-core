@@ -40,6 +40,41 @@ cs:svelte.component.purity a cs:CodeStandard ;
 """
     ] .
 
+# Provider-Agnostic Navigation Standard
+cs:svelte.component.navigation a cs:CodeStandard ;
+    rdfs:label "Provider-agnostic links and location"@en ;
+    cs:extends cs:svelte.component.purity ;
+    cs:hasCategory cs:svelte ;
+    cs:description "When a Svelte component renders links or tracks the active route, expose a router-agnostic interface (plain `href`/`current` props, a link snippet, or an injected navigation adapter defaulting to native `<a>`) so it works identically in SvelteKit and self-managed Svelte without importing `$app/state` or `$app/navigation`." ;
+    cs:do [
+        cs:description "Accept plain `href`/`current` props or an optional navigation callback/snippet defaulting to native `<a>`." ;
+        cs:language "svelte" ;
+        cs:code """
+<script lang="ts">
+  let { items, onnavigate }: { items: { href?: string; label: string; current?: boolean }[]; onnavigate?: (href: string, event: MouseEvent) => void } = $props();
+</script>
+{#each items as item}
+  {#if item.href}
+    <a href={item.href} aria-current={item.current ? "page" : undefined} onclick={(e) => onnavigate?.(item.href!, e)}>{item.label}</a>
+  {:else}
+    <span>{item.label}</span>
+  {/if}
+{/each}
+    """
+    ] ;
+    cs:dont [
+        cs:description "Couple a reusable component directly to SvelteKit's `$app/state` or `$app/navigation`." ;
+        cs:language "svelte" ;
+        cs:code """
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  // Bad: breaks in plain Svelte apps and Storybook outside SvelteKit
+  const isCurrent = (href: string) => page.url.pathname === href;
+</script>
+    """
+    ] .
+
 # Describe Effects Standard
 cs:svelte.component.effect-descriptions a cs:CodeStandard ;
     rdfs:label "Explain every $effect"@en ;

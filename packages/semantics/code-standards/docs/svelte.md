@@ -70,6 +70,42 @@ Name consumer-facing props with Svelte's native attribute names (for example `cl
 
 ---
 
+## Provider-agnostic links and location
+
+**Identifier:** `cs:svelte.component.navigation`
+
+When a Svelte component renders links or tracks the active route, expose a router-agnostic interface (plain `href`/`current` props, a link snippet, or an injected navigation adapter defaulting to native `<a>`) so it works identically in SvelteKit and self-managed Svelte without importing `$app/state` or `$app/navigation`.
+
+### Do
+
+Accept plain `href`/`current` props or an optional navigation callback/snippet defaulting to native `<a>`.
+```svelte
+<script lang="ts">
+  let { items, onnavigate }: { items: { href?: string; label: string; current?: boolean }[]; onnavigate?: (href: string, event: MouseEvent) => void } = $props();
+</script>
+{#each items as item}
+  {#if item.href}
+    <a href={item.href} aria-current={item.current ? "page" : undefined} onclick={(e) => onnavigate?.(item.href!, e)}>{item.label}</a>
+  {:else}
+    <span>{item.label}</span>
+  {/if}
+{/each}
+```
+
+### Don't
+
+Couple a reusable component directly to SvelteKit's `$app/state` or `$app/navigation`.
+```svelte
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  // Bad: breaks in plain Svelte apps and Storybook outside SvelteKit
+  const isCurrent = (href: string) => page.url.pathname === href;
+</script>
+```
+
+---
+
 ## Framework-agnostic components
 
 **Identifier:** `cs:svelte.component.purity`

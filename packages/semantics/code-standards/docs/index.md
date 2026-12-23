@@ -15,7 +15,7 @@ Standards documentation generated from the code-standards ontology.
 - [Rust](./rust.md) (11)
 - [Storybook](./storybook.md) (12)
 - [Styling](./styling.md) (4)
-- [Svelte](./svelte.md) (15)
+- [Svelte](./svelte.md) (16)
 - [Testing](./testing.md) (10)
   - Coverage
   - Integration Testing
