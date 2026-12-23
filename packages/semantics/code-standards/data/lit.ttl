@@ -57,14 +57,14 @@ MyComponent/
 cs:lit.component.styles a cs:CodeStandard ;
     rdfs:label "Styles in a separate CSS file"@en ;
     cs:hasCategory cs:lit ;
-    cs:description """Component styles must be authored in a separate `styles.css` file, not inline as template literals. A component that React or Svelte also has takes its stylesheet from the shared style package, and keeps only its `:host` rules in its own file. Import a stylesheet as text with Vite's `?inline`, and wrap it once with `unsafeCSS`, so that every instance shares it.
+    cs:description """Component styles must be authored in a separate `styles.css` file, not inline as template literals. A component that React or Svelte also has takes its stylesheet from the shared style package, and keeps only `box-sizing` and its `:host` rules in its own file. Import a stylesheet as text with Vite's `?inline`, and wrap it once with `unsafeCSS`, so that every instance shares it.
 
 Two selectors are used, each with a distinct responsibility:
 
 - **`:host`** — controls how the custom element participates in the **surrounding (outer) layout**. A custom element is `display: inline` by default; properties that belong here are those that define the element's footprint and behaviour from the parent's perspective: `display`, `width`/`min-width`/`max-width`, `align-self`/`justify-self`, `flex-grow`/`flex-shrink`/`flex-basis`, and `contain`. Nothing else belongs on `:host`.
 - **`.ds.{component}`** — controls everything else: visual styles, internal layout, spacing, typography, token-based colors. The `ds` namespace scope on the root selector ensures consistent class-name structure and avoids collisions.""" ;
     cs:do [
-        cs:description "Import the stylesheet as text, before the component's own `:host` rules." ;
+        cs:description "Import the shared stylesheet as text, before the component's own." ;
         cs:language "typescript" ;
         cs:code """
 import button from "@canonical/styles-ds-global/component/Button/styles.css?inline";
@@ -159,30 +159,28 @@ cs:lit.component.global-styles a cs:CodeStandard ;
     """
     ] ;
     cs:do [
-        cs:description "Start every shadow root with the design system's base: the page's reset does not reach inside it. Keep the base in one module that every component of the package imports, so that it ships once." ;
-        cs:language "typescript" ;
+        cs:description "Set `box-sizing` in the component's own stylesheet: the page's rule does not reach inside a shadow root." ;
+        cs:language "css" ;
         cs:code """
-// styles/base.ts, once per package
-import layers from "@canonical/styles/layers.css?inline";
-import normalize from "@canonical/styles/normalize.css?inline";
-import reset from "@canonical/styles/reset.css?inline";
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
 
-export default [layers, normalize, reset].map((sheet) => unsafeCSS(sheet));
-
-// In each component
-import base from "../../styles/base.js";
-
-static styles = [...base, unsafeCSS(button), unsafeCSS(host)];
+:host {
+  display: inline-block;
+}
     """
     ] ;
     cs:dont [
-        cs:description "Write a reset of the component's own." ;
-        cs:language "css" ;
+        cs:description "Load the page's reset into a shadow root. Most of its rules style `html` and `body`, which a shadow root does not have." ;
+        cs:language "typescript" ;
         cs:code """
-/* Bad: a second reset, which drifts from the design system's */
-* {
-  box-sizing: border-box;
-}
+// Bad
+import reset from "@canonical/styles/reset.css?inline";
+
+static styles = [unsafeCSS(reset), unsafeCSS(button), unsafeCSS(host)];
     """
     ] .
 

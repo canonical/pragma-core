@@ -87,29 +87,27 @@ Explicitly restore inherited typography on form element roots — UA stylesheets
 }
 ```
 
-Start every shadow root with the design system's base: the page's reset does not reach inside it. Keep the base in one module that every component of the package imports, so that it ships once.
-```typescript
-// styles/base.ts, once per package
-import layers from "@canonical/styles/layers.css?inline";
-import normalize from "@canonical/styles/normalize.css?inline";
-import reset from "@canonical/styles/reset.css?inline";
+Set `box-sizing` in the component's own stylesheet: the page's rule does not reach inside a shadow root.
+```css
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
 
-export default [layers, normalize, reset].map((sheet) => unsafeCSS(sheet));
-
-// In each component
-import base from "../../styles/base.js";
-
-static styles = [...base, unsafeCSS(button), unsafeCSS(host)];
+:host {
+  display: inline-block;
+}
 ```
 
 ### Don't
 
-Write a reset of the component's own.
-```css
-/* Bad: a second reset, which drifts from the design system's */
-* {
-  box-sizing: border-box;
-}
+Load the page's reset into a shadow root. Most of its rules style `html` and `body`, which a shadow root does not have.
+```typescript
+// Bad
+import reset from "@canonical/styles/reset.css?inline";
+
+static styles = [unsafeCSS(reset), unsafeCSS(button), unsafeCSS(host)];
 ```
 
 ---
@@ -374,7 +372,7 @@ MyComponent/
 
 **Identifier:** `cs:lit.component.styles`
 
-Component styles must be authored in a separate `styles.css` file, not inline as template literals. A component that React or Svelte also has takes its stylesheet from the shared style package, and keeps only its `:host` rules in its own file. Import a stylesheet as text with Vite's `?inline`, and wrap it once with `unsafeCSS`, so that every instance shares it.
+Component styles must be authored in a separate `styles.css` file, not inline as template literals. A component that React or Svelte also has takes its stylesheet from the shared style package, and keeps only `box-sizing` and its `:host` rules in its own file. Import a stylesheet as text with Vite's `?inline`, and wrap it once with `unsafeCSS`, so that every instance shares it.
 
 Two selectors are used, each with a distinct responsibility:
 
@@ -383,7 +381,7 @@ Two selectors are used, each with a distinct responsibility:
 
 ### Do
 
-Import the stylesheet as text, before the component's own `:host` rules.
+Import the shared stylesheet as text, before the component's own.
 ```typescript
 import button from "@canonical/styles-ds-global/component/Button/styles.css?inline";
 import host from "./styles.css?inline";
