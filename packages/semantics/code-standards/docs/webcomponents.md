@@ -29,7 +29,7 @@ this.setAttribute("aria-label", "Close dialog");
 
 **Identifier:** `cs:webcomponents.component.a11y.focus`
 
-Use `delegatesFocus: true` when attaching a shadow root so host focus forwards to the first focusable shadow element. This avoids managing host tabindex manually for button-like components.
+Use `delegatesFocus: true` when the element wraps a single control, such as a button, so host focus forwards to it without a host tabindex. Leave it off when the element holds several controls or text people select.
 
 ### Do
 
@@ -56,6 +56,17 @@ this.setAttribute("tabindex", "0");
 this.addEventListener("focus", () => {
   this.shadowRoot?.querySelector("button")?.focus();
 });
+```
+
+Delegate focus from an element that holds several controls: a click on its text or empty space moves focus to the first control.
+```typescript
+// Bad: a click on a cell's text focuses the first header button
+class Table extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open", delegatesFocus: true });
+  }
+}
 ```
 
 ---
