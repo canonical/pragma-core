@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+### Bug Fixes
+
+* **terrazzo-plugin-css,design-tokens:** declares the package entry Node resolves ([#268](https://github.com/canonical/pragma-core/issues/268)) ([de27ded](https://github.com/canonical/pragma-core/commit/de27ded9bc467e8e9ebbf7c4c22743ea2d744554))
+
+
 # [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
 
 **Note:** Version bump only for package @canonical/design-tokens

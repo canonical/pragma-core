@@ -17,6 +17,7 @@ import {
   compilePack,
   DEFAULT_PREFIX_MAP,
   declaredStories,
+  distributionSource,
   parsePackDefinition,
   storyIssues,
   storyModules,
@@ -155,7 +156,11 @@ describe("the distribution's declared stories (PROTECTED)", () => {
     // whatever the docblocks say.
     for (const [noun, story] of declaredStories) {
       const registered = capabilities.find((entry) => entry.name === noun);
-      const compiled = compilePack(story, "pragma.conf.ts", DEFAULT_PREFIX_MAP);
+      const compiled = compilePack(
+        story,
+        distributionSource("pragma.conf.ts"),
+        DEFAULT_PREFIX_MAP,
+      );
       // Two halves, because a spec carries closures a fresh compile cannot
       // reproduce by identity. (1) SHAPE: recompiling the story alone must
       // yield the same verbs, declared the same way — an extra verb or an extra
@@ -192,7 +197,7 @@ describe("the distribution's declared stories (PROTECTED)", () => {
     const query = story?.list?.query ?? "";
     expect(story?.lookup?.type).toBe("ds:Tier");
     expect(query).toContain(`a ${story?.lookup?.type}`);
-    expect(story?.lookup?.by).toBe(VOCABULARY.altName);
-    expect(query).toContain(`${VOCABULARY.altName} ?name`);
+    expect(story?.lookup?.by).toBe(VOCABULARY?.altName);
+    expect(query).toContain(`${VOCABULARY?.altName} ?name`);
   });
 });

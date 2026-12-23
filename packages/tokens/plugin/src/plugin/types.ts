@@ -80,9 +80,11 @@ export interface CssProfile {
    * function of how the source was authored. Restructuring the source then
    * moved the output, so the source could not be corrected without moving it.
    *
-   * The sets are deliberately NOT uniform: `contrasted` emits one more than
-   * the layers (`color-text`), and that asymmetry is a real fact about what
-   * that context covers.
+   * Every surface context declares the full channel set, including
+   * `color-text` (reset to `var(--color-text)` on same-polarity surfaces and
+   * overridden to `var(--color-text-contrasted)` on `contrasted`), so a
+   * same-polarity surface nested inside a contrasted one resets text colour
+   * instead of inheriting the inverted channel.
    */
   surfaceEmits?: Record<string, readonly string[]>;
 

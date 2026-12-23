@@ -37,8 +37,7 @@ export interface Relation {
  * a field path (`field`), or both — never neither.
  */
 export type Projection =
-  | { on: string; field?: string }
-  | { on?: string; field: string };
+  { on: string; field?: string } | { on?: string; field: string };
 
 /**
  * Traversal populating a slot: the field is required. Target typing lives on

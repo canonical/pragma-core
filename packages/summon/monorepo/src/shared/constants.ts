@@ -44,8 +44,8 @@ export const THIRD_PARTY_ACTIONS = {
   },
   setupNode: {
     repository: "actions/setup-node",
-    sha: "949feb2413d6458794dcd2491c4babbbce0c15c1",
-    tag: "v7.1.0",
+    sha: "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+    tag: "v7.2.0",
   },
   setupBun: {
     repository: "oven-sh/setup-bun",

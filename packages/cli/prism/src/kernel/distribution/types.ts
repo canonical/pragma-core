@@ -24,8 +24,7 @@ import type { PackDefinition } from "../packs/types.js";
  * load; a global or project layer's stay opaque until dispatch validates them.
  */
 export type DistributionPack =
-  | string
-  | (PackSource & { readonly stories?: readonly PackDefinition[] });
+  string | (PackSource & { readonly stories?: readonly PackDefinition[] });
 
 /** The domain terms the kernel reads a distribution's graph with. */
 export interface DeclaredVocabulary {

@@ -116,10 +116,14 @@ describe("regression 0003 — LSP editor provenance probes", () => {
     expect(detection.editors.map((e) => [e.editor.id, e.foundBy])).toEqual([
       ["vscode", "bundle"],
     ]);
-    expect(detection.editors[0]?.block).toBeUndefined();
+    const bundleEditor = detection.editors.at(0);
+    if (bundleEditor === undefined) {
+      throw new Error("expected one bundle-detected editor");
+    }
+    expect(bundleEditor.block).toBeUndefined();
     expect(detection.state).toBe("absent");
     expect(
-      describeEditorSource(detection.editors[0], {
+      describeEditorSource(bundleEditor, {
         global: home,
         project: "/p",
       }),
@@ -152,10 +156,14 @@ describe("regression 0003 — LSP editor provenance probes", () => {
     ]);
     // No BLOCK: nothing is wrong with the folder. The provenance itself is why
     // nothing can be installed — there is no CLI to run.
-    expect(detection.editors[0]?.block).toBeUndefined();
-    expect(
-      describeEditorSource(detection.editors[0], await resolveRoots(rt)),
-    ).toBe("via user directory");
+    const userDirEditor = detection.editors.at(0);
+    if (userDirEditor === undefined) {
+      throw new Error("expected one user-dir-detected editor");
+    }
+    expect(userDirEditor.block).toBeUndefined();
+    expect(describeEditorSource(userDirEditor, await resolveRoots(rt))).toBe(
+      "via user directory",
+    );
 
     const { plan } = await buildSetupRun(rt, "lsp", "global");
     const row = plan.rows.find((r) => r.target === "lsp");
@@ -200,7 +208,11 @@ describe("regression 0003 — LSP editor provenance probes", () => {
     process.env.PATH = stubDir;
     const detection = await detectLsp(tmp("pragma-reg0003-proj-"));
     expect(firstLspBlock(detection)).toBeUndefined();
-    expect(lspBlockReason(detection.editors[0])).toBeUndefined();
+    const stubEditor = detection.editors.at(0);
+    if (stubEditor === undefined) {
+      throw new Error("expected one stub-detected editor");
+    }
+    expect(lspBlockReason(stubEditor)).toBeUndefined();
     expect(lspUninstallRemedy(detection)).toBeUndefined();
   });
 });

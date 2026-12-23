@@ -185,8 +185,10 @@ describe("regression 0001 — VS Code family per-user mcp.json", () => {
     );
     expect(outcome.exitCode).toBe(0);
     expect(existsSync(userMcp("Code"))).toBe(false);
-    // The row says there is nothing here, rather than inventing a location.
-    expect(outcome.stdout).toContain("no AI harness on this machine");
+    // The row says VS Code keeps no per-user config here, rather than inventing one.
+    expect(outcome.stdout).toContain(
+      "detected VS Code — keeps no per-user config here",
+    );
   });
 
   it("a home with Code/User earns it, `.vscode/` or not", async () => {

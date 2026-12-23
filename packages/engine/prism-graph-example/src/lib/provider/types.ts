@@ -106,11 +106,7 @@ export interface ExampleText {
 
 /** One value of a property: a literal, a reference, or an embedded point. */
 export type ExampleValue =
-  | string
-  | number
-  | ExampleText
-  | ExampleRef
-  | ExampleGeoPoint;
+  string | number | ExampleText | ExampleRef | ExampleGeoPoint;
 
 /** One instance-level record. */
 export interface ExampleEntity {

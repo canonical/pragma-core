@@ -729,7 +729,11 @@ describe("setup lsp — per-editor multiselect (child rows)", () => {
     // it spawns the CLI FILE detection resolved, not the bare name, so an
     // editor found inside a macOS app bundle (nothing on PATH) works too.
     expect(execs.map((e) => basename(e.command))).toEqual(["bun", "codium"]);
-    expect(execs[1].command).toBe(join(stubDir, "codium"));
+    const second = execs.at(1);
+    if (second === undefined) {
+      throw new Error("expected a second editor exec");
+    }
+    expect(second.command).toBe(join(stubDir, "codium"));
   });
 
   it("composes nothing at all when every editor is deselected", async () => {
@@ -759,6 +763,39 @@ describe("setup lsp — per-editor multiselect (child rows)", () => {
     const row = plan.rows.find((r) => r.target === "lsp");
     expect(row?.action).toBe("none");
     expect(row?.detail).toBe("no editor carries the extension");
+  });
+
+  it("the unchanged headline names only editors that carry the extension on a mixed host", async () => {
+    const mixedDir = stubPath();
+    writeFileSync(join(mixedDir, "codium"), "");
+    process.env.PATH = mixedDir;
+    mkdirSync(
+      join(
+        process.env.HOME as string,
+        ".vscode-oss",
+        "extensions",
+        "example.recipes-lsp-extension-1.2.3",
+      ),
+      { recursive: true },
+    );
+    // VS Code found by its user directory alone: no CLI, no copy.
+    mkdirSync(join(process.env.XDG_CONFIG_HOME as string, "Code", "User"), {
+      recursive: true,
+    });
+
+    const { plan } = await buildSetupRun(
+      bootRuntime(FLAGS, tmp("pragma-setup-mixed-")),
+      "lsp",
+      "global",
+    );
+    const row = plan.rows.find((r) => r.target === "lsp");
+    expect(row?.action).toBe("none");
+    expect(row?.detail).toContain("in VSCodium");
+    expect(row?.detail).not.toContain("VS Code");
+    expect(row?.children?.map((c) => [c.key, c.action])).toEqual([
+      ["code", "skip"],
+      ["codium", "unchanged"],
+    ]);
   });
 });
 
@@ -815,7 +852,11 @@ describe("setup lsp — the removal contract the other four rows implement", () 
       args: string[];
     })[];
     expect(execs.map((e) => basename(e.command))).toEqual(["code"]);
-    expect(execs[0].args).toEqual([
+    const first = execs.at(0);
+    if (first === undefined) {
+      throw new Error("expected an editor exec");
+    }
+    expect(first.args).toEqual([
       "--uninstall-extension",
       "example.recipes-lsp-extension",
     ]);
@@ -2313,15 +2354,20 @@ describe("setup lsp — prerequisites (bun absent / no editor CLI)", () => {
       // One fetch (bun add, durable staging) + one sideload per PENDING editor,
       // spawned as the resolved CLI file rather than the bare name.
       expect(execs.map((e) => basename(e.command))).toEqual(["bun", "codium"]);
-      expect(execs[1].command).toBe(join(stubDir, "codium"));
-      expect(execs[0].args).toEqual([
+      const fetchExec = execs.at(0);
+      const sideExec = execs.at(1);
+      if (fetchExec === undefined || sideExec === undefined) {
+        throw new Error("expected a fetch and a sideload exec");
+      }
+      expect(sideExec.command).toBe(join(stubDir, "codium"));
+      expect(fetchExec.args).toEqual([
         "add",
         "@example/recipes-lsp-extension@latest",
       ]);
-      expect(execs[1].args[0]).toBe("--install-extension");
+      expect(sideExec.args.at(0)).toBe("--install-extension");
       // The VSIX path is the staging dir's — durable, not a bunx /tmp cache.
-      expect(execs[1].args[1]).toContain(detected.stagingDir);
-      expect(execs[1].args[1]).toContain("recipes-lsp.vsix");
+      expect(sideExec.args.at(1)).toContain(detected.stagingDir);
+      expect(sideExec.args.at(1)).toContain("recipes-lsp.vsix");
     } finally {
       process.env.PATH = prevPath;
     }

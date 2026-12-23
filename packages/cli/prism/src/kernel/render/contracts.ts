@@ -44,12 +44,7 @@ export interface ColumnDef<T> {
 
 /** The kinds of section a lookup can render. */
 export type SectionKind =
-  | "field"
-  | "code"
-  | "list"
-  | "table"
-  | "nested-table"
-  | "tree";
+  "field" | "code" | "list" | "table" | "nested-table" | "tree";
 
 /** A single section in a lookup rendering. */
 export interface SectionDef<T> {

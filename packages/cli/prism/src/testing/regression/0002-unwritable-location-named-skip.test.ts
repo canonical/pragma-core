@@ -12,7 +12,7 @@
  * fixture that says "this path resolves into the store" is the whole input.
  */
 
-import { spawnSync } from "node:child_process";
+import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -71,7 +71,7 @@ const HOST_PATH = process.env.PATH ?? "";
 const onHost = (
   command: string,
   args: readonly string[],
-): ReturnType<typeof spawnSync<string>> =>
+): SpawnSyncReturns<string> =>
   spawnSync(command, [...args], {
     encoding: "utf-8",
     env: { ...process.env, PATH: HOST_PATH },

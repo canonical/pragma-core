@@ -20,6 +20,7 @@ installDistribution({
     issuesUrl: "https://example.invalid/orchard/issues",
     packs: [],
     prefixes: { orc: "https://example.invalid/orchard/" },
+    catalogueBudget: 3500,
     channel: "normal",
     detail: "standard",
     // The fork words one kernel verb with its own entities.
@@ -418,7 +419,7 @@ describe("identity projection — a fork changes values, not code (PROTECTED)", 
     // still reads domain terms with is the vocabulary projection (the index
     // builder interpolates `VOCABULARY.altName`) and the prompts reader —
     // captured below.
-    expect(VOCABULARY.altName).toBe("orc:name");
+    expect(VOCABULARY?.altName).toBe("orc:name");
 
     // The generated prompt read, captured off a stub facade.
     const queries: string[] = [];

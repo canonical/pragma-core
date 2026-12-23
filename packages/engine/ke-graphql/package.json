@@ -1,7 +1,7 @@
 {
   "name": "@canonical/ke-graphql",
   "description": "OWL → GraphQL compiler for the ke triple store: typed IR, seven-pass pipeline, Relay conventions, incremental delivery",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "type": "module",
   "module": "dist/esm/index.js",
   "types": "dist/types/index.d.ts",
@@ -13,6 +13,10 @@
     "./http": {
       "types": "./dist/types/http/index.d.ts",
       "import": "./dist/esm/http/index.js"
+    },
+    "./naming": {
+      "types": "./dist/types/naming/index.d.ts",
+      "import": "./dist/esm/naming/index.js"
     }
   },
   "files": [
@@ -52,18 +56,18 @@
     "demo": "bun demo/server.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@canonical/biome-config": "^0.51.0",
-    "@canonical/ke": "^0.51.0",
-    "@canonical/typescript-config": "^0.51.0",
-    "@canonical/webarchitect": "^0.51.0",
+    "@biomejs/biome": "2.6.11",
+    "@canonical/biome-config": "^0.52.0",
+    "@canonical/ke": "^0.52.0",
+    "@canonical/typescript-config": "^0.52.0",
+    "@canonical/webarchitect": "^0.52.0",
     "@types/bun": "^1.3.10",
     "@types/node": "^26.0.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.0"
   },
   "peerDependencies": {
-    "@canonical/ke": "^0.51.0"
+    "@canonical/ke": "^0.52.0"
   },
   "dependencies": {
     "dataloader": "^2.2.3",

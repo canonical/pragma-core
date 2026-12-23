@@ -17,7 +17,7 @@
 <% } -%>
     "build:all": "bun run build && bun run build:storybook",
     "build:storybook": "storybook build",
-    "storybook": "storybook dev -p 6009 --no-open",
+    "storybook": "storybook dev -p 6009",
     "check": "bun run check:biome && bun run check:ts",
     "check:fix": "bun run check:biome:fix && bun run check:ts",
     "check:biome": "biome check",
@@ -46,11 +46,10 @@
 <% } -%>
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.11",
     "@canonical/biome-config": "<%= pragmaVersion %>",
     "@canonical/storybook-config": "<%= pragmaWebVersion %>",
-    "@storybook/addon-svelte-csf": "^5.1.3",
-    "@storybook/sveltekit": "^10.6.0",
+    "@storybook/sveltekit": "^11.0.7",
 <% if (spa) { -%>
     "@sveltejs/adapter-static": "3.0.11",
 <% } else { -%>
@@ -60,7 +59,7 @@
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@types/node": "^26.0.0",
     "playwright": "^1.61.1",
-    "storybook": "^10.6.0",
+    "storybook": "^11.0.7",
     "svelte": "5.57.3",
     "svelte-check": "^4.4.5",
     "typescript": "~6.0.3",

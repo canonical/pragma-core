@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+### Features
+
+* **summon-package,pragma-cli:** adds an opt-in component bundle to generated desks ([#348](https://github.com/canonical/pragma-core/issues/348)) ([1692f2a](https://github.com/canonical/pragma-core/commit/1692f2a0c2d14f153dcf847ce21f98254a8e9636))
+
+
 # [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
 
 ### Features

@@ -77,11 +77,7 @@ import type { CheckItem, CheckStatus, Scope } from "../types.js";
  *   silently dropped a row reads as a bug in the listing.
  */
 export type InventoryState =
-  | "registered"
-  | "drifted"
-  | "detected"
-  | "undetected"
-  | "unscoped";
+  "registered" | "drifted" | "detected" | "undetected" | "unscoped";
 
 /** One harness's standing in one scope. */
 export interface InventoryRow {

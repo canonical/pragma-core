@@ -281,11 +281,55 @@ export const generatorSurface: GeneratorSurface = {
         }
       ]
     },
+    "context": {
+      "path": [
+        "context"
+      ],
+      "description": "Create a context repository with numbered topics and a collection of desks",
+      "prompts": [
+        {
+          "name": "contextPath",
+          "type": "text",
+          "message": "Context directory:",
+          "default": "my-product-context",
+          "positional": true,
+          "group": "Context"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "message": "Collection name:",
+          "default": "My product",
+          "group": "Context"
+        },
+        {
+          "name": "topic",
+          "type": "text",
+          "message": "First topic:",
+          "default": "Product foundations",
+          "group": "Context"
+        },
+        {
+          "name": "plain",
+          "type": "confirm",
+          "message": "Use local HTML and CSS only?",
+          "default": false,
+          "conditional": true
+        },
+        {
+          "name": "local",
+          "type": "confirm",
+          "message": "Use npm-installed reading tools?",
+          "default": false,
+          "conditional": true
+        }
+      ]
+    },
     "desk": {
       "path": [
         "desk"
       ],
-      "description": "Generate a desk: a folder of plain HTML pages, one per tab, that a product's people and agents both read",
+      "description": "Create a product desk with one HTML page per tab",
       "prompts": [
         {
           "name": "deskPath",
@@ -305,52 +349,57 @@ export const generatorSurface: GeneratorSurface = {
         {
           "name": "tabs",
           "type": "multiselect",
-          "message": "Tabs to start with (Info is always first):",
-          "default": [
-            "journeys",
-            "domain",
-            "frames",
-            "studio"
-          ],
+          "message": "Tabs after Info:",
+          "default": [],
           "choices": [
             {
-              "label": "journeys - personas, jobs and journeys",
+              "label": "Journeys — shared goals and jobs",
               "value": "journeys"
             },
             {
-              "label": "domain - the domain model",
+              "label": "Language — words, actions and signage",
+              "value": "language"
+            },
+            {
+              "label": "Domain — entities, views and boundaries",
               "value": "domain"
             },
             {
-              "label": "settings - the settings schema",
+              "label": "Settings — choices and defaults",
               "value": "settings"
             },
             {
-              "label": "blocks - the blocks the views need",
+              "label": "Blocks — design-system inventory",
               "value": "blocks"
             },
             {
-              "label": "frames - the views, drawn in HTML",
+              "label": "Frames — stills, sequences and motion",
               "value": "frames"
             },
             {
-              "label": "motion - clips of the interactions",
-              "value": "motion"
-            },
-            {
-              "label": "signage - the signs every view shares",
-              "value": "signage"
-            },
-            {
-              "label": "ladder - the work in lanes of pull requests",
-              "value": "ladder"
-            },
-            {
-              "label": "studio - rounds of open explorations",
+              "label": "Studio — open explorations",
               "value": "studio"
+            },
+            {
+              "label": "Plan — delivery and dependencies",
+              "value": "plan"
             }
           ],
           "group": "Desk"
+        },
+        {
+          "name": "plain",
+          "type": "confirm",
+          "message": "Use local HTML and CSS only?",
+          "default": false,
+          "conditional": true
+        },
+        {
+          "name": "local",
+          "type": "confirm",
+          "message": "Use npm-installed reading tools?",
+          "default": false,
+          "conditional": true
         }
       ]
     },
@@ -704,6 +753,33 @@ export const generatorSurface: GeneratorSurface = {
         "kebabName": "use-ts-stories"
       }
     },
+    "context": {
+      "contextPath": {
+        "flag": "--context-path",
+        "takesValue": true,
+        "kebabName": "context-path"
+      },
+      "name": {
+        "flag": "--name",
+        "takesValue": true,
+        "kebabName": "name"
+      },
+      "topic": {
+        "flag": "--topic",
+        "takesValue": true,
+        "kebabName": "topic"
+      },
+      "plain": {
+        "flag": "--plain",
+        "takesValue": false,
+        "kebabName": "plain"
+      },
+      "local": {
+        "flag": "--local",
+        "takesValue": false,
+        "kebabName": "local"
+      }
+    },
     "desk": {
       "deskPath": {
         "flag": "--desk-path",
@@ -719,6 +795,16 @@ export const generatorSurface: GeneratorSurface = {
         "flag": "--tabs",
         "takesValue": true,
         "kebabName": "tabs"
+      },
+      "plain": {
+        "flag": "--plain",
+        "takesValue": false,
+        "kebabName": "plain"
+      },
+      "local": {
+        "flag": "--local",
+        "takesValue": false,
+        "kebabName": "local"
       }
     },
     "package": {

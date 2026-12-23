@@ -602,21 +602,59 @@ describe("3.6 modifiers.surface.css", () => {
     }
   });
 
-  it("depth 2 (.surface .surface) references -layer2 tokens", () => {
+  it("depth 2 (.surface .surface) references -layer2 tokens and resets text", () => {
     const depth2Match = css.match(/\.surface\s+\.surface\s*\{([^}]*)\}/s);
     const d2Decls = extractDeclarations(requireCapture(depth2Match, "depth 2"));
     for (const d of d2Decls) {
-      expect(d.value).toMatch(/-layer2/);
+      if (d.property === "--surface-color-text") {
+        expect(d.value).toBe("var(--color-text)");
+      } else {
+        expect(d.value).toMatch(/-layer2/);
+      }
     }
   });
 
-  it("depth 3 (.surface .surface .surface) references -layer3 tokens", () => {
+  it("depth 3 (.surface .surface .surface) references -layer3 tokens and resets text", () => {
     const depth3Match = css.match(
       /\.surface\s+\.surface\s+\.surface\s*\{([^}]*)\}/s,
     );
     const d3Decls = extractDeclarations(requireCapture(depth3Match, "depth 3"));
     for (const d of d3Decls) {
-      expect(d.value).toMatch(/-layer3/);
+      if (d.property === "--surface-color-text") {
+        expect(d.value).toBe("var(--color-text)");
+      } else {
+        expect(d.value).toMatch(/-layer3/);
+      }
+    }
+  });
+
+  it("every surface declares --surface-color-text", () => {
+    const blocks: Array<[string, RegExp, string]> = [
+      [".surface", /(?<![.a-z])\.surface\s*\{([^}]*)\}/s, "var(--color-text)"],
+      [
+        ".surface .surface",
+        /\.surface\s+\.surface\s*\{([^}]*)\}/s,
+        "var(--color-text)",
+      ],
+      [
+        ".surface .surface .surface",
+        /\.surface\s+\.surface\s+\.surface\s*\{([^}]*)\}/s,
+        "var(--color-text)",
+      ],
+      [
+        ".contrasted",
+        /\.contrasted\s*\{([^}]*)\}/s,
+        "var(--color-text-contrasted)",
+      ],
+      [".modal", /\.modal\s*\{([^}]*)\}/s, "var(--color-text)"],
+    ];
+    for (const [name, pattern, expected] of blocks) {
+      const blockDecls = extractDeclarations(
+        requireCapture(css.match(pattern), name),
+      );
+      expect(
+        blockDecls.find((d) => d.property === "--surface-color-text")?.value,
+      ).toBe(expected);
     }
   });
 
