@@ -16,7 +16,7 @@ Use an ID such as `#delivery/T2` to link directly to the second task.
   <thead><tr><th>Task</th><th>Outcome</th><th>Needs</th><th>Status</th></tr></thead>
   <tbody>
     <tr id="T1" data-needs="" data-band="Design" data-kind="decision" data-state="done">
-      <td class="n">T1</td><td><strong>Choose navigation</strong></td>
+      <td class="n">T1</td><td><strong>Approve the navigation design</strong></td>
       <td data-title="Needs">None</td><td class="s">Done</td>
     </tr>
     <tr id="T2" data-needs="T1" data-band="Web" data-kind="pull-request"
@@ -44,15 +44,23 @@ Unmet prerequisites can make a planned task show as waiting.
 
 Make work under way (`doing`) stand out at a glance without hiding its kind: keep the kind's own colour and shape, add a stronger non-colour mark (such as outline weight, an edge bar, or label text) so it reads in greyscale and print, keep any motion still under `prefers-reduced-motion`, and state the legend once on the page. Let `state` drive the mark automatically rather than styling nodes by hand.
 
-Draw a decision taken as `decision` with `done`, and link its record from
-the ID cell. Draw one still open as `decision` with `owner`, with its question
-and any recommendation in the row. A finished check is `experiment` with
+Draw an approval as `decision`. Keep it `planned` until everything it needs
+is done, because `owner` shows as with the owner at once. Then use `owner`
+while it waits, and `done` once it is passed, never before its condition is
+met. One approved in advance stays `planned` until then. Write the commit it
+approved in the row, or in the description of a JSON task. A design task is
+`done` when its questions are ready for the approval. Use `owner` on it only
+while a question stops its work. Link each ruling's record from that task.
+Add a local kind such as `release` for the task that closes a cycle.
+A finished check is `experiment` with
 `done` and its finding in the row. Work left with another team is `apart`
 and names the team. Link a code task's ID cell to its card. The chart's
 inspector reaches that link through the source row. The plan chart's README
-in `@canonical/lit-desk` shows the same patterns.
+in `@canonical/lit-desk` lists every input.
 
 Horizontal position shows dependency depth. `by-period` groups versions.
+A task's `period` can name its release cycle. `period` can then hold no other
+grouping, because the chart has no separate field for the cycle yet.
 Try Details for the inspector and Hide done to read the remaining work.
 Keep readable text for state and criteria. If the project already uses JSON,
 `tasks` accepts objects with `id`, `label`, `needs`, `acceptanceCriteria`,
