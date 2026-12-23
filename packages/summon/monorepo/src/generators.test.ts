@@ -42,7 +42,7 @@ const defaultAnswers = {
   license: "LGPL-3.0" as const,
   typescriptConfig: "@canonical/typescript-config",
   repository: "https://github.com/test/test-monorepo",
-  bunVersion: "1.3.9",
+  bunVersion: "1.5.0",
   runInstall: false,
   initGit: false,
 };
@@ -427,7 +427,7 @@ describe("monorepo generator", () => {
       const bunVersionFile = getFiles(result).find(
         (f) => f.path === "test-monorepo/.bun-version",
       );
-      expect(bunVersionFile?.content.trim()).toBe("1.3.9");
+      expect(bunVersionFile?.content.trim()).toBe("1.5.0");
     });
 
     it("generates GPL-3.0 license when selected", () => {

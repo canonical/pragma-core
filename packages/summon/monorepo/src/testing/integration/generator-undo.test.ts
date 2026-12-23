@@ -12,7 +12,7 @@ const defaultAnswers = {
   license: "LGPL-3.0" as const,
   typescriptConfig: "@canonical/typescript-config-base",
   repository: "https://github.com/test/test-monorepo",
-  bunVersion: "1.3.9",
+  bunVersion: "1.5.0",
   runInstall: false,
   initGit: false,
 };
