@@ -308,6 +308,38 @@ Import components before the layer order, invent top-level layers, or try to reo
 
 ---
 
+## Stable scrollbar gutters for dynamic regions
+
+**Identifier:** `cs:css.layout.scrollbar_gutter`
+
+Set `scrollbar-gutter: stable` on scroll containers whose content changes through user interaction (expanding sections, filtering rows, opening panels) so appearing scrollbars do not shift layout width. Apply it to the scroll container itself (`:root` for page scroll, or a bounded `block-size` container for internal scroll); omit it on static regions whose scroll state never toggles.
+
+### Do
+
+Reserve the scrollbar gutter on the scroll container (`:root` or a bounded internal scroll box)
+```css
+:root { scrollbar-gutter: stable; }
+
+.options {
+  block-size: 20rem;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+```
+
+### Don't
+
+Allow dynamic overflow without a reserved gutter, or apply `scrollbar-gutter: stable` blanket to static regions
+```css
+.options {
+  /* Bad: scrollbar toggles width on filter/expand without a reserved gutter */
+  block-size: 20rem;
+  overflow-y: auto;
+}
+```
+
+---
+
 ## Container queries over ResizeObserver
 
 **Identifier:** `cs:css.media.container_queries`
