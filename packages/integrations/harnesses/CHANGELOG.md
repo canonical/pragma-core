@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.53.0](https://github.com/canonical/pragma-core/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+### Bug Fixes
+
+* **prism-cli,harnesses:** names only installed editors in lsp headlines and scopes earned-global to VS Code ([#357](https://github.com/canonical/pragma-core/issues/357)) ([85967cf](https://github.com/canonical/pragma-core/commit/85967cfbe7e23fd0e8bb83043a043e1bbe7ad5f7))
+
+
 # [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 ### Bug Fixes

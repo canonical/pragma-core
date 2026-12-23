@@ -1,6 +1,6 @@
 # Estimate or reconcile a plan
 
-Suppose a two-day design decision unlocks four days of code and three days
+Suppose a two-day design task unlocks four days of code and three days
 of copy. Both are needed for a one-day review. That is ten person-days of
 effort and a seven-day chain with parallel staffing, before reviewer wait.
 A single contributor changes the schedule. A five-day wait for the copywriter

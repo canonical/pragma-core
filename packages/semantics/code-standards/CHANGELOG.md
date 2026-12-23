@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.53.0](https://github.com/canonical/pragma-core/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+### Features
+
+* **code-standards:** adds a standard for stable scrollbar gutters ([#349](https://github.com/canonical/pragma-core/issues/349)) ([16aa4ad](https://github.com/canonical/pragma-core/commit/16aa4ad3478b0bac5ecff21cefb01cd0bc874c13))
+* **code-standards:** adds clauses for containers, focus and part exports ([#361](https://github.com/canonical/pragma-core/issues/361)) ([36c1c3e](https://github.com/canonical/pragma-core/commit/36c1c3e48255b58573cf75e4e730139f0dc96f35))
+* **code-standards:** adds four application packaging standards ([#364](https://github.com/canonical/pragma-core/issues/364)) ([1433145](https://github.com/canonical/pragma-core/commit/1433145b583136c6765a6b310fd89db711eea8d9))
+* **code-standards:** adds seven CSS standards about the cascade ([#58](https://github.com/canonical/pragma-core/issues/58)) ([29bbc8b](https://github.com/canonical/pragma-core/commit/29bbc8bb4fbafd3d9fabe6e357cadf596bafb64f))
+* **code-standards:** harvests Wave 3 compactions and adds Svelte provider-agnostic navigation ([#362](https://github.com/canonical/pragma-core/issues/362)) ([2eeccad](https://github.com/canonical/pragma-core/commit/2eeccad0c75812399bcd9afeaa5560cc5cc8d4d9))
+* **code-standards:** lands compacted Wave 2 standards (state_waits, function_verb, CSF3, ARIA, typed-arrays, scripting) ([#358](https://github.com/canonical/pragma-core/issues/358)) ([26b5ad5](https://github.com/canonical/pragma-core/commit/26b5ad5c5d3dcb5556d9943f69c5daabe8a25481))
+* **code-standards:** settles subcomponent folders, exports, story nesting, and CSS naming ([#360](https://github.com/canonical/pragma-core/issues/360)) ([3a39235](https://github.com/canonical/pragma-core/commit/3a39235d479f170ef3143bc92413188b6b1978e6))
+
+
 # [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 **Note:** Version bump only for package @canonical/code-standards

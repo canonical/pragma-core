@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.53.0](https://github.com/canonical/pragma-core/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+### Bug Fixes
+
+* **design-system:** aligns the Coda source mapping with the live document ([#278](https://github.com/canonical/pragma-core/issues/278)) ([556808b](https://github.com/canonical/pragma-core/commit/556808b7b74f48c3f5ffb7c6ab34be7e07bb45cb))
+* **design-tokens,terrazzo-plugin-css,token-ontology:** declares --surface-color-text on every surface ([#335](https://github.com/canonical/pragma-core/issues/335)) ([a0a3a0b](https://github.com/canonical/pragma-core/commit/a0a3a0b7ebc8e39e998220dd720d8a40f4bca185))
+* **design-tokens,terrazzo-plugin-css,token-ontology:** renders the small-caps letter case as all-small-caps ([#334](https://github.com/canonical/pragma-core/issues/334)) ([ed7222b](https://github.com/canonical/pragma-core/commit/ed7222b3860d3ac808091059d9a2f14cc91b5ed9))
+* **pragma-cli:** stops doctor calling a branch pack unreleased when its commit is a release tag ([#255](https://github.com/canonical/pragma-core/issues/255)) ([467f8f2](https://github.com/canonical/pragma-core/commit/467f8f284c911d245c9c1dc453ae535cab812f7f))
+* **prism-cli,harnesses:** names only installed editors in lsp headlines and scopes earned-global to VS Code ([#357](https://github.com/canonical/pragma-core/issues/357)) ([85967cf](https://github.com/canonical/pragma-core/commit/85967cfbe7e23fd0e8bb83043a043e1bbe7ad5f7))
+* **prism-cli:** tells 'no harness detected' from 'no global location' in the MCP row ([#336](https://github.com/canonical/pragma-core/issues/336)) ([264ebd0](https://github.com/canonical/pragma-core/commit/264ebd010e8e7377276a27366ae2399a3cc2e898))
+* **summon-package:** keeps Context collaboration and preview guidance in the generated README ([#352](https://github.com/canonical/pragma-core/issues/352)) ([61e21c0](https://github.com/canonical/pragma-core/commit/61e21c0e16851516f48373a5b9a77d18a21f05c0))
+
+### Features
+
+* **code-standards:** adds a standard for stable scrollbar gutters ([#349](https://github.com/canonical/pragma-core/issues/349)) ([16aa4ad](https://github.com/canonical/pragma-core/commit/16aa4ad3478b0bac5ecff21cefb01cd0bc874c13))
+* **code-standards:** adds clauses for containers, focus and part exports ([#361](https://github.com/canonical/pragma-core/issues/361)) ([36c1c3e](https://github.com/canonical/pragma-core/commit/36c1c3e48255b58573cf75e4e730139f0dc96f35))
+* **code-standards:** adds four application packaging standards ([#364](https://github.com/canonical/pragma-core/issues/364)) ([1433145](https://github.com/canonical/pragma-core/commit/1433145b583136c6765a6b310fd89db711eea8d9))
+* **code-standards:** adds seven CSS standards about the cascade ([#58](https://github.com/canonical/pragma-core/issues/58)) ([29bbc8b](https://github.com/canonical/pragma-core/commit/29bbc8bb4fbafd3d9fabe6e357cadf596bafb64f))
+* **code-standards:** harvests Wave 3 compactions and adds Svelte provider-agnostic navigation ([#362](https://github.com/canonical/pragma-core/issues/362)) ([2eeccad](https://github.com/canonical/pragma-core/commit/2eeccad0c75812399bcd9afeaa5560cc5cc8d4d9))
+* **code-standards:** lands compacted Wave 2 standards (state_waits, function_verb, CSF3, ARIA, typed-arrays, scripting) ([#358](https://github.com/canonical/pragma-core/issues/358)) ([26b5ad5](https://github.com/canonical/pragma-core/commit/26b5ad5c5d3dcb5556d9943f69c5daabe8a25481))
+* **code-standards:** settles subcomponent folders, exports, story nesting, and CSS naming ([#360](https://github.com/canonical/pragma-core/issues/360)) ([3a39235](https://github.com/canonical/pragma-core/commit/3a39235d479f170ef3143bc92413188b6b1978e6))
+* **product-design,summon-package:** describes task graphs, the implementation card and the code snippet for desks on 0.53.0 ([#354](https://github.com/canonical/pragma-core/issues/354)) ([e52db58](https://github.com/canonical/pragma-core/commit/e52db582956d569336c3e1802c04418b4acbb9ba))
+* **product-design:** adds release cycles and approval gates to the plan skill ([#367](https://github.com/canonical/pragma-core/issues/367)) ([cdbbd85](https://github.com/canonical/pragma-core/commit/cdbbd85d76fd9dcf1c3f0924c2f42cf1f087ffea))
+* **product-design:** gives a rung under way a look of its own on the ladder's graph ([#342](https://github.com/canonical/pragma-core/issues/342)) ([063f719](https://github.com/canonical/pragma-core/commit/063f7191ee223e959280fe263f1264ce05723378))
+* **product-design:** shows a readable lane table and a rulings table by example in the ladder skill ([#295](https://github.com/canonical/pragma-core/issues/295)) ([fa16b33](https://github.com/canonical/pragma-core/commit/fa16b338af29225acc932af6e2e11feaa9911042))
+* **summon-package,summon-component,summon-application:** generates Storybook 11 projects ([#351](https://github.com/canonical/pragma-core/issues/351)) ([24044d3](https://github.com/canonical/pragma-core/commit/24044d33ea0dd1a16664f1f3bc5b5de5f7537ece))
+
+
 # [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 ### Bug Fixes

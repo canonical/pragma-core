@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.53.0](https://github.com/canonical/pragma-core/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+### Features
+
+* **product-design,summon-package:** describes task graphs, the implementation card and the code snippet for desks on 0.53.0 ([#354](https://github.com/canonical/pragma-core/issues/354)) ([e52db58](https://github.com/canonical/pragma-core/commit/e52db582956d569336c3e1802c04418b4acbb9ba))
+* **product-design:** adds release cycles and approval gates to the plan skill ([#367](https://github.com/canonical/pragma-core/issues/367)) ([cdbbd85](https://github.com/canonical/pragma-core/commit/cdbbd85d76fd9dcf1c3f0924c2f42cf1f087ffea))
+* **product-design:** gives a rung under way a look of its own on the ladder's graph ([#342](https://github.com/canonical/pragma-core/issues/342)) ([063f719](https://github.com/canonical/pragma-core/commit/063f7191ee223e959280fe263f1264ce05723378))
+* **product-design:** shows a readable lane table and a rulings table by example in the ladder skill ([#295](https://github.com/canonical/pragma-core/issues/295)) ([fa16b33](https://github.com/canonical/pragma-core/commit/fa16b338af29225acc932af6e2e11feaa9911042))
+
+
 # [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 ### Features

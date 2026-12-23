@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.53.0](https://github.com/canonical/pragma-core/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+### Bug Fixes
+
+* **summon-package:** keeps Context collaboration and preview guidance in the generated README ([#352](https://github.com/canonical/pragma-core/issues/352)) ([61e21c0](https://github.com/canonical/pragma-core/commit/61e21c0e16851516f48373a5b9a77d18a21f05c0))
+
+### Features
+
+* **product-design,summon-package:** describes task graphs, the implementation card and the code snippet for desks on 0.53.0 ([#354](https://github.com/canonical/pragma-core/issues/354)) ([e52db58](https://github.com/canonical/pragma-core/commit/e52db582956d569336c3e1802c04418b4acbb9ba))
+* **summon-package,summon-component,summon-application:** generates Storybook 11 projects ([#351](https://github.com/canonical/pragma-core/issues/351)) ([24044d3](https://github.com/canonical/pragma-core/commit/24044d33ea0dd1a16664f1f3bc5b5de5f7537ece))
+
+
 # [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 ### Bug Fixes

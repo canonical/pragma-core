@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.53.0](https://github.com/canonical/pragma-core/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+### Bug Fixes
+
+* **design-system:** aligns the Coda source mapping with the live document ([#278](https://github.com/canonical/pragma-core/issues/278)) ([556808b](https://github.com/canonical/pragma-core/commit/556808b7b74f48c3f5ffb7c6ab34be7e07bb45cb))
+
+
 # [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 **Note:** Version bump only for package @canonical/design-system

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.53.0](https://github.com/canonical/pragma-core/compare/v0.52.0...v0.53.0) (2026-12-23)
+
+### Bug Fixes
+
+* **design-tokens,terrazzo-plugin-css,token-ontology:** declares --surface-color-text on every surface ([#335](https://github.com/canonical/pragma-core/issues/335)) ([a0a3a0b](https://github.com/canonical/pragma-core/commit/a0a3a0b7ebc8e39e998220dd720d8a40f4bca185))
+* **design-tokens,terrazzo-plugin-css,token-ontology:** renders the small-caps letter case as all-small-caps ([#334](https://github.com/canonical/pragma-core/issues/334)) ([ed7222b](https://github.com/canonical/pragma-core/commit/ed7222b3860d3ac808091059d9a2f14cc91b5ed9))
+
+
 # [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 ### Bug Fixes
