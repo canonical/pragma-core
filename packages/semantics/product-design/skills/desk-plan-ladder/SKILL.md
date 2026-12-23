@@ -69,7 +69,7 @@ Read [a worked comparison](planning.md) when estimating or reconciling trackers.
 For a desk use `tab.json` as a starting point and `desk-assemble` for integration.
 Preserve existing Plan or Ladder pages, custom lanes, deep links and source data.
 In a collection link a new plan from All plans. Prefer a readable table as
-the source for a new plan. Use the chart automatically where available and
+the source for a new plan. Give pull request links and one-word states (`planned`, `doing`, `done`, `owner`) their own columns—add only a short blocker phrase after the state, never a paragraph, and keep one PR per row. After multiple rulings between editions, add a compact rulings-since-last-edition table mapping each ruling ID to the tasks it changed, and clear stale blocker notes. Use the chart automatically where available and
 suitable. Otherwise offer the installation or stay with HTML. See `components.md`
 in `desk-assemble` for loading options.
 
