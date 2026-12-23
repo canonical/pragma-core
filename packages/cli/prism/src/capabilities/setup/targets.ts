@@ -450,6 +450,29 @@ export const MCP_NO_LOCATION: Record<Scope, string> = {
   project: "no AI harness in this project keeps a per-project config",
 };
 
+/**
+ * The empty-groups skip sentence for the `mcp` row, shared by `setup` and
+ * `doctor`.
+ *
+ * When nothing was detected at all, {@link MCP_NO_LOCATION} applies. For the
+ * global scope, when one or more harnesses WERE detected — e.g. a
+ * per-project-only harness, a WSL install with no Linux-side per-user config,
+ * or a committed `.vscode/` without a user-level signal — name them and say
+ * none keeps a per-user config here, so the user knows detection found them.
+ */
+export function mcpNoLocationDetail(
+  d: Pick<McpDetection, "detectedHarnessNames">,
+  scope: Scope,
+): string {
+  if (scope === "global" && d.detectedHarnessNames.length > 0) {
+    const names = d.detectedHarnessNames.join(", ");
+    return d.detectedHarnessNames.length === 1
+      ? `detected ${names} — keeps no per-user config here`
+      : `detected ${names} — none keeps a per-user config here`;
+  }
+  return MCP_NO_LOCATION[scope];
+}
+
 /** One MCP file as a plan child: its path, the harnesses sharing it, its state. */
 const mcpChild = (
   d: McpDetection,
@@ -485,10 +508,11 @@ const mcpTarget = defineTarget<McpDetection>({
   detect: (rt, scope, probe) => detectMcp(rt, scope, probe),
   plan: (d, scope, roots) => {
     if (d.groups.length === 0) {
+      const message = mcpNoLocationDetail(d, scope);
       return {
         action: "skip",
-        detail: MCP_NO_LOCATION[scope],
-        reason: MCP_NO_LOCATION[scope],
+        detail: message,
+        reason: message,
       };
     }
     const children = d.groups.map((group) => mcpChild(d, group, roots));
