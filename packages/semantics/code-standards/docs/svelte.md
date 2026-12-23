@@ -456,7 +456,7 @@ const { id, ...rest } = $props();
 
 **Identifier:** `cs:svelte.composition.subcomponents`
 
-When a component contains repeated items or non-trivial layout composition, expose structured subcomponents (for example group, item, and action primitives) so consumers own iteration, markup order, and semantic HTML. Avoid hiding these decisions behind configuration props.
+When a component contains repeated items or non-trivial layout composition, expose structured subcomponents (for example group, item, and action primitives) so consumers own iteration, markup order, and semantic HTML. Avoid hiding these decisions behind configuration props. Attach small, single-parent parts to their parent (`OptionsPanel.Group`), one level deep. Export free-standing, shared or heavy optional parts by name from the package root, so that a bundler can drop them.
 
 ### Do
 
@@ -472,6 +472,11 @@ When a component contains repeated items or non-trivial layout composition, expo
   </OptionsPanel.Group>
   <OptionsPanel.SubmitButton>Save</OptionsPanel.SubmitButton>
 </OptionsPanel>
+```
+(Do) Export a heavy optional part by name.
+```typescript
+// src/index.ts
+export { OptionsPanel, OptionsPanelSearch } from "./lib/index.js";
 ```
 
 ### Don't
