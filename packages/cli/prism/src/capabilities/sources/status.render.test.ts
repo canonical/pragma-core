@@ -157,4 +157,25 @@ describe("sources status — the condensed form keeps the next step", () => {
     );
     expect(statusFormatters.llm(BUILT)).toContain("- Store: ready");
   });
+
+  it("the machine surfaces name the next call when nothing is built", () => {
+    const unavailable: SourcesStatusData = {
+      ...BUILT,
+      store: "unavailable",
+      contentHash: null,
+      sourceRef: null,
+      builtAt: null,
+      entityCount: null,
+    };
+    expect(statusFormatters.notice?.(unavailable, "mcp")).toContain(
+      "sources_update",
+    );
+    expect(statusFormatters.notice?.(unavailable, "cli")).toContain(
+      `${BIN_NAME} sources update`,
+    );
+    expect(
+      statusFormatters.notice?.({ ...unavailable, store: "embedded" }, "mcp"),
+    ).toContain("sources_update");
+    expect(statusFormatters.notice?.(BUILT, "mcp")).toBeUndefined();
+  });
 });
