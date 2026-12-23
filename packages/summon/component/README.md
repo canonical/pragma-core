@@ -525,7 +525,7 @@ export const Default: Story = {
 
 ### Svelte CSF vs TypeScript Stories
 
-By default, Svelte components get `.stories.svelte` files using [Svelte CSF](https://github.com/storybookjs/addon-svelte-csf). Use `--use-ts-stories` for traditional TypeScript stories if you prefer.
+By default, Svelte components get `.stories.svelte` files using [Svelte CSF](https://github.com/storybookjs/addon-svelte-csf), which Storybook 11 builds into its Svelte frameworks: the stories import `defineMeta` from `@storybook/svelte-vite`, and the project needs no `@storybook/addon-svelte-csf`. Use `--use-ts-stories` for traditional TypeScript stories if you prefer.
 
 ---
 

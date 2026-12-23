@@ -284,13 +284,13 @@ summon package --name=@canonical/my-ui --type=library --framework=svelte --with-
 
 ### `--with-storybook`
 
-Adds Storybook configuration files:
+Adds a Storybook 11 configuration, built on `@canonical/storybook-config`:
 
 ```
 packages/my-lib/
 └── .storybook/
-    ├── main.ts
-    └── preview.ts
+    ├── main.ts      # the shared config, and the sidebar order (`storySorts`)
+    └── preview.ts   # the shared preview, and the root context and density
 ```
 
 And adds scripts:
@@ -298,8 +298,8 @@ And adds scripts:
 ```json
 {
   "scripts": {
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "storybook": "storybook dev -p 6006 --host 0.0.0.0",
+    "build:storybook": "storybook build"
   }
 }
 ```
