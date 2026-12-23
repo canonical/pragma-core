@@ -131,12 +131,13 @@ export default function wireRelay(plan: SchemaPlan): PassResult<SchemaPlan> {
   }
 
   // ── root query fields ──
-  // Root names are single-occupancy. pluralize() is the identity for
-  // s-ending names, so a type whose camelized name already ends in "s"
-  // (Lens, Status) mints singular == plural; a lookup or listing could
-  // equally land on "node". The FIRST claimant keeps the name; a later one
-  // is dropped with W001 — never silently overwritten. Fatal at compile
-  // level: a schema silently missing a root field must never be served.
+  // Root names are single-occupancy. A type's own lookup and listing never
+  // share a name (pluralizeSingular never returns its input: lens → lenses),
+  // but two types can still collide (Box's listing and a Boxes class's
+  // lookup are both "boxes"), and a lookup or listing could equally land on
+  // "node". The FIRST claimant keeps the name; a later one is dropped with
+  // W001 — never silently overwritten. Fatal at compile level: a schema
+  // silently missing a root field must never be served.
   const rootClaimants = new Map<string, string>();
   const claimRootField = (
     field: FieldPlan,
