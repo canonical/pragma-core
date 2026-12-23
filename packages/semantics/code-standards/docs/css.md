@@ -137,26 +137,20 @@ Use a class for a native state, `data-*` for a variant, or a state on a part
 
 ---
 
-## Stable height for dynamic content
+## Stable scrollbar gutters for dynamic regions
 
 **Identifier:** `cs:css.layout.stable_height`
 
-When a region's content can grow after load — a section expanding, rows being added, a panel opening — or the window resizes, its scrollbar can appear or disappear, and the layout shifts by the scrollbar's width. Reserve the scrollbar's space with scrollbar-gutter: stable; it holds the gutter open whether or not the content overflows, so the available width stays put. Set it where the scrolling happens, since the property does not inherit and applies only to scroll containers: the document root when the page scrolls, the region itself when you cap its height so it scrolls internally. Do not apply it as a blanket rule: the gutter is reserved even without overflow, so it wastes horizontal space on regions whose scroll state never changes. overflow-y: auto itself is not a problem, and a region whose content height never changes needs no gutter at all. See cs:css.positioning.anchor / cs:css.media.container_queries.
+Set `scrollbar-gutter: stable` on scroll containers whose content changes through user interaction (expanding sections, filtering rows, opening panels) so appearing scrollbars do not shift layout width. Apply it to the scroll container itself (`:root` for page scroll, or a bounded `block-size` container for internal scroll); omit it on static regions whose scroll state never toggles.
 
 ### Do
 
-Reserve the gutter on the document root when the page scrolls.
+Reserve the scrollbar gutter on the scroll container (`:root` or a bounded internal scroll box)
 ```css
-/* the document scrolls, so it is the scroll container */
-:root {
-  scrollbar-gutter: stable;
-}
-```
+:root { scrollbar-gutter: stable; }
 
-Cap an internal scroll region's height and reserve the gutter on that element.
-```css
 .options {
-  max-block-size: 20rem; /* any cap: the value is incidental */
+  block-size: 20rem;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -164,10 +158,11 @@ Cap an internal scroll region's height and reserve the gutter on that element.
 
 ### Don't
 
-Leave a scroll region unbounded without a reserved gutter, so the content shifts when the scrollbar appears.
+Allow dynamic overflow without a reserved gutter, or apply `scrollbar-gutter: stable` blanket to static regions
 ```css
 .options {
-  /* Bad: unbounded, and no reserved gutter */
+  /* Bad: scrollbar toggles width on filter/expand without a reserved gutter */
+  block-size: 20rem;
   overflow-y: auto;
 }
 ```
