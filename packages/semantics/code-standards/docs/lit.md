@@ -87,9 +87,30 @@ Explicitly restore inherited typography on form element roots — UA stylesheets
 }
 ```
 
+Start every shadow root with the design system's base: the page's reset does not reach inside it. Keep the base in one module that every component of the package imports, so that it ships once.
+```typescript
+// styles/base.ts, once per package
+import layers from "@canonical/styles/layers.css?inline";
+import normalize from "@canonical/styles/normalize.css?inline";
+import reset from "@canonical/styles/reset.css?inline";
+
+export default [layers, normalize, reset].map((sheet) => unsafeCSS(sheet));
+
+// In each component
+import base from "../../styles/base.js";
+
+static styles = [...base, unsafeCSS(button), unsafeCSS(host)];
+```
+
 ### Don't
 
-Create a shared CSS reset file to handle the UA font reset — each component is responsible for its own `styles.css`, and shared files violate the component folder structure standard.
+Write a reset of the component's own.
+```css
+/* Bad: a second reset, which drifts from the design system's */
+* {
+  box-sizing: border-box;
+}
+```
 
 ---
 
@@ -353,7 +374,7 @@ MyComponent/
 
 **Identifier:** `cs:lit.component.styles`
 
-Component styles must be authored in a separate `styles.css` file, not inline as template literals. The file is imported into the component as `import styles from './styles.css'` and transformed at build time to Lit's `CSSResult` via a Vite plugin. TypeScript accepts `.css` imports through a `css.d.ts` declaration.
+Component styles must be authored in a separate `styles.css` file, not inline as template literals. A component that React or Svelte also has takes its stylesheet from the shared style package, and keeps only its `:host` rules in its own file. Import a stylesheet as text with Vite's `?inline`, and wrap it once with `unsafeCSS`, so that every instance shares it.
 
 Two selectors are used, each with a distinct responsibility:
 
@@ -362,12 +383,13 @@ Two selectors are used, each with a distinct responsibility:
 
 ### Do
 
-Author styles in a separate `.css` file and import them into the component.
+Import the stylesheet as text, before the component's own `:host` rules.
 ```typescript
-import styles from './styles.css';
+import button from "@canonical/styles-ds-global/component/Button/styles.css?inline";
+import host from "./styles.css?inline";
 
 export default class Button extends LitElement {
-  static styles = styles;
+  static styles = [unsafeCSS(button), unsafeCSS(host)];
 }
 ```
 
