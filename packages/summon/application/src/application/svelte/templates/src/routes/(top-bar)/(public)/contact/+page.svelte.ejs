@@ -1,0 +1,30 @@
+<script lang="ts">
+<% if (spa) { -%>
+  import ContactPage from "../../../../domains/contact/ContactPage.svelte";
+  import type { ContactValues } from "../../../../domains/contact/types.js";
+
+  /** The client-only build has no action to post to: a valid submit logs. */
+  const logSubmitted = (values: ContactValues) =>
+    console.log("Form submitted:", values);
+<% } else { -%>
+  import { fromAction } from "svelte/attachments";
+  import { enhance } from "$app/forms";
+  import ContactPage from "../../../../domains/contact/ContactPage.svelte";
+  import type { PageProps } from "./$types";
+
+  let { form }: PageProps = $props();
+
+  /**
+   * Posts the form to the action in place. Logs the values the action
+   * accepted, and keeps them in the form, which `enhance` would otherwise
+   * reset.
+   */
+  const post = fromAction(enhance, () => () => async ({ result, update }) => {
+    if (result.type === "success")
+      console.log("Form submitted:", result.data?.values);
+    await update({ reset: false });
+  });
+<% } -%>
+</script>
+
+<ContactPage<% if (spa) { %> onSubmit={logSubmitted}<% } else { %> {form} {post}<% } %> />

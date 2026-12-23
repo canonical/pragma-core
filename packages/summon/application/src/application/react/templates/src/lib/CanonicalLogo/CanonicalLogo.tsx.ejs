@@ -9,14 +9,23 @@ import "./styles.css";
 const componentCssClassName = "ds canonical-logo";
 
 /**
+<% if (demo) { -%>
  * The brand of the dashboard's side navigation: the brand-orange rectangle
  * with the circle-of-friends mark, linking to the dashboard's overview.
+<% } else { -%>
+ * The brand of the side navigation: the brand-orange rectangle with the
+ * circle-of-friends mark, linking to the home page.
+<% } -%>
  *
  * It mirrors the `CanonicalLogo` story helper of `@canonical/react-ds-app`,
  * which the package does not export. The mark is inline SVG rather than an
+<% if (spa) { -%>
+ * image URL, so it needs no asset route.
+<% } else { -%>
  * image URL, so it renders on the server and needs no asset route.
+<% } -%>
  *
- * `import { CanonicalLogo } from "#lib/index.js";`
+ * `import { CanonicalLogo } from "#lib";`
  */
 export default function CanonicalLogo({
   className,
@@ -29,9 +38,15 @@ export default function CanonicalLogo({
   return (
     <Link
       {...props}
+<% if (demo) { -%>
       aria-label=<%- attr("dashboard.nav.home", "Dashboard overview") %>
       className={[componentCssClassName, className].filter(Boolean).join(" ")}
       to="dashboard"
+<% } else { -%>
+      aria-label=<%- attr("nav.home", "Home") %>
+      className={[componentCssClassName, className].filter(Boolean).join(" ")}
+      to="home"
+<% } -%>
     >
       <svg
         aria-hidden="true"

@@ -6,6 +6,7 @@ import {
   PRAGMA_WEB_VERSION,
   readVersion,
   resolvePragmaVersion,
+  SVELTE_PRAGMA_WEB_VERSION,
 } from "./versions.js";
 
 const SEMVER = /^\d+\.\d+\.\d+/;
@@ -38,5 +39,12 @@ describe("versions", () => {
       core: `^${ownVersion()}`,
       web: `^${PRAGMA_WEB_VERSION}`,
     });
+  });
+
+  it("pins the release a caller names", () => {
+    const { value } = dryRun(resolvePragmaVersion(SVELTE_PRAGMA_WEB_VERSION));
+
+    expect(SVELTE_PRAGMA_WEB_VERSION).toMatch(SEMVER);
+    expect(value.web).toBe(`^${SVELTE_PRAGMA_WEB_VERSION}`);
   });
 });

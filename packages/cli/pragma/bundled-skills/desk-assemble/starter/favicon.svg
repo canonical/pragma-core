@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Adoption tracker</title>
+  <style>
+    .track { fill: #c8c8c8; }
+    .moved { fill: #0e6e3a; }
+    @media (prefers-color-scheme: dark) {
+      .track { fill: #5a5a5a; }
+      .moved { fill: #5fd08e; }
+    }
+  </style>
+  <rect class="track" x="3" y="3" width="26" height="5" rx="1"/>
+  <rect class="track" x="3" y="10" width="26" height="5" rx="1"/>
+  <rect class="track" x="3" y="17" width="26" height="5" rx="1"/>
+  <rect class="track" x="3" y="24" width="26" height="5" rx="1"/>
+  <rect class="moved" x="3" y="3" width="26" height="5" rx="1"/>
+  <rect class="moved" x="3" y="10" width="18" height="5" rx="1"/>
+  <rect class="moved" x="3" y="17" width="11" height="5" rx="1"/>
+  <rect class="moved" x="3" y="24" width="4" height="5" rx="1"/>
+</svg>

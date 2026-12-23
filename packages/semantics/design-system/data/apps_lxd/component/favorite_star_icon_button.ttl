@@ -1,0 +1,16 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:apps_lxd.component.favorite_star_icon_button a ds:Component;
+    ds:name "FavoriteStarIconButton";
+    ds:summary "Used in LXD context switcher, which is a dropdown list of projects. When you star a project using the star icon button, it moves to the group of favorites at the top of the context switcher.";
+    ds:anatomyDsl "";
+    ds:anatomyClassic "https://www.figma.com/design/6ErBrUUcPiDstRBLZ7VZRx/27.04-LXD-Favorite-project?node-id=9530-3508";
+    ds:usage "https://www.figma.com/proto/6ErBrUUcPiDstRBLZ7VZRx/27.04-LXD-Favorite-project?node-id=9485-12828&p=f&viewport=341%2C-473%2C1.51&t=gchiUe83pCmObSx6-1&scaling=min-zoom&content-scaling=fixed&page-id=9478%3A5545\n\nPrototype above";
+    ds:guidelines "";
+    ds:tier ds:apps_lxd;
+    ds:changeLog [
+        a ds:ChangeLogEntry;
+        ds:timestamp "2026-11-27T00:00:00.000+01:00"
+    ].

@@ -6,9 +6,8 @@ ds:apps.component.file_tree a ds:Component;
     ds:name "FileTree";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps;
     ds:documentationStage ds:tag.triagedbacklog;
-    ds:hasSubcomponent ds:apps.subcomponent.file_tree-node.
+    ds:hasSubcomponent ds:apps.subcomponent.file_tree-search_box, ds:apps.subcomponent.file_tree-tree_view, ds:apps.subcomponent.file_tree-node.

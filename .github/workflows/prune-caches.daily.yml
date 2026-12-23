@@ -1,0 +1,17 @@
+name: Cache pruning (daily)
+
+on:
+  schedule:
+    - cron: "30 5 * * *"
+
+permissions: {}
+
+jobs:
+  prune:
+    name: Repository cache
+    # A called workflow's permissions are capped by its caller's.
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: ./.github/workflows/_prune-caches.yml

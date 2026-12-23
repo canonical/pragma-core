@@ -17,7 +17,7 @@ const accountSearchSchema: StandardSchemaV1<
 > = {
   "~standard": {
     version: 1,
-    vendor: "boilerplate",
+    vendor: "app",
     validate(value) {
       const record = value as Record<string, unknown>;
 
@@ -32,7 +32,7 @@ const loginSearchSchema: StandardSchemaV1<
 > = {
   "~standard": {
     version: 1,
-    vendor: "boilerplate",
+    vendor: "app",
     validate(value) {
       const record = value as Record<string, unknown>;
 

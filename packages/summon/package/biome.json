@@ -2,5 +2,16 @@
   "extends": ["@canonical/biome-config"],
   "files": {
     "includes": ["src", "*.json"]
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/templates/desk/desk.js"],
+      "javascript": {
+        "formatter": {
+          "quoteProperties": "preserve",
+          "trailingCommas": "none"
+        }
+      }
+    }
+  ]
 }

@@ -36,7 +36,7 @@ describe("Navigation component", () => {
       screen.getByRole("navigation", { name: "Main" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
-<% if (relay) { -%>
+<% if (demo && relay) { -%>
     expect(screen.getByRole("link", { name: "Catalog" })).toBeInTheDocument();
 <% } -%>
     expect(
@@ -54,7 +54,7 @@ describe("Navigation component", () => {
 
     // Links, the theme selector, and the locale selector itself re-translate…
     expect(screen.getByRole("link", { name: "Accueil" })).toBeInTheDocument();
-<% if (relay) { -%>
+<% if (demo && relay) { -%>
     expect(screen.getByRole("link", { name: "Catalogue" })).toBeInTheDocument();
 <% } -%>
     expect(
@@ -66,7 +66,7 @@ describe("Navigation component", () => {
     expect(
       screen.queryByRole("link", { name: "Home" }),
     ).not.toBeInTheDocument();
-    // …and the choice persists for the server's next negotiation.
+    // …and the choice persists for the next load's negotiation.
     expect(document.cookie).toContain("locale=fr");
     expect(document.documentElement.lang).toBe("fr");
     expect(document.documentElement.dir).toBe("ltr");

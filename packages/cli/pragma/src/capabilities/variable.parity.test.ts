@@ -25,16 +25,22 @@
  * `tokenGraph.shipped.exec.test.ts`.
  */
 
+import type {
+  LookupOutput,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  buildFixtureRuntime,
+  compilePack,
+  DEFAULT_PREFIX_MAP,
+  declaredLookups,
+  declaredStories,
+  distributionSource,
+  type PackPage,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compilePack } from "../kernel/packs/compile.js";
-import type { LookupOutput } from "../kernel/packs/resolveEntity.js";
-import { distributionSource, type PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { DEFAULT_PREFIX_MAP } from "../kernel/render/prefixes.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { declaredLookups, declaredStories } from "./distribution.js";
 
 const variablePack = declaredStories.get("variable");
 if (!variablePack) {
@@ -206,6 +212,11 @@ async function rows(
   return [...(await page(label, params)).rows];
 }
 
+/** Narrow a possibly-undefined string to a present one. */
+function isDefinedString(value: string | undefined): value is string {
+  return value !== undefined;
+}
+
 async function lookupAll(...names: string[]): Promise<LookupOutput> {
   return (await verb("lookup").run({ name: names }, rt)) as LookupOutput;
 }
@@ -236,7 +247,9 @@ describe("variable list — the platform names, and what they stand for (PROTECT
       "typography-weight-semi-bold",
       "typography-weight-semiBold",
     ]);
-    expect(names.some((name) => name.startsWith("--"))).toBe(false);
+    expect(
+      names.filter(isDefinedString).some((name) => name.startsWith("--")),
+    ).toBe(false);
   });
 
   it("reads the platform out of the IRI base rather than an assertion", async () => {
@@ -432,7 +445,7 @@ describe("variable chain — the transitive walk (PROTECTED)", () => {
 describe("variable — the name literal is the whole grammar (PROTECTED)", () => {
   it("every published name resolves through lookup, verbatim", async () => {
     const names = (await rows("list")).map((row) => row.name);
-    const out = await lookupAll(...names);
+    const out = await lookupAll(...names.filter(isDefinedString));
     expect(out.errors).toEqual([]);
     expect(out.results.map((r) => (r as { name: string }).name).sort()).toEqual(
       [...names].sort(),

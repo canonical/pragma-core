@@ -45,6 +45,14 @@ summon component react --component-path=src/components/Button --dry-run
 
 ### Svelte Component
 
+Generated Svelte components use plain Svelte with no SvelteKit runtime imports,
+so they work in both shareable component libraries (scaffolded with plain Svelte
+via `summon package --type=library --framework=svelte` in
+[`@canonical/summon-package`](../package/)) and standalone SvelteKit
+applications (scaffolded via `summon application/svelte` in
+[`@canonical/summon-application`](../application/)). Avoid introducing SvelteKit
+dependencies into shareable component packages.
+
 ```bash
 # Interactive
 summon component svelte
@@ -525,7 +533,7 @@ export const Default: Story = {
 
 ### Svelte CSF vs TypeScript Stories
 
-By default, Svelte components get `.stories.svelte` files using [Svelte CSF](https://github.com/storybookjs/addon-svelte-csf). Use `--use-ts-stories` for traditional TypeScript stories if you prefer.
+By default, Svelte components get `.stories.svelte` files using [Svelte CSF](https://github.com/storybookjs/addon-svelte-csf), which Storybook 11 builds into its Svelte frameworks: the stories import `defineMeta` from `@storybook/svelte-vite`, and the project needs no `@storybook/addon-svelte-csf`. Use `--use-ts-stories` for traditional TypeScript stories if you prefer.
 
 ---
 

@@ -45,7 +45,7 @@ The `packages` field was renamed to `packs`. A layer that still declares `packag
 
 ## Removed: `generators`
 
-The `generators` field was removed: it was accepted by the validator, layered, and read by nothing — the `create` verbs resolve their generators statically (they are imported by name, not looked up at run time), so declaring it changed only what `config show` printed. A layer that still declares it fails loudly at load with an error naming the removed field; delete it. Declared generators may return as a working feature in a later program.
+`generators` is not a config layer field: the generators the `create` verbs run are declared by the distribution itself, beside the loaders that import them from its own package. A global or project layer that declares it fails loudly at load with an error naming the field; delete it.
 
 ## Removed: `completion.caseSensitive`
 

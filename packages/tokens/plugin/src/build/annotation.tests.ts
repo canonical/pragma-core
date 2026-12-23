@@ -11,12 +11,12 @@ describe("annotateDeclarations", () => {
         type: "color",
         tier: "semantic",
         isPaired: false,
-        cssOutputFile: "modifiers.theme.css",
+        cssOutputFile: "modifiers.color.css",
       },
     };
     const cssOutputs = new Map([
       [
-        "modifiers.theme.css",
+        "modifiers.color.css",
         [":root {", "  --color-text: #111;", "}"].join("\n"),
       ],
     ]);
@@ -26,7 +26,7 @@ describe("annotateDeclarations", () => {
     expect(artifact["--color-text"].declarations).toEqual([
       {
         selector: ":root",
-        file: "modifiers.theme.css",
+        file: "modifiers.color.css",
         line: 1,
       },
     ]);
@@ -40,12 +40,12 @@ describe("annotateDeclarations", () => {
         type: "color",
         tier: "semantic",
         isPaired: false,
-        cssOutputFile: "modifiers.theme.css",
+        cssOutputFile: "modifiers.color.css",
       },
     };
     const cssOutputs = new Map([
       [
-        "modifiers.theme.css",
+        "modifiers.color.css",
         [
           "@media (prefers-color-scheme: dark) {",
           "  .dark {",
@@ -64,13 +64,13 @@ describe("annotateDeclarations", () => {
     expect(artifact["--color-text"].declarations).toEqual([
       {
         selector: ".dark",
-        file: "modifiers.theme.css",
+        file: "modifiers.color.css",
         line: 2,
         atRules: [{ name: "media", prelude: "(prefers-color-scheme: dark)" }],
       },
       {
         selector: ".light",
-        file: "modifiers.theme.css",
+        file: "modifiers.color.css",
         line: 6,
       },
     ]);
@@ -79,7 +79,7 @@ describe("annotateDeclarations", () => {
   it("ignores declarations for CSS variables missing from the artifact", () => {
     const artifact: Artifact = {};
     const cssOutputs = new Map([
-      ["modifiers.theme.css", ":root {\n  --color-text: #111;\n}"],
+      ["modifiers.color.css", ":root {\n  --color-text: #111;\n}"],
     ]);
 
     annotateDeclarations(artifact, cssOutputs);

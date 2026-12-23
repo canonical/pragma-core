@@ -1,0 +1,59 @@
+@prefix schema:  <https://schema.org/> .
+@prefix graphql: <https://pragma.canonical.com/graphql#> .
+
+# ═══════════════════════════════════════════════════════════════
+# HOW EACH RECORD ANSWERS ITS SLOTS
+# ═══════════════════════════════════════════════════════════════
+#
+# Every node answers the same eight questions: label, category, description,
+# facts, location, parent, status and version. A rule names, for a class, the
+# property that answers one of them. A rule on a class holds for its
+# subclasses unless a nearer class states its own, so the two rules on
+# schema:Thing cover every record.
+#
+# category needs no rule (it is the label of the record's class). facts are
+# the record's single-valued literal values other than its label and
+# description: today the first three by field name, and once the engine reads
+# shapes, in the order shapes.ttl gives them. A release date is a fact as well
+# as a product's version.
+#
+# A slot with no rule, or whose property a record lacks, is empty. That is
+# shown on purpose: a brand has only a label and a description; a product
+# has no location and no status; a product group inherits the product rules
+# but has neither property, so its parent and version are empty too.
+# ═══════════════════════════════════════════════════════════════
+
+# Label and description, for every record.
+schema:Thing
+    graphql:titleFrom   schema:name ;
+    graphql:commentFrom schema:description .
+
+# A product sits under the group it is a variant of, and is versioned by its
+# release date.
+schema:Product
+    graphql:parentFrom  schema:isVariantOf ;
+    graphql:versionFrom schema:releaseDate .
+
+# An offer sits under the product it offers, its status is its availability,
+# and its location is the regions where it can be taken up.
+schema:Offer
+    graphql:parentFrom   schema:itemOffered ;
+    graphql:statusFrom   schema:availability ;
+    graphql:locationFrom schema:eligibleRegion .
+
+# An organisation is located at its address.
+schema:Organization
+    graphql:locationFrom schema:address .
+
+# A review sits under the item it reviews, and its body is its description.
+# The rule on schema:Review is nearer than the one on schema:Thing, so it wins.
+schema:Review
+    graphql:parentFrom  schema:itemReviewed ;
+    graphql:commentFrom schema:reviewBody .
+
+# A rating is a value inside its review, not a record: it has no IRI, no page
+# and no slots of its own, and is shown inline wherever its review is.
+schema:Rating graphql:embeddable true .
+
+# The prefix the engine names Schema.org's types and fields with.
+<https://schema.org/> graphql:prefix "schema" .

@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "blocks",
+  "title": "Blocks",
+  "file": "blocks.html",
+  "rank": 50,
+  "kind": "shared",
+  "purpose": "Which parts of a view can use existing building blocks and which need local design.",
+  "filledFrom": "Product views, design-system guidance and implementations",
+  "empty": {
+    "headline": "No blocks mapped yet.",
+    "until": "Choose a view and compare its needs with the available building blocks."
+  }
+}

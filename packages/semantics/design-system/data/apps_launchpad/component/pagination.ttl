@@ -6,7 +6,6 @@ ds:apps_launchpad.component.pagination a ds:Component;
     ds:name "Pagination";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps_launchpad.

@@ -46,7 +46,7 @@ A url with a :param segment; the page takes the params it declares:
 Typed search parameters: add \`search: <a Standard Schema>\` to the route and read \`search\` in the page.
 
 In src/routes.tsx, put the route in a group() and list it in appRoutes:
-  import invoicesRoutes from "#domains/invoices/routes.js";
+  import invoicesRoutes from "./domains/invoices/routes.js";
   const [detail] = group(/* your wrapper() */, [invoicesRoutes.detail] as const);
   const appRoutes = { /* …the routes already listed */ detail } as const;`);
   });

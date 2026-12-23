@@ -6,7 +6,6 @@ ds:apps_workplace.component.org_chart a ds:Component;
     ds:name "OrgChart";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps_workplace.

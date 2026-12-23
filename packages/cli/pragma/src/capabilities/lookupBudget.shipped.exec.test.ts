@@ -21,21 +21,26 @@
  * list budget does it, for the reasons given there.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DETAIL_LEVELS, type DetailLevel } from "../constants.js";
-import { MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
+import type {
+  CapabilityModule,
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  DETAIL_LEVELS,
+  type DetailLevel,
+  declaredStories,
   GLOB_EXPANSION_CAP,
+  graphModule,
   type LookupOutput,
-} from "../kernel/packs/resolveEntity.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
-import { graphModule } from "./graph/index.js";
+  MAX_LIST_WINDOW,
+  storyModules,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The ceiling on ONE looked-up entity, in bytes, per level.
@@ -49,9 +54,13 @@ import { graphModule } from "./graph/index.js";
  * an expand does. Per noun, `summary` measured: token 548 (4,174 at
  * `detailed`), variable 393 (4,854), tier 101 (3,847), modifier 103 (203),
  * concept 763 (25,302), block 2,312 (70,097), standard 2,425 (6,622).
+ *
+ * **`summary` re-measured 2026-12-01:** the largest is now a block,
+ * ApplicationLayout, at 4,139 bytes, after the design-system data synced from
+ * Coda grew it. Same rule: × 1.5, rounded, 6,200.
  */
 const ENTITY_BUDGET_BYTES: Readonly<Record<DetailLevel, number>> = {
-  summary: 3_700,
+  summary: 6_200,
   standard: 38_000,
   detailed: 105_000,
 };
@@ -77,11 +86,16 @@ const GLOB_BUDGET_BYTES: Readonly<Record<"summary" | "detailed", number>> = {
  * ceiling records a size rather than enforcing a cut; `summary` and `standard`
  * are the levels the outbound cap holds (the global Button read 28,713 at
  * `standard` before it, 18,173 after).
+ *
+ * **`detailed` re-derived 2026-11-28**, on the snapshot shipped with v0.47.0:
+ * the largest block is now QueryBar at 190,395 bytes, 154,806 of them its 200
+ * inlined token bindings; × 1.5, rounded. `summary` and `standard` held, which
+ * is the outbound cap doing its work.
  */
 const INSPECT_BUDGET_BYTES: Readonly<Record<DetailLevel, number>> = {
   summary: 8_700,
   standard: 31_000,
-  detailed: 108_000,
+  detailed: 286_000,
 };
 
 /** Every noun with a lookup, derived from the config. */

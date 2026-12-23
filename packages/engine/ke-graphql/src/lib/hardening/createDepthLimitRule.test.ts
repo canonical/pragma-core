@@ -45,4 +45,29 @@ describe("createDepthLimitRule", () => {
     // node(1) name(2) => depth 2, within the limit.
     expect(depthErrors(`{ node { name ...Missing } }`, 2)).toHaveLength(0);
   });
+
+  it("measures fan-out fragment chains in linear time", () => {
+    // Ten spreads of the next fragment, eight fragments deep: re-expanding at
+    // every spread is 10^8 visits; remembered per fragment, it is 80.
+    const fragments = Array.from(
+      { length: 8 },
+      (_, i) =>
+        `fragment F${i} on Query { ${i === 7 ? "node { name }" : `...F${i + 1} `.repeat(10)} }`,
+    ).join(" ");
+    const started = performance.now();
+    expect(depthErrors(`{ ...F0 } ${fragments}`, 20)).toHaveLength(0);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("measures cyclic fan-out fragments in linear time", () => {
+    // Nine fragments in a ring, each spreading the next ten times.
+    const fragments = Array.from(
+      { length: 9 },
+      (_, i) =>
+        `fragment F${i} on Query { ${`...F${(i + 1) % 9} `.repeat(10)} }`,
+    ).join(" ");
+    const started = performance.now();
+    expect(() => depthErrors(`query { ...F0 } ${fragments}`, 20)).not.toThrow();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });

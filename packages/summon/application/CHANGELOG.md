@@ -3,6 +3,55 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+### Bug Fixes
+
+* **monorepo:** stops publishing source maps without their sources ([#343](https://github.com/canonical/pragma-core/issues/343)) ([4b078c2](https://github.com/canonical/pragma-core/commit/4b078c2319a6422e63453c9479ccd37e4d7d351b))
+
+### Features
+
+* **summon-application:** brings the Svelte application templates to pragma-web 0.51.0 ([#333](https://github.com/canonical/pragma-core/issues/333)) ([d9aa67f](https://github.com/canonical/pragma-core/commit/d9aa67f03c38c370d20f5f6b55d739c0e4715441))
+
+
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/summon-application
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Bug Fixes
+
+* **summon-application:** keeps spa-arm template comments accurate ([#232](https://github.com/canonical/pragma-core/issues/232)) ([479bf20](https://github.com/canonical/pragma-core/commit/479bf20f37d97a38c3aebc427b51789a73993f92))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/summon-application
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Features
+
+* **summon-application,pragma-cli:** brings the application templates up to date with the reference apps ([#259](https://github.com/canonical/pragma-core/issues/259)) ([7d365c8](https://github.com/canonical/pragma-core/commit/7d365c87ef2f8558eaac0aa1f7835f1bded0cd02))
+* **summon-application:** brings the React application templates to pragma-web 0.49.0 ([#290](https://github.com/canonical/pragma-core/issues/290)) ([de3c571](https://github.com/canonical/pragma-core/commit/de3c571cf7230d2108747d4c131f1f31547bbbfd))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+### Features
+
+* **summon-application,pragma-cli:** adds a Svelte application generator ([#239](https://github.com/canonical/pragma-core/issues/239)) ([c34122c](https://github.com/canonical/pragma-core/commit/c34122c202e5f5b45d7b4e1a8a6d36a942207685))
+
+
 # [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
 
 ### Bug Fixes

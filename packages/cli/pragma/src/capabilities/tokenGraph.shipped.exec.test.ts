@@ -29,22 +29,26 @@
  * would be a test of the wrong thing.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compileStoryModule } from "../kernel/packs/compile.js";
-import { MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
+import type {
+  CapabilityModule,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  compileStoryModule,
+  declaredLookups,
+  declaredStories,
   distributionSource,
   isNestedExpand,
+  MAX_LIST_WINDOW,
   type PackExpandSelect,
   type PackLookup,
   type PackPage,
-} from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredLookups, declaredStories } from "./distribution.js";
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SOURCE = distributionSource("pragma.conf.ts");
 

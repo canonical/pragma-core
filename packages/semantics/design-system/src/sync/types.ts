@@ -29,13 +29,7 @@ export interface EntryShape {
 
 /** The operation kind declared for a target entry (a hint; the diff verifies it). */
 export type OpKind =
-  | "keep"
-  | "move"
-  | "rename"
-  | "rename+retype"
-  | "retype"
-  | "merge"
-  | "create";
+  "keep" | "move" | "rename" | "rename+retype" | "retype" | "merge" | "create";
 
 /** One entry in the declarative target spec, keyed by Coda row id (`null` = new). */
 export interface TargetEntry {

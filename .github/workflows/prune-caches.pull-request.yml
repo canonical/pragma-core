@@ -1,0 +1,17 @@
+name: Cache pruning (pull request closed)
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  prune:
+    name: Repository cache
+    # A called workflow's permissions are capped by its caller's.
+    permissions:
+      actions: write
+      pull-requests: read
+      contents: read
+    uses: ./.github/workflows/_prune-caches.yml

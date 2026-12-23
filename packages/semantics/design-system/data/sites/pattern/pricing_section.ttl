@@ -6,7 +6,6 @@ ds:sites.pattern.pricing_section a ds:Pattern;
     ds:name "PricingSection";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:sites;

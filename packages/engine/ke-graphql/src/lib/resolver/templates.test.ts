@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { entityKey } from "../dataloader/index.js";
 import {
   type CompilerContext,
   type EntityValue,
@@ -34,8 +35,6 @@ const field = (over: Partial<MappedField>): MappedField =>
     list: false,
     resolverTemplate: "datatype",
     propertyUri: `${NS}p`,
-    shaclRequired: false,
-    nonNull: false,
     ...over,
   }) as MappedField;
 
@@ -51,14 +50,27 @@ const entity = (over: Partial<EntityValue>): EntityValue => ({
   ...over,
 });
 
+/** The IRI of a typed entity key. */
+const iriOf = (key: string): string => key.slice(key.indexOf("\u0000") + 1);
+
 /** Mock context whose loaders are plain spies. */
-const makeCtx = (over: Partial<CompilerContext> = {}): CompilerContext => {
+/**
+ * Context overrides: a test replaces one loader/map member at a time with a
+ * minimal stub carrying only the method the resolver under test calls. The
+ * members are typed loosely (`load`/`toGraphQL` functions) because they are
+ * not exercised in full — `makeCtx` supplies the rest of the real contract
+ * from its defaults.
+ */
+type CtxOverrides = Record<string, unknown>;
+
+const makeCtx = (over: CtxOverrides = {}): CompilerContext => {
   const warn = vi.fn();
   return {
     entityLoader: {
-      load: vi.fn(async (uri: string) => entity({ uri })),
-      loadMany: vi.fn(async (uris: string[]) =>
-        uris.map((uri) => entity({ uri })),
+      // Keys carry the type asked for (entityKey); the entity is the IRI's.
+      load: vi.fn(async (key: string) => entity({ uri: iriOf(key) })),
+      loadMany: vi.fn(async (keys: string[]) =>
+        keys.map((key) => entity({ uri: iriOf(key) })),
       ),
     },
     inverseLoader: { load: vi.fn(async () => [] as string[]) },
@@ -169,7 +181,9 @@ describe("createObjectSingularResolver", () => {
       {} as never,
     )) as EntityValue;
     expect(result.uri).toBe(`${NS}x`);
-    expect(ctx.entityLoader.load).toHaveBeenCalledWith(`${NS}x`);
+    expect(ctx.entityLoader.load).toHaveBeenCalledWith(
+      entityKey("String", `${NS}x`),
+    );
   });
 
   it("falls back to the declared inverse assertion", async () => {
@@ -178,7 +192,7 @@ describe("createObjectSingularResolver", () => {
     );
     const ctx = makeCtx({
       inverseLoader: { load: vi.fn(async () => [`${NS}back`]) },
-    } as Partial<CompilerContext>);
+    });
     const parent = entity({ uri: `${NS}thing`, triples: triples() });
     const result = (await resolve(
       parent,
@@ -196,7 +210,7 @@ describe("createObjectSingularResolver", () => {
     );
     const ctx = makeCtx({
       inverseLoader: { load: vi.fn(async () => [] as string[]) },
-    } as Partial<CompilerContext>);
+    });
     const parent = entity({ uri: `${NS}thing`, triples: triples() });
     expect(await resolve(parent, noArgs, ctx, {} as never)).toBeNull();
   });
@@ -259,7 +273,9 @@ describe("createObjectListResolver", () => {
       triples: triples([[`${NS}p`, [uri("zz:thing")]]]),
     });
     await resolve(parent, { first: 10 } as never, ctx, {} as never);
-    expect(ctx.entityLoader.loadMany).toHaveBeenCalledWith(["zz:thing"]);
+    expect(ctx.entityLoader.loadMany).toHaveBeenCalledWith([
+      entityKey("String", "zz:thing"),
+    ]);
   });
 
   it("orders the cursor window by codepoint, not by locale", async () => {
@@ -286,7 +302,7 @@ describe("createInverseResolver", () => {
     const resolve = createInverseResolver(field({}), `${NS}fwd`);
     const ctx = makeCtx({
       inverseLoader: { load: vi.fn(async () => [`${NS}b`]) },
-    } as Partial<CompilerContext>);
+    });
     const parent = entity({
       uri: `${NS}thing`,
       triples: triples([[`${NS}p`, [uri(`${NS}a`), lit("skip")]]]),
@@ -365,7 +381,7 @@ describe("createEmbeddedListResolver", () => {
     // falls back to the range typename.
     const ctx = makeCtx({
       nameMap: { toGraphQL: () => undefined },
-    } as Partial<CompilerContext>);
+    });
     const t = triples([[RDF_TYPE, [uri(`${NS}Unknown`), lit("ignored")]]]);
     const parent = entity({ triples: triples([[`${NS}p`, [blankVal(t)]]]) });
     const result = (await resolve(

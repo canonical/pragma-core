@@ -6,7 +6,6 @@ ds:global.component.segmented_control a ds:Component;
     ds:name "SegmentedControl";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;

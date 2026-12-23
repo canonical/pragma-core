@@ -6,7 +6,6 @@ ds:apps_portal.subcomponent.read_only_modal a ds:Subcomponent;
     ds:name "Read only modal";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:apps_portal.

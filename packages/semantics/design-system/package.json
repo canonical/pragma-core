@@ -4,12 +4,12 @@
   "types": "src/index.ts",
   "type": "module",
   "license": "LGPL-3.0",
-  "version": "0.47.0",
+  "version": "0.52.0",
   "bin": {
     "collect-implementations": "./src/collect-implementations.ts"
   },
   "scripts": {
-    "check": "bun run check:biome",
+    "check": "bun run check:biome && bun run check:ts",
     "check:fix": "bun run check:biome:fix && bun run check:ts",
     "check:biome": "biome check",
     "check:biome:fix": "biome check --write",
@@ -21,7 +21,7 @@
     "ds:list": "bun src/cli.ts list source.json",
     "ds:extract": "bun src/cli.ts extract source.json",
     "ds:transform": "bun src/cli.ts transform source.json",
-    "ds:sync": "bun src/cli.ts sync src/sync/form-roster.target.json",
+    "ds:sync": "bun src/cli.ts sync examples/form-roster.target.json",
     "build": "echo 'No build step: data/ and definitions/ are published as committed'",
     "generate:coda-types": "openapi-typescript https://coda.io/apis/v1/openapi.json -o src/providers/CodaProvider.types.generated.ts",
     "ds:anatomies": "bun src/cli.ts anatomies",
@@ -29,8 +29,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.14",
-    "@canonical/biome-config": "^0.47.0",
-    "@canonical/typescript-config": "^0.47.0",
+    "@canonical/biome-config": "^0.52.0",
+    "@canonical/ke": "^0.52.0",
+    "@canonical/typescript-config": "^0.52.0",
     "@types/bun": "latest",
     "@types/jsonld": "^1.5.15",
     "@types/n3": "^1.26.1",
@@ -43,8 +44,8 @@
     "vitest": "^5.0.0"
   },
   "dependencies": {
-    "@canonical/anatomy-dsl": "^0.47.0",
-    "@canonical/token-ontology": "^0.47.0",
+    "@canonical/anatomy-dsl": "^0.52.0",
+    "@canonical/token-ontology": "^0.52.0",
     "ajv": "^8.17.1",
     "jsonld": "^9.0.0",
     "n3": "^2.0.1",

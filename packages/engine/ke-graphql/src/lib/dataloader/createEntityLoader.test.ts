@@ -60,6 +60,28 @@ describe("createEntityLoader", () => {
     expect(calls).toBe(2);
   });
 
+  it("serves an entity of two equally specific types as the least IRI, in either order", async () => {
+    const classes = new Map([
+      [`${NS}Peer`, concreteClass(`${NS}Peer`)],
+      [`${NS}Special`, concreteClass(`${NS}Special`)],
+    ]);
+    for (const order of [
+      ["Special", "Peer"],
+      ["Peer", "Special"],
+    ]) {
+      const query: QueryFn = async () =>
+        construct(
+          order.map((type) => ({
+            subject: named(`${NS}thing`),
+            predicate: named(RDF_TYPE),
+            object: named(`${NS}${type}`),
+          })),
+        );
+      const loader = createEntityLoader(query, mappedFor(classes));
+      expect((await loader.load(`${NS}thing`))?.typename).toBe("Peer");
+    }
+  });
+
   it("ignores a quad whose subject is neither NamedNode nor BlankNode", async () => {
     // resolveTripleSet returns undefined for a Literal subject → skipped.
     const query: QueryFn = async () =>

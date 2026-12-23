@@ -2,8 +2,8 @@
  * PROTECTED — the shipped-entry `create` guard.
  *
  * Spawns the EMITTED entry the published package points at
- * (`node dist/src/bin.js`) and asserts every `create` noun writes a tree
- * BYTE-IDENTICAL to a source run of the same generator (`bun src/bin.ts …`).
+ * (`node dist/src/index.js`) and asserts every `create` noun writes a tree
+ * BYTE-IDENTICAL to a source run of the same generator (`bun src/index.ts …`).
  * The source run is the reference: it reads the `.ejs` templates from disk with
  * no indirection.
  *
@@ -43,8 +43,8 @@ import { describe, expect, it } from "vitest";
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../../..");
 const cliNextDir = join(repoRoot, "packages/cli/pragma");
-const sourceEntry = join(cliNextDir, "src/bin.ts");
-const shippedEntry = join(cliNextDir, "dist/src/bin.js");
+const sourceEntry = join(cliNextDir, "src/index.ts");
+const shippedEntry = join(cliNextDir, "dist/src/index.js");
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-shipped-"));
 
 // `dist/` is provisioned by `testing/perf/globalSetup.ts`, which re-emits it

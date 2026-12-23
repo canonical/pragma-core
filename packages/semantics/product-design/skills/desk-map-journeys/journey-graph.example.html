@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shared journeys · Adoption tracker</title>
+</head>
+<body>
+<main>
+  <h1>How is adoption progressing?</h1>
+  <desk-journey-map id="progress" label="Check progress">
+    <p>A steward and a project manager can both check a release.</p>
+    <ol><li>Find the release</li><li>Compare progress</li></ol>
+    <p>An app owner investigating a delay can join at the comparison.</p>
+    <ol><li>Compare progress</li><li>Identify the blocker</li></ol>
+  </desk-journey-map>
+  <!-- To use the graph, load the desk's full bundle once on this page. -->
+  <script>
+    const map = document.getElementById("progress")
+    map.jobs = ["Find the release", "Compare progress", "Identify the blocker"]
+    map.journeys = [
+      {id:"check", label:"Check a release", personas:["Steward","Project manager"],
+       steps:[{job:map.jobs[0]}, {job:map.jobs[1]}]},
+      {id:"delay", label:"Investigate a delay", persona:"App owner",
+       steps:[{job:map.jobs[1]}, {job:map.jobs[2]}]}
+    ]
+  </script>
+</main>
+</body>
+</html>

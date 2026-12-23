@@ -31,9 +31,9 @@ describe("resolveReferences", () => {
     expect(map.get("global")).toBe(`${NAMESPACES.ds}global`);
   });
 
-  it("should use Name as default key column", () => {
+  it("should use name as default key column", () => {
     const rows = [
-      { _codaId: "i-123", Name: "Test", uri: `${NAMESPACES.ds}test` },
+      { _codaId: "i-123", name: "Test", uri: `${NAMESPACES.ds}test` },
     ];
 
     const map = resolveReferences(rows, { uriTemplate: "{uri}" });

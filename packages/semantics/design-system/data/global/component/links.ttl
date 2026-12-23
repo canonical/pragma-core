@@ -6,7 +6,6 @@ ds:global.component.links a ds:Component;
     ds:name "Links";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global.

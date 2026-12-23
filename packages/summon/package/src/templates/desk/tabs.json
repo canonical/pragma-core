@@ -1,0 +1,114 @@
+[
+  {
+    "skill": "desk-map-journeys",
+    "id": "journeys",
+    "title": "Journeys",
+    "file": "journeys.html",
+    "rank": 10,
+    "kind": "shared",
+    "purpose": "Who uses the product, what they want to accomplish and which steps they share.",
+    "filledFrom": "People’s accounts, observed work and research",
+    "empty": {
+      "headline": "No journeys yet.",
+      "until": "Try describing a recent task from the first trigger to the result."
+    }
+  },
+  {
+    "skill": "desk-model-language",
+    "id": "language",
+    "title": "Language",
+    "file": "language.html",
+    "rank": 20,
+    "kind": "shared",
+    "purpose": "The words people use, the actions they can take and the signs that communicate meaning.",
+    "filledFrom": "Conversations, labels, gestures and feedback",
+    "empty": {
+      "headline": "No language examples yet.",
+      "until": "Start with a phrase people use or a sign they find confusing."
+    }
+  },
+  {
+    "skill": "desk-model-domains",
+    "id": "domain",
+    "title": "Domain",
+    "file": "domain.html",
+    "rank": 30,
+    "kind": "shared",
+    "purpose": "What exists in the product, how it changes and where people encounter it.",
+    "filledFrom": "Product vocabulary, behaviour and example journeys",
+    "empty": {
+      "headline": "No model yet.",
+      "until": "What has an identity of its own and what can change independently?"
+    }
+  },
+  {
+    "skill": "desk-model-settings",
+    "id": "settings",
+    "title": "Settings",
+    "file": "settings.html",
+    "rank": 40,
+    "kind": "shared",
+    "purpose": "What people can change, who controls each choice and how defaults apply.",
+    "filledFrom": "Preferences, policy and observed choices",
+    "empty": {
+      "headline": "No settings yet.",
+      "until": "Try a choice that two people would make differently."
+    }
+  },
+  {
+    "skill": "desk-map-blocks",
+    "id": "blocks",
+    "title": "Blocks",
+    "file": "blocks.html",
+    "rank": 50,
+    "kind": "shared",
+    "purpose": "Which parts of a view can use existing building blocks and which need local design.",
+    "filledFrom": "Product views, design-system guidance and implementations",
+    "empty": {
+      "headline": "No blocks mapped yet.",
+      "until": "Choose a view and compare its needs with the available building blocks."
+    }
+  },
+  {
+    "skill": "desk-draw-frames",
+    "id": "frames",
+    "title": "Frames",
+    "file": "frames.html",
+    "rank": 60,
+    "kind": "shared",
+    "purpose": "Views and states shown as stills, comparisons or playable interactions.",
+    "filledFrom": "Product examples, journeys and design decisions",
+    "empty": {
+      "headline": "No frames yet.",
+      "until": "Choose a moment to inspect or an interaction to play through."
+    }
+  },
+  {
+    "skill": "desk-run-studio",
+    "id": "studio",
+    "title": "Studio",
+    "file": "studio.html",
+    "rank": 70,
+    "kind": "method",
+    "purpose": "Open design questions explored through sketches, comparisons or working prototypes.",
+    "filledFrom": "Questions, observations and earlier explorations",
+    "empty": {
+      "headline": "No explorations yet.",
+      "until": "What would be easier to judge if you could see or try it?"
+    }
+  },
+  {
+    "skill": "desk-plan-ladder",
+    "id": "plan",
+    "title": "Plan",
+    "file": "plan.html",
+    "rank": 80,
+    "kind": "shared",
+    "purpose": "Delivery work, decisions and dependencies, with links to the changes in progress.",
+    "filledFrom": "Agreed scope, existing plans and pull requests",
+    "empty": {
+      "headline": "No plan yet.",
+      "until": "Start with an outcome and what stands between here and there."
+    }
+  }
+]

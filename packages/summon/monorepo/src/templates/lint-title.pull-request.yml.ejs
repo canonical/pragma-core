@@ -1,0 +1,87 @@
+# Checks a pull request's title and derives its type label from it.
+# Separate from the pull request checks, so editing a title does not rebuild and retest the code.
+name: Pull request title
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+
+# Every job states the access it needs; none is granted by default.
+permissions: {}
+
+jobs:
+  validate-pr-metadata:
+    name: Title follows the conventions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The scope of a title is the name of a workspace package, so the allowed
+      # scopes are read from the tree on every run rather than kept in a list:
+      # a pull request that adds a package may use the new name. The step only
+      # reads `package.json` files and executes nothing from the tree.
+      - name: Check out the workspace manifests
+        uses: <%- actions.checkout %>
+        with:
+          # Nothing in this job pushes, so the checkout keeps no credentials.
+          persist-credentials: false
+          fetch-depth: 1
+
+      # Every package the root `workspaces` globs match contributes its name
+      # without the `@canonical/` prefix, and `deps`, `monorepo`, `constitution`
+      # and `ci` are appended.
+      - name: Compute the allowed scopes from the workspace packages
+        id: scopes
+        uses: <%- actions.computeTitleScopes %>
+
+      - name: Check the title against the conventions
+        uses: <%- actions.semanticPullRequest %>
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          # The closed type vocabulary. Every entry has a label of the same
+          # name, applied by `apply-type-label` below, which manages the same
+          # list.
+          types: |
+            feat
+            fix
+            docs
+            refactor
+            chore
+            test
+            ci
+            revert
+          # The scope is required and is one of the names computed above. A
+          # title may carry several, comma-separated.
+          requireScope: true
+          scopes: ${{ steps.scopes.outputs.scopes }}
+
+  apply-type-label:
+    name: Type label matches the title
+    needs: validate-pr-metadata
+    runs-on: ubuntu-latest
+    # One run at a time per pull request: a newer run cancels an older one, so
+    # two quick retitles cannot each leave their own label behind. The newest
+    # run reconciles the whole managed set against the current title.
+    concurrency:
+      group: apply-type-label-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      pull-requests: write
+      # Creating a managed label that does not exist yet goes through the issues API.
+      issues: write
+    steps:
+      # The title is the source of truth: `feat(x): …` gets `feat`, and a `!`
+      # marker gets `breaking` alongside it. Labels the action manages are
+      # removed when the title stops implying them. The action reads nothing
+      # from the tree, so this job checks nothing out. Keep this workflow on
+      # `pull_request`: under `pull_request_target` a writable token would meet
+      # a pull request's own code.
+      - name: Derive the type label from the title
+        uses: <%- actions.applyTypeLabel %>
+        with:
+          github-token: ${{ github.token }}

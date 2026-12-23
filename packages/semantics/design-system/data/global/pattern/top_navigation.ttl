@@ -6,7 +6,6 @@ ds:global.pattern.top_navigation a ds:Pattern;
     ds:name "TopNavigation";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;
