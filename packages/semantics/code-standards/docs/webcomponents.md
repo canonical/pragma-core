@@ -207,7 +207,7 @@ customElements.define('dsButton', Button);
 
 **Identifier:** `cs:webcomponents.component.slots`
 
-Default to structured data APIs (typed props such as objects and arrays) instead of open content projection. Slots allow arbitrary light-DOM markup, making styling, layout guarantees, and semantic consistency harder to enforce. Only use slots when the consumer must provide real interactive/content nodes that cannot be expressed by the component's typed API. If a slot is required, it must be explicitly named and documented as part of a constrained contract (for example, named trigger/content slots), never as an unrestricted default slot. `::slotted()` can style only direct slotted children and cannot enforce full visual control, so tokenized props remain the primary customization mechanism.
+Default to structured data APIs (typed props such as objects and arrays) instead of open content projection. Slots allow arbitrary light-DOM markup, making styling, layout guarantees, and semantic consistency harder to enforce. Only use slots when the consumer must provide real interactive/content nodes that cannot be expressed by the component's typed API. If a slot is required, it must be explicitly named and documented as part of a constrained contract (for example, named trigger/content slots), never as an unrestricted default slot. A container that draws nothing of its own may take one unnamed slot. `::slotted()` can style only direct slotted children and cannot enforce full visual control, so tokenized props remain the primary customization mechanism.
 
 ### Do
 
@@ -244,6 +244,16 @@ When slot usage is unavoidable, expose only named slots with a strict contract a
 </ds-popover>
 
 <!-- Contract: only trigger/content named slots are accepted. -->
+```
+
+Give a container that only passes data to its children one unnamed slot. It draws nothing, so there is no styling or layout to protect.
+```typescript
+class ThemeScope extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).innerHTML = "<slot></slot>";
+  }
+}
 ```
 
 Define object-shape contracts and validate inputs at runtime for stable rendering and styling.
