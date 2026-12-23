@@ -6,7 +6,7 @@ Standards for css development.
 
 **Identifier:** `cs:css.animation.scroll_timeline`
 
-Use scroll-driven animations (`animation-timeline`, `scroll()`, `view()`) instead of scroll-event-driven animation logic. JavaScript scroll animations may be layered on as fallback when needed. See cs:ui_blocks.principles.scripting_progressive_enhancement.
+Use scroll-driven animations (`animation-timeline`, `scroll()`, `view()`) instead of scroll-event-driven animation logic. JavaScript scroll animations may be layered on as fallback when needed. See `cs:ui_blocks.principles.scripting_progressive_enhancement`.
 
 ### Do
 
@@ -110,6 +110,37 @@ Don't style internal elements without the component namespace.
 
 ---
 
+## Components own the box of their natives
+
+**Identifier:** `cs:css.component.native_box`
+
+Components that render native elements must declare their box model in CSS using tokens rather than relying on browser defaults or HTML attributes: set `margin: 0`, padding, width policy, and `::placeholder` on form controls (`input`, `button`, `select`, `textarea`); size replaced elements (`img`, `video`, `iframe`, `canvas`) and pad table cells in CSS so they render identically across browsers.
+
+### Do
+
+Declare margin, padding, sizing, and placeholder styles for native elements in CSS
+```css
+@layer ds.components.global {
+  .ds.input > input { margin: 0; padding: var(--input-padding); inline-size: 100%; }
+  .ds.avatar > img { inline-size: var(--avatar-size); block-size: var(--avatar-size); }
+  .ds.table :is(th, td) { padding: var(--table-cell-padding); }
+}
+```
+
+### Don't
+
+Decorate a native element while leaving its box or sizing to browser defaults or HTML attributes
+```css
+@layer ds.components.global {
+  /* Bad: omits margin, padding, width, and placeholder */
+  .ds.input > input { border: 1px solid var(--input-border-color); }
+  /* Bad: relies on HTML width/height attributes instead of CSS sizing */
+  .ds.avatar > img { border-radius: 50%; }
+}
+```
+
+---
+
 ## State attributes and modifier classes
 
 **Identifier:** `cs:css.component.states`
@@ -133,6 +164,146 @@ Use a class for a native state, `data-*` for a variant, or a state on a part
 .ds.button.disabled { /* ... */ }
 .ds.button[data-importance="primary"] { /* ... */ }
 .ds.data-table-resize-handle > .strip[data-mode="placing"] { /* ... */ }
+```
+
+---
+
+## No !important
+
+**Identifier:** `cs:css.declarations.important`
+
+Never use `!important`. Important declarations reverse cascade layer order—causing the lowest layer to beat every layer above it—so fix conflicts by placing rules in the right layer (`cs:css.layers.order`).
+
+### Do
+
+Resolve precedence with the right cascade layer instead of `!important`
+```css
+@layer ds.components.apps {
+  .ds.button.primary { background: var(--button-primary-background); }
+}
+```
+
+### Don't
+
+Use `!important`, which inverts layer precedence
+```css
+/* Bad: normalize !important outranks ds.components and app */
+@layer normalize {
+  .ds.button { background: var(--button-primary-background) !important; }
+}
+```
+
+---
+
+## No package-level resets
+
+**Identifier:** `cs:css.declarations.package_reset`
+
+Component packages must never reset elements they do not own (such as `*` or bare `ul, ol`). Layers arbitrate precedence, not selector reach, so a reset in a higher tier layer wipes styles from lower-tier components across the whole page. Style only your own `.ds` components, or target a specific lower-tier `.ds` component explicitly.
+
+### Do
+
+Scope box and spacing rules to your own components (or an explicitly named override)
+```css
+@layer ds.components.apps {
+  .ds.data-grid { margin: 0; }
+  .ds.button { padding: var(--data-grid-button-padding); }
+}
+```
+
+### Don't
+
+Ship universal or bare-element resets inside a component tier layer
+```css
+@layer ds.components.apps {
+  /* Bad: flattens padding on every global-tier component on the page */
+  * { margin: 0; padding: 0; }
+  ul, ol { margin: 0; padding: 0; }
+}
+```
+
+---
+
+## Component styles in ds.components
+
+**Identifier:** `cs:css.layers.components`
+
+Wrap each component stylesheet in its flat tier layer (`ds.components.global`, `ds.components.apps`, etc., using tier IDs—not context classes like `app`/`docs`). Sub-tier packages declare their flat layer first (`@layer ds.components.apps-lxd;`) so it appends above second-level tiers. Never write directly into `ds.components`, nest sub-tier names (`ds.components.apps.lxd`), or escalate specificity across tiers.
+
+### Do
+
+Wrap component sheets in their flat tier layer; declare sub-tier layers in the package CSS entry
+```css
+/* Sub-tier entry */
+@layer ds.components.apps-lxd;
+@import url("./Button/styles.css");
+
+/* Component sheet */
+@layer ds.components.apps-lxd {
+  .ds.button { padding: var(--button-padding); }
+}
+```
+
+### Don't
+
+Write directly into `ds.components`, nest sub-tier layers, or escalate selectors across tiers
+```css
+/* Bad: parent layer outranks its own nested sublayers */
+@layer ds.components { .ds.button { padding: 0; } }
+@layer ds.components.apps.lxd { .ds.button { padding: 4px; } }
+```
+
+---
+
+## Every rule in a named layer
+
+**Identifier:** `cs:css.layers.membership`
+
+Wrap every stylesheet rule—including `@keyframes` and `@property`—in a named `@layer` so unlayered rules never outrank the layer order (`cs:css.layers.order`). Layer uneditable vendor stylesheets at import (`@import url("…") layer(lib)`). Except: `@font-face`, shadow-DOM Lit stylesheets, and `@canonical/styles-debug` overlays stay unlayered.
+
+### Do
+
+Place vendor CSS in `lib`, application CSS in `app`, and `@keyframes` beside their layered rules
+```css
+@import url("@canonical/styles");
+@import url("./vendor/table.css") layer(lib);
+@layer app {
+  .report-summary { padding: var(--spacing-vertical-medium); }
+}
+```
+
+### Don't
+
+Leave style rules unlayered, where they override every layered rule regardless of specificity
+```css
+/* Bad: unlayered rule beats every @layer rule */
+.report-summary { padding: 0; }
+```
+
+---
+
+## One layer statement, first
+
+**Identifier:** `cs:css.layers.order`
+
+Declare the full layer order once, first, via `@canonical/styles/layers.css`: `normalize, ds.tokens, ds.reset, ds.typography, ds.modifiers, ds.surfaces, ds.states, ds.components, ds.components.global, ds.components.sites, ds.components.documentation, ds.components.stores, ds.components.apps, lib, app`. Applications import `@canonical/styles` before any component and write in `@layer app`; never open new top-level layers or attempt to reorder later.
+
+### Do
+
+Import `@canonical/styles` first in the app entry, then author app CSS in `@layer app`
+```typescript
+// src/client/entry.tsx — styles before any component import
+import "./styles/index.css"; // @import url("@canonical/styles") first
+import { App } from "./App.js";
+```
+
+### Don't
+
+Import components before the layer order, invent top-level layers, or try to reorder later
+```css
+/* Bad: custom top-level layer and futile reorder statement */
+@layer vendor { .chart { color: var(--color-text); } }
+@layer ds.components, ds.tokens;
 ```
 
 ---
@@ -230,7 +401,7 @@ Hide the only way to finish a task under the query
 
 **Identifier:** `cs:css.positioning.anchor`
 
-Prefer CSS anchor positioning (`anchor-name`, `position-anchor`, `anchor()`, and `position-try`) for tethered elements such as popovers, tooltips, and menus. Start from a resilient baseline and layer anchor positioning; JavaScript positioning libraries may be used as fallback when needed. See cs:ui_blocks.principles.scripting_progressive_enhancement.
+Prefer CSS anchor positioning (`anchor-name`, `position-anchor`, `anchor()`, and `position-try`) for tethered elements such as popovers, tooltips, and menus. Start from a resilient baseline and layer anchor positioning; JavaScript positioning libraries may be used as fallback when needed. See `cs:ui_blocks.principles.scripting_progressive_enhancement`.
 
 ### Do
 
@@ -250,11 +421,38 @@ window.addEventListener('scroll', () => reposition(tooltip, trigger));
 
 ---
 
+## Read a guaranteed value bare
+
+**Identifier:** `cs:css.properties.fallbacks`
+
+Read tokens guaranteed by the token layer bare (`var(--color-text)`), without a fallback value. Fallbacks fork the source of truth and hide missing or renamed tokens; bare reads fail visibly. Except: standalone stylesheets loadable outside `@canonical/styles` document their required custom properties in their file header instead of embedding private defaults.
+
+### Do
+
+Read guaranteed tokens bare; document required tokens in standalone headers
+```css
+@layer ds.reset {
+  :where(html) { color: var(--color-text); }
+}
+```
+
+### Don't
+
+Embed a raw fallback value for a token the composition guarantees
+```css
+@layer ds.reset {
+  /* Bad: hides renamed or unloaded --color-text behind a private copy */
+  :where(html) { color: var(--color-text, #111); }
+}
+```
+
+---
+
 ## Design tokens over raw values
 
 **Identifier:** `cs:css.properties.values`
 
-CSS properties must use design tokens for design decisions (see cs:styling.tokens.creation) and raw values for properties that are independent from design decisions, or "unthemable.
+CSS properties must use design tokens for design decisions (see `cs:styling.tokens.creation`) and raw values for properties that are independent from design decisions, or "unthemable.
 
 ### Do
 
@@ -480,7 +678,7 @@ Combine multiple modifiers or mix states with variants.
 
 **Identifier:** `cs:css.themes.activation`
 
-Theme tokens must be activated through CSS classes on container elements. See cs:styling.themes.definition for theme token structure.
+Theme tokens must be activated through CSS classes on container elements. See `cs:styling.themes.definition` for theme token structure.
 
 ### Do
 
