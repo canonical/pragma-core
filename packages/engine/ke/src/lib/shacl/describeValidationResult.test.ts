@@ -12,6 +12,7 @@ const result = (fields: Partial<ValidationResult> = {}): ValidationResult => ({
   component: `${SH}MinCountConstraintComponent`,
   severity: `${SH}Violation`,
   sourceShape: { termType: "BlankNode", value: "b0" },
+  sourceShapeId: "_:b0",
   messages: [],
   ...fields,
 });

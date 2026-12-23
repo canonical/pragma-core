@@ -54,11 +54,7 @@ export const RETIRED_MARKER = /\?$/;
 export const RETIRED_ROOT = /(^|[./])\$?root([./]|$)/;
 
 export type PrimitiveForm =
-  | "keyword"
-  | "number"
-  | "dimension"
-  | "color"
-  | "quoted";
+  "keyword" | "number" | "dimension" | "color" | "quoted";
 
 export type ValueElement =
   | { kind: "symbol"; text: string }

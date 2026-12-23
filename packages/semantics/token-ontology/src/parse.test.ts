@@ -75,11 +75,11 @@ describe("the strata hold what the populator reported", () => {
     // retired, so the observed-coverage draft omits that empty contract.
     [`${DT}Contract`, 9],
     [`${DT}Coordinate`, 35],
-    // 1,244 = 1,087 along mode, plus one channel routing per (channel x
-    // coordinate) pair the platform provisions — 157. Not 314: a routing
+    // 1,248 = 1,087 along mode, plus one channel routing per (channel x
+    // coordinate) pair the platform provisions — 161. Not 322: a routing
     // carries no value of its own, so there is nothing for a second row at
     // color.dark to hold, and the mode coordinate is off the node.
-    [`${DT}ResolvedValue`, 1244],
+    [`${DT}ResolvedValue`, 1248],
   ])("%s → %i", (cls, expected) => {
     expect(countOf(cls)).toBe(expected);
   });

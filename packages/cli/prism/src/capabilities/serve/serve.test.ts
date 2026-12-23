@@ -793,14 +793,26 @@ describe("serve — over a socket", () => {
     });
     const url = await ready;
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/graphql$/);
-    const ask = async (query: string) =>
-      (
+    const ask = async (
+      query: string,
+    ): Promise<{
+      data?: {
+        ontologies?: Array<{ prefix: string }>;
+        node?: { uri?: string } | null;
+      };
+    }> =>
+      (await (
         await fetch(url, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ query }),
         })
-      ).json();
+      ).json()) as {
+        data?: {
+          ontologies?: Array<{ prefix: string }>;
+          node?: { uri?: string } | null;
+        };
+      };
     expect(await ask("{ ontologies { prefix } }")).toEqual({
       data: { ontologies: [{ prefix: "schema" }] },
     });

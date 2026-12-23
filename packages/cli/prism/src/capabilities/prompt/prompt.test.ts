@@ -6,7 +6,7 @@ import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { listPromptSummaries } from "../../kernel/project/mcp/prompts/source.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
 import { resolveSources } from "../../kernel/runtime/resolveSources.js";
-import type { GlobalFlags } from "../../kernel/spec/types.js";
+import type { GlobalFlags } from "../../kernel/runtime/types.js";
 import {
   bootFixtureRuntime,
   type FixtureGraph,

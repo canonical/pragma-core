@@ -2107,9 +2107,9 @@ Made by the Canonical Webteam — https://canonical.com.`,
   },
   channel: "normal",
   detail: "standard",
-  // The ceiling on the MCP tool catalogue: 53 tools measured at about 9,587
+  // The ceiling on the MCP tool catalogue: 54 tools measured at about 9,806
   // estimated tokens. Raise it from measurement, as BUDGETS.md records.
-  catalogueBudget: 9600,
+  catalogueBudget: 9850,
   // What messages call the packs this distribution reads.
   packsLabel: "design-system packs",
   // What an agent is told about this graph when it connects: how tier scope
@@ -2272,17 +2272,35 @@ Made by the Canonical Webteam — https://canonical.com.`,
         paths: ["desk"],
         summary:
           "Start a desk: plain HTML pages, one tab per subject of a product's design.",
-        useWhen:
-          "when asked for one place to keep a product's design and its decisions",
-        example: { deskPath: "desk", name: "Adoption tracker" },
+        useWhen: "to document product design decisions",
+        example: { name: "Transit" },
         examples: [
           {
             args: 'create desk docs/desk --name "Adoption tracker"',
-            note: "Info, with journeys, domain, frames and studio, each empty and saying what fills it",
+            note: "Four files with pinned CDN reading tools. Use --plain for HTML and CSS only.",
           },
-          { args: "create desk desk --tabs journeys,domain,studio" },
+          { args: "create desk desk --tabs journeys,language,domain,studio" },
         ],
         output: { param: "deskPath" },
+      },
+      {
+        noun: "context",
+        paths: ["context"],
+        summary:
+          "Start a context repository with numbered topics and a collection of desks.",
+        useWhen: "to keep decisions, research and plans across multiple desks",
+        example: {
+          contextPath: "transit-context",
+          name: "Transit",
+          topic: "Route planning",
+        },
+        examples: [
+          {
+            args: 'create context transit-context --name "Transit" --topic "Route planning"',
+          },
+          { args: "create context product-context --local" },
+        ],
+        output: { param: "contextPath" },
       },
       {
         noun: "application",

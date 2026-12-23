@@ -59,6 +59,13 @@ export interface HarnessDefinition {
   readonly version: VersionRange;
   /** Which config band(s) this harness supports. */
   readonly scope: HarnessScope;
+  /**
+   * Whether a `both`-scoped harness must match at least one user-level signal
+   * (non-project-relative) before `listHarnessesForBand` admits it to the
+   * global band. Opt-in for the VS Code family because `.vscode/` is routinely
+   * committed to repositories for contributors who do not run VS Code.
+   */
+  readonly requiresUserSignalForGlobal?: boolean;
   readonly detect: readonly DetectionSignal[];
   readonly configPath: (projectRoot: string) => string;
   /**

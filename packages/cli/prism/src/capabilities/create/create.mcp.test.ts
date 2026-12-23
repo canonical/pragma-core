@@ -30,6 +30,9 @@ afterEach(async () => {
 
 /** Project the create module over MCP, serving from `dir`. */
 async function serve(dir: string) {
+  if (createModule === undefined) {
+    throw new Error("expected createModule to be declared");
+  }
   const mcp = await projectMcp([createModule], dir);
   cleanup = mcp.cleanup;
   return mcp;

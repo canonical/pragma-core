@@ -389,6 +389,21 @@ describe("the rendered package.json keeps Storybook out of production dependenci
         ),
       ).toEqual([]);
     });
+
+    it(`${label(combo)}: targets Storybook 11`, () => {
+      const manifest = manifestFor(combo);
+
+      expect(manifest.devDependencies.storybook).toMatch(/^\^11\./);
+      expect(manifest.devDependencies["@storybook/react-vite"]).toMatch(
+        /^\^11\./,
+      );
+      // Storybook 11 reads React props with the TypeScript API, which
+      // TypeScript 7 has only from 7.1.
+      expect(manifest.devDependencies.typescript).toMatch(/^\^7\.1\./);
+      // `storybook dev` no longer opens a browser, and warns about the
+      // removed `--no-open` flag.
+      expect(manifest.scripts.storybook).not.toContain("--no-open");
+    });
   }
 });
 

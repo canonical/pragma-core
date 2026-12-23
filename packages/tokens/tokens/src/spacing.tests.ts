@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parse } from "@terrazzo/parser";
+import { defineConfig, parse } from "@terrazzo/parser";
 import { describe, expect, it } from "vitest";
 
 const CANONICAL = join(import.meta.dirname, "../tokens/canonical");
@@ -95,7 +95,10 @@ const parsed = parse(
       src: readFileSync(RESOLVER, "utf8"),
     },
   ],
-  { skipLint: true },
+  {
+    config: defineConfig({}, { cwd: pathToFileURL(CANONICAL) }),
+    skipLint: true,
+  },
 );
 
 describe("product spacing resolver", () => {
@@ -129,10 +132,9 @@ describe("product spacing resolver", () => {
     for (const product of ["site", "docs", "app", "os"] as const) {
       const tokens = resolver.apply({ product });
       for (const id of SPACING_IDS.filter((id) => id.endsWith(".inline"))) {
-        expect(tokens[id].aliasChain, `${product}:${id}`).toHaveLength(1);
-        expect(tokens[id].aliasChain[0], `${product}:${id}`).toMatch(
-          /^dimension\.[0-9]+$/,
-        );
+        const chain = tokens[id].aliasChain;
+        expect(chain, `${product}:${id}`).toHaveLength(1);
+        expect(chain?.[0], `${product}:${id}`).toMatch(/^dimension\.[0-9]+$/);
       }
     }
   });

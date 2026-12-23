@@ -57,12 +57,13 @@ describe("printed formats strip control characters at the boundary (PROTECTED)",
   it("lists a hostile title clean in plain and llm, exact in JSON", async () => {
     const plain = await run("recipe list", {}, { format: "plain", llm: false });
     expect(plain.stdout).toContain("Toast]0;pwned[31m");
-    expect(hasUnsafe(plain.stdout)).toBe(false);
+    expect(hasUnsafe(plain.stdout ?? "")).toBe(false);
     const llm = await run("recipe list", {}, { format: "llm", llm: true });
     expect(llm.stdout).toContain("Toast");
-    expect(hasUnsafe(llm.stdout)).toBe(false);
+    expect(hasUnsafe(llm.stdout ?? "")).toBe(false);
     const json = await run("recipe list", {}, { format: "json", llm: false });
-    expect(JSON.stringify(JSON.parse(json.stdout))).toContain(
+    expect(json.stdout).toBeDefined();
+    expect(JSON.stringify(JSON.parse(json.stdout ?? ""))).toContain(
       "\\u001b]0;pwned",
     );
   });

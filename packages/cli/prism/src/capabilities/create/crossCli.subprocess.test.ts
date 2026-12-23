@@ -96,7 +96,7 @@ function prism(args: readonly string[], cwd: string): Spawned {
 /** Run the summon bin over the example's generators in `cwd`. */
 function summon(args: readonly string[], cwd: string): Spawned {
   // Colour off, as the program's runs: help pages are parsed as plain bytes.
-  const env = { ...process.env, NO_COLOR: "1" };
+  const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: "1" };
   delete env.FORCE_COLOR;
   const result = spawnSync(
     "bun",

@@ -470,11 +470,47 @@ pragma create component react src/components/Button  # React component with test
 pragma create component svelte src/lib/Card --dry-run  # preview the files without writing
 ```
 
+### pragma create context
+
+Start a context repository with numbered topics and a collection of desks.
+
+Use to keep decisions, research and plans across multiple desks.
+
+```
+pragma create context [context-path] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[context-path]` | no | Context directory. (default: my-product-context) |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | Collection name. (default: My product) |
+| `--topic` | `<string>` | First topic. (default: Product foundations) |
+| `--plain` | — | Use local HTML and CSS only. (default: false) |
+| `--local` | — | Use npm-installed reading tools. (default: false) |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `create_context` tool.
+
+**Examples**
+
+```bash
+pragma create context transit-context --name "Transit" --topic "Route planning"
+pragma create context product-context --local
+```
+
 ### pragma create desk
 
 Start a desk: plain HTML pages, one tab per subject of a product's design.
 
-Use when asked for one place to keep a product's design and its decisions.
+Use to document product design decisions.
 
 ```
 pragma create desk [desk-path] [options]
@@ -491,7 +527,9 @@ pragma create desk [desk-path] [options]
 | Flag | Value | Description |
 | --- | --- | --- |
 | `--name` | `<string>` | Product name. (default: My product) |
-| `--tabs` | `<value...>` | Tabs to start with (Info is always first). |
+| `--tabs` | `<value...>` | Tabs after Info. |
+| `--plain` | — | Use local HTML and CSS only. (default: false) |
+| `--local` | — | Use npm-installed reading tools. (default: false) |
 
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
@@ -500,8 +538,8 @@ pragma create desk [desk-path] [options]
 **Examples**
 
 ```bash
-pragma create desk docs/desk --name "Adoption tracker"  # Info, with journeys, domain, frames and studio, each empty and saying what fills it
-pragma create desk desk --tabs journeys,domain,studio
+pragma create desk docs/desk --name "Adoption tracker"  # Four files with pinned CDN reading tools. Use --plain for HTML and CSS only.
+pragma create desk desk --tabs journeys,language,domain,studio
 ```
 
 ### pragma create package

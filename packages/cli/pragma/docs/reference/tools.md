@@ -185,9 +185,27 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
+### create_context
+
+Use to keep decisions, research and plans across multiple desks. Example: create_context { contextPath: "transit-context", name: "Transit", topic: "Route planning" }.
+
+Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contextPath` | string | no | Context directory. (default: my-product-context) |
+| `name` | string | no | Collection name. (default: My product) |
+| `topic` | string | no | First topic. (default: Product foundations) |
+| `plain` | boolean | no | Use local HTML and CSS only. (default: false) |
+| `local` | boolean | no | Use npm-installed reading tools. (default: false) |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
+
 ### create_desk
 
-Use when asked for one place to keep a product's design and its decisions. Example: create_desk { deskPath: "desk", name: "Adoption tracker" }.
+Use to document product design decisions. Example: create_desk { name: "Transit" }.
 
 Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 
@@ -197,7 +215,9 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | --- | --- | --- | --- |
 | `deskPath` | string | no | Desk directory. (default: desk) |
 | `name` | string | no | Product name. (default: My product) |
-| `tabs` | string[] | no | Tabs to start with (Info is always first). |
+| `tabs` | string[] | no | Tabs after Info. |
+| `plain` | boolean | no | Use local HTML and CSS only. (default: false) |
+| `local` | boolean | no | Use npm-installed reading tools. (default: false) |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 

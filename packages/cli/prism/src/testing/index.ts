@@ -151,6 +151,7 @@ export {
   INSTRUCTIONS_MAX_CHARS,
 } from "../kernel/project/mcp/instructions.js";
 export {
+  compactName,
   compactUri,
   DEFAULT_PREFIX_MAP,
 } from "../kernel/render/index.js";

@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { explicitAnswersComplete } from "@canonical/summon-core/projection";
 import { dryRun, dryRunWith } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json" with { type: "json" };
@@ -33,12 +34,12 @@ const files = (input: DeskAnswers): Map<string, string> =>
       .map((e) => [e.path, e.content]),
   );
 
-/** The list at the top of a desk.js: plain JSON between `window.desk =` and the closing `};`. */
-const LIST = /^window\.desk = (\{[\s\S]*?\n\});$/m;
+/** The list at the top of a desk.js: plain JSON between `const desk =` and the closing `};`. */
+const LIST = /^const desk = (\{[\s\S]*?\n\});$/m;
 const listOf = (script: string) =>
   JSON.parse(LIST.exec(script)?.[1] ?? "{}") as {
     name: string;
-    tabs: { id: string; file: string; skill?: string }[];
+    navigationItems: { key: string; url: string }[];
     archive: unknown[];
   };
 
@@ -71,89 +72,33 @@ describe("desk generator", () => {
     expect(generator.meta.version).toBe(pkg.version);
   });
 
-  it("asks for the directory as a positional answer, then the name and the tabs", () => {
+  it("asks for the directory as a positional answer, then the name, tabs and optional components", () => {
     expect(generator.prompts.map((p) => p.name)).toEqual([
       "deskPath",
       "name",
       "tabs",
+      "plain",
+      "local",
     ]);
     const deskPath = generator.prompts.find((p) => p.name === "deskPath");
     expect(deskPath?.positional).toBe(true);
     const tabs = generator.prompts.find((p) => p.name === "tabs");
     expect(tabs?.choices?.map((c) => c.value)).toEqual([
       "journeys",
+      "language",
       "domain",
       "settings",
       "blocks",
       "frames",
-      "motion",
-      "signage",
-      "ladder",
       "studio",
+      "plan",
     ]);
   });
 
   it("refuses an empty product name", () => {
     const name = generator.prompts.find((p) => p.name === "name");
     expect(name?.validate?.("  ")).toBe("Product name is required");
-    expect(name?.validate?.("Idioma")).toBe(true);
-  });
-
-  it("writes plain files only, and runs nothing", () => {
-    const written = files(answers());
-    expect([...written.keys()].sort()).toEqual([
-      "desk/README.md",
-      "desk/desk.css",
-      "desk/desk.js",
-      "desk/domain.html",
-      "desk/index.html",
-      "desk/journeys.html",
-      "desk/studio.html",
-    ]);
-    const { effects } = dryRunWith(
-      generator.generate(answers()),
-      new Map([["Exists", () => false]]),
-    );
-    expect(effects.filter((e) => e._tag === "Exec")).toEqual([]);
-  });
-
-  it("lists Info first and the chosen tabs in the order their ranks give", () => {
-    const list = listOf(files(answers()).get("desk/desk.js") ?? "");
-    expect(list.name).toBe("Adoption tracker");
-    expect(list.tabs.map((tab) => [tab.id, tab.skill])).toEqual([
-      ["info", undefined],
-      ["journeys", "desk-map-journeys"],
-      ["domain", "desk-model-domains"],
-      ["studio", "desk-run-studio"],
-    ]);
-    expect(list.archive).toEqual([]);
-  });
-
-  it("gives every tab in the list a page that draws the tabs and names itself", () => {
-    const written = files(
-      answers({
-        tabs: [
-          "journeys",
-          "domain",
-          "settings",
-          "blocks",
-          "frames",
-          "motion",
-          "signage",
-          "ladder",
-          "studio",
-        ],
-      }),
-    );
-    for (const tab of listOf(written.get("desk/desk.js") ?? "").tabs) {
-      const html = written.get(`desk/${tab.file}`) ?? "";
-      expect(html, tab.file).toContain(
-        '<nav class="desk-nav" aria-label="Tabs" data-desk-nav></nav>\n<script src="desk.js"></script>',
-      );
-      expect(html, tab.file).toContain(
-        `<header data-desk-tab="${tab.id}" data-desk-state="empty"`,
-      );
-    }
+    expect(name?.validate?.("Todo")).toBe(true);
   });
 
   it("starts every tab empty, with the words its skill declares", () => {
@@ -161,7 +106,8 @@ describe("desk generator", () => {
     const declared = JSON.parse(
       readFileSync(path.join(skills, "desk-draw-frames", "tab.json"), "utf-8"),
     );
-    expect(frames).toContain('data-desk-skill="desk-draw-frames"');
+    expect(frames).toContain("<dt>Skill</dt><dd><code>desk-draw-frames</code>");
+    expect(frames).toContain("<dt>Sources</dt><dd>");
     const text = read(frames ?? "");
     expect(text).toContain(declared.purpose);
     expect(text).toContain(declared.empty.headline);
@@ -169,50 +115,34 @@ describe("desk generator", () => {
     expect(text).toContain("<title>Adoption tracker · Frames</title>");
   });
 
-  it("names the product in Info and the README, and lists every tab with what it is for", () => {
-    const written = files(answers());
-    const index = written.get("desk/index.html") ?? "";
-    expect(index).toContain("<h1>Adoption tracker</h1>");
-    expect(index).toContain('<a href="journeys.html">Journeys</a>');
-    expect(index).toContain('<a href="studio.html">Studio</a>');
-    expect(written.get("desk/README.md")).toContain(
-      "---\ntitle: Adoption tracker desk\n---",
-    );
-  });
-
-  it("explains in the README how to work on the desk, and every skill that fills a tab", () => {
-    const readme = files(answers({ tabs: ["journeys"] })).get("desk/README.md");
-    expect(readme).toContain(
-      "Open `index.html` in a browser, straight from disk.",
-    );
-    expect(readme).toContain("Add it to the list at the top of `desk.js`");
-    for (const skill of [
-      "desk-map-journeys",
-      "desk-model-domains",
-      "desk-model-settings",
-      "desk-map-blocks",
-      "desk-draw-frames",
-      "desk-animate-frames",
-      "desk-design-signage",
-      "desk-plan-ladder",
-      "desk-run-studio",
-      "desk-assemble",
-    ]) {
-      expect(readme).toContain(`| \`${skill}\` |`);
-    }
-    // Markdown, not HTML: words are written as they are.
-    expect(readme).toContain("The product's views drawn in real HTML");
-  });
-
-  it("starts the studio with its proposed rules, which the page then owns", () => {
-    const written = files(answers());
-    const studio = written.get("desk/studio.html") ?? "";
-    expect(studio).toContain("<h2>The rules of this tab</h2>");
-    expect(read(studio)).toContain(
-      "A closed or replaced round is never redrawn.",
-    );
-    expect(written.get("desk/journeys.html")).not.toContain("data-desk-rules");
-  });
+  it.each([{}, { plain: true }, { local: true }])(
+    "keeps reading order, ownership and links across delivery modes %j",
+    (mode) => {
+      const written = files(
+        answers({
+          ...mode,
+          tabs: ["plan", "domain", "frames", "language", "studio", "language"],
+        }),
+      );
+      const tabs = ["language", "domain", "frames", "studio", "plan"];
+      const home = written.get("desk/index.html") ?? "";
+      expect(
+        [...home.matchAll(/<tr><td><a href="([a-z]+).html"/g)].map((m) => m[1]),
+      ).toEqual(tabs);
+      for (const id of tabs) {
+        const page = written.get("desk/" + id + ".html") ?? "";
+        expect(page).toContain('<a href="index.html">');
+        expect(page).not.toContain("data-desk-rules");
+        expect(page).not.toContain("<%");
+      }
+      expect(written.get("desk/language.html")).toContain(
+        "desk-model-language",
+      );
+      expect(written.get("desk/plan.html")).toContain("desk-plan-ladder");
+      expect(written.has("desk/motion.html")).toBe(false);
+      expect(written.has("desk/signage.html")).toBe(false);
+    },
+  );
 
   it("takes a numbered folder name as given", () => {
     const written = files(answers({ deskPath: "exhibits/03.desk" }));
@@ -237,6 +167,74 @@ describe("desk generator", () => {
   });
 });
 
+describe("optional local components", () => {
+  it("keeps fully specified invocations noninteractive", () => {
+    expect(explicitAnswersComplete(generator.prompts, { ...answers() })).toBe(
+      true,
+    );
+    expect(files(answers()).get("desk/index.html")).not.toContain("vendor/");
+  });
+  it("generates four files with explicit components and a shared SVG", () => {
+    const written = files(answers({ tabs: [] }));
+    expect([...written.keys()].sort()).toEqual([
+      "desk/desk.css",
+      "desk/desk.js",
+      "desk/favicon.svg",
+      "desk/index.html",
+    ]);
+    const html = written.get("desk/index.html");
+    for (const part of [
+      'rel="icon"',
+      'src="favicon.svg"',
+      'src="desk.js"',
+      "<desk-menu",
+      "<desk-breadcrumbs",
+      "<desk-grid-toggle",
+      "<desk-font-selector",
+      "<desk-color-mode",
+      "/src/desk.css",
+      "/dist/reading.js",
+      "cdn.jsdelivr.net",
+    ])
+      expect(html).toContain(part);
+  });
+  it("declares the selected pages once in rank order", () => {
+    const written = files(answers());
+    expect(written.get("desk/desk.js")).toContain(
+      'menu.storageKey = "navigation:" + menu.base',
+    );
+    const items = listOf(written.get("desk/desk.js") ?? "").navigationItems;
+    expect(items.map((i) => i.key)).toEqual([
+      "info",
+      "journeys",
+      "domain",
+      "studio",
+    ]);
+    for (const item of items)
+      expect(written.get("desk/" + item.url)).toContain(
+        "<dt>Status</dt><dd><strong>Empty</strong>",
+      );
+  });
+  it("offers plain pages with working local navigation", () => {
+    const written = files(answers({ plain: true }));
+    expect(written.has("desk/desk.js")).toBe(false);
+    for (const [name, html] of written)
+      if (name.endsWith(".html")) {
+        expect(html).toContain('href="journeys.html"');
+        expect(html).not.toMatch(/<script|<desk-|https:/);
+      }
+  });
+  it("pins local assets without vendoring and rejects conflicting modes", () => {
+    const written = files(answers({ local: true }));
+    expect(written.get("desk/index.html")).toContain(
+      "node_modules/@canonical/lit-desk/dist/reading.js",
+    );
+    expect(written.get("desk/package.json")).toContain("@canonical/styles");
+    expect(() => files(answers({ plain: true, local: true }))).toThrow(
+      /either/,
+    );
+  });
+});
 describe("the desk's files", () => {
   it("styles every page as the starter does, byte for byte", () => {
     expect(readFileSync(path.join(templates, "desk.css"), "utf-8")).toBe(
@@ -245,18 +243,6 @@ describe("the desk's files", () => {
         "utf-8",
       ),
     );
-  });
-
-  it("draws the tabs with the starter's desk.js, only its list replaced", () => {
-    const starter = readFileSync(
-      path.join(skills, "desk-assemble", "starter", "desk.js"),
-      "utf-8",
-    );
-    expect(readFileSync(path.join(templates, "desk.js"), "utf-8")).toBe(
-      starter,
-    );
-    const written = files(answers()).get("desk/desk.js") ?? "";
-    expect(written.replace(LIST, "")).toBe(starter.replace(LIST, ""));
   });
 
   it("declares each tab as its skill's tab.json does", () => {
@@ -269,6 +255,6 @@ describe("the desk's files", () => {
       );
       expect(tab, skill).toEqual(declared);
     }
-    expect(tabs).toHaveLength(9);
+    expect(tabs).toHaveLength(8);
   });
 });

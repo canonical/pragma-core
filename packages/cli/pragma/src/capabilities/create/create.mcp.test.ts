@@ -28,6 +28,11 @@ import {
 } from "@canonical/prism-cli/testing";
 import { afterEach, describe, expect, it } from "vitest";
 
+if (createModule === undefined) {
+  throw new Error("expected createModule to be declared");
+}
+const declaredCreateModule = createModule;
+
 const FLAGS: GlobalFlags = {
   llm: false,
   autoLlm: false,
@@ -46,7 +51,7 @@ afterEach(async () => {
 describe("pragma's create over MCP (PROTECTED)", () => {
   it("schemas DERIVE from the prompts: framework is a required enum with no default; application args are the bare prompt names (L-CIS)", async () => {
     const dir = freshCwd();
-    const mcp = await projectMcp([createModule], dir);
+    const mcp = await projectMcp([declaredCreateModule], dir);
     cleanup = mcp.cleanup;
     const tools = await mcp.listTools();
 
@@ -95,7 +100,7 @@ describe("pragma's create over MCP (PROTECTED)", () => {
     const prev = process.cwd();
     process.chdir(dir);
     try {
-      const mcp = await projectMcp([createModule], dir);
+      const mcp = await projectMcp([declaredCreateModule], dir);
       cleanup = mcp.cleanup;
       const args = {
         framework: "svelte",
@@ -161,7 +166,7 @@ describe("create page (PROTECTED)", () => {
     mkdirSync(join(dir, "src/routes"), { recursive: true });
     writeFileSync(join(outside, "+page.svelte"), "<h1>Outside</h1>");
     symlinkSync(outside, join(dir, "src/routes/invoices"));
-    const mcp = await projectMcp([createModule], dir);
+    const mcp = await projectMcp([declaredCreateModule], dir);
     cleanup = mcp.cleanup;
     const result = await mcp.callTool("create_page", {
       framework: "svelte",
@@ -189,7 +194,7 @@ describe("create page (PROTECTED)", () => {
     const prev = process.cwd();
     process.chdir(dir);
     try {
-      const mcp = await projectMcp([createModule], dir);
+      const mcp = await projectMcp([declaredCreateModule], dir);
       cleanup = mcp.cleanup;
 
       const planned = await mcp.callTool("create_page", {
@@ -228,7 +233,7 @@ describe("create page (PROTECTED)", () => {
     const prev = process.cwd();
     process.chdir(dir);
     try {
-      const mcp = await projectMcp([createModule], dir);
+      const mcp = await projectMcp([declaredCreateModule], dir);
       cleanup = mcp.cleanup;
       const mcpResult = await mcp.callTool("create_page", {
         pagePath: "invoices/detail",
@@ -318,7 +323,7 @@ describe("create page (PROTECTED)", () => {
     const prev = process.cwd();
     process.chdir(dir);
     try {
-      const mcp = await projectMcp([createModule], dir);
+      const mcp = await projectMcp([declaredCreateModule], dir);
       cleanup = mcp.cleanup;
       const result = await mcp.callTool("create_page", {
         pagePath: "invoices/detail",

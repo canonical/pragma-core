@@ -949,6 +949,35 @@ describe("doctor — the lsp row's per-editor provenance", () => {
     expect(lsp?.remedy).toBeUndefined();
   });
 
+  it("the pass headline names only the editors that carry the extension", async () => {
+    const stubDir = tmp("pragma-doctor-mixed-");
+    writeFileSync(join(stubDir, "codium"), "");
+    process.env.PATH = stubDir;
+    mkdirSync(
+      join(
+        process.env.HOME as string,
+        ".vscode-oss",
+        "extensions",
+        "example.recipes-lsp-extension-1.2.3",
+      ),
+      { recursive: true },
+    );
+    // VS Code found by its configuration directory alone: no CLI, no copy.
+    mkdirSync(join(process.env.XDG_CONFIG_HOME as string, "Code", "User"), {
+      recursive: true,
+    });
+
+    const lsp = await lspRow();
+    expect(lsp?.status).toBe("pass");
+    expect(lsp?.detail).toBe("installed in VSCodium");
+    expect(lsp?.detail).not.toContain("VS Code");
+    expect(lsp?.items?.map((i) => [i.label, i.status])).toEqual([
+      ["VS Code", "skip"],
+      ["VSCodium", "pass"],
+    ]);
+    expect(lsp?.items?.[0]?.detail).toContain("no command-line launcher");
+  });
+
   it("no editor anywhere is a skip naming every place that was looked", async () => {
     process.env.PATH = tmp("pragma-doctor-empty-path-");
     const lsp = await lspRow();
@@ -1016,5 +1045,42 @@ describe("doctor — an unwritable MCP location", () => {
 
     expect(mcp?.detail).toBe("registered in 1 of 1 config files");
     expect(mcp?.items?.filter((i) => i.status === "skip")).toHaveLength(1);
+  });
+});
+
+describe("doctor — global mcp skip distinguishes nothing detected from no global location", () => {
+  it("reports today's wording when no AI harness was detected", async () => {
+    const rows = await scopedChecks(
+      bootRuntime(FLAGS, tmp("pragma-doctor-proj-")),
+      BIN_NAME,
+    );
+    const mcp = rows.find((r) => r.name === "mcp" && r.scope === "global");
+    expect(mcp?.status).toBe("skip");
+    expect(mcp?.detail).toBe(
+      "no AI harness on this machine keeps a global config",
+    );
+  });
+
+  it("names a single detected harness that keeps no per-user config here", async () => {
+    const cwd = tmp("pragma-doctor-proj-");
+    mkdirSync(join(cwd, ".vscode"), { recursive: true });
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
+    const mcp = rows.find((r) => r.name === "mcp" && r.scope === "global");
+    expect(mcp?.status).toBe("skip");
+    expect(mcp?.detail).toBe(
+      "detected VS Code — keeps no per-user config here",
+    );
+  });
+
+  it("names multiple detected harnesses when none keeps a per-user config here", async () => {
+    const cwd = tmp("pragma-doctor-proj-");
+    mkdirSync(join(cwd, ".vscode"), { recursive: true });
+    mkdirSync(join(cwd, ".roo"), { recursive: true });
+    const rows = await scopedChecks(bootRuntime(FLAGS, cwd), BIN_NAME);
+    const mcp = rows.find((r) => r.name === "mcp" && r.scope === "global");
+    expect(mcp?.status).toBe("skip");
+    expect(mcp?.detail).toBe(
+      "detected Roo Code, VS Code — none keeps a per-user config here",
+    );
   });
 });

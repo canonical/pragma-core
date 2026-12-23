@@ -44,10 +44,10 @@ import {
   firstLspBlock,
   firstMcpBlock,
   installableEditors,
+  installedEditorNames,
   LSP_SKIP_REMEDY,
   type LspDetection,
   lspBlockReason,
-  lspEditorNames,
   lspSkipReason,
   type McpDetection,
   mcpBlockReason,
@@ -63,7 +63,7 @@ import {
   type Roots,
   shortenPath,
 } from "../../setup/plan.js";
-import { MCP_NO_LOCATION } from "../../setup/targets.js";
+import { mcpNoLocationDetail } from "../../setup/targets.js";
 import type { CheckItem, CheckResult, Scope } from "../types.js";
 import { checkShellCompletions } from "./checkShellCompletions.js";
 import {
@@ -169,9 +169,12 @@ const lspHealth = (d: LspDetection, roots: Roots): Health => {
       remedy: block.remedy,
     };
   }
+  // Only the editors that carry it. Nothing installable does not mean every
+  // found editor is installed: one found by its user directory alone is
+  // neither, and naming it here contradicted its own item a line below.
   return {
     status: "pass",
-    detail: `installed in ${lspEditorNames(d).join(", ")}`,
+    detail: `installed in ${installedEditorNames(d).join(", ")}`,
     items,
   };
 };
@@ -189,7 +192,7 @@ async function mcpHealth(
   roots: { global: string; project: string },
 ): Promise<Health> {
   if (d.groups.length === 0) {
-    return { status: "skip", detail: MCP_NO_LOCATION[scope] };
+    return { status: "skip", detail: mcpNoLocationDetail(d, scope) };
   }
   const resolves = await commandResolves(MCP_SERVER_NAME, cwd);
   const items: CheckItem[] = d.groups.map((group) => {
