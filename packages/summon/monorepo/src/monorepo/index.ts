@@ -115,7 +115,7 @@ const prompts: PromptDefinition[] = [
     name: "bunVersion",
     type: "text",
     message: "Bun version (pinned in .bun-version):",
-    default: "1.3.9",
+    default: "1.5.0",
     group: "Monorepo",
   },
   {
