@@ -14400,7 +14400,7 @@ dt:typography.weight.thin a dt:TokenSymbol ; rdfs:label "typography.weight.thin"
     w3c-tokens:name "typography.letterCase.smallcaps" ;
     w3c-tokens:inFile <global/primitive/typography.tokens.json> ;
     w3c-tokens:description "Primitive letter case smallcaps (This token type is not yet supported by the W3C DTCG specification, so it is stored in $extensions and requires a token transformer compatible with Canonical design system extensions.)" ;
-    w3c-tokens:extensions "{\"com.canonical.typography\":{\"$type\":\"letterCase\",\"$value\":\"small-caps\"}}"^^rdf:JSON .
+    w3c-tokens:extensions "{\"com.canonical.typography\":{\"$type\":\"letterCase\",\"$value\":\"all-small-caps\"}}"^^rdf:JSON .
 
 <global/primitive/typography.tokens.json#typography.textDecoration.strikethrough>
     a w3c-tokens:Group ;
