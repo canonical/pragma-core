@@ -76,9 +76,9 @@ const Tag = ({ children, criticality, className, ...props }: TagProps) => (
 cs:react.component.tsdoc.import a cs:CodeStandard ;
     rdfs:label "Import statement in TSDoc"@en ;
     cs:hasCategory cs:react ;
-    cs:description "A component's TSDoc gives its consumer import in backticks, on its own line before `@implements`, naming what the package exports; a public subcomponent's line names its parent (`` `import { Card } from \"@canonical/react-ds-global\";` `` for `Card.Header`). Except: a private subcomponent has none." ;
+    cs:description "Include the consumer's import statement in backticks on its own TSDoc line before `@implements`: name the exported symbol (`import { ComboboxPopover }`), or the parent for a dot-attached part (`import { Card }` for `Card.Header`). Except: private subcomponents have none. Provisional: temporary until the design system docsite generates import snippets directly." ;
     cs:do [
-        cs:description "Give the consumer's import on its own line before `@implements`" ;
+        cs:description "Show the consumer's import on its own line before `@implements`" ;
         cs:language "typescript" ;
         cs:code """
 /**
@@ -91,13 +91,13 @@ cs:react.component.tsdoc.import a cs:CodeStandard ;
     """
     ] ;
     cs:dont [
-        cs:description "Name the local identifier, or give a private subcomponent a line" ;
+        cs:description "Name a local unexported alias, or add an import line to a private helper" ;
         cs:language "typescript" ;
         cs:code """
 // Bad: the package exports FieldError as Error
 /** `import { FieldError } from "@canonical/react-ds-global-form";` */
 
-// Bad: Item, a private subcomponent of SideNavigation
+// Bad: Item is a private helper of SideNavigation
 /** `import { SideNavigation } from "@canonical/react-ds-global";` */
     """
     ] .
@@ -105,7 +105,6 @@ cs:react.component.tsdoc.import a cs:CodeStandard ;
 # Component Folder Structure Standard
 cs:react.component.structure.folder a cs:CodeStandard ;
     rdfs:label "One folder per component"@en ;
-    cs:extends cs:react.component.structure.folder ;
     cs:hasCategory cs:react ;
     cs:description "Each component must reside in its own folder, which contains all related files: component implementation, tests, type definitions, and optionally stories and styles. Some components may be styleless or may not have stories; in these cases, styles.css and [MyComponent].stories.tsx are optional. Context providers follow a different structure (see cs:react.component.structure.context)." ;
     cs:do [
@@ -437,54 +436,28 @@ formValidation()
 cs:react.component.dependencies a cs:CodeStandard ;
     rdfs:label "Unidirectional component dependencies"@en ;
     cs:hasCategory cs:react ;
-    cs:description """Component dependencies must follow a strict unidirectional flow:
-- Subcomponents must be in a `common/` folder within the parent component's directory
-- Dependencies can flow downwards (parent to subcomponent) or sideways (between siblings)
-- Dependencies must not flow upwards (subcomponent to parent)""" ;
+    cs:description "Place every ontology subcomponent (`ds:Subcomponent`) in `src/lib/subcomponent/<Name>/`, whether or not it belongs to a parent. Keep private implementation helpers inside their parent's `common/` folder. Imports flow downward or sideways—never upward to a parent or into another component's `common/`." ;
     cs:do [
-        cs:description "Place subcomponents in a `common/` folder inside the parent component directory." ;
+        cs:description "Place ontology subcomponents in `src/lib/subcomponent/` and private helpers in `<Parent>/common/`" ;
+        cs:language "bash" ;
         cs:code """
-Card/
-  ├── Card.tsx
-  ├── Card.test.tsx
-  ├── common/
-  │   ├── Header/
-  │   │   ├── Header.tsx
-  │   │   └── Header.test.tsx
-  │   ├── Footer/
-  │   │   ├── Footer.tsx
-  │   │   └── Footer.test.tsx
-  │   └── utils/
-  │       ├── helpers.ts
-  │       └── helpers.test.ts
-  └── index.ts
-    """
-    ] ;
-    cs:do [
-        cs:description "Allow subcomponents to depend on siblings or shared utilities within the same component scope." ;
-        cs:language "typescript" ;
-        cs:code """
-// Header.tsx can import from utils/
-import { helper } from '../utils/helpers.js';
-
-// Footer.tsx can import from Header.tsx
-import Header from '../Header.js';
+src/lib/
+  ├── component/Card/
+  │   ├── Card.tsx
+  │   └── common/utils/helpers.ts       # private to Card
+  └── subcomponent/
+      ├── CardHeader/CardHeader.tsx     # parent-owned ontology subcomponent
+      └── ComboboxPopover/              # free-standing ontology subcomponent
     """
     ] ;
     cs:dont [
-        cs:description "Create dependencies that flow upwards from a subcomponent to its parent." ;
+        cs:description "Import upward to a parent, or reach into another component's `common/` folder" ;
         cs:language "typescript" ;
         cs:code """
-// Bad: Header.tsx in Card/common/ should not import from Card.tsx
-import Card from '../../Card.js';
-    """
-    ] ;
-    cs:dont [
-        cs:description "Allow external components to depend on the internal structure of another component." ;
-        cs:language "typescript" ;
-        cs:code """
-// Bad: AnotherComponent should not import from Card's internal common folder
-import Header from '../Card/common/Header.js';
+// Bad: subcomponent importing its parent
+import Card from "../../component/Card/Card.js";
+// Bad: reaching into another component's private common/
+import Helper from "../CheckboxField/common/Helper/index.js";
     """
     ] .
 
@@ -492,32 +465,28 @@ import Header from '../Card/common/Header.js';
 cs:react.component.subcomponent_export_api a cs:CodeStandard ;
     rdfs:label "Public and private subcomponent exports"@en ;
     cs:hasCategory cs:react ;
-    cs:description "A subcomponent a consumer places as a child is public: attach it to its parent with dot notation (`Card.Header`), one level deep. Never export a subcomponent under its own name from the package root. A subcomponent the parent renders from its props or data stays private." ;
+    cs:description "Attach tight, single-parent anatomical subcomponents to their parent with `Object.assign` (`Card.Header`, one level deep) so JSDoc survives TypeScript compilation. Export free-standing, shared, or heavy optional subcomponents by name from the package root (`ComboboxPopover`, `DataViewsQueryBar`) for tree-shaking. Keep data-rendered helpers private." ;
     cs:do [
-        cs:description "Attach a subcomponent the consumer places; keep one the parent renders private" ;
+        cs:description "Attach tight anatomical parts via `Object.assign`; export independent or optional subcomponents by name" ;
         cs:language "tsx" ;
         cs:code """
-// Card.Header is placed by the consumer: public
-<Card>
-  <Card.Header />
-</Card>
+// Tight anatomical compound (attached via Object.assign, one level deep)
+const Card = Object.assign(CardBase, { Header: CardHeader, Content: CardContent });
 
-// SideNavigation renders its items from data: private
-<SideNavigation items={tree} />
+// Free-standing or heavy optional subcomponent (named root export for tree-shaking)
+export { Card, ComboboxPopover, DataViews, DataViewsQueryBar } from "./lib/index.js";
     """
     ] ;
     cs:dont [
-        cs:description "Export a subcomponent flat, or nest one a second level deep" ;
+        cs:description "Export private data-rendered helpers, nest dot notation two levels deep, or mutate properties directly" ;
         cs:language "tsx" ;
         cs:code """
-// src/index.ts
-export { Card, CardHeader } from "./lib/index.js";
+// Bad: direct mutation strips JSDoc in TypeScript 7, and two-level nesting
+Card.Header = CardHeader;
+<Card><Card.Header><Card.Header.Title /></Card.Header></Card>
 
-<Card>
-  <Card.Header>
-    <Card.Header.Title />
-  </Card.Header>
-</Card>
+// Bad: exporting a private helper rendered from props/data
+export { SideNavigation, SideNavigationItem } from "./lib/index.js";
     """
     ] .
 
