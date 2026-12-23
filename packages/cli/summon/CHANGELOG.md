@@ -3,6 +3,85 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.46.0](https://github.com/canonical/pragma-core/compare/v0.45.0...v0.46.0) (2026-11-14)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.45.0](https://github.com/canonical/pragma-core/compare/v0.44.0...v0.45.0) (2026-11-13)
+
+**Note:** Version bump only for package @canonical/summon
+
+
+
+
+
+# [0.44.0](https://github.com/canonical/pragma-core/compare/v0.43.0...v0.44.0) (2026-10-23)
+
+### Bug Fixes
+
+* **deps:** bumps dependency ink to v8 ([#89](https://github.com/canonical/pragma-core/issues/89)) ([1733c7a](https://github.com/canonical/pragma-core/commit/1733c7a577ccf88881d7dd6f1542a872ae98c2c9))
+
+
 # [0.43.0](https://github.com/canonical/pragma-core/compare/v0.43.0-experimental.1...v0.43.0) (2026-09-30)
 
 **Note:** Version bump only for package @canonical/summon

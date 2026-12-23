@@ -1,0 +1,71 @@
+
+<header>
+  <hgroup>
+    <h1><%= name %></h1>
+    <p>What <%= name %> is, who decides about its design, what is ruled and what is open.</p>
+  </hgroup>
+  <dl>
+    <div><dt>Status</dt><dd><strong>Empty</strong></dd></div>
+    <div><dt>Skill</dt><dd><code>desk-assemble</code></dd></div>
+  </dl>
+</header>
+
+<section id="product">
+  <h2>The product</h2>
+  <div>
+    <strong>Not described yet.</strong>
+    <span>What does <%= name %> help someone do?</span>
+  </div>
+</section>
+
+<section id="owner">
+  <h2>Who decides</h2>
+  <div>
+    <strong>No owner named yet.</strong>
+    <span>Who owns the design. Agents propose; a ruling is the owner's.</span>
+  </div>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>Keep a stable link to each decision. Distinguish proposals from accepted decisions and link any replacements.</p>
+  <dl>
+  </dl>
+</section>
+
+<section id="questions">
+  <h2>Open questions</h2>
+  <p>Link a question to its answer when it is resolved.</p>
+  <dl>
+  </dl>
+</section>
+
+<% if (tabs.length) { -%>
+<section id="tabs">
+  <h2>What each tab holds</h2>
+  <div><table>
+    <tr><th>Tab</th><th>For</th><th>Filled by</th></tr>
+<% for (const tab of tabs) { -%>
+    <tr><td><a href="<%= tab.file %>"><%= tab.title %></a></td><td><%= tab.purpose %></td><td><code><%= tab.skill %></code></td></tr>
+<% } -%>
+  </table></div>
+</section>
+
+<% } -%>
+<section id="working">
+  <h2>Working on this desk</h2>
+  <ul>
+    <li>Use these pages as a starting point. Change the layout, labels or order to suit the work.</li>
+    <li>Copy an HTML page and add its link to <%= plain ? "the navigation on every page" : "navigationItems in desk.js" %>. Link it from Info with an ordinary anchor so it works without scripts. Open it directly in a browser.</li>
+    <li>Keep the author’s decisions and existing links intact. A custom page can stand on its own.</li>
+  </ul>
+</section>
+
+<section id="archive">
+  <h2>Archive</h2>
+  <p>Pages that were replaced, kept and still linked. None yet.</p>
+</section>
+
+</main>
+</body>
+</html>

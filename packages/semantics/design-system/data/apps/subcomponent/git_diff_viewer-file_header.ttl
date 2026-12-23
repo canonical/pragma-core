@@ -1,0 +1,13 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:apps.subcomponent.git_diff_viewer-file_header a ds:Subcomponent;
+    ds:name "GitDiffViewer.FileHeader";
+    ds:summary "The header of a git diff viewer: the file name and change count, with slots for custom content on either side.";
+    ds:anatomyDsl "";
+    ds:anatomyClassic "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:apps;
+    ds:parentComponent ds:apps.pattern.code_diff.

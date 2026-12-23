@@ -9,6 +9,7 @@ import {
   computeModifierContext,
 } from "../../modifiers/index.js";
 import type { OverlayToken } from "../../modifiers/types.js";
+import { formatModifierFile } from "../../naming.js";
 import { HEADER } from "../constants/header.js";
 import { SURFACE_SELECTOR_MAP } from "../constants/surfaceSelectorMap.js";
 import type EmittedPropertyRegistry from "../emittedPropertyRegistry.js";
@@ -206,7 +207,7 @@ export default function buildSurfaces(
         type: "color",
         tier: "semantic",
         visibility: "internal",
-        cssOutputFile: "modifiers.surfaces.css",
+        cssOutputFile: formatModifierFile("surface"),
         derivedFrom: declaration.value.replace(/^var\(/, "").replace(/\)$/, ""),
         derivation: "channel-surface",
         description:
@@ -217,5 +218,8 @@ export default function buildSurfaces(
   }
 
   const wrapped = wrapInLayer(layers.surfaces, allNodes);
-  outputFile("modifiers.surfaces.css", `${HEADER}\n${printRules(wrapped)}\n`);
+  outputFile(
+    formatModifierFile("surface"),
+    `${HEADER}\n${printRules(wrapped)}\n`,
+  );
 }

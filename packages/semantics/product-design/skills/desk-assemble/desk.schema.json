@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/canonical/pragma-core/packages/semantics/product-design/skills/desk-assemble/desk.schema.json",
+  "title": "Desk",
+  "description": "The JSON declaration in desk.js.",
+  "type": "object",
+  "required": ["name", "icon", "navigationItems"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "description": "The desk name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "home": { "type": "string", "minLength": 1 },
+    "presentation": { "enum": ["plain", "groups", "ids", "both"] },
+    "navigationItems": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/menuItem"
+      },
+      "minItems": 1
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "menuItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": ["key"]
+        },
+        {
+          "required": ["url"]
+        }
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/menuItem"
+          }
+        },
+        "mode": {
+          "enum": ["tree", "drill"]
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "presentational": {
+          "type": "boolean"
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

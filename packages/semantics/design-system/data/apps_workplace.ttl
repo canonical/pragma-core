@@ -1,0 +1,7 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:apps_workplace a ds:Tier;
+    ds:name "Apps/Workplace";
+    ds:sort 3.0.

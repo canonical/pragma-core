@@ -328,7 +328,7 @@ renders SKILL.md only — open that file directly for the complete spec).
 
 **A modifier family the spec claims is expressed in the anatomy by CONSUMING its
 channel, never by naming it.** There is no style key, `@state` or `switch`
-discriminator that takes a family name, so an anatomy that supports Criticality on its
+discriminator that takes a family name, so an anatomy that supports Severity on its
 fill colour says so by binding the channel of the symbol the fill reads —
 `appearance.background: [modifier.color.foreground.primary, color.foreground.primary]`
 for a filled surface, `typography.color: [modifier.color.text, color.text]` for text.
@@ -437,7 +437,7 @@ If this skill leads somewhere broken — a command that errors, guidance that
 contradicts what the live system answers, a gap the flow cannot cover — you are not
 stuck:
 
-- Raise an issue in the pragma repo: https://github.com/canonical/pragma/issues —
+- Raise an issue in the pragma-core repo: https://github.com/canonical/pragma-core/issues —
   include the skill name, what was run, and expected vs. actual outcome.
 - Or contact the design-system team owners directly through your organization's
   professional messaging channels for assistance.

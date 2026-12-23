@@ -42,11 +42,22 @@ bunx summon package
 
 Releases are managed via the `tag.yml` GitHub Actions workflow:
 
-1. Go to **Actions** > **Update package versions**
+1. Go to **Actions** > **Release**
 2. Select a release type (experimental, alpha, beta, rc, stable)
 3. Run the workflow
 
-This will bump versions, generate changelogs, tag, and publish to npm.
+This will bump versions, generate changelogs, tag, publish to npm and create the GitHub Release.
+
+### Continuous integration
+
+The workflows in `.github/workflows` are written out in this repository; their shared steps are [pragma-core's CI actions](https://github.com/canonical/pragma-core/tree/main/ci), pinned by commit with the release tag beside it. Renovate proposes one pull request per pragma-core release to move every pin together.
+
+| Workflow | Runs |
+|----------|------|
+| `verify.pull-request.yml` | Build, checks and tests of the affected packages, and the workspace range check, on every pull request |
+| `verify.main.yml` | Build, checks and tests of every package on every push to `main` |
+| `lint-title.pull-request.yml` | The pull request title check, and the type label derived from it |
+| `tag.yml` | The release, dispatched by hand |
 
 ## License
 

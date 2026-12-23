@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "studio",
+  "title": "Studio",
+  "file": "studio.html",
+  "rank": 70,
+  "kind": "method",
+  "purpose": "Open design questions explored through sketches, comparisons or working prototypes.",
+  "filledFrom": "Questions, observations and earlier explorations",
+  "empty": {
+    "headline": "No explorations yet.",
+    "until": "What would be easier to judge if you could see or try it?"
+  }
+}

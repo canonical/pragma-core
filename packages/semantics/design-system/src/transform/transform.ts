@@ -94,7 +94,7 @@ export default function transform(
 
   // Build inline data maps for all tables (indexed by _codaId and common name columns)
   const inlineData: Record<string, InlineDataMap> = {};
-  const nameColumns = ["name", "property name", "Name"];
+  const nameColumns = ["name"];
   for (const [tableName, tableData] of Object.entries(extractedData.tables)) {
     const dataMap: InlineDataMap = new Map();
     for (const row of tableData) {

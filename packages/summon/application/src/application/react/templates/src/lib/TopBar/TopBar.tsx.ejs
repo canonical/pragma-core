@@ -1,0 +1,57 @@
+<% if (intl) { -%>
+import { useTranslation } from "@canonical/i18n-react";
+<% } -%>
+import { Link } from "@canonical/router-react";
+import type { ReactElement } from "react";
+import Navigation from "../Navigation/index.js";
+import type { TopBarProps } from "./types.js";
+import "./styles.css";
+
+const componentCssClassName = "ds top-bar";
+
+/**
+ * The bar across the top of every page: the application's name, then the
+<% if (intl) { -%>
+ * demo navigation — one link per area of the scaffold, followed by the
+ * theme and language selectors. It is scaffolding for exploring what the
+ * scaffold ships; an application replaces the links with its own.
+<% } else { -%>
+ * demo navigation — one link per area of the scaffold, followed by the
+ * theme selector. It is scaffolding for exploring what the scaffold ships;
+ * an application replaces the links with its own.
+<% } -%>
+ *
+<% if (demo && appShell) { -%>
+ * It sits above both page layouts: the public pages' constrained column and
+ * the dashboard's application layout, whose side navigation lives one level
+ * below it. It is a `.surface`, so the selectors read the surface channels the
+ * design system's inputs expect.
+<% } else { -%>
+ * It sits above every page layout. It is a `.surface`, so the selectors read
+ * the surface channels the design system's inputs expect.
+<% } -%>
+ *
+ * `import { TopBar } from "#lib";`
+ */
+export default function TopBar({
+  className,
+  ...props
+}: TopBarProps): ReactElement {
+<% if (intl) { -%>
+  const { t } = useTranslation();
+
+<% } -%>
+  return (
+    <header
+      {...props}
+      className={[componentCssClassName, "surface", className]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <Link className="name" to="home">
+        <%- msg("app.name", name) %>
+      </Link>
+      <Navigation />
+    </header>
+  );
+}

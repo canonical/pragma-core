@@ -1,0 +1,9 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.modifier.tritan a ds:ModeModifier;
+    ds:name "Tritan";
+    ds:summary "";
+    ds:sort 4.0;
+    ds:modifierFamily ds:global.modifier_family.color_vision.

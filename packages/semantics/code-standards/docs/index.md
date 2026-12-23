@@ -4,6 +4,7 @@ Standards documentation generated from the code-standards ontology.
 
 ## Categories
 
+- [CI](./ci.md) (7)
 - [Code](./code.md) (10)
 - [CSS](./css.md) (25)
 - [Git](./git.md) (7)
@@ -12,10 +13,10 @@ Standards documentation generated from the code-standards ontology.
 - [Packaging](./packaging.md) (8)
 - [React](./react.md) (16)
 - [Rust](./rust.md) (11)
-- [Storybook](./storybook.md) (11)
+- [Storybook](./storybook.md) (12)
 - [Styling](./styling.md) (4)
-- [Svelte](./svelte.md) (15)
-- [Testing](./testing.md) (8)
+- [Svelte](./svelte.md) (16)
+- [Testing](./testing.md) (10)
   - Coverage
   - Integration Testing
   - Regression Testing

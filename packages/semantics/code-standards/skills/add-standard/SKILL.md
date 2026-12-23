@@ -67,6 +67,7 @@ SELECT ?category ?label ?slug WHERE {
 | TSDoc | `tsdoc` | Documentation conventions |
 | Turtle | `turtle` | RDF/Turtle authoring |
 | UI Blocks | `ui-blocks` | Framework-agnostic capabilities and patterns for UI blocks |
+| CI | `ci` | Shared composite actions and the workflows that use them |
 
 If no existing category fits, create a new one (see Section 5).
 

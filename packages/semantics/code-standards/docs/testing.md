@@ -8,46 +8,57 @@ Standards for testing development.
 
 **Identifier:** `cs:testing.file.structure`
 
-Unit test files must be colocated with the source they test, using the `.test.ts` suffix (`.test.tsx` for component tests). Other test types (browser, e2e) may follow different naming conventions. Shared test infrastructure — fixtures, factory helpers, custom matchers, type definitions — lives in a `testing/` directory at the package root (not inside `src/`). This directory is excluded from coverage and from the package's public API. Integration tests that exercise multiple modules together go in `src/testing/integration/`. Do not place test files in a top-level `__tests__/` or `tests/` directory mirroring the source tree. Do not use `.spec.ts` — the convention is `.test.ts`.
+Each source file has a type-checked test beside it, named `X.test.ts(x)` or `X.<facet>.test.ts(x)`. `X.types.test.ts` holds only type rejections. Exempt: barrels, `*.d.ts`, pure type files, stories, stylesheets, tool configs and entry files. Ship `testing/` only as an `@experimental` `./testing` subpath.
 
 ### Do
 
-Colocate test files next to the source they test, with shared infrastructure in `testing/`.
+Name each unit test after the file it covers, with shared helpers in a root `testing/`
 ```
-packages/my-package/
-├── src/
-│   ├── parseThing.ts
-│   ├── parseThing.test.ts        # colocated with source
-│   ├── formatThing.ts
-│   └── formatThing.test.ts
-├── testing/
-│   ├── fixtures.ts               # shared test data
-│   ├── createTestDb.ts             # factory helpers
-│   ├── registerMatchers.ts        # custom vitest matchers
-│   └── types.ts                   # test-only type definitions
-└── vitest.config.ts
-```
-
-Place integration tests in `src/testing/integration/`.
-```
-packages/my-package/
-├── src/
-│   ├── testing/
-│   │   └── integration/
-│   │       └── checkout-flow.test.ts
+src/
+├── parseThing.ts
+└── parseThing.test.ts
+testing/
+├── fixtures.ts
+└── fixtures.test.ts
 ```
 
 ### Don't
 
-Place test files in a separate `__tests__/` or `tests/` directory mirroring the source tree, or use `.spec.ts`.
+Leave a file untested, or mirror the source in `__tests__/`
 ```
-packages/my-package/
-├── src/
-│   ├── parseThing.ts
-│   └── formatThing.ts
-├── __tests__/                    # Bad: mirrored directory
-│   ├── parseThing.spec.ts        # Bad: .spec.ts suffix
-│   └── formatThing.spec.ts
+src/
+├── parseThing.ts
+├── readHeader.ts           # Bad: no readHeader.test.ts
+└── __tests__/
+    └── parseThing.spec.ts  # Bad: not colocated, and .spec
+```
+
+---
+
+## Test only promised type rejections
+
+**Identifier:** `cs:testing.types.rejection`
+
+Test that a public type rejects an input only when the type is computed (conditional, mapped, template literal or constrained generic) and its docs promise the rejection. Pair each rejection with the nearest accepted input. Type-check `X.types.test.ts`; never run it.
+
+### Do
+
+Pair a promised rejection of a computed public type with its nearest accepted input
+```
+// Path.types.test.ts — checked by tsc, not run
+type Values = { address: { city: string } };
+const ok: Path<Values> = "address.city";
+// @ts-expect-error: "address.town" is not a path of Values
+const bad: Path<Values> = "address.town";
+```
+
+### Don't
+
+Test a rejection of a plainly annotated type, or a rejection with no accepted input beside it
+```
+function setName(name: string) {}
+// @ts-expect-error  Bad: obvious, the annotation already says it
+setName(42);
 ```
 
 ---
@@ -71,7 +82,7 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      include: ["src/**/*.ts"],
+      include: ["src/**/*.ts", "testing/**/*.ts"],
       exclude: [
         "**/index.ts",       // barrel re-exports
         "**/*.test.ts",      // test files
@@ -372,46 +383,56 @@ import fixture from "../fixtures/config.json";
 
 **Identifier:** `cs:testing.unit.mocking_minimal`
 
-Prefer real execution over mocks. Mock only at system boundaries where real execution is impossible or destructive. Mocking internal modules to simplify test setup produces tests that pass when the contract is broken. Acceptable mocking targets: filesystem (`node:fs/promises`), network (HTTP clients, external API calls), process/runtime (`process.exit`), and time (`vi.useFakeTimers()`). Mocking internal modules is acceptable when needed to trigger specific edge cases (error paths, race conditions) that are impractical to reproduce otherwise. Avoid mocking: pure functions, configuration/constants, or other packages in the monorepo.
+Prefer real execution over mocks. Mock only at system boundaries (filesystem, network, process, timers) or to reach edge cases real execution cannot trigger. A pass-through spy (`vi.fn(Row)`) that observes calls while running the real implementation counts as real execution.
 
 ### Do
 
-Use a factory helper to create real test dependencies instead of mocking them.
-```typescript
-// testing/createTestDb.ts
-export function createTestDb(seed: Record<string, unknown>[]): Database {
-  const db = new Database(":memory:");
-  for (const row of seed) db.insert(row);
-  return db;
-}
+Observe calls with a pass-through spy over real code, and mock only at genuine system boundaries
+```tsx
+const renderRow = vi.fn(Row);
+render(<Table rows={rows} renderRow={renderRow} />);
+expect(renderRow).toHaveBeenCalledTimes(rows.length);
 ```
 
-Mock only at genuine system boundaries like the filesystem.
+### Don't
+
+Mock internal modules in the same package to simplify setup, which hides contract breakage
 ```typescript
-import { vi } from "vitest";
-import * as fs from "node:fs/promises";
+// Bad: test keeps passing even if parseConfig's real contract breaks
+vi.mock("./parseConfig");
+vi.mocked(parseConfig).mockReturnValue({ host: "localhost" });
+```
 
-vi.mock("node:fs/promises");
+---
 
-it("discovers config files in directory", async () => {
-  vi.mocked(fs.readdir).mockResolvedValue(["config.json", "README.md"]);
-  const configs = await discoverConfigs("/app");
-  expect(configs).toEqual(["config.json"]);
+## Wait on a state, never a duration
+
+**Identifier:** `cs:testing.unit.state_waits`
+
+Wait for an observable state change (an element, attribute, settled promise, or store value), never a fixed `setTimeout` sleep or an inflated timeout. Except: fake timers for time-based code, polls bounded by animation frames, or delayed mocks where the test still awaits the result.
+
+### Do
+
+Wait for the observable state change rather than a fixed delay.
+```typescript
+it("shows rows once the source answers", async () => {
+  const answer = Promise.withResolvers<Row[]>();
+  render(<Table load={() => answer.promise} />);
+  answer.resolve([{ id: "a" }]);
+  const table = screen.getByRole("table");
+  await waitFor(() => expect(table).toHaveAttribute("aria-busy", "false"));
+  expect(within(table).getAllByRole("row")).toHaveLength(2);
 });
 ```
 
 ### Don't
 
-Mock internal modules within the same package to simplify test setup.
+Sleep or stretch a timeout to outwait latency.
 ```typescript
-// Bad: mocking an internal module hides contract breakage
-vi.mock("./parseConfig");
-vi.mocked(parseConfig).mockReturnValue({ host: "localhost" });
-
-it("uses parsed config", () => {
-  const result = buildConnection();
-  // This test passes even if parseConfig's real output changes
-  expect(result.host).toBe("localhost");
+it("shows rows once the source answers", async () => {
+  render(<Table load={fetchRows} />);
+  await new Promise((r) => setTimeout(r, 500));
+  await screen.findByRole("img", {}, { timeout: 3000 });
 });
 ```
 

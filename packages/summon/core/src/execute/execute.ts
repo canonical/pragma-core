@@ -127,6 +127,8 @@ function previewEffects(build: () => Task<unknown>): Effect[] {
 
 /** The context {@link execute} builds its task from. */
 export interface ExecuteContext {
+  /** Project directory supplied by the host for resolving local inputs. */
+  readonly cwd?: string;
   /**
    * The prompt strategy the returned task is meant to be interpreted with. The
    * runner (`runTask` / `runGeneratorTask`) applies it; `execute` itself never
@@ -167,7 +169,16 @@ export default function execute(
       generator.prompts as readonly AnswerablePrompt[],
       ctx.params,
     ),
-    (answers) => {
+    (collected) => {
+      // 1b. Reconcile — a generator may coerce the answer set (fold a
+      //     deprecated flag onto its replacement, drop an impossible
+      //     combination). Validation, generation AND the returned result all
+      //     read the reconciled set, so a machine that reads `answers` sees
+      //     what the run actually wrote.
+      const answers = generator.reconcileAnswers
+        ? generator.reconcileAnswers(collected)
+        : collected;
+
       // 2. Validate — reject the same bad input (unknown enum, failing
       //    validator) a wizard would, so flag/MCP-arg runs are held to the
       //    same constraints.
@@ -194,11 +205,19 @@ export default function execute(
           //    `generate` effects ARE the plan; on the node interpreter they
           //    write for real. The preview gives the outcome summary its file
           //    list without re-running side effects.
-          const effects = previewEffects(() => generator.generate(answers));
-          return map(generator.generate(answers), () => ({
+          const effects = previewEffects(() =>
+            generator.generate(answers, ctx.cwd),
+          );
+          const warnings = effects.flatMap((effect) =>
+            effect._tag === "Log" && effect.level === "warn"
+              ? [effect.message]
+              : [],
+          );
+          return map(generator.generate(answers, ctx.cwd), () => ({
             generator,
             answers,
             effects,
+            warnings,
           }));
         },
       );

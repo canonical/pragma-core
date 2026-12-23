@@ -76,8 +76,8 @@ function readStrata(): { base: Set<string>; dark: Set<string> } {
     const coordinates = [
       ...block.matchAll(/dt:coordinate dt:coordinate\.([^\s;.]+)\.[^\s;]+/g),
     ].map((m) => m[1]);
-    if (coordinates.some((family) => family !== "mode")) continue;
-    const isDark = block.includes("dt:coordinate dt:coordinate.mode.dark");
+    if (coordinates.some((family) => family !== "color")) continue;
+    const isDark = block.includes("dt:coordinate dt:coordinate.color.dark");
     (isDark ? dark : base).add(symbol);
   }
   return { base, dark };
@@ -118,16 +118,16 @@ const buildSurplus = only(ids, base);
 
 describe("the graph and the build agree on which symbols resolve", () => {
   it("compares non-empty sets, so no assertion below holds vacuously", () => {
-    expect(base.size).toBe(718);
-    expect(ids.size).toBe(878);
+    expect(base.size).toBe(733);
+    expect(ids.size).toBe(893);
     // And no set below owes its size to deduplication: every artifact entry
     // that carries an id carries a distinct one.
     expect(identified).toBe(ids.size);
   });
 
-  it("shares 691 symbols", () => {
+  it("shares 706 symbols", () => {
     const shared = [...base].filter((s) => ids.has(s));
-    expect(shared.length).toBe(691);
+    expect(shared.length).toBe(706);
     // Among them all 115 `number.*` — the lightness, chroma and hue parameters
     // the derivation rules consume. The artifact names every one, which is why
     // the graph's surplus below holds none.
@@ -254,12 +254,12 @@ function readValues(): {
     const coordinates = [
       ...block.matchAll(/dt:coordinate dt:coordinate\.([^\s;.]+)\.[^\s;]+/g),
     ].map((m) => m[1]);
-    if (coordinates.some((family) => family !== "mode")) continue;
+    if (coordinates.some((family) => family !== "color")) continue;
     const value: unknown = JSON.parse(JSON.parse(`"${raw}"`) as string);
-    (block.includes("dt:coordinate dt:coordinate.mode.dark") ? dark : base).set(
-      symbol,
-      value,
-    );
+    (block.includes("dt:coordinate dt:coordinate.color.dark")
+      ? dark
+      : base
+    ).set(symbol, value);
   }
   return { base, dark };
 }
@@ -333,10 +333,10 @@ function compareValues(): { compared: number; divergences: Divergence[] } {
 describe("the graph and the build agree on what those symbols resolve to", () => {
   const { compared, divergences } = compareValues();
 
-  it("compares 443 literal oklch values across both branches", () => {
+  it("compares 452 literal oklch values across both branches", () => {
     // The denominator is asserted so a parser change that silently stopped
     // matching cannot turn this suite into a no-op that still passes.
-    expect(compared).toBe(443);
+    expect(compared).toBe(452);
   });
 
   it("agrees on every one of them", () => {

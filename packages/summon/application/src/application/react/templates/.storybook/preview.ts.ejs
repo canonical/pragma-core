@@ -12,7 +12,7 @@ const preview: Preview = {
   ...previewConfig,
 <% if (intl) { -%>
   // Every story renders inside the app's I18nProvider, so components that
-  // translate (Navigation, ProductList, …) work in isolation.
+  // translate (Navigation<% if (demo && relay) { %>, ProductList<% } %>, …) work in isolation.
   decorators: [withI18n()],
   globalTypes: {
     locale: {

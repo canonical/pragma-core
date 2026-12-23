@@ -4,6 +4,48 @@ Every `pragma` command, grouped by noun. Generated from the live capability gram
 
 Global flags apply to every command: `--format <plain|llm|json>` (auto-detected — the llm/condensed-Markdown form turns on when output is piped), `--verbose`, `--no-headers`, `--quiet`, and `--detail <summary|standard|detailed>`.
 
+## add
+
+### pragma add
+
+Add a package from a path, a git URL or npm, and pin it.
+
+Pins it in the lock and rebuilds. Nothing in a package runs.
+
+Use when asked to add a package to the graph.
+
+```
+pragma add <source> [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<source>` | yes | Folder, git URL, or npm:<name>[@<range>]. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--tag` | `<string>` | Git tag. |
+| `--branch` | `<string>` | Git branch. |
+| `--rev` | `<string>` | Git commit. |
+| `--subpath` | `<string>` | Folder in the repository. |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma add ./packages/my-terms  # a folder in this project
+pragma add https://github.com/org/terms.git --tag v1.2.0 --subpath packages/terms  # a package inside a repository, pinned to a tag
+pragma add npm:@org/terms@^1.2.0  # from npm, no scripts run
+```
+
 ## block
 
 ### pragma block list
@@ -113,6 +155,30 @@ pragma capabilities
 ```bash
 pragma capabilities  # the annotated tool catalog
 pragma capabilities --format json  # the structured map
+```
+
+## check
+
+### pragma check
+
+Check that this project's packages load, parse and serve the site contract.
+
+Runs four checks in order and reports each, exiting with a failure when any fails, so a project can run it in its gate. First, the configuration loads and every package it names is found. Second, each package is well formed: every Turtle file parses, and its data uses only classes and properties some package defines. Third, the packages are built into a store the way a sources update builds one, and the schema it serves satisfies the contract a Prism site reads: every type and field the contract names is there, and every contract field, slots included, answers for one thing of each class. Fourth, where the packages declare SHACL shapes, the validation report is counted by severity: a violation fails, a warning is reported. A parse error names its package, file and line; a shape result names the thing and the property, since the store does not record which file a statement came from. Later checks are skipped when an earlier one leaves nothing to check.
+
+Use when asked if a project works.
+
+```
+pragma check
+```
+
+- Store: storeless.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma check
+pragma check --format json  # every finding, machine-readable
 ```
 
 ## colophon
@@ -321,32 +387,36 @@ pragma config unset channel
 
 ## create
 
-The `create` surface is a PROJECTION of the summon generator tree: `pragma create <path...>` ≡ `summon <path...>` over the declared bindings — same grammar, same flags, same wizard, byte-identical trees. Tree segments are subcommands (`create component react|svelte|lit`, `create application react`), and every flag derives from the generators' own prompts (a default-on confirm registers only its `--no-` form). The contract is EXECUTED, not written down: `crossCli.subprocess.test.ts` runs both CLIs over the same argv and compares what they emit.
+The `create` surface is a PROJECTION of the summon generator tree: `pragma create <path...>` ≡ `summon <path...>` over the declared bindings — same grammar, same flags, same wizard, byte-identical trees. Tree segments are subcommands (`create component react|svelte|lit`, `create application react|svelte`), and every flag derives from the generators' own prompts (a default-on confirm registers only its `--no-` form). The contract is EXECUTED, not written down: `crossCli.subprocess.test.ts` runs both CLIs over the same argv and compares what they emit.
 
 ### pragma create application
 
-Scaffold a full React application with routing, and either server-side rendering or a client-only SPA.
+Scaffold a React or Svelte application with server rendering or a client-only SPA.
 
-Use when asked to start a new React application, server-rendered or client-only.
+Use when asked to start a new React or Svelte application.
 
 ```
-pragma create application react [app-path] [options]
+pragma create application <framework> [app-path] [options]
 ```
 
 **Arguments**
 
 | Argument | Required | Description |
 | --- | --- | --- |
+| `<framework>` | no | Application framework (defaults to React over MCP). (one of: react, svelte) (default: react) |
 | `[app-path]` | no | Application directory name. (default: my-app) |
 
 **Flags**
 
 | Flag | Value | Description |
 | --- | --- | --- |
-| `--no-forms` | — | Include form components. (default: true) |
-| `--intl` | — | Include internationalisation (locale negotiation, translated UI, locale switcher). (default: false) |
-| `--rendering` | `<ssr\|spa>` | Rendering — ssr keeps the server layer (SSR servers and sitemap), spa is client-only. (one of: ssr, spa) (default: ssr) |
-| `--relay` | — | Include a Relay (GraphQL) data layer with a local mock schema. (default: false) |
+| `--no-forms` | — | Include forms. (default: true) |
+| `--no-app-shell` | — | Include the app shell. (default: true) |
+| `--intl` | — | Include translations (i18n). (default: false) |
+| `--rendering` | `<ssr\|spa>` | Rendering: ssr, or spa (no server, no sitemap). (one of: ssr, spa) (default: ssr) |
+| `--server` | `<bun\|express>` | Server stack. (frameworks: react) (one of: bun, express) (default: bun) |
+| `--relay` | — | Include Relay (GraphQL, mock schema). (frameworks: react) (default: false) |
+| `--no-demo` | — | Demo pages: login, page guard, catalog, contact, dashboard. (frameworks: react) (default: true) |
 | `--no-run-install` | — | Install dependencies now. (default: true) |
 
 - Store: storeless.
@@ -359,6 +429,8 @@ pragma create application react [app-path] [options]
 pragma create application react my-app
 pragma create application react my-app --relay
 pragma create application react my-app --rendering spa
+pragma create application react my-app --no-app-shell
+pragma create application svelte my-app
 ```
 
 ### pragma create component
@@ -398,6 +470,78 @@ pragma create component react src/components/Button  # React component with test
 pragma create component svelte src/lib/Card --dry-run  # preview the files without writing
 ```
 
+### pragma create context
+
+Start a context repository with numbered topics and a collection of desks.
+
+Use to keep decisions, research and plans across multiple desks.
+
+```
+pragma create context [context-path] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[context-path]` | no | Context directory. (default: my-product-context) |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | Collection name. (default: My product) |
+| `--topic` | `<string>` | First topic. (default: Product foundations) |
+| `--plain` | — | Use local HTML and CSS only. (default: false) |
+| `--local` | — | Use npm-installed reading tools. (default: false) |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `create_context` tool.
+
+**Examples**
+
+```bash
+pragma create context transit-context --name "Transit" --topic "Route planning"
+pragma create context product-context --local
+```
+
+### pragma create desk
+
+Start a desk: plain HTML pages, one tab per subject of a product's design.
+
+Use to document product design decisions.
+
+```
+pragma create desk [desk-path] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[desk-path]` | no | Desk directory. (default: desk) |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | Product name. (default: My product) |
+| `--tabs` | `<value...>` | Tabs after Info. |
+| `--plain` | — | Use local HTML and CSS only. (default: false) |
+| `--local` | — | Use npm-installed reading tools. (default: false) |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `create_desk` tool.
+
+**Examples**
+
+```bash
+pragma create desk docs/desk --name "Adoption tracker"  # Four files with pinned CDN reading tools. Use --plain for HTML and CSS only.
+pragma create desk desk --tabs journeys,language,domain,studio
+```
+
 ### pragma create package
 
 Scaffold a new npm package for the monorepo.
@@ -415,7 +559,8 @@ pragma create package [options]
 | `--name` | `<string>` | Package name. (default: @canonical/my-package) |
 | `--type` | `<tool-ts\|library\|css>` | Package type. (one of: tool-ts, library, css) (default: tool-ts) |
 | `--description` | `<string>` | Package description. (default: ) |
-| `--with-react` | — | Include React dependencies. (default: false) |
+| `--framework` | `<none\|react\|svelte>` | UI framework (library packages only). (one of: none, react, svelte) (default: none) |
+| `--with-react` | — | Include React dependencies? (deprecated: use --framework=react). |
 | `--with-storybook` | — | Include Storybook setup. (default: false) |
 | `--with-cli` | — | Include CLI binary entry point. (default: false) |
 | `--with-pr-template` | — | Include a .github/PULL_REQUEST_TEMPLATE.md. (default: false) |
@@ -434,7 +579,7 @@ pragma create package --name @canonical/my-tool --no-run-install
 
 ### pragma create page
 
-Add a page component to an existing domain of a scaffolded application, and print how to route it.
+Add a React page to an existing domain or a SvelteKit page to an existing route.
 
 Use when asked to add a page to an existing domain of an application scaffolded with create application.
 
@@ -448,6 +593,12 @@ pragma create page [page-path] [options]
 | --- | --- | --- |
 | `[page-path]` | yes | Page path, as <domain>/<name> (for example invoices/detail). |
 
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--framework` | `<react\|svelte>` | Application framework. (one of: react, svelte) (default: react) |
+
 - Store: storeless.
 - Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
 - MCP: exposed as the `create_page` tool.
@@ -457,6 +608,43 @@ pragma create page [page-path] [options]
 ```bash
 pragma create page invoices/detail  # writes src/domains/invoices/DetailPage.tsx and prints route examples
 pragma create page invoices/detail --undo  # delete the page again
+pragma create page invoices/detail --framework svelte  # creates src/routes/invoices/detail/+page.svelte
+```
+
+### pragma create playground
+
+Scaffold a Storybook playground with the design system installed, to prototype components in.
+
+Use when asked for a quick place to prototype or experiment with design-system components in Storybook, in React or Svelte.
+
+```
+pragma create playground [playground-path] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[playground-path]` | no | Playground directory. (default: playground) |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--framework` | `<react\|svelte>` | Framework. (one of: react, svelte) (default: react) |
+| `--packages` | `<value...>` | Packages (styles always included). |
+| `--no-git-init` | — | Initialise a git repository. (default: true) |
+| `--no-run-install` | — | Run package manager install after creation. (default: true) |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: exposed as the `create_playground` tool.
+
+**Examples**
+
+```bash
+pragma create playground my-prototype  # React, with ds-global and ds-global-form
+pragma create playground my-prototype --framework svelte --packages ds-global,ds-app
 ```
 
 ## doctor
@@ -664,6 +852,42 @@ pragma info  # human-readable summary
 pragma info --format json  # the full {ok,data,meta} envelope
 ```
 
+## init
+
+### pragma init
+
+Start a package of definitions, data and skills in a folder.
+
+Writes prism.json and the definitions/, data/ and skills/ folders. Refuses a folder that already has a prism.json.
+
+Use when asked to create a package to extend the graph with.
+
+```
+pragma init [dir] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[dir]` | no | The folder; the working directory when omitted. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--name` | `<string>` | The package name; the folder's name when omitted. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma init packages/my-terms --name my-terms
+```
+
 ## mcp
 
 ### pragma mcp serve
@@ -866,6 +1090,76 @@ pragma prompt lookup <name>
 - Store: reads the local store (`pragma sources update` builds it).
 - MCP: exposed as the `prompt_lookup` tool.
 
+## remove
+
+### pragma remove
+
+Remove an added package and rebuild.
+
+Refuses while another package depends on it.
+
+Use when asked to remove an added package.
+
+```
+pragma remove <name> [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `<name>` | yes | Package name. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma remove my-terms
+```
+
+## serve
+
+### pragma serve
+
+Serve the graph over GraphQL for a site to read.
+
+Answers GraphQL queries over HTTP at /graphql, from the same pack every read uses, until it is stopped with Ctrl-C or a termination signal, and serves a rebuilt store once a sources update points the project at it. It listens on 127.0.0.1, port 5175, unless told otherwise; the address 0.0.0.0 listens on every interface, with a warning, and requests must still address one of its allowed host names. It takes queries only, as a POST with content-type application/json, and refuses mutations and subscriptions. A browser page on another origin may read the answers only when that origin is named, exactly; there is no wildcard. Each query runs in a worker thread with a time, memory and size limit. It prints one line with the address once it listens, and nothing per request. Introspection is on, and nothing is loaded from the network: there is no query explorer.
+
+Use when a site or another program needs the graph over GraphQL.
+
+```
+pragma serve [options]
+```
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--hostname` | `<string>` | The address to listen on (default 127.0.0.1; 0.0.0.0 for every interface). (default: 127.0.0.1) |
+| `--port` | `<number>` | The port to listen on (default 5175; 0 picks a free one). (default: 5175) |
+| `--cors` | `<string>` | An origin whose pages may read the answers, such as http://localhost:5173; repeat for more. |
+| `--allow-host` | `<string>` | A host name clients use to reach this server, beyond this machine's own names, such as docs.internal; repeat for more. |
+
+- Store: storeless.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma serve
+pragma serve --port 4000 --cors http://localhost:5173  # for a site's dev server on another port
+pragma serve --hostname 0.0.0.0  # every interface, for a container
+```
+
 ## setup
 
 ### pragma setup completions
@@ -960,7 +1254,7 @@ pragma setup mcp [options]
 
 Set up your config file, TAB completion, the editor extension, MCP, and skills.
 
-Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed.
+Shows what each target needs, then applies the ones you keep: in your home directory by default, this project, or both. Without an attended terminal it prints the plan and writes nothing unless confirmed. Over MCP it links only the distribution's own skills.
 
 Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension.
 
@@ -1455,6 +1749,44 @@ pragma token values [options]
 ```bash
 pragma token values
 pragma token values --format llm
+```
+
+## update
+
+### pragma update
+
+Move a package's pin, or every pin with --all, to what its source gives now.
+
+The only command that moves a pin. When a build says the lock changed, run `sources update` instead: it builds from the lock and moves nothing.
+
+Use when asked to move a package to its newest revision.
+
+```
+pragma update [name] [options]
+```
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `[name]` | no | The package or configured pack whose pin moves. |
+
+**Flags**
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--all` | — | Move every pin; required when no name is given. |
+| `--global` | — | Use the global set, not this project's. |
+
+- Store: storeless.
+- Mutation: plan-first — preview with `--dry-run`, apply with `--yes`, reverse with `--undo`.
+- MCP: not exposed (CLI-only).
+
+**Examples**
+
+```bash
+pragma update my-terms  # move one pin
+pragma update --all  # move every pin
 ```
 
 ## upgrade

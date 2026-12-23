@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "plan",
+  "title": "Plan",
+  "file": "plan.html",
+  "rank": 80,
+  "kind": "shared",
+  "purpose": "Delivery work, decisions and dependencies, with links to the changes in progress.",
+  "filledFrom": "Agreed scope, existing plans and pull requests",
+  "empty": {
+    "headline": "No plan yet.",
+    "until": "Start with an outcome and what stands between here and there."
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "@canonical/biome-config",
-  "version": "0.43.0",
+  "version": "0.52.0",
   "main": "biome.json",
   "author": {
     "email": "webteam@canonical.com",
@@ -25,9 +25,9 @@
     "check:biome:fix": "biome check --write *.json"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.14"
+    "@biomejs/biome": "2.6.11"
   },
   "peerDependencies": {
-    "@biomejs/biome": "2.5.14"
+    "@biomejs/biome": "2.6.11"
   }
 }

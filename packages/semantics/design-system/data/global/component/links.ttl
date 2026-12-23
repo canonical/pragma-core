@@ -1,0 +1,11 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.component.links a ds:Component;
+    ds:name "Links";
+    ds:summary "";
+    ds:anatomyDsl "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:global.

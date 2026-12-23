@@ -1,0 +1,9 @@
+# The configuration of zizmor, the workflow security audit ci/scripts/check-ci.sh
+# runs, blocking.
+rules:
+  # self-repository asks for GitHub's `$/<path>` form instead of a local
+  # `./<path>` action. Core's workflows keep `./`: it runs the actions of the
+  # checked-out tree, the one a pull request puts under test, and actionlint,
+  # which blocks too, rejects `$/` as an action without a ref.
+  self-repository:
+    disable: true

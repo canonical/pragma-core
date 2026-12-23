@@ -1,0 +1,11 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:apps_workplace.component.skip_link a ds:Component;
+    ds:name "SkipLink";
+    ds:summary "";
+    ds:anatomyDsl "";
+    ds:usage "";
+    ds:guidelines "";
+    ds:tier ds:apps_workplace.

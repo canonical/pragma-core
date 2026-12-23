@@ -221,8 +221,8 @@ Then, and only then, the breakdown.
    for the `global` tier, `@canonical/<framework>-ds-app` for the shared `apps` tier,
    and `@canonical/<framework>-ds-app-<app>` for an app-specific tier
    (`apps_lxd` → `@canonical/react-ds-app-lxd`). The `<app>` segment is the package's
-   own short name, not always the tier suffix (the `apps_workplaceengineering` tier's
-   package is `@canonical/svelte-ds-app-wpe`) — confirm the derived package actually
+   own short name, not always the tier suffix (the `apps_workplace` tier's
+   package is `@canonical/svelte-ds-app-workplace`) — confirm the derived package actually
    resolves in the workspace before installing or scaffolding into it. Tiers outside
    `global`/`apps*` have no package convention today: there the target package is a
    decision to raise, not to derive.
@@ -409,7 +409,7 @@ still be the wrong symbol for the property you are writing — `anatomy-author` 
 the per-key namespaces, and `anatomies validate --authored` is what enforces them.
 
 **`token values --symbol <symbol>`** is one row per position. For a channel it shows
-the routing: `modifier.color.text | criticality.error | color.text.error` says that
+the routing: `modifier.color.text | severity.error | color.text.error` says that
 under `.error`, reading the channel gets you the error text colour. For a flat symbol
 it shows the resolved value per coordinate, `mode.dark` included.
 
@@ -496,7 +496,7 @@ If this skill leads somewhere broken — a command that errors, guidance that
 contradicts what the live system answers, a gap the flow cannot cover — you are not
 stuck:
 
-- Raise an issue in the pragma repo: https://github.com/canonical/pragma/issues —
+- Raise an issue in the pragma-core repo: https://github.com/canonical/pragma-core/issues —
   include the skill name, what was run, and expected vs. actual outcome.
 - Or contact the design-system team owners directly through your organization's
   professional messaging channels for assistance.

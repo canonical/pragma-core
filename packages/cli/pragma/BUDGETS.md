@@ -3,7 +3,7 @@
 `pragma` must stay fast enough that agents and humans reach for it without
 hesitation. These budgets are enforced by the protected perf tests
 (`src/testing/perf/*`), which spawn the shipped entry the way a consumer does
-(`node dist/src/bin.js`), discard warmups, and assert median/p95 against the
+(`node dist/src/index.js`), discard warmups, and assert median/p95 against the
 ceilings in `src/testing/perf/budgets.ts`. Node's own startup is INSIDE every
 sample, because the user pays it.
 
@@ -52,7 +52,7 @@ sample, because the user pays it.
 | warm store-backed verb       | < 300 ms        |
 | MCP p95 (warm)               | < 100 ms        |
 | `resources/list` payload     | < 60 KB         |
-| condensed SDL (tool catalog) | ≤ 9600 tokens   |
+| condensed SDL (tool catalog) | ≤ 9850 tokens   |
 
 The `resources/list` ceiling is a SIZE budget, not a latency one, and it is
 enforced where the payload is built rather than by the perf pass:
@@ -136,7 +136,7 @@ measurement: the pre-refactor tree (`2aaf368`) and this branch's tree were each
 built to their own `dist/`, and every spawn alternates arms case by case, so
 machine drift on a shared box lands on both arms equally instead of on
 whichever was measured second. 40 kept samples per cell (5 warmup rounds),
-`node dist/src/bin.js` through `spawnSync`, fresh XDG dirs, load average ~1.5.
+`node dist/src/index.js` through `spawnSync`, fresh XDG dirs, load average ~1.5.
 
 | Path | before (median) | after (median) | ceiling |
 |---|---|---|---|
@@ -486,7 +486,7 @@ indirectly — see "Durability of the ruling" at the end of this section.
 |---|---|
 | OS / CPU | Linux 6.18.44 x86_64 · Intel Core Ultra 7 165U (14 threads) · 62 GB RAM |
 | Runtime | `node` v24.18.1 (the runtime the entry ships for), `bun` 1.4.0, `vitest` 4.1.2 |
-| Artifact | `dist/src/bin.js` — the `tsc` emit from `bun run build`, spawned as `node dist/src/bin.js`, exactly as `budgets.test.ts` does |
+| Artifact | `dist/src/index.js` — the `tsc` emit from `bun run build`, spawned as `node dist/src/index.js`, exactly as `budgets.test.ts` does |
 | Embedded pack | 49 630 triples / 4 167 entities (`contentHash 83746a38…`, generated 2026-09-08) |
 | Surface | 22 capability modules (16 authored + 6 declared stories) · 42 MCP tools |
 
@@ -1063,7 +1063,7 @@ Ceilings × 1.5: 34,000 and 310,000. Warm cost of `token lookup 'color.*'`:
 
 **One looked-up entity, largest of any noun per level:** 2,425 bytes at
 `summary` (a code standard), 25,282 at `standard` (a concept), 70,097 at
-`detailed` (a block). Ceilings × 1.5: 3,700 / 38,000 / 105,000. A lookup that
+`detailed` (a block). Ceilings × 1.5: 3,700 / 38,000 / 105,000. `summary` re-measured 2026-12-01: the largest is a block, ApplicationLayout, at 4,139 bytes, so its ceiling is now 6,200. A lookup that
 declares no levels is given the canonical three with untagged expands from
 `standard`, so for it `standard` equals `detailed`; `summary` vs `detailed` per
 such noun: token 548 / 4,174, variable 393 / 4,854, tier 101 / 3,847, modifier
@@ -1081,3 +1081,24 @@ beside `modifier list`'s 12.7 ms, 0.3 ms beside `concept list`'s 0.4 ms.
 
 **A lookup miss** reads one pool, once per call (warm medians, `token lookup`):
 one miss 10.5 ms (10.3 before this change), eight misses 26.5 ms (58.0 before).
+
+## 2026-11-28 — the `graph inspect` ceiling at `detailed` re-derived for v0.47.0
+
+The snapshot shipped with v0.47.0 carries the query bar family, and the largest
+`detailed` inspect of a block went from 72,258 to 190,395 bytes (QueryBar; its
+QueryInput is next at about 144,000). 154,806 of those bytes are QueryBar's 200
+token bindings, inlined; the global Button has 24. `detailed` is the uncut
+neighbourhood by design, so its ceiling records a size and does not enforce a
+cut: × 1.5, rounded, it moves from 108,000 to 286,000. `summary` and `standard`
+did not move, and neither did the single-entity lookup ceilings.
+
+The guard went red on `main` only after the release, because it measures the
+shipped snapshot and the release is what refreshes it: the pull requests that
+added the data ran against the previous one.
+
+## 2026-12-16 — context generator
+
+Adding `create_context` brings the live catalogue to 54 tools. The
+`content-condensed-sdl-token-budget` evaluation measured 9,806 estimated
+tokens, up from about 9,587 for 53 tools. The new ceiling of 9,850 leaves
+44 tokens for small wording changes. Another tool requires a new measurement.

@@ -1,0 +1,213 @@
+@prefix schema:       <https://schema.org/> .
+@prefix xsd:          <http://www.w3.org/2001/XMLSchema#> .
+@prefix brand:        <https://example.com/catalogue/brand/> .
+@prefix organization: <https://example.com/catalogue/organization/> .
+@prefix group:        <https://example.com/catalogue/group/> .
+@prefix product:      <https://example.com/catalogue/product/> .
+@prefix offer:        <https://example.com/catalogue/offer/> .
+@prefix review:       <https://example.com/catalogue/review/> .
+
+# Fifteen products, five variants of each group. Each names its group with
+# schema:isVariantOf, its offers with schema:offers and its reviews with
+# schema:review (each of which names the product back), and some name a
+# related or a similar product. Two have no description, on purpose: the
+# shapes report each as a warning, not a violation.
+
+product:arnvale-kettle-1l-steel a schema:Product ;
+    schema:name "Arnvale Kettle 1 L, Brushed Steel"@en ;
+    schema:description "The compact kettle in brushed stainless steel, for one or two cups at a time."@en ;
+    schema:sku "ARN-KT-10-ST" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2023-09-11"^^xsd:date ;
+    schema:size "1 L" ;
+    schema:color "Brushed steel" ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-1l-steel-ostwick ;
+    schema:review review:arnvale-kettle-1l-steel-compact ;
+    schema:isSimilarTo product:arnvale-kettle-1-7l-steel .
+
+product:arnvale-kettle-1l-white a schema:Product ;
+    schema:name "Arnvale Kettle 1 L, Matt White"@en ;
+    schema:description "The compact kettle in matt white enamel."@en ;
+    schema:sku "ARN-KT-10-WH" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2024-03-04"^^xsd:date ;
+    schema:size "1 L" ;
+    schema:color "Matt white" ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:isSimilarTo product:arnvale-kettle-1l-steel .
+
+product:arnvale-kettle-1-7l-steel a schema:Product ;
+    schema:name "Arnvale Kettle 1.7 L, Brushed Steel"@en , "Bouilloire Arnvale 1,7 L, acier brossé"@fr ;
+    schema:description "The full-size kettle in brushed stainless steel, with a removable limescale filter."@en ;
+    schema:sku "ARN-KT-17-ST" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2023-09-11"^^xsd:date ;
+    schema:size "1.7 L" ;
+    schema:color "Brushed steel" ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-1-7l-steel-ostwick , offer:arnvale-kettle-1-7l-steel-corrinford ;
+    schema:review review:arnvale-kettle-1-7l-steel-daily , review:arnvale-kettle-1-7l-steel-lid ;
+    schema:isRelatedTo product:tolbeck-jar-0-5l .
+
+product:arnvale-kettle-1-7l-white a schema:Product ;
+    schema:name "Arnvale Kettle 1.7 L, Matt White"@en ;
+    schema:description "The full-size kettle in matt white enamel."@en ;
+    schema:sku "ARN-KT-17-WH" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2024-03-04"^^xsd:date ;
+    schema:size "1.7 L" ;
+    schema:color "Matt white" ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-1-7l-white-ostwick ;
+    schema:isSimilarTo product:arnvale-kettle-1-7l-steel , product:arnvale-kettle-1-7l-black .
+
+product:arnvale-kettle-1-7l-black a schema:Product ;
+    schema:name "Arnvale Kettle 1.7 L, Matt Black"@en ;
+    schema:sku "ARN-KT-17-BK" ;
+    schema:category "Kitchen > Kettles" ;
+    schema:releaseDate "2030-01-21"^^xsd:date ;
+    schema:size "1.7 L" ;
+    schema:color "Matt black" ;
+    schema:isVariantOf group:arnvale-kettle ;
+    schema:brand brand:arnvale ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:arnvale-kettle-1-7l-black-ostwick .
+
+product:pellory-lamp-brass a schema:Product ;
+    schema:name "Pellory Desk Lamp, Brass"@en ;
+    schema:description "The lamp with arms and shade in lacquered brass."@en ;
+    schema:sku "PLY-DL-BR" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2022-05-16"^^xsd:date ;
+    schema:color "Brass" ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-brass-ostwick ;
+    schema:review review:pellory-lamp-brass-reading ;
+    schema:isSimilarTo product:pellory-lamp-clay .
+
+product:pellory-lamp-graphite a schema:Product ;
+    schema:name "Pellory Desk Lamp, Graphite"@en ;
+    schema:description "The lamp in powder-coated graphite."@en ;
+    schema:sku "PLY-DL-GR" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2022-05-16"^^xsd:date ;
+    schema:color "Graphite" ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-graphite-ostwick ;
+    schema:review review:pellory-lamp-graphite-glare ;
+    schema:isSimilarTo product:pellory-lamp-chalk .
+
+product:pellory-lamp-chalk a schema:Product ;
+    schema:name "Pellory Desk Lamp, Chalk"@en ;
+    schema:description "The lamp in powder-coated chalk white."@en ;
+    schema:sku "PLY-DL-CH" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2023-02-06"^^xsd:date ;
+    schema:color "Chalk" ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works .
+
+product:pellory-lamp-sage a schema:Product ;
+    schema:name "Pellory Desk Lamp, Sage"@en ;
+    schema:description "The lamp in powder-coated sage green."@en ;
+    schema:sku "PLY-DL-SG" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2024-10-07"^^xsd:date ;
+    schema:color "Sage" ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-sage-ostwick ;
+    schema:review review:pellory-lamp-sage-cable ;
+    schema:isSimilarTo product:pellory-lamp-chalk .
+
+product:pellory-lamp-clay a schema:Product ;
+    schema:name "Pellory Desk Lamp, Clay"@en ;
+    schema:sku "PLY-DL-CL" ;
+    schema:category "Lighting > Desk lamps" ;
+    schema:releaseDate "2030-03-04"^^xsd:date ;
+    schema:color "Clay" ;
+    schema:isVariantOf group:pellory-desk-lamp ;
+    schema:brand brand:pellory ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:pellory-lamp-clay-corrinford .
+
+product:tolbeck-jar-0-5l a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 0.5 L"@en ;
+    schema:description "The smallest jar, for spices and loose tea."@en ;
+    schema:sku "TLB-SJ-05" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2021-08-23"^^xsd:date ;
+    schema:size "0.5 L" ;
+    schema:color "Clear" ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works .
+
+product:tolbeck-jar-1l a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 1 L"@en , "Bocal de conservation Tolbeck, 1 L"@fr ;
+    schema:description "The everyday jar, for coffee, rice or pasta."@en ;
+    schema:sku "TLB-SJ-10" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2021-08-23"^^xsd:date ;
+    schema:size "1 L" ;
+    schema:color "Clear" ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:tolbeck-jar-1l-ostwick ;
+    schema:review review:tolbeck-jar-1l-seal .
+
+product:tolbeck-jar-1-5l a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 1.5 L"@en ;
+    schema:description "The tall jar, for dried goods kept in bulk."@en ;
+    schema:sku "TLB-SJ-15" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2022-11-14"^^xsd:date ;
+    schema:size "1.5 L" ;
+    schema:color "Clear" ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:tolbeck-jar-1-5l-ostwick ;
+    schema:isRelatedTo product:tolbeck-jar-1l .
+
+product:tolbeck-jar-2l a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 2 L"@en ;
+    schema:description "The largest jar, for flour and sugar."@en ;
+    schema:sku "TLB-SJ-20" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2021-08-23"^^xsd:date ;
+    schema:size "2 L" ;
+    schema:color "Clear" ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:offers offer:tolbeck-jar-2l-ostwick .
+
+product:tolbeck-jar-2l-smoked a schema:Product ;
+    schema:name "Tolbeck Storage Jar, 2 L, Smoked Glass"@en ;
+    schema:description "The largest jar in smoked glass, which keeps light off what it holds."@en ;
+    schema:sku "TLB-SJ-20-SM" ;
+    schema:category "Kitchen > Storage" ;
+    schema:releaseDate "2025-04-28"^^xsd:date ;
+    schema:size "2 L" ;
+    schema:color "Smoked" ;
+    schema:isVariantOf group:tolbeck-storage-jar ;
+    schema:brand brand:tolbeck ;
+    schema:manufacturer organization:corrinford-works ;
+    schema:isSimilarTo product:tolbeck-jar-2l .

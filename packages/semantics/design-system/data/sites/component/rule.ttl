@@ -6,7 +6,6 @@ ds:sites.component.rule a ds:Component;
     ds:name "Rule";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:sites;

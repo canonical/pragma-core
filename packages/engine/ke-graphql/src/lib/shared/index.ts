@@ -9,9 +9,14 @@
  * @module shared
  */
 
+export { default as compareCodePoints } from "./compareCodePoints.js";
 export {
   COMMENT_LOCAL_NAMES,
   CONNECTION_ARGS,
+  DCTERMS,
+  DCTERMS_DESCRIPTION,
+  DCTERMS_IS_PART_OF,
+  DEFAULT_FACT_COUNT,
   DEFAULT_LANG,
   DEFINITION_LOCAL_NAMES,
   EMBEDDABLE_STRUCTURAL_FIELD_NAMES,
@@ -19,7 +24,9 @@ export {
   GRAPHQL_TERMS,
   LABEL_LOCAL_NAMES,
   LANG_ARGS,
+  LIST_ARGS,
   OWL,
+  OWL_VERSION_INFO,
   RDF,
   RDF_TYPE,
   RDFS,
@@ -28,6 +35,7 @@ export {
   RESERVED_TYPE_NAMES,
   SH,
   SKOS,
+  SKOS_BROADER,
   SKOS_DEFINITION,
   SKOS_PREF_LABEL,
   STANDARD_NAMESPACES,
@@ -38,4 +46,10 @@ export {
   XSD_SCALARS,
 } from "./constants.js";
 export { default as getLocalName } from "./getLocalName.js";
+export {
+  type CustomDatatypes,
+  default as isDatatypeWithin,
+} from "./isDatatypeWithin.js";
+export { default as resolveLang } from "./resolveLang.js";
+export { default as resolveShapeSpec } from "./resolveShapeSpec.js";
 export type * from "./types.js";

@@ -1,9 +1,9 @@
 {
-  "anatomies": 181,
-  "parseable": 81,
-  "records": 1010,
+  "anatomies": 204,
+  "parseable": 102,
+  "records": 2208,
   "unparseableFiles": 0,
-  "symbols": 745,
+  "symbols": 760,
   "unresolved": [],
   "categories": {
     "X1": 0,
@@ -15,6 +15,6 @@
     "X11": 1,
     "X14": 0,
     "X15": 0,
-    "X16": 100
+    "X16": 102
   }
 }

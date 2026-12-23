@@ -64,9 +64,25 @@ const TERM_SPECS: Readonly<Record<string, TermSpec>> = {
   [GRAPHQL_TERMS.labelFrom]: { targets: ["class"], value: "iri" },
   [GRAPHQL_TERMS.commentFrom]: { targets: ["class"], value: "iri" },
   [GRAPHQL_TERMS.definitionFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.locationFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.parentFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.statusFrom]: { targets: ["class"], value: "iri" },
+  [GRAPHQL_TERMS.versionFrom]: { targets: ["class"], value: "iri" },
   [GRAPHQL_TERMS.expose]: { targets: ["class"], value: "boolean" },
   [GRAPHQL_TERMS.searchable]: { targets: ["property"], value: "boolean" },
 };
+
+/** The class-to-property terms whose value names a property. */
+const SOURCE_TERMS: ReadonlySet<string> = new Set([
+  GRAPHQL_TERMS.titleFrom,
+  GRAPHQL_TERMS.labelFrom,
+  GRAPHQL_TERMS.commentFrom,
+  GRAPHQL_TERMS.definitionFrom,
+  GRAPHQL_TERMS.locationFrom,
+  GRAPHQL_TERMS.parentFrom,
+  GRAPHQL_TERMS.statusFrom,
+  GRAPHQL_TERMS.versionFrom,
+]);
 
 /**
  * Parse the xsd:boolean lexical space — the same four lexicals the runtime
@@ -280,6 +296,24 @@ export default function resolveGraphqlAnnotations(
       });
       continue;
     }
+    // ── a source term naming an undeclared property (A009) ──
+    // Kept, because it still reads whatever triples the instances carry, but
+    // a property in the ontology's own namespace that the ontology never
+    // declares is most likely a typo.
+    if (
+      SOURCE_TERMS.has(term) &&
+      !propertyUris.has(value) &&
+      extraction.namespaces.has(getNamespace(value))
+    ) {
+      diagnostics.push({
+        severity: "warning",
+        code: "A009",
+        message: `graphql:${local} on ${target} names <${value}>, which the compiled ontology does not declare as an OWL property (owl:ObjectProperty, owl:DatatypeProperty or owl:AnnotationProperty; rdf:Property alone is not one) — the rule reads whatever triples carry it`,
+        source: target,
+        phase: PHASE,
+      });
+    }
+
     let resolved: string | boolean = value;
     if (spec.value === "boolean") {
       const parsed = parseBoolean(value);
@@ -342,9 +376,21 @@ export default function resolveGraphqlAnnotations(
       case GRAPHQL_TERMS.commentFrom:
         forClass(target).commentFrom = resolved as string;
         break;
-      default:
-        // definitionFrom — the last recognized class-descriptive term.
+      case GRAPHQL_TERMS.definitionFrom:
         forClass(target).definitionFrom = resolved as string;
+        break;
+      case GRAPHQL_TERMS.locationFrom:
+        forClass(target).locationFrom = resolved as string;
+        break;
+      case GRAPHQL_TERMS.parentFrom:
+        forClass(target).parentFrom = resolved as string;
+        break;
+      case GRAPHQL_TERMS.statusFrom:
+        forClass(target).statusFrom = resolved as string;
+        break;
+      default:
+        // versionFrom — the last recognized class-to-property term.
+        forClass(target).versionFrom = resolved as string;
         break;
     }
   }

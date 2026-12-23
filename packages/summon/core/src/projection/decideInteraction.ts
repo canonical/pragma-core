@@ -18,11 +18,7 @@ import type { PromptLike } from "./types.js";
 
 /** The five interaction modes a CLI invocation resolves to. */
 export type InteractionMode =
-  | "batch-dry-run"
-  | "batch-undo"
-  | "run"
-  | "wizard"
-  | "refuse";
+  "batch-dry-run" | "batch-undo" | "run" | "wizard" | "refuse";
 
 /** The five inputs the decision reads — nothing else may influence it. */
 export interface InteractionInput {

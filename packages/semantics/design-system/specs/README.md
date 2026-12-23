@@ -4,7 +4,7 @@ Standalone specifications for NEW components and patterns drafted by the
 `specify-component` and `specify-pattern` skills, and anatomy drafts (from
 `anatomy-author`) for EXISTING blocks whose `ds:anatomyDsl` is still empty. They live
 here because `data/` is regenerated destructively from Coda by CI
-(`.github/workflows/sync-coda.yml`) — any hand edit there is overwritten by the next
+(`.github/workflows/_sync-coda.yml`) — any hand edit there is overwritten by the next
 scheduled sync.
 
 - One file per drafted block: `specs/<tier>.<type>.<snake_name>.{md,ttl}`

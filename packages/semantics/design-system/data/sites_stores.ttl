@@ -1,0 +1,7 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:sites_stores a ds:Tier;
+    ds:name "Sites/Stores";
+    ds:sort 2.0.

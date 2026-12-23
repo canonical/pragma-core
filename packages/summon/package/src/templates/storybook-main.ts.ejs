@@ -1,5 +1,25 @@
 import { createConfig } from "@canonical/storybook-config";
 
-export default createConfig("react", {
-  staticDirs: ["../src/assets", "../public"],
-});
+export default {
+  ...createConfig("<%= framework === 'svelte' ? 'svelte' : 'react' %>", {
+    staticDirs: ["../src/assets", "../public"],
+  }),
+  // The sidebar order: the `Documentation` folder first, then the ontology
+  // tiers, then the non-tier machinery, then work in progress. Storybook 11
+  // reads it from `storySorts` here, not from `parameters.options.storySort`
+  // in the preview.
+  storySorts: [
+    {
+      order: [
+        "Documentation",
+        "subcomponents",
+        "components",
+        "groups",
+        "patterns",
+        "common",
+        "utils",
+        "_work_in_progress",
+      ],
+    },
+  ],
+};
