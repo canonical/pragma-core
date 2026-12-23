@@ -2,6 +2,101 @@
 
 Standards for packaging development.
 
+## Domain-owned block kits
+
+**Identifier:** `cs:packaging.application.domain_blocks`
+
+In UI applications, give shared `src/lib/` and each bounded-context domain (`src/domains/<name>/`) the same `blocks/{kind}/` folder shape using the design system's block kinds (`component/`, `subcomponent/`, `pattern/`, `layout/`, `group/`, `page/`). Place a block in `src/lib/blocks/` when shared by two or more domains, and in `src/domains/<name>/blocks/` when owned by one domain; keep private helpers in `<Parent>/common/`.
+
+### Do
+
+Mirror the same `blocks/{kind}/` taxonomy in `src/lib/` and each domain, deciding tier by reuse
+```
+src/
+├── lib/blocks/              # shared across 2+ domains
+│   ├── component/
+│   ├── subcomponent/
+│   └── layout/
+└── domains/dashboard/blocks/ # owned by one bounded context
+    ├── layout/DashboardLayout/
+    └── page/OverviewPage/
+```
+
+### Don't
+
+Invent ad-hoc UI folder schemes per domain that diverge from `src/lib/blocks/`
+```
+# Bad: domain invents a different taxonomy from src/lib/blocks/
+src/domains/dashboard/ui/screens/OverviewPage.tsx
+```
+
+---
+
+## Layouts arrange; pages connect
+
+**Identifier:** `cs:packaging.application.route_content`
+
+Default route content to a Layout (`blocks/layout/`)—pure spatial arrangement with no data fetching, hooks, or side effects. Promote route content to a Page (`blocks/page/`) when it carries semantic domain context, reads data, or calls hooks; the Page owns data and hooks and passes props into the Layout.
+
+### Do
+
+Keep Layouts data-free and promote hook-bearing or domain-situated route views to Pages
+```tsx
+// blocks/layout/RoomLayout/RoomLayout.tsx — pure arrangement, no hooks
+export const RoomLayout = ({ roster, thread }: RoomLayoutProps) => (
+  <PaneSplit><Aside>{roster}</Aside><Frame>{thread}</Frame></PaneSplit>
+);
+
+// blocks/page/RoomPage/RoomPage.tsx — reads data, composes RoomLayout
+export const RoomPage = () => {
+  const room = useRoomRecord();
+  return <RoomLayout roster={room.roster} thread={room.thread} />;
+};
+```
+
+### Don't
+
+Call data-fetching or state hooks inside a component placed or named as a Layout
+```tsx
+// Bad: hooks and data reads hidden inside a Layout
+export const RoomLayout = () => {
+  const room = useRoomRecord();
+  return <PaneSplit>{room.thread}</PaneSplit>;
+};
+```
+
+---
+
+## Separate domain logic from UI blocks
+
+**Identifier:** `cs:packaging.application.spine_vs_blocks`
+
+Within an application domain, place only UI-rendering blocks under `blocks/`. Keep non-rendering domain logic (`routes.ts`, data reads, mappers, `types.ts`, `constants.ts`) flat at the domain root, and expose the domain's public contract—including its routes—through its single `index.ts` barrel (`cs:packaging.export.barrel`).
+
+### Do
+
+Keep non-rendering domain logic flat at the domain root and UI blocks under `blocks/`, sealed by `index.ts`
+```
+src/domains/dashboard/
+├── index.ts         # sole cross-domain barrel (re-exports routes and public API)
+├── routes.ts        # non-rendering spine
+├── queries.ts       # non-rendering spine
+├── types.ts         # non-rendering spine
+└── blocks/          # rendered UI only
+    └── page/OverviewPage/OverviewPage.tsx
+```
+
+### Don't
+
+Place pure data/routing modules inside `blocks/`, or leave UI components loose at the domain root
+```
+# Bad: non-rendering logic buried inside blocks/, UI loose at root
+src/domains/dashboard/OverviewPage.tsx
+src/domains/dashboard/blocks/pattern/queries.ts
+```
+
+---
+
 ## Applications organize by domain
 
 **Identifier:** `cs:packaging.application.structure`
@@ -381,6 +476,34 @@ import readConfig from "#config/readConfig.js";
 
 // Good: import through the barrel
 import { readConfig } from "#config";
+```
+
+---
+
+## Group large shared lib/ by domain
+
+**Identifier:** `cs:packaging.library.concern_grouping`
+
+Keep small `src/lib/` folders flat (`cs:packaging.library.structure`). When a shared `src/lib/` grows large, group non-UI modules into barrel-sealed supporting subdomains (such as `i18n/`, `routing/`, `auth/`) beside `blocks/` rather than technical-layer catch-all buckets (`runtime/`, `support/`, `helpers/`), and re-export explicitly by name from `src/lib/index.ts`.
+
+### Do
+
+Group large shared `lib/` surfaces by supporting subdomain, each with its own barrel and explicit root exports
+```
+src/lib/
+├── blocks/        # shared UI blocks
+├── i18n/          # supporting subdomain (barrel-sealed)
+├── routing/       # supporting subdomain (barrel-sealed)
+└── index.ts       # explicit named exports (never export *)
+```
+
+### Don't
+
+Split a small `lib/` prematurely, group into catch-all technical buckets, or use `export *`
+```
+# Bad: technical junk-drawer buckets and wildcard re-export
+src/lib/runtime/ · src/lib/support/ · src/lib/helpers/
+export * from "./support/index.js";
 ```
 
 ---
