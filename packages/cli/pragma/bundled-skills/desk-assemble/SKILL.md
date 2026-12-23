@@ -53,6 +53,7 @@ the design, answer it and leave files alone.
 | 50 | Blocks | `desk-map-blocks` |
 | 60 | Frames | `desk-draw-frames` |
 | 70 | Studio | `desk-run-studio` |
+| 75 | Types | `desk-write-types` |
 | 80 | Plan | `desk-plan-ladder` |
 
 Start anywhere. A skill's `tab.json` suggests a new page's filename and words.
