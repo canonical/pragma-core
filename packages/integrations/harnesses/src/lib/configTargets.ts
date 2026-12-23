@@ -74,26 +74,21 @@ export const isHarnessInBand = (
  * Whether a dual-scope harness has EARNED the global band on this machine.
  *
  * `isHarnessInBand` answers "can this row write here", which is a fact about
- * the registry. This answers "should it", which is a fact about the evidence:
- * a `both` row detected only by something inside the checkout has said nothing
- * about the machine. A committed `.vscode/` directory is the case that forced
- * the question — it travels with the repository, so on its own it would have
- * created `<config>/Code/User/mcp.json` for every contributor who clones,
- * whether or not they have VS Code. The project band is the right home for
- * project evidence, and a `both` row always keeps it.
- *
- * A row whose EVERY declared signal is project-relative (`cursor`) has nothing
- * to earn the band with, so the rule does not apply to it: it keeps the
- * documented global location it has always written. The rule bites exactly
- * where a row declares user-level probes and none of them matched.
+ * the registry. This answers "should it", which is opt-in per harness via
+ * {@link HarnessDefinition.requiresUserSignalForGlobal}. A committed `.vscode/`
+ * directory travels with the repository, so on its own it must not create
+ * `<config>/Code/User/mcp.json` for every contributor who clones; the VS Code
+ * family declares `requiresUserSignalForGlobal: true` and must match at least
+ * one non-project-relative signal to enter the global band. Every other `both`
+ * row (`.gemini/`, `.codex/`, `.cursor/`, …) keeps the global band on a
+ * project-only match.
  *
  * @param d - One detected harness, carrying the signals that matched.
  * @returns Whether it belongs in the global band.
  * @note Pure — reads the detection record and the row's own signals.
  */
 const earnedGlobalBand = (d: DetectedHarness): boolean => {
-  if (d.harness.scope !== "both") return true;
-  if (d.harness.detect.every(isProjectRelativeSignal)) return true;
+  if (!d.harness.requiresUserSignalForGlobal) return true;
   return d.matched.some((signal) => !isProjectRelativeSignal(signal));
 };
 

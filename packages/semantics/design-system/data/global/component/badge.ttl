@@ -22,7 +22,7 @@ ds:global.component.badge a ds:Component;
     ds:hasProperty [
         a ds:Property;
         ds:name "criticality";
-        ds:summary "The component can comnsume the[Criticality](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-2diO06C-8N/_rui-jOei2P6iqD) modifier family:";
+        ds:summary "The component can comnsume the[Severity](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-2diO06C-8N/_rui-jOei2P6iqD) modifier family:";
         ds:propertyType "choice";
         ds:optional "true";
         ds:defaultValue "Default"
@@ -46,4 +46,4 @@ ds:global.component.badge a ds:Component;
         ds:optional "true"
     ];
     ds:documentationStage ds:tag.needscoredocumentation;
-    ds:hasModifierFamily ds:global.modifier_family.criticality, ds:global.modifier_family.release.
+    ds:hasModifierFamily ds:global.modifier_family.severity, ds:global.modifier_family.release.

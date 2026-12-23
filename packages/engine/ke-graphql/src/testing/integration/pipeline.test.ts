@@ -10,7 +10,6 @@ import {
   CompilationError,
   type CompilerResult,
   compile,
-  createStoreQueryFn,
 } from "../../lib/compiler/index.js";
 import { GRAPHQL } from "../../lib/shared/index.js";
 import {
@@ -37,14 +36,14 @@ afterEach(() => {
 
 const compileFixture = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<CompilerResult> => {
   const { store, cleanup } = await createTestStore({
     ttl,
     prefixes: PREFIXES,
   });
   cleanups.push(cleanup);
-  return compile(createStoreQueryFn(store), PREFIXES, options);
+  return compile(store, options);
 };
 
 const codes = (result: CompilerResult): string[] =>
@@ -284,6 +283,66 @@ describe("shacl fixture", () => {
   });
 });
 
+describe("shacl shapes that state no cardinality", () => {
+  const EX = "http://example.org/";
+  const TTL = `
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+ex:Doc a owl:Class . ex:Ref a owl:Class .
+ex:title a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:string .
+ex:note a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:string .
+ex:refs a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref .
+ex:owner a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref .
+ex:editor a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Ref .
+
+ex:DocShape a sh:NodeShape ; sh:targetClass ex:Doc ;
+  sh:property [ sh:path ex:title ; sh:minCount 1 ] ;
+  sh:property [ sh:path ex:note ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path ex:refs ; sh:minCount 1 ; sh:maxCount 1 ; sh:severity sh:Warning ] ;
+  sh:property [ sh:path ex:owner ; sh:minCount 1 ; sh:maxCount 1 ; sh:deactivated true ] ;
+  sh:property [ sh:path ex:editor ; sh:minCount 1 ; sh:maxCount 1 ; sh:severity sh:Violation ] .
+
+ex:d1 a ex:Doc . ex:r1 a ex:Ref .
+`;
+
+  const cardinality = (result: CompilerResult, property: string) =>
+    result.mapped.ir.properties
+      .get(`${EX}${property}`)
+      ?.classShapes.get(`${EX}Doc`);
+
+  it("keeps a text property single-valued when its shape states no maximum", async () => {
+    const result = await compileFixture(TTL);
+    const doc = result.schema.getType("Doc") as GraphQLObjectType;
+    expect(String(doc.getFields().title?.type)).toBe("String");
+    expect(String(doc.getFields().note?.type)).toBe("String");
+    expect(cardinality(result, "title")?.required).toBe(true);
+  });
+
+  it("reads no cardinality from a warning or deactivated shape", async () => {
+    const result = await compileFixture(TTL);
+    const doc = result.schema.getType("Doc") as GraphQLObjectType;
+    expect(String(doc.getFields().refs?.type)).not.toBe("Ref");
+    expect(String(doc.getFields().owner?.type)).not.toBe("Ref");
+    // A warning shape still names the field (its hints count), but none of
+    // its constraints decide anything; a deactivated shape is not read.
+    expect(cardinality(result, "refs")).toMatchObject({ required: false });
+    expect(cardinality(result, "refs")?.minCount).toBeUndefined();
+    expect(cardinality(result, "refs")?.maxCount).toBeUndefined();
+    expect(cardinality(result, "owner")).toBeUndefined();
+  });
+
+  it("reads cardinality from a shape that states violation severity", async () => {
+    const result = await compileFixture(TTL);
+    const doc = result.schema.getType("Doc") as GraphQLObjectType;
+    expect(String(doc.getFields().editor?.type)).toBe("Ref");
+    expect(cardinality(result, "editor")?.required).toBe(true);
+  });
+});
+
 describe("ds-realistic fixture", () => {
   it("compiles the full hierarchy with synthetic inverses and overrides", async () => {
     const result = await compileFixture(DS_REALISTIC_TTL, {
@@ -325,32 +384,108 @@ describe("ds-realistic fixture", () => {
   });
 });
 
-describe("root-field occupancy (W001)", () => {
-  // camelize("Lens") → "lens"; pluralize("lens") is the identity for
-  // s-ending names → singular == plural on the Query root.
-  const LENS_TTL = `
+describe("root-field names", () => {
+  const HEADER = `
 @prefix ex: <http://example.org/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-
-ex:Lens a owl:Class ; rdfs:label "Lens" .
-ex:focal a owl:DatatypeProperty ; rdfs:domain ex:Lens ; rdfs:range xsd:string .
-ex:l1 a ex:Lens ; ex:focal "50mm" .
 `;
 
-  it("refuses the compile instead of silently overwriting a root field", async () => {
-    const thrown = await compileFixture(LENS_TTL).catch(
-      (error: unknown) => error,
+  const listRootFields = (result: CompilerResult): string[] =>
+    Object.keys(result.schema.getQueryType()?.getFields() ?? {});
+
+  it("gives a class ending in s a list field of its own", async () => {
+    const result = await compileFixture(`${HEADER}
+ex:Lens a owl:Class ; rdfs:label "Lens" .
+ex:Status a owl:Class ; rdfs:label "Status" .
+ex:SolutionReadiness a owl:Class ; rdfs:label "Solution readiness" .
+ex:Box a owl:Class ; rdfs:label "Box" .
+ex:focal a owl:DatatypeProperty ; rdfs:domain ex:Lens ; rdfs:range xsd:string .
+ex:l1 a ex:Lens ; ex:focal "50mm" .
+ex:s1 a ex:Status .
+ex:r1 a ex:SolutionReadiness .
+ex:b1 a ex:Box .
+`);
+    expect(codes(result)).not.toContain("W001");
+    expect(listRootFields(result)).toEqual(
+      expect.arrayContaining([
+        "lens",
+        "lenses",
+        "status",
+        "statuses",
+        "solutionReadiness",
+        "solutionReadinesses",
+        "box",
+        "boxes",
+      ]),
     );
+  });
+
+  it("lower-cases a leading acronym as one word", async () => {
+    const result = await compileFixture(`${HEADER}
+ex:SKU a owl:Class ; rdfs:label "SKU" .
+ex:HTTPServer a owl:Class ; rdfs:label "HTTP server" .
+ex:k1 a ex:SKU .
+ex:h1 a ex:HTTPServer .
+`);
+    expect(listRootFields(result)).toEqual(
+      expect.arrayContaining(["sku", "skus", "httpServer", "httpServers"]),
+    );
+    expect(listRootFields(result)).not.toContain("sKU");
+  });
+
+  it("refuses the compile when two classes claim one root field (W001)", async () => {
+    // Box's listing and the Boxes class's lookup are both "boxes".
+    const thrown = await compileFixture(`${HEADER}
+ex:Box a owl:Class ; rdfs:label "Box" .
+ex:Boxes a owl:Class ; rdfs:label "Boxes" .
+ex:b1 a ex:Box .
+ex:b2 a ex:Boxes .
+`).catch((error: unknown) => error);
     if (!(thrown instanceof CompilationError)) {
       throw new Error("expected a CompilationError");
     }
     const w001 = thrown.diagnostics.filter((d) => d.code === "W001");
     expect(w001).toHaveLength(1);
-    expect(w001[0]?.message).toContain("Query.lens");
-    expect(w001[0]?.message).toContain("singular lookup");
-    expect(w001[0]?.message).toContain("listing");
+    expect(w001[0]?.message).toContain("Query.boxes");
+    expect(w001[0]?.message).toContain("graphqlName");
+  });
+
+  it.each([
+    ["SKU", "Sku", "sku"],
+    ["HTTPServer", "HttpServer", "httpServer"],
+  ])(
+    "refuses %s beside %s, which claim one root name (W001)",
+    async (a, b, root) => {
+      const thrown = await compileFixture(`${HEADER}
+ex:${a} a owl:Class .
+ex:${b} a owl:Class .
+ex:i1 a ex:${a} .
+ex:i2 a ex:${b} .
+`).catch((error: unknown) => error);
+      if (!(thrown instanceof CompilationError)) {
+        throw new Error("expected a CompilationError");
+      }
+      const w001 = thrown.diagnostics.filter((d) => d.code === "W001");
+      expect(w001.map((d) => d.message).join("\n")).toContain(`Query.${root}`);
+    },
+  );
+
+  it("lets a graphqlName mapping resolve a collision", async () => {
+    const result = await compileFixture(
+      `${HEADER}
+ex:Box a owl:Class ; rdfs:label "Box" .
+ex:Boxes a owl:Class ; rdfs:label "Boxes" .
+ex:b1 a ex:Box .
+ex:b2 a ex:Boxes .
+`,
+      { mappings: { "http://example.org/Boxes": { graphqlName: "Crate" } } },
+    );
+    expect(codes(result)).not.toContain("W001");
+    expect(listRootFields(result)).toEqual(
+      expect.arrayContaining(["box", "boxes", "crate", "crates"]),
+    );
   });
 });
 
@@ -491,6 +626,8 @@ ex:note rdfs:label "an unrelated triple" .
       "ontology",
       "ontologyClass",
       "ontologyProperty",
+      "search",
+      "validation",
     ]);
     expect(result.sdl).toContain("type EntityMeta");
     expect(result.sdl).toContain("type OntologyClass implements Node");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NAMESPACES, PREDICATES } from "../constants.js";
 import { GraphStore, PrefixMap } from "../graph/index.js";
 import transformRow from "./transformRow.js";
@@ -157,6 +157,99 @@ describe("transformRow", () => {
     const quads = store.getQuads();
     const typeQuad = quads.find((q) => q.predicate.value === PREDICATES.type);
     expect(typeQuad?.object.value).toBe(componentType);
+  });
+
+  describe("typed literals", () => {
+    const tierUri = `${NAMESPACES.ds}global`;
+    const decimal = `${NAMESPACES.xsd}decimal`;
+    const config = {
+      "@context": {
+        ds: NAMESPACES.ds,
+        sort: { "@id": "ds:sort", "@type": decimal },
+      },
+      class: "ds:Tier",
+      uriTemplate: "{uri}",
+    };
+    const sortOf = (sort: unknown) => {
+      const store = new GraphStore();
+      const prefixes = new PrefixMap();
+      prefixes.add("ds", NAMESPACES.ds);
+      transformRow({ uri: tierUri, sort }, config, store, prefixes, new Map());
+      return store
+        .getQuads()
+        .filter((q) => q.predicate.value === `${NAMESPACES.ds}sort`)
+        .map((q) => q.object);
+    };
+
+    it("writes a decimal with a fractional part", () => {
+      const [whole] = sortOf(1);
+      expect(whole?.value).toBe("1.0");
+      expect(whole?.termType === "Literal" && whole.datatype.value).toBe(
+        decimal,
+      );
+      expect(sortOf("2.5")[0]?.value).toBe("2.5");
+    });
+
+    it("writes nothing for an empty or non-numeric cell", () => {
+      expect(sortOf("")).toEqual([]);
+      expect(sortOf("first")).toEqual([]);
+    });
+  });
+
+  describe("classFallback", () => {
+    const modifierUri = `${NAMESPACES.ds}global.modifier.example`;
+    const config = {
+      "@context": { ds: NAMESPACES.ds, name: "ds:name" },
+      class: "{subclass}",
+      classFallback: "ds:Modifier",
+      uriTemplate: "{uri}",
+    };
+
+    it("types a row with an empty class column with the fallback", () => {
+      const store = new GraphStore();
+      const prefixes = new PrefixMap();
+      prefixes.add("ds", NAMESPACES.ds);
+      const onUnclassifiable = vi.fn();
+
+      const row = { name: "Example", uri: modifierUri, subclass: "" };
+      const subject = transformRow(
+        row,
+        config,
+        store,
+        prefixes,
+        new Map(),
+        {},
+        undefined,
+        onUnclassifiable,
+      );
+
+      expect(subject).toBe(modifierUri);
+      expect(onUnclassifiable).not.toHaveBeenCalled();
+      const typeQuad = store
+        .getQuads()
+        .find((q) => q.predicate.value === PREDICATES.type);
+      expect(typeQuad?.object.value).toBe(`${NAMESPACES.ds}Modifier`);
+    });
+
+    it("prefers the class the template resolves to", () => {
+      const store = new GraphStore();
+      const prefixes = new PrefixMap();
+      prefixes.add("ds", NAMESPACES.ds);
+      const modeType = `${NAMESPACES.ds}ModeModifier`;
+      const refMap: ReferenceMap = new Map([["i-sub-1", modeType]]);
+
+      const row = {
+        name: "Dark",
+        uri: modifierUri,
+        subclass: { id: "i-sub-1", name: "Mode" },
+      };
+      transformRow(row, config, store, prefixes, refMap);
+
+      const typeQuads = store
+        .getQuads()
+        .filter((q) => q.predicate.value === PREDICATES.type);
+      expect(typeQuads.map((q) => q.object.value)).toEqual([modeType]);
+    });
   });
 
   it("should return the subject URI", () => {

@@ -32,6 +32,7 @@ const makeExtraction = (
   namespaces: new Map([[NS, "ex"]]),
   deferredSyntheticNamespaces: [],
   shaclConstraints: [],
+  shapeGroups: [],
   unions: [],
   instanceStats: new Map(),
   selfReferential: new Set(),
@@ -451,7 +452,7 @@ describe("map — field type specs", () => {
       domains: [uri("Doc")],
       range: { kind: "class", uri: uri("Phantom") },
       functional: true,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: false,
       annotations: new Map(),
     };
@@ -982,7 +983,7 @@ describe("map — synthetic inverse fields", () => {
       domains: [],
       range: { kind: "class", uri: uri("Block") },
       functional: false,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: false,
       annotations: new Map(),
     };
@@ -1176,7 +1177,7 @@ describe("map — defensive guards on a malformed IR", () => {
       domains: [uri("Doc")],
       range: { kind: "scalar", xsd: `${XSD}string`, graphqlScalar: "String" },
       functional: true,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: true,
       annotations: new Map(),
     };
@@ -1234,7 +1235,7 @@ describe("map — defensive guards on a malformed IR", () => {
       domains: [uri("Tag")],
       range: { kind: "union", members: [uri("A")] },
       functional: true,
-      classCardinality: new Map(),
+      classShapes: new Map(),
       isAnnotation: false,
       annotations: new Map(),
     };
@@ -1360,6 +1361,8 @@ describe("map — cardinality and interface coverage", () => {
         {
           targetClass: uri("Spec"),
           property: uri("root"),
+          shape: uri("SpecShape/root"),
+          severity: "http://www.w3.org/ns/shacl#Violation",
           minCount: 1,
           maxCount: 1,
         },
@@ -1395,6 +1398,8 @@ describe("map — cardinality and interface coverage", () => {
         {
           targetClass: uri("Spec"),
           property: uri("root"),
+          shape: uri("SpecShape/root"),
+          severity: "http://www.w3.org/ns/shacl#Violation",
           minCount: 1,
           maxCount: 1,
         },
@@ -1427,7 +1432,13 @@ describe("map — cardinality and interface coverage", () => {
           },
         ],
         shaclConstraints: [
-          { targetClass: uri("Spec"), property: uri("tag"), maxCount: 1 },
+          {
+            targetClass: uri("Spec"),
+            property: uri("tag"),
+            shape: uri("SpecShape/tag"),
+            severity: "http://www.w3.org/ns/shacl#Violation",
+            maxCount: 1,
+          },
         ],
         instanceStats: new Map([[uri("Spec"), { total: 1, named: 1 }]]),
       },
@@ -1453,7 +1464,13 @@ describe("map — cardinality and interface coverage", () => {
         },
       ],
       shaclConstraints: [
-        { targetClass: uri("Spec"), property: uri("part"), maxCount: 1 },
+        {
+          targetClass: uri("Spec"),
+          property: uri("part"),
+          shape: uri("SpecShape/part"),
+          severity: "http://www.w3.org/ns/shacl#Violation",
+          maxCount: 1,
+        },
       ],
       instanceStats: new Map([[uri("Spec"), { total: 1, named: 1 }]]),
     });
@@ -1475,7 +1492,13 @@ describe("map — cardinality and interface coverage", () => {
         },
       ],
       shaclConstraints: [
-        { targetClass: uri("Item"), property: uri("legacy"), maxCount: 0 },
+        {
+          targetClass: uri("Item"),
+          property: uri("legacy"),
+          shape: uri("ItemShape/legacy"),
+          severity: "http://www.w3.org/ns/shacl#Violation",
+          maxCount: 0,
+        },
       ],
       instanceStats: new Map([[uri("Item"), { total: 1, named: 1 }]]),
     });
@@ -1587,7 +1610,13 @@ describe("map — cardinality and interface coverage", () => {
         },
       ],
       shaclConstraints: [
-        { targetClass: uri("Doc"), property: uri("title"), maxCount: 1 },
+        {
+          targetClass: uri("Doc"),
+          property: uri("title"),
+          shape: uri("DocShape/title"),
+          severity: "http://www.w3.org/ns/shacl#Violation",
+          maxCount: 1,
+        },
       ],
       instanceStats: new Map([[uri("Doc"), { total: 1, named: 1 }]]),
     });

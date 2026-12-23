@@ -1,0 +1,9 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.modifier.muted a ds:SemanticModifier;
+    ds:name "Muted";
+    ds:summary "Temporary: kept while the token emphasis contexts are in use and the Emphasis family is under review.";
+    ds:sort 1.0;
+    ds:modifierFamily ds:global.modifier_family.emphasis.

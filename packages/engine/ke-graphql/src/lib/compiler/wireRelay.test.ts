@@ -1,5 +1,6 @@
 import type { GraphQLFieldResolver } from "graphql";
 import { describe, expect, it } from "vitest";
+import { entityKey } from "../dataloader/index.js";
 import type {
   CompilerContext,
   EntityValue,
@@ -11,7 +12,8 @@ import type {
 import type { FieldPlan, InterfacePlan, SchemaPlan, TypePlan } from "./emit.js";
 import wireRelay from "./wireRelay.js";
 
-type Resolve = GraphQLFieldResolver<EntityValue, CompilerContext>;
+/** A resolver callable with either a real parent entity or an undefined root. */
+type Resolve = GraphQLFieldResolver<EntityValue | undefined, CompilerContext>;
 
 const nameMap: NameMap = {
   toGraphQL: () => undefined,
@@ -392,11 +394,12 @@ describe("wireRelay root query fields", () => {
     const singular = resolverOf(plan, "thing");
     // registered prefix → expanded (the argument is the one prefixed-form seam)
     await singular(undefined, { uri: "ex:thing" }, ctx, {} as never);
-    expect(loaded).toContain("http://example.org/thing");
+    // The lookup asks for the entity as its own type (see entityKey).
+    expect(loaded).toContain(entityKey("Thing", "http://example.org/thing"));
     // unknown prefix → toFull undefined → `?? args.uri`; "zz:thing" is still a
     // syntactically absolute IRI (scheme "zz"), so it reaches the loader
     await singular(undefined, { uri: "zz:thing" }, ctx, {} as never);
-    expect(loaded).toContain("zz:thing");
+    expect(loaded).toContain(entityKey("Thing", "zz:thing"));
   });
 
   it("the singular lookup resolves a non-absolute-IRI argument to null without the loader", async () => {
@@ -421,8 +424,8 @@ describe("wireRelay root query fields", () => {
   });
 
   it("drops a listing whose name collides with the singular lookup (W001), never overwriting", () => {
-    // pluralize() is the identity for s-ending names: camelize("Lens") →
-    // "lens" and pluralize("lens") → "lens", so singular == plural.
+    // Forced names: the mapper never mints singular == plural for one type,
+    // so the plan states the collision directly.
     const lens: MappedType = {
       ...mappedType("Lens"),
       singularName: "lens",
@@ -522,7 +525,7 @@ describe("wireRelay root query fields", () => {
       ctx,
       {} as never,
     )) as { edges: unknown[] };
-    expect(loaded).toEqual(["urn:unmapped"]);
+    expect(loaded).toEqual([entityKey("Thing", "urn:unmapped")]);
     expect(conn.edges).toEqual([]);
   });
 });

@@ -3,4 +3,5 @@
 @prefix dt: <https://dt.canonical.com/>.
 
 ds:sites a ds:Tier;
-    ds:name "Sites".
+    ds:name "Sites";
+    ds:sort 2.0.

@@ -1,6 +1,6 @@
 {
   "extends": "@canonical/typescript-config",
-  "include": ["terrazzo.config.ts"],
+  "include": ["terrazzo.config.ts", "src/**/*.ts", "vitest.config.ts"],
   "compilerOptions": {
     "types": ["node"],
     "skipLibCheck": true

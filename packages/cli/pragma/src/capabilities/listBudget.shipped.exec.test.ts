@@ -30,20 +30,21 @@
  * constant moves for this either.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compileStoryModule } from "../kernel/packs/compile.js";
-import { DEFAULT_LIST_LIMIT, MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
+import type { PragmaRuntime, VerbSpec } from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  compileStoryModule,
+  DEFAULT_LIST_LIMIT,
+  declaredLookups,
+  declaredStories,
   distributionSource,
+  MAX_LIST_WINDOW,
   type PackList,
   type PackPage,
-} from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredLookups, declaredStories } from "./distribution.js";
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The ceiling on ONE list-shaped answer, in bytes of the serialised payload.

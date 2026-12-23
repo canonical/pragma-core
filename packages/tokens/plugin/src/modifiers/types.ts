@@ -42,7 +42,7 @@ export interface ModifierContext {
   family: string;
   /** Context name (e.g. "constructive"). */
   context: string;
-  /** CSS class selector (e.g. ".constructive"). */
+  /** CSS class selector, kebab-case (e.g. ".constructive", ".in-progress"). */
   selector: string;
   /** Declarations: --modifier-{role}: var(--{aliasTarget}). */
   declarations: import("../css-ast/types.js").CSSDeclaration[];

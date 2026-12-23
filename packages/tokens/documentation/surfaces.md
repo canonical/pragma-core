@@ -29,7 +29,7 @@ That is the entire consumer API. No layer numbers, no configuration.
 
 ## How it works
 
-The design system generates a CSS file (`modifiers.surfaces.css`) that
+The design system generates a CSS file (`modifiers.surface.css`) that
 uses **compound descendant selectors** to track depth automatically:
 
 ```css

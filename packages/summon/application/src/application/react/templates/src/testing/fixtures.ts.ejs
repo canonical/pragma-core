@@ -1,4 +1,7 @@
 import { route } from "@canonical/router-core";
+<% if (relay) { -%>
+import { createEnvironment } from "#relay";
+<% } -%>
 
 /**
  * The app's route names and URL shapes, with no page content: chrome and page
@@ -7,14 +10,18 @@ import { route } from "@canonical/router-core";
  */
 export const stubRoutes = {
   home: route({ url: "/", content: () => null }),
+<% if (demo) { -%>
   guide: route({ url: "/guides/:slug", content: () => null }),
-<% if (relay) { -%>
+<% } -%>
+<% if (demo && relay) { -%>
   catalog: route({ url: "/catalog", content: () => null }),
 <% } -%>
-<% if (forms) { -%>
+<% if (demo && forms) { -%>
   contact: route({ url: "/contact", content: () => null }),
 <% } -%>
+<% if (demo) { -%>
   account: route({ url: "/account", content: () => null }),
+<% } -%>
 <% if (appShell) { -%>
   dashboard: route({ url: "/dashboard", content: () => null }),
   dashboardInstances: route({
@@ -27,3 +34,13 @@ export const stubRoutes = {
   }),
 <% } -%>
 } as const;
+<% if (relay) { -%>
+
+/**
+ * The router context every router in the application takes: a Relay
+ * environment over the mock schema, for routers in tests.
+ */
+export const routerContext = {
+  environment: createEnvironment({}),
+};
+<% } -%>

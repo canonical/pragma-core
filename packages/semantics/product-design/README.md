@@ -1,41 +1,43 @@
 # @canonical/product-design
 
-Skills for designing a product before it is built. Each skill fills one subject of a product's design, and the subjects can sit together on a desk: a folder of plain HTML pages, one tab per subject, that the product's people and agents both read.
+Design in editable HTML. Open a desk directly from disk, keep a custom page
+or combine several desks in a hand-written collection.
 
-The package holds skills and the files they start from. It carries no ontology: what the skills write is HTML and JSON beside the pages, and how that relates to the design-system graph is an open question that `desk-design-signage` states for its own part.
+## Get started
 
-## The skills
-
-| Skill | Produces | Tab |
-|---|---|---|
-| `desk-map-journeys` | Personas, jobs and journeys | `journeys` |
-| `desk-model-domains` | Domains, paths, views and layouts, judged against the journeys | `domain` |
-| `desk-model-settings` | One settings schema: who holds each setting, what it takes, its default, what it depends on | `settings` |
-| `desk-draw-frames` | A catalogue of frames: one per view and state, in real HTML | `frames` |
-| `desk-animate-frames` | Clips of interactions, played over the frames | `motion` |
-| `desk-design-signage` | A register of signs and the rules they obey (a working draft) | `signage` |
-| `desk-run-studio` | Rounds of explorations that commit to nothing, and a ledger of their questions | `studio` |
-| `desk-assemble` | The desk: its manifest, its build, and Info with the rulings | `info` |
-
-Read them through the CLI:
-
-```bash
-pragma skill list
-pragma skill lookup desk-assemble
+```sh
+pragma create desk notes --name "Notes" --tabs journeys,language,frames --yes
+pragma create context transit-context --name "Transit" --topic "Route planning" --yes
 ```
 
-## How the skills fit together
+Use either command independently. The default loads pinned reading tools and
+styles from jsDelivr. Use `--plain` for native HTML and CSS or `--local` to
+install packages locally. Open notes/index.html or transit-context/desks/index.html.
+The [starter](skills/desk-assemble/starter/README.md) includes a custom page.
 
-- **A tab stands alone.** Every skill's page opens by itself, from disk. No skill needs a desk; without one, it writes its page wherever the operator says.
-- **A skill finds the desk.** A desk exists where a file named `desk.js` sets `window.desk` with a `tabs` list. A skill that finds one reads Info and its own tab's head first, adds its tab to the list if it is new, and writes its page.
-- **Every tab explains itself.** A tab opens with a head that says what it is for, how far it is (`empty`, `draft`, `settled`) and who fills it, even before it holds anything. Each skill declares its tab's words once, in `tab.json` beside its `SKILL.md`.
-- **Info keeps the rulings.** Every decision has an identifier and a state (`ruled`, `proposed`, `open`), so the next session can cite it and the next agent can read where things stand.
-- **One list orders the tabs.** The order of `tabs` in `desk.js` is the order of the tabs. Info is first and the studio last; a new tab lands by its skill's rank. A product adds tabs of its own about anything.
-- **The studio commits to nothing.** What is drawn in a round reaches the frames only once it is ruled.
+## Choose a skill
 
-- **No build, no server.** A desk is plain files: every page loads `desk.js` beside it and draws its line of tabs from the list there, so it opens from disk with a double-click.
+Use `desk-assemble` for Info, custom pages and navigation. Use `desk-context`
+for a collection, its topic records and cross-desk views. The assistant reads
+the available evidence, gives a recommendation and checks for design preferences
+before making changes. Approve, override or delegate the choices. Ask for a
+guided interview to work through them together.
 
-`skills/desk-assemble/starter/` is a complete desk to start from. `desk.schema.json` describes its list of tabs, and `tab.schema.json` what each skill declares about its tab.
+| Page | Skill | Purpose |
+| --- | --- | --- |
+| Journeys | `desk-map-journeys` | Who uses the product, what they want to accomplish and which steps they share. |
+| Language | `desk-model-language` | The words people use, the actions they can take and the signs that communicate meaning. |
+| Domain | `desk-model-domains` | What exists in the product, how it changes and where people encounter it. |
+| Settings | `desk-model-settings` | What people can change, who controls each choice and how defaults apply. |
+| Blocks | `desk-map-blocks` | Which parts of a view can use existing building blocks and which need local design. |
+| Frames | `desk-draw-frames` | Views and states shown as stills, comparisons or playable interactions. |
+| Studio | `desk-run-studio` | Open design questions explored through sketches, comparisons or working prototypes. |
+| Plan | `desk-plan-ladder` | Delivery work, decisions and dependencies, with links to the changes in progress. |
+
+Start with any question. The order is a suggestion for new desks. Keep existing
+URLs, dedicated motion or signage pages and local workflows. Each skill can
+also work on a standalone document. Use `pragma skill list` for discovery
+and `pragma skill lookup desk-model-language` to read a skill.
 
 ## Development
 
@@ -44,7 +46,7 @@ bun run check
 bun run test
 ```
 
-The tests read the skills themselves: every skill names itself as its folder, refers only to skills that exist, ships the files it tells its reader to start from, declares its tab, and agrees with the others about how a desk is found. They also read the starter desk's list of tabs and check that its pages carry the words their skills declare.
+The tests check skill names, links, tab declarations and the starter pages against the files shipped in the package.
 
 ## License
 

@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "sourceMap": true
+  },
+  "include": ["src/**/*.ts", "prism.conf.ts"],
+  "exclude": ["src/**/*.test.ts", "src/testing/**"],
+  // The testing entry ships: its barrel, the setups a distribution's suite
+  // registers, and what they import. The tests and example fixtures do not.
+  "files": [
+    "src/testing/index.ts",
+    "src/testing/setup/xdg.ts",
+    "src/testing/setup/calls.ts",
+    "src/testing/setup/offline-registry.ts",
+    "src/testing/setup/temp-root.ts",
+    "src/testing/setup/build.ts"
+  ]
+}

@@ -1,0 +1,111 @@
+# The SHACL shapes of the Prism contract.
+#
+# What every graph a contract provider serves must state correctly about
+# the terms the contract itself defines, and nothing else: they name no
+# ontology class and no product term, so they hold for every application
+# of the contract. A provider loads them beside its own definitions
+# (ideally into the knowledge engine's definitions graph) and validates its
+# graph with them; SHACL is a conjunction, so these shapes only ever add
+# requirements to the provider's own.
+#
+# The contract's slot rules are class-to-property terms in the
+# https://pragma.canonical.com/graphql# namespace, read from a node's class
+# or its nearest ancestor. A class is a node of the contract, identified by
+# its absolute IRI (`OntologyClass.uri: ID!`), and the rule names a
+# property, which the contract identifies by its IRI too
+# (`OntologyProperty.uri: ID!`). So a rule is stated on an IRI and names an
+# IRI: a rule on a blank node belongs to no class a site can reach, and a
+# rule that names a literal names no property.
+
+@prefix graphql: <https://pragma.canonical.com/graphql#> .
+@prefix prism:   <https://pragma.canonical.com/prism-contract/shapes#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+
+prism:TitleFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:titleFrom heads the label slot's chain: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:titleFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:titleFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:titleFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:titleFrom names a property by its IRI." ;
+    ] .
+
+prism:LabelFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:labelFrom is a label slot rule: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:labelFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:labelFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:labelFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:labelFrom names a property by its IRI." ;
+    ] .
+
+prism:CommentFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:commentFrom heads the description slot's chain: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:commentFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:commentFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:commentFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:commentFrom names a property by its IRI." ;
+    ] .
+
+prism:DefinitionFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:definitionFrom is a description slot rule: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:definitionFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:definitionFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:definitionFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:definitionFrom names a property by its IRI." ;
+    ] .
+
+prism:LocationFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:locationFrom is the location slot's rule: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:locationFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:locationFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:locationFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:locationFrom names a property by its IRI." ;
+    ] .
+
+prism:ParentFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:parentFrom is the parent slot's rule: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:parentFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:parentFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:parentFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:parentFrom names a property by its IRI." ;
+    ] .
+
+prism:StatusFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:statusFrom is the status slot's rule: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:statusFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:statusFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:statusFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:statusFrom names a property by its IRI." ;
+    ] .
+
+prism:VersionFromRule a sh:NodeShape ;
+    rdfs:comment "graphql:versionFrom is the version slot's rule: it is stated on a class's IRI and names a property's IRI." ;
+    sh:targetSubjectsOf graphql:versionFrom ;
+    sh:nodeKind sh:IRI ;
+    sh:message "A slot rule (graphql:versionFrom) is stated on a class, which the contract identifies by its IRI, not on a blank node." ;
+    sh:property [
+        sh:path graphql:versionFrom ;
+        sh:nodeKind sh:IRI ;
+        sh:message "graphql:versionFrom names a property by its IRI." ;
+    ] .

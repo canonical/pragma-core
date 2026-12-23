@@ -1,5 +1,5 @@
+import { distributionDefaults as defaults } from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import defaults from "./defaults.js";
 
 describe("defaults — the validated distribution config (pragma.conf.ts)", () => {
   it("ships the distribution identity", () => {
