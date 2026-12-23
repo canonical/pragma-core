@@ -15,9 +15,10 @@
  * param as a flag rather than throwing: this runs inside error rendering,
  * where a second failure helps no one.
  *
- * NOT derivable here: a noun whose CLI is mounted by its own projection
- * (`create`, whose commands carry a generator segment the verb's params do
- * not). Its calls spell correctly as tool calls only.
+ * A noun whose CLI is mounted by its own projection (`create`) inserts literal
+ * tree segments the verb's params do not carry; the verb declares them as
+ * {@link VerbSpec.cliSegments} so a call still spells as the command the CLI
+ * accepts.
  *
  * Zod-free: it is reachable from the `--help` path.
  */
@@ -83,15 +84,17 @@ export function callTool(
 /** Quote a CLI word unless the shell would read it bare. */
 function quoteWord(value: unknown): string {
   const word = String(value);
+  if (/^<[^>]*>$/.test(word)) return word;
   return /^[\w.:/@=,+-]+$/.test(word)
     ? word
     : `'${word.replaceAll("'", "'\\''")}'`;
 }
 
-/** The CLI spelling: global flags, then flags, then positionals in the verb's order. */
+/** The CLI spelling: segments, positionals, verb flags, then global flags. */
 function renderCliCall(call: Call): string {
   const params = call.params ?? {};
-  const specs = declared.get(call.verb)?.params ?? [];
+  const verb = declared.get(call.verb);
+  const specs = verb?.params ?? [];
   const positional = specs.filter((p) => p.positional).map((p) => p.name);
   const flags: string[] = [];
   for (const [name, value] of Object.entries(params)) {
@@ -104,6 +107,10 @@ function renderCliCall(call: Call): string {
       else if (defaultsTrue) flags.push(`--no-${kebabCase(name)}`);
       continue;
     }
+    if (Array.isArray(value) && verb?.cliListStyle === "comma") {
+      flags.push(`${flag} ${quoteWord(value.join(","))}`);
+      continue;
+    }
     // A list-valued flag is repeated, one value each.
     for (const item of [value].flat()) flags.push(`${flag} ${quoteWord(item)}`);
   }
@@ -114,6 +121,7 @@ function renderCliCall(call: Call): string {
   const guard = words.some((word) => word.startsWith("-")) ? ["--"] : [];
   return [
     `${RECOVERY_CLI_PREFIX}${call.verb}`,
+    ...(verb?.cliSegments ?? []),
     ...(call.cliFlags ?? []),
     ...flags,
     ...guard,

@@ -453,6 +453,14 @@ export const CREATE_OUTPUT: VerbSpec<
  * The binding-level `run` maps its noun (+ its choice) onto the declared
  * command path — the MCP transport's view of the tree.
  */
+function cliSegmentsOf(binding: GeneratorBinding): readonly string[] {
+  if (binding.choice !== undefined || binding.paths.length !== 1) return [];
+  const only = binding.paths[0];
+  if (only === undefined) return [];
+  const [, segment] = only.split("/");
+  return segment === undefined ? [] : [segment];
+}
+
 function createVerb(
   binding: GeneratorBinding,
 ): VerbSpec<Record<string, unknown>, GeneratorResult> {
@@ -462,6 +470,8 @@ function createVerb(
     useWhen: binding.useWhen,
     example: binding.example,
     params: paramsOf(binding),
+    cliSegments: cliSegmentsOf(binding),
+    cliListStyle: "comma",
     output: CREATE_OUTPUT,
     examples: (binding.examples ?? []).map(({ args, note }) => ({
       cmd: `${BIN_NAME} ${args}`,

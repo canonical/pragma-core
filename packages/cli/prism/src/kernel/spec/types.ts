@@ -345,6 +345,17 @@ export interface VerbSpec<P = Record<string, unknown>, R = unknown> {
   };
   readonly examples?: readonly Example[];
   readonly disclosure?: DisclosureSpec;
+  /**
+   * Literal path segments a mounted CLI inserts between the verb path and its
+   * params — for example the generator segment of a single-leaf `create` noun.
+   */
+  readonly cliSegments?: readonly string[];
+  /**
+   * How the CLI reads a list-valued flag. Defaults to repeating the flag once
+   * per value; mounted parsers that split one value on commas (such as `create`,
+   * projected from summon) declare `"comma"`.
+   */
+  readonly cliListStyle?: "repeat" | "comma";
   readonly capability: Capability;
   readonly run: (p: P, rt: PragmaRuntime) => Promise<R> | Task<R>;
   readonly errors?: readonly ErrorSpec[];

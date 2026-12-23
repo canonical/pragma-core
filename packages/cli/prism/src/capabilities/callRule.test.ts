@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EMPTY_RECOVERY } from "../kernel/packs/renderPack.js";
-import { renderCall } from "../kernel/spec/call.js";
+import { declareVerbs, renderCall } from "../kernel/spec/call.js";
 import { exampleCall } from "../kernel/spec/guidance.js";
 import type { Call, VerbSpec } from "../kernel/spec/index.js";
 import { wireType } from "../kernel/spec/wireType.js";
@@ -148,5 +148,47 @@ describe("every call names a registered verb and params its schema accepts", () 
       renderCall({ verb: "config unset", params: { field: "tier" } }, "mcp"),
     ).toThrow(/Unsound call config unset/);
     expect(() => renderCall({ verb: "graph inspect" }, "cli")).toThrow(/uri/);
+  });
+
+  it("renders cliSegments, comma list style, and unquoted placeholders cleanly", () => {
+    declareVerbs([
+      {
+        path: ["demo", "gen"],
+        summary: "Demo mounted verb",
+        cliSegments: ["react"],
+        cliListStyle: "comma",
+        params: [
+          {
+            kind: "string",
+            name: "target",
+            doc: "Target path",
+            positional: true,
+          },
+          {
+            kind: "string[]",
+            name: "packages",
+            doc: "Packages to install",
+          },
+        ],
+        output: {
+          formatters: { plain: () => "", llm: () => "", json: () => "" },
+        },
+        capability: {
+          needsStore: false,
+          mutates: false,
+          mcp: { expose: false, reason: "test fixture" },
+        },
+        run: async () => undefined,
+      },
+    ]);
+    expect(
+      renderCall(
+        {
+          verb: "demo gen",
+          params: { target: "<name>", packages: ["ds-global", "ds-app"] },
+        },
+        "cli",
+      ),
+    ).toContain("demo gen react --packages ds-global,ds-app <name>");
   });
 });
