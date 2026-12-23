@@ -100,52 +100,29 @@ Use string concatenation or template literals to add class names.
 
 **Identifier:** `cs:react.component.dependencies`
 
-Component dependencies must follow a strict unidirectional flow:
-- Subcomponents must be in a `common/` folder within the parent component's directory
-- Dependencies can flow downwards (parent to subcomponent) or sideways (between siblings)
-- Dependencies must not flow upwards (subcomponent to parent)
+Place every ontology subcomponent (`ds:Subcomponent`) in `src/lib/subcomponent/<Name>/`, whether or not it belongs to a parent. Keep private implementation helpers inside their parent's `common/` folder. Imports flow downward or sideways—never upward to a parent or into another component's `common/`.
 
 ### Do
 
-Place subcomponents in a `common/` folder inside the parent component directory.
-```
-Card/
-  ├── Card.tsx
-  ├── Card.test.tsx
-  ├── common/
-  │   ├── Header/
-  │   │   ├── Header.tsx
-  │   │   └── Header.test.tsx
-  │   ├── Footer/
-  │   │   ├── Footer.tsx
-  │   │   └── Footer.test.tsx
-  │   └── utils/
-  │       ├── helpers.ts
-  │       └── helpers.test.ts
-  └── index.ts
-```
-
-Allow subcomponents to depend on siblings or shared utilities within the same component scope.
-```typescript
-// Header.tsx can import from utils/
-import { helper } from '../utils/helpers.js';
-
-// Footer.tsx can import from Header.tsx
-import Header from '../Header.js';
+Place ontology subcomponents in `src/lib/subcomponent/` and private helpers in `<Parent>/common/`
+```bash
+src/lib/
+  ├── component/Card/
+  │   ├── Card.tsx
+  │   └── common/utils/helpers.ts       # private to Card
+  └── subcomponent/
+      ├── CardHeader/CardHeader.tsx     # parent-owned ontology subcomponent
+      └── ComboboxPopover/              # free-standing ontology subcomponent
 ```
 
 ### Don't
 
-Create dependencies that flow upwards from a subcomponent to its parent.
+Import upward to a parent, or reach into another component's `common/` folder
 ```typescript
-// Bad: Header.tsx in Card/common/ should not import from Card.tsx
-import Card from '../../Card.js';
-```
-
-Allow external components to depend on the internal structure of another component.
-```typescript
-// Bad: AnotherComponent should not import from Card's internal common folder
-import Header from '../Card/common/Header.js';
+// Bad: subcomponent importing its parent
+import Card from "../../component/Card/Card.js";
+// Bad: reaching into another component's private common/
+import Helper from "../CheckboxField/common/Helper/index.js";
 ```
 
 ---
@@ -705,33 +682,29 @@ styles/
 
 **Identifier:** `cs:react.component.subcomponent_export_api`
 
-A subcomponent a consumer places as a child is public: attach it to its parent with dot notation (`Card.Header`), one level deep. Never export a subcomponent under its own name from the package root. A subcomponent the parent renders from its props or data stays private.
+Attach tight, single-parent anatomical subcomponents to their parent with `Object.assign` (`Card.Header`, one level deep) so JSDoc survives TypeScript compilation. Export free-standing, shared, or heavy optional subcomponents by name from the package root (`ComboboxPopover`, `DataViewsQueryBar`) for tree-shaking. Keep data-rendered helpers private.
 
 ### Do
 
-Attach a subcomponent the consumer places; keep one the parent renders private
+Attach tight anatomical parts via `Object.assign`; export independent or optional subcomponents by name
 ```tsx
-// Card.Header is placed by the consumer: public
-<Card>
-  <Card.Header />
-</Card>
+// Tight anatomical compound (attached via Object.assign, one level deep)
+const Card = Object.assign(CardBase, { Header: CardHeader, Content: CardContent });
 
-// SideNavigation renders its items from data: private
-<SideNavigation items={tree} />
+// Free-standing or heavy optional subcomponent (named root export for tree-shaking)
+export { Card, ComboboxPopover, DataViews, DataViewsQueryBar } from "./lib/index.js";
 ```
 
 ### Don't
 
-Export a subcomponent flat, or nest one a second level deep
+Export private data-rendered helpers, nest dot notation two levels deep, or mutate properties directly
 ```tsx
-// src/index.ts
-export { Card, CardHeader } from "./lib/index.js";
+// Bad: direct mutation strips JSDoc in TypeScript 7, and two-level nesting
+Card.Header = CardHeader;
+<Card><Card.Header><Card.Header.Title /></Card.Header></Card>
 
-<Card>
-  <Card.Header>
-    <Card.Header.Title />
-  </Card.Header>
-</Card>
+// Bad: exporting a private helper rendered from props/data
+export { SideNavigation, SideNavigationItem } from "./lib/index.js";
 ```
 
 ---
@@ -800,11 +773,11 @@ Omit the @implements tag that links to the DSL.
 
 **Identifier:** `cs:react.component.tsdoc.import`
 
-A component's TSDoc gives its consumer import in backticks, on its own line before `@implements`, naming what the package exports; a public subcomponent's line names its parent (`` `import { Card } from "@canonical/react-ds-global";` `` for `Card.Header`). Except: a private subcomponent has none.
+Include the consumer's import statement in backticks on its own TSDoc line before `@implements`: name the exported symbol (`import { ComboboxPopover }`), or the parent for a dot-attached part (`import { Card }` for `Card.Header`). Except: private subcomponents have none. Provisional: temporary until the design system docsite generates import snippets directly.
 
 ### Do
 
-Give the consumer's import on its own line before `@implements`
+Show the consumer's import on its own line before `@implements`
 ```typescript
 /**
  * The header of a card, holding its title and actions.
@@ -817,12 +790,12 @@ Give the consumer's import on its own line before `@implements`
 
 ### Don't
 
-Name the local identifier, or give a private subcomponent a line
+Name a local unexported alias, or add an import line to a private helper
 ```typescript
 // Bad: the package exports FieldError as Error
 /** `import { FieldError } from "@canonical/react-ds-global-form";` */
 
-// Bad: Item, a private subcomponent of SideNavigation
+// Bad: Item is a private helper of SideNavigation
 /** `import { SideNavigation } from "@canonical/react-ds-global";` */
 ```
 

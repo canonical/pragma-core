@@ -304,10 +304,6 @@ Use verbose prefixed class names that repeat the component name.
 .ds.accordion-item .accordion-item-chevron {
   /* Already scoped by parent, no need to repeat */
 }
-
-.ds.timeline-event .timeline-event-marker {
-  /* Verbose and BEM-like */
-}
 ```
 
 ---
@@ -367,20 +363,25 @@ Omit the `.ds` namespace from component selectors.
 
 **Identifier:** `cs:css.selectors.naming_convention`
 
-Component CSS class names must be the kebab-case version of the component's PascalCase name.
+Name component root classes `.ds.<kebab-name>` (`UserProfile` → `.ds.user-profile`). Give a parent-owned subcomponent `.ds.<part>` and scope its rules under its parent (`.ds.accordion > .ds.item`) so parts never collide or repeat the parent name. Free-standing or portalled subcomponents use a self-identifying `.ds.<name>` (`.ds.combobox-popover`).
 
 ### Do
 
-Convert PascalCase component names to kebab-case for CSS classes:
-- `MyComponent` -> `.ds.my-component`
-- `UserProfile` -> `.ds.user-profile`
-- `Button` -> `.ds.button`
+Use kebab-case `.ds.<name>`, and scope parent-owned subcomponents under their parent with `>`
+```css
+.ds.user-profile { }
+.ds.accordion > .ds.item { }      /* parent-owned subcomponent */
+.ds.combobox-popover { }          /* free-standing / portalled subcomponent */
+```
 
 ### Don't
 
-Use PascalCase or other formats in CSS class names:
-- `.ds.MyComponent` (Bad: Not kebab-case)
-- `.ds.user_profile` (Bad: Not kebab-case)
+Use PascalCase, leave a generic part unscoped, or repeat the parent name in the part class
+```css
+.ds.UserProfile { }               /* Bad: not kebab-case */
+.ds.item { }                      /* Bad: generic part collides across parents */
+.ds.accordion-item { }            /* Bad: repeats parent when scoped under .ds.accordion > */
+```
 
 ---
 
