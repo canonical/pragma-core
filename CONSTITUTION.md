@@ -185,13 +185,17 @@ The cost is restraint, and occasionally verbosity or manual effort where a tool 
 
 ---
 
-## XIV. Minimal impact surface
+## XIV. Proportional impact surface
 
-The best code is the code that is never written. Every line a change adds must be read, reviewed, tested and carried through every later change, by people who did not write it. A line earns its place only when it is worth that: it removes the cause of a problem, removes something the system no longer needs, or makes existing behaviour easier to follow.
+The size of a change should match the size of the problem it solves. A contained bug takes a contained fix; a large problem or planned refactoring takes a large change, agreed up front (through an issue or RFC). What this principle rejects is a small problem arriving as a sprawling diff.
 
-A change therefore takes the smallest surface that solves its problem. Choosing what to solve comes before choosing how, and it is done with intention and method: not every problem is worth fixing, and not every condition is worth guarding against. A guard for a case that should not matter in the first place is the common failure. It adds code, and it conceals that the case should not arise. Where a cause is worth removing, it is removed at its source, as [XIII](#xiii-preference-towards-minimal-tooling) asks of tooling; where it is not, it is left alone. Configuration follows the same rule: it changes only when the change requires it.
+Start with the smallest surface that removes the root cause at its source (as [XIII](#xiii-preference-towards-minimal-tooling) asks of tooling), and keep unrelated work out of the pull request:
 
-The cost is that some improvements wait, and some known issues stay open until they earn a change of their own. That cost is accepted deliberately. A system changed in small, intentional steps can be understood at every point in its history.
+- **Separate sibling work:** a sibling bug, cleanup, or speculative edge case discovered along the way becomes its own issue or pull request when its gain justifies the added complexity.
+- **No speculative guards or padding:** do not add defensive checks for states that cannot arise, redundant tests that add no behavioural coverage, unrequested CSS rules, or unnecessary wrapper markup.
+- **Touch configuration only when required:** leave shared tooling, dependencies, and config untouched unless the problem demands it.
+
+The cost is that some incidental improvements wait until they earn a change of their own. That cost is accepted deliberately: small, focused pull requests stay reviewable, reversible, and clear at every point in the repository's history.
 
 ---
 
@@ -212,6 +216,6 @@ These fourteen principles form a coherent approach to building maintainable soft
 - Structured data enables automation.
 - Predictable execution enables trust.
 - Minimal tooling enables longevity.
-- A minimal impact surface enables understanding and trust.
+- A proportional impact surface keeps changes reviewable and clear.
 
 The principles sometimes tension with each other. Explicitness can conflict with DRY when extracting repeated code would hide the explicit structure. Conventions can conflict with no-magic when enforcing conventions automatically. Universal design can conflict with no premature optimisation when accessibility work addresses needs that have not yet been measured as bottlenecks---but accessibility is not an optimisation, it is a baseline, and the tension resolves in favour of inclusion. Modern stack can conflict with universal design when dropping an old platform drops the users still on it---the mitigation is version pinning, not indefinite support, but the tension is real and should be felt. Minimal tooling can conflict with structured data over prose, since formal ontologies and schema-based rulesets are themselves tooling---the tension resolves where the structure must be queried, validated, or generated from, which earns the tool its keep, while ad-hoc convenience tooling does not. In all cases, the tension resolves by preferring the principle that keeps the system honest: visible behaviour, verifiable claims, and no silent compromises.
