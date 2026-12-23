@@ -42,6 +42,8 @@ is separate. Use `planned` for pending work, `doing` for work underway, `done`
 for finished work, `owner` for an owner decision and `apart` for set-aside work.
 Unmet prerequisites can make a planned task show as waiting.
 
+Make work under way (`doing`) stand out at a glance without hiding its kind: keep the kind's own colour and shape, add a stronger non-colour mark (such as outline weight, an edge bar, or label text) so it reads in greyscale and print, keep any motion still under `prefers-reduced-motion`, and state the legend once on the page. Let `state` drive the mark automatically rather than styling nodes by hand.
+
 Draw a decision taken as `decision` with `done`, and link its record from
 the ID cell. Draw one still open as `decision` with `owner`, with its question
 and any recommendation in the row. A finished check is `experiment` with
