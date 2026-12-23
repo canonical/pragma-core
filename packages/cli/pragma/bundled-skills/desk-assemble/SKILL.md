@@ -88,7 +88,7 @@ Reserve the image dimensions so the title stays put.
 Use the author's existing record, whether on Info or elsewhere. Keep a proposal
 distinct from an accepted decision. Cite its source and preserve identifiers when
 a decision changes. Link the replacement. Carry forward unanswered questions.
-Update visible status when it changes. Avoid rewriting the rest of the desk.
+Update visible status when it changes. Where the folder keeps a `log.md` for contributors' notes, append a line when the desk changes. Avoid rewriting the rest of the desk.
 
 ## Optional tools
 
@@ -97,6 +97,6 @@ troubleshooting loading. Preserve the current delivery mode. In a plain desk,
 offer an installation only when it would help and the author is open to it.
 Keep the page useful without the component.
 
-Open the changed page from disk and follow the real links to it and back.
+Open the changed page from disk and follow the real links to it and back. While editing, a static server that reloads on change is handy; use one that serves the files as they are and bundles nothing.
 Check keyboard access, narrow and wide layouts, and the fallback with scripts
 off. Report what changed, where to see it and any unresolved choices.
