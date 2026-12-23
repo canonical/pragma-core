@@ -731,6 +731,7 @@ exports[`build output snapshots > modifiers.surface.css matches snapshot 1`] = `
 		--surface-color-foreground-radio-checkmark: var(--color-foreground-radio-checkmark);
 		--surface-color-foreground-radio-unselected: var(--color-foreground-radio-unselected);
 		--surface-color-foreground-switch-knob: var(--color-foreground-switch-knob);
+		--surface-color-text: var(--color-text);
 	}
 	.surface .surface {
 		--surface-color-background: var(--color-background-layer2);
@@ -748,6 +749,7 @@ exports[`build output snapshots > modifiers.surface.css matches snapshot 1`] = `
 		--surface-color-foreground-radio-checkmark: var(--color-foreground-radio-checkmark-layer2);
 		--surface-color-foreground-radio-unselected: var(--color-foreground-radio-unselected-layer2);
 		--surface-color-foreground-switch-knob: var(--color-foreground-switch-knob-layer2);
+		--surface-color-text: var(--color-text);
 	}
 	.surface .surface .surface {
 		--surface-color-background: var(--color-background-layer3);
@@ -765,6 +767,7 @@ exports[`build output snapshots > modifiers.surface.css matches snapshot 1`] = `
 		--surface-color-foreground-radio-checkmark: var(--color-foreground-radio-checkmark-layer3);
 		--surface-color-foreground-radio-unselected: var(--color-foreground-radio-unselected-layer3);
 		--surface-color-foreground-switch-knob: var(--color-foreground-switch-knob-layer3);
+		--surface-color-text: var(--color-text);
 	}
 	.contrasted {
 		--surface-color-background: var(--color-background-contrasted);
@@ -800,6 +803,7 @@ exports[`build output snapshots > modifiers.surface.css matches snapshot 1`] = `
 		--surface-color-foreground-radio-checkmark: var(--color-foreground-radio-checkmark);
 		--surface-color-foreground-radio-unselected: var(--color-foreground-radio-unselected);
 		--surface-color-foreground-switch-knob: var(--color-foreground-switch-knob);
+		--surface-color-text: var(--color-text);
 	}
 }
 "
@@ -36370,7 +36374,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 20,
+        "line": 21,
         "atRules": [
           {
             "name": "layer",
@@ -36381,7 +36385,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 37,
+        "line": 39,
         "atRules": [
           {
             "name": "layer",
@@ -36392,7 +36396,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 54,
+        "line": 57,
         "atRules": [
           {
             "name": "layer",
@@ -36403,7 +36407,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 72,
+        "line": 75,
         "atRules": [
           {
             "name": "layer",
@@ -36439,7 +36443,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 21,
+        "line": 22,
         "atRules": [
           {
             "name": "layer",
@@ -36450,7 +36454,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 38,
+        "line": 40,
         "atRules": [
           {
             "name": "layer",
@@ -36461,7 +36465,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 55,
+        "line": 58,
         "atRules": [
           {
             "name": "layer",
@@ -36472,7 +36476,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 73,
+        "line": 76,
         "atRules": [
           {
             "name": "layer",
@@ -36508,7 +36512,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 22,
+        "line": 23,
         "atRules": [
           {
             "name": "layer",
@@ -36519,7 +36523,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 39,
+        "line": 41,
         "atRules": [
           {
             "name": "layer",
@@ -36530,7 +36534,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 56,
+        "line": 59,
         "atRules": [
           {
             "name": "layer",
@@ -36541,7 +36545,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 74,
+        "line": 77,
         "atRules": [
           {
             "name": "layer",
@@ -36577,7 +36581,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 23,
+        "line": 24,
         "atRules": [
           {
             "name": "layer",
@@ -36588,7 +36592,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 40,
+        "line": 42,
         "atRules": [
           {
             "name": "layer",
@@ -36599,7 +36603,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 57,
+        "line": 60,
         "atRules": [
           {
             "name": "layer",
@@ -36610,7 +36614,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 75,
+        "line": 78,
         "atRules": [
           {
             "name": "layer",
@@ -36646,7 +36650,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 24,
+        "line": 25,
         "atRules": [
           {
             "name": "layer",
@@ -36657,7 +36661,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 41,
+        "line": 43,
         "atRules": [
           {
             "name": "layer",
@@ -36668,7 +36672,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 58,
+        "line": 61,
         "atRules": [
           {
             "name": "layer",
@@ -36679,7 +36683,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 76,
+        "line": 79,
         "atRules": [
           {
             "name": "layer",
@@ -36715,7 +36719,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 25,
+        "line": 26,
         "atRules": [
           {
             "name": "layer",
@@ -36726,7 +36730,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 42,
+        "line": 44,
         "atRules": [
           {
             "name": "layer",
@@ -36737,7 +36741,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 59,
+        "line": 62,
         "atRules": [
           {
             "name": "layer",
@@ -36748,7 +36752,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 77,
+        "line": 80,
         "atRules": [
           {
             "name": "layer",
@@ -36784,7 +36788,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 26,
+        "line": 27,
         "atRules": [
           {
             "name": "layer",
@@ -36795,7 +36799,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 43,
+        "line": 45,
         "atRules": [
           {
             "name": "layer",
@@ -36806,7 +36810,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 60,
+        "line": 63,
         "atRules": [
           {
             "name": "layer",
@@ -36817,7 +36821,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 78,
+        "line": 81,
         "atRules": [
           {
             "name": "layer",
@@ -36853,7 +36857,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 27,
+        "line": 28,
         "atRules": [
           {
             "name": "layer",
@@ -36864,7 +36868,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 44,
+        "line": 46,
         "atRules": [
           {
             "name": "layer",
@@ -36875,7 +36879,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 61,
+        "line": 64,
         "atRules": [
           {
             "name": "layer",
@@ -36886,7 +36890,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 79,
+        "line": 82,
         "atRules": [
           {
             "name": "layer",
@@ -36922,7 +36926,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 28,
+        "line": 29,
         "atRules": [
           {
             "name": "layer",
@@ -36933,7 +36937,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 45,
+        "line": 47,
         "atRules": [
           {
             "name": "layer",
@@ -36944,7 +36948,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 62,
+        "line": 65,
         "atRules": [
           {
             "name": "layer",
@@ -36955,7 +36959,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 80,
+        "line": 83,
         "atRules": [
           {
             "name": "layer",
@@ -36991,7 +36995,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 29,
+        "line": 30,
         "atRules": [
           {
             "name": "layer",
@@ -37002,7 +37006,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 46,
+        "line": 48,
         "atRules": [
           {
             "name": "layer",
@@ -37013,7 +37017,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 63,
+        "line": 66,
         "atRules": [
           {
             "name": "layer",
@@ -37024,7 +37028,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 81,
+        "line": 84,
         "atRules": [
           {
             "name": "layer",
@@ -37060,7 +37064,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 30,
+        "line": 31,
         "atRules": [
           {
             "name": "layer",
@@ -37071,7 +37075,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 47,
+        "line": 49,
         "atRules": [
           {
             "name": "layer",
@@ -37082,7 +37086,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 64,
+        "line": 67,
         "atRules": [
           {
             "name": "layer",
@@ -37093,7 +37097,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 82,
+        "line": 85,
         "atRules": [
           {
             "name": "layer",
@@ -37129,7 +37133,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 31,
+        "line": 32,
         "atRules": [
           {
             "name": "layer",
@@ -37140,7 +37144,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 48,
+        "line": 50,
         "atRules": [
           {
             "name": "layer",
@@ -37151,7 +37155,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 65,
+        "line": 68,
         "atRules": [
           {
             "name": "layer",
@@ -37162,7 +37166,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 83,
+        "line": 86,
         "atRules": [
           {
             "name": "layer",
@@ -37198,7 +37202,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 32,
+        "line": 33,
         "atRules": [
           {
             "name": "layer",
@@ -37209,7 +37213,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 49,
+        "line": 51,
         "atRules": [
           {
             "name": "layer",
@@ -37220,7 +37224,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 66,
+        "line": 69,
         "atRules": [
           {
             "name": "layer",
@@ -37231,7 +37235,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 84,
+        "line": 87,
         "atRules": [
           {
             "name": "layer",
@@ -37267,7 +37271,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 33,
+        "line": 34,
         "atRules": [
           {
             "name": "layer",
@@ -37278,7 +37282,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 50,
+        "line": 52,
         "atRules": [
           {
             "name": "layer",
@@ -37289,7 +37293,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 67,
+        "line": 70,
         "atRules": [
           {
             "name": "layer",
@@ -37300,7 +37304,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 85,
+        "line": 88,
         "atRules": [
           {
             "name": "layer",
@@ -37336,7 +37340,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface",
         "file": "modifiers.surface.css",
-        "line": 34,
+        "line": 35,
         "atRules": [
           {
             "name": "layer",
@@ -37347,7 +37351,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".surface .surface .surface",
         "file": "modifiers.surface.css",
-        "line": 51,
+        "line": 53,
         "atRules": [
           {
             "name": "layer",
@@ -37358,7 +37362,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 68,
+        "line": 71,
         "atRules": [
           {
             "name": "layer",
@@ -37369,7 +37373,7 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
       {
         "selector": ".modal",
         "file": "modifiers.surface.css",
-        "line": 86,
+        "line": 89,
         "atRules": [
           {
             "name": "layer",
@@ -37387,14 +37391,58 @@ exports[`build output snapshots > tokens.json matches snapshot 1`] = `
     "visibility": "internal",
     "isPaired": false,
     "cssOutputFile": "modifiers.surface.css",
-    "derivedFrom": "--color-text-contrasted",
+    "derivedFrom": "--color-text",
     "derivation": "channel-surface",
-    "description": "[EXPERIMENTAL] Text color for a contrasted surface, legible against the contrasted background. This channel is unique to \`contrasted\` (and any future polarity-inverting surface): a depth surface (layer1/2/3) keeps the ambient page polarity, so its text stays \`--color-text\` and it deliberately emits no \`--surface-color-text\`. Consume as \`var(--surface-color-text, var(--color-text))\` — the fallback is the surface family's consistency mechanism: polarity-inverting surfaces override, same-polarity surfaces fall through.",
+    "description": "Default text color for prose and UI text",
     "declarations": [
+      {
+        "selector": ".surface",
+        "file": "modifiers.surface.css",
+        "line": 18,
+        "atRules": [
+          {
+            "name": "layer",
+            "prelude": "ds.surfaces"
+          }
+        ]
+      },
+      {
+        "selector": ".surface .surface",
+        "file": "modifiers.surface.css",
+        "line": 36,
+        "atRules": [
+          {
+            "name": "layer",
+            "prelude": "ds.surfaces"
+          }
+        ]
+      },
+      {
+        "selector": ".surface .surface .surface",
+        "file": "modifiers.surface.css",
+        "line": 54,
+        "atRules": [
+          {
+            "name": "layer",
+            "prelude": "ds.surfaces"
+          }
+        ]
+      },
       {
         "selector": ".contrasted",
         "file": "modifiers.surface.css",
-        "line": 69,
+        "line": 72,
+        "atRules": [
+          {
+            "name": "layer",
+            "prelude": "ds.surfaces"
+          }
+        ]
+      },
+      {
+        "selector": ".modal",
+        "file": "modifiers.surface.css",
+        "line": 90,
         "atRules": [
           {
             "name": "layer",

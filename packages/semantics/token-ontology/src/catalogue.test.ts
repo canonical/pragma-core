@@ -109,7 +109,7 @@ describe("KNOWN_CHANNELS partitions the channel variables", () => {
 
 describe("the six laws", () => {
   it("L1 records every declaration, and one foreign property", () => {
-    expect(findings.l1.declarations).toBe(1908);
+    expect(findings.l1.declarations).toBe(1912);
     expect(findings.l1.files).toBe(11);
     // `color-scheme` is not a custom property, so no term holds it. Pinned so
     // a second foreign property is a decision rather than a surprise.
@@ -126,10 +126,11 @@ describe("the six laws", () => {
     // channels gained dt:ofSymbol and S3 gained their 165 positions, and
     // `no-symbol` fell by the same 165. It fell to 1,376 when severity lost
     // the success context and its eight channel positions, and `no-symbol`
-    // to 793 with its three declarations that name no symbol.
+    // to 793 with its three declarations that name no symbol. It rose to 1,380
+    // when layer1, layer2, layer3 and modal gained `--surface-color-text`.
     expect(findings.l3.missing).toBe(0);
     expect(findings.l3.declined).toBe(0);
-    expect(findings.l3.matched).toBe(1376);
+    expect(findings.l3.matched).toBe(1380);
     expect(findings.l3.noSymbol).toBe(793);
     // The typography slots, PRA-157: artifact ids that are not symbols, so
     // they carry no dt:ofSymbol rather than a dangling IRI.
