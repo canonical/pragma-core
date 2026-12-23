@@ -4,6 +4,7 @@ import { toCursor } from "./connection.js";
 import {
   GEO_POINT_CLASS_URI,
   IN_ZONE,
+  LOCATION,
   META_CLASS_URI,
   OWL_VERSION_INFO,
   SERVES_LINE,
@@ -1235,7 +1236,7 @@ describe("defensive paths, exercised with purpose-built datasets", () => {
             uri: "urn:e1",
             type: "urn:C",
             typename: "Station",
-            location: { latitude: 1, longitude: 2 },
+            values: { [LOCATION]: [{ latitude: 1, longitude: 2 }] },
           },
         ],
       },

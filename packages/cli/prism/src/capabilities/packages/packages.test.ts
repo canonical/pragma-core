@@ -73,7 +73,10 @@ async function answers(cwd: string, local: string): Promise<boolean> {
   const result = await rt(cwd).query.sparql(
     `SELECT (COUNT(*) AS ?n) WHERE { <https://ex.test/#${local}> ?p ?o }`,
   );
-  return Number((result as { bindings: { n: string }[] }).bindings[0]?.n) > 0;
+  if (result.type !== "select") {
+    throw new Error(`expected select result, got ${result.type}`);
+  }
+  return Number(result.bindings[0]?.n) > 0;
 }
 
 /** The error a promise rejects with. */

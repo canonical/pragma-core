@@ -132,7 +132,12 @@ function findNamespace(
   return best;
 }
 
-/** All classes in a namespace, with labels, superclasses, and index counts. */
+/**
+ * All classes in a namespace, with labels, superclasses, and index counts.
+ *
+ * Only an IRI is a superclass: an `rdfs:subClassOf` whose object is a blank
+ * node, such as an `owl:Restriction`, states a constraint, not a parent.
+ */
 export async function queryClasses(
   rt: QueryRt,
   namespace: string,
@@ -145,7 +150,7 @@ export async function queryClasses(
       `  ?class a <${OWL_CLASS}> .`,
       `  FILTER(STRSTARTS(STR(?class), "${namespace}"))`,
       `  OPTIONAL { ?class <${RDFS}label> ?label }`,
-      `  OPTIONAL { ?class <${RDFS}subClassOf> ?superclass }`,
+      `  OPTIONAL { ?class <${RDFS}subClassOf> ?superclass . FILTER(isIRI(?superclass)) }`,
       "} ORDER BY ?class",
     ].join("\n"),
   );
@@ -163,7 +168,12 @@ export async function queryClasses(
   return [...seen.values()];
 }
 
-/** All object/datatype properties in a namespace. */
+/**
+ * All object/datatype properties in a namespace.
+ *
+ * A domain or range is reported only when it is an IRI; a blank node, such as
+ * an `owl:unionOf` class, has no name to show.
+ */
 export async function queryProperties(
   rt: QueryRt,
   namespace: string,
@@ -176,8 +186,8 @@ export async function queryProperties(
       `  VALUES ?propType { <${OWL_OBJECT_PROPERTY}> <${OWL_DATATYPE_PROPERTY}> }`,
       `  FILTER(STRSTARTS(STR(?prop), "${namespace}"))`,
       `  OPTIONAL { ?prop <${RDFS}label> ?label }`,
-      `  OPTIONAL { ?prop <${RDFS}domain> ?domain }`,
-      `  OPTIONAL { ?prop <${RDFS}range> ?range }`,
+      `  OPTIONAL { ?prop <${RDFS}domain> ?domain . FILTER(isIRI(?domain)) }`,
+      `  OPTIONAL { ?prop <${RDFS}range> ?range . FILTER(isIRI(?range)) }`,
       "} ORDER BY ?prop",
     ].join("\n"),
   );

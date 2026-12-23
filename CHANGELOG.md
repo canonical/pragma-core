@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+### Bug Fixes
+
+* **monorepo:** stops publishing source maps without their sources ([#343](https://github.com/canonical/pragma-core/issues/343)) ([4b078c2](https://github.com/canonical/pragma-core/commit/4b078c2319a6422e63453c9479ccd37e4d7d351b))
+* **terrazzo-plugin-css,design-tokens:** declares the package entry Node resolves ([#268](https://github.com/canonical/pragma-core/issues/268)) ([de27ded](https://github.com/canonical/pragma-core/commit/de27ded9bc467e8e9ebbf7c4c22743ea2d744554))
+
+### Features
+
+* **product-design,summon-package:** gives every desk an SVG icon that shows its product or topic ([#340](https://github.com/canonical/pragma-core/issues/340)) ([7128d8a](https://github.com/canonical/pragma-core/commit/7128d8a059f99ed1d0f4b181fbc4865908be784a))
+* **summon-application:** brings the Svelte application templates to pragma-web 0.51.0 ([#333](https://github.com/canonical/pragma-core/issues/333)) ([d9aa67f](https://github.com/canonical/pragma-core/commit/d9aa67f03c38c370d20f5f6b55d739c0e4715441))
+* **summon-package,pragma-cli:** adds an opt-in component bundle to generated desks ([#348](https://github.com/canonical/pragma-core/issues/348)) ([1692f2a](https://github.com/canonical/pragma-core/commit/1692f2a0c2d14f153dcf847ce21f98254a8e9636))
+
+
 # [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
 
 ### Bug Fixes

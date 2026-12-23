@@ -180,12 +180,7 @@ export const checkRemedyWord = (status: CheckStatus): "fix" | "next" =>
  * `setup/plan.ts#planExitFailed`, which states the exit rule once.
  */
 export type OutcomeStatus =
-  | "done"
-  | "noop"
-  | "skipped"
-  | "failed"
-  | "removed"
-  | "kept";
+  "done" | "noop" | "skipped" | "failed" | "removed" | "kept";
 
 /**
  * Each outcome's mark. The three ways work can be complete — `done`, `noop`
@@ -225,11 +220,7 @@ export const outcomeRemedyWord = (status: OutcomeStatus): "fix" | "next" =>
  * link to the development tree the user is working in.
  */
 export type InstallKind =
-  | "global"
-  | "workspace"
-  | "linked"
-  | "ephemeral"
-  | "unknown";
+  "global" | "workspace" | "linked" | "ephemeral" | "unknown";
 
 /** The install kinds that carry NO update command (everything but `global`). */
 export type NoCommandInstallKind = Exclude<InstallKind, "global">;

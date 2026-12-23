@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+### Features
+
+* **product-design,summon-package:** gives every desk an SVG icon that shows its product or topic ([#340](https://github.com/canonical/pragma-core/issues/340)) ([7128d8a](https://github.com/canonical/pragma-core/commit/7128d8a059f99ed1d0f4b181fbc4865908be784a))
+* **summon-package,pragma-cli:** adds an opt-in component bundle to generated desks ([#348](https://github.com/canonical/pragma-core/issues/348)) ([1692f2a](https://github.com/canonical/pragma-core/commit/1692f2a0c2d14f153dcf847ce21f98254a8e9636))
+
+
 # [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
 
 **Note:** Version bump only for package @canonical/product-design

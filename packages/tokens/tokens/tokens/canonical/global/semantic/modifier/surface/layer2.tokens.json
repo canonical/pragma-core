@@ -103,5 +103,5 @@
     },
     "$type": "color"
   },
-  "$description": "Surface: layer2 context. 15 rest roles. States derived at runtime."
+  "$description": "Surface: layer2 context. 16 rest roles. States derived at runtime."
 }

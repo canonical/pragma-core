@@ -70,6 +70,42 @@ Name consumer-facing props with Svelte's native attribute names (for example `cl
 
 ---
 
+## Provider-agnostic links and location
+
+**Identifier:** `cs:svelte.component.navigation`
+
+When a Svelte component renders links or tracks the active route, expose a router-agnostic interface (plain `href`/`current` props, a link snippet, or an injected navigation adapter defaulting to native `<a>`) so it works identically in SvelteKit and self-managed Svelte without importing `$app/state` or `$app/navigation`.
+
+### Do
+
+Accept plain `href`/`current` props or an optional navigation callback/snippet defaulting to native `<a>`.
+```svelte
+<script lang="ts">
+  let { items, onnavigate }: { items: { href?: string; label: string; current?: boolean }[]; onnavigate?: (href: string, event: MouseEvent) => void } = $props();
+</script>
+{#each items as item}
+  {#if item.href}
+    <a href={item.href} aria-current={item.current ? "page" : undefined} onclick={(e) => onnavigate?.(item.href!, e)}>{item.label}</a>
+  {:else}
+    <span>{item.label}</span>
+  {/if}
+{/each}
+```
+
+### Don't
+
+Couple a reusable component directly to SvelteKit's `$app/state` or `$app/navigation`.
+```svelte
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  // Bad: breaks in plain Svelte apps and Storybook outside SvelteKit
+  const isCurrent = (href: string) => page.url.pathname === href;
+</script>
+```
+
+---
+
 ## Framework-agnostic components
 
 **Identifier:** `cs:svelte.component.purity`
@@ -456,28 +492,27 @@ const { id, ...rest } = $props();
 
 **Identifier:** `cs:svelte.composition.subcomponents`
 
-When a component contains repeated items or non-trivial layout composition, expose structured subcomponents (for example group, item, and action primitives) so consumers own iteration, markup order, and semantic HTML. Avoid hiding these decisions behind configuration props.
+When a component contains repeated items or non-trivial layout composition, expose structured subcomponents (for example group, item, and action primitives) so consumers own iteration, markup order, and semantic HTML. Avoid hiding these decisions behind configuration props. Attach small, single-parent parts to their parent (`OptionsPanel.Group`), one level deep. Export free-standing, shared or heavy optional parts by name from the package root, so that a bundler can drop them.
 
 ### Do
 
 (Do) Expose constituent parts as subcomponents to give consumers control over HTML.
 ```svelte
 <OptionsPanel>
-  <form action="?/updateProfile" method="POST">
-    <OptionsPanel.Group title="Profile">
-      {#each groups[0].options as option}
-        <OptionsPanel.Option
-          name="profile-field"
-          value={option.value}
-          aria-label={option.label}
-        >
-          {option.label}
-        </OptionsPanel.Option>
-      {/each}
-    </OptionsPanel.Group>
-    <OptionsPanel.SubmitButton>Save</OptionsPanel.SubmitButton>
-  </form>
+  <OptionsPanel.Group title="Profile">
+    {#each profile.options as option}
+      <OptionsPanel.Option name="profile" value={option.value}>
+        {option.label}
+      </OptionsPanel.Option>
+    {/each}
+  </OptionsPanel.Group>
+  <OptionsPanel.SubmitButton>Save</OptionsPanel.SubmitButton>
 </OptionsPanel>
+```
+(Do) Export a heavy optional part by name.
+```typescript
+// src/index.ts
+export { OptionsPanel, OptionsPanelSearch } from "./lib/index.js";
 ```
 
 ### Don't

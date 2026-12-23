@@ -112,6 +112,11 @@ describe("pragma's shipped create grammar (subprocess)", () => {
       "--description": "A replied library.",
       "--framework": "none",
     },
+    context: {
+      "--context-path": "replied-context",
+      "--name": "Replied product",
+      "--topic": "First topic",
+    },
     desk: {
       "--desk-path": "replied-desk",
       "--name": "Replied product",

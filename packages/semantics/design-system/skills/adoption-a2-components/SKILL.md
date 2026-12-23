@@ -302,17 +302,19 @@ notation in full.
 **A block being in the graph does not mean the package exports it.** The graph
 records what the design system has DOCUMENTED; the package ships what has been
 BUILT, and the two run ahead of each other in both directions. So before you
-swap a type, confirm the named export in the package you installed:
+swap a type, check where the block is implemented and confirm its named export
+in the installed package's type declarations (the package is ESM and imports
+CSS, so `require()` throws `ERR_UNKNOWN_FILE_EXTENSION`):
 
 ```bash
-node -e "console.log(Object.keys(require('@canonical/react-ds-global')))" | tr ',' '\n' | grep -i '<Name>'
+pragma implementation list --library @canonical/react-ds-global --search <Name>   # MCP: implementation_list
+grep -rn "export[^;]*\b<Name>\b" node_modules/@canonical/react-ds-global/dist/types
 ```
 
-If the export is absent, the block is documented but not available — file the
-gap and leave the existing markup in place. Do not infer availability from a
-Storybook story either: a story can exist for a block that ships no
-implementation and no export, so a story CORROBORATES an export you have
-already confirmed, and never substitutes for it.
+If the export is absent (e.g. a stories-only entry like `Heading`), the block is
+documented but not available — file the gap and leave the existing markup in
+place. Do not infer availability from a Storybook story either: a story
+CORROBORATES an export you have already confirmed, and never substitutes for it.
 
 If the name has no row and the lookup errors, the block may be a Group — `block list`/`block lookup` cover no groups; the name query above returns its IRI for `pragma graph inspect <IRI>`.
 Run it before calling a type uncovered: `Cards` and `KeyboardKeys` are groups, and both

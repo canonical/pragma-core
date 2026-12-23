@@ -12,7 +12,8 @@ import type {
 import type { FieldPlan, InterfacePlan, SchemaPlan, TypePlan } from "./emit.js";
 import wireRelay from "./wireRelay.js";
 
-type Resolve = GraphQLFieldResolver<EntityValue, CompilerContext>;
+/** A resolver callable with either a real parent entity or an undefined root. */
+type Resolve = GraphQLFieldResolver<EntityValue | undefined, CompilerContext>;
 
 const nameMap: NameMap = {
   toGraphQL: () => undefined,
@@ -423,8 +424,8 @@ describe("wireRelay root query fields", () => {
   });
 
   it("drops a listing whose name collides with the singular lookup (W001), never overwriting", () => {
-    // pluralize() is the identity for s-ending names: camelize("Lens") →
-    // "lens" and pluralize("lens") → "lens", so singular == plural.
+    // Forced names: the mapper never mints singular == plural for one type,
+    // so the plan states the collision directly.
     const lens: MappedType = {
       ...mappedType("Lens"),
       singularName: "lens",

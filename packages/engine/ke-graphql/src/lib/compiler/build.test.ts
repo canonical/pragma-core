@@ -299,7 +299,12 @@ describe("build — resolveRange", () => {
 
 describe("build — SHACL cardinality merge", () => {
   /** Build with one class, one object property, and the given constraints. */
-  const withConstraints = (constraints: RawShaclConstraint[]) =>
+  const withConstraints = (
+    constraints: Array<
+      Omit<RawShaclConstraint, "shape" | "severity"> &
+        Partial<Pick<RawShaclConstraint, "shape" | "severity">>
+    >,
+  ) =>
     build(
       makeExtraction({
         classes: [
@@ -315,7 +320,11 @@ describe("build — SHACL cardinality merge", () => {
           },
         ],
         instanceStats: new Map([[uri("C"), { total: 1, named: 1 }]]),
-        shaclConstraints: constraints,
+        shaclConstraints: constraints.map((constraint, index) => ({
+          shape: `${uri("shape")}/${index}`,
+          severity: "http://www.w3.org/ns/shacl#Violation",
+          ...constraint,
+        })),
       }),
     )
       .output.properties.get(uri("rel"))
@@ -399,7 +408,13 @@ describe("build — SHACL cardinality merge", () => {
           },
         ],
         shaclConstraints: [
-          { targetClass: uri("C"), property: uri("other"), maxCount: 1 },
+          {
+            targetClass: uri("C"),
+            property: uri("other"),
+            shape: uri("CShape/other"),
+            severity: "http://www.w3.org/ns/shacl#Violation",
+            maxCount: 1,
+          },
         ],
       }),
     );
@@ -475,7 +490,14 @@ describe("build — SHACL cardinality merge", () => {
           },
         ],
         shaclConstraints: [
-          { targetClass: "", property: uri("rel"), maxCount: 1, fromOr: true },
+          {
+            targetClass: "",
+            property: uri("rel"),
+            shape: uri("Shape/rel"),
+            severity: "http://www.w3.org/ns/shacl#Violation",
+            maxCount: 1,
+            fromOr: true,
+          },
         ],
       }),
     ).output.properties.get(uri("rel"));

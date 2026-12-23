@@ -57,7 +57,7 @@ const componentCssClassName = "ds button";
 
 const template = `
   <button class="${componentCssClassName}">
-    <slot></slot>
+    ...
   </button>
 `;
     """
@@ -109,7 +109,7 @@ this.classList.add("ds", "button");
 cs:webcomponents.component.slots a cs:CodeStandard ;
     rdfs:label "Typed props over open slots"@en ;
     cs:hasCategory cs:webcomponents ;
-    cs:description "Default to structured data APIs (typed props such as objects and arrays) instead of open content projection. Slots allow arbitrary light-DOM markup, making styling, layout guarantees, and semantic consistency harder to enforce. Only use slots when the consumer must provide real interactive/content nodes that cannot be expressed by the component's typed API. If a slot is required, it must be explicitly named and documented as part of a constrained contract (for example, named trigger/content slots), never as an unrestricted default slot. `::slotted()` can style only direct slotted children and cannot enforce full visual control, so tokenized props remain the primary customization mechanism." ;
+    cs:description "Default to structured data APIs (typed props such as objects and arrays) instead of open content projection. Slots allow arbitrary light-DOM markup, making styling, layout guarantees, and semantic consistency harder to enforce. Only use slots when the consumer must provide real interactive/content nodes that cannot be expressed by the component's typed API. If a slot is required, it must be explicitly named and documented as part of a constrained contract (for example, named trigger/content slots), never as an unrestricted default slot. A container that draws nothing of its own may take one unnamed slot. `::slotted()` can style only direct slotted children and cannot enforce full visual control, so tokenized props remain the primary customization mechanism." ;
     cs:do [
         cs:description "Model visual content with typed object props so rendering stays controlled by the component." ;
         cs:language "typescript" ;
@@ -149,6 +149,18 @@ interface MenuProps {
 </ds-popover>
 
 <!-- Contract: only trigger/content named slots are accepted. -->
+    """
+    ] ;
+    cs:do [
+        cs:description "Give a container that only passes data to its children one unnamed slot. It draws nothing, so there is no styling or layout to protect." ;
+        cs:language "typescript" ;
+        cs:code """
+class ThemeScope extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).innerHTML = "<slot></slot>";
+  }
+}
     """
     ] ;
     cs:do [
@@ -259,20 +271,21 @@ private onKeyDown(e: KeyboardEvent): void {
 cs:webcomponents.component.a11y.focus a cs:CodeStandard ;
     rdfs:label "Shadow root focus delegation"@en ;
     cs:hasCategory cs:webcomponents ;
-    cs:description "Use `delegatesFocus: true` when attaching a shadow root so host focus forwards to the first focusable shadow element. This avoids managing host tabindex manually for button-like components." ;
+    cs:description "Use `delegatesFocus: true` when the element wraps a single control, such as a button, so host focus forwards to it without a host tabindex. Leave it off when the element holds several controls or text people select." ;
     cs:do [
         cs:description "Attach shadow root with focus delegation enabled." ;
         cs:language "typescript" ;
         cs:code """
-class DsButton extends HTMLElement {
+class Button extends HTMLElement {
   constructor() {
     super();
     const root = this.attachShadow({ mode: "open", delegatesFocus: true });
-    root.innerHTML = `<button part="button"><slot></slot></button>`;
+    root.innerHTML = `<button class="${componentCssClassName}" part="button">
+      ...
+    </button>`;
   }
 }
-
-customElements.define("ds-button", DsButton);
+customElements.define("ds-button", Button);
     """
     ] ;
     cs:dont [
@@ -285,47 +298,38 @@ this.addEventListener("focus", () => {
   this.shadowRoot?.querySelector("button")?.focus();
 });
     """
+    ] ;
+    cs:dont [
+        cs:description "Delegate focus from an element that holds several controls: a click on its text or empty space moves focus to the first control." ;
+        cs:language "typescript" ;
+        cs:code """
+// Bad: a click on a cell's text focuses the first header button
+class Table extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open", delegatesFocus: true });
+  }
+}
+    """
     ] .
 
 # Accessibility: ARIA on Interactive Elements
 cs:webcomponents.component.a11y.aria a cs:CodeStandard ;
     rdfs:label "ARIA on the interactive element"@en ;
     cs:hasCategory cs:webcomponents ;
-    cs:description "Apply ARIA attributes to the element that receives user focus and interaction. In wrapper components, this is usually an inner native control (for example, button or input), not the custom-element host. When the accessible name is dynamic, expose an explicit API (for example, an aria-label property) rather than relying on projected content to infer it." ;
+    cs:description "Apply ARIA to the element that receives focus—usually an inner native control, not the custom-element host. Expose dynamic accessible names via an explicit prop (such as `aria-label`) instead of inferring them from slotted content." ;
     cs:do [
-        cs:description "Forward accessible-name attributes to the inner interactive element." ;
+        cs:description "Name an icon-only control with the explicit prop" ;
         cs:language "html" ;
         cs:code """
-<ds-button aria-label="Close dialog"></ds-button>
-
-<!-- Component output contract -->
-<button aria-label="Close dialog">...</button>
-    """
-    ] ;
-    cs:do [
-        cs:description "Treat explicit aria props as the primary accessibility contract for icon-only controls." ;
-        cs:language "html" ;
-        cs:code """
-<ds-button aria-label="Close">
-  <ds-icon name="close"></ds-icon>
-</ds-button>
+<ds-button aria-label="Close" icon-name="close"></ds-button>
     """
     ] ;
     cs:dont [
-        cs:description "Set ARIA only on the host when a separate inner control receives focus." ;
+        cs:description "Set ARIA only on the host when an inner control receives focus" ;
         cs:language "typescript" ;
         cs:code """
 // Bad: aria on host does not label the focused inner button
 this.setAttribute("aria-label", "Close dialog");
-    """
-    ] ;
-    cs:dont [
-        cs:description "Rely exclusively on projected content to derive accessible names for critical controls." ;
-        cs:language "html" ;
-        cs:code """
-<!-- Bad: no explicit accessible name contract -->
-<ds-button>
-  <ds-icon name="close"></ds-icon>
-</ds-button>
     """
     ] .

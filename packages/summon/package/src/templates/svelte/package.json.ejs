@@ -45,7 +45,7 @@
     "check:ts": "svelte-check --tsconfig ./tsconfig.json",
     "check:webarchitect": "webarchitect <%= ruleset %>",
 <% if (withStorybook) { -%>
-    "storybook": "storybook dev -p 6006 --no-open --host 0.0.0.0",
+    "storybook": "storybook dev -p 6006 --host 0.0.0.0",
 <% } -%>
     "test": "vitest --run --project=ssr --project=server",
     "test:all": "bun run test && bun run test:client",
@@ -55,7 +55,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.11",
     "@canonical/biome-config": "^<%= coreVersion %>",
 <% if (withStorybook) { -%>
     "@canonical/storybook-config": "^<%= webVersion %>",
@@ -64,9 +64,8 @@
     "@canonical/typescript-config-svelte": "^<%= webVersion %>",
     "@canonical/webarchitect": "^<%= coreVersion %>",
 <% if (withStorybook) { -%>
-    "@chromatic-com/storybook": "^5.0.1",
-    "@storybook/addon-svelte-csf": "^5.1.3",
-    "@storybook/svelte-vite": "^10.6.0",
+    "@chromatic-com/storybook": "^5.6.1",
+    "@storybook/svelte-vite": "^11.0.7",
 <% } -%>
     "@sveltejs/package": "^3.0.0",
     "@sveltejs/vite-plugin-svelte": "^7.0.0",
@@ -75,7 +74,7 @@
     "@vitest/browser-playwright": "^5.0.0",
     "playwright": "^1.61.1",
 <% if (withStorybook) { -%>
-    "storybook": "^10.6.0",
+    "storybook": "^11.0.7",
 <% } -%>
     "svelte": "^5.47.1",
     "svelte-check": "^4.4.5",
