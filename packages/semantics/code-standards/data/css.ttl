@@ -501,7 +501,7 @@ cs:css.layers.membership a cs:CodeStandard ;
 cs:css.layers.order a cs:CodeStandard ;
     rdfs:label "One layer statement, first"@en ;
     cs:hasCategory cs:css ;
-    cs:description "Declare the full layer order once, first, via `@canonical/styles/layers.css`: `normalize, ds.tokens, ds.reset, ds.typography, ds.modifiers, ds.surfaces, ds.states, ds.components, ds.components.global, ds.components.sites, ds.components.documentation, ds.components.stores, ds.components.apps, lib, app` (or the Vanilla adapter's superset on mixed pages). Applications import `@canonical/styles` before any component and write in `@layer app`; never open new top-level layers or attempt to reorder later." ;
+    cs:description "Declare the full layer order once, first, via `@canonical/styles/layers.css`: `normalize, ds.tokens, ds.reset, ds.typography, ds.modifiers, ds.surfaces, ds.states, ds.components, ds.components.global, ds.components.sites, ds.components.documentation, ds.components.stores, ds.components.apps, lib, app`. Applications import `@canonical/styles` before any component and write in `@layer app`; never open new top-level layers or attempt to reorder later." ;
     cs:do [
         cs:description "Import `@canonical/styles` first in the app entry, then author app CSS in `@layer app`" ;
         cs:language "typescript" ;
@@ -550,39 +550,11 @@ cs:css.layers.components a cs:CodeStandard ;
     """
     ] .
 
-# Element Layer Scoping Standard
-cs:css.layers.scope a cs:CodeStandard ;
-    rdfs:label "Element layers plain; the adapter confines them"@en ;
-    cs:hasCategory cs:css ;
-    cs:description "Write `normalize`, `ds.reset`, and `ds.typography` plain in `@canonical/styles` using ordinary element selectors—no `@scope` and no root marker class. Keep `@scope (.ds) to (:scope.ds-permeable > *, .ds-permeable > *)` confinement strictly inside `@canonical/styles-vanilla-adapter`'s test-synced copy so only mixed Vanilla pages pay `@scope`'s browser floor." ;
-    cs:do [
-        cs:description "Keep `@canonical/styles` element rules plain; confine only inside the Vanilla adapter" ;
-        cs:language "css" ;
-        cs:code """
-/* packages/styles/main/src/reset.css */
-@layer ds.reset {
-  :where(html:not(pre, code, kbd, samp)) {
-    font-family: var(--typography-text-primary-font-family);
-  }
-}
-    """
-    ] ;
-    cs:dont [
-        cs:description "Add `@scope` or a root `.ds` switch to `@canonical/styles` itself" ;
-        cs:language "css" ;
-        cs:code """
-/* Bad: forces @scope or a root .ds switch on pure Pragma pages */
-@layer ds.reset {
-  html.ds :where(*) { box-sizing: border-box; }
-}
-    """
-    ] .
-
 # Important Declaration Prohibition Standard
 cs:css.declarations.important a cs:CodeStandard ;
     rdfs:label "No !important"@en ;
     cs:hasCategory cs:css ;
-    cs:description "Never use `!important`. Important declarations reverse cascade layer order—causing the lowest layer to beat every layer above it—so fix conflicts by placing rules in the right layer (`cs:css.layers.order`). Except: the Vanilla adapter's counters in `@layer vanilla.escapes` answering Vanilla's own `!important` rules." ;
+    cs:description "Never use `!important`. Important declarations reverse cascade layer order—causing the lowest layer to beat every layer above it—so fix conflicts by placing rules in the right layer (`cs:css.layers.order`)." ;
     cs:do [
         cs:description "Resolve precedence with the right cascade layer instead of `!important`" ;
         cs:language "css" ;
@@ -630,38 +602,11 @@ cs:css.declarations.package_reset a cs:CodeStandard ;
     """
     ] .
 
-# Reserved Class Name Standard
-cs:css.selectors.reserved_names a cs:CodeStandard ;
-    rdfs:label "Reserved class names"@en ;
-    cs:hasCategory cs:css ;
-    cs:description "Do not reuse the 19 bare class names reserved by the design system for application purposes: `p`, `code`, `light`, `dark`, `grid`, `subgrid`, `ds`, `app`, `site`, `docs`, `comfortable`, `dense`, `surface`, `contrasted`, `modal`, `editorial`, `responsive`, `intrinsic`, and `content-flow`. Never place `ds` on `<html>`; name application classes for your own domain (`cs:css.selectors.semantics`)." ;
-    cs:do [
-        cs:description "Use reserved names only for their design-system roles and domain names for app elements" ;
-        cs:language "html" ;
-        cs:code """
-<html class="app comfortable light">
-  <section class="surface content-flow">
-    <div class="report-filters">…</div>
-  </section>
-</html>
-    """
-    ] ;
-    cs:dont [
-        cs:description "Repurpose reserved design-system class names for application styling" ;
-        cs:language "html" ;
-        cs:code """
-<!-- Bad: grid, dense, and dark are reserved by the design system -->
-<ul class="grid">…</ul>
-<table class="dense">…</table>
-<button class="dark">…</button>
-    """
-    ] .
-
 # Native Element Box Standard
 cs:css.component.native_box a cs:CodeStandard ;
     rdfs:label "Components own the box of their natives"@en ;
     cs:hasCategory cs:css ;
-    cs:description "Components that render native elements must declare their box model in CSS using tokens rather than relying on browser defaults or HTML attributes: set `margin: 0`, padding, width policy, and `::placeholder` on form controls (`input`, `button`, `select`, `textarea`); size replaced elements (`img`, `video`, `iframe`, `canvas`) and pad table cells in CSS so they render identically across browsers and Vanilla coexistence boundaries." ;
+    cs:description "Components that render native elements must declare their box model in CSS using tokens rather than relying on browser defaults or HTML attributes: set `margin: 0`, padding, width policy, and `::placeholder` on form controls (`input`, `button`, `select`, `textarea`); size replaced elements (`img`, `video`, `iframe`, `canvas`) and pad table cells in CSS so they render identically across browsers." ;
     cs:do [
         cs:description "Declare margin, padding, sizing, and placeholder styles for native elements in CSS" ;
         cs:language "css" ;
@@ -680,37 +625,8 @@ cs:css.component.native_box a cs:CodeStandard ;
 @layer ds.components.global {
   /* Bad: omits margin, padding, width, and placeholder */
   .ds.input > input { border: 1px solid var(--input-border-color); }
-  /* Bad: relies on HTML width/height attributes, which coexistence reverts */
+  /* Bad: relies on HTML width/height attributes instead of CSS sizing */
   .ds.avatar > img { border-radius: 50%; }
 }
-    """
-    ] .
-
-# Coexistence Territory Standard
-cs:css.coexistence.territories a cs:CodeStandard ;
-    rdfs:label "One owner per element"@en ;
-    cs:hasCategory cs:css ;
-    cs:description "On mixed Vanilla + Pragma pages, load `@canonical/styles-vanilla-adapter` instead of `@canonical/styles`, and give every element one owner: `.ds` subtrees belong to Pragma (never put `p-*`/`u-*`/`l-*`/`is-*` classes on or inside `.ds`, and never put `ds` on `<html>`), while everything outside belongs to Vanilla. Wrap `.ds` roots inside Vanilla layout containers, mark layouts holding Vanilla children `ds-permeable`, let Vanilla's theme class drive both systems, and adopt inside-out." ;
-    cs:do [
-        cs:description "Separate territories cleanly, wrap `.ds` roots inside Vanilla containers, and mark mixed layout roots `ds-permeable`" ;
-        cs:language "html" ;
-        cs:code """
-<body class="is-dark">
-  <div class="row"><div class="col-6"><div class="ds card">…</div></div></div>
-  <div class="ds grid ds-permeable">
-    <div class="col-6 p-card">…Vanilla…</div>
-    <div class="ds card">…Pragma…</div>
-  </div>
-</body>
-    """
-    ] ;
-    cs:dont [
-        cs:description "Mix Vanilla and `.ds` classes on one element, nest Vanilla inside `.ds`, or put `ds` on `<html>`" ;
-        cs:language "html" ;
-        cs:code """
-<!-- Bad: mixed owners on one element, and Vanilla nested inside .ds -->
-<div class="ds card p-card--highlighted">
-  <form class="p-form">…</form>
-</div>
     """
     ] .

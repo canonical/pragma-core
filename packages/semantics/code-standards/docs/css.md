@@ -78,37 +78,6 @@ popover.addEventListener('toggle', (e) => {
 
 ---
 
-## One owner per element
-
-**Identifier:** `cs:css.coexistence.territories`
-
-On mixed Vanilla + Pragma pages, load `@canonical/styles-vanilla-adapter` instead of `@canonical/styles`, and give every element one owner: `.ds` subtrees belong to Pragma (never put `p-*`/`u-*`/`l-*`/`is-*` classes on or inside `.ds`, and never put `ds` on `<html>`), while everything outside belongs to Vanilla. Wrap `.ds` roots inside Vanilla layout containers, mark layouts holding Vanilla children `ds-permeable`, let Vanilla's theme class drive both systems, and adopt inside-out.
-
-### Do
-
-Separate territories cleanly, wrap `.ds` roots inside Vanilla containers, and mark mixed layout roots `ds-permeable`
-```html
-<body class="is-dark">
-  <div class="row"><div class="col-6"><div class="ds card">…</div></div></div>
-  <div class="ds grid ds-permeable">
-    <div class="col-6 p-card">…Vanilla…</div>
-    <div class="ds card">…Pragma…</div>
-  </div>
-</body>
-```
-
-### Don't
-
-Mix Vanilla and `.ds` classes on one element, nest Vanilla inside `.ds`, or put `ds` on `<html>`
-```html
-<!-- Bad: mixed owners on one element, and Vanilla nested inside .ds -->
-<div class="ds card p-card--highlighted">
-  <form class="p-form">…</form>
-</div>
-```
-
----
-
 ## Scope styles to the root class
 
 **Identifier:** `cs:css.component.encapsulation`
@@ -145,7 +114,7 @@ Don't style internal elements without the component namespace.
 
 **Identifier:** `cs:css.component.native_box`
 
-Components that render native elements must declare their box model in CSS using tokens rather than relying on browser defaults or HTML attributes: set `margin: 0`, padding, width policy, and `::placeholder` on form controls (`input`, `button`, `select`, `textarea`); size replaced elements (`img`, `video`, `iframe`, `canvas`) and pad table cells in CSS so they render identically across browsers and Vanilla coexistence boundaries.
+Components that render native elements must declare their box model in CSS using tokens rather than relying on browser defaults or HTML attributes: set `margin: 0`, padding, width policy, and `::placeholder` on form controls (`input`, `button`, `select`, `textarea`); size replaced elements (`img`, `video`, `iframe`, `canvas`) and pad table cells in CSS so they render identically across browsers.
 
 ### Do
 
@@ -165,7 +134,7 @@ Decorate a native element while leaving its box or sizing to browser defaults or
 @layer ds.components.global {
   /* Bad: omits margin, padding, width, and placeholder */
   .ds.input > input { border: 1px solid var(--input-border-color); }
-  /* Bad: relies on HTML width/height attributes, which coexistence reverts */
+  /* Bad: relies on HTML width/height attributes instead of CSS sizing */
   .ds.avatar > img { border-radius: 50%; }
 }
 ```
@@ -203,7 +172,7 @@ Use a class for a native state, `data-*` for a variant, or a state on a part
 
 **Identifier:** `cs:css.declarations.important`
 
-Never use `!important`. Important declarations reverse cascade layer order—causing the lowest layer to beat every layer above it—so fix conflicts by placing rules in the right layer (`cs:css.layers.order`). Except: the Vanilla adapter's counters in `@layer vanilla.escapes` answering Vanilla's own `!important` rules.
+Never use `!important`. Important declarations reverse cascade layer order—causing the lowest layer to beat every layer above it—so fix conflicts by placing rules in the right layer (`cs:css.layers.order`).
 
 ### Do
 
@@ -317,7 +286,7 @@ Leave style rules unlayered, where they override every layered rule regardless o
 
 **Identifier:** `cs:css.layers.order`
 
-Declare the full layer order once, first, via `@canonical/styles/layers.css`: `normalize, ds.tokens, ds.reset, ds.typography, ds.modifiers, ds.surfaces, ds.states, ds.components, ds.components.global, ds.components.sites, ds.components.documentation, ds.components.stores, ds.components.apps, lib, app` (or the Vanilla adapter's superset on mixed pages). Applications import `@canonical/styles` before any component and write in `@layer app`; never open new top-level layers or attempt to reorder later.
+Declare the full layer order once, first, via `@canonical/styles/layers.css`: `normalize, ds.tokens, ds.reset, ds.typography, ds.modifiers, ds.surfaces, ds.states, ds.components, ds.components.global, ds.components.sites, ds.components.documentation, ds.components.stores, ds.components.apps, lib, app`. Applications import `@canonical/styles` before any component and write in `@layer app`; never open new top-level layers or attempt to reorder later.
 
 ### Do
 
@@ -335,36 +304,6 @@ Import components before the layer order, invent top-level layers, or try to reo
 /* Bad: custom top-level layer and futile reorder statement */
 @layer vendor { .chart { color: var(--color-text); } }
 @layer ds.components, ds.tokens;
-```
-
----
-
-## Element layers plain; the adapter confines them
-
-**Identifier:** `cs:css.layers.scope`
-
-Write `normalize`, `ds.reset`, and `ds.typography` plain in `@canonical/styles` using ordinary element selectors—no `@scope` and no root marker class. Keep `@scope (.ds) to (:scope.ds-permeable > *, .ds-permeable > *)` confinement strictly inside `@canonical/styles-vanilla-adapter`'s test-synced copy so only mixed Vanilla pages pay `@scope`'s browser floor.
-
-### Do
-
-Keep `@canonical/styles` element rules plain; confine only inside the Vanilla adapter
-```css
-/* packages/styles/main/src/reset.css */
-@layer ds.reset {
-  :where(html:not(pre, code, kbd, samp)) {
-    font-family: var(--typography-text-primary-font-family);
-  }
-}
-```
-
-### Don't
-
-Add `@scope` or a root `.ds` switch to `@canonical/styles` itself
-```css
-/* Bad: forces @scope or a root .ds switch on pure Pragma pages */
-@layer ds.reset {
-  html.ds :where(*) { box-sizing: border-box; }
-}
 ```
 
 ---
@@ -640,35 +579,6 @@ Use PascalCase, leave a generic part unscoped, or repeat the parent name in the 
 .ds.UserProfile { }               /* Bad: not kebab-case */
 .ds.item { }                      /* Bad: generic part collides across parents */
 .ds.accordion-item { }            /* Bad: repeats parent when scoped under .ds.accordion > */
-```
-
----
-
-## Reserved class names
-
-**Identifier:** `cs:css.selectors.reserved_names`
-
-Do not reuse the 19 bare class names reserved by the design system for application purposes: `p`, `code`, `light`, `dark`, `grid`, `subgrid`, `ds`, `app`, `site`, `docs`, `comfortable`, `dense`, `surface`, `contrasted`, `modal`, `editorial`, `responsive`, `intrinsic`, and `content-flow`. Never place `ds` on `<html>`; name application classes for your own domain (`cs:css.selectors.semantics`).
-
-### Do
-
-Use reserved names only for their design-system roles and domain names for app elements
-```html
-<html class="app comfortable light">
-  <section class="surface content-flow">
-    <div class="report-filters">…</div>
-  </section>
-</html>
-```
-
-### Don't
-
-Repurpose reserved design-system class names for application styling
-```html
-<!-- Bad: grid, dense, and dark are reserved by the design system -->
-<ul class="grid">…</ul>
-<table class="dense">…</table>
-<button class="dark">…</button>
 ```
 
 ---
