@@ -60,6 +60,7 @@ export const serializeExtraction = (
       namespaces: [...extraction.namespaces],
       deferredSyntheticNamespaces: extraction.deferredSyntheticNamespaces ?? [],
       shaclConstraints: extraction.shaclConstraints,
+      shapeGroups: extraction.shapeGroups,
       unions: extraction.unions,
       instanceStats: [...extraction.instanceStats],
       selfReferential: [...extraction.selfReferential],
@@ -105,6 +106,7 @@ export const deserializeExtraction = (
       // nothing, which is what those artifacts already do today.
       deferredSyntheticNamespaces: parsed.deferredSyntheticNamespaces ?? [],
       shaclConstraints: parsed.shaclConstraints,
+      shapeGroups: parsed.shapeGroups,
       unions: parsed.unions,
       instanceStats: new Map(parsed.instanceStats),
       selfReferential: new Set(parsed.selfReferential),

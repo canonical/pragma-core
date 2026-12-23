@@ -10,4 +10,5 @@
 export { default as createEntityLoader } from "./createEntityLoader.js";
 export { default as createInverseLoader } from "./createInverseLoader.js";
 export { default as createListLoader } from "./createListLoader.js";
+export { default as entityKey } from "./entityKey.js";
 export { toFull, toPrefixed } from "./uris.js";

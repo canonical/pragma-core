@@ -21,21 +21,26 @@
  * list budget does it, for the reasons given there.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DETAIL_LEVELS, type DetailLevel } from "../constants.js";
-import { MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
+import type {
+  CapabilityModule,
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
 import {
+  bootRuntime,
+  DETAIL_LEVELS,
+  type DetailLevel,
+  declaredStories,
   GLOB_EXPANSION_CAP,
+  graphModule,
   type LookupOutput,
-} from "../kernel/packs/resolveEntity.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { CapabilityModule, VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
-import { graphModule } from "./graph/index.js";
+  MAX_LIST_WINDOW,
+  storyModules,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The ceiling on ONE looked-up entity, in bytes, per level.

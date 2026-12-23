@@ -70,7 +70,7 @@ describe("shacl12Profile", () => {
     const report = await validateTurtle(`
       ex:a ex:p 1 . ex:b ex:q 1 .
       ex:s sh:targetNode ex:a, ex:b ;
-        sh:property [ sh:path ex:p ; sh:values 2, [ sh:select "" ] ; sh:maxCount 1 ] ;
+        sh:property [ sh:path ex:p ; sh:values 2 ; sh:maxCount 1 ] ;
         sh:property [ sh:path ex:p ; sh:defaultValue 3 ; sh:in ( 1 ) ] .`);
     expect(
       report.results
@@ -80,6 +80,19 @@ describe("shacl12Profile", () => {
       ["http://example.org/a", "count"],
       ["http://example.org/b", "3"],
     ]);
+  });
+
+  it("refuses a non-constant node expression in sh:values or sh:defaultValue", async () => {
+    for (const predicate of ["sh:values", "sh:defaultValue"]) {
+      await expect(
+        validateTurtle(`
+          ex:a ex:p 1 .
+          ex:s sh:targetNode ex:a ;
+            sh:property [ sh:path ex:p ; ${predicate} [ sh:path ex:q ] ; sh:minCount 1 ] .`),
+      ).rejects.toThrow(
+        `has a non-constant node expression in ${predicate}, which is not supported`,
+      );
+    }
   });
 
   it("selects where targets and explicit sh:shape targets", async () => {

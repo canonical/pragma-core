@@ -310,8 +310,8 @@ cs:git.pr.template a cs:CodeStandard ;
         cs:description "Enforce PR title format with CI — for example using `amannn/action-semantic-pull-request`." ;
         cs:language "yaml" ;
         cs:code """
-# .github/workflows/pr-lint.yml
-name: PR Lint
+# .github/workflows/lint-title.pull-request.yml
+name: Pull request title
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

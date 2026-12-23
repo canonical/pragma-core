@@ -5,7 +5,7 @@ import { produceReference } from "@canonical/summon-core/testing";
 import { dryRun } from "@canonical/task";
 import { describe, expect, it } from "vitest";
 import { pickPackageManager } from "../../shared/packageManager.js";
-import { PRAGMA_WEB_VERSION } from "../../shared/versions.js";
+import { SVELTE_PRAGMA_WEB_VERSION } from "../../shared/versions.js";
 import { formatWithBiome } from "../../testing/formatWithBiome.js";
 import { generator } from "./index.js";
 
@@ -68,7 +68,7 @@ describe("Svelte application generator", () => {
     expect(route).toContain("<ContactPage {form} {post} />");
     const manifest = JSON.parse(tree.get("my-app/package.json") ?? "");
     expect(manifest.dependencies["@canonical/svelte-ds-global-form"]).toBe(
-      `^${PRAGMA_WEB_VERSION}`,
+      `^${SVELTE_PRAGMA_WEB_VERSION}`,
     );
   });
 
@@ -77,6 +77,28 @@ describe("Svelte application generator", () => {
     const route = tree.get(`${routes}/(public)/contact/+page.svelte`);
     expect(route).toContain("<ContactPage onSubmit={logSubmitted} />");
     expect(route).not.toContain("$app/forms");
+  });
+
+  it("writes Svelte CSF stories for Storybook 11, which builds it in", async () => {
+    const tree = await produce({ intl: true });
+    const manifest = JSON.parse(tree.get("my-app/package.json") ?? "");
+    expect(manifest.devDependencies.storybook).toMatch(/^\^11\./);
+    expect(manifest.devDependencies["@storybook/sveltekit"]).toMatch(/^\^11\./);
+    // Storybook 11 refuses to start while the addon is installed.
+    expect(manifest.devDependencies["@storybook/addon-svelte-csf"]).toBe(
+      undefined,
+    );
+    expect(manifest.scripts.storybook).not.toContain("--no-open");
+    const stories = [...tree].filter(([file]) =>
+      file.endsWith(".stories.svelte"),
+    );
+    expect(stories.length).toBeGreaterThan(0);
+    for (const [file, content] of stories) {
+      expect(content, file).toContain(
+        'import { defineMeta } from "@storybook/sveltekit";',
+      );
+      expect(content, file).not.toContain("@storybook/addon-svelte-csf");
+    }
   });
 
   it("names the application in the top bar and the document title", async () => {

@@ -116,7 +116,7 @@ export interface ArtifactAtRule {
 export interface ArtifactDeclaration {
   /** CSS selector (e.g. ":root", ".warning", "*"). */
   selector: string;
-  /** CSS output file (e.g. "modifiers.theme.css"). */
+  /** CSS output file (e.g. "modifiers.color.css"). */
   file: string;
   /** 0-indexed line number in the CSS output file. */
   line: number;

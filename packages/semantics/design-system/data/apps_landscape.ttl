@@ -3,4 +3,5 @@
 @prefix dt: <https://dt.canonical.com/>.
 
 ds:apps_landscape a ds:Tier;
-    ds:name "Apps/Landscape".
+    ds:name "Apps/Landscape";
+    ds:sort 3.0.

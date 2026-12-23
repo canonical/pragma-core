@@ -59,8 +59,7 @@ interface RawSwitch {
 }
 
 type RawSwitchCase =
-  | { uri: string; node?: never }
-  | { node: RawNode; uri?: never };
+  { uri: string; node?: never } | { node: RawNode; uri?: never };
 
 interface RawRelation {
   cardinality: string;

@@ -1,0 +1,64 @@
+# <%- name %>
+
+Open [All desks](desks/index.html) or [All plans](desks/plans.html) from disk.
+[INDEX.md](INDEX.md) lists the topics. Start with [the first desk](<%= desk %>/index.html).
+<% if (local) { %>Install once with `npm install --prefix desks` and commit the lockfile. On subsequent checkouts run `npm ci --prefix desks`.<% } else if (!plain) { %>Styles and controls load from cdn.jsdelivr.net. Every page includes a local link home.<% } %>
+
+## Preview changes
+
+Keep the collection and individual desks usable directly from disk. For a quick
+look, open the HTML file in your browser. A development server is optional.
+
+For a stable URL or to test features that need HTTP, run `node tools/serve.mjs`
+from the repository root and open [All desks](http://127.0.0.1:4110/desks/index.html).
+Save your edits and refresh the browser to see them. If the port is busy, run
+`node tools/serve.mjs 4120`. Use Node 22 or newer for these tools.
+
+For frequent edits, you can also run a development server with live reload
+from the repository root so shared assets and links between desks still work.
+
+## Working together
+
+Use the existing checkout and branch, normally `main`. Several agents can work here at the
+same time. Sharing the working tree lets everyone see decisions and edits as they happen.
+Avoid creating another clone, a Git worktree or a separate branch for each agent or task.
+
+- Check `git status` and the relevant diffs before editing. Expect work in progress.
+- Coordinate overlapping edits. Reread shared files such as desk indexes before saving
+  and keep the other contributors' changes.
+- Stage only your own changes. If a file is shared, select your hunks and check the staged
+  diff before committing. Coordinate commits because everyone shares the staging area.
+- Agree with the others before switching branches, stashing or resetting shared work.
+
+**Keep Context and its desks easy to hack on.** If you wrote a page, record, example or
+other piece of work, you may push changes to it directly to `main` without a pull request
+or prior approval. This applies even when someone else owns the wider topic. If a change
+also edits another person's work, coordinate with them first or open a pull request for
+their review. Keep unrelated edits out of your commit.
+
+## Maintain the collection
+
+Read [INDEX.md](INDEX.md) and the relevant topic README before editing. For collection work
+use `desk-context`. For one desk use `desk-assemble` and read Info first.
+
+Keep topic numbers stable. Link each decision to its evidence and record its
+status and owner. Preserve superseded work and link to its replacement.
+Keep plans readable in HTML when interactive components are unavailable.
+
+Maintain [All desks](desks/index.html) and [All plans](desks/plans.html) by hand.
+Preserve custom links and views, and link each new page. Only `INDEX.md` is
+generated. Run `node tools/context.mjs check` before finishing. Ask before
+installing optional packages.
+
+## Add a topic
+
+1. Choose the next unused number. Create a folder such as `topics/002.search`
+   with a README whose first heading names the topic. Add decisions, research
+   and plans as needed.
+2. Run `pragma create desk topics/002.search/exhibits/01.desk --name "Search" --tabs studio,plan<%= local ? " --local" : plain ? " --plain" : "" %>`.
+<% if (local) { %>   Reuse the first desk’s links to `desks/node_modules` and remove the new desk’s redundant package.json and .gitignore.
+<% } %>   Include the same return link to All desks as the first desk.
+3. Link the desk from All desks and its plans from All plans. Keep the
+   collection menu in sync with the desk home links.
+4. Run `node tools/context.mjs index` to refresh only INDEX.md. Run
+   `node tools/context.mjs check` to verify the index, directories and tabs.

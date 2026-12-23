@@ -17,7 +17,7 @@
 // `<type>(uri:)` lookup's INPUT convenience, expanded by toFull.
 // =============================================================================
 
-import { toFull } from "../dataloader/index.js";
+import { entityKey, toFull } from "../dataloader/index.js";
 import { isAbsoluteIri } from "../hardening/index.js";
 import {
   connectionFromPage,
@@ -131,12 +131,13 @@ export default function wireRelay(plan: SchemaPlan): PassResult<SchemaPlan> {
   }
 
   // ── root query fields ──
-  // Root names are single-occupancy. pluralize() is the identity for
-  // s-ending names, so a type whose camelized name already ends in "s"
-  // (Lens, Status) mints singular == plural; a lookup or listing could
-  // equally land on "node". The FIRST claimant keeps the name; a later one
-  // is dropped with W001 — never silently overwritten. Fatal at compile
-  // level: a schema silently missing a root field must never be served.
+  // Root names are single-occupancy. A type's own lookup and listing never
+  // share a name (pluralizeSingular never returns its input: lens → lenses),
+  // but two types can still collide (Box's listing and a Boxes class's
+  // lookup are both "boxes"), and a lookup or listing could equally land on
+  // "node". The FIRST claimant keeps the name; a later one is dropped with
+  // W001 — never silently overwritten. Fatal at compile level: a schema
+  // silently missing a root field must never be served.
   const rootClaimants = new Map<string, string>();
   const claimRootField = (
     field: FieldPlan,
@@ -224,7 +225,8 @@ export default function wireRelay(plan: SchemaPlan): PassResult<SchemaPlan> {
           if (!isAbsoluteIri(full)) {
             return null;
           }
-          return ctx.entityLoader.load(full);
+          // Served as this type only if it is an instance of its class.
+          return ctx.entityLoader.load(entityKey(type.name, full));
         },
       },
       `the ${type.name} singular lookup`,
@@ -248,7 +250,9 @@ export default function wireRelay(plan: SchemaPlan): PassResult<SchemaPlan> {
           // exactly what the cursors encode — no round-trip, no drift.
           const uris = await ctx.listLoader.load(classUri);
           const page = paginateUriWindow(uris, args);
-          const entities = await ctx.entityLoader.loadMany(page.window);
+          const entities = await ctx.entityLoader.loadMany(
+            page.window.map((uri) => entityKey(type.name, uri)),
+          );
           return connectionFromPage(unwrapEntities(entities), page);
         },
       },

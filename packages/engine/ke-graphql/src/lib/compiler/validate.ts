@@ -6,10 +6,15 @@
 // =============================================================================
 
 import {
+  type ClassNode,
+  type CustomDatatypes,
   type Diagnostic,
   getLocalName,
+  isDatatypeWithin,
   type OntologyIR,
   type PassResult,
+  RDF,
+  resolveShapeSpec,
   XSD,
 } from "../shared/index.js";
 import isStandardVocab from "./isStandardVocab.js";
@@ -30,6 +35,18 @@ const isBlankOnly = (ir: OntologyIR, classUri: string): boolean => {
  */
 export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
   const diagnostics: Diagnostic[] = [];
+  const custom: CustomDatatypes = {
+    bases: new Map(
+      ir.extraction.datatypes.flatMap((datatype) =>
+        datatype.baseType ? [[datatype.uri, datatype.baseType] as const] : [],
+      ),
+    ),
+    unions: new Map(
+      ir.extraction.datatypes.flatMap((datatype) =>
+        datatype.members ? [[datatype.uri, datatype.members] as const] : [],
+      ),
+    ),
+  };
   const push = (d: Omit<Diagnostic, "phase">) =>
     diagnostics.push({ ...d, phase: PHASE });
 
@@ -191,13 +208,114 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
         source: property.uri,
       });
     }
-    // V010/V011/V012 — SHACL specifics
-    for (const [classUri, spec] of property.classCardinality) {
+    // V010/V011/V012/V017/V018/V019 — SHACL specifics, once per class whose
+    // own shapes state them
+    for (const [classUri, spec] of property.classShapes) {
       if (spec.omit) {
         push({
           severity: "warning",
           code: "V010",
           message: `${getLocalName(property.uri)} has sh:maxCount 0 on ${getLocalName(classUri)} — field omitted`,
+          source: property.uri,
+        });
+      }
+      // The conjunction over the class and its ancestors: a minimum above
+      // the maximum is a requirement no instance can meet.
+      const node = ir.classes.get(classUri);
+      const merged = resolveShapeSpec(
+        property,
+        classUri,
+        node?.ancestors ?? [],
+      );
+      if (
+        merged.minCount !== undefined &&
+        merged.maxCount !== undefined &&
+        merged.minCount > merged.maxCount
+      ) {
+        push({
+          severity: "error",
+          code: "V017",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: the shapes require at least ${merged.minCount} and at most ${merged.maxCount} values — no instance can conform`,
+          source: property.uri,
+        });
+      }
+      const range = property.range;
+      // A literal's datatype against a literal range: a contradiction only
+      // when no value can satisfy both, custom datatypes followed to their
+      // base and union datatypes (either side, or an anonymous union range
+      // of datatypes) to their members. Against an object range: a literal
+      // is never an instance. A tagged literal against xsd:string, either
+      // way round, satisfies neither strictly, but labels are routinely
+      // typed so: a warning.
+      const rangeDatatypes =
+        range.kind === "scalar"
+          ? [range.customDatatype ?? range.xsd]
+          : range.kind === "union" &&
+              !range.members.some((member) => ir.classes.has(member))
+            ? range.members
+            : range.kind === "unknown"
+              ? [range.raw]
+              : [];
+      const pair = new Set([spec.datatype, ...rangeDatatypes]);
+      const tagged = pair.has(`${RDF}langString`) && pair.has(`${XSD}string`);
+      const checked =
+        (range.kind === "scalar" && !range.assumed) ||
+        (range.kind === "union" && rangeDatatypes.length > 0);
+      const datatypeContradicts =
+        spec.datatype !== undefined &&
+        !tagged &&
+        (range.kind === "class" ||
+          (range.kind === "union" && rangeDatatypes.length === 0) ||
+          (checked &&
+            !rangeDatatypes.some((datatype) =>
+              isDatatypeWithin(spec.datatype as string, datatype, custom),
+            )));
+      if (tagged) {
+        push({
+          severity: "warning",
+          code: "V018",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} against the range ${rangeDatatypes.map(getLocalName).join(" | ")}: a language-tagged literal is not an xsd:string, so no value satisfies both strictly — the field stays a String`,
+          source: property.uri,
+        });
+      }
+      if (datatypeContradicts) {
+        push({
+          severity: "error",
+          code: "V018",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:datatype ${getLocalName(spec.datatype as string)} contradicts the range ${rangeDatatypes.length > 0 ? rangeDatatypes.map(getLocalName).join(" | ") : "of class values"}: no value can satisfy both — make the shape and the ontology agree`,
+          source: property.uri,
+        });
+      }
+      // sh:class on a literal range: no literal is an instance, a real
+      // contradiction. On an unrelated class: an instance may be typed with
+      // both (OWL classes overlap unless declared disjoint, and equivalent
+      // classes are not read here), so it is a warning, not a refusal.
+      const classes = spec.classes ?? [];
+      if (classes.length > 0 && range.kind === "scalar" && !range.assumed) {
+        push({
+          severity: "error",
+          code: "V019",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:class ${classes.map(getLocalName).join(", ")} on a property whose values are literals — no value can satisfy both`,
+          source: property.uri,
+        });
+      }
+      const unrelated = classes.filter((uri) => {
+        if (range.kind !== "class" || uri === range.uri) {
+          return false;
+        }
+        const target = ir.classes.get(uri);
+        const rangeNode = ir.classes.get(range.uri) as ClassNode;
+        return (
+          target !== undefined &&
+          !target.ancestors.includes(range.uri) &&
+          !rangeNode.ancestors.includes(uri)
+        );
+      });
+      if (unrelated.length > 0) {
+        push({
+          severity: "warning",
+          code: "V019",
+          message: `${getLocalName(property.uri)} on ${getLocalName(classUri)}: sh:class ${unrelated.map(getLocalName).join(", ")} is not related to the range ${getLocalName((range as { uri: string }).uri)} by subclassing — the field keeps the range's type`,
           source: property.uri,
         });
       }
@@ -220,7 +338,7 @@ export default function validate(ir: OntologyIR): PassResult<OntologyIR> {
       push({
         severity: "info",
         code: "V012",
-        message: `${getLocalName(property.uri)} has sh:in (${inConstraint.inValues?.join(", ")}) — mapped to String, enum deferred`,
+        message: `${getLocalName(property.uri)} has sh:in (${inConstraint.inValues?.join(", ")}) — served as ClassProperty.oneOf, no enum type`,
         source: property.uri,
       });
     }

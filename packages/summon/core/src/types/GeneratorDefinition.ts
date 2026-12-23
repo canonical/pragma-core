@@ -37,5 +37,5 @@ export default interface GeneratorDefinition<
    * `execute()` shields callers by invoking `generate` freshly per
    * interpretation, but direct drivers of one build get truncated re-drives.
    */
-  generate: (answers: TAnswers) => Task<void>;
+  generate: (answers: TAnswers, cwd?: string) => Task<void>;
 }

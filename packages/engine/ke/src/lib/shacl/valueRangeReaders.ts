@@ -1,4 +1,5 @@
 import compileValueFilter from "./compileValueFilter.js";
+import formatTerm from "./formatTerm.js";
 import readParameter from "./readParameter.js";
 import requireSparqlTerm from "./requireSparqlTerm.js";
 import type { ConstraintDraft, ReadScope } from "./types.js";
@@ -13,17 +14,21 @@ function readRange(
   component: string,
   operator: string,
 ): ConstraintDraft[] {
-  return readParameter(
-    scope,
-    parameter,
-    component,
-    (bound) => (compile) =>
+  return readParameter(scope, parameter, component, (bound) => {
+    // A bound compares with a literal: an IRI or a blank node makes every
+    // comparison an error, which would read as a result for every value.
+    if (bound.termType !== "Literal") {
+      throw new Error(
+        `SHACL: ${formatTerm(scope.shape)} has sh:${parameter} ${formatTerm(bound)}, but sh:${parameter} needs a literal`,
+      );
+    }
+    return (compile) =>
       compileValueFilter(
         compile,
         (v) =>
           `!COALESCE(${v} ${operator} ${requireSparqlTerm(compile, bound)}, false)`,
-      ),
-  );
+      );
+  });
 }
 
 /** `sh:minExclusive`: each value node is greater than the bound. */

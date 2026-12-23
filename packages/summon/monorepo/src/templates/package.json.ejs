@@ -23,6 +23,7 @@
     "build:all": "lerna run build:all",
     "check": "lerna run check",
     "check:fix": "lerna run check:fix",
+    "check:ranges": "bun scripts/check-workspace-ranges.ts",
     "test": "lerna run test",
     "test:coverage": "lerna run test:coverage",
     "lerna": "lerna",
@@ -31,7 +32,7 @@
     "publish:status": "bun scripts/publish-status.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.11",
     "@canonical/biome-config": "^<%= canonicalVersion %>",
     "<%= typescriptConfig %>": "^<%= canonicalVersion %>",
     "@vitest/coverage-v8": "^4.0.0",

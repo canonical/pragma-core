@@ -12,7 +12,6 @@
 // =============================================================================
 
 import {
-  type CardinalitySpec,
   type ClassNode,
   type Diagnostic,
   getLocalName,
@@ -24,6 +23,8 @@ import {
   type RawExtraction,
   type RawShaclConstraint,
   type RawUnion,
+  SH,
+  type ShapeSpec,
   XSD,
   XSD_SCALARS,
 } from "../shared/index.js";
@@ -35,14 +36,21 @@ import type { CustomMappings, ProjectionMode } from "./types.js";
 
 const PHASE = "build";
 
+/** The first value a list of rows states for a fact, in row order. */
+const firstOf = <K extends keyof RawShaclConstraint>(
+  rows: readonly RawShaclConstraint[],
+  key: K,
+): RawShaclConstraint[K] | undefined =>
+  rows.find((row) => row[key] !== undefined)?.[key];
+
 /**
- * Merge SHACL constraints for one (class, property) pair. Plain constraints
- * intersect (most specific wins); sh:or branches union to the most
- * permissive interpretation across alternatives.
+ * Merge what the shapes say about one (class, property) pair. Plain rows
+ * are a conjunction: the largest minimum, the smallest maximum, every class,
+ * the first stated value of each other fact. sh:or branches only widen the
+ * cardinality, to the most permissive reading across alternatives, and
+ * state nothing else. Hints come from plain rows first, then branches.
  */
-const mergeConstraints = (
-  constraints: RawShaclConstraint[],
-): { singular: boolean; required: boolean; omit: boolean } => {
+const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
   const direct = constraints.filter((c) => !c.fromOr);
   const branches = constraints.filter((c) => c.fromOr);
 
@@ -57,28 +65,61 @@ const mergeConstraints = (
     }
   }
   if (branches.length > 0) {
-    // Most permissive across branches: min of minCounts, max of maxCounts.
+    // The branches are read at their most permissive (the smallest minimum,
+    // the largest maximum), and that reading holds TOGETHER with the plain
+    // shapes: SHACL is a conjunction, so a branch never loosens a plain
+    // shape's minimum or maximum.
     const branchMin = Math.min(...branches.map((c) => c.minCount ?? 0));
     const branchMax = Math.max(
       ...branches.map((c) => c.maxCount ?? Number.POSITIVE_INFINITY),
     );
-    minCount = Math.min(minCount ?? branchMin, branchMin);
+    minCount = Math.max(minCount ?? 0, branchMin);
     maxCount =
-      maxCount === undefined
-        ? branchMax === Number.POSITIVE_INFINITY
-          ? undefined
-          : branchMax
-        : Math.max(
-            maxCount,
-            branchMax === Number.POSITIVE_INFINITY ? maxCount : branchMax,
-          );
+      branchMax === Number.POSITIVE_INFINITY
+        ? maxCount
+        : Math.min(maxCount ?? branchMax, branchMax);
   }
 
-  return {
+  const classes = [...new Set(direct.flatMap((c) => c.classes ?? []))];
+  // Whose hints win: plain shapes before branches, a violation-severity
+  // shape before any other, then the lower sh:order as a number (no order
+  // last), then the shape's identity.
+  const hintKey = (
+    row: RawShaclConstraint,
+  ): [number, number, number, string] => [
+    row.fromOr ? 1 : 0,
+    row.severity === `${SH}Violation` ? 0 : 1,
+    row.order ?? Number.MAX_VALUE,
+    row.shape,
+  ];
+  const hinted = [...constraints].sort((a, b) => {
+    const [fa, sa, oa, ia] = hintKey(a);
+    const [fb, sb, ob, ib] = hintKey(b);
+    return fa - fb || sa - sb || oa - ob || Number(ia > ib) - Number(ia < ib);
+  });
+  const spec: ShapeSpec = {
     singular: maxCount === 1,
     required: (minCount ?? 0) >= 1,
     omit: maxCount === 0,
+    minCount: minCount === 0 ? undefined : minCount,
+    maxCount,
+    datatype: firstOf(direct, "datatype"),
+    classes: classes.length > 0 ? classes : undefined,
+    nodeKind: firstOf(direct, "nodeKind"),
+    oneOf: firstOf(direct, "inValues"),
+    pattern: firstOf(direct, "pattern"),
+    minLength: firstOf(direct, "minLength"),
+    maxLength: firstOf(direct, "maxLength"),
+    uniqueLang: firstOf(direct, "uniqueLang"),
+    names: firstOf(hinted, "names"),
+    descriptions: firstOf(hinted, "descriptions"),
+    order: firstOf(hinted, "order"),
+    group: firstOf(hinted, "group"),
+    defaultValue: firstOf(hinted, "defaultValue"),
   };
+  return Object.fromEntries(
+    Object.entries(spec).filter(([, value]) => value !== undefined),
+  ) as unknown as ShapeSpec;
 };
 
 /**
@@ -370,7 +411,12 @@ export default function build(
     const range = ranges[0];
     if (!range) {
       // No declared range — safety net: treat as String.
-      return { kind: "scalar", xsd: `${XSD}string`, graphqlScalar: "String" };
+      return {
+        kind: "scalar",
+        xsd: `${XSD}string`,
+        graphqlScalar: "String",
+        assumed: true,
+      };
     }
     const scalar = XSD_SCALARS[range];
     if (scalar) {
@@ -411,7 +457,7 @@ export default function build(
 
   const properties = new Map<string, PropertyNode>();
   for (const raw of extraction.properties) {
-    const classCardinality = new Map<string, CardinalitySpec>();
+    const classShapes = new Map<string, ShapeSpec>();
     let shaclSingularAnywhere = false;
     for (const [key, constraints] of constraintsByPair) {
       const [targetClass, property] = key.split(" ");
@@ -423,12 +469,7 @@ export default function build(
       if (!targetClass) {
         continue;
       }
-      classCardinality.set(targetClass, {
-        singular: merged.singular,
-        required: merged.required,
-        omit: merged.omit,
-        source: "shacl",
-      });
+      classShapes.set(targetClass, merged);
     }
 
     // Cardinality precedence: custom > graphql:singular annotation >
@@ -460,7 +501,7 @@ export default function build(
       range: resolveRange(raw.uri, raw.ranges),
       functional,
       explicitSingular,
-      classCardinality,
+      classShapes,
       isAnnotation: raw.kind === "annotation",
       annotations: extraction.annotations.get(raw.uri) ?? new Map(),
     });

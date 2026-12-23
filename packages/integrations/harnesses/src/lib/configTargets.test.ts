@@ -145,14 +145,26 @@ describe("listHarnessesForBand", () => {
     ).toEqual(["vscode"]);
   });
 
-  it("exempts a both harness that declares no user-level signal at all", () => {
-    // Cursor's whole `detect` is the project-relative `.cursor`, so it has
-    // nothing to earn the band WITH — the rule would silence its documented
-    // `~/.cursor/mcp.json` forever rather than gate it.
-    const cursor = detected(requireHarness("cursor"));
-    expect(cursor.harness.detect).toEqual([
-      { type: "directory", path: ".cursor" },
+  it("keeps other both harnesses on a project-only match (opt-in is VS Code only)", () => {
+    // Non-VS Code `both` rows (such as gemini and codex) do not declare
+    // `requiresUserSignalForGlobal`: a `.gemini/`-only or `.codex/`-only
+    // checkout still writes `~/.gemini/settings.json` / `~/.codex/config.toml`
+    // in the global band.
+    const geminiProjectOnly = detected(requireHarness("gemini-cli"), [
+      { type: "directory", path: ".gemini" },
     ]);
+    const codexProjectOnly = detected(requireHarness("codex"), [
+      { type: "directory", path: ".codex" },
+    ]);
+    expect(
+      listHarnessesForBand(
+        [geminiProjectOnly, codexProjectOnly],
+        "global",
+        "global",
+      ).map((d) => d.harness.id),
+    ).toEqual(["gemini-cli", "codex"]);
+
+    const cursor = detected(requireHarness("cursor"));
     expect(
       listHarnessesForBand([cursor], "global", "global").map(
         (d) => d.harness.id,

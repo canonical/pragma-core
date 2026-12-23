@@ -10,7 +10,11 @@ import formatDocumentTitle from "../formatDocumentTitle.js";
 <% if (intl) { -%>
 import { catalogs, i18nConfig } from "../i18n/index.js";
 <% } -%>
+<% if (relay) { -%>
+import { routerContext, stubRoutes } from "./fixtures.js";
+<% } else { -%>
 import { stubRoutes } from "./fixtures.js";
+<% } -%>
 
 <% if (intl) { -%>
 /**
@@ -28,6 +32,9 @@ export default function renderWithProviders(
 ) {
   const router = createRouter(stubRoutes, {
     adapter: createMemoryAdapter(path),
+<% if (relay) { -%>
+    context: routerContext,
+<% } -%>
   });
 
   const result = render(
@@ -51,6 +58,9 @@ export default function renderWithProviders(
 export default function renderWithProviders(ui: ReactElement, path = "/") {
   const router = createRouter(stubRoutes, {
     adapter: createMemoryAdapter(path),
+<% if (relay) { -%>
+    context: routerContext,
+<% } -%>
   });
 
   const result = render(

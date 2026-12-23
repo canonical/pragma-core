@@ -1,0 +1,8 @@
+{
+  "name": "catalogue-example",
+  "version": "0.1.0",
+  "definitions": "definitions",
+  "data": "data",
+  "skills": "skills",
+  "dependencies": {}
+}

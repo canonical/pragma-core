@@ -47,7 +47,6 @@ const {
   compileFromExtraction,
   serializeExtraction,
   hashSources,
-  storeQueryFn,
   executeLocal,
 } = await import("../dist/esm/index.js");
 t = mark("import modules", t);
@@ -59,7 +58,7 @@ const prefixes = { ds: "https://ds.canonical.com/" };
 const store = await createStore({ sources: [file], prefixes });
 t = mark(`createStore (WASM + ${N * 6 + 20} triples)`, t);
 
-const live = await compile(storeQueryFn(store), prefixes, {
+const live = await compile(store, {
   mappings: { "ds:hasProperty": { graphqlName: "properties" } },
 });
 t = mark("compile() live (Pass 1 + 2-7 + validate)", t);

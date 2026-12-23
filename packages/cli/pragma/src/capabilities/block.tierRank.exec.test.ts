@@ -26,15 +26,20 @@
  * upstream, rename one, retire a duplicate, and these assertions follow.
  */
 
+import type {
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  bootRuntime,
+  declaredStories,
+  MAX_LIST_WINDOW,
+  storyModules,
+  TEST_FLAGS,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MAX_LIST_WINDOW } from "../kernel/packs/paging.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { bootRuntime } from "../kernel/runtime/boot.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { TEST_FLAGS } from "../testing/helpers/projectCli.js";
-import { declaredStories, storyModules } from "./distribution.js";
 
 const story = declaredStories.get("block");
 if (!story?.lookup)
@@ -64,6 +69,7 @@ const TYPE_VALUES = (blockLookup.types ?? []).join(" ");
  */
 const scope = blockLookup.scopeWeight;
 if (!scope) throw new Error('the "block" lookup declares no scopeWeight');
+const { via, by } = scope;
 
 let rt: PragmaRuntime;
 beforeAll(async () => {
@@ -127,7 +133,7 @@ async function collisions(): Promise<
       `  VALUES ?class { ${TYPE_VALUES} }`,
       "  ?uri a ?class .",
       `  ?uri ${blockLookup.by} ?name .`,
-      `  OPTIONAL { ?uri ${scope.via} ?tier . ?tier ${scope.by} ?tn . }`,
+      `  OPTIONAL { ?uri ${via} ?tier . ?tier ${by} ?tn . }`,
       '  BIND(LCASE(REPLACE(STR(?name), "^\\\\s+|\\\\s+$", "")) AS ?key)',
       '  BIND(COALESCE(?tn, "") AS ?tierName)',
       "  BIND(EXISTS { ?uri a ds:Subcomponent } AS ?part)",

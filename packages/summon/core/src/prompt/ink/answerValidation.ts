@@ -15,8 +15,7 @@ export type ValidateFn = (value: unknown) => boolean | string;
 
 /** The outcome of running a {@link ValidateFn}: accepted, or a message to show. */
 export type ValidationResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly message: string };
+  { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 /** The fallback message when a validator rejects without its own string. */
 export const DEFAULT_INVALID_MESSAGE = "Invalid input";

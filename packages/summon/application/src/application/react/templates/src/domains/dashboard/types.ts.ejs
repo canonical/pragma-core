@@ -1,5 +1,5 @@
 <% if (intl) { -%>
-import type { MessageKey } from "#i18n/en.js";
+import type { MessageKey } from "#i18n";
 
 <% } -%>
 /** An instance's lifecycle state; its label comes from <%= intl ? "the catalogs" : "STATUS_LABELS" %>. */
@@ -56,6 +56,8 @@ export interface ActivityEvent {
   /** The event's text. */
   readonly message: string;
 <% } -%>
-  /** Status of the event, mapped onto the timeline's criticality. */
-  readonly criticality?: "success" | "warning" | "error";
+  /** A condition the event reports, mapped onto the timeline's severity. */
+  readonly severity?: "warning" | "error";
+  /** An operation the event reports as finished, as Lifecycle's class. */
+  readonly lifecycle?: "completed";
 }

@@ -127,6 +127,8 @@ function previewEffects(build: () => Task<unknown>): Effect[] {
 
 /** The context {@link execute} builds its task from. */
 export interface ExecuteContext {
+  /** Project directory supplied by the host for resolving local inputs. */
+  readonly cwd?: string;
   /**
    * The prompt strategy the returned task is meant to be interpreted with. The
    * runner (`runTask` / `runGeneratorTask`) applies it; `execute` itself never
@@ -203,13 +205,15 @@ export default function execute(
           //    `generate` effects ARE the plan; on the node interpreter they
           //    write for real. The preview gives the outcome summary its file
           //    list without re-running side effects.
-          const effects = previewEffects(() => generator.generate(answers));
+          const effects = previewEffects(() =>
+            generator.generate(answers, ctx.cwd),
+          );
           const warnings = effects.flatMap((effect) =>
             effect._tag === "Log" && effect.level === "warn"
               ? [effect.message]
               : [],
           );
-          return map(generator.generate(answers), () => ({
+          return map(generator.generate(answers, ctx.cwd), () => ({
             generator,
             answers,
             effects,
