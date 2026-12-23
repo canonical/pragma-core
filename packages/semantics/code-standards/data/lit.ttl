@@ -420,61 +420,31 @@ export default class Button extends LitElement {}
 cs:lit.component.tsdoc a cs:CodeStandard ;
     rdfs:label "Component TSDoc from the ontology"@en ;
     cs:hasCategory cs:lit ;
-    cs:description "Component TSDoc documentation must use the description from the design system ontology (DSL). The TSDoc should NOT include `@example` blocks since stories serve as the examples. The description should be copied verbatim from the DSL, maintaining the original wording and meaning." ;
+    cs:description "Copy the ontology block's `ds:summary` verbatim into the component's TSDoc, include `@implements <uri>`, and omit `@example` blocks (stories serve as examples). You may add one short paragraph after `ds:summary` describing framework-specific behaviour shipped beyond the abstract block." ;
     cs:do [
-        cs:description "Use the description from the DSL ontology verbatim." ;
+        cs:description "Copy `ds:summary` verbatim, optionally add one implementation paragraph, and include `@implements`" ;
         cs:language "typescript" ;
         cs:code """
 /**
- * The label component is a compact, non-interactive visual element used to
- * categorize content or indicate a status. Its primary role is metadata
- * visualization. While it has similar visual properties to the
- * [Chip](https://docs.superhuman.com/d/_dNyzE_TLZDh#_tugrid-20dWwIHYhx/_rui-N-fnT7n4mU),
- * it is purely informational and does not trigger actions or allow for removal.
+ * A tag is a compact, non-interactive visual element used to categorize
+ * content or indicate a status.
+ *
+ * This Lit implementation reflects `severity` as a host attribute for styling.
  *
  * @implements ds:global.component.tag
  */
-@customElement('ds-tag')
-export default class Tag extends LitElement implements TagProps {
-  @property() criticality?: string;
-}
+@customElement("ds-tag")
+export default class Tag extends LitElement implements TagProps {}
     """
     ] ;
     cs:dont [
-        cs:description "Write custom descriptions that deviate from the DSL." ;
+        cs:description "Paraphrase the ontology summary, add `@example` blocks, or omit `@implements`" ;
         cs:language "typescript" ;
         cs:code """
-// Bad: Custom title and paraphrased description
+// Bad: paraphrased summary, @example block, and missing @implements
 /**
- * Tag component
- *
- * A compact visual element for status indication.
- */
-    """
-    ] ;
-    cs:dont [
-        cs:description "Include `@example` blocks — stories fulfill this role." ;
-        cs:language "typescript" ;
-        cs:code """
-// Bad: Examples belong in stories, not TSDoc
-/**
- * The tag component is a compact...
- *
- * @example
- * ```html
- * <ds-tag>Default</ds-tag>
- * <ds-tag criticality="warning">Warning</ds-tag>
- * ```
- */
-    """
-    ] ;
-    cs:dont [
-        cs:description "Omit the `@implements` tag — it is the link between the component implementation and the DSL definition." ;
-        cs:language "typescript" ;
-        cs:code """
-// Bad: Missing @implements tag
-/**
- * The tag component is a compact...
+ * Tag element for labels.
+ * @example <ds-tag>Beta</ds-tag>
  */
     """
     ] .

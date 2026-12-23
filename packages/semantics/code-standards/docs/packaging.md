@@ -157,73 +157,32 @@ packages/build-tools/
 
 **Identifier:** `cs:packaging.export.barrel`
 
-Every domain folder must have a barrel file (`index.ts`) that defines its API surface. In library packages, barrels define the public API for external consumers. In application packages, barrels define the internal API between sibling domains. Within a domain, implementation files import from siblings directly; cross-domain imports always go through the barrel.
+Give each domain folder (`component/<Name>`, `subcomponent/<Name>`, `common/<Part>`, `hooks/`, `utils/`) an `index.ts` barrel as the sole import entry from other domains; files, tests, and stories inside the same domain import siblings directly. The package root names each export explicitly—never `export *` from a domain.
 
 ### Do
 
-Use a barrel at the package entry point to define the public API (library packages)
+Import across domains through barrels, import siblings directly inside a domain, and name root exports
 ```typescript
-// src/index.ts
-export { Button, type ButtonProps } from "./lib/index.js";
-```
+// src/index.ts (named root exports, never export *)
+export { Button, type ButtonProps } from "./lib/component/Button/index.js";
 
-Use a barrel at each domain folder to define the domain's API (application packages)
-```typescript
-// src/operations/index.ts
-export { default as resolveConfig } from "./resolveConfig.js";
-export { default as runValidation } from "./runValidation.js";
-```
-
-Import internal implementation code within a domain from the owning file directly
-```typescript
-// src/build/buildTheme.ts — same domain, import the file
-import computeDeltas from "./computeDeltas.js";
-import recoverPrimitiveRef from "./recoverPrimitiveRef.js";
-```
-
-Import cross-domain code through the sibling domain's barrel
-```typescript
-// src/commands/deploy.ts — different domain, import through barrel
+// src/commands/deploy.ts (cross-domain via barrel)
 import { resolveConfig } from "../operations/index.js";
-```
 
-Keep compatibility barrels thin and documented as public facades
-```typescript
-/** Public compatibility surface. */
-export { default as computeDeltas } from "./computeDeltas.js";
-export { default as formatDelta } from "./formatDelta.js";
+// src/operations/runValidation.ts (same-domain direct import)
+import resolveConfig from "./resolveConfig.js";
 ```
 
 ### Don't
 
-Route internal same-domain code through its own barrel
+Bypass another domain's barrel, route same-domain imports through `./index.js`, or use `export *` at the package root
 ```typescript
-// Bad: internal implementation depends on its own barrel
-// src/build/applyTheme.ts
-import { computeDeltas, recoverPrimitiveRef } from "./index.js";
-```
-
-Import cross-domain code by reaching into individual files
-```typescript
-// Bad: bypassing the domain barrel
+// Bad: bypassing another domain's barrel
 import resolveConfig from "../operations/resolveConfig.js";
-
-// Good: through the barrel
-import { resolveConfig } from "../operations/index.js";
-```
-
-Hide domain ownership behind convenience barrels
-```typescript
-// Bad: types appear to belong to context.ts instead of their owning domains
-import type { Artifact, CSSNode, OverlayToken } from "./context.js";
-```
-
-Omit the barrel from a domain folder
-```
-// Bad: no index.ts — consumers must know internal file names
-src/operations/
-├── resolveConfig.ts
-└── runValidation.ts
+// Bad: same-domain import through its own barrel
+import { resolveConfig } from "./index.js";
+// Bad: wildcard re-export at package root
+export * from "./lib/component/Button/index.js";
 ```
 
 ---
