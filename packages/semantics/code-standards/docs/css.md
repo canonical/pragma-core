@@ -310,7 +310,7 @@ Import components before the layer order, invent top-level layers, or try to reo
 
 ## Stable scrollbar gutters for dynamic regions
 
-**Identifier:** `cs:css.layout.stable_height`
+**Identifier:** `cs:css.layout.scrollbar_gutter`
 
 Set `scrollbar-gutter: stable` on scroll containers whose content changes through user interaction (expanding sections, filtering rows, opening panels) so appearing scrollbars do not shift layout width. Apply it to the scroll container itself (`:root` for page scroll, or a bounded `block-size` container for internal scroll); omit it on static regions whose scroll state never toggles.
 

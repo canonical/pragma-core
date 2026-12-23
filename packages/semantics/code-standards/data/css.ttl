@@ -632,7 +632,7 @@ cs:css.component.native_box a cs:CodeStandard ;
     ] .
 
 # Stable Scrollbar Gutter Standard
-cs:css.layout.stable_height a cs:CodeStandard ;
+cs:css.layout.scrollbar_gutter a cs:CodeStandard ;
     rdfs:label "Stable scrollbar gutters for dynamic regions"@en ;
     cs:hasCategory cs:css ;
     cs:description "Set `scrollbar-gutter: stable` on scroll containers whose content changes through user interaction (expanding sections, filtering rows, opening panels) so appearing scrollbars do not shift layout width. Apply it to the scroll container itself (`:root` for page scroll, or a bounded `block-size` container for internal scroll); omit it on static regions whose scroll state never toggles." ;
