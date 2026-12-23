@@ -25,7 +25,7 @@ bun add --global @canonical/pragma-cli
 # or: npm install -g @canonical/pragma-cli
 ```
 
-The package ships compiled JavaScript and runs on **Node.js 22.18+ or 23.6+** (any 24 or later), on any platform Node supports. pragma reads its own `pragma.conf.ts` — and your project's `pragma.config.ts` — through Node's TypeScript type stripping, which is on by default from those versions. Node 23.0–23.5 are excluded deliberately: they satisfy a plain `>=22.18` but predate the 23.x line's own default-on release.
+The package ships compiled JavaScript and runs on **Node.js 24 or later**, on any platform Node supports. pragma reads its own `pragma.conf.ts` — and your project's `pragma.config.ts` — through Node's TypeScript type stripping, which is on by default in every release from Node 24 on.
 
 Then ask for a component:
 

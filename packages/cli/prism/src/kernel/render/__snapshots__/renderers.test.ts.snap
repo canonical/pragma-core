@@ -1,0 +1,130 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`error render matrix (× plain/llm/json) > renders each error across the three formats 1`] = `
+{
+  "empty": {
+    "json": "{"ok":false,"error":{"code":"EMPTY_RESULTS","message":"No tokens found.","validOptions":["stable","beta"],"filters":{"channel":"stable","tier":"core"}}}",
+    "llm": "## Error: EMPTY_RESULTS
+No tokens found.
+Filters: channel=stable, tier=core
+Valid options: stable, beta",
+    "plain": "Error: No tokens found.
+
+Active filters:
+  channel: stable
+  tier: core
+
+Valid options: stable, beta",
+  },
+  "notFound": {
+    "json": "{"ok":false,"error":{"code":"ENTITY_NOT_FOUND","message":"block \\"Buton\\" not found.","suggestions":["Button"],"recovery":{"message":"List available recipes.","cli":"recipes recipe list","mcp":{"tool":"recipe_list","params":{}}}}}",
+    "llm": "## Error: ENTITY_NOT_FOUND
+block "Buton" not found.
+Suggestions: Button
+Recovery: List available recipes. \`recipes recipe list\`",
+    "plain": "Error: block "Buton" not found.
+
+Did you mean?
+  - Button
+
+List available recipes. Run \`recipes recipe list\`",
+  },
+}
+`;
+
+exports[`render matrix (list/lookup/empty × plain/llm/json × detail) > renders every scenario/format/detail combination 1`] = `
+{
+  "detailed": {
+    "empty": {
+      "json": "[]",
+      "llm": "## Widgets (0)
+",
+      "plain": "",
+    },
+    "list": {
+      "json": "[{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"},{"uri":"https://example.com/recipes#Card","name":"Card","kind":"pattern","note":""}]",
+      "llm": "## Widgets (2)
+
+- \`ex:Button\` — **Button** component | Primary action
+- \`ex:Card\` — **Card** pattern",
+      "plain": "URI        NAME    KIND       NOTE
+ex:Button  Button  component  Primary action
+ex:Card    Card    pattern    -",
+    },
+    "lookup": {
+      "json": "{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"}",
+      "llm": "## Button
+
+- Kind: component
+- URI: ex:Button
+
+### Note
+Primary action",
+      "plain": "Button
+════════════════════════
+
+  Kind: component
+  URI: ex:Button
+
+Note:
+  Primary action",
+    },
+  },
+  "standard": {
+    "empty": {
+      "json": "[]",
+      "llm": "## Widgets (0)
+",
+      "plain": "",
+    },
+    "list": {
+      "json": "[{"name":"Button","kind":"component"},{"name":"Card","kind":"pattern"}]",
+      "llm": "## Widgets (2)
+
+- **Button** component
+- **Card** pattern",
+      "plain": "NAME    KIND
+Button  component
+Card    pattern",
+    },
+    "lookup": {
+      "json": "{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"}",
+      "llm": "## Button
+
+- Kind: component",
+      "plain": "Button
+════════════════════════
+
+  Kind: component",
+    },
+  },
+  "summary": {
+    "empty": {
+      "json": "[]",
+      "llm": "## Widgets (0)
+",
+      "plain": "",
+    },
+    "list": {
+      "json": "[{"name":"Button"},{"name":"Card"}]",
+      "llm": "## Widgets (2)
+
+- **Button**
+- **Card**",
+      "plain": "NAME
+Button
+Card",
+    },
+    "lookup": {
+      "json": "{"uri":"https://example.com/recipes#Button","name":"Button","kind":"component","note":"Primary action"}",
+      "llm": "## Button
+
+- Kind: component",
+      "plain": "Button
+════════════════════════
+
+  Kind: component",
+    },
+  },
+}
+`;

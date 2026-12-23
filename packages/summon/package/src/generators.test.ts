@@ -479,16 +479,39 @@ describe("generated manifest — validity matrix", () => {
       if (withStorybook) {
         expect(manifest.scripts["build:storybook"]).toBeDefined();
         expect(allDependencies.storybook).toBeDefined();
-        expect(allDependencies["@canonical/storybook-config"]).toBeDefined();
+        // Storybook runs only while developing the package, so consumers of
+        // the published package must not install it.
+        expect(devDependencies["@canonical/storybook-config"]).toBeDefined();
+        expect(
+          manifest.dependencies?.["@canonical/storybook-config"],
+        ).toBeUndefined();
+        // Storybook 11 is what the templates target: the CLI, the framework
+        // and the Visual Tests addon all have to agree on that major.
+        expect(allDependencies.storybook).toMatch(/^\^11\./);
+        if (allDependencies["@chromatic-com/storybook"] !== undefined) {
+          expect(allDependencies["@chromatic-com/storybook"]).toMatch(
+            /^\^5\.6\./,
+          );
+        }
+        // `storybook dev` no longer opens a browser in Storybook 11, and it
+        // warns about the removed `--no-open` flag.
+        expect(manifest.scripts.storybook).not.toContain("--no-open");
         if (isSvelte) {
-          expect(allDependencies["@storybook/svelte-vite"]).toBeDefined();
-          expect(allDependencies["@storybook/addon-svelte-csf"]).toBeDefined();
+          expect(allDependencies["@storybook/svelte-vite"]).toMatch(/^\^11\./);
+          // Storybook 11 builds Svelte CSF into its Svelte frameworks, and
+          // refuses to start while the addon is still installed.
+          expect(
+            allDependencies["@storybook/addon-svelte-csf"],
+          ).toBeUndefined();
         } else {
-          expect(allDependencies["@storybook/react-vite"]).toBeDefined();
+          expect(allDependencies["@storybook/react-vite"]).toMatch(/^\^11\./);
           // The react renderer needs react even when the package itself is not
           // a react package.
           expect(allDependencies.react).toBeDefined();
           expect(allDependencies["react-dom"]).toBeDefined();
+          // Storybook 11 reads React props with the TypeScript API, which
+          // TypeScript 7 has only from 7.1, and needs `typescript` installed.
+          expect(allDependencies.typescript).toMatch(/^\^7\.1\./);
         }
       }
 
@@ -582,6 +605,24 @@ describe("generated Storybook preview", () => {
     // evaluates the modules that import it, so this one has to lead.
     expect(css.match(/^import .*$/m)?.[0]).toBe('import "../src/index.css";');
     expect(library).not.toContain('import "../src/index.css";');
+  });
+
+  it("leaves the sidebar order to main, which Storybook 11 reads it from", () => {
+    // Storybook 11 ignores `parameters.options.storySort` in the preview.
+    for (const type of ["tool-ts", "library", "css"] as const) {
+      expect(renderPreview(answersFor(type))).not.toContain("storySort");
+    }
+
+    const main = renderString(
+      readFileSync(
+        new URL("./templates/storybook-main.ts.ejs", import.meta.url),
+        "utf-8",
+      ),
+      createTemplateContext(answersFor("library"), { isMonorepo: false }),
+    );
+    expect(main).toContain("storySorts: [");
+    expect(main).toContain('"Documentation",');
+    expect(main).toContain('"_work_in_progress",');
   });
 });
 

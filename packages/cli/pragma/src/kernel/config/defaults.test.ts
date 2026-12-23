@@ -1,5 +1,5 @@
+import { distributionDefaults as defaults } from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import defaults from "./defaults.js";
 
 describe("defaults — the validated distribution config (pragma.conf.ts)", () => {
   it("ships the distribution identity", () => {
@@ -78,6 +78,11 @@ describe("defaults — the validated distribution config (pragma.conf.ts)", () =
           "git+https://github.com/canonical/pragma-core.git#main:packages/semantics/code-standards",
       },
       {
+        name: "@canonical/product-design",
+        source:
+          "git+https://github.com/canonical/pragma-core.git#main:packages/semantics/product-design",
+      },
+      {
         name: "@canonical/ds-implementations",
         source: "git+https://github.com/canonical/pragma-web.git#main",
       },
@@ -95,7 +100,7 @@ describe("defaults — the validated distribution config (pragma.conf.ts)", () =
     // and concept. `token` and `variable` read the token-ontology pack's
     // strata and are declared on this one anyway, because `token consumers`
     // spans both and no single pack's stories could carry the pair.
-    expect(storyCounts).toEqual([6, 0, 0, 1, 1]);
+    expect(storyCounts).toEqual([6, 0, 0, 1, 0, 1]);
   });
 
   it("declares no removed field — the validator would refuse to load one", () => {

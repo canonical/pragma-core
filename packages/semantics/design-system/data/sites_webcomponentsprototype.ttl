@@ -3,4 +3,5 @@
 @prefix dt: <https://dt.canonical.com/>.
 
 ds:sites_webcomponentsprototype a ds:Tier;
-    ds:name "Sites/WebComponentsPrototype".
+    ds:name "Sites/WebComponentsPrototype";
+    ds:sort 3.0.

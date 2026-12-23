@@ -4,9 +4,9 @@ import { useTranslation } from "@canonical/i18n-react";
 import { Head } from "@canonical/react-head";
 import { type ReactElement, Suspense } from "react";
 <% if (intl) { -%>
-import { CodeMessage, ExampleComponent, LazyComponent } from "#lib/index.js";
+import { CodeMessage, ExampleComponent, LazyComponent } from "#lib";
 <% } else { -%>
-import { ExampleComponent, LazyComponent } from "#lib/index.js";
+import { ExampleComponent, LazyComponent } from "#lib";
 <% } -%>
 
 export default function HomePage(): ReactElement {
@@ -23,7 +23,7 @@ export default function HomePage(): ReactElement {
 <% } else { -%>
       <Head title="Home" />
       <h1 id="home-title">Home</h1>
-      <p>Welcome to the pragma router boilerplate.</p>
+      <p>Welcome to your pragma application.</p>
 <% } -%>
 
 <% if (intl) { -%>

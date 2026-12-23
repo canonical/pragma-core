@@ -2,8 +2,8 @@
  * PROTECTED — the shipped-entry `create` guard.
  *
  * Spawns the EMITTED entry the published package points at
- * (`node dist/src/bin.js`) and asserts every `create` noun writes a tree
- * BYTE-IDENTICAL to a source run of the same generator (`bun src/bin.ts …`).
+ * (`node dist/src/index.js`) and asserts every `create` noun writes a tree
+ * BYTE-IDENTICAL to a source run of the same generator (`bun src/index.ts …`).
  * The source run is the reference: it reads the `.ejs` templates from disk with
  * no indirection.
  *
@@ -43,8 +43,8 @@ import { describe, expect, it } from "vitest";
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../../..");
 const cliNextDir = join(repoRoot, "packages/cli/pragma");
-const sourceEntry = join(cliNextDir, "src/bin.ts");
-const shippedEntry = join(cliNextDir, "dist/src/bin.js");
+const sourceEntry = join(cliNextDir, "src/index.ts");
+const shippedEntry = join(cliNextDir, "dist/src/index.js");
 const freshCwd = (): string => mkdtempSync(join(tmpdir(), "pragma-shipped-"));
 
 // `dist/` is provisioned by `testing/perf/globalSetup.ts`, which re-emits it
@@ -73,8 +73,10 @@ function snapshot(dir: string): Map<string, string> {
  * from `create`'s own declaration, so dropping a noun from the surface turns
  * this red rather than silently shrinking the guard.
  *
- * No case installs dependencies (`runInstall` defaults false), so every tree is
- * generator output alone and byte-comparable.
+ * No case installs dependencies: `package`, `playground` and `application`
+ * default `runInstall` to true, so they pass `--no-run-install`. Every tree is
+ * then generator output alone and byte-comparable; an installed tree carries a
+ * `bun.lock` whose transitive resolution can differ between two installs.
  */
 const CASES: ReadonlyArray<{
   label: string;
@@ -91,13 +93,39 @@ const CASES: ReadonlyArray<{
   })),
   {
     label: "package",
-    args: ["create", "package", "--name", "@canonical/probe", "--yes"],
+    args: [
+      "create",
+      "package",
+      "--name",
+      "@canonical/probe",
+      "--no-run-install",
+      "--yes",
+    ],
   },
+  ...(["react", "svelte"] as const).map((framework) => ({
+    label: `playground ${framework}`,
+    args: [
+      "create",
+      "playground",
+      "probe-playground",
+      "--framework",
+      framework,
+      "--no-run-install",
+      "--yes",
+    ],
+  })),
   {
     label: "application",
     // `react` is a path segment here too — the declared binding is
     // `application/react`, and the tree mirrors summon's.
-    args: ["create", "application", "react", "probeapp", "--yes"],
+    args: [
+      "create",
+      "application",
+      "react",
+      "probeapp",
+      "--no-run-install",
+      "--yes",
+    ],
   },
   {
     label: "page",

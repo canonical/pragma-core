@@ -93,3 +93,47 @@ export interface TemplateContext {
   /** Index signature for EJS compatibility */
   [key: string]: unknown;
 }
+
+/** A design-system package a playground can install. */
+export type PlaygroundPackage = "ds-global" | "ds-global-form" | "ds-app";
+
+/** The UI framework a playground runs its Storybook on. */
+export type PlaygroundFramework = "react" | "svelte";
+
+export interface PlaygroundAnswers {
+  /** Directory to create, relative to the working directory */
+  playgroundPath: string;
+  /** The framework the Storybook and the sample component use */
+  framework: PlaygroundFramework;
+  /**
+   * Design-system packages to install. `ds-global-form` is React only: Svelte
+   * has no form package, so it is skipped there.
+   */
+  packages: PlaygroundPackage[];
+  /** Make the playground a git repository (skipped inside an existing one) */
+  gitInit: boolean;
+  /** Run package manager install after creation */
+  runInstall: boolean;
+}
+
+/** A tab a desk can start with: one per skill that fills a tab. */
+export type DeskTab =
+  | "journeys"
+  | "language"
+  | "domain"
+  | "settings"
+  | "blocks"
+  | "frames"
+  | "studio"
+  | "plan";
+
+export interface DeskAnswers {
+  /** Directory to create, relative to the working directory */
+  deskPath: string;
+  /** The product's name, shown at the start of the line of tabs */
+  name: string;
+  /** The tabs to start with, each empty and saying what will fill it; Info is always there */
+  tabs?: DeskTab[];
+  plain?: boolean;
+  local?: boolean;
+}

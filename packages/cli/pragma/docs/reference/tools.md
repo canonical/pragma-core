@@ -145,7 +145,7 @@ Mutation — plan-first (set `confirm: true` to apply).
 
 ### create_application
 
-Use when asked to start a new React application, server-rendered or client-only, with or without an application shell. Example: create_application { appPath: "my-app" }.
+Use when asked to start a new React or Svelte application. Example: create_application { appPath: "my-app" }.
 
 Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 
@@ -153,12 +153,15 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
+| `framework` | enum(react, svelte) | no | Application framework (defaults to React over MCP). (one of: react, svelte) (default: react) |
 | `appPath` | string | no | Application directory name. (default: my-app) |
-| `forms` | boolean | no | Include form components. (default: true) |
-| `appShell` | boolean | no | Include the application shell and its dashboard. (default: true) |
-| `intl` | boolean | no | Include internationalisation (locale negotiation, translated UI, locale switcher). (default: false) |
-| `rendering` | enum(ssr, spa) | no | Rendering — ssr keeps the server layer (SSR servers and sitemap), spa is client-only. (one of: ssr, spa) (default: ssr) |
-| `relay` | boolean | no | Include a Relay (GraphQL) data layer with a local mock schema. (default: false) |
+| `forms` | boolean | no | Include forms. (default: true) |
+| `appShell` | boolean | no | Include the app shell. (default: true) |
+| `intl` | boolean | no | Include translations (i18n). (default: false) |
+| `rendering` | enum(ssr, spa) | no | Rendering: ssr, or spa (no server, no sitemap). (one of: ssr, spa) (default: ssr) |
+| `server` | enum(bun, express) | no | Server stack. (frameworks: react) (one of: bun, express) (default: bun) |
+| `relay` | boolean | no | Include Relay (GraphQL, mock schema). (frameworks: react) (default: false) |
+| `demo` | boolean | no | Demo pages: login, page guard, catalog, contact, dashboard. (frameworks: react) (default: true) |
 | `runInstall` | boolean | no | Install dependencies now. (default: true) |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
@@ -179,6 +182,42 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | `withStories` | boolean | no | Include Storybook stories. (default: true) |
 | `withSsrTests` | boolean | no | Include SSR tests. (frameworks: react, svelte) (default: true) |
 | `useTsStories` | boolean | no | Use TypeScript stories format? (otherwise Svelte CSF). (frameworks: svelte) (default: false) |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
+
+### create_context
+
+Use to keep decisions, research and plans across multiple desks. Example: create_context { contextPath: "transit-context", name: "Transit", topic: "Route planning" }.
+
+Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contextPath` | string | no | Context directory. (default: my-product-context) |
+| `name` | string | no | Collection name. (default: My product) |
+| `topic` | string | no | First topic. (default: Product foundations) |
+| `plain` | boolean | no | Use local HTML and CSS only. (default: false) |
+| `local` | boolean | no | Use npm-installed reading tools. (default: false) |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
+
+### create_desk
+
+Use to document product design decisions. Example: create_desk { name: "Transit" }.
+
+Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `deskPath` | string | no | Desk directory. (default: desk) |
+| `name` | string | no | Product name. (default: My product) |
+| `tabs` | string[] | no | Tabs after Info. |
+| `plain` | boolean | no | Use local HTML and CSS only. (default: false) |
+| `local` | boolean | no | Use npm-installed reading tools. (default: false) |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
@@ -215,6 +254,25 @@ Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `pagePath` | string | yes | Page path, as <domain>/<name> (for example invoices/detail). |
+| `framework` | enum(react, svelte) | no | Application framework. (one of: react, svelte) (default: react) |
+| `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
+| `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
+
+### create_playground
+
+Use when asked for a quick place to prototype or experiment with design-system components in Storybook, in React or Svelte. Example: create_playground { playgroundPath: "my-prototype", framework: "react" }.
+
+Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
+
+**Input**
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `playgroundPath` | string | no | Playground directory. (default: playground) |
+| `framework` | enum(react, svelte) | no | Framework. (one of: react, svelte) (default: react) |
+| `packages` | string[] | no | Packages (styles always included). |
+| `gitInit` | boolean | no | Initialise a git repository. (default: true) |
+| `runInstall` | boolean | no | Run package manager install after creation. (default: true) |
 | `confirm` | boolean | no | Set true to execute; otherwise a plan is returned (default false). |
 | `cwd` | string | no | Absolute project directory to write into; defaults to the server's working directory. |
 
@@ -395,7 +453,7 @@ Read-only.
 
 ### setup
 
-Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension. Shows what each target needs, then applies the ones you keep. Everything is configured in your home directory by default; the scope option moves the run to this project alone, or covers both. Without an attended terminal the plan is printed and nothing is written unless the run is explicitly confirmed. Example: setup { scope: "project" }.
+Use when asked to install or repair the tool's integration: the config file, shell completions, MCP registration, skills and the editor extension. Shows what each target needs, then applies the ones you keep: in your home directory by default, this project, or both. Without an attended terminal it prints the plan and writes nothing unless confirmed. Over MCP it links only the distribution's own skills. Example: setup { scope: "project" }.
 
 Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
 
@@ -625,7 +683,7 @@ Read-only.
 
 Use when asked to update the CLI itself to the latest release. Checks the registry for the active channel's latest release and runs your package manager's global-update command. Preview the update before applying it.
 
-Mutation — plan-first (set `confirm: true` to apply). Non-destructive.
+Mutation — plan-first (set `confirm: true` to apply). Marked destructive.
 
 **Input**
 

@@ -70,22 +70,20 @@ interface QueueConfig {
 
 **Identifier:** `cs:code.array.safe_access`
 
-Use `.at(index)` instead of bracket notation for array element access. Bracket notation (`arr[i]`) returns `T` in TypeScript even though the index may be out of bounds — the type system hides a potential `undefined`. `.at(index)` returns `T | undefined`, making the fallibility visible at the type level and forcing callers to handle the missing case.
+Use `.at(i)` instead of `arr[i]` so TypeScript surfaces `undefined` for out-of-bounds indices. Except: performance-critical loops over numeric typed arrays (e.g. `Float64Array`) may use `a[i] as number` when the loop bounds `i` to `a.length`.
 
 ### Do
 
-Use `.at()` for index-based array access.
+Use `.at()` for index-based array access
 ```typescript
-// .at() returns T | undefined — callers must handle the missing case
 const first = items.at(0);
 const last = items.at(-1);
 ```
 
 ### Don't
 
-Use bracket notation — TypeScript infers `T` instead of `T | undefined`, hiding potential out-of-bounds access.
+Read an array element by brackets
 ```typescript
-// TypeScript says this is `string`, but it can be `undefined` at runtime
 const first = items[0];
 ```
 
@@ -95,32 +93,21 @@ const first = items[0];
 
 **Identifier:** `cs:code.assertion.non_null`
 
-Prefer runtime assertions over non-null assertions (`!`). TypeScript's `!` operator suppresses null/undefined checks at the type level without any runtime effect. When the invariant breaks (refactoring, upstream change), the program silently proceeds with `undefined` instead of failing fast. Use a runtime assert to document the invariant and fail visibly. Exception: inline expressions where a throw would add noise (`.map()` callbacks, ternaries). There `as T` or `!` are acceptable when the proof is on the same line.
+Check non-null assumptions at runtime instead of using `!` or `as T` to strip `null`/`undefined`, which hides bugs at runtime. Except: an inline `!` or `as T` already guarded on the same line, or `a[i] as number` inside a tight typed-array loop bounded by `a.length`.
 
 ### Do
 
-Use a runtime assertion to document and enforce the invariant.
+Check the value at runtime so broken assumptions fail visibly
 ```typescript
-// assertInvariant throws if the value is null or undefined
 const first = assertInvariant(items.at(0), "expected at least one item");
-```
-
-In inline expressions where an assertion would add noise, `as T` or `!` is acceptable when the proof is on the same line.
-```typescript
-// Acceptable — filter guarantees non-empty rows, proof is one line up
-const maxLen = Math.max(...rows.map((r) => (r.name as string).length));
 ```
 
 ### Don't
 
-Use `!` to suppress the type checker — it has no runtime effect and fails silently when the invariant breaks.
+Suppress nullability checks with `!` or `as T`
 ```typescript
 const first = items.at(0)!;
-```
-
-Use `as T` to cast away nullability outside of inline expressions.
-```typescript
-const config = loadConfig() as Config;
+const admin = users.find(isAdmin) as User;
 ```
 
 ---
@@ -129,91 +116,25 @@ const config = loadConfig() as Config;
 
 **Identifier:** `cs:code.constants.file`
 
-Domain constants must be collected in a `constants.ts` file using named exports (no default export). The file must be colocated at the level of the domain that owns the constants — inside the domain folder when one exists. Constants files always use named exports so consumers can import exactly what they need. Single-use constants that are only referenced in one file may be declared inline in that file instead of being extracted to `constants.ts`.
+Collect shared domain constants in `<domain>/constants.ts` as named plain values (including `Object.freeze(...)` and `as const` literals)—never default exports, functions, or types. Except: keep constants used by only one file inline in that file.
 
 ### Do
 
-Create a `constants.ts` file with named exports at the domain level
+Export named plain or frozen values from the owning domain's `constants.ts`
 ```typescript
 // features/pricing/constants.ts
-export const DEFAULT_CURRENCY = "USD";
 export const TAX_RATE = 0.21;
-export const MAX_DISCOUNT_PERCENT = 50;
-```
-
-Colocate `constants.ts` inside the domain folder it belongs to
-```
-features/
-├── pricing/
-│   ├── constants.ts          # Domain constants live here
-│   ├── calculatePrice.ts
-│   └── index.ts
-├── auth/
-│   ├── constants.ts          # Auth-specific constants
-│   ├── validateToken.ts
-│   └── index.ts
-```
-
-Import constants directly from the owning domain's `constants.ts`
-```typescript
-// features/pricing/calculatePrice.ts
-import { TAX_RATE, DEFAULT_CURRENCY } from "./constants.js";
-```
-
-Keep all exports in `constants.ts` as named exports with the same shape (plain values)
-```typescript
-// constants.ts
-export const RECONNECT_INTERVAL_MS = 5000;
-export const MAX_RETRIES = 3;
-export const DEFAULT_TIMEOUT_MS = 30_000;
-```
-
-Keep single-use constants inline in the file that uses them
-```typescript
-// features/pricing/applyDiscount.ts
-const MAX_DISCOUNT_PERCENT = 50;
-
-export default function applyDiscount(price: number, rate: number): number {
-  const capped = Math.min(rate, MAX_DISCOUNT_PERCENT / 100);
-  return price * (1 - capped);
-}
+export const CURRENCIES = Object.freeze(["USD", "EUR"] as const);
 ```
 
 ### Don't
 
-Use a default export in a constants file
+Use a default export, scatter shared constants into implementation files, or mix in functions or types
 ```typescript
-// Bad: default export forces consumers to name the import
-export default {
-  DEFAULT_CURRENCY: "USD",
-  TAX_RATE: 0.21,
-};
-```
-
-Scatter constants across unrelated files instead of collecting them in `constants.ts`
-```typescript
-// Bad: constants buried inside implementation files
-// calculatePrice.ts
-export const TAX_RATE = 0.21;
-const calculatePrice = (base: number) => base * (1 + TAX_RATE);
-export default calculatePrice;
-```
-
-Place constants far from the domain that owns them
-```typescript
-// Bad: pricing constants in a top-level shared file
-// src/constants.ts
-export const TAX_RATE = 0.21;        // Belongs in pricing/
-export const MAX_RETRIES = 3;        // Belongs in network/
-export const SESSION_TTL_MS = 3600;  // Belongs in auth/
-```
-
-Mix constants with functions, types, or other non-constant exports
-```typescript
-// Bad: constants.ts should only contain constant values
-export const MAX_RETRIES = 3;
-export const formatRetryMessage = (n: number) => `Retry ${n} of ${MAX_RETRIES}`;
-export type RetryConfig = { max: number };
+// Bad: non-constants and default exports in constants.ts
+export default { TAX_RATE: 0.21 };
+export const formatRetry = (n: number) => `Retry ${n}`;
+export type Currency = "USD" | "EUR";
 ```
 
 ---
@@ -254,7 +175,7 @@ Each function must handle exactly one specific task. Complex operations must be 
 Define functions with a single, clear responsibility.
 ```typescript
 const validateEmail = (email: string): boolean => {
-  return /^[^@]+@[^@]+\\.[^@]+$/.test(email);
+  return /^[^@]+@[^@]+\.[^@]+$/.test(email);
 };
 ```
 
@@ -369,84 +290,29 @@ function getConfig() {
 
 **Identifier:** `cs:code.naming.function_verb`
 
-All function and method names must start with a verb that describes the action the function performs. Names like `pathToX` or `dataForUser` describe a result, not an action — use `findPathToX` or `fetchDataForUser` instead. This makes the function's intent immediately clear and distinguishes functions from plain values or constants. One exception: the members of a message record (a `MessageRecord` from `@canonical/i18n-core`) are named after the words they produce, whether a member holds text or a function that returns text, so code reads a record as words (`m.heading`, `m.instanceCount(3)`). Every function outside a record keeps the rule, including each locale's factory, such as `createFrench`.
+Start function and method names with a verb that accurately describes what they do (`findPathToModule`, not `pathToModule`; `watchCalls`, not `openCalls` for a listener). If no single verb fits, split the function. Except: framework-mandated names (`Button`, `onChange`, `viteFinal`), lookup-map keys, and `with…` wrappers.
 
 ### Do
 
-Start function names with an action verb
+Use an accurate verb per responsibility; allow lookup-map keys and `with…` wrappers
 ```typescript
-const findPathToModule = (name: string): string => { /* ... */ };
-const fetchDataForUser = (userId: string): Promise<User> => { /* ... */ };
-const parseConfigFile = (path: string): Config => { /* ... */ };
-const calculateTotalPrice = (items: Item[]): number => { /* ... */ };
-const isValidEmail = (email: string): boolean => { /* ... */ };
-const hasPermission = (user: User, action: string): boolean => { /* ... */ };
-```
-
-Use descriptive verb prefixes that convey the operation
-```typescript
-// Retrieval: get, fetch, find, resolve, load, read
-const getUser = (id: string): User => { /* ... */ };
-const fetchOrders = (): Promise<Order[]> => { /* ... */ };
-const findMatchingRule = (rules: Rule[], input: string): Rule | undefined => { /* ... */ };
-
-// Transformation: format, parse, convert, transform, map, normalize
-const formatDate = (date: Date): string => { /* ... */ };
-const parseResponse = (raw: string): Response => { /* ... */ };
-
-// Validation: is, has, can, should, validate, check
-const isActive = (user: User): boolean => { /* ... */ };
-const hasExpired = (token: Token): boolean => { /* ... */ };
-const validateInput = (data: unknown): data is FormData => { /* ... */ };
-
-// Mutation: set, update, add, remove, delete, reset, clear
-const setTheme = (theme: Theme): void => { /* ... */ };
-const removeItem = (id: string): void => { /* ... */ };
-
-// Creation: create, build, generate, compose, make
-const createConnection = (config: Config): Connection => { /* ... */ };
-const buildQuery = (params: Params): string => { /* ... */ };
-```
-
-Name the members of a message record after the words they produce, and name the factory that builds the record with a verb
-```typescript
-// A record member is read as words, so it is named after them, not after an action.
-export default function createFrench(f: Formatters): InstanceMessages {
-  return {
-    heading: "Instances",
-    instanceCount: (count) =>
-      f.selectPlural(count, {
-        one: `${f.formatNumber(count)} instance`,
-        many: `${f.formatNumber(count)} d’instances`,
-        other: `${f.formatNumber(count)} instances`,
-      }),
-  };
-}
+const watchCalls = (room: Room, onSeen: (calls: SeenCall[]) => void): CallWatch =>
+  ({ room, stop: room.on("call.signal", onSeen) });
+const startCall = (watch: CallWatch): Promise<Call> => watch.room.createCall();
+const messages = { count: (n: number) => `${n} hosts` };
+const withTooltip = (C: ComponentType) => { /* ... */ };
 ```
 
 ### Don't
 
-Name functions as nouns or noun phrases — they read like values, not actions
+Use a noun, a misleading verb, or a vague umbrella over several jobs
 ```typescript
-// Bad: reads like a variable, not a function
-const pathToModule = (name: string): string => { /* ... */ };
-// Good: findPathToModule
-
-const dataForUser = (userId: string): Promise<User> => { /* ... */ };
-// Good: fetchDataForUser
-
-const userPermissions = (user: User): Permission[] => { /* ... */ };
-// Good: getPermissions or listPermissions
-```
-
-Use vague or non-descriptive verbs that don't convey meaning
-```typescript
-// Bad: "do" and "process" are too vague on their own
-const doEmail = (email: string) => { /* ... */ };
-// Good: sendEmail, validateEmail, formatEmail
-
-const processUser = (user: User) => { /* ... */ };
-// Good: activateUser, deactivateUser, updateUser
+const pathToModule = (name: string) => { /* ... */ };
+// Bad: says "open", only subscribes to signals and returns a watcher
+const openCalls = (room: Room, onSeen: (calls: SeenCall[]) => void): CallWatch =>
+  ({ room, stop: room.on("call.signal", onSeen) });
+// Bad: vague verb hiding list/start/join — split into honest functions
+const manageCalls = (room: Room, action: "list" | "start" | "join") => { /* ... */ };
 ```
 
 ---
@@ -455,90 +321,26 @@ const processUser = (user: User) => { /* ... */ };
 
 **Identifier:** `cs:code.types.file`
 
-Reusable domain types must be collected in a `types.ts` file using named exports (no default export), colocated at the level of the domain that owns them. Types that are only used in a single file may be declared inline in that file instead of being extracted to `types.ts`.
+Collect types shared across multiple files in `<domain>/types.ts` as named exports (no default exports, values, or functions); keep single-file types inline. Except: framework-specific type files win (component props in `types.ts`, hook types in `hooks/types.ts`, shared test/story types in `testing/types.ts`).
 
 ### Do
 
-Create a `types.ts` file with named exports for types shared across the domain
-```typescript
-// features/pricing/types.ts
-export type Currency = "USD" | "EUR" | "GBP";
-export interface PriceBreakdown {
-  base: number;
-  tax: number;
-  total: number;
-}
-export type DiscountStrategy = "percentage" | "fixed";
+Keep shared domain types in `<domain>/types.ts` and single-file types inline
 ```
-
-Colocate `types.ts` inside the domain folder it belongs to
-```
-features/
-├── pricing/
-│   ├── types.ts              # Shared domain types live here
-│   ├── constants.ts
-│   ├── calculatePrice.ts
-│   └── index.ts
-├── auth/
-│   ├── types.ts              # Auth-specific types
-│   ├── validateToken.ts
-│   └── index.ts
-```
-
-Keep single-use types inline in the file that uses them
-```typescript
-// features/pricing/applyDiscount.ts
-type DiscountResult = { discounted: number; savings: number };
-
-export default function applyDiscount(price: number, rate: number): DiscountResult {
-  const savings = price * rate;
-  return { discounted: price - savings, savings };
-}
-```
-
-Import shared types from the owning domain's `types.ts`
-```typescript
-// features/pricing/calculatePrice.ts
-import type { Currency, PriceBreakdown } from "./types.js";
+features/pricing/
+├── index.ts
+├── types.ts            # shared pricing types (named exports)
+├── calculatePrice.ts
+└── calculatePrice.test.ts
 ```
 
 ### Don't
 
-Use a default export in a types file
+Declare shared types inside an implementation file, use default exports, or dump unrelated domains into one root `types.ts`
 ```typescript
-// Bad: default export for a collection of types
-export default interface PriceBreakdown {
-  base: number;
-  tax: number;
-  total: number;
-}
-```
-
-Extract single-use types to `types.ts` when they are only used in one file
-```typescript
-// Bad: types.ts contains a type only used in applyDiscount.ts
-// types.ts
-export type DiscountResult = { discounted: number; savings: number };
-
-// applyDiscount.ts
-import type { DiscountResult } from "./types.js"; // Unnecessary indirection
-```
-
-Place types far from the domain that owns them
-```typescript
-// Bad: all types dumped in a top-level shared file
-// src/types.ts
-export type Currency = "USD" | "EUR" | "GBP";  // Belongs in pricing/
-export type AuthToken = { jwt: string };         // Belongs in auth/
-export type RetryPolicy = { max: number };       // Belongs in network/
-```
-
-Mix types with functions, constants, or other non-type exports
-```typescript
-// Bad: types.ts should only contain type declarations
-export type Currency = "USD" | "EUR" | "GBP";
-export const DEFAULT_CURRENCY: Currency = "USD";
-export const formatCurrency = (value: number, currency: Currency) => `${currency} ${value}`;
+// Bad: shared type exported from an implementation file
+// calculatePrice.ts
+export type Currency = "USD" | "EUR";
 ```
 
 ---

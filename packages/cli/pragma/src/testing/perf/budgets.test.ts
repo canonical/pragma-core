@@ -2,10 +2,12 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  capabilities,
+  evaluateProjectConfig,
+  projectMcp,
+} from "@canonical/prism-cli/testing";
 import { describe, expect, it } from "vitest";
-import { capabilities } from "../../capabilities/index.js";
-import { evaluateProjectConfig } from "../../kernel/config/evaluateProjectConfig.js";
-import { projectMcp } from "../helpers/projectMcp.js";
 import {
   BUDGET_COMPLETE_MS,
   BUDGET_HELP_MS,
@@ -23,7 +25,7 @@ import { measureCommand, percentile, trimmedMean } from "./measure.js";
  */
 const NODE = process.execPath;
 const ENTRY = fileURLToPath(
-  new URL("../../../dist/src/bin.js", import.meta.url),
+  new URL("../../../dist/src/index.js", import.meta.url),
 );
 
 /** Argv for one CLI invocation through the shipped entry. */

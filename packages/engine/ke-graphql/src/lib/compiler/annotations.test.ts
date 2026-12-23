@@ -49,6 +49,7 @@ const makeExtraction = (
   namespaces: new Map([[NS, "ex"]]),
   deferredSyntheticNamespaces: [],
   shaclConstraints: [],
+  shapeGroups: [],
   unions: [],
   instanceStats: new Map(),
   selfReferential: new Set(),
@@ -75,16 +76,38 @@ const codes = (diagnostics: Diagnostic[]): string[] =>
 
 describe("annotations — overlay application", () => {
   it("applies every class-targeted term", () => {
-    const { output, diagnostics } = resolve([
-      [uri("Thing"), GRAPHQL_TERMS.abstract, "false", "literal"],
-      [uri("Thing"), GRAPHQL_TERMS.commentFrom, uri("summary"), "iri"],
-      [uri("Thing"), GRAPHQL_TERMS.definitionFrom, uri("desc"), "iri"],
-      [uri("Thing"), GRAPHQL_TERMS.embeddable, "true", "literal"],
-      [uri("Thing"), GRAPHQL_TERMS.expose, "true", "literal"],
-      [uri("Thing"), GRAPHQL_TERMS.labelFrom, uri("shortName"), "iri"],
-      [uri("Thing"), GRAPHQL_TERMS.name, "Item", "literal"],
-      [uri("Thing"), GRAPHQL_TERMS.titleFrom, uri("displayName"), "iri"],
-    ]);
+    const declared = [
+      "summary",
+      "desc",
+      "shortName",
+      "tier",
+      "partOf",
+      "stage",
+      "displayName",
+      "release",
+    ].map((local) => ({
+      uri: uri(local),
+      kind: "datatype" as const,
+      domains: [uri("Thing")],
+      ranges: [],
+    }));
+    const { output, diagnostics } = resolve(
+      [
+        [uri("Thing"), GRAPHQL_TERMS.abstract, "false", "literal"],
+        [uri("Thing"), GRAPHQL_TERMS.commentFrom, uri("summary"), "iri"],
+        [uri("Thing"), GRAPHQL_TERMS.definitionFrom, uri("desc"), "iri"],
+        [uri("Thing"), GRAPHQL_TERMS.embeddable, "true", "literal"],
+        [uri("Thing"), GRAPHQL_TERMS.expose, "true", "literal"],
+        [uri("Thing"), GRAPHQL_TERMS.labelFrom, uri("shortName"), "iri"],
+        [uri("Thing"), GRAPHQL_TERMS.locationFrom, uri("tier"), "iri"],
+        [uri("Thing"), GRAPHQL_TERMS.name, "Item", "literal"],
+        [uri("Thing"), GRAPHQL_TERMS.parentFrom, uri("partOf"), "iri"],
+        [uri("Thing"), GRAPHQL_TERMS.statusFrom, uri("stage"), "iri"],
+        [uri("Thing"), GRAPHQL_TERMS.titleFrom, uri("displayName"), "iri"],
+        [uri("Thing"), GRAPHQL_TERMS.versionFrom, uri("release"), "iri"],
+      ],
+      { properties: declared },
+    );
     expect(diagnostics).toEqual([]);
     expect(output.classes.get(uri("Thing"))).toEqual({
       abstract: false,
@@ -93,8 +116,12 @@ describe("annotations — overlay application", () => {
       embeddable: true,
       expose: true,
       labelFrom: uri("shortName"),
+      locationFrom: uri("tier"),
       name: "Item",
+      parentFrom: uri("partOf"),
+      statusFrom: uri("stage"),
       titleFrom: uri("displayName"),
+      versionFrom: uri("release"),
     });
     expect(output.properties.size).toBe(0);
     expect(output.prefixes.size).toBe(0);
@@ -118,6 +145,36 @@ describe("annotations — overlay application", () => {
       nonNull: true,
       singular: false,
     });
+  });
+});
+
+describe("annotations — A009 a source term naming an undeclared property", () => {
+  it("warns, naming the class and the property, and keeps the rule", () => {
+    const { output, diagnostics } = resolve([
+      [uri("Thing"), GRAPHQL_TERMS.statusFrom, uri("stage"), "iri"],
+      [uri("Thing"), GRAPHQL_TERMS.titleFrom, uri("name"), "iri"],
+    ]);
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        severity: "warning",
+        code: "A009",
+        source: uri("Thing"),
+        message: expect.stringContaining(`<${uri("stage")}>`),
+      }),
+    ]);
+    expect(output.classes.get(uri("Thing"))?.statusFrom).toBe(uri("stage"));
+  });
+
+  it("says nothing of a property in a namespace the ontology does not own", () => {
+    const { diagnostics } = resolve([
+      [
+        uri("Thing"),
+        GRAPHQL_TERMS.parentFrom,
+        "http://www.w3.org/2004/02/skos/core#broader",
+        "iri",
+      ],
+    ]);
+    expect(diagnostics).toEqual([]);
   });
 });
 

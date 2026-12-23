@@ -4,7 +4,7 @@
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
-import { parse } from "graphql";
+import { GraphQLError, parse } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   assertData,
@@ -13,11 +13,7 @@ import {
   MINIMAL_TTL,
   PREFIXES,
 } from "../../testing/index.js";
-import {
-  type CompilerResult,
-  compile,
-  createStoreQueryFn,
-} from "../compiler/index.js";
+import { type CompilerResult, compile } from "../compiler/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import extractStatic from "./extractStatic.js";
 import {
@@ -45,11 +41,11 @@ afterEach(() => {
 
 const setup = async (
   ttl: string,
-  options: Parameters<typeof compile>[2] = {},
+  options: Parameters<typeof compile>[1] = {},
 ): Promise<{ result: CompilerResult; context: CompilerContext }> => {
   const { store, cleanup } = await createTestStore({ ttl, prefixes: PREFIXES });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, options);
+  const result = await compile(store, options);
   return { result, context: result.createContext(store) };
 };
 
@@ -284,7 +280,7 @@ describe("mergeIncremental (crafted payloads)", () => {
     // the `?? null`/`?? []` defaults fire because data/pending are absent.
     const merged = await mergeIncremental(
       makeResults(
-        { errors: [{ message: "seed" }] },
+        { errors: [new GraphQLError("seed")] },
         { hasNext: true },
         {
           incremental: [{ id: "ghost", data: { ignored: true } }],
@@ -351,7 +347,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
         makeResults(
           {
             data: { node: { name: "x" } },
-            errors: [{ message: "warn" }],
+            errors: [new GraphQLError("warn")],
             pending: [{ id: "0", path: ["node"], label: "frag" }],
           },
           {

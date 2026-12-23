@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   compile,
   compileFromExtraction,
-  createStoreQueryFn,
   deserializeExtraction,
   hashSources,
   type SchemaPluginApi,
@@ -47,8 +46,14 @@ const boot = async (ttl: string) => {
 /** Wrap a store so SPARQL round-trips are countable. */
 const countingStore = (store: Store): { store: Store; count: () => number } => {
   let queries = 0;
+  // A class instance: its getters and methods do not spread, so the
+  // members a compile reads are passed on by name.
   const wrapped: Store = {
     ...store,
+    prefixes: store.prefixes,
+    validation: store.validation,
+    validationMode: store.validationMode,
+    describeShapes: (options) => store.describeShapes(options),
     query: ((q: SPARQL<string>) => {
       queries++;
       return store.query(q);
@@ -60,7 +65,7 @@ const countingStore = (store: Store): { store: Store; count: () => number } => {
 describe("extraction artifact (DMMF-style boot)", () => {
   it("round-trips: serialized extraction rebuilds an executable schema", async () => {
     const store = await boot(MINIMAL_TTL);
-    const live = await compile(createStoreQueryFn(store), PREFIXES);
+    const live = await compile(store);
 
     const artifact = serializeExtraction(live.extraction, hashSources(["x"]));
     const rebuilt = compileFromExtraction(artifact);
@@ -81,7 +86,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
 
   it("preserves Sets/Maps through serialization", async () => {
     const store = await boot(DS_REALISTIC_TTL);
-    const live = await compile(createStoreQueryFn(store), PREFIXES);
+    const live = await compile(store);
     const { extraction } = deserializeExtraction(
       serializeExtraction(live.extraction, "0"),
     );
@@ -95,7 +100,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
 <http://example.org/Thing> <${GRAPHQL_TERMS.name}> "Item" .
 <http://example.org/Thing> <${GRAPHQL_TERMS.titleFrom}> <http://example.org/name> .
 `);
-    const live = await compile(createStoreQueryFn(store), PREFIXES);
+    const live = await compile(store);
     // Guard against a vacuous pass: the fixture must actually carry rows.
     expect(live.extraction.graphqlAnnotations.length).toBeGreaterThan(0);
     const { extraction } = deserializeExtraction(
@@ -111,7 +116,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
 <http://unreg.test/Widget> a <http://www.w3.org/2002/07/owl#Class> .
 <http://unreg.test/> <${GRAPHQL_TERMS.prefix}> "unr" .
 `);
-    const live = await compile(createStoreQueryFn(store), PREFIXES);
+    const live = await compile(store);
     // Guard against a vacuous pass: the fixture must actually defer one.
     expect(live.extraction.deferredSyntheticNamespaces).toEqual([
       "http://unreg.test/",
@@ -143,7 +148,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // version is bumped and the stale artifact is refused, which costs one
     // recompile.
     const store = await boot(MINIMAL_TTL);
-    const live = await compile(createStoreQueryFn(store), PREFIXES);
+    const live = await compile(store);
     const legacy = JSON.parse(serializeExtraction(live.extraction, "0"));
     legacy.version = 1;
     delete legacy.deferredSyntheticNamespaces;
@@ -160,7 +165,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // constructing extraction objects by hand may omit it entirely, and both
     // Pass 2 and serialization must treat absence as the empty list.
     const store = await boot(MINIMAL_TTL);
-    const live = await compile(createStoreQueryFn(store), PREFIXES);
+    const live = await compile(store);
     const { deferredSyntheticNamespaces: _dropped, ...bare } = live.extraction;
     const serialized = serializeExtraction(bare, "0");
     expect(
@@ -176,7 +181,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
 
   it("defaults graphqlAnnotations to [] on a current-format artifact that omits it", async () => {
     const store = await boot(MINIMAL_TTL);
-    const live = await compile(createStoreQueryFn(store), PREFIXES);
+    const live = await compile(store);
     const artifact = JSON.parse(serializeExtraction(live.extraction, "0"));
     // This is NOT a pre-vocabulary artifact and cannot be one: the preceding
     // case shows a real version 1 is refused outright, before any field
@@ -217,10 +222,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const liveApi = first.store.api<SchemaPluginApi>("ke-graphql");
     const ttlHash = hashSources([MINIMAL_TTL]);
     const artifact = JSON.parse(
-      serializeExtraction(
-        (await compile(createStoreQueryFn(first.store), PREFIXES)).extraction,
-        ttlHash,
-      ),
+      serializeExtraction((await compile(first.store)).extraction, ttlHash),
     );
     expect(liveApi).toBeDefined();
 
@@ -255,10 +257,10 @@ describe("extraction artifact (DMMF-style boot)", () => {
   });
 });
 
-describe("lazy store (TBox needs no store)", () => {
-  it("answers TBox queries before the store resolves; ABox waits for it", async () => {
+describe("lazy store (the TBox structure needs no store)", () => {
+  it("answers TBox structure before the store resolves; ABox and class labels wait for it", async () => {
     const store = await boot(MINIMAL_TTL);
-    const result = await compile(createStoreQueryFn(store), PREFIXES);
+    const result = await compile(store);
 
     let releaseStore: (s: Store) => void = () => {};
     const pending = new Promise<Store>((resolve) => {
@@ -269,12 +271,21 @@ describe("lazy store (TBox needs no store)", () => {
     // TBox: resolves while the store promise is still pending.
     const tbox = await graphql({
       schema: result.schema,
-      source: `{ ontologyClass(uri: "http://example.org/Thing") { label isAbstract properties { property { label } } } }`,
+      source: `{ ontologyClass(uri: "http://example.org/Thing") { isAbstract properties { edges { node { property { label } } } } } }`,
       contextValue: ctx,
     });
     expect(tbox.errors).toBeUndefined();
     assertData(tbox);
-    expect((tbox.data.ontologyClass as { label: string }).label).toBe("Thing");
+    expect(
+      (tbox.data.ontologyClass as { isAbstract: boolean }).isAbstract,
+    ).toBe(false);
+
+    // A class's label is read from the store, in every language: it waits.
+    const label = graphql({
+      schema: result.schema,
+      source: `{ ontologyClass(uri: "http://example.org/Thing") { label } }`,
+      contextValue: ctx,
+    });
 
     // ABox: blocked until the store arrives.
     const abox = graphql({
@@ -283,12 +294,18 @@ describe("lazy store (TBox needs no store)", () => {
       contextValue: ctx,
     });
     const raced = await Promise.race([
-      abox.then(() => "resolved"),
+      Promise.all([abox, label]).then(() => "resolved"),
       new Promise((r) => setTimeout(() => r("pending"), 50)),
     ]);
     expect(raced).toBe("pending");
 
     releaseStore(store);
+    const labelled = await label;
+    expect(labelled.errors).toBeUndefined();
+    assertData(labelled);
+    expect((labelled.data.ontologyClass as { label: string }).label).toBe(
+      "Thing",
+    );
     const resolved = await abox;
     expect(resolved.errors).toBeUndefined();
     assertData(resolved);
@@ -300,7 +317,7 @@ describe("loaderCache: process", () => {
   it("shares entity/list caches across contexts and clears on demand", async () => {
     const raw = await boot(MINIMAL_TTL);
     const { store, count } = countingStore(raw);
-    const result = await compile(createStoreQueryFn(store), PREFIXES, {
+    const result = await compile(store, {
       loaderCache: "process",
     });
     const baseline = count();
@@ -328,7 +345,7 @@ describe("loaderCache: process", () => {
   it("request mode (default) re-queries per context", async () => {
     const raw = await boot(MINIMAL_TTL);
     const { store, count } = countingStore(raw);
-    const result = await compile(createStoreQueryFn(store), PREFIXES);
+    const result = await compile(store);
     const run = () =>
       graphql({
         schema: result.schema,
@@ -346,7 +363,7 @@ describe("slice-before-hydrate listings", () => {
   it("hydrates only the requested page and pages correctly via endCursor", async () => {
     const raw = await boot(DS_REALISTIC_TTL);
     const { store, count } = countingStore(raw);
-    const result = await compile(createStoreQueryFn(store), PREFIXES);
+    const result = await compile(store);
 
     const page1 = await graphql({
       schema: result.schema,
@@ -389,7 +406,7 @@ describe("store-free TBox (tboxLoader removed)", () => {
       ttl: DS_REALISTIC_TTL,
       prefixes: PREFIXES,
     });
-    const result = await compile(createStoreQueryFn(store), PREFIXES);
+    const result = await compile(store);
     const ctx = result.createContext(store);
     cleanup(); // disposes the store — TBox must not notice
 
@@ -397,7 +414,7 @@ describe("store-free TBox (tboxLoader removed)", () => {
       schema: result.schema,
       source: `{
         ontologyProperty(uri: "https://ds.canonical.com/name") { acceptanceCriteria }
-        ontologyClass(uri: "https://ds.canonical.com/Component") { isAbstract superclasses { label } }
+        ontologyClass(uri: "https://ds.canonical.com/Component") { isAbstract superclasses { edges { node { label } } } }
       }`,
       contextValue: ctx,
     });

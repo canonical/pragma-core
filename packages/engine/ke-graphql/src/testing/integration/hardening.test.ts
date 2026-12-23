@@ -7,7 +7,7 @@
 
 import { createTestStore } from "@canonical/ke/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { compile, createStoreQueryFn } from "../../lib/compiler/index.js";
+import { compile } from "../../lib/compiler/index.js";
 import {
   executeLocal,
   isIncrementalResults,
@@ -49,7 +49,7 @@ const compileHierarchy = async () => {
     prefixes: PREFIXES,
   });
   cleanups.push(cleanup);
-  const result = await compile(createStoreQueryFn(store), PREFIXES, {
+  const result = await compile(store, {
     mappings: { "http://example.org/Animal": { abstract: true } },
   });
   return { result, store };

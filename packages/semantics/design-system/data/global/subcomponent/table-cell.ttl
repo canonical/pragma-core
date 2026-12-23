@@ -6,7 +6,6 @@ ds:global.subcomponent.table-cell a ds:Subcomponent;
     ds:name "Table.Cell";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:global;

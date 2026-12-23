@@ -3,6 +3,71 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.52.0](https://github.com/canonical/pragma-core/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
+# [0.51.0](https://github.com/canonical/pragma-core/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
+# [0.50.0](https://github.com/canonical/pragma-core/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+### Features
+
+* **design-system,code-standards:** states what a valid block, modifier and tier is as shapes ([#309](https://github.com/canonical/pragma-core/issues/309)) ([ea0a0cf](https://github.com/canonical/pragma-core/commit/ea0a0cf1487ce5ca24c4cdd593856ed7dd8fd239))
+
+
+# [0.49.0](https://github.com/canonical/pragma-core/compare/v0.49.0-experimental.0...v0.49.0) (2026-12-05)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
+# [0.49.0-experimental.0](https://github.com/canonical/pragma-core/compare/v0.48.0...v0.49.0-experimental.0) (2026-12-05)
+
+### Features
+
+* **code-standards:** allows tests of promised rejections by computed public types ([#286](https://github.com/canonical/pragma-core/issues/286)) ([c25b458](https://github.com/canonical/pragma-core/commit/c25b4588786892502ec66b359c9bf52d7dc686f0))
+
+
+# [0.48.0](https://github.com/canonical/pragma-core/compare/v0.47.0...v0.48.0) (2026-12-02)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
+# [0.47.0](https://github.com/canonical/pragma-core/compare/v0.46.0...v0.47.0) (2026-11-26)
+
+### Bug Fixes
+
+* **code-standards:** decodes Turtle escapes in generated docs ([#138](https://github.com/canonical/pragma-core/issues/138)) ([0678097](https://github.com/canonical/pragma-core/commit/067809708e8e3a4576297d1fa2aa671056516067))
+
+### Features
+
+* **code-standards:** tightens eight code standards ([#249](https://github.com/canonical/pragma-core/issues/249)) ([288c789](https://github.com/canonical/pragma-core/commit/288c789666900c1e68565d710f0ea2e26e9d3203))
+
+
+# [0.46.0](https://github.com/canonical/pragma-core/compare/v0.45.0...v0.46.0) (2026-11-14)
+
+**Note:** Version bump only for package @canonical/code-standards
+
+
+
+
+
 # [0.45.0](https://github.com/canonical/pragma-core/compare/v0.44.0...v0.45.0) (2026-11-13)
 
 ### Bug Fixes

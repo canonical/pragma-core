@@ -324,6 +324,7 @@ const harnesses: readonly HarnessDefinition[] = [
     // probe — resolved through `vscodeUserDir` so the read, the write and the
     // detection can never name different files.
     homeConfigPath: (p) => vscodeUserMcp("Code", p),
+    requiresUserSignalForGlobal: true,
     configFormat: "json",
     mcpKey: "servers",
     skillsPath: (root) => `${root}/.agents/skills`,
@@ -333,6 +334,7 @@ const harnesses: readonly HarnessDefinition[] = [
     name: "VS Code Insiders",
     version: "*",
     scope: "both",
+    requiresUserSignalForGlobal: true,
     // The same shape as the `vscode` row above, for the parallel-install
     // Insiders channel: its own user directory (`Code - Insiders`), its own
     // dataFolderName (`.vscode-insiders`) and its own CLI (`code-insiders`).
@@ -370,9 +372,9 @@ const harnesses: readonly HarnessDefinition[] = [
     name: "VSCodium",
     version: "*",
     scope: "both",
-    // Per the owner, 2026-09-16: VSCodium is an MCP client row, the same shape
-    // as VS Code's. VSCodium is upstream VS Code with the branding and
-    // telemetry stripped, so it reads the same per-user `mcp.json` under the
+    requiresUserSignalForGlobal: true,
+    // VSCodium is an MCP client row, the same shape as VS Code's. VSCodium is
+    // upstream VS Code with the branding and telemetry stripped, so it reads the same per-user `mcp.json` under the
     // same `servers` key — only the product directory (`VSCodium`), the
     // dataFolderName (`.vscode-oss`) and the CLI (`codium`) differ.
     //

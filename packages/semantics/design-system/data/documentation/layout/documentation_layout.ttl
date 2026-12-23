@@ -6,7 +6,6 @@ ds:documentation.layout.documentation_layout a ds:Layout;
     ds:name "DocumentationLayout";
     ds:summary "";
     ds:anatomyDsl "";
-    ds:anatomyClassic "";
     ds:usage "";
     ds:guidelines "";
     ds:tier ds:documentation;

@@ -17,7 +17,7 @@
 // `<type>(uri:)` lookup's INPUT convenience, expanded by toFull.
 // =============================================================================
 
-import { toFull } from "../dataloader/index.js";
+import { entityKey, toFull } from "../dataloader/index.js";
 import { isAbsoluteIri } from "../hardening/index.js";
 import {
   connectionFromPage,
@@ -224,7 +224,8 @@ export default function wireRelay(plan: SchemaPlan): PassResult<SchemaPlan> {
           if (!isAbsoluteIri(full)) {
             return null;
           }
-          return ctx.entityLoader.load(full);
+          // Served as this type only if it is an instance of its class.
+          return ctx.entityLoader.load(entityKey(type.name, full));
         },
       },
       `the ${type.name} singular lookup`,
@@ -248,7 +249,9 @@ export default function wireRelay(plan: SchemaPlan): PassResult<SchemaPlan> {
           // exactly what the cursors encode — no round-trip, no drift.
           const uris = await ctx.listLoader.load(classUri);
           const page = paginateUriWindow(uris, args);
-          const entities = await ctx.entityLoader.loadMany(page.window);
+          const entities = await ctx.entityLoader.loadMany(
+            page.window.map((uri) => entityKey(type.name, uri)),
+          );
           return connectionFromPage(unwrapEntities(entities), page);
         },
       },

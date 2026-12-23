@@ -48,12 +48,26 @@ const COMMENT_STYLES: Record<string, CommentStyle> = {
   ".md": { blockStart: "<!--", blockEnd: "-->" },
   ".mdx": { blockStart: "{/*", blockEnd: "*/}" },
   ".sql": { single: "--", blockStart: "/*", blockEnd: "*/" },
+  ".graphql": { single: "#" },
+  ".gql": { single: "#" },
+};
+
+/**
+ * Dotfiles a comment can open, keyed by the whole file name: `path.extname`
+ * gives `""` for a name that starts with its only dot.
+ */
+const DOTFILE_COMMENT_STYLES: Record<string, CommentStyle> = {
+  ".gitignore": { single: "#" },
+  ".browserslistrc": { single: "#" },
 };
 
 /**
  * Get the comment style for a given file path.
  */
 export default function getCommentStyle(filePath: string): CommentStyle | null {
+  const dotfile = DOTFILE_COMMENT_STYLES[path.basename(filePath).toLowerCase()];
+  if (dotfile) return dotfile;
+
   const ext = path.extname(filePath).toLowerCase();
   return COMMENT_STYLES[ext] ?? null;
 }

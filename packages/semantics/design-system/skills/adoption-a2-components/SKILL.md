@@ -108,6 +108,96 @@ So, asked what this skill is:
 
 Then, and only then, the breakdown.
 
+## What "migrate" means
+
+In a one-shot migration — the person asks for the whole app in one change —
+"migrate" means re-platforming the app onto pragma's structure and conventions, not
+rendering the old app's look with pragma parts. The app keeps its FUNCTIONAL
+behaviour: its pages, routes, data and interactions. Its layout and visual
+decisions are replaced by pragma's.
+
+For an application, the structure starts with the shell from
+`@canonical/react-ds-app`: `ApplicationLayout` with `SideNavigation`, and
+`ViewLayout` for each page (the package also exports `ContentLayout` and
+`SidePanel`). Its router peers (`@canonical/router-core`, `@canonical/router-react`)
+are optional, and `SideNavigation` takes a `LinkComponent` prop, so the app's own
+router link plugs in. A custom top navigation bar, a username and logout in the
+top-right corner, or a product name styled as a heading are the old app's
+decisions, not features to keep: the navigation moves into `SideNavigation`, the
+user and logout into its footer, and the product name into its header.
+
+If that reading cannot be assumed, ask exactly one scope question before starting:
+
+> Same look, or pragma conventions?
+
+### Adopting the shell (interim)
+
+`ApplicationLayout` takes `navigation` plus its default `children`;
+`ViewLayout` takes `children` and an optional `aside`. Neither has a title or
+action slot, so the page header is composed inside the view.
+
+```tsx
+import Link from "next/link";
+import { Button } from "@canonical/react-ds-global";
+import {
+  ApplicationLayout,
+  SideNavigation,
+  ViewLayout,
+  type LinkComponentProps,
+} from "@canonical/react-ds-app";
+
+const NextLink = ({ href, ...props }: LinkComponentProps) =>
+  href === undefined ? <span {...props} /> : <Link href={href} {...props} />;
+
+<ApplicationLayout
+  navigation={
+    <SideNavigation
+      brand={<a href="/" aria-label="Example Product home"><img src={logo} alt="" /></a>}
+      applicationName="Example Product"
+      root={{ key: "main", items: [
+        { key: "overview", label: "Overview", items: [
+          { label: "Dashboard", url: "/dashboard", icon: "home" },
+        ] },
+      ] }}
+      footerRoot={{ key: "account", items: [
+        { label: "Ada Lovelace", icon: "user", url: "/account" },
+        { label: "Log out", icon: "log-out", control: "button", onClick: logout },
+      ] }}
+      LinkComponent={NextLink}
+      currentUrl={pathname}
+    />
+  }
+>
+  <main id="main-content">
+    <ViewLayout>
+      <header>
+        <h1>Dashboard</h1>
+        <Button importance="primary">Create project</Button>
+      </header>
+    </ViewLayout>
+  </main>
+</ApplicationLayout>
+```
+
+`LinkComponent` is `ComponentType<LinkComponentProps>` — `href`, `className`,
+`children` and `aria-current`, so `next/link` needs the adapter above: it
+requires `href`, and the contract carries no ref to forward. Without an `href`
+(for example, on a disabled row), the adapter renders a noninteractive span.
+In the Next.js App Router, compose the navigation and its callbacks inside a
+Client Component. Placement: the
+product mark goes in the navigation header (`brand`), the product name in
+`applicationName`, and the user and logout in its footer (`footerRoot`; logout
+is a `button` row); one `h1` per page goes in the page header inside
+`ViewLayout`, with the actions beside it (`aside` is a detail panel or
+filters, not page actions). The header currently renders `applicationName` as
+an `h1`, which conflicts with the Verify rule (one `h1` per page, in the page
+header; the product name is not a heading): treat that as a finding to
+report, not something to work around with app CSS or by moving the name into
+`brand`. Keep the page title as the `h1`.
+
+This note is interim: the shell gets its own skill once the layout blocks
+carry usage text.
+
 ## Install
 
 ```bash
@@ -119,8 +209,8 @@ follow a naming convention — the mapping is convention, not a graph field:
 `@canonical/<framework>-ds-global` for the `global` tier, `-ds-app` for the shared
 `apps` tier, and `-ds-app-<app>` for an app-specific tier (so the `apps_lxd` tier
 installs `@canonical/react-ds-app-lxd`). The `<app>` segment is the package's own
-short name, not always the tier suffix (the `apps_workplaceengineering` tier's
-package is `@canonical/svelte-ds-app-wpe`) — `pragma tier list` shows which tiers
+short name, not always the tier suffix (the `apps_workplace` tier's
+package is `@canonical/svelte-ds-app-workplace`) — `pragma tier list` shows which tiers
 exist, and the derived package name must resolve before you install it. Tiers
 outside `global`/`apps*` have no package convention today: there the target package
 is a decision to raise, not to derive.
@@ -262,8 +352,19 @@ inside the component's package in the pragma monorepo (e.g. `packages/react/ds-g
 > The covered set is whatever the graph answers today. Query it live — never copy its
 > output into documentation, PRs, or this skill.
 
-A gap found is a FINDING to report (and a `specify-component` candidate) — skip that
-type and keep swapping the types the system does cover; never hand-roll a lookalike
+A gap found is a FINDING to report (and a `specify-component` candidate). A type the
+system does not document at all is skipped: keep swapping the types it does cover.
+When the block the element's intent needs IS documented but the package does not
+ship it, fall back in order:
+
+1. The nearest shipped sibling whose anatomy and intent match the block. For
+   example, if the export check finds no `Tag`, a read-only status can use a `Chip`
+   with no `onClick` or `onDismiss`, which renders a static `<span>`. Check that the
+   sibling renders the state you need before adopting it.
+2. Otherwise an app-local stand-in that follows the block's anatomy (`block lookup`)
+   and the design-system tokens — never the old app's look.
+
+Either fallback is still reported as a finding. Never hand-roll a lookalike
 silently.
 
 ## One component type per PR
@@ -280,9 +381,8 @@ Do NOT assume a 1:1 mapping from Vanilla names and `p-*` classes. Boundaries mov
 what was one blob may now be a component plus subcomponents (e.g. `Accordion` with
 `Accordion.Item`), and icon semantics changed to `currentColor`. The block's `ds:usage`
 When-to-use / When-not-to-use guidance decides what replaces what — read it with
-`pragma graph inspect <block IRI>` (the IRI from the block's `pragma block list` row;
-`block lookup` does not render the usage field today) — often the honest swap is a
-DIFFERENT component than the old name suggests.
+`pragma block lookup <Name or ds: IRI>` (MCP: `block_lookup`) — often the honest swap
+is a DIFFERENT component than the old name suggests.
 
 ## Accessibility warnings are contract
 
@@ -308,13 +408,76 @@ prop's values are the family's values lowercased with spaces as underscores
 the lowercase form. A family listed on the block may have no prop on the component
 yet — check the component's types before writing it.
 
+## Inputs come with their form
+
+Standalone inputs (`TextInput`, `SelectInput`, …) carry input chrome but no spacing
+of their own: the gaps between fields are owned by `Field`/`Form`, the
+react-hook-form model of `adoption-a3-forms`. The standalone inputs exist for
+controls that live outside a form — a filter bar, a theme picker. Placing them by
+hand to build a form — stacking bare inputs in a modal or a settings panel — is the
+failure mode: the fields render with no gaps, because the spacing lives in the form
+system that a component swap never reaches.
+
+So a form is not a type to swap piecemeal. In a one-shot migration forms are in
+scope: run the A3 steps for each form as part of the change, and the `Field`/`Form`
+frame brings the label, description, error wiring and field spacing with it. A
+presentational, non-react-hook-form layout is not shipped yet — report that as a
+finding rather than hand-stacking the inputs.
+
+## Testing
+
+A component test that imports the published packages needs setup under both runners.
+Vitest externalises `node_modules`, so Node meets the components' CSS imports and fails
+with `TypeError: Unknown file extension ".css"`: inline `@canonical/` in
+`test.server.deps`, and add `module` to `resolve.mainFields` for
+`@canonical/react-ds-app`, which publishes only that field. Jest needs
+`moduleNameMapper` entries for `react-ds-app`, `react-hooks` and `ds-types`, the ESM
+transform and a CSS stub. Under both, jsdom has no dialog API, so a test that opens a
+`Modal` needs a `showModal`/`close` polyfill. Setup for each is in
+[`@canonical/react-ds-global`'s "Testing with Jest"](https://github.com/canonical/pragma-web/blob/main/packages/react/ds-global/README.md#testing-with-jest).
+
 ## Verify per PR
 
 - [ ] Root context and density classes present (track A1) — swapped components size
       from the `--density-*` channel, not from luck.
+- [ ] Heading sizes and weights follow the tier's scale in "Foundations: Typography",
+      with no app CSS overriding them; the outline is real: one `h1` per page, in
+      the page header, and the product name is not a heading.
 - [ ] Zero dev-console warnings from the swapped components.
 - [ ] Keyboard pass on each swapped instance (focus, activation, escape where relevant).
 - [ ] Visual pass against the component's Storybook stories.
+
+## Design-conformance pass
+
+The per-PR checklist and a green build prove that a swap renders, not that the app
+conforms to the design system. A migration can clear every check above and still
+carry design problems a designer finds in minutes — spacing, token use, alignment,
+hierarchy. So at the END of the swap work — the last PR, or the end of a
+single-change migration — run a conformance pass before hand-off.
+
+The code half comes from the `design-auditor` skill. It audits the design system
+itself, and only its Standards Audit dimension applies to an app: pull the live
+code standards and read their Do/Don't pairs against the swapped code. Pull every
+category the swapped code touches, not only the app's framework: css, styling,
+ui-blocks, icons and testing apply to a web app whatever renders it, and the
+`pragma standard categories` output names the rest.
+
+```bash
+pragma skill lookup design-auditor          # the skill in full (MCP: skill_lookup)
+pragma standard categories                  # then, per applicable category:
+pragma standard list --category <category>  # the app's framework AND the
+                                           # tech-independent ones — css,
+                                           # styling, ui-blocks, icons, ...
+```
+
+Treat each violation like any other adoption finding: fix it, or report it with the
+standard's name attached.
+
+The visual half needs eyes. Neither the auditor nor the build sees pixels. When the
+run has no browser or screenshots to check against, its summary says so and lists
+what a person still has to check by eye: spacing, colour and token use, alignment,
+density, heading hierarchy, and focus and hover treatment. Passing type-checks,
+tests and the build is never a claim of visual conformance.
 
 ## Next
 

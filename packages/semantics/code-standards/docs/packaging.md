@@ -2,6 +2,101 @@
 
 Standards for packaging development.
 
+## Domain-owned block kits
+
+**Identifier:** `cs:packaging.application.domain_blocks`
+
+In UI applications, give shared `src/lib/` and each bounded-context domain (`src/domains/<name>/`) the same `blocks/{kind}/` folder shape using the design system's block kinds (`component/`, `subcomponent/`, `pattern/`, `layout/`, `group/`, `page/`). Place a block in `src/lib/blocks/` when shared by two or more domains, and in `src/domains/<name>/blocks/` when owned by one domain; keep private helpers in `<Parent>/common/`.
+
+### Do
+
+Mirror the same `blocks/{kind}/` taxonomy in `src/lib/` and each domain, deciding tier by reuse
+```
+src/
+├── lib/blocks/              # shared across 2+ domains
+│   ├── component/
+│   ├── subcomponent/
+│   └── layout/
+└── domains/dashboard/blocks/ # owned by one bounded context
+    ├── layout/DashboardLayout/
+    └── page/OverviewPage/
+```
+
+### Don't
+
+Invent ad-hoc UI folder schemes per domain that diverge from `src/lib/blocks/`
+```
+# Bad: domain invents a different taxonomy from src/lib/blocks/
+src/domains/dashboard/ui/screens/OverviewPage.tsx
+```
+
+---
+
+## Layouts arrange; pages connect
+
+**Identifier:** `cs:packaging.application.route_content`
+
+Default route content to a Layout (`blocks/layout/`)—pure spatial arrangement with no data fetching, hooks, or side effects. Promote route content to a Page (`blocks/page/`) when it carries semantic domain context, reads data, or calls hooks; the Page owns data and hooks and passes props into the Layout.
+
+### Do
+
+Keep Layouts data-free and promote hook-bearing or domain-situated route views to Pages
+```tsx
+// blocks/layout/RoomLayout/RoomLayout.tsx — pure arrangement, no hooks
+export const RoomLayout = ({ roster, thread }: RoomLayoutProps) => (
+  <PaneSplit><Aside>{roster}</Aside><Frame>{thread}</Frame></PaneSplit>
+);
+
+// blocks/page/RoomPage/RoomPage.tsx — reads data, composes RoomLayout
+export const RoomPage = () => {
+  const room = useRoomRecord();
+  return <RoomLayout roster={room.roster} thread={room.thread} />;
+};
+```
+
+### Don't
+
+Call data-fetching or state hooks inside a component placed or named as a Layout
+```tsx
+// Bad: hooks and data reads hidden inside a Layout
+export const RoomLayout = () => {
+  const room = useRoomRecord();
+  return <PaneSplit>{room.thread}</PaneSplit>;
+};
+```
+
+---
+
+## Separate domain logic from UI blocks
+
+**Identifier:** `cs:packaging.application.spine_vs_blocks`
+
+Within an application domain, place only UI-rendering blocks under `blocks/`. Keep non-rendering domain logic (`routes.ts`, data reads, mappers, `types.ts`, `constants.ts`) flat at the domain root, and expose the domain's public contract—including its routes—through its single `index.ts` barrel (`cs:packaging.export.barrel`).
+
+### Do
+
+Keep non-rendering domain logic flat at the domain root and UI blocks under `blocks/`, sealed by `index.ts`
+```
+src/domains/dashboard/
+├── index.ts         # sole cross-domain barrel (re-exports routes and public API)
+├── routes.ts        # non-rendering spine
+├── queries.ts       # non-rendering spine
+├── types.ts         # non-rendering spine
+└── blocks/          # rendered UI only
+    └── page/OverviewPage/OverviewPage.tsx
+```
+
+### Don't
+
+Place pure data/routing modules inside `blocks/`, or leave UI components loose at the domain root
+```
+# Bad: non-rendering logic buried inside blocks/, UI loose at root
+src/domains/dashboard/OverviewPage.tsx
+src/domains/dashboard/blocks/pattern/queries.ts
+```
+
+---
+
 ## Applications organize by domain
 
 **Identifier:** `cs:packaging.application.structure`
@@ -25,14 +120,19 @@ packages/my-cli/
 ├── src/
 │   ├── commands/              # CLI command handlers
 │   │   ├── build.ts
+│   │   ├── build.test.ts
 │   │   ├── deploy.ts
+│   │   ├── deploy.test.ts
 │   │   └── index.ts           # Barrel: exports all commands
 │   ├── operations/            # Shared internal logic across commands
 │   │   ├── resolveConfig.ts
+│   │   ├── resolveConfig.test.ts
 │   │   ├── runValidation.ts
+│   │   ├── runValidation.test.ts
 │   │   └── index.ts           # Barrel: exports shared operations
 │   ├── utils/                 # Internal helpers
 │   │   ├── formatOutput.ts
+│   │   ├── formatOutput.test.ts
 │   │   └── index.ts           # Barrel: exports utilities
 │   └── index.ts               # Entry point (bootstraps CLI)
 └── package.json
@@ -51,10 +151,13 @@ packages/my-mcp/
 ├── src/
 │   ├── tools/                 # MCP tool handlers
 │   │   ├── query.ts
+│   │   ├── query.test.ts
 │   │   ├── mutate.ts
+│   │   ├── mutate.test.ts
 │   │   └── index.ts           # Barrel: exports tool handlers
 │   ├── operations/            # Shared internal logic
 │   │   ├── executeQuery.ts
+│   │   ├── executeQuery.test.ts
 │   │   └── index.ts           # Barrel: exports shared operations
 │   └── index.ts               # MCP server entry point
 └── package.json
@@ -69,10 +172,13 @@ packages/my-mcp/
 │   │   └── index.ts           # Barrel: public API for external consumers
 │   ├── tools/                 # MCP tool handlers (not exported)
 │   │   ├── query.ts
+│   │   ├── query.test.ts
 │   │   ├── mutate.ts
+│   │   ├── mutate.test.ts
 │   │   └── index.ts           # Barrel: exports tool handlers
 │   ├── operations/            # Shared internal logic
 │   │   ├── executeQuery.ts
+│   │   ├── executeQuery.test.ts
 │   │   └── index.ts           # Barrel: exports shared operations
 │   └── index.ts               # MCP server entry point
 └── package.json
@@ -109,8 +215,8 @@ packages/my-cli/
 Import directly from files inside a sibling domain — always go through the domain barrel
 ```typescript
 // Bad: reaching into a sibling domain's internals
-import { resolveConfig } from "../operations/resolveConfig.js";
-import { formatOutput } from "../utils/formatOutput.js";
+import resolveConfig from "../operations/resolveConfig.js";
+import formatOutput from "../utils/formatOutput.js";
 
 // Good: import through the domain barrel
 import { resolveConfig } from "../operations/index.js";
@@ -146,74 +252,32 @@ packages/build-tools/
 
 **Identifier:** `cs:packaging.export.barrel`
 
-Every domain folder must have a barrel file (`index.ts`) that defines its API surface. In library packages, barrels define the public API for external consumers. In application packages, barrels define the internal API between sibling domains. Within a domain, implementation files import from siblings directly; cross-domain imports always go through the barrel.
+Give each domain folder (`component/<Name>`, `subcomponent/<Name>`, `common/<Part>`, `hooks/`, `utils/`) an `index.ts` barrel as the sole import entry from other domains; files, tests, and stories inside the same domain import siblings directly. The package root names each export explicitly—never `export *` from a domain.
 
 ### Do
 
-Use a barrel at the package entry point to define the public API (library packages)
+Import across domains through barrels, import siblings directly inside a domain, and name root exports
 ```typescript
-// src/index.ts
-export { Button } from "./components/Button.js";
-export type { ButtonProps } from "./components/Button.types.js";
-```
+// src/index.ts (named root exports, never export *)
+export { Button, type ButtonProps } from "./lib/component/Button/index.js";
 
-Use a barrel at each domain folder to define the domain's API (application packages)
-```typescript
-// src/operations/index.ts
-export { resolveConfig } from "./resolveConfig.js";
-export { runValidation } from "./runValidation.js";
-```
-
-Import internal implementation code within a domain from the owning file directly
-```typescript
-// src/build/buildTheme.ts — same domain, import the file
-import { computeDeltas } from "./computeDeltas.js";
-import { recoverPrimitiveRef } from "./recoverPrimitiveRef.js";
-```
-
-Import cross-domain code through the sibling domain's barrel
-```typescript
-// src/commands/deploy.ts — different domain, import through barrel
+// src/commands/deploy.ts (cross-domain via barrel)
 import { resolveConfig } from "../operations/index.js";
-```
 
-Keep compatibility barrels thin and documented as public facades
-```typescript
-/** Public compatibility surface. */
-export { computeDeltas } from "./computeDeltas.js";
-export { formatDelta } from "./formatDelta.js";
+// src/operations/runValidation.ts (same-domain direct import)
+import resolveConfig from "./resolveConfig.js";
 ```
 
 ### Don't
 
-Route internal same-domain code through its own barrel
+Bypass another domain's barrel, route same-domain imports through `./index.js`, or use `export *` at the package root
 ```typescript
-// Bad: internal implementation depends on its own barrel
-// src/build/applyTheme.ts
-import { computeDeltas, recoverPrimitiveRef } from "./index.js";
-```
-
-Import cross-domain code by reaching into individual files
-```typescript
-// Bad: bypassing the domain barrel
-import { resolveConfig } from "../operations/resolveConfig.js";
-
-// Good: through the barrel
-import { resolveConfig } from "../operations/index.js";
-```
-
-Hide domain ownership behind convenience barrels
-```typescript
-// Bad: types appear to belong to context.ts instead of their owning domains
-import type { Artifact, CSSNode, OverlayToken } from "./context.js";
-```
-
-Omit the barrel from a domain folder
-```
-// Bad: no index.ts — consumers must know internal file names
-src/operations/
-├── resolveConfig.ts
-└── runValidation.ts
+// Bad: bypassing another domain's barrel
+import resolveConfig from "../operations/resolveConfig.js";
+// Bad: same-domain import through its own barrel
+import { resolveConfig } from "./index.js";
+// Bad: wildcard re-export at package root
+export * from "./lib/component/Button/index.js";
 ```
 
 ---
@@ -222,75 +286,31 @@ src/operations/
 
 **Identifier:** `cs:packaging.export.declaration`
 
-Exports must be declared on the definition itself (e.g. `export default function` or `export const`), not gathered at the end of the file. When a wrapper (HOC, decorator, middleware) is applied, declare the unwrapped binding with `const`, then export the wrapped result as default on a separate line.
+Declare each export on its definition. Except: a story's `meta`, a tool config, a context, or a wrapped or cast component or function may be a `const` exported as the default on a separate line; a Svelte module lists its snippets.
 
 ### Do
 
-Declare the export directly on the function or class definition
-```typescript
+Export on the definition, or bind a wrapped or cast value first
+```tsx
 // formatCurrency.ts
-export default function formatCurrency(value: number): string {
-  return `$${value.toFixed(2)}`;
-}
-```
+export default function formatCurrency(value: number): string { /* ... */ }
 
-Declare the export directly on a named constant
-```typescript
-// MAX_RETRIES.ts
-export const MAX_RETRIES = 3;
-```
-
-When a wrapper is involved, declare the raw binding with `const`, then export the wrapped result as default
-```typescript
-// UserProfile.tsx
-const UserProfile = ({ user }: UserProfileProps) => {
-  return <div>{user.name}</div>;
-};
-
-export default memo(UserProfile);
-```
-
-Apply the same pattern for higher-order functions and middleware
-```typescript
-// connectDatabase.ts
-const connectDatabase = (config: DbConfig): Connection => {
-  return new Connection(config);
-};
-
-export default withRetry(connectDatabase);
+// CardItem.tsx
+const CardItem = <T,>({ item }: CardItemProps<T>) => <li>{item.name}</li>;
+export default memo(CardItem) as typeof CardItem;
 ```
 
 ### Don't
 
-Define a symbol and then export it at the end of the file
-```typescript
-// Bad: export is separated from definition
-function formatCurrency(value: number): string {
-  return `$${value.toFixed(2)}`;
-}
-
+Export away from the definition, or wrap a `function` declaration
+```tsx
+// formatCurrency.ts
+const formatCurrency = (value: number) => { /* ... */ };
 export default formatCurrency;
-```
 
-Gather multiple exports at the bottom of the file
-```typescript
-// Bad: exports collected at the end
-const helperA = () => {};
-const helperB = () => {};
-
-export { helperA, helperB };
-```
-
-Use `export default` on the raw binding when a wrapper is needed
-```typescript
-// Bad: exports the unwrapped version, then wraps elsewhere
-export default function UserProfile({ user }: UserProfileProps) {
-  return <div>{user.name}</div>;
-}
-
-// consumer.ts — has to wrap it themselves
-import UserProfile from "./UserProfile.js";
-const Memoized = memo(UserProfile);
+// CardItem.tsx
+function CardItem({ item }: CardItemProps) { /* ... */ }
+export default memo(CardItem);
 ```
 
 ---
@@ -299,78 +319,30 @@ const Memoized = memo(UserProfile);
 
 **Identifier:** `cs:packaging.export.shape`
 
-Files must use either a single default export or multiple named exports. When using multiple named exports, all exports must have the same type or shape.
+A file exports one thing, as its default export, named exactly as the file: `formatName.ts` → `export default function formatName`. Except, these use named exports only, never a default: `types.ts` (only types); `constants.ts` (only plain values); a family file of functions with one signature, named after the family (`formatters.ts`: `formatName`, `formatNumber`, both `(value) => string`) — a type, hook or component never joins a family; barrels (`index.ts`), stories, fixtures and files a tool loads.
 
 ### Do
 
-Use a single default export for files implementing a single component or function
+Export one default named as the file, or a family of one signature by name
 ```typescript
-// ComponentName.tsx
-export default ComponentName;
-```
+// formatName.ts
+export default function formatName(value: User): string { /* ... */ }
 
-Name atomic function files after the function they export
-```typescript
-// assignElement.ts
-export default function assignElement(target: Element, source: Partial<Element>) {
-  // ...
-}
-
-// formatCurrency.ts
-export default function formatCurrency(value: number) {
-  // ...
-}
-```
-
-Use multiple named exports for files providing a public API or a collection of related items, and ensure all exports have the same type
-```typescript
-// index.ts
-export { ComponentA, ComponentB };
-
-// types.ts
-export type TypeA = { ... };
-export type TypeB = { ... };
-
-// Consistent export shape:
-export const myFuncA = (value: string) => {};
-export const myFuncB = (value: string) => {};
-export const myFuncC = (value: string) => {};
+// formatters.ts: each is (value) => string
+export const formatName = (value: User): string => { /* ... */ };
+export const formatNumber = (value: number): string => { /* ... */ };
 ```
 
 ### Don't
 
-Mix default and unrelated named exports in a way that confuses the file's purpose
-```typescript
-export default ComponentName;
-export const helper = () => {};
-```
+Export a type, a hook and a default from one file
+```tsx
+// MenuContext.tsx
+export interface MenuContextValue { open: boolean }
 
-Name an atomic function file with a name that doesn't match its exported function
-```typescript
-// helpers.ts — wrong: generic name instead of function name
-export default function assignElement(target: Element, source: Partial<Element>) {
-  // ...
-}
-
-// utils.ts — wrong: generic name instead of function name
-export default function formatCurrency(value: number) {
-  // ...
-}
-```
-
-Provide multiple unrelated exports from a file meant for a single domain
-```typescript
-export default debounce;
-export const throttle = () => {};
-export const logger = () => {};
-```
-
-Export objects of different types or shapes from the same file
-```typescript
-export const transformer = (value: string) => {};
-export const reducer = (map: string[]) => {};
-class ABC {}
-export { ABC };
+const MenuContext = createContext<MenuContextValue | null>(null);
+export const useMenuContext = () => useContext(MenuContext);
+export default MenuContext;
 ```
 
 ---
@@ -488,7 +460,7 @@ Use `paths` in `tsconfig.json` as a substitute for subpath imports — it's a ma
 Reach across domains into individual files — cross-domain imports go through the domain's barrel: behind the `#` alias in an application, via a relative path to the barrel in a distributable package
 ```typescript
 // Bad: bypasses the barrel, couples to internal file structure
-import { PragmaError } from "../../error/PragmaError.js";
+import PragmaError from "../../error/PragmaError.js";
 
 // Good (application): the alias points at the barrel
 import { PragmaError } from "#error";
@@ -500,10 +472,38 @@ import { PragmaError } from "../error/index.js";
 Import specific files through the `#` alias — go through the barrel instead
 ```typescript
 // Bad: bypasses the barrel, couples to internal file structure
-import { readConfig } from "#config/readConfig.js";
+import readConfig from "#config/readConfig.js";
 
 // Good: import through the barrel
 import { readConfig } from "#config";
+```
+
+---
+
+## Group large shared lib/ by domain
+
+**Identifier:** `cs:packaging.library.concern_grouping`
+
+Keep small `src/lib/` folders flat (`cs:packaging.library.structure`). When a shared `src/lib/` grows large, group non-UI modules into barrel-sealed supporting subdomains (such as `i18n/`, `routing/`, `auth/`) beside `blocks/` rather than technical-layer catch-all buckets (`runtime/`, `support/`, `helpers/`), and re-export explicitly by name from `src/lib/index.ts`.
+
+### Do
+
+Group large shared `lib/` surfaces by supporting subdomain, each with its own barrel and explicit root exports
+```
+src/lib/
+├── blocks/        # shared UI blocks
+├── i18n/          # supporting subdomain (barrel-sealed)
+├── routing/       # supporting subdomain (barrel-sealed)
+└── index.ts       # explicit named exports (never export *)
+```
+
+### Don't
+
+Split a small `lib/` prematurely, group into catch-all technical buckets, or use `export *`
+```
+# Bad: technical junk-drawer buckets and wildcard re-export
+src/lib/runtime/ · src/lib/support/ · src/lib/helpers/
+export * from "./support/index.js";
 ```
 
 ---
@@ -512,97 +512,23 @@ import { readConfig } from "#config";
 
 **Identifier:** `cs:packaging.library.structure`
 
-Library packages export reusable code (components, utilities, hooks, types) for consumption by other packages. They must organize their exportable code in a `src/lib/` folder and re-export through a root barrel. This convention ensures consistency across the monorepo and clearly separates public API code from non-exported concerns like storybook configuration or test utilities. Each domain folder within `lib/` must have its own barrel (`index.ts`).
+A library keeps its exported code in `src/lib/`, with a barrel in each domain folder, re-exported through the root barrel. Except: an `@experimental` `./testing` subpath.
 
 ### Do
 
-Recognise a library package by its `package.json` signals — `main`/`exports` field, publishable, no `bin`
-```json
-{
-  "name": "@scope/design-system",
-  "main": "./dist/index.js",
-  "exports": { ".": "./dist/index.js" }
-}
+Keep exported code in `src/lib/`, behind barrels
 ```
-
-Place all reusable/exportable code in `src/lib/`, with a barrel in each domain folder
-```
-packages/my-package/
-├── src/
-│   ├── lib/
-│   │   ├── Button/
-│   │   │   ├── Button.tsx
-│   │   │   ├── Button.test.tsx
-│   │   │   ├── types.ts
-│   │   │   └── index.ts       # Barrel: exports Button public API
-│   │   ├── hooks/
-│   │   │   ├── useToggle.ts
-│   │   │   └── index.ts       # Barrel: exports hooks
-│   │   ├── types/
-│   │   │   └── index.ts       # Barrel: exports shared types
-│   │   └── index.ts           # Barrel: lib public API
-│   ├── storybook/             # Storybook-specific files (not exported)
-│   └── index.ts               # Re-exports from lib
-└── package.json
-```
-
-Re-export from the lib folder in the package entry point
-```typescript
-// src/index.ts
-export * from "./lib/index.js";
-```
-
-Use the lib barrel to compose the package's public API from domain barrels
-```typescript
-// src/lib/index.ts
-export * from "./Button/index.js";
-export * from "./hooks/index.js";
-export type * from "./types/index.js";
+src/lib/hooks/index.ts  # domain barrel
+src/lib/index.ts        # lib barrel
+src/index.ts            # root barrel
 ```
 
 ### Don't
 
-Use alternative folder names like `ui`, `components`, or `utils` for exportable code at the package level
+Export code from outside `src/lib/`, or leave a domain folder without a barrel
 ```
-// Bad: Using 'ui' instead of 'lib'
-packages/my-package/
-├── src/
-│   ├── ui/              # Wrong: should be 'lib'
-│   │   └── Button/
-│   └── index.ts
-```
-
-Mix exportable and non-exportable code at the same level
-```
-// Bad: Mixing concerns
-packages/my-package/
-├── src/
-│   ├── Button/          # Component mixed with...
-│   ├── storybook/       # ...non-exportable storybook config
-│   └── test-utils/      # ...and test utilities
-```
-
-Create deeply nested lib-like structures; keep lib at the top level of src
-```
-// Bad: Nested lib folders
-packages/my-package/
-├── src/
-│   ├── features/
-│   │   └── lib/         # Wrong: lib should be at src level
-```
-
-Omit barrels from domain folders within lib
-```
-// Bad: no barrels — consumers must know individual file paths
-packages/my-package/
-├── src/
-│   ├── lib/
-│   │   ├── Button/
-│   │   │   ├── Button.tsx
-│   │   │   └── types.ts    # No index.ts — fragile imports
-│   │   ├── hooks/
-│   │   │   └── useToggle.ts # No index.ts
-│   │   └── index.ts
+src/components/Button.tsx   # Bad: exported from outside src/lib/
+src/lib/hooks/useToggle.ts  # Bad: hooks/ has no barrel
 ```
 
 ---
@@ -703,76 +629,34 @@ npm warn EBADENGINE }
 
 **Identifier:** `cs:packaging.naming.single_export_file`
 
-Files that contain a single export must be named after that export. This applies to functions, classes, types, constants, and any other single-export module. The file name must match the exported identifier exactly, preserving its casing (camelCase for functions/variables, PascalCase for classes/types/components).
+A file is named after its export, in its casing: `isAccepted.ts`, `EventEmitter.ts`. Except: `index.ts`, `types.ts`, `constants.ts`, `testing/fixtures.ts` and the files a tool loads keep their names; a family file is named after its family.
 
 ### Do
 
-Name files after the single function they export
+Name the file after its export, or after its family
 ```typescript
 // isAccepted.ts
-export const isAccepted = (status: string): boolean => {
-  return status === "accepted";
-};
+export default function isAccepted(status: string): boolean { /* ... */ }
 
-// formatCurrency.ts
-export default function formatCurrency(value: number): string {
-  return `$${value.toFixed(2)}`;
-}
-```
-
-Name files after the single type or interface they export
-```typescript
-// ConnectionConfig.ts
-export interface ConnectionConfig {
-  host: string;
-  port: number;
-}
-
-// UserRole.ts
-export type UserRole = "admin" | "editor" | "viewer";
-```
-
-Name files after the single class they export
-```typescript
 // EventEmitter.ts
-export class EventEmitter {
-  // ...
-}
-```
+export default class EventEmitter { /* ... */ }
 
-Name files after the single constant they export
-```typescript
-// DEFAULT_TIMEOUT.ts
-export const DEFAULT_TIMEOUT = 5000;
+// formatters.ts
+export const formatName = (value: User): string => { /* ... */ };
 ```
 
 ### Don't
 
-Use generic names like `helpers.ts`, `utils.ts`, or `types.ts` for files with a single export
+Name the file generically, by its domain, or in another casing
 ```typescript
-// helpers.ts — wrong: should be isAccepted.ts
-export const isAccepted = (status: string): boolean => {
-  return status === "accepted";
-};
+// helpers.ts: should be isAccepted.ts
+export default function isAccepted(status: string): boolean { /* ... */ }
 
-// utils.ts — wrong: should be formatCurrency.ts
-export default function formatCurrency(value: number): string {
-  return `$${value.toFixed(2)}`;
-}
-```
+// network.ts: should be ConnectionConfig.ts
+export default class ConnectionConfig { /* ... */ }
 
-Use names that describe the domain instead of the export
-```typescript
-// validation.ts — wrong: should be isAccepted.ts
-export const isAccepted = (status: string): boolean => {
-  return status === "accepted";
-};
-
-// network.ts — wrong: should be ConnectionConfig.ts
-export interface ConnectionConfig {
-  host: string;
-  port: number;
-}
+// eventEmitter.ts: should be EventEmitter.ts
+export default class EventEmitter { /* ... */ }
 ```
 
 ---

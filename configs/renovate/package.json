@@ -1,6 +1,6 @@
 {
   "name": "@canonical/renovate-config",
-  "version": "0.45.0",
+  "version": "0.52.0",
   "description": "Shared Renovate configuration for Canonical monorepos. Provides batching families, weekly schedule, and devDep automerge.",
   "license": "GPL-3.0",
   "publishConfig": {
@@ -28,7 +28,7 @@
     "test": "bun run check:renovate"
   },
   "devDependencies": {
-    "renovate": "44.222.5"
+    "renovate": "44.257.9"
   },
   "renovate-config": {
     "default": {

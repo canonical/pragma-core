@@ -1,0 +1,14 @@
+name: Publish the packages
+description: Publishes every public package whose manifest version the registry does not have yet.
+inputs:
+  version:
+    description: "The released version number (without tag prefix)."
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Publish the versions the registry lacks
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: '"$GITHUB_ACTION_PATH/publish.sh" "$VERSION"'

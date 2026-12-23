@@ -1,0 +1,9 @@
+@prefix ds: <https://ds.canonical.com/>.
+@prefix anatomy: <https://anatomy.canonical.com/>.
+@prefix dt: <https://dt.canonical.com/>.
+
+ds:global.modifier.less a ds:ModeModifier;
+    ds:name "Less";
+    ds:summary "";
+    ds:sort 3.0;
+    ds:modifierFamily ds:global.modifier_family.contrast.

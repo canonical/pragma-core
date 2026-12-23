@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "settings",
+  "title": "Settings",
+  "file": "settings.html",
+  "rank": 40,
+  "kind": "shared",
+  "purpose": "What people can change, who controls each choice and how defaults apply.",
+  "filledFrom": "Preferences, policy and observed choices",
+  "empty": {
+    "headline": "No settings yet.",
+    "until": "Try a choice that two people would make differently."
+  }
+}

@@ -3,4 +3,5 @@
 @prefix dt: <https://dt.canonical.com/>.
 
 ds:apps_notary a ds:Tier;
-    ds:name "Apps/Notary".
+    ds:name "Apps/Notary";
+    ds:sort 3.0.

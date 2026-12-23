@@ -20,11 +20,15 @@
  * @param baseTokens  - Base-resolution token map (from `resolver.apply({})`)
  * @param overlayTokens - Context-resolution token map
  * @param prefix    - CSS variable prefix (default: "modifier"). Use "surface" for surface layers.
- * @param selectorOverride - Selector to use instead of `.{context}`.
+ * @param selectorOverride - Selector to use instead of the context's kebab-case class.
  * @returns A `ModifierContext` with computed declarations.
  */
 import createDeclaration from "../css-ast/createDeclaration.js";
-import { convertTokenIdToCssVar, prefixVar } from "../naming.js";
+import {
+  convertContextToClassSelector,
+  convertTokenIdToCssVar,
+  prefixVar,
+} from "../naming.js";
 import type { ModifierContext, OverlayToken } from "./types.js";
 
 /**
@@ -93,7 +97,7 @@ export default function computeModifierContext(
   return {
     family,
     context,
-    selector: selectorOverride ?? `.${context}`,
+    selector: selectorOverride ?? convertContextToClassSelector(context),
     declarations,
   };
 }

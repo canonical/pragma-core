@@ -75,7 +75,7 @@ function findTokenFiles(dir: string): string[] {
 
 function compile(schemaFile: string): ValidateFunction {
   const ajv = new Ajv({ allErrors: true, strict: false });
-  addFormats(ajv);
+  addFormats.default(ajv);
   return ajv.compile(readJson(join(SCHEMA_DIR, schemaFile)) as object);
 }
 
@@ -92,7 +92,7 @@ describe("DTCG conformance", () => {
     // The subject is the directory, never a list — a file added without being
     // registered anywhere is still measured. Asserting a floor stops an empty
     // or mis-rooted walk from making every case below pass vacuously.
-    expect(tokenFiles.length).toBe(46);
+    expect(tokenFiles.length).toBe(45);
   });
 
   it("the resolver document validates", () => {

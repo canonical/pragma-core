@@ -1,0 +1,26 @@
+/* Local overrides go below the offline defaults. */
+@layer fallback {
+  body {
+    margin: 0;
+    font:
+      1rem / 1.5 system-ui,
+      sans-serif;
+    overflow-wrap: anywhere;
+  }
+  main {
+    padding: 1rem;
+  }
+  nav,
+  desk-menu:not(:defined) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1rem;
+  }
+  img {
+    max-width: 100%;
+  }
+  pre {
+    overflow: auto;
+  }
+}

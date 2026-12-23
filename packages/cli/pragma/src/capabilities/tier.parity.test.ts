@@ -11,16 +11,21 @@
  * "did you mean?" suggestions like every declared lookup.
  */
 
+import type {
+  LookupOutput,
+  PackPage,
+  PragmaRuntime,
+  VerbSpec,
+} from "@canonical/prism-cli/testing";
+import {
+  buildFixtureRuntime,
+  compilePack,
+  DEFAULT_PREFIX_MAP,
+  declaredStories,
+  distributionSource,
+  verbKey,
+} from "@canonical/prism-cli/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compilePack } from "../kernel/packs/compile.js";
-import type { LookupOutput } from "../kernel/packs/resolveEntity.js";
-import type { PackPage } from "../kernel/packs/types.js";
-import { verbKey } from "../kernel/packs/uniqueness.js";
-import { DEFAULT_PREFIX_MAP } from "../kernel/render/prefixes.js";
-import type { PragmaRuntime } from "../kernel/runtime/types.js";
-import type { VerbSpec } from "../kernel/spec/types.js";
-import { buildFixtureRuntime } from "../testing/helpers/packRuntime.js";
-import { declaredStories } from "./distribution.js";
 
 const tierPack = declaredStories.get("tier");
 if (!tierPack) {
@@ -55,7 +60,12 @@ ds:modal a ds:Component ; ds:name "Modal" ; ds:tier ds:global .
 ds:lxdPanel a ds:Component ; ds:name "LXD Panel" ; ds:tier ds:apps_lxd .
 `;
 
-const verbs = () => compilePack(tierPack, "pragma.conf.ts", DEFAULT_PREFIX_MAP);
+const verbs = () =>
+  compilePack(
+    tierPack,
+    distributionSource("pragma.conf.ts"),
+    DEFAULT_PREFIX_MAP,
+  );
 const verb = (label: string) =>
   verbs().find((v) => verbKey(v.path) === `tier ${label}`) as VerbSpec;
 

@@ -9,7 +9,9 @@
       "uiBlockTypes": "grid-bahkR65Cvp",
       "tiers": "grid-KdW0T6RE3B",
       "modifierFamilies": "grid-2diO06C-8N",
+      "modifierTypes": "grid-NFLQ8HhJyQ",
       "modifiers": "grid-aygAVqOfFj",
+      "states": "grid-oHzt4EcDU8",
       "properties": "grid-20chnVyhaz",
       "tags": "grid-lWjILO8uln",
       "tagCategories": "grid-FhqOiepLOs",
@@ -62,7 +64,7 @@
               "table": "properties",
               "class": "ds:Property",
               "properties": {
-                "property name": "ds:name",
+                "name": "ds:name",
                 "type": "ds:propertyType",
                 "summary": "ds:summary",
                 "optional": "ds:optional",
@@ -109,7 +111,11 @@
       "tiers": {
         "@context": {
           "ds": "https://ds.canonical.com/",
-          "name": "ds:name"
+          "name": "ds:name",
+          "sort": {
+            "@id": "ds:sort",
+            "@type": "http://www.w3.org/2001/XMLSchema#decimal"
+          }
         },
         "class": "ds:Tier",
         "uriTemplate": "{uri}",
@@ -129,6 +135,14 @@
           "tier": {
             "@id": "ds:tier",
             "@type": "@id"
+          },
+          "modifier_type": {
+            "@id": "ds:modifierType",
+            "@type": "@id"
+          },
+          "sort": {
+            "@id": "ds:sort",
+            "@type": "http://www.w3.org/2001/XMLSchema#decimal"
           }
         },
         "class": "ds:ModifierFamily",
@@ -149,9 +163,38 @@
           "family": {
             "@id": "ds:modifierFamily",
             "@type": "@id"
+          },
+          "sort": {
+            "@id": "ds:sort",
+            "@type": "http://www.w3.org/2001/XMLSchema#decimal"
           }
         },
-        "class": "ds:Modifier",
+        "class": "{modifier_type}",
+        "classFallback": "ds:Modifier",
+        "uriTemplate": "{uri}",
+        "rowFilter": {
+          "nonEmpty": [
+            {
+              "column": "name"
+            }
+          ]
+        }
+      },
+      "states": {
+        "@context": {
+          "ds": "https://ds.canonical.com/",
+          "name": "ds:name",
+          "summary": "ds:summary",
+          "tier": {
+            "@id": "ds:tier",
+            "@type": "@id"
+          },
+          "sort": {
+            "@id": "ds:sort",
+            "@type": "http://www.w3.org/2001/XMLSchema#decimal"
+          }
+        },
+        "class": "ds:State",
         "uriTemplate": "{uri}",
         "rowFilter": {
           "nonEmpty": [
@@ -164,20 +207,20 @@
       "tags": {
         "@context": {
           "ds": "https://ds.canonical.com/",
-          "Name": "ds:name",
-          "Category": {
+          "name": "ds:name",
+          "category": {
             "@id": "ds:category",
             "@type": "@id"
           },
-          "When to apply": "ds:whenToApply",
-          "When to remove": "ds:whenToRemove"
+          "when_to_apply": "ds:whenToApply",
+          "when_to_remove": "ds:whenToRemove"
         },
         "class": "ds:Tag",
-        "uriTemplate": "ds:tag.{Name}",
+        "uriTemplate": "ds:tag.{name}",
         "rowFilter": {
           "nonEmpty": [
             {
-              "column": "Name"
+              "column": "name"
             }
           ]
         }
@@ -185,14 +228,18 @@
       "tagCategories": {
         "@context": {
           "ds": "https://ds.canonical.com/",
-          "Category": "ds:name"
+          "name": "ds:name",
+          "sort": {
+            "@id": "ds:sort",
+            "@type": "http://www.w3.org/2001/XMLSchema#decimal"
+          }
         },
         "class": "ds:TagCategory",
-        "uriTemplate": "ds:tagcategory.{Category}",
+        "uriTemplate": "ds:tagcategory.{name}",
         "rowFilter": {
           "nonEmpty": [
             {
-              "column": "Category"
+              "column": "name"
             }
           ]
         }
@@ -203,7 +250,6 @@
           "name": "ds:name",
           "summary": "ds:summary",
           "content": "ds:content",
-          "known edge cases": "ds:knownEdgeCases",
           "type": {
             "@id": "ds:conceptType",
             "@type": "@id"
@@ -230,15 +276,19 @@
       "conceptTypes": {
         "@context": {
           "ds": "https://ds.canonical.com/",
-          "Name": "ds:name",
-          "Notes": "ds:summary"
+          "name": "ds:name",
+          "notes": "ds:summary",
+          "sort": {
+            "@id": "ds:sort",
+            "@type": "http://www.w3.org/2001/XMLSchema#decimal"
+          }
         },
         "class": "ds:ConceptType",
-        "uriTemplate": "ds:concepttype.{Name}",
+        "uriTemplate": "ds:concepttype.{name}",
         "rowFilter": {
           "nonEmpty": [
             {
-              "column": "Name"
+              "column": "name"
             }
           ]
         }
@@ -261,25 +311,29 @@
         "uriTemplate": "{uri}",
         "keyColumn": "name"
       },
+      "modifierTypes": {
+        "uriTemplate": "ds:{id}",
+        "keyColumn": "id"
+      },
       "modifiers": {
         "uriTemplate": "{uri}",
         "keyColumn": "name"
       },
       "tags": {
-        "uriTemplate": "ds:tag.{Name}",
-        "keyColumn": "Name"
+        "uriTemplate": "ds:tag.{name}",
+        "keyColumn": "name"
       },
       "tagCategories": {
-        "uriTemplate": "ds:tagcategory.{Category}",
-        "keyColumn": "Category"
+        "uriTemplate": "ds:tagcategory.{name}",
+        "keyColumn": "name"
       },
       "concepts": {
         "uriTemplate": "ds:concept.{name}",
         "keyColumn": "name"
       },
       "conceptTypes": {
-        "uriTemplate": "ds:concepttype.{Name}",
-        "keyColumn": "Name"
+        "uriTemplate": "ds:concepttype.{name}",
+        "keyColumn": "name"
       }
     }
   }

@@ -135,7 +135,8 @@ describe("InstancesPage", () => {
 
       await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
       expect(
-        screen.getByRole("button", { name: "Show details of web-03" }),
+        // The panel closes before React commits the new row, so wait for the row.
+        await screen.findByRole("button", { name: "Show details of web-03" }),
       ).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("7");
     });

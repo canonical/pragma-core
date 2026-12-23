@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "frames",
+  "title": "Frames",
+  "file": "frames.html",
+  "rank": 60,
+  "kind": "shared",
+  "purpose": "Views and states shown as stills, comparisons or playable interactions.",
+  "filledFrom": "Product examples, journeys and design decisions",
+  "empty": {
+    "headline": "No frames yet.",
+    "until": "Choose a moment to inspect or an interaction to play through."
+  }
+}

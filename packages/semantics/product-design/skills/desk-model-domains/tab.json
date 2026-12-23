@@ -1,0 +1,14 @@
+{
+  "$schema": "../desk-assemble/tab.schema.json",
+  "id": "domain",
+  "title": "Domain",
+  "file": "domain.html",
+  "rank": 30,
+  "kind": "shared",
+  "purpose": "What exists in the product, how it changes and where people encounter it.",
+  "filledFrom": "Product vocabulary, behaviour and example journeys",
+  "empty": {
+    "headline": "No model yet.",
+    "until": "What has an identity of its own and what can change independently?"
+  }
+}

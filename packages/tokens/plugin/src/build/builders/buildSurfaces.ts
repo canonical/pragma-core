@@ -9,6 +9,7 @@ import {
   computeModifierContext,
 } from "../../modifiers/index.js";
 import type { OverlayToken } from "../../modifiers/types.js";
+import { formatModifierFile } from "../../naming.js";
 import { HEADER } from "../constants/header.js";
 import { SURFACE_SELECTOR_MAP } from "../constants/surfaceSelectorMap.js";
 import type EmittedPropertyRegistry from "../emittedPropertyRegistry.js";
@@ -22,7 +23,7 @@ import buildDescriptionLookup from "./buildDescriptionLookup.js";
  * A reset is synthesised from the profile rather than read from a source file,
  * so it has no entry in the source's description lookup — and with the layer1
  * and modal files reduced to headers, that is every one of their variables.
- * Left alone, the 15 shared `--surface-*` artifact entries lose the
+ * Left alone, the 16 shared `--surface-*` artifact entries lose the
  * descriptions they had, because the first context written wins and layer1 is
  * written first. The value is `var(--x)`, and `--x` is a token we hold.
  */
@@ -206,7 +207,7 @@ export default function buildSurfaces(
         type: "color",
         tier: "semantic",
         visibility: "internal",
-        cssOutputFile: "modifiers.surfaces.css",
+        cssOutputFile: formatModifierFile("surface"),
         derivedFrom: declaration.value.replace(/^var\(/, "").replace(/\)$/, ""),
         derivation: "channel-surface",
         description:
@@ -217,5 +218,8 @@ export default function buildSurfaces(
   }
 
   const wrapped = wrapInLayer(layers.surfaces, allNodes);
-  outputFile("modifiers.surfaces.css", `${HEADER}\n${printRules(wrapped)}\n`);
+  outputFile(
+    formatModifierFile("surface"),
+    `${HEADER}\n${printRules(wrapped)}\n`,
+  );
 }
