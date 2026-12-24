@@ -1,0 +1,4 @@
+StartsWithAsk (lib/types.d.ts) <- .: InferQueryResult
+StartsWithConstruct (lib/types.d.ts) <- .: InferQueryResult
+StartsWithSelect (lib/types.d.ts) <- .: InferQueryResult
+StripPrefixes (lib/types.d.ts) <- .: InferQueryResult

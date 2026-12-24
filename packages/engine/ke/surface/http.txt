@@ -1,0 +1,7 @@
+type SparqlHandlerOptions
+  export interface SparqlHandlerOptions {
+      cors?: boolean;
+      maxQueryLength?: number;
+  }
+createSparqlHandler
+  export default function createSparqlHandler(store: Store, options?: SparqlHandlerOptions): (request: Request) => Promise<Response>;

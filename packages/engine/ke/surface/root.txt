@@ -1,0 +1,263 @@
+type AskResult
+  export interface AskResult {
+      type: "ask";
+      result: boolean;
+  }
+type Binding
+  export type Binding = Record<string, string>;
+type ConstraintDescription
+  export interface ConstraintDescription {
+      component: string;
+      severity: string;
+      parameters: Record<string, Term[]>;
+      shapes: string[];
+  }
+type ConstructResult
+  export interface ConstructResult {
+      type: "construct";
+      triples: Triple[];
+      quads: Quad[];
+  }
+DEFINITIONS_GRAPH
+  export declare const DEFINITIONS_GRAPH = "urn:ke:definitions";
+type DescribeShapesOptions
+  export interface DescribeShapesOptions {
+      profile?: ShaclProfileName;
+      graph?: string;
+  }
+type GraphName
+  export type GraphName = string & {
+      [GraphNameBrand]: true;
+  };
+type InferQueryResult
+  export type InferQueryResult<Q extends string> = StartsWithSelect<StripPrefixes<Q>> extends true ? SelectResult : StartsWithConstruct<StripPrefixes<Q>> extends true ? ConstructResult : StartsWithAsk<StripPrefixes<Q>> extends true ? AskResult : QueryResult;
+type InlineSource
+  export interface InlineSource {
+      content: string;
+      format?: RdfFormat;
+      graph?: string;
+      path?: string;
+      trusted?: boolean;
+      patterns?: never;
+  }
+type PrefixMap
+  export type PrefixMap = Record<string, string>;
+type PropertyGroupDescription
+  export interface PropertyGroupDescription {
+      key: string;
+      id: string;
+      term: Term;
+      labels: Term[];
+      order?: number;
+  }
+type Quad
+  export interface Quad {
+      subject: Term;
+      predicate: Term;
+      object: Term;
+  }
+type QueryResult
+  export type QueryResult = SelectResult | ConstructResult | AskResult;
+type RdfFormat
+  export type RdfFormat = "turtle" | "ntriples" | "nquads" | "rdfxml";
+type ResultDescription
+  export interface ResultDescription {
+      thing: string;
+      property?: string;
+      message: string;
+  }
+type SPARQL
+  export type SPARQL<Q extends string = string> = Q & {
+      [SPARQLBrand]: true;
+  };
+type SelectResult
+  export interface SelectResult {
+      type: "select";
+      variables: string[];
+      bindings: Binding[];
+      termBindings: TermBinding[];
+  }
+type ShaclPath
+  export type ShaclPath = {
+      readonly kind: "predicate";
+      readonly iri: string;
+  } | {
+      readonly kind: "inverse";
+      readonly path: ShaclPath;
+  } | {
+      readonly kind: "sequence";
+      readonly paths: readonly ShaclPath[];
+  } | {
+      readonly kind: "alternative";
+      readonly paths: readonly ShaclPath[];
+  } | {
+      readonly kind: "zeroOrMore";
+      readonly path: ShaclPath;
+  } | {
+      readonly kind: "oneOrMore";
+      readonly path: ShaclPath;
+  } | {
+      readonly kind: "zeroOrOne";
+      readonly path: ShaclPath;
+  };
+type ShaclProfileName
+  export type ShaclProfileName = "shacl-1.2" | "shacl-1.0";
+type ShapeDescription
+  export interface ShapeDescription {
+      key: string;
+      term: Term;
+      id: string;
+      path?: ShaclPath;
+      targets: ShapeTarget[];
+      properties: string[];
+      conditions: string[];
+      deactivated: boolean;
+      severity: string;
+      constraints: ConstraintDescription[];
+      names: Term[];
+      descriptions: Term[];
+      order?: number;
+      group?: string;
+      defaultValues: Term[];
+      values: Term[];
+  }
+type ShapeTarget
+  export type ShapeTarget = {
+      kind: "node";
+      node: Term;
+  } | {
+      kind: "class";
+      class: string;
+  } | {
+      kind: "subjectsOf";
+      predicate: string;
+  } | {
+      kind: "objectsOf";
+      predicate: string;
+  } | {
+      kind: "where";
+      shape: string;
+  } | {
+      kind: "explicit";
+      shape: string;
+  };
+type ShapesDescription
+  export interface ShapesDescription {
+      profile: ShaclProfileName;
+      shapes: ShapeDescription[];
+      groups: PropertyGroupDescription[];
+  }
+type SourceConfig
+  export interface SourceConfig {
+      patterns: string[];
+      graph?: string;
+      format?: RdfFormat;
+      content?: never;
+      trusted?: never;
+  }
+type SourceSpec
+  export type SourceSpec = string | SourceConfig | InlineSource;
+type Store
+  export type Store = StoreMembers & StoreValidation;
+type StoreConfig
+  export interface StoreConfig {
+      sources: SourceSpec[];
+      prefixes?: PrefixMap;
+      cwd?: string;
+      validation?: ValidationMode;
+  }
+type StoreMembers
+  export interface StoreMembers {
+      query<Q extends string>(sparql: SPARQL<Q>): Promise<InferQueryResult<Q>>;
+      serialize(): string;
+      readonly size: number;
+      readonly prefixes: Readonly<PrefixMap>;
+      validate(options?: ValidateOptions): Promise<ValidationReport>;
+      describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
+      [Symbol.dispose](): void;
+  }
+type StoreValidation
+  export type StoreValidation = {
+      readonly validationMode: "off";
+      readonly validation: undefined;
+  } | {
+      readonly validationMode: Exclude<ValidationMode, "off">;
+      readonly validation: ValidationReport;
+  };
+type Term
+  export type Term = {
+      readonly termType: "NamedNode";
+      readonly value: string;
+  } | {
+      readonly termType: "BlankNode";
+      readonly value: string;
+  } | {
+      readonly termType: "Literal";
+      readonly value: string;
+      readonly datatype?: string;
+      readonly language?: string;
+      readonly direction?: "ltr" | "rtl";
+  };
+type TermBinding
+  export type TermBinding = Record<string, Term>;
+type Triple
+  export interface Triple {
+      subject: string;
+      predicate: string;
+      object: string;
+  }
+type URI
+  export type URI = string & {
+      [URIBrand]: true;
+  };
+VALIDATION_GRAPH
+  export declare const VALIDATION_GRAPH = "urn:ke:validation";
+type ValidateOptions
+  export interface ValidateOptions {
+      shapes?: SourceSpec[];
+      profile?: ShaclProfileName;
+      focus?: string[];
+      conformanceDisallows?: string[];
+  }
+type ValidationMode
+  export type ValidationMode = "off" | "report" | "enforce";
+type ValidationReport
+  export interface ValidationReport {
+      readonly conforms: boolean;
+      readonly results: readonly ValidationResult[];
+      readonly profile: ShaclProfileName;
+      readonly conformanceDisallows?: readonly string[];
+      readonly error?: string;
+  }
+type ValidationResult
+  export interface ValidationResult {
+      readonly focus: Term;
+      readonly path?: ShaclPath;
+      readonly value?: Term;
+      readonly component: string;
+      readonly severity: string;
+      readonly sourceShape: Term;
+      readonly sourceShapeId: string;
+      readonly id?: string;
+      readonly sourceConstraint?: Term;
+      readonly messages: readonly Term[];
+  }
+createNamespace
+  export default function createNamespace<NS extends string>(ns: NS): <T extends string>(term: T) => URI;
+createStore
+  export default function createStore(config: StoreConfig): Promise<Store>;
+describeValidationResult
+  export default function describeValidationResult(result: ValidationResult, options?: {
+      prefixes?: PrefixMap;
+      lang?: string;
+  }): ResultDescription;
+escapeSparqlURI
+  export declare function escapeSparqlURI(value: URI): string;
+escapeSparqlValue
+  export declare function escapeSparqlValue(value: unknown): string;
+markAsURI
+  export declare function markAsURI(value: string): URI;
+sparql
+  export declare function sparql<Q extends string>(strings: TemplateStringsArray, ...values: unknown[]): SPARQL<Q>;
+validateIri
+  export default function validateIri(iri: string): void;
