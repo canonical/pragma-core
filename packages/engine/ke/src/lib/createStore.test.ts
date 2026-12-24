@@ -1058,6 +1058,7 @@ describe("On a platform without crypto.subtle", () => {
   // A browser page outside a secure context: Web Crypto is there, and its
   // digests are not.
   const { crypto } = globalThis;
+  const MISSING = "the platform has no crypto.subtle";
   const NAMED = `
 @prefix ex: <http://example.org/> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
@@ -1089,15 +1090,15 @@ ex:S a sh:NodeShape ; sh:targetNode ex:a ;
         validation: "report",
       });
       expect(store.validation).toMatchObject({ conforms: false, results: [] });
-      expect(store.validation?.error).toBeDefined();
+      expect(store.validation?.error).toContain(MISSING);
       expect(store.size).toBeGreaterThan(0);
     },
   );
 
   it("rejects a run by hand and a description that need the id of a blank shape", async () => {
     const store = await createStore({ sources: [{ content: BLANK }] });
-    await expect(store.validate()).rejects.toThrow(TypeError);
-    await expect(store.describeShapes()).rejects.toThrow(TypeError);
+    await expect(store.validate()).rejects.toThrow(MISSING);
+    await expect(store.describeShapes()).rejects.toThrow(MISSING);
   });
 });
 

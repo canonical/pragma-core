@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import digestSha256 from "./digestSha256.js";
 
 describe("digestSha256", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   // The example messages of the Secure Hash Standard (FIPS 180), with the
   // digests it publishes for them.
   it.each([
@@ -19,6 +23,16 @@ describe("digestSha256", () => {
     // The digest `sha256sum` gives the same text, written as UTF-8.
     expect(await digestSha256("Détails €")).toBe(
       "a6ce58683c0b70e2a61482c26f5bfe0e873611cdea23e39f2594019aae9da372",
+    );
+  });
+
+  it.each([
+    ["Web Crypto without crypto.subtle", {}],
+    ["no Web Crypto", undefined],
+  ])("says what is missing on a platform with %s", async (_what, crypto) => {
+    vi.stubGlobal("crypto", crypto);
+    await expect(digestSha256("abc")).rejects.toThrow(
+      "the platform has no crypto.subtle, which a browser gives only to a secure context (HTTPS or localhost)",
     );
   });
 });
