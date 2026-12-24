@@ -23,9 +23,13 @@ export default function createFetch(
     Observable.create<GraphQLResponse>((sink) => {
       const controller = new AbortController();
       const run = async (): Promise<void> => {
+        if (request.text === null) {
+          // A persisted operation has an id and no text to execute.
+          throw new Error(`The operation ${request.name} has no text.`);
+        }
         const result = await executeLocal({
           schema,
-          source: request.text ?? "",
+          source: request.text,
           variableValues: variables,
           contextValue: createContext(),
           abortSignal: controller.signal,

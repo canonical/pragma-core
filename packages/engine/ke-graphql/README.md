@@ -529,9 +529,13 @@ export default function createFetch(
     Observable.create<GraphQLResponse>((sink) => {
       const controller = new AbortController();
       const run = async (): Promise<void> => {
+        if (request.text === null) {
+          // A persisted operation has an id and no text to execute.
+          throw new Error(`The operation ${request.name} has no text.`);
+        }
         const result = await executeLocal({
           schema,
-          source: request.text ?? "",
+          source: request.text,
           variableValues: variables,
           contextValue: createContext(),
           abortSignal: controller.signal,
@@ -556,7 +560,7 @@ export default function createFetch(
 }
 ```
 
-The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the execution, which ends the payloads with an error; the function tests `signal.aborted` before it reports one. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts.
+The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the execution, which ends the payloads with an error; the function tests `signal.aborted` before it reports one. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts. An operation compiled without its text (a persisted one) is reported as an error: resolve its text first if you persist operations.
 
 ## Fast boot: the extraction artifact
 
