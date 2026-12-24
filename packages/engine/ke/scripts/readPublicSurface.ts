@@ -191,6 +191,13 @@ function renderAugmentations(augmentations: Augmentation[]): string {
  * one name (`export { x } from "<package>"`) or all of them
  * (`export * from "<package>"`).
  *
+ * The declarations are read through the compiler's programmatic entry points,
+ * which TypeScript 7 publishes only as `typescript/unstable/*`. A compiler
+ * update inside the range the package allows can therefore require a change
+ * here.
+ *
+ * `@canonical/ke-graphql` runs this function on itself, from this file.
+ *
  * @param packageDir - Absolute path of the package directory.
  * @returns File name to expected text, for every file of `surface/`.
  * @throws When `package.json` has no `exports` map, when
