@@ -80,21 +80,13 @@ const refusalOfRun = (
  * in another mode promises nothing, so it is never refused. A server logs
  * the message at boot and keeps serving the report; a command line prints
  * it and exits non-zero.
- *
- * @throws When the store says it enforces its shapes and holds no run,
- * which no store made by `createStore()` does: such an object is not served.
  */
 export default function storeRefusal(store: Store): StoreRefusal | undefined {
   if (store.validationMode !== "enforce") {
     return undefined;
   }
+  // A store that enforces its shapes holds its run: the type says so.
   const run = store.validation;
-  /* v8 ignore if -- unreachable: a store made by createStore() under "enforce" holds its run from the start */
-  if (run === undefined) {
-    throw new Error(
-      'ke-graphql: the store enforces its shapes and holds no validation run; a store made by createStore() with validation: "enforce" always holds one',
-    );
-  }
   let own = byRun.get(run);
   if (!own) {
     own = { refusal: refusalOfRun(run, store) };

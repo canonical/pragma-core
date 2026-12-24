@@ -63,7 +63,7 @@ Every schema carries `Query.validation: ValidationReport` and `EntityMeta.violat
 ```ts
 storeRefusal(store: Store): StoreRefusal | undefined
 ```
-Why a store made with `validation: "enforce"` is not served, or `undefined` when it is: its recorded run completed with no result at `sh:Violation`. A store in another mode is never refused. `StoreRefusal` is `{ reason, message, violations, details? }`, and `reason` is `"failed"` (the run could not complete) or `"violations"` (the run has a result at `sh:Violation`). The schema's own resolvers and `executeLocal` ask it for every operation that reads the store's data, and answer one error whose `extensions.code` is `STORE_NOT_CONFORMING`. A store that says it enforces its shapes and holds no run, which no store made by `createStore()` does, makes it throw.
+Why a store made with `validation: "enforce"` is not served, or `undefined` when it is: its recorded run completed with no result at `sh:Violation`. A store in another mode is never refused. `StoreRefusal` is `{ reason, message, violations, details? }`, and `reason` is `"failed"` (the run could not complete) or `"violations"` (the run has a result at `sh:Violation`). The schema's own resolvers and `executeLocal` ask it for every operation that reads the store's data, and answer one error whose `extensions.code` is `STORE_NOT_CONFORMING`. A store that enforces its shapes always holds its run, which the `Store` type states: checking the mode is enough.
 
 ---
 
