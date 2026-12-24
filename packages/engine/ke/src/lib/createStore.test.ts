@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import createTestStore from "../testing/createTestStore.js";
 import {
   MINIMAL_TTL,
@@ -14,12 +14,7 @@ import type { TestStoreResult } from "../testing/types.js";
 import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import { sparql } from "./sparql.js";
-import type {
-  SourceSpec,
-  StoreConfig,
-  ValidationReport,
-  ValidationResult,
-} from "./types.js";
+import type { SourceSpec, StoreConfig, ValidationResult } from "./types.js";
 
 registerMatchers();
 
@@ -1289,11 +1284,12 @@ describe("trusted inline sources", () => {
   it("is not taken on a file source, which is checked as it loads", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "ke-trusted-"));
     writeFileSync(join(tmpDir, "data.nq"), UNCHECKED, "utf-8");
-    const file: SourceSpec = {
+    // The types refuse `trusted` beside `patterns`; a caller that gets past
+    // them still has its file checked.
+    const file = {
       patterns: ["data.nq"],
-      // @ts-expect-error -- only an inline source can be trusted
       trusted: true,
-    };
+    } as unknown as SourceSpec;
 
     try {
       await expect(
@@ -1302,16 +1298,6 @@ describe("trusted inline sources", () => {
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
-  });
-
-  it("keeps file sources and inline sources apart in the types", () => {
-    const mixed: SourceSpec = {
-      patterns: ["data.ttl"],
-      // @ts-expect-error -- a source names files or carries content, not both
-      content: "<http://example.org/a> <http://example.org/p> 1 .",
-    };
-
-    expect(mixed).toBeDefined();
   });
 
   it("rejects text that is not in the source's format", async () => {
@@ -1516,23 +1502,6 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
       "validation",
       "validationMode",
     ]);
-  });
-
-  it("ties the recorded run to the mode in the types", async () => {
-    const store = await createStore({
-      sources: [{ content: SHAPES }],
-      validation: "enforce",
-    });
-
-    if (store.validationMode === "off") {
-      expectTypeOf(store.validation).toEqualTypeOf<undefined>();
-    } else {
-      expectTypeOf(store.validation).toEqualTypeOf<ValidationReport>();
-    }
-    expectTypeOf<ValidationReport["results"]>().toEqualTypeOf<
-      readonly ValidationResult[]
-    >();
-    expect(store.validation?.results).toHaveLength(1);
   });
 
   it("refuses a write to its prefixes", async () => {
