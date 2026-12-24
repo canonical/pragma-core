@@ -1,13 +1,13 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import {
   createStore,
   DEFINITIONS_GRAPH,
-  type SourceSpec,
+  type InlineSource,
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import {
   type CompilerResult,
   compile,
@@ -29,30 +29,21 @@ const DEFINITIONS: readonly string[] = [
   require.resolve("@canonical/code-standards/definitions/CodeStandard.ttl"),
 ].map((file) => dirname(file));
 
-/** Every Turtle file under a directory, sorted. */
-const turtleUnder = (dir: string): string[] =>
-  existsSync(dir)
-    ? readdirSync(dir)
-        .sort()
-        .flatMap((entry) => {
-          const path = join(dir, entry);
-          if (statSync(path).isDirectory()) return turtleUnder(path);
-          return path.endsWith(".ttl") ? [path] : [];
-        })
-    : [];
-
 /**
  * The definitions of every pack, loaded into the definitions graph so the
  * schema reads its classes and properties from them alone, and, unless
  * `data` is false, every pack's data.
  */
-const sources = (data = true, extra: string[] = []): SourceSpec[] => [
+const sources = (data = true, extra: string[] = []): InlineSource[] => [
   ...DEFINITIONS.flatMap((definitions) => [
-    ...turtleUnder(definitions).map((path) => ({
-      patterns: [path],
+    ...readSources({
+      patterns: ["**/*.ttl"],
+      cwd: definitions,
       graph: DEFINITIONS_GRAPH,
-    })),
-    ...(data ? turtleUnder(join(definitions, "..", "data")) : []),
+    }),
+    ...(data
+      ? readSources({ patterns: ["../data/**/*.ttl"], cwd: definitions })
+      : []),
   ]),
   ...extra.map((content) => ({ content })),
 ];
@@ -62,7 +53,11 @@ const sdlUnder = async (
   validation: ValidationMode,
   extra: string[] = [],
 ): Promise<string> => {
-  const each = await createStore({ sources: sources(true, extra), validation });
+  const each = await createStore({
+    engine: await loadEngine(),
+    sources: sources(true, extra),
+    validation,
+  });
   return (await compile(each)).sdl;
 };
 
@@ -71,7 +66,11 @@ describe("the packs' graph on a store that enforces its shapes", () => {
   let compiled: CompilerResult;
 
   beforeAll(async () => {
-    store = await createStore({ sources: sources(), validation: "enforce" });
+    store = await createStore({
+      engine: await loadEngine(),
+      sources: sources(),
+      validation: "enforce",
+    });
     compiled = await compile(store);
   }, 120_000);
 
