@@ -44,13 +44,11 @@ const boot = async (ttl: string) => {
 /** Wrap a store so SPARQL round-trips are countable. */
 const countingStore = (store: Store): { store: Store; count: () => number } => {
   let queries = 0;
-  // A class instance: its getters and methods do not spread, so the
-  // members a compile reads are passed on by name.
+  // A class instance: its fields spread (the prefixes, the mode and the
+  // run), its getters and methods do not, so the methods a compile calls
+  // are passed on by name.
   const wrapped: Store = {
     ...store,
-    prefixes: store.prefixes,
-    validation: store.validation,
-    validationMode: store.validationMode,
     describeShapes: (options) => store.describeShapes(options),
     query: ((q: SPARQL<string>) => {
       queries++;
