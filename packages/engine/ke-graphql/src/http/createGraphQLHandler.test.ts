@@ -696,6 +696,42 @@ describe("incremental delivery over HTTP", () => {
     expect(text).not.toContain("connection refused");
   });
 
+  it.each(["graphql17", "relay-legacy"] as const)(
+    "masks an error of the initial result on the %s streaming path",
+    async (incrementalFormat) => {
+      const schema = buildDeferSchema({
+        type: GraphQLString,
+        resolve: () => {
+          throw new Error("connection refused: db://secret@host");
+        },
+      });
+      const handler = createGraphQLHandler(schema, {
+        context: deferContext,
+        maskErrors: true,
+        incremental: true,
+        incrementalFormat,
+      });
+      // `leaf` fails in the initial result; the deferred fragment keeps the
+      // response a stream.
+      const response = await handler(
+        post(
+          {
+            query: `
+            query Q { root { leaf ... Later @defer(label: "later") } }
+            fragment Later on Inner { later: ok }
+          `,
+          },
+          { Accept: "multipart/mixed" },
+        ),
+      );
+      expect(response.headers.get("content-type")).toContain("multipart/mixed");
+      const text = await response.text();
+      expect(text).toContain('"later":"fine"');
+      expect(text).toContain("Internal server error");
+      expect(text).not.toContain("connection refused");
+    },
+  );
+
   it("returns 400 for a literal null JSON body instead of crashing", async () => {
     const { handler } = await setupHandler(MINIMAL_TTL);
     const response = await handler(

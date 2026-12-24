@@ -532,7 +532,9 @@ export default function createGraphQLHandler(
     // Run every streamed payload's errors through the same masking/formatting
     // as the non-streaming paths — masked internal errors must not leak on the
     // multipart path either (top-level errors, and per-entry errors in the
-    // graphql-v17 incremental/completed arrays).
+    // graphql-v17 incremental/completed arrays). The payloads are masked as
+    // graphql produces them, before any translation for Relay: masking reads
+    // the GraphQLError instances, which a translated payload need not carry.
     type ErrList = ReadonlyArray<GraphQLError | GraphQLFormattedError>;
     const maskList = (errors: ErrList): GraphQLFormattedError[] =>
       errors.map(formatExecutionError);
@@ -544,7 +546,7 @@ export default function createGraphQLHandler(
       );
     // Streamed payloads always carry errors/incremental/completed as arrays
     // when present (graphql-v17 / Relay payload shape).
-    const maskPayload = (payload: unknown): unknown => {
+    const maskPayload = <Payload extends object>(payload: Payload): Payload => {
       const p = payload as Record<string, unknown>;
       return {
         ...p,
@@ -559,20 +561,28 @@ export default function createGraphQLHandler(
         ...(p.completed
           ? { completed: maskEntries(p.completed as Record<string, unknown>[]) }
           : {}),
-      };
+      } as Payload;
+    };
+    const masked: IncrementalResults = {
+      initialResult: maskPayload(results.initialResult),
+      subsequentResults: (async function* () {
+        for await (const payload of results.subsequentResults) {
+          yield maskPayload(payload);
+        }
+      })(),
     };
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         try {
           if (format === "relay-legacy") {
-            for await (const payload of relayFormatAdapter(results)) {
-              controller.enqueue(encodePart(maskPayload(payload)));
+            for await (const payload of relayFormatAdapter(masked)) {
+              controller.enqueue(encodePart(payload));
             }
           } else {
-            controller.enqueue(encodePart(maskPayload(results.initialResult)));
-            for await (const payload of results.subsequentResults) {
-              controller.enqueue(encodePart(maskPayload(payload)));
+            controller.enqueue(encodePart(masked.initialResult));
+            for await (const payload of masked.subsequentResults) {
+              controller.enqueue(encodePart(payload));
             }
           }
           controller.enqueue(encoder.encode(`\r\n--${boundary}--\r\n`));
