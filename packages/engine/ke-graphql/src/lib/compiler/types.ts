@@ -241,7 +241,7 @@ export interface SchemaPluginOptions {
    * DataLoader cache scope. "request" (default): fresh caches per
    * createContext call. "process": LRU caches shared across contexts for the
    * lifetime of this CompilerResult — sound because a store does not change
-   * once it is made, and each store's validation run has caches of its own.
+   * once it is made, and each store has caches of its own.
    * Bounded (see processCacheSize) so enumeration can't grow them without
    * limit; failed batches are evicted, never memoized.
    */

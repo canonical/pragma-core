@@ -1,7 +1,7 @@
 // =============================================================================
 // What a store that enforces its shapes can rely on, case by case: an
 // entity served as a type is an instance of it, whatever IRI the client or
-// the data names; no cache outlives the validation run it was filled under;
+// the data names; no cache outlives the store it was filled from;
 // any execution of the schema is gated, not only executeLocal; the schema
 // reads its definitions, texts included, from the definitions graph alone;
 // the validator reads the definitions' shapes as they state them; and the
@@ -180,7 +180,7 @@ describe("an entity served as a type is an instance of it", () => {
   });
 });
 
-describe("no cache outlives the run it was filled under", () => {
+describe("no cache outlives the store it was filled from", () => {
   const FIRST = `${ONTOLOGY}
     ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
     ex:o1 a ex:Owner ; ex:oname "one" .`;
@@ -190,21 +190,24 @@ describe("no cache outlives the run it was filled under", () => {
   const LOOKUP =
     '{ thing(uri: "http://example.org/t") { uri owner { uri oname } } }';
 
-  it("serves one schema to two stores with process caches, each from its own graph", async () => {
-    const a = await fileStore(FIRST);
-    const b = await fileStore(SECOND);
-    const result = await compile(a.store, { loaderCache: "process" });
-    for (const [store, oname] of [
-      [a.store, "one"],
-      [b.store, "two"],
-      [a.store, "one"],
-      [b.store, "two"],
-    ] as const) {
-      expect((await run(result, store, LOOKUP)).data).toMatchObject({
-        thing: { owner: { oname } },
-      });
-    }
-  });
+  it.each(["enforce", "report", "off"] as const)(
+    "serves one schema to two stores with process caches, each from its own graph (validation %s)",
+    async (validation) => {
+      const a = await fileStore(FIRST, { validation });
+      const b = await fileStore(SECOND, { validation });
+      const result = await compile(a.store, { loaderCache: "process" });
+      for (const [store, oname] of [
+        [a.store, "one"],
+        [b.store, "two"],
+        [a.store, "one"],
+        [b.store, "two"],
+      ] as const) {
+        expect((await run(result, store, LOOKUP)).data).toMatchObject({
+          thing: { owner: { oname } },
+        });
+      }
+    },
+  );
 });
 
 describe("any execution of the schema is gated", () => {

@@ -1,4 +1,4 @@
-import type { SPARQL, Store, ValidationReport } from "@canonical/ke";
+import type { SPARQL, Store } from "@canonical/ke";
 import {
   createEntityLoader,
   createInverseLoader,
@@ -54,12 +54,12 @@ export default function createContextFactory(
 ): ContextFactory {
   // Process-lifetime loader caches (loaderCache "process"), bounded LRU
   // (hardening) so ID enumeration can't grow them without limit. They hold
-  // one graph: the one of the validation run of the store the latest
-  // context was made over. One schema may serve several stores, each with
-  // its own run: a context over a store with another run gets new caches,
-  // so nothing one store's graph filled them with is served for another. A
-  // lazy store (a Promise) gets request-scoped loaders: the run its context
-  // will serve is not known yet.
+  // one graph: the one of the store the latest context was made over. A
+  // store does not change once it is made, so the store itself names its
+  // graph. One schema may serve several stores: a context over another
+  // store gets new caches, so nothing one store's graph filled them with is
+  // served for another. A lazy store (a Promise) gets request-scoped
+  // loaders: the store its context will serve is not known yet.
   const cacheSize = options.processCacheSize ?? DEFAULT_PROCESS_CACHE_SIZE;
   const createCaches = () => ({
     entity: createBoundedCache<string, Promise<EntityValue | null>>(cacheSize),
@@ -68,13 +68,13 @@ export default function createContextFactory(
   });
   let current:
     | {
-        run: ValidationReport | undefined;
+        store: Store;
         caches: ReturnType<typeof createCaches>;
       }
     | undefined;
-  const cachesFor = (run: ValidationReport | undefined) => {
-    if (current === undefined || current.run !== run) {
-      current = { run, caches: createCaches() };
+  const cachesFor = (store: Store) => {
+    if (current === undefined || current.store !== store) {
+      current = { store, caches: createCaches() };
     }
     return current.caches;
   };
@@ -84,7 +84,7 @@ export default function createContextFactory(
       const resolved = store instanceof Promise ? undefined : store;
       const caches =
         options.loaderCache === "process" && resolved
-          ? cachesFor(resolved.validation)
+          ? cachesFor(resolved)
           : undefined;
       const context: CompilerContext = {
         // Replaced below: the loaders need the context they serve.
