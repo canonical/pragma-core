@@ -37,14 +37,17 @@ export interface OpenedPack {
  * @returns The opened pack.
  * @throws Error when the pack has no manifest, or its dump is missing or is
  *   not n-quads the store can load.
- * @note Impure — loads the store from the pack's dump.
+ * @note Impure — loads the store from the pack's dump, and removes a dump it
+ *   refuses so the next build replaces the pack.
  */
 export async function openPack(dir: string): Promise<OpenedPack> {
   const manifest = readManifest(dir);
   if (manifest === undefined) {
     throw new Error(`The pack at ${dir} is incomplete.`);
   }
-  const store = await loadPackStore(dir, manifest.prefixes);
+  const loaded = await loadPackStore(dir, manifest);
+  if ("refused" in loaded) throw new Error(loaded.refused);
+  const { store } = loaded;
   const compiled = compileFromExtraction(
     readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
     { loaderCache: "process", validationReport: false },

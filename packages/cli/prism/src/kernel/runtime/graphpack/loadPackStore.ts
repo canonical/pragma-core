@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createStore, type Store } from "@canonical/ke";
-import { DATA_FILE, DATA_FILE_SHA256 } from "./types.js";
+import discardPackData from "./discardPackData.js";
+import { DATA_FILE, DATA_FILE_SHA256, type Manifest } from "./types.js";
 
 /**
  * Read the checksum kept beside a pack's data file.
@@ -21,27 +22,40 @@ function readPackChecksum(dir: string): string | undefined {
 }
 
 /**
+ * What loading a pack's store came to: the store, or why the pack's data was
+ * refused and discarded.
+ */
+export type LoadedPackStore =
+  { readonly store: Store } | { readonly refused: string };
+
+/**
  * Make a store from a pack directory's data file. No Turtle is parsed: the
  * store holds what the file holds. Both readers of a pack (the session boot
  * and the serve worker) get their store here, so they agree on how the
- * checksum is used. It imports ke, so it is reached only behind a dynamic
- * import (a store boot), never on the storeless fast path.
+ * checksum is used and on what happens to data that cannot be served. It
+ * imports ke, so it is reached only behind a dynamic import (a store boot),
+ * never on the storeless fast path.
+ *
+ * Data that is refused is discarded. The completeness gate only looks at
+ * the size of the data file, so refused data left in place would be reused
+ * by the very rebuild the refusal recommends; without it the pack is
+ * incomplete, and the next build writes it.
  *
  * @param dir - The pack directory.
- * @param prefixes - The prefixes the pack was built with.
- * @returns The store.
- * @throws Error when `data.nq` is missing, or is not N-Quads the store can
- *   load.
+ * @param manifest - The pack's manifest, for the prefixes it was built with.
+ * @returns The store, or the reason `data.nq` was refused: it is missing, or
+ *   is not N-Quads the store can load.
  * @note Impure — reads the data file from disk and creates a store. It
- *   writes nothing: a pack directory is the same after a read as before it.
+ *   leaves a directory whose data it loads as it found it, and removes
+ *   `data.nq` and its checksum when it refuses them.
  */
 export default async function loadPackStore(
   dir: string,
-  prefixes: Readonly<Record<string, string>>,
-): Promise<Store> {
-  const nquads = readFileSync(join(dir, DATA_FILE), "utf-8");
+  manifest: Manifest,
+): Promise<LoadedPackStore> {
   try {
-    return await createStore({
+    const nquads = readFileSync(join(dir, DATA_FILE), "utf-8");
+    const store = await createStore({
       sources: [
         {
           content: nquads,
@@ -55,12 +69,11 @@ export default async function loadPackStore(
             createHash("sha256").update(nquads).digest("hex"),
         },
       ],
-      prefixes: { ...prefixes },
+      prefixes: { ...manifest.prefixes },
     });
-  } catch (error) {
-    throw new Error(
-      `ke: the dump cannot be loaded: ${(error as Error).message}`,
-      { cause: error },
-    );
+    return { store };
+  } catch {
+    discardPackData(dir);
+    return { refused: `The pack at ${dir} has a corrupt data cache.` };
   }
 }

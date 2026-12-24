@@ -98,8 +98,8 @@ export async function buildPack(
 
   // Reuse only a COMPLETE pack (manifest + non-empty dump). A pack whose dump
   // is missing or emptied must rebuild, not be reused. A dump that is not
-  // n-quads is not seen here (the gate reads sizes only): `readPack` removes
-  // it when it refuses it, which makes the pack incomplete for this check.
+  // n-quads is not seen here (the gate reads sizes only): the read that
+  // refuses it removes it, which makes the pack incomplete for this check.
   if (packIsComplete(dir)) {
     const cached = readManifest(dir);
     if (cached)

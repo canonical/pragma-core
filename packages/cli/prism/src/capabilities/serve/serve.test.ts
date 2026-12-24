@@ -10,6 +10,7 @@
 import { spawn } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -41,8 +42,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
-import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";
-import { DATA_FILE } from "../../kernel/runtime/graphpack/types.js";
+import {
+  packIsComplete,
+  readManifest,
+} from "../../kernel/runtime/graphpack/manifest.js";
+import {
+  DATA_FILE,
+  DATA_FILE_SHA256,
+} from "../../kernel/runtime/graphpack/types.js";
 import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
 import { corpusToTurtle } from "../../testing/helpers/corpusTurtle.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
@@ -412,18 +419,31 @@ describe("serve — the executor, on the example catalogue", () => {
     store.dispose();
   });
 
-  it("refuses to open a pack whose dump is not n-quads", async () => {
-    const broken = await builtProject(
-      pkg({
-        "definitions/broken.ttl":
-          "<https://example.com/Broken> a <http://www.w3.org/2002/07/owl#Class> .",
-      }),
-    );
+  it("refuses a pack whose dump is not n-quads and discards the dump, so the next build replaces it", async () => {
+    const root = pkg({
+      "definitions/broken.ttl":
+        "<https://example.com/Broken> a <http://www.w3.org/2002/07/owl#Class> .",
+    });
+    const broken = await builtProject(root);
     writeFileSync(join(broken.dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+    // The size gate cannot tell a ruined dump from a good one.
+    expect(packIsComplete(broken.dir)).toBe(true);
 
-    await expect(openPack(broken.dir)).rejects.toThrow(
-      /the dump cannot be loaded/,
-    );
+    await expect(openPack(broken.dir)).rejects.toThrow(/corrupt data cache/);
+
+    expect(existsSync(join(broken.dir, DATA_FILE))).toBe(false);
+    expect(existsSync(join(broken.dir, DATA_FILE_SHA256))).toBe(false);
+    expect(packIsComplete(broken.dir)).toBe(false);
+
+    const rebuilt = await builtProject(root);
+    expect(rebuilt.dir).toBe(broken.dir);
+    const opened = await openPack(rebuilt.dir);
+    const answer = await createExecutor(
+      opened.schema,
+      opened.context,
+    )(served('{ ontologyClass(uri: "https://example.com/Broken") { uri } }'));
+    expect(JSON.parse(answer.body).errors).toBeUndefined();
+    expect(JSON.parse(answer.body).data.ontologyClass).not.toBeNull();
   }, 60_000);
 
   it("serves a schema that satisfies the contract, every field answering", async () => {

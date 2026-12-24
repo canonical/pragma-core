@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -7,9 +8,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Store } from "@canonical/ke";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import loadPackStore from "./loadPackStore.js";
-import { DATA_FILE, DATA_FILE_SHA256 } from "./types.js";
+import { DATA_FILE, DATA_FILE_SHA256, type Manifest } from "./types.js";
 import writePackData from "./writePackData.js";
 
 const PREFIXES = { ex: "https://example.com/" };
@@ -40,11 +42,29 @@ const snapshot = () =>
     .sort()
     .map((file) => [file, readFileSync(join(dir, file), "base64")]);
 
+/** A manifest that states `prefixes` and nothing the loader reads besides. */
+const manifest = (extra: Partial<Manifest> = {}): Manifest => ({
+  name: "test-pack",
+  version: "0.0.0",
+  sourceRef: "test:inline",
+  contentHash: "0".repeat(64),
+  prefixes: PREFIXES,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  ...extra,
+});
+
+/** Load the directory's store, and fail the test when it is refused. */
+async function loadStore(): Promise<Store> {
+  const loaded = await loadPackStore(dir, manifest());
+  if ("refused" in loaded) throw new Error(loaded.refused);
+  return loaded.store;
+}
+
 describe("loadPackStore", () => {
   it("makes a store that holds the quads of data.nq in their graphs", async () => {
     writePackData(dir, NQUADS);
 
-    const store = await loadPackStore(dir, PREFIXES);
+    const store = await loadStore();
 
     expect(store.size).toBe(2);
     const named = await store.query(
@@ -53,19 +73,19 @@ describe("loadPackStore", () => {
     expect(named).toEqual({ type: "ask", result: true });
   });
 
-  it("gives the store the prefixes it is handed", async () => {
+  it("gives the store the prefixes of the manifest", async () => {
     writePackData(dir, NQUADS);
 
-    const store = await loadPackStore(dir, PREFIXES);
+    const store = await loadStore();
 
     expect(store.prefixes).toEqual(PREFIXES);
   });
 
-  it("leaves the directory as it found it", async () => {
+  it("leaves a directory whose data it loads as it found it", async () => {
     writePackData(dir, NQUADS);
     const before = snapshot();
 
-    await loadPackStore(dir, PREFIXES);
+    await loadStore();
 
     expect(snapshot()).toEqual(before);
   });
@@ -74,35 +94,52 @@ describe("loadPackStore", () => {
     writePackData(dir, NQUADS);
     rmSync(join(dir, DATA_FILE_SHA256));
 
-    const store = await loadPackStore(dir, PREFIXES);
+    const store = await loadStore();
 
     expect(store.size).toBe(2);
+    expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
   });
 
   it("loads a term a strict parse refuses when the checksum matches", async () => {
     writePackData(dir, UNCHECKED);
 
-    const store = await loadPackStore(dir, PREFIXES);
+    const store = await loadStore();
 
     expect(store.size).toBe(2);
   });
 
-  it("rejects a term a strict parse refuses when the checksum does not match", async () => {
+  it("refuses and discards a term a strict parse refuses when the checksum does not match", async () => {
     writePackData(dir, UNCHECKED);
     writeFileSync(join(dir, DATA_FILE_SHA256), "0".repeat(64));
 
-    await expect(loadPackStore(dir, PREFIXES)).rejects.toThrow();
+    const loaded = await loadPackStore(dir, manifest());
+
+    expect(loaded).toEqual({
+      refused: `The pack at ${dir} has a corrupt data cache.`,
+    });
+    expect(readdirSync(dir)).toEqual([]);
   });
 
-  it("rejects when data.nq is missing", async () => {
-    await expect(loadPackStore(dir, PREFIXES)).rejects.toThrow(/ENOENT/);
+  it("refuses a directory with no data.nq, and removes a checksum left there", async () => {
+    writeFileSync(join(dir, DATA_FILE_SHA256), "0".repeat(64));
+
+    const loaded = await loadPackStore(dir, manifest());
+
+    expect(loaded).toEqual({
+      refused: `The pack at ${dir} has a corrupt data cache.`,
+    });
+    expect(readdirSync(dir)).toEqual([]);
   });
 
-  it("rejects data that is not n-quads", async () => {
+  it("refuses and discards data that is not n-quads", async () => {
     writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+    writeFileSync(join(dir, DATA_FILE_SHA256), "0".repeat(64));
 
-    await expect(loadPackStore(dir, PREFIXES)).rejects.toThrow(
-      /the dump cannot be loaded/,
-    );
+    const loaded = await loadPackStore(dir, manifest());
+
+    expect(loaded).toEqual({
+      refused: `The pack at ${dir} has a corrupt data cache.`,
+    });
+    expect(readdirSync(dir)).toEqual([]);
   });
 });

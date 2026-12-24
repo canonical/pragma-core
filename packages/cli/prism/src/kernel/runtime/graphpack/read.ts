@@ -14,13 +14,11 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Store } from "@canonical/ke";
 import { compileFromExtraction } from "@canonical/ke-graphql";
 import { BIN_NAME } from "../../../constants.js";
 import { callRecovery, PragmaError } from "../../error/index.js";
 import { BUILD_STORE_CALL } from "../../spec/call.js";
 import type { StoreSession } from "../types.js";
-import discardPackData from "./discardPackData.js";
 import loadPackStore from "./loadPackStore.js";
 import { readManifest } from "./manifest.js";
 import { packIndexSchema } from "./schemas.js";
@@ -99,7 +97,8 @@ function readIndex(dir: string): PackIndex {
  *   index is unreadable or written by a newer CLI, or its dump is missing,
  *   unreadable or truncated.
  * @note Impure — creates a store from the pack's n-quads dump, and removes a
- *   dump that is not n-quads so the next build replaces the pack.
+ *   dump that is missing its file or is not n-quads so the next build
+ *   replaces the pack.
  */
 export async function readPack(dir: string): Promise<StoreSession> {
   const manifest = readManifest(dir);
@@ -109,21 +108,13 @@ export async function readPack(dir: string): Promise<StoreSession> {
   // Read before the store boots, so a refused index leaves nothing to dispose.
   const index = readIndex(dir);
 
-  let store: Store;
-  try {
-    store = await loadPackStore(dir, manifest.prefixes);
-  } catch {
-    // A dump that is missing or is not n-quads is a pack to rebuild. The
-    // completeness gate only looks at the dump's size, so a ruined dump left
-    // in place would be reused by the very rebuild this error recommends.
-    // Discarding it makes the pack incomplete, and the recovery rebuilds.
-    discardPackData(dir);
-    throw packUnavailable(`The pack at ${dir} has a corrupt data cache.`);
-  }
+  const loaded = await loadPackStore(dir, manifest);
+  if ("refused" in loaded) throw packUnavailable(loaded.refused);
+  const { store } = loaded;
 
   // `loaderCache: "process"` shares the DataLoader caches across every context
-  // for this immutable store's lifetime (the MCP p95 win) — sound because the
-  // store never mutates between reloads. PR7 relies on it.
+  // for this store's lifetime (the MCP p95 win) — sound because a store does
+  // not change once it is made.
   const compiled = compileFromExtraction(
     readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
     { loaderCache: "process" },
