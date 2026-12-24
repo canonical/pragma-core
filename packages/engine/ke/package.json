@@ -75,5 +75,8 @@
   },
   "dependencies": {
     "oxigraph": "^0.5.0"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
