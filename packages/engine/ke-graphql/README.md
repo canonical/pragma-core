@@ -20,11 +20,16 @@ The compiler reads a ke store: create the store, then compile the schema from it
 
 ```typescript
 import { createStore } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import { compile } from "@canonical/ke-graphql";
 import { createGraphQLHandler } from "@canonical/ke-graphql/http";
 
 const store = await createStore({
-  sources: ["./ontology.ttl", "./data/**/*.ttl"],
+  engine: await loadEngine(),
+  sources: readSources({
+    patterns: ["ontology.ttl", "data/**/*.ttl"],
+    cwd: import.meta.dirname,
+  }),
   prefixes: { lib: "https://example.org/library/" }, // display prefixes + the `lib:dune` lookup shorthand
 });
 
@@ -279,7 +284,7 @@ The fields that read data are every root field except `validation` and the ontol
 
 ## What the schema reads, and what an entity is served as
 
-When the store loads its definitions into ke's `DEFINITIONS_GRAPH` (load each definitions file with `{ patterns: [path], graph: DEFINITIONS_GRAPH }`; the command line's packs do), the compiler reads every definition from that graph alone, in every mode: classes and subclass links, properties with their domains and ranges, inverses, datatypes, unions, `graphql:` annotations, annotation values, labels and comments, and shapes. A data file can then never change a definition nor break the compile: a definition stated outside that graph is ignored with a warning (`V021`) naming its subject, and a shape stated there still validates the store but never shapes the schema. One thing still counts the data: a class that is not declared `graphql:abstract` or `graphql:embeddable` is inferred abstract (no direct instance, some subclass) or embeddable (only blank-node instances) from the instances in the whole store, as on main: one data triple that types a node directly with a class the schema shows as an interface turns that class into a concrete type. Declare the class to make the schema independent of the data. Without a definitions graph the schema reads the whole store, as before.
+When the store loads its definitions into ke's `DEFINITIONS_GRAPH` (read the definitions files with `readSources({ patterns, cwd, graph: DEFINITIONS_GRAPH })` of `@canonical/ke/node`; the command line's packs do), the compiler reads every definition from that graph alone, in every mode: classes and subclass links, properties with their domains and ranges, inverses, datatypes, unions, `graphql:` annotations, annotation values, labels and comments, and shapes. A data file can then never change a definition nor break the compile: a definition stated outside that graph is ignored with a warning (`V021`) naming its subject, and a shape stated there still validates the store but never shapes the schema. One thing still counts the data: a class that is not declared `graphql:abstract` or `graphql:embeddable` is inferred abstract (no direct instance, some subclass) or embeddable (only blank-node instances) from the instances in the whole store, as on main: one data triple that types a node directly with a class the schema shows as an interface turns that class into a concrete type. Declare the class to make the schema independent of the data. Without a definitions graph the schema reads the whole store, as before.
 
 The entity loader is the one place that decides what an entity is served as: every lookup, listing, object, list, inverse and union field asks for its IRI as the field's type, and answers null (or leaves it out of a list) unless the entity is an instance of that type's class or a declared subclass; a union serves a member's subclass instance as that member. `node(id:)`, the report's `focus` and a class's `instances` ask for the entity as its own type. Process-lifetime loader caches (`loaderCache: "process"`) hold one store's graph: a context made over another store gets new caches, so one schema serves several stores without mixing their graphs, whatever their validation mode.
 
@@ -575,11 +580,17 @@ pragma graphql build ./ontology.ttl "./data/**/*.ttl" \
 ```typescript
 // boots the schema in ~10 ms — no Oxigraph, no TTL parse, no SPARQL —
 // with no store at all until the first data query:
+import { createStore } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { compileFromExtraction } from "@canonical/ke-graphql";
+
 const result = compileFromExtraction(artifactJson, { loaderCache: "process" });
-const storeReady = createStore({ sources, prefixes });   // not awaited!
-const ctx = result.createContext(storeReady);            // TBox answers now;
-                                                         // data queries await the store
+// The store is made meanwhile, and not awaited: TBox queries answer now,
+// data queries await the store.
+const storeReady = loadEngine().then((engine) =>
+  createStore({ engine, sources, prefixes }),
+);
+const ctx = result.createContext(storeReady);
 ```
 
 The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. Compare it with `hashSources(contents)` of the sources you load before booting from it (`deserializeExtraction(artifact).sourcesHash`): on a match boot from the artifact, on a mismatch call `compile(store)`. The check is the caller's: `compileFromExtraction` builds whatever artifact it is given. `pragma graphql check` runs the same compile with no outputs and fails on error diagnostics — the CI gate that puts ontology changes under the same discipline as code.
@@ -598,7 +609,7 @@ Measured by the committed benchmark (`bun run bench`, 250-entity graph):
 
 `loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
 
-The ladder to zero: a warm process answers in microseconds; Lambda-style containers pay one ~80 ms boot per container with the artifact; Cloudflare Workers (WASM precompiled at deploy, TTL as ke inline sources — see `examples/cloudflare-worker`) cold-start in ~25–60 ms; and with persisted queries in front of a CDN, responses are pure functions of *(hash, variables)* until the next deploy — cacheable to 0 ms. For fully static deployments, `extractStatic` removes the runtime altogether.
+The ladder to zero: a warm process answers in microseconds; Lambda-style containers pay one ~80 ms boot per container with the artifact; Cloudflare Workers (WASM precompiled at deploy, TTL in the bundle as text — see `examples/cloudflare-worker`) cold-start in ~25–60 ms; and with persisted queries in front of a CDN, responses are pure functions of *(hash, variables)* until the next deploy — cacheable to 0 ms. For fully static deployments, `extractStatic` removes the runtime altogether.
 
 ## Package boundary
 

@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { createStore, type Store, type ValidationMode } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
@@ -46,6 +47,7 @@ const setup = async (
   ttl = TTL,
 ): Promise<{ result: CompilerResult; store: Store }> => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: ttl }],
     prefixes: PREFIXES,
     validation,
@@ -288,6 +290,7 @@ describe("the validation report in GraphQL", () => {
     // schema comes from a good store and serves another store's failed run.
     const good = await setup("report");
     const broken = await createStore({
+      engine: await loadEngine(),
       sources: [
         {
           content: `${TTL}\nex:Broken sh:targetNode ex:card ; sh:property [ sh:path ex:tier ; sh:defaultValue [ sh:path ex:x ] ] .`,
@@ -375,6 +378,7 @@ describe("the validation report in GraphQL", () => {
   it("keeps a result's id and cursor in a store made over the same data with one more result", async () => {
     const pageOf = async (ttl: string) => {
       const store = await createStore({
+        engine: await loadEngine(),
         sources: [{ content: ttl }],
         prefixes: PREFIXES,
         validation: "report",

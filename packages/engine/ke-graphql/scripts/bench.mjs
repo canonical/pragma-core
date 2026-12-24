@@ -2,10 +2,6 @@
 //   node scripts/bench.mjs   (or bun scripts/bench.mjs)
 // Keeps the numbers in the ADR/README honest across changes.
 
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 const t0 = performance.now();
 const mark = (label, since) => {
   const now = performance.now();
@@ -42,6 +38,7 @@ ds:global.component.c${i} a ds:Component ; ds:name "C${i}" ; ds:summary "S${i}" 
 
 let t = t0;
 const { createStore } = await import("@canonical/ke");
+const { loadEngine } = await import("@canonical/ke/node");
 const {
   compile,
   compileFromExtraction,
@@ -51,11 +48,12 @@ const {
 } = await import("../dist/esm/index.js");
 t = mark("import modules", t);
 
-const dir = mkdtempSync(join(tmpdir(), "kg-bench-"));
-const file = join(dir, "g.ttl");
-writeFileSync(file, ttl);
 const prefixes = { ds: "https://ds.canonical.com/" };
-const store = await createStore({ sources: [file], prefixes });
+const store = await createStore({
+  engine: await loadEngine(),
+  sources: [{ content: ttl }],
+  prefixes,
+});
 t = mark(`createStore (WASM + ${N * 6 + 20} triples)`, t);
 
 const live = await compile(store, {

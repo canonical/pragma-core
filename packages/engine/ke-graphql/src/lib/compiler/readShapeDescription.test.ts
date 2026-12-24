@@ -1,4 +1,5 @@
 import { createStore } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { describe, expect, it } from "vitest";
 import readShapeDescription from "./readShapeDescription.js";
 
@@ -8,6 +9,7 @@ const SH = "http://www.w3.org/ns/shacl#";
 /** Read the rows the compiler takes from a Turtle graph's shapes. */
 const rowsOf = async (ttl: string) => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [
       {
         content: `@prefix ex: <${EX}> . @prefix sh: <http://www.w3.org/ns/shacl#> .

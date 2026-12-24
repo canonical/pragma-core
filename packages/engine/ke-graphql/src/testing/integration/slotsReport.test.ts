@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { createStore, type ValidationMode } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import { compile } from "../../lib/compiler/index.js";
@@ -25,6 +26,7 @@ ex:BlockShape a sh:NodeShape ;
 
 const boot = async (validation: ValidationMode | undefined) => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: SLOTS_TTL }, { content: SHAPES }],
     prefixes: PREFIXES,
     ...(validation === undefined ? {} : { validation }),

@@ -12,15 +12,16 @@
 // =============================================================================
 
 import { createStore, type SelectResult, sparql } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import { createGraphQLHandler } from "../src/http/index.js";
 import { compile } from "../src/index.js";
 
 const port = Number(process.env.PORT ?? 4000);
 const started = performance.now();
 
-const source = new URL("./graph.ttl", import.meta.url).pathname;
 const store = await createStore({
-  sources: [source],
+  engine: await loadEngine(),
+  sources: readSources({ patterns: ["graph.ttl"], cwd: import.meta.dirname }),
   prefixes: { lib: "https://example.org/library/" },
 });
 
@@ -31,7 +32,7 @@ const subjects = (await store.query(
   sparql`SELECT (COUNT(DISTINCT ?s) AS ?total) WHERE { ?s a ?type }`,
 )) as SelectResult;
 console.info(
-  `[ke] loaded ${source} — ${triples.bindings[0]?.total} triples, ${subjects.bindings[0]?.total} typed subjects`,
+  `[ke] loaded demo/graph.ttl — ${triples.bindings[0]?.total} triples, ${subjects.bindings[0]?.total} typed subjects`,
 );
 
 // The mappings the README walks through: rename the mechanical plural on
