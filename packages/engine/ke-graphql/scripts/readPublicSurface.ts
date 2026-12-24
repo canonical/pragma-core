@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import {
   type Identifier,
+  isComputedPropertyName,
   isExportDeclaration,
   isExportSpecifier,
   isExpressionWithTypeArguments,
@@ -111,9 +112,10 @@ function collectIdentifiers(name: Node): Identifier[] {
 }
 
 /**
- * Collects the dotted names that `declaration` writes in type positions: type
- * references, `extends` and `implements` clauses, `typeof` queries and the
- * member named after an `import("…")` type.
+ * Collects the dotted names that `declaration` writes where a caller would
+ * need the name to write the same declaration: type references, `extends` and
+ * `implements` clauses, `typeof` queries, the member named after an
+ * `import("…")` type, and computed property keys.
  */
 function collectWrittenNames(declaration: Node): Identifier[][] {
   const names: Identifier[][] = [];
@@ -122,7 +124,10 @@ function collectWrittenNames(declaration: Node): Identifier[][] {
       names.push(collectIdentifiers(node.typeName));
     } else if (isTypeQueryNode(node)) {
       names.push(collectIdentifiers(node.exprName));
-    } else if (isExpressionWithTypeArguments(node)) {
+    } else if (
+      isExpressionWithTypeArguments(node) ||
+      isComputedPropertyName(node)
+    ) {
       names.push(collectIdentifiers(node.expression));
     } else if (isImportTypeNode(node) && node.qualifier) {
       names.push(collectIdentifiers(node.qualifier));
@@ -421,12 +426,13 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
  *   declarations follows, indented by two spaces. Blocks are sorted by code
  *   unit. A declaration is reached when an exported declaration names it, or
  *   when a declaration that is itself reached names it; the exported names
- *   on the first line are the ones it is reached from. A name counts when
- *   it is written in a type position (a type reference, an `extends` or
- *   `implements` clause, a `typeof` query, or the member named after an
- *   `import("…")` type), is declared in this package and is not a type
- *   parameter. A dotted name counts by its first part that is not a whole
- *   module.
+ *   on the first line are the ones it is reached from. A name counts where a
+ *   caller would have to write it: in a type reference, an `extends` or
+ *   `implements` clause, a `typeof` query, the member named after an
+ *   `import("…")` type, or a computed property key (a `unique symbol`
+ *   constant). It counts when it is declared in this package and is not a
+ *   type parameter. A dotted name counts by its first part that is not a
+ *   whole module.
  *
  * Every entry of the `exports` map must carry a `types` path under the
  * `declarationDir` of `tsconfig.build.json`.
