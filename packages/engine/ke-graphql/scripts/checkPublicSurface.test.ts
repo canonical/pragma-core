@@ -50,9 +50,11 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     const problems = await checkPublicSurface(copy);
 
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("surface/root.txt differs from the sources");
-    expect(problems[0]).toContain(`  recorded: ${EXPORT_NAME}`);
-    expect(problems[0]).toContain("bun run record:surface");
+    expect(problems.at(0)).toContain(
+      "surface/root.txt differs from the sources",
+    );
+    expect(problems.at(0)).toContain(`  recorded: ${EXPORT_NAME}`);
+    expect(problems.at(0)).toContain("bun run record:surface");
     expect(readSurfaceState(copy)).toEqual(before);
   });
 
@@ -65,8 +67,10 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     const problems = await checkPublicSurface(copy);
 
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("surface/root.txt differs from the sources");
-    expect(problems[0]).toContain("  recorded: \n  built:    zzzAddedLast");
+    expect(problems.at(0)).toContain(
+      "surface/root.txt differs from the sources",
+    );
+    expect(problems.at(0)).toContain("  recorded: \n  built:    zzzAddedLast");
   });
 
   it("reports a recorded line past the end of the built text", async () => {
@@ -75,7 +79,7 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     const problems = await checkPublicSurface(copy);
 
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("  recorded: \n  built:    <end of file>");
+    expect(problems.at(0)).toContain("  recorded: \n  built:    <end of file>");
   });
 
   it("reports a recorded file that ends before the built text", async () => {
@@ -85,7 +89,7 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     const problems = await checkPublicSurface(copy);
 
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("  recorded: <end of file>\n  built:    ");
+    expect(problems.at(0)).toContain("  recorded: <end of file>\n  built:    ");
   });
 
   it("reports an absent file and does not write it", async () => {
@@ -107,7 +111,7 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
 
     const problems = await checkPublicSurface(copy);
 
-    expect(problems.map((problem) => problem.split(" ")[0]).sort()).toEqual(
+    expect(problems.map((problem) => problem.split(" ").at(0)).sort()).toEqual(
       recorded.map((name) => `surface/${name}`),
     );
     expect(existsSync(join(copy, "surface"))).toBe(false);
@@ -133,11 +137,13 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     const problems = await checkPublicSurface(copy);
 
     expect(problems).toHaveLength(2);
-    expect(problems[0]).toContain("surface/root.txt differs from the sources");
-    expect(problems[1]).toContain(
+    expect(problems.at(0)).toContain(
+      "surface/root.txt differs from the sources",
+    );
+    expect(problems.at(1)).toContain(
       "surface/unexported-types.txt differs from the sources",
     );
-    expect(problems[1]).toContain(
+    expect(problems.at(1)).toContain(
       "  built:    NewlyNamed (index.d.ts) <- .: aaaFirst",
     );
   });

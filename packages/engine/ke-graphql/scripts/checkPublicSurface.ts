@@ -35,15 +35,15 @@ export default async function checkPublicSurface(
       const recordedLines = text.split("\n");
       const builtLines = built.split("\n");
       const at = builtLines.findIndex(
-        (line, index) => line !== recordedLines[index],
+        (line, index) => line !== recordedLines.at(index),
       );
       // When every built line matches, the recorded file only has more lines.
       const index = at === -1 ? builtLines.length : at;
       problems.push(
         [
           `surface/${fileName} differs from the sources at line ${index + 1}:`,
-          `  recorded: ${recordedLines[index] ?? "<end of file>"}`,
-          `  built:    ${builtLines[index] ?? "<end of file>"}`,
+          `  recorded: ${recordedLines.at(index) ?? "<end of file>"}`,
+          `  built:    ${builtLines.at(index) ?? "<end of file>"}`,
           "If the change is intended, run `bun run record:surface` and commit the difference.",
         ].join("\n"),
       );
