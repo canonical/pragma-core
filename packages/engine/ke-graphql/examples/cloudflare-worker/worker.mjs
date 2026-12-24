@@ -4,8 +4,8 @@
 // - Oxigraph WASM is precompiled at deploy -> instantiation ~1 ms
 // - the store boots lazily: TBox queries answer before it resolves
 //
-// Generate extraction.json with `pragma graphql build` (see the README beside
-// this file). wrangler.toml copies Oxigraph's web_bg.wasm to oxigraph.wasm.
+// README.md says how to write the imported extraction.json. wrangler.toml
+// copies Oxigraph's web_bg.wasm to oxigraph.wasm.
 
 import { createStore } from "@canonical/ke";
 import { startEngine } from "@canonical/ke/web";

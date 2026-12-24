@@ -88,7 +88,7 @@ Why a store made with `validation: "enforce"` is not served, or `undefined` when
 serializeExtraction(extraction: RawExtraction, sourcesHash: string, options: SchemaOptions): string
 deserializeExtraction(artifact: string | SerializedExtraction): { extraction: RawExtraction; sourcesHash: string; options: SchemaOptions }
 ```
-Codec for the boot artifact. Pass `serializeExtraction` the options `compile` was given, or `{}` for a compile without options. It writes the fields of `SchemaOptions` as given, without filling in a default, and leaves out a run-time option in the same object.
+Codec for the boot artifact. Pass `serializeExtraction` the options `compile` was given, or `{}` for a compile without options. It writes the fields of `SchemaOptions` as given, without filling in a default, and leaves out a run-time option in the same object. The extraction does not depend on these options: replace `options` in a parsed artifact, and `compileFromExtraction` boots the schema that a compile of the same sources with the new options gives.
 
 `deserializeExtraction` throws when the artifact's `version` is not `ARTIFACT_VERSION`; the message names both and says to regenerate. An artifact of another version is never converted: each version added something that the ones before it do not say, so a converted artifact could boot another schema than the one its sources compile to. The cost is one recompile.
 

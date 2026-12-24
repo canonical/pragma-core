@@ -5,11 +5,9 @@ Cold isolate ≈ 25–60 ms: Workers precompile the Oxigraph WASM at deploy
 (schema in ~5–15 ms), and the store boots lazily — TBox/ontology queries
 answer before the TTL even finishes parsing.
 
-```sh
-pragma graphql build --sdl schema.graphql --extraction extraction.json <ttl sources>
-cp <your graph>.ttl graph.ttl
-wrangler deploy
-```
+Copy your graph to `graph.ttl`, write `extraction.json` from it with the
+build step under [Fast boot](../../README.md#fast-boot-the-extraction-artifact),
+then run `wrangler deploy`.
 
 `wrangler.toml` runs `copy-engine.mjs` before each `wrangler dev` and
 `wrangler deploy`. It copies the WebAssembly of the Oxigraph version installed

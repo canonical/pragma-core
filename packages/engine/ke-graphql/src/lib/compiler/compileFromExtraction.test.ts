@@ -11,7 +11,12 @@ import { deserializeExtraction, serializeExtraction } from "./artifact.js";
 import compile from "./compile.js";
 import compileFromExtraction from "./compileFromExtraction.js";
 import { ARTIFACT_VERSION } from "./constants.js";
-import type { CompileOptions, RuntimeOptions, SchemaOptions } from "./types.js";
+import type {
+  CompileOptions,
+  RuntimeOptions,
+  SchemaOptions,
+  SerializedExtraction,
+} from "./types.js";
 
 let cleanups: Array<() => void> = [];
 
@@ -27,7 +32,10 @@ const boot = async (ttl: string) => {
 };
 
 /** The SDL a boot from `artifact` prints: only a full validation prints one. */
-const bootedSdl = (artifact: string, options: RuntimeOptions = {}): string =>
+const bootedSdl = (
+  artifact: string | SerializedExtraction,
+  options: RuntimeOptions = {},
+): string =>
   compileFromExtraction(artifact, options, { assumeValid: false }).sdl;
 
 /** One value per schema option that changes the SDL of MINIMAL_TTL. */
@@ -175,6 +183,21 @@ describe("compileFromExtraction", () => {
       0,
     );
   });
+
+  it.each(Object.entries<SchemaOptions>(SCHEMA_OPTIONS))(
+    "prints the schema of a compile with %s from an artifact whose options are replaced",
+    async (_, options) => {
+      const store = await boot(MINIMAL_TTL);
+      const { extraction } = await compile(store);
+      const artifact: SerializedExtraction = JSON.parse(
+        serializeExtraction(extraction, "0", {}),
+      );
+
+      expect(bootedSdl({ ...artifact, options })).toBe(
+        (await compile(store, options)).sdl,
+      );
+    },
+  );
 
   it("ignores a schema option that untyped code passes", async () => {
     const live = await compile(await boot(MINIMAL_TTL));

@@ -48,7 +48,7 @@ Open `http://localhost:4000` and GraphiQL is talking to your ontology.
 
 ## What gets generated
 
-Everything below is the compiler's actual output for this input — regenerate it any time with `pragma graphql build`.
+Everything below is the compiler's actual output for this input — it is the `sdl` that `compile` returns.
 
 Given a small ontology and some data:
 
@@ -79,7 +79,7 @@ lib:dune a lib:Book ;
 lib:herbert a lib:Author ; lib:name "Frank Herbert" .
 ```
 
-the compiler emits the following (fields lightly reordered for reading, Relay boilerplate and the TBox types elided — `pragma graphql build` regenerates the full file):
+the compiler emits the following (fields lightly reordered for reading, Relay boilerplate and the TBox types elided — `sdl` holds the full text):
 
 ```graphql
 # ke-graphql · canonical SDL
@@ -572,10 +572,31 @@ The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts
 
 Pass 1 (the SPARQL extraction) is the only part of compilation that needs the store — and its output is ~2 KiB of serializable JSON. Snapshot it at build time and every subsequent boot skips the store entirely:
 
-```bash
-pragma graphql build ./ontology.ttl "./data/**/*.ttl" \
-  --sdl schema.graphql --extraction extraction.json \
-  --prefix lib=https://example.org/library/
+```typescript
+// the build step: compile once from the store, write the two artifacts
+import { writeFileSync } from "node:fs";
+import { createStore } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
+import { compile, hashSources, type SchemaOptions, serializeExtraction } from "@canonical/ke-graphql";
+
+const sources = readSources({
+  patterns: ["ontology.ttl", "data/**/*.ttl"],
+  cwd: import.meta.dirname,
+});
+const store = await createStore({
+  engine: await loadEngine(),
+  sources,
+  prefixes: { lib: "https://example.org/library/" },
+});
+const options: SchemaOptions = { provider: "library" };
+const { extraction, sdl } = await compile(store, options);
+
+const contents = sources.map((source) => source.content);
+writeFileSync("schema.graphql", sdl);
+writeFileSync(
+  "extraction.json",
+  serializeExtraction(extraction, hashSources(contents), options),
+);
 ```
 
 ```typescript
@@ -594,17 +615,9 @@ const storeReady = loadEngine().then((engine) =>
 const ctx = result.createContext(storeReady);
 ```
 
-Writing the artifact yourself, pass `serializeExtraction` the options `compile` was given:
+Pass `serializeExtraction` the options `compile` was given. The artifact holds the options that shape the schema, so a boot gives the schema that was built. `compileFromExtraction` takes run-time options only: the compiler refuses a schema option there, and one passed from untyped code is ignored. `extensions` hold functions, so an artifact cannot store them: a schema built with extensions has them again only when every boot passes them. The extraction itself does not depend on those options, so a parsed artifact (`SerializedExtraction`) whose `options` you replace boots the schema that a compile of the same sources with the new options gives.
 
-```typescript
-const options: SchemaOptions = { mode: "explicit", provider: "library" };
-const { extraction } = await compile(store, options);
-const artifactJson = serializeExtraction(extraction, hashSources(contents), options);
-```
-
-The artifact holds the options that shape the schema, so a boot gives the schema that was built. `compileFromExtraction` takes run-time options only: the compiler refuses a schema option there, and one passed from untyped code is ignored. `extensions` hold functions, so an artifact cannot store them: a schema built with extensions has them again only when every boot passes them. Another schema from the same sources is another `compile`.
-
-The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. Compare it with `hashSources(contents)` of the sources you load before booting from it (`deserializeExtraction(artifact).sourcesHash`): on a match boot from the artifact, on a mismatch call `compile(store)`. The check is the caller's: `compileFromExtraction` builds whatever artifact it is given. `pragma graphql check` runs the same compile with no outputs and fails on error diagnostics — the CI gate that puts ontology changes under the same discipline as code.
+The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. Compare it with `hashSources(contents)` of the sources you load before booting from it (`deserializeExtraction(artifact).sourcesHash`): on a match boot from the artifact, on a mismatch call `compile(store)`. The check is the caller's: `compileFromExtraction` builds whatever artifact it is given. `compile` throws a `CompilationError` on any error diagnostic, so running the build step in CI puts ontology changes under the same discipline as code.
 
 ## Performance
 
