@@ -1,10 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
-import {
-  type CompileOptions,
-  compileFromExtraction,
-  type RuntimeOptions,
-  type SchemaOptions,
-} from "../../lib/index.js";
+import compileFromExtraction from "./compileFromExtraction.js";
+import type { CompileOptions, RuntimeOptions, SchemaOptions } from "./types.js";
 
 /** What compileFromExtraction accepts as its options. */
 type Accepted = NonNullable<Parameters<typeof compileFromExtraction>[1]>;
