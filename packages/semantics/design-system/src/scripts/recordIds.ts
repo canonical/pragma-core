@@ -19,9 +19,7 @@ const file = join(root, "src", "shapes", "ids.txt");
 const record = await readIds(packageSources(root), packageShapes(root));
 writeFileSync(file, record);
 
-const count = (section: string) =>
-  record.split(`# ${section}\n`)[1].split("# ")[0].split("\n").length - 1;
-console.log(
-  `Recorded ${count("shapes")} shape id(s), ${count("groups")} group id(s) and ` +
-    `${count("results")} result id(s) in src/shapes/ids.txt`,
-);
+const ids = record
+  .split("\n")
+  .filter((line) => line !== "" && !line.startsWith("# "));
+console.log(`Recorded ${ids.length} id(s) in src/shapes/ids.txt`);
