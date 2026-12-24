@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -388,6 +389,31 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
 
     await expect(readPublicSurface(copy)).rejects.toThrow(
       /broken\.ts.*TS2322/s,
+    );
+  });
+
+  it("emits with the compiler installed for the package it reads", async () => {
+    const copy = copyThisPackage();
+    const installed = join(packageDir, "node_modules");
+    rmSync(join(copy, "node_modules"));
+    mkdirSync(join(copy, "node_modules", "typescript", "bin"), {
+      recursive: true,
+    });
+    for (const name of readdirSync(installed)) {
+      if (name === "typescript") continue;
+      symlinkSync(join(installed, name), join(copy, "node_modules", name));
+    }
+    writeFileSync(
+      join(copy, "node_modules", "typescript", "package.json"),
+      "{}",
+    );
+    writeFileSync(
+      join(copy, "node_modules", "typescript", "bin", "tsc"),
+      'console.log("the compiler of the copy");\nprocess.exit(1);\n',
+    );
+
+    await expect(readPublicSurface(copy)).rejects.toThrow(
+      "the compiler of the copy",
     );
   });
 

@@ -60,17 +60,6 @@ interface UnexportedType {
   reachedBy: Map<string, Set<string>>;
 }
 
-/**
- * The compiler's own command-line program, run as a child process to emit the
- * declarations. Resolved from this file, so it is the compiler this package
- * depends on.
- */
-const TSC = join(
-  dirname(createRequire(import.meta.url).resolve("typescript/package.json")),
-  "bin",
-  "tsc",
-);
-
 /** Names the recorded file for one key of the exports map. */
 function nameSurfaceFile(entryKey: string): string {
   return entryKey === "."
@@ -252,15 +241,25 @@ function locateEntries(
 
 /**
  * Emits the declarations of the package in `packageDir` into `emitDir`, with
- * the package's compiler and `tsconfig.build.json`, and without comments.
+ * the compiler that the package depends on and its `tsconfig.build.json`, and
+ * without comments.
  *
  * @throws When the compiler reports an error, with the compiler's output.
  */
 function emitDeclarations(packageDir: string, emitDir: string): void {
+  const compiler = join(
+    dirname(
+      createRequire(join(packageDir, "package.json")).resolve(
+        "typescript/package.json",
+      ),
+    ),
+    "bin",
+    "tsc",
+  );
   const emit = spawnSync(
     process.execPath,
     [
-      TSC,
+      compiler,
       "-p",
       join(packageDir, "tsconfig.build.json"),
       "--emitDeclarationOnly",
@@ -403,7 +402,7 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
  *
  * The public surface is what the `exports` map of `package.json` offers: for
  * each entry, every exported name and the text of its declarations. It is read
- * from declarations that the package's own compiler emits, with
+ * from declarations that the compiler the package depends on emits, with
  * `tsconfig.build.json`, into a temporary directory that is removed before
  * this function returns; `dist/` is neither read nor written. Comments are
  * left out of the emitted declarations, so editing documentation does not
@@ -446,9 +445,9 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
  * @returns File name to expected text, for every file of `surface/`.
  * @throws When `package.json` has no `exports` map, when
  *   `tsconfig.build.json` sets no `declarationDir`, when an entry has no
- *   `types` path, when the compiler reports an error, when an entry has no
- *   emitted declaration file, or when an exported name comes from another
- *   package.
+ *   `types` path, when the package has no compiler installed, when the
+ *   compiler reports an error, when an entry has no emitted declaration
+ *   file, or when an exported name comes from another package.
  */
 export default async function readPublicSurface(
   packageDir: string,
