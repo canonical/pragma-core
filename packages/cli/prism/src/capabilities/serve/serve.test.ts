@@ -403,9 +403,11 @@ describe("serve — the executor, on the example catalogue", () => {
     expect(JSON.parse(fromPack.body).errors).toBeUndefined();
     expect(JSON.parse(fromPack.body).data.products.edges).toHaveLength(15);
     expect(fromPack.body).toBe((await direct(query)).body);
-    expect(readLines(pack.store.dump())).toEqual(readLines(store.dump()));
+    expect(readLines(pack.store.serialize())).toEqual(
+      readLines(store.serialize()),
+    );
     expect(readLines(readFileSync(join(dir, DATA_FILE), "utf-8"))).toEqual(
-      readLines(store.dump()),
+      readLines(store.serialize()),
     );
     store.dispose();
   });

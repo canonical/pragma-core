@@ -133,7 +133,7 @@ export async function buildPack(
     try {
       // Before anything else reads the store: the dump holds the sources'
       // quads and nothing a later step could add.
-      writePackDump(temp, store.dump());
+      writePackDump(temp, store.serialize());
 
       const compiled = await compile(store);
       const sourcesHash = hashSources(inputs.map((input) => input.content));

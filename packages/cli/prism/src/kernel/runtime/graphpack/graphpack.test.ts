@@ -465,14 +465,14 @@ describe("the pack dump", () => {
     const session = await readPack(dir);
     try {
       const file = readFileSync(join(dir, DATA_FILE), "utf-8");
-      const expected = readLines(fromSources.dump());
+      const expected = readLines(fromSources.serialize());
       expect(expected.length).toBeGreaterThan(0);
       expect(expected.some((line) => line.includes("_:b"))).toBe(true);
       expect(
         expected.some((line) => line.endsWith(`<${DEFINITIONS_GRAPH}> .`)),
       ).toBe(true);
       expect(readLines(file)).toEqual(expected);
-      expect(readLines(session.store.dump())).toEqual(expected);
+      expect(readLines(session.store.serialize())).toEqual(expected);
       expect(readFileSync(join(dir, DATA_FILE_SHA256), "utf-8")).toBe(
         createHash("sha256").update(file).digest("hex"),
       );

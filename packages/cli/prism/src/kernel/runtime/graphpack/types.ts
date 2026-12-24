@@ -32,11 +32,12 @@
  * imports zod — so the split cannot silently close.
  */
 
-/** The n-quads store dump — ke makes a store from it via `createStore({ dump })`. */
+/** The n-quads store dump — ke loads it as an inline source of format `"nquads"`. */
 export const DATA_FILE = "data.nq";
 /**
- * The sha256 of `data.nq`, passed to ke with the dump: when it matches, the
- * dump loads without the parser's checks.
+ * The sha256 of `data.nq`, compared by the reader with the text it read:
+ * when it matches, the text is the one the build wrote and loads as a
+ * trusted source, without the parser's checks on its terms.
  * Regenerable from the dump, so `packIsComplete` does not gate on it.
  */
 export const DATA_FILE_SHA256 = "data.nq.sha256";

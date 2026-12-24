@@ -1,8 +1,8 @@
 /**
  * A pack's store dump on disk: `data.nq` and the checksum beside it.
  *
- * ke hands a store's quads over as N-Quads text and makes a store from that
- * text; it reads and writes no file for it. These functions are the one
+ * ke hands a store's quads over as N-Quads text and loads that text as a
+ * source; it reads and writes no file for it. These functions are the one
  * place the pack's dump files are written, read and discarded, so the build
  * and both readers (the session boot and the serve worker) agree on their
  * names and on how the checksum is used.
@@ -21,17 +21,18 @@ import { DATA_FILE, DATA_FILE_SHA256 } from "./types.js";
  * Write a store's dump into a pack directory, with its checksum.
  *
  * @param dir - The directory being built into a pack.
- * @param nquads - The text `store.dump()` returned.
+ * @param nquads - The text `store.serialize()` returned.
  * @note Impure — writes `data.nq` and `data.nq.sha256`, the two files a pack
  *   keeps its graph in.
  */
 export function writePackDump(dir: string, nquads: string): void {
   writeFileSync(join(dir, DATA_FILE), nquads, "utf-8");
-  writeFileSync(
-    join(dir, DATA_FILE_SHA256),
-    createHash("sha256").update(nquads).digest("hex"),
-    "utf-8",
-  );
+  writeFileSync(join(dir, DATA_FILE_SHA256), checksumOf(nquads), "utf-8");
+}
+
+/** The lowercase hex SHA-256 of a text, as the file beside a dump states it. */
+function checksumOf(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
 }
 
 /**
@@ -62,16 +63,32 @@ function readPackChecksum(dir: string): string | undefined {
  * @note Impure — reads the dump from disk and creates a store. It writes
  *   nothing: a pack directory is the same after a read as before it.
  */
-export function loadPackStore(
+export async function loadPackStore(
   dir: string,
   prefixes: Readonly<Record<string, string>>,
 ): Promise<Store> {
   const nquads = readFileSync(join(dir, DATA_FILE), "utf-8");
-  return createStore({
-    sources: [],
-    prefixes: { ...prefixes },
-    dump: { nquads, sha256: readPackChecksum(dir) },
-  });
+  try {
+    return await createStore({
+      sources: [
+        {
+          content: nquads,
+          format: "nquads",
+          path: DATA_FILE,
+          // A store holds terms a strict parse refuses, and so does its
+          // dump: text that matches the checksum the build wrote is the
+          // build's own, and loads without those checks.
+          trusted: readPackChecksum(dir) === checksumOf(nquads),
+        },
+      ],
+      prefixes: { ...prefixes },
+    });
+  } catch (error) {
+    throw new Error(
+      `ke: the dump cannot be loaded: ${(error as Error).message}`,
+      { cause: error },
+    );
+  }
 }
 
 /**
