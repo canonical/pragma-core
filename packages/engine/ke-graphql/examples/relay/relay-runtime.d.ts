@@ -1,9 +1,9 @@
 // The names of `relay-runtime` that `createFetch.ts` uses, declared here so
 // that this repository type-checks the example without installing Relay. An
 // application gets them from `relay-runtime` and its types, and never needs
-// this file. Each declaration keeps the optional and mutable members of the
-// published type it stands for, so the example needs the same cast as an
-// application does.
+// this file. The declarations leave out members of the published types that the
+// example does not use. The members of a response are as optional and as mutable
+// as the published ones, so the example needs the same cast as an application.
 declare module "relay-runtime" {
   export interface Variables {
     [name: string]: unknown;
