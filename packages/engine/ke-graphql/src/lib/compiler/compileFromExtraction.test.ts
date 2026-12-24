@@ -1,6 +1,7 @@
+import type { Store } from "@canonical/ke";
 import { createTestStore } from "@canonical/ke/testing";
-import { GraphQLString } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { GraphQLString, graphql } from "graphql";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DS_REALISTIC_TTL,
   MINIMAL_TTL,
@@ -57,6 +58,37 @@ const EXTENDED: CompileOptions = {
   processCacheSize: 10,
 };
 
+/** A second entity, whose count is not an integer. */
+const TWO_THINGS_TTL = `${MINIMAL_TTL}
+ex:gadget a ex:Thing ; ex:name "Gadget" ; ex:count "many" .`;
+
+/**
+ * Boots TWO_THINGS_TTL from an artifact with `options`. `read` asks for one
+ * thing over a context of its own, as a request does, and gives the thing with
+ * the number of queries the store was asked for it.
+ */
+const bootTwoThings = async (options: RuntimeOptions) => {
+  const store = await boot(TWO_THINGS_TTL);
+  const { extraction } = await compile(store);
+  const booted = compileFromExtraction(
+    serializeExtraction(extraction, "0", {}),
+    options,
+  );
+  // A store is frozen: the reads go through a copy that counts its queries.
+  const query = vi.fn(store.query.bind(store));
+  const counted: Store = { ...store, query: query as Store["query"] };
+  return async (uri: string) => {
+    query.mockClear();
+    const result = await graphql({
+      schema: booted.schema,
+      source: `{ thing(uri: "${uri}") { name count } }`,
+      contextValue: booted.createContext(counted),
+    });
+    expect(result.errors).toBeUndefined();
+    return { thing: result.data?.thing, queries: query.mock.calls.length };
+  };
+};
+
 describe("compileFromExtraction", () => {
   it.each(Object.entries<SchemaOptions>(SCHEMA_OPTIONS))(
     "prints the schema that was built with %s",
@@ -100,6 +132,47 @@ describe("compileFromExtraction", () => {
     expect(bootedSdl(artifact)).not.toContain("shout");
     expect(bootedSdl(artifact, { extensions: EXTENDED.extensions })).toBe(
       live.sdl,
+    );
+  });
+
+  it("reports a value it cannot coerce to the onRuntimeWarning of the boot", async () => {
+    const onRuntimeWarning = vi.fn();
+    const read = await bootTwoThings({ onRuntimeWarning });
+
+    const { thing } = await read("ex:gadget");
+
+    expect(thing).toEqual({ name: "Gadget", count: null });
+    expect(onRuntimeWarning).toHaveBeenCalledWith(
+      expect.objectContaining({ value: "many" }),
+    );
+  });
+
+  it("shares the caches of its contexts only when the boot sets loaderCache", async () => {
+    const shared = await bootTwoThings({ loaderCache: "process" });
+    expect((await shared("ex:widget")).queries).toBeGreaterThan(0);
+    expect((await shared("ex:widget")).queries).toBe(0);
+
+    const perRequest = await bootTwoThings({});
+    expect((await perRequest("ex:widget")).queries).toBeGreaterThan(0);
+    expect((await perRequest("ex:widget")).queries).toBeGreaterThan(0);
+  });
+
+  it("bounds the shared caches by the processCacheSize of the boot", async () => {
+    const onRuntimeWarning = () => {};
+    const rereadAfterAnother = async (options: RuntimeOptions) => {
+      const read = await bootTwoThings({
+        loaderCache: "process",
+        onRuntimeWarning,
+        ...options,
+      });
+      await read("ex:widget");
+      await read("ex:gadget");
+      return (await read("ex:widget")).queries;
+    };
+
+    expect(await rereadAfterAnother({ processCacheSize: 2 })).toBe(0);
+    expect(await rereadAfterAnother({ processCacheSize: 1 })).toBeGreaterThan(
+      0,
     );
   });
 
