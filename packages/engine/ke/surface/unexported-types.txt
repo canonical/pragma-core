@@ -1,4 +1,10 @@
 StartsWithAsk (lib/types.d.ts) <- .: InferQueryResult
+  type StartsWithAsk<Q extends string> = TrimLeft<Uppercase<Q>> extends `ASK${string}` ? true : false;
 StartsWithConstruct (lib/types.d.ts) <- .: InferQueryResult
+  type StartsWithConstruct<Q extends string> = TrimLeft<Uppercase<Q>> extends `CONSTRUCT${string}` ? true : false;
 StartsWithSelect (lib/types.d.ts) <- .: InferQueryResult
+  type StartsWithSelect<Q extends string> = TrimLeft<Uppercase<Q>> extends `SELECT${string}` ? true : false;
 StripPrefixes (lib/types.d.ts) <- .: InferQueryResult
+  type StripPrefixes<Q extends string> = TrimLeft<Uppercase<Q>> extends `PREFIX${string}>${infer Rest}` ? StripPrefixes<Rest> : Q;
+TrimLeft (lib/types.d.ts) <- .: InferQueryResult
+  type TrimLeft<S extends string> = S extends ` ${infer R}` ? TrimLeft<R> : S extends `\n${infer R}` ? TrimLeft<R> : S extends `\t${infer R}` ? TrimLeft<R> : S extends `\r${infer R}` ? TrimLeft<R> : S;

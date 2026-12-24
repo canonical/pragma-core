@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import checkPublicSurface from "./checkPublicSurface.js";
+import readPublicSurface from "./readPublicSurface.js";
 import copyPackage from "./testing/copyPackage.js";
 import readSurfaceState from "./testing/readSurfaceState.js";
 
@@ -147,5 +148,26 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     expect(problems.at(1)).toContain(
       "  built:    NewlyNamed (index.d.ts) <- .: aaaFirst",
     );
+  });
+
+  it("reports a changed field of a type that an exported signature names and no entry exports", async () => {
+    const index = join(copy, "src", "index.ts");
+    const source = readFileSync(index, "utf8");
+    const declare = (field: string): string =>
+      `${source}\ninterface Unnameable { ${field} }\nexport declare function aaaFirst(): Unnameable;\n`;
+    writeFileSync(index, declare("first: string;"));
+    for (const [fileName, text] of await readPublicSurface(copy)) {
+      writeFileSync(join(copy, "surface", fileName), text);
+    }
+    expect(await checkPublicSurface(copy)).toEqual([]);
+    writeFileSync(index, declare("first: string; second?: number;"));
+
+    const problems = await checkPublicSurface(copy);
+
+    expect(problems).toHaveLength(1);
+    expect(problems.at(0)).toContain(
+      "surface/unexported-types.txt differs from the sources",
+    );
+    expect(problems.at(0)).toContain("  built:          second?: number;");
   });
 });
