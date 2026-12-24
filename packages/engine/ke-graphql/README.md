@@ -547,7 +547,7 @@ tarball.
 
 `bun run test` compares these files with the declarations the compiler emits from the current sources. It fails when a file is absent, differs, or matches no entry, and it never writes one. When a change to the surface is intended, run `bun run record:surface` and commit the difference with the change, so that the review shows every name and signature that moved.
 
-`surface/unexported-types.txt` lists each type that an exported signature names and that no entry exports, with the names that use it. A caller can receive such a type but cannot name it. The recorded list is the state today; a new line in it fails the test like any other difference.
+`surface/unexported-types.txt` lists each declaration that an exported signature reaches and that no entry exports: the types it names, and what those types name in turn. Each one has a line `<name> (<declaring file>) <- <entry>: <exported names that reach it>`, followed by the text of its declarations, so a change to its fields fails the test too. A caller can receive such a type but cannot name it. The recorded list is the state today; a new block in it fails the test like any other difference.
 
 The intermediate representations (`RawExtraction`, `OntologyIR`, `MappedIR`) are exported public contracts, not internals — tooling can consume them the way Prisma generators consume the DMMF. They are pinned by the golden-SDL snapshot in the test suite, so changes to the emitted shape are caught.
 

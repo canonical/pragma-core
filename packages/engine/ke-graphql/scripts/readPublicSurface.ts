@@ -50,6 +50,15 @@ interface ListedEntry {
   names: ExportedName[];
 }
 
+/** A declaration of this package that no entry exports. */
+interface UnexportedType {
+  /** `<name> (<declaring file>)`. */
+  label: string;
+  declarations: Node[];
+  /** Entry key to the exported names of that entry that reach the type. */
+  reachedBy: Map<string, Set<string>>;
+}
+
 /**
  * The compiler's own command-line program, run as a child process to emit the
  * declarations. Resolved from this file, so it is the compiler this package
@@ -284,18 +293,17 @@ function renderEntry(names: ExportedName[]): string {
 }
 
 /**
- * Finds the types that `declaration` names, that are declared under `emitDir`
- * and that no entry exports, each as `<name> (<declaring file>)`. Type
- * parameters do not count. A dotted name counts by its first part that is not
- * a whole module.
+ * Finds what `declaration` names that is declared under `emitDir` and that no
+ * entry exports. Type parameters do not count. A dotted name counts by its
+ * first part that is not a whole module.
  */
 async function findUnexported(
   checker: Checker,
   declaration: Node,
   emitDir: string,
   exportedIds: Set<number>,
-): Promise<Set<string>> {
-  const found = new Set<string>();
+): Promise<Map<CompilerSymbol, string>> {
+  const found = new Map<CompilerSymbol, string>();
   for (const identifiers of collectWrittenNames(declaration)) {
     for (const written of await checker.getSymbolAtLocation(identifiers)) {
       if (!written) break;
@@ -315,7 +323,8 @@ async function findUnexported(
         !(symbol.flags & SymbolFlags.TypeParameter) &&
         !exportedIds.has(symbol.id)
       ) {
-        found.add(
+        found.set(
+          symbol,
           `${symbol.name} (${relative(emitDir, declaringFile).replaceAll(sep, "/")})`,
         );
       }
@@ -326,36 +335,62 @@ async function findUnexported(
 }
 
 /**
- * Renders the recorded text of the unexported types: one sorted line for each
- * type that an exported declaration of an entry names and no entry exports.
+ * Collects every unexported declaration that the exported names of `listed`
+ * reach: the ones an exported declaration names, the ones those name, and so
+ * on.
  */
-async function renderUnexportedTypes(
+async function collectUnexportedTypes(
   listed: ListedEntry[],
   emitDir: string,
   exportedIds: Set<number>,
-): Promise<string> {
-  const lines: string[] = [];
+): Promise<UnexportedType[]> {
+  const unexported = new Map<number, UnexportedType>();
   for (const { key, checker, names } of listed) {
-    const namedBy = new Map<string, Set<string>>();
     for (const { name, declarations } of names) {
-      for (const declaration of declarations) {
-        for (const type of await findUnexported(
+      const reached = new Set<number>();
+      const pending = [...declarations];
+      for (
+        let declaration = pending.pop();
+        declaration;
+        declaration = pending.pop()
+      ) {
+        for (const [symbol, label] of await findUnexported(
           checker,
           declaration,
           emitDir,
           exportedIds,
         )) {
-          namedBy.set(type, (namedBy.get(type) ?? new Set()).add(name));
+          if (reached.has(symbol.id)) continue;
+          reached.add(symbol.id);
+          const type = unexported.get(symbol.id) ?? {
+            label,
+            declarations: await resolveDeclarations(symbol),
+            reachedBy: new Map<string, Set<string>>(),
+          };
+          unexported.set(symbol.id, type);
+          type.reachedBy.set(
+            key,
+            (type.reachedBy.get(key) ?? new Set()).add(name),
+          );
+          pending.push(...type.declarations);
         }
       }
     }
-    for (const [type, exportedNames] of namedBy) {
-      lines.push(
-        `${type} <- ${key}: ${[...exportedNames].sort().join(", ")}\n`,
-      );
-    }
   }
-  return lines.sort().join("");
+  return [...unexported.values()];
+}
+
+/** Renders the recorded text of the unexported types, sorted by block. */
+function renderUnexportedTypes(unexported: UnexportedType[]): string {
+  return unexported
+    .map(({ label, declarations, reachedBy }) => {
+      const users = [...reachedBy]
+        .map(([key, names]) => `${key}: ${[...names].sort().join(", ")}`)
+        .join("; ");
+      return `${[`${label} <- ${users}`, ...indentDeclarations(declarations)].join("\n")}\n`;
+    })
+    .sort()
+    .join("");
 }
 
 /**
@@ -379,10 +414,15 @@ async function renderUnexportedTypes(
  *   of its declarations, indented by two spaces. A name that stands for a
  *   whole module (`export * as ns from "./x.js"`) is listed as that module's
  *   exports, each named `ns.<member>`.
- * - `unexported-types.txt`: one sorted line for each type that an exported
- *   declaration names and that no entry of the package exports, as
- *   `<type> (<declaring file>) <- <entry>: <exported names>`. A type counts
- *   when it is written in a type position (a type reference, an `extends` or
+ * - `unexported-types.txt`: one block for each declaration that an exported
+ *   declaration reaches and that no entry of the package exports. The first
+ *   line is `<name> (<declaring file>) <- <entry>: <exported names>`, with
+ *   `; <entry>: <exported names>` for each further entry; the text of the
+ *   declarations follows, indented by two spaces. Blocks are sorted by code
+ *   unit. A declaration is reached when an exported declaration names it, or
+ *   when a declaration that is itself reached names it; the exported names
+ *   on the first line are the ones it is reached from. A name counts when
+ *   it is written in a type position (a type reference, an `extends` or
  *   `implements` clause, a `typeof` query, or the member named after an
  *   `import("…")` type), is declared in this package and is not a type
  *   parameter. A dotted name counts by its first part that is not a whole
@@ -448,7 +488,9 @@ export default async function readPublicSurface(
     }
     surface.set(
       "unexported-types.txt",
-      await renderUnexportedTypes(listed, emitDir, exportedIds),
+      renderUnexportedTypes(
+        await collectUnexportedTypes(listed, emitDir, exportedIds),
+      ),
     );
     return surface;
   } finally {

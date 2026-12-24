@@ -33,6 +33,20 @@ function listNames(text: string | undefined): string[] {
   return (text ?? "").split("\n").filter((line) => /^\S/.test(line));
 }
 
+/**
+ * Lists the lines of the blocks of `unexported-types.txt` whose first line
+ * contains `declaringFile`.
+ */
+function listBlocks(
+  surface: Map<string, string>,
+  declaringFile: string,
+): string[] {
+  return (surface.get("unexported-types.txt") ?? "")
+    .split(/\n(?=\S)/)
+    .filter((block) => block.includes(declaringFile))
+    .flatMap((block) => block.trimEnd().split("\n"));
+}
+
 beforeEach(() => {
   workDir = mkdtempSync(join(tmpdir(), "read-public-surface-"));
   emitRoot = mkdtempSync(join(workDir, "tmp-"));
@@ -169,7 +183,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
     );
   });
 
-  it("lists the types an exported declaration names and no entry exports", async () => {
+  it("lists what an exported declaration names and no entry exports, with its declarations", async () => {
     const copy = copyThisPackage();
     writeFileSync(
       join(copy, "src", "hidden.ts"),
@@ -183,6 +197,9 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
         "export declare class ByImplements { g: 7 }",
         "export enum ByMember { One, Two }",
         "export interface Shown { h: 8 }",
+        "export declare class ByDottedHeritage { i: 9 }",
+        "export declare function byOverload(value: string): string;",
+        "export declare function byOverload(value: number): number;",
         "",
       ].join("\n"),
     );
@@ -191,7 +208,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
       [
         "",
         'import type * as hidden from "./hidden.js";',
-        'import type { ByHeritage, ByImplements, ByMember, ByReference, NamedTwice, Shown, byTypeof } from "./hidden.js";',
+        'import type { ByHeritage, ByImplements, ByMember, ByReference, NamedTwice, Shown, byOverload, byTypeof } from "./hidden.js";',
         'export type { Shown } from "./hidden.js";',
         "export type UsesReference<T> = [ByReference, T, Shown, Promise<NamedTwice>];",
         "export interface UsesHeritage extends ByHeritage { twice: NamedTwice }",
@@ -201,24 +218,93 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
         "export type UsesMember = ByMember.One;",
         'export type UsesAnotherPackage = import("vitest").Mock;',
         "export declare class UsesImplements implements ByImplements { g: 7 }",
+        "export declare class UsesDottedHeritage extends hidden.ByDottedHeritage {}",
+        "export type UsesOverload = typeof byOverload;",
         "",
       ].join("\n"),
     );
 
     const surface = await readPublicSurface(copy);
 
-    const added = (surface.get("unexported-types.txt") ?? "")
-      .split("\n")
-      .filter((line) => line.includes("(hidden.d.ts)"));
-    expect(added).toEqual([
+    expect(listBlocks(surface, "(hidden.d.ts)")).toEqual([
+      "ByDottedHeritage (hidden.d.ts) <- .: UsesDottedHeritage",
+      "  export declare class ByDottedHeritage {",
+      "      i: 9;",
+      "  }",
       "ByHeritage (hidden.d.ts) <- .: UsesHeritage",
+      "  export interface ByHeritage {",
+      "      b: 2;",
+      "  }",
       "ByImplements (hidden.d.ts) <- .: UsesImplements",
+      "  export declare class ByImplements {",
+      "      g: 7;",
+      "  }",
       "ByImportType (hidden.d.ts) <- .: UsesImportType",
+      "  export interface ByImportType {",
+      "      d: 4;",
+      "  }",
       "ByMember (hidden.d.ts) <- .: UsesMember",
+      "  export declare enum ByMember {",
+      "      One = 0,",
+      "      Two = 1",
+      "  }",
       "ByNamespace (hidden.d.ts) <- .: UsesNamespace",
+      "  export interface ByNamespace {",
+      "      e: 5;",
+      "  }",
       "ByReference (hidden.d.ts) <- .: UsesReference",
+      "  export interface ByReference {",
+      "      a: 1;",
+      "  }",
       "NamedTwice (hidden.d.ts) <- .: UsesHeritage, UsesReference",
+      "  export interface NamedTwice {",
+      "      f: 6;",
+      "  }",
+      "byOverload (hidden.d.ts) <- .: UsesOverload",
+      "  export declare function byOverload(value: string): string;",
+      "  export declare function byOverload(value: number): number;",
       "byTypeof (hidden.d.ts) <- .: UsesTypeof",
+      "  export declare const byTypeof: {",
+      "      c: 3;",
+      "  };",
+    ]);
+  });
+
+  it("lists what is reached only through an unexported type, once, for each entry that reaches it", async () => {
+    const copy = copyThisPackage();
+    writeFileSync(
+      join(copy, "src", "chain.ts"),
+      [
+        "export interface Outer { inner: Inner; again: Inner }",
+        "export interface Inner { self: Inner; outer: Outer; leaf: Leaf }",
+        "export interface Leaf { a: 1 }",
+        "",
+      ].join("\n"),
+    );
+    appendFileSync(
+      join(copy, "src", "index.ts"),
+      [
+        "",
+        'import type { Leaf, Outer } from "./chain.js";',
+        "export declare function usesOuter(): Outer;",
+        "export declare function usesLeaf(): Leaf;",
+        "",
+      ].join("\n"),
+    );
+    appendFileSync(
+      join(copy, "src", "http", "index.ts"),
+      '\nexport declare function usesInner(): import("../chain.js").Inner;\n',
+    );
+
+    const surface = await readPublicSurface(copy);
+
+    const headers = listBlocks(surface, "(chain.d.ts)").filter((line) =>
+      /^\S/.test(line),
+    );
+    expect(headers).toEqual([
+      "Inner (chain.d.ts) <- .: usesOuter; ./http: usesInner",
+      "Leaf (chain.d.ts) <- .: usesLeaf, usesOuter; ./http: usesInner",
+      "Outer (chain.d.ts) <- .: usesOuter; ./http: usesInner",
     ]);
   });
 
