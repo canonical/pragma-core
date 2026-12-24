@@ -493,9 +493,9 @@ try {
 | after the initial result of a deferred operation | graphql ends the stream: a `subsequentResults.next()` that is waiting, or called at once, rejects with `signal.reason`; one called later resolves as done, as at the end of a complete stream; a stream nobody reads rejects nothing |
 | after the last payload | nothing |
 
-What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
+A caller that reads `subsequentResults` itself therefore tests `signal.aborted` when the stream ends: the end alone does not say that the stream is complete.
 
-So a caller that reads `subsequentResults` itself tests `signal.aborted` when the stream ends: a stream cut short late ends without an error.
+What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
 
 `adaptToRelayPayloads` makes that test itself. Once the signal given to `executeLocal` aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. The signal belongs to the object `executeLocal` returned; a copy of that object has none. `mergeIncremental` rejects with `signal.reason` too when the signal aborts before the last payload was read, so it never answers a part of the data as the whole.
 
