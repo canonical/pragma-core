@@ -36,3 +36,10 @@ export interface UnexportedType {
   /** Entry key to the exported names of that entry that reach the type. */
   reachedBy: Map<string, Set<string>>;
 }
+
+/** A `declare module "…"` or `declare global` block of a declaration file. */
+export interface Augmentation {
+  /** `<what is declared> (<declaring file>)`. */
+  label: string;
+  declaration: Node;
+}

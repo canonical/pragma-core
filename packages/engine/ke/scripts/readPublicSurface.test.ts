@@ -62,7 +62,7 @@ afterEach(() => {
 // Each test runs the compiler once or twice over the whole package, which
 // takes seconds when the machine is busy with other packages' tests.
 describe("readPublicSurface", { timeout: 60_000 }, () => {
-  it("returns one file per exports entry and the unexported types", async () => {
+  it("returns one file per exports entry, the unexported types and the augmentations", async () => {
     const manifest = JSON.parse(
       readFileSync(join(packageDir, "package.json"), "utf8"),
     );
@@ -72,7 +72,11 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
 
     const surface = await readPublicSurface(packageDir);
 
-    expect([...surface.keys()]).toEqual([...expected, "unexported-types.txt"]);
+    expect([...surface.keys()]).toEqual([
+      ...expected,
+      "unexported-types.txt",
+      "augmentations.txt",
+    ]);
     for (const text of surface.values()) {
       expect(text === "" || text.endsWith("\n")).toBe(true);
     }
@@ -304,6 +308,28 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
     );
     expect(listNames(surface.get("root.txt"))).not.toContain("ns");
     expect(surface.get("unexported-types.txt")).not.toContain("Inner");
+  });
+
+  it("lists each `declare module` and `declare global` block that an entry loads, with its file", async () => {
+    const copy = copyThisPackage();
+    appendFileSync(
+      join(copy, "src", "http", "index.ts"),
+      "\ndeclare global {\n  interface AddedToGlobal { a: 1 }\n}\n",
+    );
+
+    const surface = await readPublicSurface(copy);
+
+    expect(surface.get("augmentations.txt")).toContain(
+      [
+        "declare global (http/index.d.ts)",
+        "  declare global {",
+        "      interface AddedToGlobal {",
+        "          a: 1;",
+        "      }",
+        "  }",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("rejects with the compiler's output when the sources do not compile", async () => {

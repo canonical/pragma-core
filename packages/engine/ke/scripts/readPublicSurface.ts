@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import type { Node } from "typescript/unstable/ast";
 import { API } from "typescript/unstable/async";
+import listAugmentations from "./listAugmentations.js";
 import listExports from "./listExports.js";
 import listUnexportedTypes from "./listUnexportedTypes.js";
 import type {
+  Augmentation,
   Entry,
   ExportedName,
   ListedEntry,
@@ -136,6 +138,16 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
     .sort()
     .join("");
 }
+/** Renders the recorded text of the augmentations, in the order given. */
+function renderAugmentations(augmentations: Augmentation[]): string {
+  return augmentations
+    .map(
+      ({ label, declaration }) =>
+        `${[label, ...indentDeclarations([declaration])].join("\n")}\n`,
+    )
+    .join("");
+}
+
 /**
  * Reads the public surface of the package in `packageDir` from its sources.
  *
@@ -163,6 +175,12 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
  *   `; <entry>: <exported names>` for each further entry; the text of the
  *   declarations follows, indented by two spaces. Blocks are sorted by code
  *   unit.
+ * - `augmentations.txt`: one block for each `declare module "…"` and
+ *   `declare global` that `listAugmentations` returns: the ones in a
+ *   declaration file that an entry loads. The first line is
+ *   `declare module "<name>" (<declaring file>)` or
+ *   `declare global (<declaring file>)`; the text of the block follows,
+ *   indented by two spaces. Blocks are in the order of their files' names.
  *
  * Every entry of the `exports` map must carry a `types` path under the
  * `declarationDir` of `tsconfig.build.json`.
@@ -213,6 +231,10 @@ export default async function readPublicSurface(
         names: await listExports(project.checker, moduleSymbol, key),
       });
     }
+    const augmentations: Augmentation[] = [];
+    for (const { program } of snapshot.getProjects()) {
+      augmentations.push(...(await listAugmentations(program, emitDir)));
+    }
 
     const surface = new Map<string, string>();
     for (const { key, names } of listed) {
@@ -222,6 +244,7 @@ export default async function readPublicSurface(
       "unexported-types.txt",
       renderUnexportedTypes(await listUnexportedTypes(listed, emitDir)),
     );
+    surface.set("augmentations.txt", renderAugmentations(augmentations));
     return surface;
   } finally {
     await api.close();

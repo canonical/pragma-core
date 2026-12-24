@@ -170,4 +170,26 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     );
     expect(problems.at(0)).toContain("  built:          second?: number;");
   });
+
+  it("reports a changed signature in a module augmentation that an entry loads", async () => {
+    const matchers = join(copy, "src", "testing", "registerMatchers.ts");
+    const source = readFileSync(matchers, "utf8");
+    const signature =
+      "toContainBinding(variable: string, value: string): void;";
+    expect(source).toContain(signature);
+    writeFileSync(
+      matchers,
+      source.replaceAll(signature, "toContainBinding(variable: string): void;"),
+    );
+
+    const problems = await checkPublicSurface(copy);
+
+    expect(problems).toHaveLength(1);
+    expect(problems.at(0)).toContain(
+      "surface/augmentations.txt differs from the sources at line 5:",
+    );
+    expect(problems.at(0)).toContain(
+      "  built:              toContainBinding(variable: string): void;",
+    );
+  });
 });

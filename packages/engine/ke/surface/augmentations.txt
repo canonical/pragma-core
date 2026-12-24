@@ -1,0 +1,11 @@
+declare module "vitest" (testing/registerMatchers.d.ts)
+  declare module "vitest" {
+      interface Assertion {
+          toContainTriple(expected: Partial<Triple>): void;
+          toContainBinding(variable: string, value: string): void;
+      }
+      interface AsymmetricMatchersContaining {
+          toContainTriple(expected: Partial<Triple>): void;
+          toContainBinding(variable: string, value: string): void;
+      }
+  }
