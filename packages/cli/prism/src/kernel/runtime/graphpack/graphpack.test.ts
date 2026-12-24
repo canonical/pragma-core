@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -9,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { executeLocal } from "@canonical/ke-graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { packDir, packsCacheDir } from "../paths.js";
@@ -22,6 +24,7 @@ import { activeStories } from "./stories.js";
 import type { PackIndex } from "./types.js";
 import {
   DATA_FILE,
+  DATA_FILE_SHA256,
   INDEX_FILE,
   MANIFEST_FILE,
   PACK_INDEX_VERSION,
@@ -424,6 +427,107 @@ describe("graphpack read — truncated data cache (A9)", () => {
     expect(session.index.entities.length).toBeGreaterThan(0);
     session.store.dispose();
   });
+});
+
+describe("the pack dump", () => {
+  // A load gives every blank node a new label, so two stores holding the
+  // same quads are compared with the labels taken out.
+  const readLines = (nquads: string) =>
+    nquads
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => line.replace(/_:[0-9a-z]+/gi, "_:b"))
+      .sort();
+  const dumpInputs = (label: string) => [
+    {
+      path: `dump-${label}/definitions/shapes.ttl`,
+      content: `${TTL}\nex:${label} a owl:Class ; rdfs:label "${label}" .\n`,
+    },
+    {
+      path: `dump-${label}/data/things.ttl`,
+      content: `@prefix ex: <https://pragma.canonical.com/sample#> .\nex:Nested ex:componentName "Nested" ; ex:part [ ex:componentName "Anonymous" ] .\n`,
+    },
+  ];
+
+  it("holds the quads of a store made from the same sources, and a read gives them back", async () => {
+    const inputs = dumpInputs("Same");
+    const { dir } = await build(inputs);
+    const fromSources = await createStore({
+      sources: inputs.map((input) => ({
+        content: input.content,
+        path: input.path,
+        ...(input.path.includes("/definitions/")
+          ? { graph: DEFINITIONS_GRAPH }
+          : {}),
+      })),
+      prefixes: PREFIXES,
+    });
+    const session = await readPack(dir);
+    try {
+      const file = readFileSync(join(dir, DATA_FILE), "utf-8");
+      const expected = readLines(fromSources.dump());
+      expect(expected.length).toBeGreaterThan(0);
+      expect(expected.some((line) => line.includes("_:b"))).toBe(true);
+      expect(
+        expected.some((line) => line.endsWith(`<${DEFINITIONS_GRAPH}> .`)),
+      ).toBe(true);
+      expect(readLines(file)).toEqual(expected);
+      expect(readLines(session.store.dump())).toEqual(expected);
+      expect(readFileSync(join(dir, DATA_FILE_SHA256), "utf-8")).toBe(
+        createHash("sha256").update(file).digest("hex"),
+      );
+    } finally {
+      fromSources.dispose();
+      session.store.dispose();
+    }
+  });
+
+  it("is left as it was built by a read", async () => {
+    const { dir } = await build(dumpInputs("Untouched"));
+    const snapshot = () =>
+      readdirSync(dir)
+        .sort()
+        .map((file) => [file, readFileSync(join(dir, file), "base64")]);
+    const built = snapshot();
+
+    const session = await readPack(dir);
+    session.store.dispose();
+
+    expect(snapshot()).toEqual(built);
+  });
+
+  it("reads without its checksum file", async () => {
+    const { dir } = await build(dumpInputs("Unchecked"));
+    rmSync(join(dir, DATA_FILE_SHA256));
+
+    const session = await readPack(dir);
+
+    expect(session.store.size).toBeGreaterThan(0);
+    expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
+    session.store.dispose();
+  });
+
+  it.each([
+    ["is not n-quads", "NOT VALID NQUADS <<<>>>"],
+    ["is missing", undefined],
+  ])(
+    "a data.nq that %s surfaces STORE_UNAVAILABLE and is left as found",
+    async (label, content) => {
+      const { dir } = await build(dumpInputs(`Broken${label.length}`));
+      const dataPath = join(dir, DATA_FILE);
+      if (content === undefined) rmSync(dataPath);
+      else writeFileSync(dataPath, content);
+
+      await expect(readPack(dir)).rejects.toMatchObject({
+        code: "STORE_UNAVAILABLE",
+      });
+
+      expect(existsSync(dataPath)).toBe(content !== undefined);
+      if (content !== undefined) {
+        expect(readFileSync(dataPath, "utf-8")).toBe(content);
+      }
+    },
+  );
 });
 
 describe("graphpack read — incomplete pack recovery (CLI + MCP)", () => {

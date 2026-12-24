@@ -3,7 +3,7 @@
  *
  * This is the ONE place the live ke-graphql 7-pass `compile` runs (~210 ms):
  * building is when we can afford it. The store is created once (parsing the
- * TTL and writing the `data.nq` n-quads dump via ke's cache), the schema is
+ * TTL), its n-quads dump is written as `data.nq`, the schema is
  * extracted and serialized, the entity index is built, and a manifest is
  * written LAST so the directory is only ever observed complete. Writes go to a
  * temp directory and are atomically renamed into `packs/v<format>/<contentHash>/`, so a
@@ -28,10 +28,10 @@ import { compile, serializeExtraction } from "@canonical/ke-graphql";
 import { packIsOlderThanCli } from "../packVersion.js";
 import { packDir } from "../paths.js";
 import { buildIndex } from "./buildIndex.js";
+import { writePackDump } from "./dump.js";
 import { contentHash, hashSources } from "./hash.js";
 import { packIsComplete, readManifest } from "./manifest.js";
 import {
-  DATA_FILE,
   INDEX_FILE,
   MANIFEST_FILE,
   type Manifest,
@@ -127,11 +127,13 @@ export async function buildPack(
           : {}),
       })),
       prefixes,
-      // ke writes the n-quads dump here after loading — our `data.nq`.
-      cache: join(temp, DATA_FILE),
     });
 
     try {
+      // Before anything else reads the store: the dump holds the sources'
+      // quads and nothing a later step could add.
+      writePackDump(temp, store.dump());
+
       const compiled = await compile(store);
       const sourcesHash = hashSources(inputs.map((input) => input.content));
       writeFileSync(

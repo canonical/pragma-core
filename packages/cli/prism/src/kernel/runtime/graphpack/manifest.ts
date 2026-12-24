@@ -94,8 +94,8 @@ export function readManifest(dir: string): Manifest | undefined {
 /** Whether a pack directory holds a complete pack: a valid manifest AND every
  * non-empty content artifact — the `data.nq` dump, the extracted `schema.json`,
  * the entity `index.json`, and the carried `stories.json`. The manifest alone is
- * not enough: an intact manifest beside a missing/truncated `data.nq` boots
- * EMPTY (a silent, then permanent, loss), and a torn or evicted
+ * not enough: an intact manifest beside a missing or emptied `data.nq` would be
+ * REUSED by `buildPack` and then refused at every boot, and a torn or evicted
  * `schema.json`/`index.json` (manifest + dump intact) would be REUSED by
  * `buildPack` and then fail at BOOT as an internal error. `stories.json` is
  * gated for the same reason and unconditionally: it is written even when empty

@@ -1,7 +1,7 @@
 /**
  * Boot a {@link StoreSession} from a built pack directory — the perf keystone.
  *
- * The store loads from `data.nq` through ke's cache path (no TTL parse), and
+ * The store is made from the `data.nq` dump (no TTL parse), and
  * the executable GraphQL schema is rebuilt from `schema.json` via ke-graphql's
  * `compileFromExtraction` — passes 2-7, pure JS, no store, no SPARQL. The live
  * 7-pass `compile` is NEVER called here; that only runs at build time. The
@@ -14,16 +14,16 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createStore } from "@canonical/ke";
+import type { Store } from "@canonical/ke";
 import { compileFromExtraction } from "@canonical/ke-graphql";
 import { BIN_NAME } from "../../../constants.js";
 import { callRecovery, PragmaError } from "../../error/index.js";
 import { BUILD_STORE_CALL } from "../../spec/call.js";
 import type { StoreSession } from "../types.js";
+import { loadPackStore } from "./dump.js";
 import { readManifest } from "./manifest.js";
 import { packIndexSchema } from "./schemas.js";
 import {
-  DATA_FILE,
   INDEX_FILE,
   PACK_INDEX_VERSION,
   type PackIndex,
@@ -94,9 +94,10 @@ function readIndex(dir: string): PackIndex {
  * @param dir - The pack directory (must hold a complete pack).
  * @returns The store session: store, schema, context factory, prefixes, index,
  *   and the pack's own manifest (its provenance, carried rather than re-read).
- * @throws PragmaError STORE_UNAVAILABLE when the pack is incomplete, or its
- *   index is unreadable or written by a newer CLI.
- * @note Impure — creates a store from the cached n-quads dump.
+ * @throws PragmaError STORE_UNAVAILABLE when the pack is incomplete, its
+ *   index is unreadable or written by a newer CLI, or its dump is missing,
+ *   unreadable or truncated.
+ * @note Impure — creates a store from the pack's n-quads dump.
  */
 export async function readPack(dir: string): Promise<StoreSession> {
   const manifest = readManifest(dir);
@@ -106,12 +107,14 @@ export async function readPack(dir: string): Promise<StoreSession> {
   // Read before the store boots, so a refused index leaves nothing to dispose.
   const index = readIndex(dir);
 
-  const store = await createStore({
-    // Cache hit loads the n-quads dump directly — no sources are re-parsed.
-    sources: [],
-    prefixes: manifest.prefixes,
-    cache: join(dir, DATA_FILE),
-  });
+  let store: Store;
+  try {
+    store = await loadPackStore(dir, manifest.prefixes);
+  } catch {
+    // A dump that is missing or is not n-quads is a pack to rebuild, the
+    // same as a truncated one below.
+    throw packUnavailable(`The pack at ${dir} has a corrupt data cache.`);
+  }
 
   // `loaderCache: "process"` shares the DataLoader caches across every context
   // for this immutable store's lifetime (the MCP p95 win) — sound because the
@@ -121,9 +124,9 @@ export async function readPack(dir: string): Promise<StoreSession> {
     { loaderCache: "process" },
   );
 
-  // Guard against a corrupt or TRUNCATED `data.nq` beside an intact manifest:
-  // ke silently serves whatever loaded (falling back to an EMPTY store on a
-  // parse failure, and rewriting an empty dump). When the manifest records the
+  // Guard against a TRUNCATED `data.nq` beside an intact manifest: a dump cut
+  // at a line end is well-formed n-quads, so the store loads it and serves
+  // whatever it holds. When the manifest records the
   // build-time triple count (A9), require the booted store to hold AT LEAST it:
   // a SHORTFALL means the dump was truncated (fewer triples than were built) —
   // it passes the mere size>0 completeness gate yet would serve a partial graph
@@ -131,9 +134,8 @@ export async function readPack(dir: string): Promise<StoreSession> {
   // triples than recorded — e.g. a future ke counting change) is TOLERATED
   // rather than treated as corruption, so such a change can't trip a fleet-wide
   // false STORE_UNAVAILABLE. Older packs without the count fall back to the
-  // "populated index but empty store" check (via the now-empty dump,
-  // `packIsComplete` turns false so recovery rebuilds) rather than serving an
-  // empty graph as the pack.
+  // "populated index but empty store" check rather than serving an empty
+  // graph as the pack.
   // `store.size` is a field oxigraph maintains. The equivalent query —
   // `SELECT (COUNT(*)) WHERE { ?s ?p ?o }`, which is what `build.ts` still runs
   // to WRITE `tripleCount` — is a scan, and it ran on every boot to read a

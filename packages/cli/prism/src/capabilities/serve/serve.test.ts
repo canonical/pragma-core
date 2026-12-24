@@ -8,12 +8,21 @@
  */
 
 import { spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
+import { compile } from "@canonical/ke-graphql";
 import { satisfiesContract } from "@canonical/prism-contract";
 import {
   CONFORMANCE_CORPUS,
@@ -32,6 +41,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
+import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";
+import { DATA_FILE } from "../../kernel/runtime/graphpack/types.js";
 import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
 import { corpusToTurtle } from "../../testing/helpers/corpusTurtle.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
@@ -348,15 +359,70 @@ describe("serve — the policy on the listening thread", () => {
 });
 
 describe("serve — the executor, on the example catalogue", () => {
+  let dir: string;
   let pack: OpenedPack;
   let execute: ReturnType<typeof createExecutor>;
 
   beforeAll(async () => {
-    pack = await openPack((await builtProject(CATALOGUE)).dir);
+    ({ dir } = await builtProject(CATALOGUE));
+    pack = await openPack(dir);
     execute = createExecutor(pack.schema, pack.context);
   }, 60_000);
 
   afterAll(() => pack.store.dispose());
+
+  it("answers as a store made straight from the catalogue's files does", async () => {
+    const store = await createStore({
+      sources: [
+        { patterns: ["definitions/*.ttl"], graph: DEFINITIONS_GRAPH },
+        "data/*.ttl",
+      ],
+      cwd: CATALOGUE,
+      prefixes: { ...readManifest(dir)?.prefixes },
+    });
+    const compiled = await compile(store, { validationReport: false });
+    const direct = createExecutor(compiled.schema, () =>
+      compiled.createContext(store),
+    );
+    // A load gives every blank node a new label, so the quads are compared
+    // with the labels taken out.
+    const readLines = (nquads: string) =>
+      nquads
+        .split("\n")
+        .filter((line) => line !== "")
+        .map((line) => line.replace(/_:[0-9a-z]+/gi, "_:b"))
+        .sort();
+    const query = served(`{
+      products(first: 50) { edges { node { uri name sku releaseDate } } }
+      reviews(first: 50) { edges { node { uri } } }
+      ontologyClass(uri: "schema:Product") { uri instanceCount }
+    }`);
+
+    const fromPack = await execute(query);
+
+    expect(JSON.parse(fromPack.body).errors).toBeUndefined();
+    expect(JSON.parse(fromPack.body).data.products.edges).toHaveLength(15);
+    expect(fromPack.body).toBe((await direct(query)).body);
+    expect(readLines(pack.store.dump())).toEqual(readLines(store.dump()));
+    expect(readLines(readFileSync(join(dir, DATA_FILE), "utf-8"))).toEqual(
+      readLines(store.dump()),
+    );
+    store.dispose();
+  });
+
+  it("refuses to open a pack whose dump is not n-quads", async () => {
+    const broken = await builtProject(
+      pkg({
+        "definitions/broken.ttl":
+          "<https://example.com/Broken> a <http://www.w3.org/2002/07/owl#Class> .",
+      }),
+    );
+    writeFileSync(join(broken.dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+
+    await expect(openPack(broken.dir)).rejects.toThrow(
+      /the dump cannot be loaded/,
+    );
+  }, 60_000);
 
   it("serves a schema that satisfies the contract, every field answering", async () => {
     const answer = await conformanceOf(execute)(getIntrospectionQuery());
