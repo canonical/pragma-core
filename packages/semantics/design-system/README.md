@@ -304,10 +304,11 @@ committed graph are recorded in `src/shapes/ids.txt`: the shapes and groups as
 store records over the ontology, `data/` and the shapes. A second package test
 (`src/shapes/readIds.tests.ts`) compares what ke computes with the record. It fails
 when the record is absent and never writes it. `bun run record:ids` writes the record,
-after ke is built; the Coda sync runs it, as the ids of the results follow the data. A
-difference that appears when neither the graph nor the shapes changed means ke now
-computes other ids, which changes every stored id: that is a matter for ke, not a
-reason to record again.
+after ke is built, and is run by hand, with one exception: the Coda sync runs it, as the
+ids of the results follow the data, after it has compared the record with the ids of the
+committed graph, so that it never records a change of ke. A difference that appears when
+neither the graph nor the shapes changed means ke now computes other ids, which changes
+every stored id: that is a matter for ke, not a reason to record again.
 
 A shape only reaches instances of the class it targets. Two views in `data/` are typed
 `ds:View`, a class the ontology does not declare and does not describe, so no
