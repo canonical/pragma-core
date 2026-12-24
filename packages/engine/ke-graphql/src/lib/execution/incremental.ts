@@ -20,7 +20,7 @@ import {
   parse,
   validate,
 } from "graphql";
-import { readsStoreData, refusalError, refusalFor } from "../gate/index.js";
+import { readsStoreData, refusalError, storeRefusal } from "../gate/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import type {
   IncrementalResults,
@@ -116,26 +116,23 @@ export const executeLocal = async (
   if (!readsStoreData(args.schema, document)) {
     return run();
   }
-  // A store that enforces its shapes is served only while it conforms and
-  // did not reload while the operation ran: anything else answers one error
-  // and no data. The result is drained before the second look, so @defer
+  // A store that enforces its shapes is served only while it conforms:
+  // otherwise the operation answers one error and no data. An answer over
+  // such a store is whole or refused, so the result is drained and @defer
   // and @stream payloads arrive together. A context with no store (a
   // custom schema) has nothing to gate.
   const store = await args.contextValue?.store;
   if (store?.validationMode !== "enforce") {
     return run();
   }
-  const refused = () => refusalFor(store, args.contextValue);
-  const before = refused();
-  if (before) {
-    return { errors: [refusalError(before, args.schema)] };
+  const refusal = storeRefusal(store);
+  if (refusal) {
+    return { errors: [refusalError(refusal, args.schema)] };
   }
   const executed = await run();
-  const result = isIncrementalResults(executed)
+  return isIncrementalResults(executed)
     ? await mergeIncremental(executed)
     : executed;
-  const after = refused();
-  return after ? { errors: [refusalError(after, args.schema)] } : result;
 };
 
 const setAtPath = (

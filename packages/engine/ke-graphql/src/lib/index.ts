@@ -1,7 +1,7 @@
 /**
  * The public library surface of @canonical/ke-graphql, composed from the
- * domain barrels: the compiler pipeline and its artifact codec, the ke
- * plugin, local/static execution, and the connection helpers. The internal
+ * domain barrels: the compiler pipeline and its artifact codec,
+ * local/static execution, and the connection helpers. The internal
  * cross-domain surface (loaders, vocabulary constants, resolver templates)
  * is deliberately not re-exported, with one exception: `GRAPHQL_TERMS`, the
  * `graphql:` terms the compiler binds, which ontologies write and which a
@@ -48,7 +48,6 @@ export {
   type RuntimeWarningHandler,
   type SchemaExtensions,
   type SchemaExtensionsInput,
-  type SchemaPluginApi,
   type SchemaPluginOptions,
   type SerializedExtraction,
   type ShapeSpec,
@@ -56,10 +55,6 @@ export {
   type TripleSet,
   type TripleValue,
 } from "./compiler/index.js";
-export {
-  default as createSchemaPlugin,
-  type SchemaPluginExtra,
-} from "./createSchemaPlugin.js";
 export { toFull, toPrefixed } from "./dataloader/index.js";
 export {
   createPersistedManifest,

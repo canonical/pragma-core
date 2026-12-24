@@ -12,10 +12,8 @@ export interface StoreRefusal {
    * - `"validating"`: the store has no recorded run yet.
    * - `"failed"`: the run could not complete (an unreadable shape).
    * - `"violations"`: the run has a result at sh:Violation.
-   * - `"reloaded"`: the store reloaded after the operation's context was
-   *   made, or while the operation ran.
    */
-  reason: "validating" | "failed" | "violations" | "reloaded";
+  reason: "validating" | "failed" | "violations";
   /**
    * One sentence for the operator: the count and the first thing and
    * property. It names data: a server logs it, and GraphQL answers only

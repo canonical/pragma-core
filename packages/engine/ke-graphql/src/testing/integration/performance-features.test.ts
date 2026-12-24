@@ -13,11 +13,9 @@ import {
   compileFromExtraction,
   deserializeExtraction,
   hashSources,
-  type SchemaPluginApi,
   serializeExtraction,
 } from "../../lib/compiler/index.js";
 import runPasses from "../../lib/compiler/runPasses.js";
-import { createSchemaPlugin } from "../../lib/index.js";
 import { GRAPHQL_TERMS } from "../../lib/shared/index.js";
 import {
   assertData,
@@ -208,52 +206,17 @@ describe("extraction artifact (DMMF-style boot)", () => {
     expect(hashSources(["a"])).not.toBe(hashSources(["b"]));
   });
 
-  it("plugin boots from a fresh artifact and falls back when stale", async () => {
-    // Build the artifact through the plugin so sourcesHash matches ke's load.
-    const probe = createSchemaPlugin();
-    const first = await createTestStore({
-      ttl: MINIMAL_TTL,
-      prefixes: PREFIXES,
-      plugins: [probe],
-    });
-    cleanups.push(first.cleanup);
-    // Recover the hash the plugin computed by re-deriving it from the file
-    // ke wrote: simplest faithful source is a second boot with the artifact.
-    const liveApi = first.store.api<SchemaPluginApi>("ke-graphql");
-    const ttlHash = hashSources([MINIMAL_TTL]);
-    const artifact = JSON.parse(
-      serializeExtraction((await compile(first.store)).extraction, ttlHash),
+  it("carries the fingerprint of its sources, so a caller tells a fresh artifact from a stale one before it boots from it", async () => {
+    const store = await boot(MINIMAL_TTL);
+    const artifact = serializeExtraction(
+      (await compile(store)).extraction,
+      hashSources([MINIMAL_TTL]),
     );
-    expect(liveApi).toBeDefined();
 
-    const fresh = await createTestStore({
-      ttl: MINIMAL_TTL,
-      prefixes: PREFIXES,
-      plugins: [createSchemaPlugin({ extraction: artifact })],
-    });
-    cleanups.push(fresh.cleanup);
-    const freshApi = fresh.store.api<SchemaPluginApi>("ke-graphql");
-    // Artifact boot skips printSchema — that IS the fast path marker.
-    expect(freshApi?.sdl).toBe("");
-    expect(freshApi?.schema.getType("Thing")).toBeDefined();
+    const { sourcesHash } = deserializeExtraction(artifact);
 
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const stale = await createTestStore({
-      ttl: MINIMAL_TTL,
-      prefixes: PREFIXES,
-      plugins: [
-        createSchemaPlugin({
-          extraction: { ...artifact, sourcesHash: "deadbeef" },
-        }),
-      ],
-    });
-    cleanups.push(stale.cleanup);
-    const staleApi = stale.store.api<SchemaPluginApi>("ke-graphql");
-    // Fallback = full live compile, SDL present again.
-    expect(staleApi?.sdl).toContain("type Thing");
-    expect(
-      warn.mock.calls.some(([message]) => String(message).includes("stale")),
-    ).toBe(true);
+    expect(sourcesHash).toBe(hashSources([MINIMAL_TTL]));
+    expect(sourcesHash).not.toBe(hashSources([`${MINIMAL_TTL}\n# edited`]));
   });
 });
 

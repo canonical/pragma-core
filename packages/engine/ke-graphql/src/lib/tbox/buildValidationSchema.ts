@@ -7,7 +7,7 @@
 // graph). Nothing here validates. A result is known by the IRI the store
 // minted for it, which is also its cursor, and a shape by its stable
 // identity, so the report reads the same in data, RDF and GraphQL and pages
-// the same across reloads. Under mode "explicit" the report is cut down to
+// the same from one store to the next over the same data. Under mode "explicit" the report is cut down to
 // what the schema exposes before anything is counted.
 // =============================================================================
 

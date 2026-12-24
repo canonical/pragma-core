@@ -7,8 +7,7 @@ import type {
 } from "./types.js";
 
 /**
- * Run the full seven-pass pipeline against a store: a ke Store, or the
- * PluginContext a plugin hook receives.
+ * Run the full seven-pass pipeline against a ke Store.
  *
  * Every pass runs to completion and contributes diagnostics (the tsc
  * model — nothing aborts mid-pipeline), but ANY error-severity diagnostic

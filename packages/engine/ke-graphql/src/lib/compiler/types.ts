@@ -2,12 +2,12 @@
 // @canonical/ke-graphql — Compiler API type contracts
 //
 // The options and result shapes of the seven-pass pipeline's public entry
-// points (compile, the schema plugin, the artifact codec). The IR/value/
+// points (compile, compileFromExtraction, the artifact codec). The IR/value/
 // context contracts these build on live in the shared leaf (../shared) and are
 // re-exported from the compiler barrel for the package's public surface.
 // =============================================================================
 
-import type { PluginContext, Store } from "@canonical/ke";
+import type { Store } from "@canonical/ke";
 import type { GraphQLFieldConfig, GraphQLSchema } from "graphql";
 import type {
   CompilerContext,
@@ -22,11 +22,10 @@ import type { ARTIFACT_VERSION } from "./constants.js";
 
 /**
  * What a compile reads from a store: its query surface, the description of
- * its SHACL shapes, and its prefixes. A ke Store and a plugin context both
- * satisfy it.
+ * its SHACL shapes, and its prefixes. A ke Store satisfies it.
  */
 export type CompileSource = Pick<
-  PluginContext,
+  Store,
   "query" | "describeShapes" | "prefixes"
 >;
 
@@ -180,7 +179,7 @@ export type SchemaExtensionsInput =
       iface(name: string): import("graphql").GraphQLInterfaceType | undefined;
     }) => SchemaExtensions);
 
-/** Options accepted by the schema plugin and the compile entry points. */
+/** Options accepted by the compile entry points. */
 export interface SchemaPluginOptions {
   /**
    * @deprecated Prefer the `graphql:` annotations on the ontology terms
@@ -197,8 +196,6 @@ export interface SchemaPluginOptions {
   relay?: boolean;
   /** Add @defer/@stream directives to the schema. Default: false. */
   incremental?: boolean;
-  /** File path for SDL output. */
-  sdlOutput?: string;
   /**
    * @deprecated Prefer `graphql:nonNull` on the ontology property (see
    * NonNullOverrides). Kept working; OR-merged with the annotations.
@@ -243,8 +240,8 @@ export interface SchemaPluginOptions {
   /**
    * DataLoader cache scope. "request" (default): fresh caches per
    * createContext call. "process": LRU caches shared across contexts for the
-   * lifetime of this CompilerResult — sound because the store is immutable
-   * between reloads, and onReload produces a new result (auto-invalidation).
+   * lifetime of this CompilerResult — sound because a store does not change
+   * once it is made, and each store's validation run has caches of its own.
    * Bounded (see processCacheSize) so enumeration can't grow them without
    * limit; failed batches are evicted, never memoized.
    */
@@ -270,22 +267,6 @@ export interface CompilerResult {
    * Fresh DataLoaders per call ("request" mode) or shared caches
    * ("process" mode). Accepts a Promise for lazy-store boots: TBox
    * queries answer before the store resolves; ABox loaders await it.
-   */
-  createContext(store: Store | Promise<Store>): CompilerContext;
-  /** Drop the shared caches ("process" mode); no-op otherwise. */
-  clearLoaderCache(): void;
-}
-
-/** The API surface the plugin registers on the ke store under "ke-graphql". */
-export interface SchemaPluginApi {
-  schema: GraphQLSchema;
-  diagnostics: Diagnostic[];
-  nameMap: NameMap;
-  sdl: string;
-  /**
-   * Create a fresh CompilerContext (new DataLoaders each call). Takes the
-   * store as an argument: ke's PluginContext is scoped to its lifecycle
-   * hook and must not be retained for request-time queries.
    */
   createContext(store: Store | Promise<Store>): CompilerContext;
   /** Drop the shared caches ("process" mode); no-op otherwise. */

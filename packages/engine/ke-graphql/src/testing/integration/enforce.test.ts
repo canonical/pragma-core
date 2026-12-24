@@ -1,32 +1,26 @@
 // =============================================================================
 // A store that enforces its shapes, served: while its latest run failed or
 // has a violation, every operation but the report and introspection answers
-// one STORE_NOT_CONFORMING error and no data; the next reload free of
-// violations serves again; every answer is whole or refused, even while the
-// store reloads under load; and the schema is the same in every mode.
+// one STORE_NOT_CONFORMING error and no data; a store free of violations is
+// served through the same schema; every answer is whole or refused; and the
+// schema is the same in every mode.
 // =============================================================================
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   createStore,
   DEFINITIONS_GRAPH,
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
-import { type ExecutionResult, GraphQLString, graphql } from "graphql";
+import { type ExecutionResult, graphql } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
-import { createGraphQLHandler } from "../../http/index.js";
 import {
   compile,
   compileFromExtraction,
   serializeExtraction,
 } from "../../lib/compiler/index.js";
-import createSchemaPlugin from "../../lib/createSchemaPlugin.js";
 import { executeLocal } from "../../lib/execution/index.js";
 import { STORE_NOT_CONFORMING, storeRefusal } from "../../lib/gate/index.js";
-import type { SchemaPluginApi } from "../../lib/index.js";
 
 const DEFINITIONS = `
 @prefix ex: <http://example.org/> .
@@ -63,30 +57,22 @@ afterEach(() => {
   cleanups = [];
 });
 
-/** A store over a file the test rewrites, with the schema plugin. */
-const fileStore = async (ttl: string, validation: ValidationMode) => {
-  const dir = mkdtempSync(join(tmpdir(), "ke-graphql-enforce-"));
-  const file = join(dir, "graph.ttl");
-  writeFileSync(file, ttl);
+/** A store with `ttl` in its definitions graph, and the schema compiled from it. */
+const bootStore = async (ttl: string, validation: ValidationMode) => {
   const store = await createStore({
-    sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }],
+    sources: [{ content: ttl, graph: DEFINITIONS_GRAPH }],
     validation,
-    plugins: [createSchemaPlugin()],
   });
-  cleanups.push(() => {
-    store.dispose();
-    rmSync(dir, { recursive: true, force: true });
-  });
-  const api = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
+  cleanups.push(() => store.dispose());
+  const api = await compile(store);
   return {
     store,
     api,
-    write: (content: string) => writeFileSync(file, content),
-    run: (source: string, schema = api.schema) =>
+    run: (source: string, over: Store = store) =>
       executeLocal({
-        schema,
+        schema: api.schema,
         source,
-        contextValue: api.createContext(store),
+        contextValue: api.createContext(over),
       }) as Promise<ExecutionResult>,
   };
 };
@@ -101,7 +87,7 @@ const refusalOf = (result: ExecutionResult) => {
 
 describe("a refused store", () => {
   it("answers its report and introspection, and refuses everything else with one error", async () => {
-    const { run } = await fileStore(BROKEN, "enforce");
+    const { run } = await bootStore(BROKEN, "enforce");
     const refused = await run(DOCS);
     expect(refused.data).toBeUndefined();
     expect(refused.errors).toHaveLength(1);
@@ -129,7 +115,7 @@ describe("a refused store", () => {
   });
 
   it("names the report's subjects without their data, and refuses a data root even through a fragment", async () => {
-    const { run } = await fileStore(BROKEN, "enforce");
+    const { run } = await bootStore(BROKEN, "enforce");
     const identity = await run(
       "{ validation { results { edges { node { focus { __typename uri } } } } } }",
     );
@@ -149,12 +135,11 @@ describe("a refused store", () => {
     expect(refusalOf(viaFragment)).toMatchObject({ reason: "violations" });
   });
 
-  it("serves again after a reload free of violations, and refuses again after one with", async () => {
-    const { store, run, write } = await fileStore(BROKEN, "enforce");
-    expect(refusalOf(await run(DOCS))).toBeDefined();
-    write(GOOD);
-    await store.reload();
-    const served = await run(DOCS);
+  it("serves a store free of violations and refuses one with a violation, through one schema", async () => {
+    const { run } = await bootStore(BROKEN, "enforce");
+    const good = await bootStore(GOOD, "enforce");
+    expect(refusalOf(await run(DOCS))).toMatchObject({ reason: "violations" });
+    const served = await run(DOCS, good.store);
     expect(served.errors).toBeUndefined();
     expect(served.data).toEqual({
       docs: {
@@ -164,20 +149,17 @@ describe("a refused store", () => {
         ],
       },
     });
-    write(BROKEN);
-    await store.reload();
-    expect(refusalOf(await run(DOCS))).toMatchObject({ reason: "violations" });
   });
 
   it("never refuses for warnings", async () => {
-    const { store, run } = await fileStore(GOOD, "enforce");
+    const { store, run } = await bootStore(GOOD, "enforce");
     expect(store.validation?.results.length).toBeGreaterThan(0);
     expect(storeRefusal(store)).toBeUndefined();
     expect((await run(DOCS)).errors).toBeUndefined();
   });
 
   it("refuses a run that could not complete, with its reason", async () => {
-    const { run } = await fileStore(
+    const { run } = await bootStore(
       `${GOOD}\nex:Fails sh:targetNode ex:d1 ; sh:sparql [ sh:select "SELECT $this ?failure WHERE { BIND(true AS ?failure) }" ] .`,
       "enforce",
     );
@@ -213,12 +195,18 @@ describe("a refused store", () => {
     expect(storeRefusal(off)).toBeUndefined();
   });
 
-  it("names a reload in progress as its own reason", async () => {
+  it("names a store with no recorded run as its own reason, and tells the client to ask again", async () => {
     const store = {
       validation: undefined,
       validationMode: "enforce",
     } as unknown as Store;
     expect(storeRefusal(store)).toMatchObject({ reason: "validating" });
+    const { run } = await bootStore(GOOD, "enforce");
+    const refused = await run(DOCS, store);
+    expect(refusalOf(refused)).toMatchObject({ reason: "validating" });
+    expect(refused.errors?.[0]?.message).toBe(
+      "The store has not validated its data yet; send the operation again.",
+    );
   });
 
   it("states a message with no property for a constraint on the node itself", async () => {
@@ -240,7 +228,7 @@ describe("a refused store", () => {
 
 describe("what the gate covers", () => {
   it("answers the ontology roots, and refuses a class's instances", async () => {
-    const { store, api, run } = await fileStore(BROKEN, "enforce");
+    const { store, api, run } = await bootStore(BROKEN, "enforce");
     const CLASS = '{ ontologyClass(uri: "http://example.org/Doc") { label }';
     expect(await run(`${CLASS} }`)).toEqual({
       data: { ontologyClass: { label: "Doc" } },
@@ -263,88 +251,22 @@ describe("what the gate covers", () => {
   });
 
   it("counts every violation in the operator's message", async () => {
-    const { store } = await fileStore(
+    const { store } = await bootStore(
       BROKEN.replace('ex:d1 a ex:Doc ; ex:title "One" .', "ex:d1 a ex:Doc ."),
       "enforce",
     );
     expect(storeRefusal(store)?.message).toContain("2 violations, the first");
   });
-
-  it("refuses a root field during which the store reloaded", async () => {
-    const store = await createStore({
-      sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
-      validation: "enforce",
-    });
-    cleanups.push(() => store.dispose());
-    const result = await compile(store, {
-      extensions: {
-        Query: {
-          ping: {
-            type: GraphQLString,
-            resolve: async () => {
-              await store.reload();
-              return "pong";
-            },
-          },
-        },
-      },
-    });
-    const answer = await graphql({
-      schema: result.schema,
-      source: "{ ping }",
-      contextValue: result.createContext(store),
-    });
-    expect(answer.errors?.[0]?.extensions).toMatchObject({
-      code: STORE_NOT_CONFORMING,
-      reason: "reloaded",
-    });
-  });
 });
 
-describe("a store that reloads under a running server", () => {
-  it("serves the new graph through the schema it had before, as a reporting store does", async () => {
-    const { store, api, run, write } = await fileStore(GOOD, "enforce");
-    const first = api.schema;
-    write(
-      GOOD.replace(
-        "ex:note a owl:DatatypeProperty",
-        "ex:extra a owl:DatatypeProperty ; rdfs:domain ex:Doc .\nex:note a owl:DatatypeProperty",
-      ),
-    );
-    await store.reload();
-    const current = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
-    expect(current.sdl).toContain("extra: String");
-    expect((await run(DOCS, first)).errors).toBeUndefined();
-    expect((await run(DOCS, current.schema)).errors).toBeUndefined();
-  });
-
-  it("refuses an operation the store reloaded under", async () => {
-    const { store, api } = await fileStore(GOOD, "enforce");
-    const context = api.createContext(store);
-    const realLoad = context.entityLoader.loadMany.bind(context.entityLoader);
-    // Reload while the operation waits for its entities.
-    context.entityLoader.loadMany = async (keys) => {
-      await store.reload();
-      return realLoad(keys);
-    };
-    const result = (await executeLocal({
-      schema: api.schema,
-      source: DOCS,
-      contextValue: context,
-    })) as ExecutionResult;
-    expect(refusalOf(result)).toMatchObject({ reason: "reloaded" });
-  });
-
+describe("an answer over a store that enforces its shapes", () => {
   it("drains @defer before it answers, so the payloads arrive as one result", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ke-graphql-enforce-defer-"));
-    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const store = await createStore({
       sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
-      plugins: [createSchemaPlugin({ incremental: true })],
     });
     cleanups.push(() => store.dispose());
-    const api = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
+    const api = await compile(store, { incremental: true });
     const result = (await executeLocal({
       schema: api.schema,
       source: "{ docs { edges { node { uri ... @defer { title } } } } }",
@@ -355,56 +277,6 @@ describe("a store that reloads under a running server", () => {
       docs: { edges: [{ node: { title: "One" } }, { node: { title: "Two" } }] },
     });
   });
-});
-
-describe("a store that stops conforming while it serves", () => {
-  it("answers whole data or one refusal while it reloads under load", async () => {
-    const { store, api, write } = await fileStore(GOOD, "enforce");
-    const handler = createGraphQLHandler(api.schema, {
-      context: () => api.createContext(store),
-    });
-    const ask = async (): Promise<ExecutionResult> => {
-      const response = await handler(
-        new Request("http://localhost/graphql", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ query: DOCS }),
-        }),
-      );
-      return (await response.json()) as ExecutionResult;
-    };
-    const answers: ExecutionResult[] = [];
-    let reloading = true;
-    const traffic = (async () => {
-      while (reloading) {
-        answers.push(...(await Promise.all([ask(), ask(), ask(), ask()])));
-      }
-    })();
-    for (let round = 0; round < 6; round++) {
-      write(round % 2 === 0 ? BROKEN : GOOD);
-      await store.reload();
-      answers.push(await ask());
-    }
-    reloading = false;
-    await traffic;
-    const served = answers.filter((answer) => answer.data !== undefined);
-    const refused = answers.filter((answer) => answer.data === undefined);
-    // Every answer is either the whole data, with every title, or one refusal.
-    for (const answer of served) {
-      expect(answer.errors).toBeUndefined();
-      const edges = (
-        answer.data as { docs: { edges: { node: { title: unknown } }[] } }
-      ).docs.edges;
-      expect(edges.map((edge) => edge.node.title)).toEqual(["One", "Two"]);
-    }
-    for (const answer of refused) {
-      expect(answer.errors).toHaveLength(1);
-      expect(answer.errors?.[0]?.extensions?.code).toBe(STORE_NOT_CONFORMING);
-    }
-    // Both kinds happened: the last reload left the store conforming.
-    expect(served.length).toBeGreaterThan(0);
-    expect(refused.length).toBeGreaterThan(0);
-  }, 60_000);
 });
 
 describe("the schema is the same in every mode", () => {

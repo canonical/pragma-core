@@ -4,7 +4,7 @@
 // enumerating distinct entity IDs (misses are cached too) grows the maps
 // without limit. This caps them — past the size limit, inserting evicts the
 // least-recently-used key, and an eviction merely re-queries (still correct,
-// since the store is immutable between reloads).
+// since a store does not change once it is made).
 // =============================================================================
 
 // Map subclass with LRU eviction. get()/set() refresh recency by re-inserting
