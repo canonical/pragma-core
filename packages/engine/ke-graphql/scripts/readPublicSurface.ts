@@ -182,20 +182,37 @@ async function listExports(
 /**
  * Reads the keys of the exports map of the package in `packageDir`, and
  * places each one's declaration file under `emitDir`.
+ *
+ * @throws When `package.json` has no `exports` map, when `declarationDir` is
+ *   not a path, or when an entry has no `types` path.
  */
 function locateEntries(
   packageDir: string,
-  declarationDir: string,
+  declarationDir: unknown,
   emitDir: string,
 ): Entry[] {
-  const manifest: { exports: Record<string, { types: string }> } = JSON.parse(
-    readFileSync(join(packageDir, "package.json"), "utf8"),
-  );
-  return Object.entries(manifest.exports).map(([key, { types }]) => ({
-    key,
-    types,
-    file: join(emitDir, relative(declarationDir, resolve(packageDir, types))),
-  }));
+  const manifest: { exports?: Record<string, { types?: unknown }> } =
+    JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+  if (!manifest.exports) {
+    throw new Error(`package.json of ${packageDir} has no "exports" map.`);
+  }
+  if (typeof declarationDir !== "string") {
+    throw new Error(
+      `tsconfig.build.json of ${packageDir} sets no "declarationDir".`,
+    );
+  }
+  return Object.entries(manifest.exports).map(([key, { types }]) => {
+    if (typeof types !== "string") {
+      throw new Error(
+        `Entry "${key}" of the exports map of ${packageDir} has no "types" path.`,
+      );
+    }
+    return {
+      key,
+      types,
+      file: join(emitDir, relative(declarationDir, resolve(packageDir, types))),
+    };
+  });
 }
 
 /**
@@ -360,8 +377,11 @@ async function renderUnexportedTypes(
  *
  * @param packageDir - Absolute path of the package directory.
  * @returns File name to expected text, for every file of `surface/`.
- * @throws When the compiler reports an error, when an entry has no emitted
- *   declaration file, or when an exported name comes from another package.
+ * @throws When `package.json` has no `exports` map, when
+ *   `tsconfig.build.json` sets no `declarationDir`, when an entry has no
+ *   `types` path, when the compiler reports an error, when an entry has no
+ *   emitted declaration file, or when an exported name comes from another
+ *   package.
  */
 export default async function readPublicSurface(
   packageDir: string,
@@ -372,11 +392,7 @@ export default async function readPublicSurface(
     const { options } = await api.parseConfigFile(
       join(packageDir, "tsconfig.build.json"),
     );
-    const entries = locateEntries(
-      packageDir,
-      options.declarationDir as string,
-      emitDir,
-    );
+    const entries = locateEntries(packageDir, options.declarationDir, emitDir);
     emitDeclarations(packageDir, emitDir);
     const snapshot = await api.updateSnapshot({
       openFiles: entries.map((entry) => entry.file),
