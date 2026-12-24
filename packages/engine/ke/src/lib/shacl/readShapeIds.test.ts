@@ -47,6 +47,16 @@ describe("readShapeIds", () => {
     }
   });
 
+  it("gives a blank shape held by two shapes one id, whichever is written first", async () => {
+    // The digest reads the ids of the parents sorted, not in triple order.
+    const one = "ex:S sh:targetNode ex:a ; sh:property _:held .";
+    const other = "ex:T sh:targetNode ex:b ; sh:property _:held .";
+    const held = "_:held sh:path ex:p ; sh:minCount 1 .";
+    const ids = await blankIds(`${one}\n${other}\n${held}`);
+    expect(ids).toEqual(["urn:ke:shape:75c0be1a4b04d8bdaf9a298310607456"]);
+    expect(await blankIds(`${other}\n${one}\n${held}`)).toEqual(ids);
+  });
+
   it("gives a blank shape, a shape nested in it and a repeated shape these ids", async () => {
     // The ids are stored by whoever reads them, so they are held as written:
     // a change here changes the id of every blank shape of every graph.
