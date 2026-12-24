@@ -2,20 +2,14 @@ import type {
   ShaclPath,
   Term,
   TermBinding,
-  ValidateOptions,
   ValidationReport,
   ValidationResult,
 } from "../types.js";
-import checkPatterns from "./checkPatterns.js";
 import compilePath from "./compilePath.js";
-import compileValidation from "./compileValidation.js";
 import { DEFAULT_DISALLOWED, SH, VARIABLE_PREFIX } from "./constants.js";
 import readResultKey from "./readResultKey.js";
 import readShapeIds from "./readShapeIds.js";
-import readShapes from "./readShapes.js";
-import readShapesGraph from "./readShapesGraph.js";
-import resolveProfile from "./resolveProfile.js";
-import type { CompiledQuery, ConstraintModel, SelectRunner } from "./types.js";
+import type { CompiledQuery, ConstraintModel, ValidationRun } from "./types.js";
 
 /**
  * Fill the `{?name}` and `{$name}` placeholders of a message: `this` is the
@@ -69,9 +63,6 @@ function readResults(
   sourceShapeId: string,
 ): ValidationResult[] {
   const { shape } = compiled;
-  if (compiled.kind === "failure" && rows.length > 0) {
-    throw new Error("SHACL: a SPARQL constraint reported a failure");
-  }
   return rows.flatMap((row): ValidationResult[] => {
     // Every row binds the focus, and the index of a constraint of the query.
     const focus = row[compiled.focus] as Term;
@@ -79,9 +70,6 @@ function readResults(
     const index = sparql ? 0 : Number(row[`${VARIABLE_PREFIX}c`]?.value);
     const constraint = compiled.constraints.at(index) as ConstraintModel;
     if (sparql) {
-      if (row.failure?.value === "true") {
-        throw new Error("SHACL: a SPARQL constraint reported a failure");
-      }
       return [
         {
           focus,
@@ -133,36 +121,18 @@ function compareResults(a: ValidationResult, b: ValidationResult): number {
 }
 
 /**
- * Validate a data graph against a shapes graph: read the shapes under the
- * profile, compile them to SPARQL, run the queries on the data and gather
- * the results into a report, ordered by focus node, path, component, value
- * and source shape.
- *
- * @note Impure — runs queries against the stores behind `data` and `shapes`.
- * @throws When a shape is ill-formed or recursive, or a query fails.
+ * Gather the report of a validation whose queries have run: give every
+ * shape its stable identity, read the rows of each query as results, and
+ * order the results by focus node, path, component, value and source
+ * shape. It runs no query.
  */
-export default function validateGraph(
-  data: SelectRunner,
-  shapes: SelectRunner,
-  options: ValidateOptions = {},
-): ValidationReport {
-  const profile = resolveProfile(options.profile);
+export default function validateGraph(run: ValidationRun): ValidationReport {
+  const { graph, model, profile, options, answers } = run;
   const disallowed = profile.resolveDisallowed(options.conformanceDisallows);
-  const graph = readShapesGraph(shapes);
-  const model = readShapes(graph, profile);
-  checkPatterns(shapes, graph, model);
   const ids = readShapeIds(graph, model);
-  const queries = compileValidation(model, {
-    disallowed,
-    focus: options.focus,
-  });
-  const results = queries
-    .flatMap((compiled) =>
-      readResults(
-        compiled,
-        data(compiled.query),
-        ids.get(compiled.shape.key) as string,
-      ),
+  const results = answers
+    .flatMap(({ compiled, rows }) =>
+      readResults(compiled, rows, ids.get(compiled.shape.key) as string),
     )
     .sort(compareResults);
   const requested = options.conformanceDisallows;

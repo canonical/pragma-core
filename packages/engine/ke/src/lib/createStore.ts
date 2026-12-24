@@ -30,6 +30,7 @@ import {
   createReportTriples,
   describeShapes,
   mintResultIds,
+  runValidation,
   VALIDATION_GRAPH,
   validateGraph,
 } from "./shacl/index.js";
@@ -444,9 +445,10 @@ function toTerm(term: OxTerm): Term {
 // No validation run ever sees the report. The recorded run, at creation,
 // validates a graph that holds no report yet. A run by hand,
 // store.validate(), takes the report's quads out and puts the same quads
-// back around the validation, which is synchronous: no other code, and so
-// no query, runs between the two, so nothing can observe the missing
-// report. Serializing leaves the report out the same way. The engine only
+// back around the reads and the queries of the validation, which are
+// synchronous: no other code, and so no query, runs between the two, so
+// nothing can observe the missing report. The report of the run is
+// gathered from the rows once the quads are back. Serializing leaves the report out the same way. The engine only
 // ever removes triples it wrote in the validation graph, and a source may
 // not load into it.
 // ---------------------------------------------------------------------------
@@ -665,8 +667,10 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
     // apply to consumer queries, not to compiled shapes.
     const data = createSelectRunner(this.#graph("validate()"));
     if (!options.shapes) {
-      // validateGraph is synchronous, so no query can see the report missing.
-      return this.#report.without(() => validateGraph(data, data, options));
+      // runValidation is synchronous, so no query can see the report missing.
+      return validateGraph(
+        this.#report.without(() => runValidation(data, data, options)),
+      );
     }
     const shapesStore = new this.#oxigraph.Store();
     try {
@@ -675,7 +679,9 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
         loadSource(shapesStore, this.#oxigraph.namedNode, source);
       }
       const shapes = createSelectRunner(shapesStore);
-      return this.#report.without(() => validateGraph(data, shapes, options));
+      return validateGraph(
+        this.#report.without(() => runValidation(data, shapes, options)),
+      );
     } finally {
       release(shapesStore);
     }
@@ -726,7 +732,7 @@ function recordValidation(
   const select = createSelectRunner(oxStore);
   let run: ValidationReport;
   try {
-    run = validateGraph(select, select);
+    run = validateGraph(runValidation(select, select));
   } catch (error) {
     run = {
       conforms: false,
