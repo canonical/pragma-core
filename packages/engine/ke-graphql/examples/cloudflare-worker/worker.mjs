@@ -4,7 +4,6 @@
 // - Oxigraph WASM is precompiled at deploy -> instantiation ~1 ms
 // - the store boots lazily: TBox queries answer before it resolves
 //
-// wrangler.toml needs: compatibility_flags = ["nodejs_compat"]
 // Generate extraction.json with `pragma graphql build`, and copy Oxigraph's
 // web_bg.wasm to oxigraph.wasm (see the README beside this file).
 

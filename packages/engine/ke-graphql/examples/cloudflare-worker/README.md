@@ -17,7 +17,8 @@ worker imports: run it again after each update of `@canonical/ke`.
 
 Constraints: paid plan recommended (the wasm is a few MB; free tier's
 compressed size limit is tight), 128 MB isolate memory (fine ≤ ~100k
-triples), `nodejs_compat` flag required.
+triples). No compatibility flag is needed: nothing the worker imports needs a
+Node module.
 
 For 0 ms: put the Cache API in front of persisted queries
 (`createPersistedManifest` + `allowArbitraryQueries: false`) — responses
