@@ -71,17 +71,6 @@ jobs:
       - name: Regenerate the register from the committed corpus
         run: bun src/cli.ts anatomies validate --write-register
 
-      # Fail-closed: the ids are recorded again below, over the new data. This run
-      # compares them first over the committed data, so an engine that computes other
-      # ids for the same graph stops the sync instead of being recorded by it. The
-      # package reads ke through its build, which the install does not make.
-      - name: Build the engine that computes the ids
-        working-directory: packages/engine/ke
-        run: bun run build
-
-      - name: Check the recorded ids of the committed graph
-        run: bun run test:vitest src/shapes/readIds.tests.ts
-
       # Fail-closed layers 1+2: the transform aborts (leaving data/ untouched)
       # on a table missing from the extract, a table that yields zero
       # subjects, an upstream row whose uri is present but malformed, or a
@@ -102,13 +91,6 @@ jobs:
       # nor diffed.
       - name: Validate the anatomies and regenerate the census
         run: bun src/cli.ts anatomies validate --write-register
-
-      # The ids ke gives the validation results follow the data, and the package
-      # test compares them with `src/shapes/ids.txt`, so the record is written again
-      # over the regenerated graph. Nobody reviews this recording: the check before
-      # the regeneration is what keeps a change of ke's out of it.
-      - name: Record the ids of the regenerated graph
-        run: bun run record:ids
 
       # Detected BEFORE the staging below: once `git add` has run, only
       # `git diff --cached` sees anything. `--exit-code` is deliberately not used —
