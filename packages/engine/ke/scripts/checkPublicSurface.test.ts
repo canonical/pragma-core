@@ -42,7 +42,7 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     expect(await checkPublicSurface(packageDir)).toEqual([]);
   });
 
-  it("reports the entry file and the name when an export is removed", async () => {
+  it("reports the entry file, the line and the name when an export is removed", async () => {
     const barrel = join(copy, "src", "lib", "index.ts");
     const source = readFileSync(barrel, "utf8");
     expect(source).toContain(EXPORT_LINE);
@@ -52,10 +52,12 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     const problems = await checkPublicSurface(copy);
 
     expect(problems).toHaveLength(1);
+    const recorded = readFileSync(join(copy, "surface", "root.txt"), "utf8");
+    const line = recorded.split("\n").indexOf(EXPORT_NAME) + 1;
+    expect(line).toBeGreaterThan(1);
     expect(problems.at(0)).toContain(
-      "surface/root.txt differs from the sources",
+      `surface/root.txt differs from the sources at line ${line}:\n  recorded: ${EXPORT_NAME}\n`,
     );
-    expect(problems.at(0)).toContain(`  recorded: ${EXPORT_NAME}`);
     expect(problems.at(0)).toContain("bun run record:surface");
     expect(readSurfaceState(copy)).toEqual(before);
   });
