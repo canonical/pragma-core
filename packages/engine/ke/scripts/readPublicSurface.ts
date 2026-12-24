@@ -167,10 +167,11 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
  * Every entry of the `exports` map must carry a `types` path under the
  * `declarationDir` of `tsconfig.build.json`.
  *
- * Known limit: the declarations are emitted outside the package, where other
- * packages do not resolve. `export { x } from "<another package>"` is refused
- * with an error naming `x`, but `export * from "<another package>"` exports
- * names that cannot be seen here, and they are not listed.
+ * The declarations are emitted outside the package, where other packages do
+ * not resolve, so a signature taken from another package cannot be listed.
+ * An entry that re-exports from another package is refused, whether it takes
+ * one name (`export { x } from "<package>"`) or all of them
+ * (`export * from "<package>"`).
  *
  * @param packageDir - Absolute path of the package directory.
  * @returns File name to expected text, for every file of `surface/`.
@@ -178,8 +179,7 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
  *   `tsconfig.build.json` sets no `declarationDir`, when an entry has no
  *   `types` path, when the package has no compiler installed, when the
  *   compiler reports an error, when an entry has no emitted declaration
- *   file, or when an exported name comes from another
- *   package.
+ *   file, or when an entry re-exports from another package.
  */
 export default async function readPublicSurface(
   packageDir: string,

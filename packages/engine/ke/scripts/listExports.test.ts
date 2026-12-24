@@ -140,4 +140,39 @@ describe("listExports", () => {
       'Entry "." exports "FromOutside" from a module outside this package\'s sources: its signature cannot be listed.',
     );
   });
+
+  it("rejects, naming the module, when every name of a module that does not resolve is exported", async () => {
+    await expect(
+      list({ "index.d.ts": 'export * from "graphql";\n' }),
+    ).rejects.toThrow(
+      'Entry "." exports every name of "graphql", a module outside this package\'s sources: their signatures cannot be listed.',
+    );
+  });
+
+  it("rejects such a module behind modules that are re-exported whole, and under a namespace", async () => {
+    const behind = {
+      // Each module re-exports the other whole: every file is read once.
+      "one.d.ts": 'export * from "./two.js";\nexport declare const one: 1;\n',
+      "two.d.ts": 'export * from "./one.js";\nexport * from "graphql";\n',
+    };
+
+    await expect(
+      list({ ...behind, "index.d.ts": 'export * from "./one.js";\n' }),
+    ).rejects.toThrow('exports every name of "graphql"');
+    await api?.close();
+    await expect(
+      list({ ...behind, "index.d.ts": 'export * as ns from "./one.js";\n' }),
+    ).rejects.toThrow('exports every name of "graphql"');
+  });
+
+  it("lists every name of a module that a declaration file of the package declares", async () => {
+    const names = await list({
+      "index.d.ts":
+        '/// <reference path="./ambient.d.ts" />\nexport * from "ambient";\n',
+      "ambient.d.ts":
+        'declare module "ambient" {\n  export const declared: 1;\n}\n',
+    });
+
+    expect(names).toEqual([["declared", "export const declared: 1;"]]);
+  });
 });

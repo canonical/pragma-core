@@ -60,6 +60,45 @@ async function followExport(
 }
 
 /**
+ * Refuses `export * from "<module>"` when the module does not resolve, in
+ * the files of `moduleSymbol` and in the files those re-export whole. The
+ * compiler lists no name for such a line, so nothing else would show it.
+ */
+async function refuseUnresolvedStars(
+  checker: Checker,
+  moduleSymbol: CompilerSymbol,
+  entryKey: string,
+  visited: Set<number>,
+): Promise<void> {
+  if (visited.has(moduleSymbol.id)) return;
+  visited.add(moduleSymbol.id);
+  for (const handle of moduleSymbol.declarations) {
+    const file = (await handle.resolve()) as Node;
+    // A module declared as `declare module "…"` is not a file: its body is
+    // listed by the compiler and re-exports nothing whole.
+    if (!isSourceFile(file)) continue;
+    for (const statement of file.statements) {
+      if (
+        !isExportDeclaration(statement) ||
+        statement.exportClause ||
+        !statement.moduleSpecifier
+      ) {
+        continue;
+      }
+      const reExported = await checker.getSymbolAtLocation(
+        statement.moduleSpecifier,
+      );
+      if (!reExported) {
+        throw new Error(
+          `Entry "${entryKey}" exports every name of ${statement.moduleSpecifier.getText(file)}, a module outside this package's sources: their signatures cannot be listed.`,
+        );
+      }
+      await refuseUnresolvedStars(checker, reExported, entryKey, visited);
+    }
+  }
+}
+
+/**
  * Lists the names that the module `moduleSymbol` exports, each followed to the
  * declarations it stands for.
  *
@@ -68,8 +107,8 @@ async function followExport(
  * (`export * as ns from "./x.js"`) is replaced by that module's exports, each
  * named `ns.<member>` and marked type-only when the namespace is.
  *
- * Only what resolves in the session can be listed: `export * from "<module>"`
- * lists no name when the module does not resolve.
+ * Only what resolves in the session can be listed. A module that does not
+ * resolve is refused, whether one name is taken from it or all of them.
  *
  * @param checker - The checker of the session that holds `moduleSymbol`.
  * @param moduleSymbol - The symbol of a module file.
@@ -77,13 +116,16 @@ async function followExport(
  *   error messages.
  * @returns The exported names, in the order the compiler lists them.
  * @throws When a name is exported from a module that does not resolve
- *   (`export { x } from "<module>"`), naming `x`.
+ *   (`export { x } from "<module>"`, naming `x`), and when every name of such
+ *   a module is (`export * from "<module>"`, naming the module), in the module
+ *   itself or in a module it re-exports whole.
  */
 export default async function listExports(
   checker: Checker,
   moduleSymbol: CompilerSymbol,
   entryKey: string,
 ): Promise<ExportedName[]> {
+  await refuseUnresolvedStars(checker, moduleSymbol, entryKey, new Set());
   const names: ExportedName[] = [];
   for (const exported of await checker.getExportsOfModule(moduleSymbol)) {
     const followed = await followExport(checker, exported, entryKey);

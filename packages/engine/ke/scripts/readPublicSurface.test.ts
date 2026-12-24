@@ -355,6 +355,18 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
     );
   });
 
+  it("rejects, naming the module, when every name of another package is exported", async () => {
+    const copy = copyThisPackage();
+    appendFileSync(
+      join(copy, "src", "index.ts"),
+      '\nexport * from "vitest";\n',
+    );
+
+    await expect(readPublicSurface(copy)).rejects.toThrow(
+      'Entry "." exports every name of "vitest", a module outside this package\'s sources',
+    );
+  });
+
   it("rejects, naming the entry, when its types path is not an emitted module", async () => {
     const copy = copyThisPackage();
     const manifest = JSON.parse(
