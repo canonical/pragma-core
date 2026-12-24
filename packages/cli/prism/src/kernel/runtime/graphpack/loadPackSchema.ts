@@ -1,11 +1,20 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  ARTIFACT_VERSION,
   type CompileOptions,
   type CompilerResult,
   compileFromExtraction,
+  type SerializedExtraction,
 } from "@canonical/ke-graphql";
 import { SCHEMA_FILE } from "./types.js";
+
+/**
+ * What loading a pack's schema came to: the compiled schema, or why the
+ * schema file was refused.
+ */
+export type LoadedPackSchema =
+  { readonly compiled: CompilerResult } | { readonly refused: string };
 
 /**
  * Compile a pack directory's schema file. The schema is rebuilt from the
@@ -18,20 +27,40 @@ import { SCHEMA_FILE } from "./types.js";
  * (`loaderCache: "process"`), which keeps repeated reads fast. That is sound
  * because a store does not change once it is made.
  *
+ * Only a file of another extraction format is refused: the engine reads one
+ * format, and its message names the two. The format is part of a pack's
+ * content hash, so a build of the same sources writes a new directory beside
+ * the refused one, which is left for the version that built it. A file of the
+ * engine's own format that does not compile is a fault, and is thrown.
+ *
  * @param dir - The pack directory.
  * @param options - `validationReport: false` leaves the validation report out
  *   of the schema, for a reader whose store never validates itself.
- * @returns The compiled schema and its context factory.
+ * @returns The compiled schema with its context factory, or the reason
+ *   `schema.json` was refused: it holds an extraction of another format than
+ *   the engine reads.
  * @throws Error when `schema.json` cannot be read, is not JSON, or holds an
- *   extraction the engine does not compile.
+ *   extraction of the engine's own format that does not compile.
  * @note Impure — reads the schema file from disk.
  */
 export default function loadPackSchema(
   dir: string,
   options: Pick<CompileOptions, "validationReport"> = {},
-): CompilerResult {
-  return compileFromExtraction(readFileSync(join(dir, SCHEMA_FILE), "utf-8"), {
-    ...options,
-    loaderCache: "process",
-  });
+): LoadedPackSchema {
+  const artifact: SerializedExtraction = JSON.parse(
+    readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
+  );
+  try {
+    return {
+      compiled: compileFromExtraction(artifact, {
+        ...options,
+        loaderCache: "process",
+      }),
+    };
+  } catch (error) {
+    if (artifact.version === ARTIFACT_VERSION) throw error;
+    return {
+      refused: `The pack at ${dir} cannot be read: ${(error as Error).message}.`,
+    };
+  }
 }

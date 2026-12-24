@@ -31,8 +31,9 @@ export interface OpenedPack {
  * @param dir - A complete pack directory.
  * @returns The opened pack.
  * @throws Error when the pack has no manifest, its dump is missing, is not
- *   n-quads the store can load or is truncated, or the engine cannot make
- *   any store (see `loadPackStore`).
+ *   n-quads the store can load or is truncated, the engine cannot make any
+ *   store (see `loadPackStore`), or its schema is of another extraction
+ *   format than the engine reads or does not compile (see `loadPackSchema`).
  * @note Impure — loads the store from the pack's dump, and removes a dump it
  *   refuses so the next build replaces the pack.
  */
@@ -44,7 +45,9 @@ export async function openPack(dir: string): Promise<OpenedPack> {
   const loaded = await loadPackStore(dir, manifest);
   if ("refused" in loaded) throw new Error(loaded.refused);
   const { store } = loaded;
-  const compiled = loadPackSchema(dir, { validationReport: false });
+  const schema = loadPackSchema(dir, { validationReport: false });
+  if ("refused" in schema) throw new Error(schema.refused);
+  const { compiled } = schema;
   return {
     store,
     schema: compiled.schema,

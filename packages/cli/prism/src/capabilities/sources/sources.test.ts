@@ -15,6 +15,7 @@ import type { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadEngine } from "@canonical/ke/node";
+import { ARTIFACT_VERSION } from "@canonical/ke-graphql";
 import { runTask } from "@canonical/task/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BIN_NAME, PROJECT_CONFIG_FILENAME, VERSION } from "../../constants.js";
@@ -41,6 +42,10 @@ import {
 import { createLazyStore } from "../../kernel/runtime/store.js";
 import type { GlobalFlags, PragmaRuntime } from "../../kernel/runtime/types.js";
 import type { VerbSpec } from "../../kernel/spec/types.js";
+import {
+  copyPackAsOlderFormat,
+  OLDER_FORMAT,
+} from "../../testing/helpers/copyPackAsOlderFormat.js";
 import { withNormalisedNotice } from "../../testing/helpers/parity.js";
 import { projectMcp } from "../../testing/helpers/projectMcp.js";
 import { discoverSkills } from "../skill/discover.js";
@@ -1447,5 +1452,37 @@ describe("a pack an older CLI built (upgrade healing)", () => {
     expect(done.ok).toBe(true);
     expect((done.data as { removed: boolean }).removed).toBe(true);
     expect(readActivePack(cwd)).toBeUndefined();
+  });
+});
+
+describe("a project built with an earlier extraction format", () => {
+  it("is refused naming both formats, and answers after the update the refusal recommends", async () => {
+    const cwd = tmp("pragma-proj-");
+    const packs = [{ name: "pkg-a", source: `file://${filePackage()}` }];
+    const { contentHash } = await runTask(
+      await buildUpdateTask(runtimeFor(cwd, packs)),
+    );
+    const older = copyPackAsOlderFormat(packDir(contentHash));
+    // What an upgrade finds: a pointer to the earlier version's pack, and no
+    // pack of its own.
+    writeFileSync(activePackPath(cwd), older.contentHash);
+    rmSync(packDir(contentHash), { recursive: true });
+    const ask = () =>
+      runtimeFor(cwd, packs).query.sparql(
+        "ASK { ex:one a ex:Widget }" as never,
+      );
+
+    await expect(ask()).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+      message: expect.stringMatching(
+        new RegExp(`version ${OLDER_FORMAT} .*expected ${ARTIFACT_VERSION}\\b`),
+      ),
+      recovery: { cli: `${BIN_NAME} sources update` },
+    });
+
+    const update = await runTask(await buildUpdateTask(runtimeFor(cwd, packs)));
+    expect(update.reused).toBe(false);
+    expect(readActivePack(cwd)).toBe(contentHash);
+    expect(await ask()).toEqual({ type: "ask", result: true });
   });
 });

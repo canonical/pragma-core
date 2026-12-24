@@ -24,7 +24,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { loadEngine, readSources } from "@canonical/ke/node";
-import { compile } from "@canonical/ke-graphql";
+import { ARTIFACT_VERSION, compile } from "@canonical/ke-graphql";
 import { satisfiesContract } from "@canonical/prism-contract";
 import {
   CONFORMANCE_CORPUS,
@@ -53,6 +53,10 @@ import {
 } from "../../kernel/runtime/graphpack/types.js";
 import writePackData from "../../kernel/runtime/graphpack/writePackData.js";
 import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
+import {
+  copyPackAsOlderFormat,
+  OLDER_FORMAT,
+} from "../../testing/helpers/copyPackAsOlderFormat.js";
 import { corpusToTurtle } from "../../testing/helpers/corpusTurtle.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
 import { runCli } from "../../testing/helpers/runCli.js";
@@ -478,6 +482,14 @@ describe("serve — the executor, on the example catalogue", () => {
     expect(existsSync(dataPath)).toBe(false);
     expect(packIsComplete(truncated.dir)).toBe(false);
   }, 60_000);
+
+  it("refuses a pack of an earlier extraction format, naming both formats", async () => {
+    const older = copyPackAsOlderFormat(dir);
+
+    await expect(openPack(older.dir)).rejects.toThrow(
+      new RegExp(`version ${OLDER_FORMAT} .*expected ${ARTIFACT_VERSION}\\b`),
+    );
+  });
 
   it("serves a schema that satisfies the contract, every field answering", async () => {
     const answer = await conformanceOf(execute)(getIntrospectionQuery());

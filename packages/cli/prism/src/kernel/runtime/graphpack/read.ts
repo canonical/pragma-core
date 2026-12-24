@@ -90,10 +90,12 @@ function readIndex(dir: string): PackIndex {
  * @returns The store session: store, schema, context factory, prefixes, index,
  *   and the pack's own manifest (its provenance, carried rather than re-read).
  * @throws PragmaError STORE_UNAVAILABLE when the pack is incomplete, its
- *   index is unreadable or written by a newer CLI, or its dump is missing,
- *   is not n-quads or is truncated.
+ *   index is unreadable or written by a newer CLI, its dump is missing, is
+ *   not n-quads or is truncated, or its schema is of another extraction
+ *   format than the engine reads.
  * @throws Error when the engine cannot make any store, whatever the dump
- *   holds (see `loadPackStore`).
+ *   holds (see `loadPackStore`), or when the schema is of the engine's own
+ *   format and does not compile (see `loadPackSchema`).
  * @note Impure — creates a store from the pack's n-quads dump, and removes a
  *   dump it refuses so the next build replaces the pack.
  */
@@ -109,7 +111,9 @@ export async function readPack(dir: string): Promise<StoreSession> {
   if ("refused" in loaded) throw packUnavailable(loaded.refused);
   const { store } = loaded;
 
-  const compiled = loadPackSchema(dir);
+  const schema = loadPackSchema(dir);
+  if ("refused" in schema) throw packUnavailable(schema.refused);
+  const { compiled } = schema;
 
   // A pack built before the manifest recorded its triple count has no
   // count for `loadPackStore` to hold the store to. An empty store beside a
