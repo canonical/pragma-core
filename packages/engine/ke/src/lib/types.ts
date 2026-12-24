@@ -140,7 +140,11 @@ export interface InlineSource {
    * none go here.
    */
   graph?: string;
-  /** Label for diagnostics. Default: "inline". */
+  /**
+   * The name the source goes by where the store names one: in the error
+   * that refuses a source for the validation graph. A parse error names no
+   * source. Default: "inline".
+   */
   path?: string;
   /**
    * The caller vouches for the content, and its terms are not checked when

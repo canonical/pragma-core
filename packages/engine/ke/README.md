@@ -68,7 +68,7 @@ const store = await createStore({
 });
 ```
 
-`format` defaults to `"turtle"`, and `path` is the name an error gives the source. `trusted` is for inline sources only: a file source is always checked as it loads, and the types refuse `trusted` beside `patterns`, as they refuse `content` beside `patterns`. `trusted: true` says the caller vouches for the content: its terms are not checked when it loads, so an IRI that is not absolute, which the parser refuses otherwise, is taken as written. The syntax is still parsed, so text that is not in the stated format is refused either way.
+`format` defaults to `"turtle"`. `path` is the name the source goes by in the one error that names a source, the refusal of a source for the validation graph; a parse error names no source, inline or file. `trusted` is for inline sources only: a file source is always checked as it loads, and the types refuse `trusted` beside `patterns`, as they refuse `content` beside `patterns`. `trusted: true` says the caller vouches for the content: its terms are not checked when it loads, so an IRI that is not absolute, which the parser refuses otherwise, is taken as written. The syntax is still parsed, so text that is not in the stated format is refused either way.
 
 ## Prefixes
 
