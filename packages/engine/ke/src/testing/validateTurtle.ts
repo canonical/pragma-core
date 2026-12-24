@@ -11,6 +11,8 @@ import { SHACL_PREFIXES } from "./fixtures.js";
  *
  * @example
  * ```ts
+ * import { validateTurtle } from "@canonical/ke/testing";
+ *
  * const report = await validateTurtle(`ex:s sh:targetNode ex:a ; sh:class ex:C .`);
  * report.conforms; // false
  * ```

@@ -26,10 +26,11 @@ export type URI = string & { [URIBrand]: true };
 /**
  * A string that represents a SPARQL query. Created via the `sparql` tagged template.
  *
- * The type parameter `Q` captures the literal string type of the query,
- * enabling `InferQueryResult<Q>` to narrow the return type at compile time.
- * For example, `sparql\`SELECT ...\`` produces `SPARQL<"SELECT ...">`, which
- * makes `store.query()` return `SelectResult` instead of the full union.
+ * The type parameter `Q` is what the type knows of the query's text, which
+ * `InferQueryResult<Q>` reads to narrow the return type of `store.query()`.
+ * The compiler does not read the text of a tagged template, so the caller
+ * names the query's form: `sparql<"SELECT">\`SELECT ...\`` makes
+ * `store.query()` return `SelectResult` instead of the full union.
  */
 declare const SPARQLBrand: unique symbol;
 export type SPARQL<Q extends string = string> = Q & { [SPARQLBrand]: true };
@@ -291,12 +292,13 @@ export type QueryResult = SelectResult | ConstructResult | AskResult;
 // time — there is zero runtime cost.
 //
 // Example:
-//   const result = await store.query(sparql`SELECT ?name WHERE { ... }`);
+//   const result = await store.query(sparql<"SELECT">`SELECT ?name WHERE { ... }`);
 //   //    ^? SelectResult  (not QueryResult — TypeScript narrows it)
 //
 // How it works:
-// 1. `sparql\`SELECT ...\`` captures the literal type `"SELECT ..."`
-// 2. `SPARQL<"SELECT ...">` carries the string as a type parameter
+// 1. The caller names the form, `sparql<"SELECT">`: the compiler does not read
+//    the text of a tagged template
+// 2. `SPARQL<"SELECT">` carries it as a type parameter
 // 3. `store.query<Q>()` passes Q to `InferQueryResult<Q>`
 // 4. `InferQueryResult` strips PREFIX declarations, trims whitespace, and
 //    checks if the uppercase string starts with SELECT, CONSTRUCT, or ASK

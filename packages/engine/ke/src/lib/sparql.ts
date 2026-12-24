@@ -181,8 +181,9 @@ export function escapeSparqlURI(value: URI): string {
  * - Booleans → `true` / `false`
  * - Dangerous strings → throws an error
  *
- * The return type carries the literal query string as a type parameter,
- * enabling compile-time inference of the result type via `InferQueryResult<Q>`.
+ * The compiler does not read the text of the template, so `store.query()`
+ * returns the union of the three results. Name the query's form,
+ * `sparql<"SELECT">`, to get the one result via `InferQueryResult<Q>`.
  *
  * @example
  * ```ts

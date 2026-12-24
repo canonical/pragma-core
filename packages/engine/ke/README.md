@@ -196,16 +196,21 @@ const result = await store.query(
 // result.result === true
 ```
 
-### Type inference
+### The type of a result
 
-The return type is narrowed at compile time based on the query string:
+`store.query()` returns one of the three, and `type` tells which:
 
 ```typescript
-const select = await store.query(sparql`SELECT ?x WHERE { ?x ?p ?o }`);
-//     ^? SelectResult — TypeScript knows this is a SELECT
+const result = await store.query(sparql`ASK { ?s ?p ?o }`);
+if (result.type === "ask") console.log(result.result);
+```
 
-const ask = await store.query(sparql`ASK { ?s ?p ?o }`);
-//     ^? AskResult — TypeScript knows this is an ASK
+The compiler does not read the text of a tagged template. Name the query's form to get its result type at once:
+
+```typescript
+const { bindings } = await store.query(
+  sparql<"SELECT">`SELECT ?x WHERE { ?x ?p ?o }`
+);
 ```
 
 ## SPARQL injection protection
@@ -438,7 +443,11 @@ ORDER BY ?shape ?component
 ke provides test utilities at `@canonical/ke/testing`, an experimental subpath built with the package:
 
 ```typescript
-import { createTestStore, registerMatchers } from "@canonical/ke/testing";
+import {
+  createTestStore,
+  expectSelect,
+  registerMatchers,
+} from "@canonical/ke/testing";
 import { sparql } from "@canonical/ke";
 
 registerMatchers(); // adds toContainTriple, toContainBinding
@@ -456,7 +465,7 @@ test("finds components", async () => {
     sparql`SELECT ?name WHERE { ?c a ds:UIBlock ; ds:name ?name }`
   );
 
-  expect(result.bindings).toContainBinding("name", "Button");
+  expect(expectSelect(result)).toContainBinding("name", "Button");
   cleanup();
 });
 ```

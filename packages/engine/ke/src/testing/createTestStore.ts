@@ -18,8 +18,15 @@ import type { TestStoreOptions, TestStoreResult } from "./types.js";
  *
  * @example
  * ```ts
+ * import {
+ *   COMPONENTS_TTL,
+ *   createTestStore,
+ *   ONTOLOGY_TTL,
+ *   STANDARDS_TTL,
+ * } from "@canonical/ke/testing";
+ *
  * // Simple — default graph only
- * const { store, cleanup } = await createTestStore({ ttl: MY_TTL });
+ * const simple = await createTestStore({ ttl: ONTOLOGY_TTL });
  *
  * // Named graphs — ontology in default, data in named graph
  * const { store, cleanup } = await createTestStore({
