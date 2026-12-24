@@ -381,7 +381,9 @@ await compile(store, {
 Domain-specific computed fields stay out of the compiler and in your code. The object form covers scalar-typed fields; the **factory form** receives the generated types, for extension fields typed as them:
 
 ```typescript
-extensions: (types) => ({
+import type { SchemaExtensionsInput } from "@canonical/ke-graphql";
+
+const extensions: SchemaExtensionsInput = (types) => ({
   Book: {
     citation: {
       type: GraphQLString,
@@ -392,10 +394,12 @@ extensions: (types) => ({
     fullText: {
       type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(SearchHitType))),
       args: { query: { type: new GraphQLNonNull(GraphQLString) } },
-      resolve: (_s, args, ctx) => ctx.searchIndex.search(args.query),
+      resolve: (_source, args) => searchIndex.search(args.query),
     },
   },
-})
+});
+
+await compile(store, { extensions });
 ```
 
 Extensions are validated at composition: an unknown type name is `C001`, a clash with a generated field is `C002` — both fatal, both reported together. Extension resolvers receive the `CompilerContext` (the loaders, the name map, the store escape hatch) and may stash their own state on it.
@@ -412,7 +416,7 @@ const handler = createGraphQLHandler(schema, {
   introspection: true,       // default: dev on, production off
   maxDepth: 12,              // built-in depth limit (default 20; 0 disables)
   validationRules: [         // add your own rules on top (e.g. cost analysis)
-    createComplexityRule({ maximumComplexity: 1000, estimators: [...] }),
+    createComplexityRule({ maximumComplexity: 1000, estimators }),
   ],
   persistedQueries: {        // strongest hardening: only build-time queries execute
     get: (hash) => manifest[hash] ?? null,
@@ -421,7 +425,7 @@ const handler = createGraphQLHandler(schema, {
   hideFieldSuggestions: true,   // no "Did you mean…?" schema enumeration (prod default)
   maskErrors: true,             // generic message for internal errors (prod default)
   formatError: (e) => redact(e),
-  onOperation: ({ operation, duration, errors }) => metrics.record(...),
+  onOperation: ({ operation, duration, errors }) => metrics.record({ operation, duration, errors }),
 });
 
 Bun.serve({ fetch: handler });   // or compose with other handlers by pathname
