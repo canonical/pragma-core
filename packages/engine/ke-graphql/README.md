@@ -449,7 +449,7 @@ import { executeLocal, extractStatic } from "@canonical/ke-graphql";
 // In-process (SSR prefetch, tests, scripts) — no HTTP, no serialization.
 // One context per render pass: DataLoaders batch across every concurrent
 // Relay query in the same render.
-const result = await executeLocal({
+const answer = await executeLocal({
   schema,
   source: `{ books(first: 24) { edges { node { title } } } }`,
   contextValue: createContext(store),
@@ -459,8 +459,9 @@ const result = await executeLocal({
 // ship the results as JSON. uri-typed variables are enumerated against
 // the store's own instance inventory; anything non-enumerable
 // (pagination cursors) fails loudly instead of shipping partial data.
+// `mapped` is what compile() returns beside the schema.
 const artifacts = await extractStatic({
-  schema, mapped: result.mapped, context: createContext(store),
+  schema, mapped, context: createContext(store),
   queries: [
     { name: "AllBooks", text: "{ books(first: 500) { edges { node { uri title } } } }" },
     { name: "BookPage",
