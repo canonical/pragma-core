@@ -4,6 +4,10 @@
 // store; rebuild the executable schema anywhere in milliseconds — no Oxigraph,
 // no TTL parse, no SPARQL.
 //
+// The artifact also holds the options that shape the schema (SchemaOptions),
+// so a boot rebuilds the schema that was built without being told how.
+// `extensions` hold functions and are never written: every boot passes them.
+//
 // `sourcesHash` is how a caller tells a stale artifact: it fingerprints the
 // TTL inputs (FNV-1a 64 — staleness detection, not security). Nothing here
 // compares it. The caller checks it against `hashSources` of the sources it
@@ -12,7 +16,7 @@
 
 import type { RawExtraction } from "../shared/index.js";
 import { ARTIFACT_VERSION } from "./constants.js";
-import type { SerializedExtraction } from "./types.js";
+import type { SchemaOptions, SerializedExtraction } from "./types.js";
 
 /** FNV-1a 64-bit hash of a string. Deterministic, dependency-free, platform-free. */
 const hashFnv1a64 = (input: string, seed = 0xcbf29ce484222325n): bigint => {
@@ -44,15 +48,33 @@ export const hashSources = (contents: Iterable<string>): string => {
  * Serialize a RawExtraction (plus the fingerprint of the sources it was
  * built from) to the JSON artifact format — the input for artifact boots
  * via compileFromExtraction.
+ *
+ * `options` are the ones `compile` was given: pass the same object to both,
+ * and `{}` for a compile without options. The fields of SchemaOptions are
+ * written as given, a default is not filled in, and a run-time option in the
+ * same object is left out.
  */
 export const serializeExtraction = (
   extraction: RawExtraction,
   sourcesHash: string,
+  options: SchemaOptions,
 ): string =>
   JSON.stringify(
     {
       version: ARTIFACT_VERSION,
       sourcesHash,
+      options: {
+        mappings: options.mappings,
+        relay: options.relay,
+        incremental: options.incremental,
+        nonNullOverrides: options.nonNullOverrides,
+        mode: options.mode,
+        prefixing: options.prefixing,
+        validationReport: options.validationReport,
+        provider: options.provider,
+        revision: options.revision,
+        standardVocabFields: options.standardVocabFields,
+      } satisfies Record<keyof SchemaOptions, unknown>,
       classes: extraction.classes,
       properties: extraction.properties,
       inverses: extraction.inverses,
@@ -80,12 +102,17 @@ export const serializeExtraction = (
 
 /**
  * Parse a serialized extraction artifact (JSON text or already-parsed
- * object) back into a RawExtraction plus its sources fingerprint. Throws
- * when the artifact's format version is not the supported one.
+ * object) back into a RawExtraction, its sources fingerprint and the options
+ * that shape its schema. Throws when the artifact's format version is not the
+ * supported one.
  */
 export const deserializeExtraction = (
   artifact: string | SerializedExtraction,
-): { extraction: RawExtraction; sourcesHash: string } => {
+): {
+  extraction: RawExtraction;
+  sourcesHash: string;
+  options: SchemaOptions;
+} => {
   const parsed: SerializedExtraction =
     typeof artifact === "string" ? JSON.parse(artifact) : artifact;
   if (parsed.version !== ARTIFACT_VERSION) {
@@ -95,6 +122,7 @@ export const deserializeExtraction = (
   }
   return {
     sourcesHash: parsed.sourcesHash,
+    options: parsed.options,
     extraction: {
       classes: parsed.classes,
       properties: parsed.properties,

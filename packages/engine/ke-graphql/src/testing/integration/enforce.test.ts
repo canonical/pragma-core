@@ -177,6 +177,7 @@ describe("a refused store", () => {
     const artifact = serializeExtraction(
       (await compile(enforcing)).extraction,
       "0",
+      {},
     );
     const off = await createStore({
       engine: await loadEngine(),

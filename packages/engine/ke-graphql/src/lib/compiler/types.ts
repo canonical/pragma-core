@@ -31,13 +31,19 @@ export type CompileSource = Pick<
 
 /**
  * The JSON shape of a serialized extraction artifact: RawExtraction with its
- * Maps and Sets flattened to arrays, plus the artifact format version and
- * the fingerprint of the TTL sources it was built from.
+ * Maps and Sets flattened to arrays, plus the artifact format version, the
+ * fingerprint of the TTL sources it was built from, and the options that
+ * shape its schema.
  */
 export interface SerializedExtraction {
   version: typeof ARTIFACT_VERSION;
   /** Combined fingerprint of the TTL sources the extraction was built from. */
   sourcesHash: string;
+  /**
+   * The options that shape the schema, as the compile was given them. An
+   * absent field is one the compile left to its default.
+   */
+  options: SchemaOptions;
   classes: RawExtraction["classes"];
   properties: RawExtraction["properties"];
   inverses: RawExtraction["inverses"];
@@ -181,7 +187,8 @@ export type SchemaExtensionsInput =
 
 /**
  * The options that shape the schema or its printed SDL. They are plain data:
- * an extraction artifact can hold every one of them.
+ * an extraction artifact holds every one that was set, and
+ * `compileFromExtraction` reads them from there.
  */
 export interface SchemaOptions {
   /**

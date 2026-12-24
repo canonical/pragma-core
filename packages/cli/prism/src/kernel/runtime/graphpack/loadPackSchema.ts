@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ARTIFACT_VERSION,
-  type CompileOptions,
   type CompilerResult,
   compileFromExtraction,
+  type SchemaOptions,
   type SerializedExtraction,
 } from "@canonical/ke-graphql";
 import { SCHEMA_FILE } from "./types.js";
@@ -27,6 +27,11 @@ export type LoadedPackSchema =
  * (`loaderCache: "process"`), which keeps repeated reads fast. That is sound
  * because a store does not change once it is made.
  *
+ * The options that shape a schema are part of the extraction, and a pack
+ * holds one extraction for both readers. A reader that needs another schema
+ * than the pack states has it compiled from a copy of the extraction with its
+ * own options in place: the file is left as it is.
+ *
  * Only a file of another extraction format is refused: the engine reads one
  * format, and its message names the two. The format is part of a pack's
  * content hash, so a build of the same sources writes a new directory beside
@@ -34,8 +39,9 @@ export type LoadedPackSchema =
  * engine's own format that does not compile is a fault, and is thrown.
  *
  * @param dir - The pack directory.
- * @param options - `validationReport: false` leaves the validation report out
- *   of the schema, for a reader whose store never validates itself.
+ * @param options - The options that replace those the pack states:
+ *   `validationReport: false` leaves the validation report out of the schema,
+ *   for a reader whose store never validates itself.
  * @returns The compiled schema with its context factory, or the reason
  *   `schema.json` was refused: it holds an extraction of another format than
  *   the engine reads.
@@ -45,17 +51,17 @@ export type LoadedPackSchema =
  */
 export default function loadPackSchema(
   dir: string,
-  options: Pick<CompileOptions, "validationReport"> = {},
+  options: Pick<SchemaOptions, "validationReport"> = {},
 ): LoadedPackSchema {
   const artifact: SerializedExtraction = JSON.parse(
     readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
   );
   try {
     return {
-      compiled: compileFromExtraction(artifact, {
-        ...options,
-        loaderCache: "process",
-      }),
+      compiled: compileFromExtraction(
+        { ...artifact, options: { ...artifact.options, ...options } },
+        { loaderCache: "process" },
+      ),
     };
   } catch (error) {
     if (artifact.version === ARTIFACT_VERSION) throw error;

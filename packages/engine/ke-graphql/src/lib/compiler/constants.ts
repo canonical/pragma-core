@@ -80,8 +80,13 @@ export const XSD_PATTERN = `${XSD}pattern`;
  * a definitions graph every definition and shape row is read from that
  * graph alone. A v3 artifact has no blank group, and may hold definitions
  * the data stated.
+ *
+ * 5 — `options`, the options that shape the schema. A v4 artifact does not
+ * say which ones it was built with, so a boot that did not repeat them served
+ * another schema than the one that was built. Options are stored as given and
+ * defaults are not, so a change to a default is also a change of format.
  */
-export const ARTIFACT_VERSION = 4;
+export const ARTIFACT_VERSION = 5;
 
 // ---------------------------------------------------------------------------
 // Provenance — the seven-line contract block stamped onto the printed SDL:

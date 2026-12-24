@@ -63,7 +63,11 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
 
-    const artifact = serializeExtraction(live.extraction, hashSources(["x"]));
+    const artifact = serializeExtraction(
+      live.extraction,
+      hashSources(["x"]),
+      {},
+    );
     const rebuilt = compileFromExtraction(artifact);
 
     // assumeValid skips printSchema — the SDL is a build-time artifact
@@ -84,7 +88,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const store = await boot(DS_REALISTIC_TTL);
     const live = await compile(store);
     const { extraction } = deserializeExtraction(
-      serializeExtraction(live.extraction, "0"),
+      serializeExtraction(live.extraction, "0", {}),
     );
     expect(extraction.functionals).toEqual(live.extraction.functionals);
     expect(extraction.instanceStats).toEqual(live.extraction.instanceStats);
@@ -100,7 +104,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // Guard against a vacuous pass: the fixture must actually carry rows.
     expect(live.extraction.graphqlAnnotations.length).toBeGreaterThan(0);
     const { extraction } = deserializeExtraction(
-      serializeExtraction(live.extraction, "0"),
+      serializeExtraction(live.extraction, "0", {}),
     );
     expect(extraction.graphqlAnnotations).toEqual(
       live.extraction.graphqlAnnotations,
@@ -117,7 +121,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     expect(live.extraction.deferredSyntheticNamespaces).toEqual([
       "http://unreg.test/",
     ]);
-    const artifact = JSON.parse(serializeExtraction(live.extraction, "0"));
+    const artifact = JSON.parse(serializeExtraction(live.extraction, "0", {}));
     expect(deserializeExtraction(artifact).extraction).toEqual(live.extraction);
     // Within the CURRENT format version, a missing field is simply absent and
     // defaults to the empty list.
@@ -145,7 +149,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // recompile.
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
-    const legacy = JSON.parse(serializeExtraction(live.extraction, "0"));
+    const legacy = JSON.parse(serializeExtraction(live.extraction, "0", {}));
     legacy.version = 1;
     delete legacy.deferredSyntheticNamespaces;
 
@@ -163,7 +167,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
     const { deferredSyntheticNamespaces: _dropped, ...bare } = live.extraction;
-    const serialized = serializeExtraction(bare, "0");
+    const serialized = serializeExtraction(bare, "0", {});
     expect(
       deserializeExtraction(serialized).extraction.deferredSyntheticNamespaces,
     ).toEqual([]);
@@ -178,11 +182,11 @@ describe("extraction artifact (DMMF-style boot)", () => {
   it("defaults graphqlAnnotations to [] on a current-format artifact that omits it", async () => {
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
-    const artifact = JSON.parse(serializeExtraction(live.extraction, "0"));
+    const artifact = JSON.parse(serializeExtraction(live.extraction, "0", {}));
     // This is NOT a pre-vocabulary artifact and cannot be one: the preceding
     // case shows a real version 1 is refused outright, before any field
-    // defaulting runs. serializeExtraction stamps version 2, so what is built
-    // here is the CURRENT format missing an optional field — the shape a
+    // defaulting runs. serializeExtraction stamps the current version, so what
+    // is built here is the CURRENT format missing an optional field — the shape a
     // hand-assembled extraction takes — and absence must read as the empty
     // list. (Sources annotated after the artifact was built are a separate
     // case, and the caller's: it compares sourcesHash and recompiles.)
@@ -209,6 +213,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const artifact = serializeExtraction(
       (await compile(store)).extraction,
       hashSources([MINIMAL_TTL]),
+      {},
     );
 
     const { sourcesHash } = deserializeExtraction(artifact);

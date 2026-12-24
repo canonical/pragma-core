@@ -410,7 +410,7 @@ ex:Thing a owl:Class .
 `);
     // PREFIXES registers http://example.org/ as "ex". The ontology's own
     // declaration outranks it, but binding it HERE would bake one mode's
-    // answer into an artifact that must serve all three — so Pass 1 reports
+    // answer into an extraction that must serve all three — so Pass 1 reports
     // the registered prefix and Pass 2 applies "exx" (see build.test.ts).
     expect(output.namespaces.get(EX)).toBe("ex");
   });

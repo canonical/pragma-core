@@ -265,9 +265,9 @@ export interface RawExtraction {
    * carry a resolvable `graphql:prefix` declaration — the one case where the
    * synthetic-prefix warning (E001) cannot be decided during extraction.
    * Whether the declaration replaces the synthetic is a MODE question, and
-   * extraction is mode-independent by construction (one artifact serves every
-   * projection mode). Pass 2 knows the mode: it raises the deferred warning
-   * for every namespace its bound overlay leaves on the synthetic — under
+   * extraction is mode-independent by construction (one extraction serves
+   * every projection mode). Pass 2 knows the mode: it raises the deferred
+   * warning for every namespace its bound overlay leaves on the synthetic — under
    * mode "auto" that is all of them — and stays silent for the rest.
    */
   deferredSyntheticNamespaces?: readonly string[];
@@ -300,8 +300,8 @@ export interface RawExtraction {
    * deduplicated (RDF set semantics — the same assertion loaded twice is one
    * fact, not a conflict) and sorted by (target, term, kind, value) so
    * artifacts and diagnostic messages are deterministic. Capture is
-   * mode-independent — the artifact must serve any projection mode at
-   * rebuild time; resolution and validation happen in Pass 2.
+   * mode-independent — one extraction serves every projection mode;
+   * resolution and validation happen in Pass 2.
    */
   graphqlAnnotations: readonly GraphqlAnnotationRow[];
 }

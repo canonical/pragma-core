@@ -224,7 +224,7 @@ zero `graphql:searchable` annotations is not thereby saying anything about what 
 
 Proposes the short prefix for a namespace. **Recorded in Pass 1 and bound in Pass 2**, because
 whether a declaration replaces a serial synthetic prefix is a *mode* question, and extraction is
-mode-independent by construction — one artifact serves every projection mode. A namespace that got a
+mode-independent by construction — one extraction serves every projection mode. A namespace that got a
 synthetic prefix and carries a resolvable declaration is the one case the synthetic-prefix warning
 (`E001`) cannot decide during extraction, so it is deferred.
 

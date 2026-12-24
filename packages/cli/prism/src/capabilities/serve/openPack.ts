@@ -7,8 +7,8 @@
  * one. The store does not validate itself, so a worker opens in well under a
  * second whatever shapes the pack holds, and a replaced worker repeats no
  * validation; the schema is compiled without the report types
- * (`validationReport: false`) rather than serving them always empty. The
- * validation report is `check`'s to give.
+ * (`validationReport: false`, in place of what the pack states) rather than
+ * serving them always empty. The validation report is `check`'s to give.
  */
 
 import type { Store } from "@canonical/ke";

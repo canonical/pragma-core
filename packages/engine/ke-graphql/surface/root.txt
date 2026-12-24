@@ -1,5 +1,5 @@
 ARTIFACT_VERSION
-  export declare const ARTIFACT_VERSION = 4;
+  export declare const ARTIFACT_VERSION = 5;
 type ClassNode
   export interface ClassNode {
       uri: string;
@@ -484,6 +484,7 @@ type SerializedExtraction
   export interface SerializedExtraction {
       version: typeof ARTIFACT_VERSION;
       sourcesHash: string;
+      options: SchemaOptions;
       classes: RawExtraction["classes"];
       properties: RawExtraction["properties"];
       inverses: RawExtraction["inverses"];
@@ -595,7 +596,9 @@ clampConnectionArgs
 compile
   export default function compile(source: CompileSource, options?: CompileOptions): Promise<CompilerResult>;
 compileFromExtraction
-  export default function compileFromExtraction(artifact: string | SerializedExtraction, options?: CompileOptions, { assumeValid }?: {
+  export default function compileFromExtraction(artifact: string | SerializedExtraction, options?: RuntimeOptions & {
+      [Field in keyof SchemaOptions]?: never;
+  }, { assumeValid }?: {
       assumeValid?: boolean;
   }): CompilerResult;
 connectionFromPage
@@ -614,6 +617,7 @@ deserializeExtraction
   export declare const deserializeExtraction: (artifact: string | SerializedExtraction) => {
       extraction: RawExtraction;
       sourcesHash: string;
+      options: SchemaOptions;
   };
 emptyConnection
   export declare const emptyConnection: <T>() => Connection<T>;
@@ -642,7 +646,7 @@ orderClassFields
 paginateUriWindow
   export declare const paginateUriWindow: (uris: ReadonlyArray<string>, args: ConnectionArgs) => UriPage;
 serializeExtraction
-  export declare const serializeExtraction: (extraction: RawExtraction, sourcesHash: string) => string;
+  export declare const serializeExtraction: (extraction: RawExtraction, sourcesHash: string, options: SchemaOptions) => string;
 sha256Hex
   export declare const sha256Hex: (text: string) => Promise<string>;
 storeRefusal

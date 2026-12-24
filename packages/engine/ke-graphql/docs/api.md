@@ -20,9 +20,9 @@ Run the full pipeline against a store. `CompileSource` is `Pick<Store, "query" |
 
 ### `compileFromExtraction(artifact, options?, { assumeValid? }?)`
 ```ts
-compileFromExtraction(artifact: string | SerializedExtraction, options?: CompileOptions, opts?: { assumeValid?: boolean }): CompilerResult
+compileFromExtraction(artifact: string | SerializedExtraction, options?: RuntimeOptions & { [Field in keyof SchemaOptions]?: never }, opts?: { assumeValid?: boolean }): CompilerResult
 ```
-Boot the schema from a precomputed extraction **without touching the store** (passes 2–7 only). `assumeValid` (default `true`) also skips `validateSchema`/SDL printing. Pair with `hashSources` to check freshness.
+Boot the schema from a precomputed extraction **without touching the store** (passes 2–7 only). The options that shape the schema are read from the artifact, so the boot gives the schema that was built. `options` takes the run-time ones: the compiler refuses a schema option, in a variable as in a literal, and one passed from untyped code is ignored. The artifact cannot hold `extensions`: pass them at every boot, or the schema is served without them. `assumeValid` (default `true`) also skips `validateSchema`/SDL printing. Pair with `hashSources` to check freshness.
 
 ### `createContextFactory(mapped, options)`
 ```ts
@@ -50,7 +50,7 @@ Every schema carries `Query.validation: ValidationReport` and `EntityMeta.violat
 ### Result & key option shapes
 - **`CompilerResult`** — `{ schema, sdl, diagnostics, nameMap, mapped, extraction, createContext, clearLoaderCache }`. `extraction` is the Pass 1 output (`RawExtraction`) — the value `serializeExtraction` turns into a boot artifact.
 - **`CompileOptions`** — `SchemaOptions & RuntimeOptions`, every option of `compile`.
-- **`SchemaOptions`** — the options that shape the schema or its printed SDL. All of them are plain data:
+- **`SchemaOptions`** — the options that shape the schema or its printed SDL. All of them are plain data, and an extraction artifact holds them:
   - `mappings` — renames, cardinality and shape of types and fields. Deprecated: prefer the `graphql:` annotations; a key shadowing an annotation wins with `A005`.
   - `relay` (default `true`) — the `Node` interface, the connections and the root query fields.
   - `incremental` (default `false`) — the `@defer` and `@stream` directives.
@@ -83,14 +83,16 @@ Why a store made with `validation: "enforce"` is not served, or `undefined` when
 
 ## Artifact
 
-### `serializeExtraction(extraction, sourcesHash)` / `deserializeExtraction(artifact)`
+### `serializeExtraction(extraction, sourcesHash, options)` / `deserializeExtraction(artifact)`
 ```ts
-serializeExtraction(extraction: RawExtraction, sourcesHash: string): string
-deserializeExtraction(artifact: string | SerializedExtraction): { extraction: RawExtraction; sourcesHash: string }
+serializeExtraction(extraction: RawExtraction, sourcesHash: string, options: SchemaOptions): string
+deserializeExtraction(artifact: string | SerializedExtraction): { extraction: RawExtraction; sourcesHash: string; options: SchemaOptions }
 ```
-Codec for the boot artifact. `deserializeExtraction` throws if `version !== ARTIFACT_VERSION`, and `ARTIFACT_VERSION` is now **2**. There is therefore **no pre-vocabulary compatibility**: every real v1 artifact is refused outright with a regenerate instruction, before any field defaulting happens. **Regenerate v1 artifacts** — no migration is possible, because v1 folded the namespace→prefix map before the annotation overlay could bind and what was folded is exactly what would have to be recovered. The cost is one recompile.
+Codec for the boot artifact. Pass `serializeExtraction` the options `compile` was given, or `{}` for a compile without options. It writes the fields of `SchemaOptions` as given, without filling in a default, and leaves out a run-time option in the same object.
 
-The `graphqlAnnotations` field is still optional on the wire, but that tolerance applies only **within v2**: a current-format object that omits it — an extraction assembled by hand rather than by `serializeExtraction` — deserializes the field as `[]` and boots. An artifact older than its sources — one built before they gained an annotation, say — is not caught here: nothing in this package compares `sourcesHash`. The caller compares it with `hashSources` of the sources it loads and calls `compile(store)` on a mismatch.
+`deserializeExtraction` throws when the artifact's `version` is not `ARTIFACT_VERSION`; the message names both and says to regenerate. An artifact of another version is never converted: each version added something that the ones before it do not say, so a converted artifact could boot another schema than the one its sources compile to. The cost is one recompile.
+
+The `graphqlAnnotations` field is optional in the current format: an extraction assembled by hand rather than by `serializeExtraction` may omit it, and it then reads as `[]`. An artifact older than its sources — one built before they gained an annotation, say — is not caught here: nothing in this package compares `sourcesHash`. The caller compares it with `hashSources` of the sources it loads and calls `compile(store)` on a mismatch.
 
 ### `hashSources(contents)`
 ```ts
@@ -99,7 +101,7 @@ hashSources(contents: Iterable<string>): string
 FNV-1a fingerprint of the loaded TTL sources — the freshness key for `compileFromExtraction`.
 
 ### `ARTIFACT_VERSION`
-The artifact format version (a number); bump invalidates old artifacts.
+The artifact format version (a number). It moves when the serialized shape changes, or the default of an option that the artifact leaves unstated; artifacts of another version are refused.
 
 ---
 

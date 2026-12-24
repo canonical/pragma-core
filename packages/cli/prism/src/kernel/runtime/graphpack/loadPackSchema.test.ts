@@ -38,7 +38,10 @@ async function writeSchema(): Promise<void> {
     prefixes: { ex: "https://example.com/" },
   });
   const { extraction } = await compile(store);
-  writeFileSync(join(dir, SCHEMA_FILE), serializeExtraction(extraction, "0"));
+  writeFileSync(
+    join(dir, SCHEMA_FILE),
+    serializeExtraction(extraction, "0", {}),
+  );
 }
 
 /** Replace fields of the written schema file. */
