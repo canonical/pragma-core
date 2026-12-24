@@ -47,7 +47,9 @@ afterEach(() => {
   rmSync(copy, { recursive: true });
 });
 
-describe("recordPublicSurface", () => {
+// Each test runs the compiler once or twice over the whole package, which
+// takes seconds when the machine is busy with other packages' tests.
+describe("recordPublicSurface", { timeout: 60_000 }, () => {
   it("replaces surface/ of the current directory with the surface read from its sources", async () => {
     const surfaceDir = join(copy, "surface");
     rmSync(join(surfaceDir, "root.txt"));
