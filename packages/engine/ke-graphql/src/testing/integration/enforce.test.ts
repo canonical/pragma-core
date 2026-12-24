@@ -1,5 +1,5 @@
 // =============================================================================
-// A store that enforces its shapes, served: while its latest run failed or
+// A store that enforces its shapes, served: while its run failed or
 // has a violation, every operation but the report and introspection answers
 // one STORE_NOT_CONFORMING error and no data; a store free of violations is
 // served through the same schema; every answer is whole or refused; and the

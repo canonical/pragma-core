@@ -472,7 +472,7 @@ export default function buildValidationSchema(
   const report = new GraphQLObjectType<RunIndex, CompilerContext>({
     name: "ValidationReport",
     description:
-      "The SHACL validation report of the store this schema serves: the store's latest validation run, which its validation graph also holds.",
+      "The SHACL validation report of the store this schema serves: the validation run the store recorded when it was made, which its validation graph also holds.",
     fields: () => ({
       error: {
         type: GraphQLString,
