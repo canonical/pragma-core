@@ -79,7 +79,7 @@ export const readsStoreData = (
 };
 
 /** The message a client reads, which names no data. */
-const CLIENT_MESSAGES: Partial<Record<StoreRefusal["reason"], string>> = {
+const CLIENT_MESSAGES: Record<StoreRefusal["reason"], string> = {
   violations:
     "The store does not conform to its shapes, so this schema does not serve it; query `validation` for the report.",
   failed:
@@ -96,7 +96,7 @@ export const refusalError = (
   refusal: StoreRefusal,
   schema?: GraphQLSchema,
 ): GraphQLError =>
-  new GraphQLError(CLIENT_MESSAGES[refusal.reason] ?? refusal.message, {
+  new GraphQLError(CLIENT_MESSAGES[refusal.reason], {
     extensions: {
       code: STORE_NOT_CONFORMING,
       reason: refusal.reason,

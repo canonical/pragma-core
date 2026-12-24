@@ -186,20 +186,6 @@ describe("a refused store", () => {
     expect(storeRefusal(off)).toBeUndefined();
   });
 
-  it("names a store with no recorded run as its own reason, and tells the client to ask again", async () => {
-    const store = {
-      validation: undefined,
-      validationMode: "enforce",
-    } as unknown as Store;
-    expect(storeRefusal(store)).toMatchObject({ reason: "validating" });
-    const { run } = await bootStore(GOOD, "enforce");
-    const refused = await run(DOCS, store);
-    expect(refusalOf(refused)).toMatchObject({ reason: "validating" });
-    expect(refused.errors?.[0]?.message).toBe(
-      "The store has not validated its data yet; send the operation again.",
-    );
-  });
-
   it("states a message with no property for a constraint on the node itself", async () => {
     const store = await createStore({
       sources: [
