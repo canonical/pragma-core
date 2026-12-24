@@ -141,9 +141,13 @@ interface ResolvedSource {
   trusted?: boolean;
 }
 
-/** Inline sources carry their content directly — no glob/file resolution. */
+/**
+ * Inline sources carry their content directly — no glob/file resolution.
+ * The content decides, not the key: the types let a file source state
+ * `content: undefined`, and it is still a file source.
+ */
 function isInlineSource(spec: SourceSpec): spec is InlineSource {
-  return typeof spec !== "string" && "content" in spec;
+  return typeof spec !== "string" && typeof spec.content === "string";
 }
 
 /** Convert a path/glob SourceSpec to a normalized SourceConfig. */

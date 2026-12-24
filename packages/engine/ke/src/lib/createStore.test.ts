@@ -1300,6 +1300,26 @@ describe("trusted inline sources", () => {
     }
   });
 
+  it("loads the files of a source whose content is stated as undefined", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "ke-file-source-"));
+    writeFileSync(
+      join(tmpDir, "data.nt"),
+      '<http://example.org/a> <http://example.org/p> "valid" .\n',
+      "utf-8",
+    );
+
+    try {
+      const store = await createStore({
+        sources: [{ patterns: ["data.nt"], content: undefined }],
+        cwd: tmpDir,
+      });
+
+      expect(store.size).toBe(1);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects text that is not in the source's format", async () => {
     await expect(
       createStore({
