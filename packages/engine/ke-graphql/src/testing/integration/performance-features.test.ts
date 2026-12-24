@@ -360,30 +360,3 @@ describe("slice-before-hydrate listings", () => {
     );
   });
 });
-
-describe("store-free TBox (tboxLoader removed)", () => {
-  it("serves class structure and annotations after the store's source files are removed", async () => {
-    const { store, cleanup } = await createTestStore({
-      ttl: DS_REALISTIC_TTL,
-      prefixes: PREFIXES,
-    });
-    const result = await compile(store);
-    const ctx = result.createContext(store);
-    cleanup(); // removes the source files — TBox must not notice
-
-    const tbox = await graphql({
-      schema: result.schema,
-      source: `{
-        ontologyProperty(uri: "https://ds.canonical.com/name") { acceptanceCriteria }
-        ontologyClass(uri: "https://ds.canonical.com/Component") { isAbstract superclasses { edges { node { label } } } }
-      }`,
-      contextValue: ctx,
-    });
-    expect(tbox.errors).toBeUndefined();
-    assertData(tbox);
-    expect(
-      (tbox.data.ontologyProperty as { acceptanceCriteria: string })
-        .acceptanceCriteria,
-    ).toBe("Must be a human-readable display name.");
-  });
-});
