@@ -444,18 +444,16 @@ describe("default-pack journey — real-data shapes the clean fixture masked (E1
     expect(await blockListNames(fixture.cwd)).toContain(UNTIERED_BLOCK_NAME);
   });
 
-  // KNOWN GAP / product follow-up (NOT a lane hand-off): a corrupt, NON-EMPTY
-  // `schema.json` currently surfaces UNCLASSIFIED. `packIsComplete` only checks
-  // size > 0, so torn-but-nonempty garbage bypasses the completeness guard and
-  // `loadPackSchema` throws a raw `SyntaxError` (renders as INTERNAL
-  // "report") instead of a classified error. It SHOULD degrade to
-  // STORE_UNAVAILABLE like the emptied case does — the fix belongs in
-  // `kernel/runtime/graphpack/loadPackSchema.ts` (refuse a file that is not
-  // JSON, as it refuses one of another extraction format).
-  // No lane in this wave owns that, so rather than a false `it.fails` hand-off
-  // that would never flip, this is a plain test pinning the CURRENT behavior:
-  // when loadPackSchema.ts starts refusing it, this guard trips — swap the
-  // assertion to expect a STORE_UNAVAILABLE PragmaError then.
+  // KNOWN GAP: a corrupt, NON-EMPTY `schema.json` currently surfaces
+  // UNCLASSIFIED. `packIsComplete` only checks size > 0, so torn-but-nonempty
+  // garbage bypasses the completeness guard and `loadPackSchema` throws a raw
+  // `SyntaxError` (renders as INTERNAL "report") instead of a classified error.
+  // It SHOULD degrade to STORE_UNAVAILABLE like the emptied case does — the fix
+  // belongs in `kernel/runtime/graphpack/loadPackSchema.ts` (refuse a file that
+  // is not JSON, as it refuses one of another extraction format).
+  // This is a plain test pinning the CURRENT behavior: when loadPackSchema.ts
+  // starts refusing it, this guard trips — swap the assertion to expect a
+  // STORE_UNAVAILABLE PragmaError then.
   it("corrupt (non-empty, invalid) schema.json currently surfaces an UNCLASSIFIED error (known gap)", async () => {
     const fixture = await boot(DEFAULT_PACK_TTL, DEFAULT_PACK_CONFIG);
     const active = readActivePack(fixture.cwd) ?? "";
