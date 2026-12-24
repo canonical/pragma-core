@@ -130,9 +130,8 @@ export const deserializeExtraction = (
       functionals: new Set(parsed.functionals),
       datatypes: parsed.datatypes,
       namespaces: new Map(parsed.namespaces),
-      // Artifacts serialized before the deferral existed lack the field, and
-      // [] is exactly the state they were built under — Pass 2 then raises
-      // nothing, which is what those artifacts already do today.
+      // An extraction assembled by hand may leave the field out: with [],
+      // Pass 2 raises no deferred warning.
       deferredSyntheticNamespaces: parsed.deferredSyntheticNamespaces ?? [],
       shaclConstraints: parsed.shaclConstraints,
       shapeGroups: parsed.shapeGroups,
@@ -145,9 +144,8 @@ export const deserializeExtraction = (
         parsed.annotations.map(([target, values]) => [target, new Map(values)]),
       ),
       deepBlankNesting: parsed.deepBlankNesting,
-      // Pre-vocabulary artifacts lack the field; [] keeps them booting
-      // (see the SerializedExtraction docstring; such artifacts are read under
-      // the current version label, their absent fields defaulting to empty).
+      // Optional in the same way: absent, there are no annotations. An
+      // artifact of an earlier format never gets here, it is refused above.
       graphqlAnnotations: parsed.graphqlAnnotations ?? [],
     },
   };

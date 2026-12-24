@@ -111,7 +111,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     );
   });
 
-  it("defaults the deferred synthetic-prefix list for an older artifact", async () => {
+  it("defaults the deferred synthetic-prefix list to [] on a current-format artifact that omits it", async () => {
     const store = await boot(`${MINIMAL_TTL}
 <http://unreg.test/Widget> a <http://www.w3.org/2002/07/owl#Class> .
 <http://unreg.test/> <${GRAPHQL_TERMS.prefix}> "unr" .

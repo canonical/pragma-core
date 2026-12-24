@@ -61,18 +61,16 @@ export interface SerializedExtraction {
   deepBlankNesting: boolean;
   /**
    * The `graphql:` vocabulary assertions (already plain sorted tuples).
-   * Optional: artifacts serialized before the vocabulary landed lack the
-   * field, and deserialization defaults it to [] — the state they were
-   * built under. An artifact older than its sources is the caller's to
-   * catch, by comparing `sourcesHash` with `hashSources` of what it loads.
+   * Optional: an extraction assembled by hand rather than by
+   * `serializeExtraction` may leave it out, and it then reads as []. An
+   * artifact older than its sources is the caller's to catch, by comparing
+   * `sourcesHash` with `hashSources` of what it loads.
    */
   graphqlAnnotations?: RawExtraction["graphqlAnnotations"];
   /**
    * Namespaces whose synthetic-prefix warning Pass 1 deferred to Pass 2 (see
-   * `RawExtraction.deferredSyntheticNamespaces`). Optional for the same
-   * reason as the field above: artifacts serialized before the deferral
-   * existed lack it, and [] is the state they were built under — no
-   * declaration could have deferred anything for them.
+   * `RawExtraction.deferredSyntheticNamespaces`). Optional like the field
+   * above: left out, it reads as [], and Pass 2 raises no deferred warning.
    */
   deferredSyntheticNamespaces?: RawExtraction["deferredSyntheticNamespaces"];
 }
