@@ -20,6 +20,7 @@
 //   - Named graph support via use_default_graph_as_union
 //   - Its validation run, kept as data and as a graph
 //   - Its quads as N-Quads text, which another store loads as a source
+//   - Its release, which frees the graph's memory and ends the store
 // =============================================================================
 
 import { existsSync, globSync, readFileSync } from "node:fs";
@@ -550,6 +551,13 @@ function release(graph: OxStore): void {
   (graph as unknown as { free(): void }).free();
 }
 
+/** Create the error for a member that reads the graph of a released store. */
+function createReleasedError(member: string): Error {
+  return new Error(
+    `ke: cannot read ${member} of a released store: store[Symbol.dispose]() or the end of its \`using\` block freed its graph. Make a new store with createStore(), and release a store only when nothing reads it any more`,
+  );
+}
+
 /**
  * Create the error for a source that would write into the validation graph,
  * which belongs to the engine.
@@ -583,7 +591,11 @@ class KeStore implements Store {
   readonly prefixes: Readonly<PrefixMap>;
   readonly validation: ValidationReport | undefined;
   readonly validationMode: ValidationMode;
-  private readonly oxStore: OxStore;
+  // The graph is the one part that ends: releasing the store frees it and
+  // leaves none here, and members read it through graph() alone, so none
+  // can hand Oxigraph a graph it has freed. The store is frozen, so the
+  // graph is held by an object of its own, which is not.
+  private readonly held: { oxStore: OxStore | undefined };
   private readonly cwd: string;
   private readonly oxNamedNode: (value: string) => OxNamedNode;
   private readonly oxigraph: Oxigraph;
@@ -598,7 +610,7 @@ class KeStore implements Store {
     validationMode: ValidationMode;
     validation: ValidationReport | undefined;
   }) {
-    this.oxStore = parts.oxStore;
+    this.held = { oxStore: parts.oxStore };
     this.oxigraph = parts.oxigraph; // Held for validate(), which builds a separate shapes store
     this.oxNamedNode = parts.oxigraph.namedNode; // Held for validate(), which loads shapes into named graphs
     this.report = parts.report;
@@ -611,20 +623,33 @@ class KeStore implements Store {
     Object.freeze(this);
   }
 
+  /**
+   * The store's graph, for the member that reads it.
+   *
+   * @throws When the store was released.
+   */
+  private graph(member: string): OxStore {
+    const { oxStore } = this.held;
+    if (!oxStore) throw createReleasedError(member);
+    return oxStore;
+  }
+
   /** @see Store.size */
   get size(): number {
-    return this.oxStore.size - this.report.size;
+    return this.graph("size").size - this.report.size;
   }
 
   async query<Q extends string>(
     sparqlQuery: SPARQL<Q>,
   ): Promise<InferQueryResult<Q>> {
+    const graph = this.graph("query()");
+
     // Prepend the registered PREFIX declarations.
     const queryStr = expandPrefixes(sparqlQuery as string, this.prefixes);
 
     // The default graph is the union of every graph, so you don't need
     // explicit GRAPH clauses to query across graphs.
-    const rawResult = this.oxStore.query(queryStr, {
+    const rawResult = graph.query(queryStr, {
       use_default_graph_as_union: true,
     });
 
@@ -634,7 +659,7 @@ class KeStore implements Store {
   async validate(options: ValidateOptions = {}): Promise<ValidationReport> {
     // Shapes run their queries straight on Oxigraph: registered prefixes
     // apply to consumer queries, not to compiled shapes.
-    const data = createSelectRunner(this.oxStore);
+    const data = createSelectRunner(this.graph("validate()"));
     if (!options.shapes) {
       // validateGraph is synchronous, so no query can see the report missing.
       return this.report.without(() => validateGraph(data, data, options));
@@ -655,19 +680,27 @@ class KeStore implements Store {
   async describeShapes(
     options?: DescribeShapesOptions,
   ): Promise<ShapesDescription> {
-    return describeShapes(createSelectRunner(this.oxStore), options);
-  }
-
-  serialize(): string {
-    // Serializing is synchronous, so no query can see the report missing.
-    return this.report.without(() =>
-      this.oxStore.dump({ format: toMimeType("nquads") }),
+    return describeShapes(
+      createSelectRunner(this.graph("describeShapes()")),
+      options,
     );
   }
 
-  dispose(): void {
-    // A store holds no file, timer or handle, and the engine keeps the
-    // graph's memory: there is nothing to let go of.
+  serialize(): string {
+    const graph = this.graph("serialize()");
+    // Serializing is synchronous, so no query can see the report missing.
+    return this.report.without(() =>
+      graph.dump({ format: toMimeType("nquads") }),
+    );
+  }
+
+  [Symbol.dispose](): void {
+    // Every member reads the graph synchronously, so none is part-way
+    // through it here.
+    const { oxStore } = this.held;
+    if (!oxStore) return;
+    release(oxStore);
+    this.held.oxStore = undefined;
   }
 }
 
@@ -795,7 +828,8 @@ async function loadOxigraph() {
  * 5. Returns a Store interface with prefix expansion
  *
  * The store it returns is whole: it holds what the sources held, and
- * nothing changes it afterwards.
+ * nothing changes it afterwards. `store[Symbol.dispose]()`, or a `using`
+ * declaration, frees its memory when the caller is done with it.
  *
  * @note Impure — reads source files from disk and loads the WASM module,
  * which is how the data and the engine get into memory. It writes no file.

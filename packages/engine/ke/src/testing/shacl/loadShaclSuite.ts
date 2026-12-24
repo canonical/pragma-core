@@ -14,7 +14,8 @@ import readTurtleIndex from "./readTurtleIndex.js";
  * `root`, such as `core/node/and-001`. Every entry of the vendored suites
  * is a `sht:Validate` case with a data graph, a shapes graph and a result.
  *
- * @note Impure — reads the manifest files.
+ * @note Impure — reads the manifest files into Oxigraph stores that it
+ * releases.
  */
 export default async function loadShaclSuite(
   root: string,
@@ -23,9 +24,8 @@ export default async function loadShaclSuite(
   const cases: ShaclSuiteCase[] = [];
   const pending = [manifest];
   for (let path = pending.pop(); path; path = pending.pop()) {
-    const store = await loadTurtleFile(path);
+    using store = await loadTurtleFile(path);
     const graph = await readTurtleIndex(store);
-    store.dispose();
     const self: Term = {
       termType: "NamedNode",
       value: pathToFileURL(path).href,

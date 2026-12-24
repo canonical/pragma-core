@@ -10,7 +10,7 @@ import type { TestStoreOptions, TestStoreResult } from "./types.js";
  * Create a test store from TTL string(s), optionally with named graphs.
  *
  * Writes TTL to temp files and creates a store from them.
- * Call cleanup() when done to remove temp files and dispose the store.
+ * Call cleanup() when done to remove the temp files.
  *
  * @note Impure — writes temp files, creates Oxigraph store, reads TTL.
  *
@@ -68,7 +68,6 @@ export default async function createTestStore(
   const store = await createStore({ sources, prefixes: options.prefixes });
 
   const cleanup = () => {
-    store.dispose();
     try {
       rmSync(tmpDir, { recursive: true, force: true });
     } catch {

@@ -391,10 +391,14 @@ export type InferQueryResult<Q extends string> =
 // The Store is what consumers interact with after calling `createStore()`.
 // It is a thin wrapper around an Oxigraph WASM store with prefix expansion,
 // self-validation and N-Quads serialization layered on top. It is whole when
-// `createStore()` returns it and does not change afterwards.
+// `createStore()` returns it and does not change afterwards: releasing it
+// ends it, and gives it no other content.
 // ---------------------------------------------------------------------------
 
-/** The ke store — query, validate, serialize and inspect a triple store. */
+/**
+ * The ke store — query, validate, serialize, inspect and release a triple
+ * store.
+ */
 export interface Store {
   /**
    * Execute a SPARQL query against the store.
@@ -422,14 +426,6 @@ export interface Store {
    * them, which differ from one store to the next.
    */
   serialize(): string;
-
-  /**
-   * A no-op, for callers that mark the end of a store's use: a store holds
-   * no file, timer or handle to let go of, and the memory of its graph is
-   * not released here. Calling it twice, or reading the store afterwards,
-   * changes nothing.
-   */
-  dispose(): void;
 
   /**
    * The number of quads the store holds.
@@ -489,6 +485,29 @@ export interface Store {
    * @throws When a shape is ill-formed or recursive.
    */
   describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
+
+  /**
+   * Release the store: free the memory of its graph at once, where a store
+   * that is only dropped keeps it until the JavaScript engine collects the
+   * store, which it may never do. A `using` declaration calls this at the
+   * end of its block.
+   *
+   * Releasing ends the store and changes nothing it held. Afterwards
+   * `query()`, `validate()`, `describeShapes()`, `serialize()` and `size`
+   * throw an error that names the store as released; `prefixes`,
+   * `validationMode` and `validation` are plain data made with the store
+   * and stay readable. Releasing a store twice does nothing the second
+   * time.
+   *
+   * @example
+   * ```ts
+   * {
+   *   using store = await createStore({ sources: ["./data.ttl"] });
+   *   console.log(store.size);
+   * } // released here
+   * ```
+   */
+  [Symbol.dispose](): void;
 }
 
 // ---------------------------------------------------------------------------

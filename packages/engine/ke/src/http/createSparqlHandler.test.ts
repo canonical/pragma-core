@@ -197,7 +197,6 @@ describe("createSparqlHandler", () => {
       },
       prefixes: {},
       serialize: () => "",
-      dispose: () => {},
     };
     const handler = createSparqlHandler(
       fakeStore as unknown as import("../lib/types.js").Store,

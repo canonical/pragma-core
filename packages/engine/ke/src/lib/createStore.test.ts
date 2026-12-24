@@ -68,7 +68,6 @@ describe("Store creation", () => {
     );
     expect(result.type).toBe("select");
     expect(expectSelect(result).bindings.length).toBe(2);
-    store.dispose();
   });
 
   it("creates a store with minimal TTL", async () => {
@@ -309,7 +308,6 @@ describe("inferFormat — file extension detection", () => {
         sparql`ASK { <http://example.org/s> <http://example.org/p> "ntriples" }`,
       );
       expect(expectAsk(result).result).toBe(true);
-      store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -339,7 +337,6 @@ describe("inferFormat — file extension detection", () => {
         sparql`ASK { <http://example.org/s> <http://example.org/p> "rdfxml" }`,
       );
       expect(expectAsk(result).result).toBe(true);
-      store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -449,7 +446,6 @@ describe("Source resolution — glob patterns", () => {
         sparql`SELECT ?x WHERE { ?s <http://example.org/type> ?x } ORDER BY ?x`,
       );
       expect(expectSelect(result).bindings.length).toBe(2);
-      store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -469,7 +465,6 @@ describe("Source resolution — glob patterns", () => {
         sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
       );
       expect(expectAsk(result).result).toBe(true);
-      store.dispose();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -670,7 +665,6 @@ ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:int
     ]);
     // The shapes did not enter the store.
     expect(store.size).toBe(2);
-    store.dispose();
   });
 
   it("reads shapes from the store itself when none are given", async () => {
@@ -678,7 +672,6 @@ ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:int
       sources: [{ content: DATA }, { content: SHAPES, graph: "urn:shapes" }],
     });
     expect((await store.validate()).results).toHaveLength(1);
-    store.dispose();
   });
 
   it("validates only the given focus nodes", async () => {
@@ -688,7 +681,6 @@ ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:int
       focus: ["http://example.org/a"],
     });
     expect(report).toMatchObject({ conforms: true, results: [] });
-    store.dispose();
   });
 });
 
@@ -716,7 +708,6 @@ ex:S sh:targetClass ex:C ;
     const store = await createStore({ sources: [{ content: SOURCE }] });
     expect(store.validation).toBeUndefined();
     expect(expectSelect(await store.query(RESULTS)).bindings).toEqual([]);
-    store.dispose();
   });
 
   it("keeps the run and writes it into the validation graph", async () => {
@@ -738,7 +729,6 @@ ex:S sh:targetClass ex:C ;
     expect(rows[0]?.shape).toBe(
       `_:${store.validation?.results[0]?.sourceShape.value}`,
     );
-    store.dispose();
   });
 
   it("keeps the language and direction of a message", async () => {
@@ -760,7 +750,6 @@ ex:S sh:targetClass ex:C ;
       ),
     );
     expect(info.bindings).toEqual([{ m: "Names are optional." }]);
-    store.dispose();
   });
 
   it("keeps the report in the default graph and out of every validation run", async () => {
@@ -800,7 +789,6 @@ ex:S sh:targetClass ex:C ;
     // The report is not counted as data, and a run by hand puts it back.
     expect(store.size).toBe(size);
     expect(expectAsk(await store.query(reports)).result).toBe(true);
-    store.dispose();
   });
 
   it("gives a result the same IRI in every store over the same data, and joins it with the data", async () => {
@@ -842,9 +830,6 @@ ex:S sh:targetClass ex:C ;
       ),
     );
     expect(joined.bindings).toEqual([{ focus: "http://example.org/b" }]);
-    store.dispose();
-    fixed.dispose();
-    again.dispose();
   });
 
   it("describes its shapes", async () => {
@@ -853,7 +838,6 @@ ex:S sh:targetClass ex:C ;
     expect(description.shapes.map((shape) => shape.key)).toContain(
       "<http://example.org/S>",
     );
-    store.dispose();
   });
 
   it("records a run that cannot complete instead of refusing to serve", async () => {
@@ -883,7 +867,6 @@ ex:S sh:targetClass ex:C ;
       ),
     );
     expect(data.result).toBe(true);
-    store.dispose();
   });
 
   it("validates when it is made under enforce, and still serves", async () => {
@@ -901,7 +884,6 @@ ex:S sh:targetClass ex:C ;
       ),
     );
     expect(data.result).toBe(true);
-    store.dispose();
   });
 
   it("keeps definitions loaded into the definitions graph apart from the data", async () => {
@@ -922,7 +904,6 @@ ex:S sh:targetClass ex:C ;
     const anywhere = expectAsk(await store.query(sparql`ASK { ?s ?p "A" }`));
     expect(DEFINITIONS_GRAPH).toBe("urn:ke:definitions");
     expect([inDefinitions.result, anywhere.result]).toEqual([false, true]);
-    store.dispose();
   });
 
   it("enforces with no definitions graph: the mode promises only the shapes loaded", async () => {
@@ -932,7 +913,6 @@ ex:S sh:targetClass ex:C ;
     });
     expect(store.validationMode).toBe("enforce");
     expect(store.validation?.results).toHaveLength(1);
-    store.dispose();
   });
 
   it("validates a definitions shape as the definitions state it, whatever the data says about it", async () => {
@@ -968,7 +948,6 @@ ex:S sh:targetClass ex:C ;
         data,
         violations: 1,
       });
-      store.dispose();
     }
     // A shape wholly in the data still validates: it adds a requirement.
     const added = await createStore({
@@ -981,7 +960,6 @@ ex:S sh:targetClass ex:C ;
       validation: "enforce",
     });
     expect(added.validation?.results).toHaveLength(1);
-    added.dispose();
   });
 
   it("names its validation mode, off by default", async () => {
@@ -994,8 +972,6 @@ ex:S sh:targetClass ex:C ;
       "off",
       "report",
     ]);
-    off.dispose();
-    report.dispose();
   });
 
   it("refuses a source in the validation graph, by its configuration or by its statements", async () => {
@@ -1065,7 +1041,6 @@ ex:S sh:targetClass ex:C ;
         await store.validate();
         validate = Math.min(validate, performance.now() - start);
       }
-      store.dispose();
       return { queries, validate };
     };
     const baseline = await time(true, "off");
@@ -1124,8 +1099,6 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     const before = expectSelect(await store.query(count)).bindings;
     await store.validate();
     expect(expectSelect(await store.query(count)).bindings).toEqual(before);
-    store.dispose();
-    copy.dispose();
   });
 
   it("keeps the report out of a run restricted to focus nodes", async () => {
@@ -1150,7 +1123,6 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
       "http://www.w3.org/ns/shacl#ClassConstraintComponent",
     ]);
     expect(focused).toEqual(recorded);
-    store.dispose();
   });
 });
 
@@ -1554,5 +1526,103 @@ ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:node ex:S .`,
     expect(Object.isFrozen(report)).toBe(false);
     expect(store.validation?.results).toHaveLength(1);
     expect((await store.validate()).results).toHaveLength(1);
+  });
+});
+
+describe("A released store", () => {
+  const SOURCE = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:a a ex:C .
+ex:S a sh:NodeShape ; sh:targetClass ex:C ;
+  sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:message "A thing needs a name." ] .`;
+
+  const makeReleased = async () => {
+    const store = await createStore({
+      sources: [{ content: SOURCE }],
+      prefixes: { ex: "http://example.org/" },
+      validation: "report",
+    });
+    store[Symbol.dispose]();
+    return store;
+  };
+
+  it("refuses each member that reads its graph, and names the member", async () => {
+    const store = await makeReleased();
+    const released = (member: string) =>
+      `ke: cannot read ${member} of a released store: store[Symbol.dispose]() or the end of its \`using\` block freed its graph. Make a new store with createStore(), and release a store only when nothing reads it any more`;
+
+    await expect(store.query(sparql`ASK { ex:a a ex:C }`)).rejects.toThrow(
+      new Error(released("query()")),
+    );
+    await expect(store.validate()).rejects.toThrow(
+      new Error(released("validate()")),
+    );
+    await expect(
+      store.validate({ shapes: [{ content: SOURCE }] }),
+    ).rejects.toThrow(new Error(released("validate()")));
+    await expect(store.describeShapes()).rejects.toThrow(
+      new Error(released("describeShapes()")),
+    );
+    expect(() => store.serialize()).toThrow(new Error(released("serialize()")));
+    expect(() => store.size).toThrow(new Error(released("size")));
+  });
+
+  it("keeps the data that was made with it readable, and frozen", async () => {
+    const live = await createStore({
+      sources: [{ content: SOURCE }],
+      prefixes: { ex: "http://example.org/" },
+      validation: "report",
+    });
+    const run = live.validation;
+
+    live[Symbol.dispose]();
+
+    expect(live.prefixes).toEqual({ ex: "http://example.org/" });
+    expect(live.validationMode).toBe("report");
+    expect(live.validation).toBe(run);
+    expect(live.validation?.results).toHaveLength(1);
+    expect(Object.isFrozen(live)).toBe(true);
+    expect(Object.isFrozen(live.prefixes)).toBe(true);
+    expect(Object.isFrozen(live.validation)).toBe(true);
+  });
+
+  it("is released once: a second release does nothing", async () => {
+    const store = await makeReleased();
+
+    expect(() => store[Symbol.dispose]()).not.toThrow();
+    expect(() => store.size).toThrow(/released store/);
+  });
+
+  it("is released at the end of the block that declares it with using", async () => {
+    let escaped: Awaited<ReturnType<typeof createStore>>;
+    {
+      using store = await createStore({ sources: [{ content: SOURCE }] });
+      escaped = store;
+      expect(store.size).toBe(7);
+    }
+
+    expect(() => escaped.size).toThrow(/released store/);
+  });
+
+  it("is released when the block that declares it with using throws", async () => {
+    let escaped: Awaited<ReturnType<typeof createStore>> | undefined;
+    const fail = async () => {
+      using store = await createStore({ sources: [{ content: SOURCE }] });
+      escaped = store;
+      throw new Error("the block failed");
+    };
+
+    await expect(fail()).rejects.toThrow("the block failed");
+    expect(() => escaped?.size).toThrow(/released store/);
+  });
+
+  it("leaves the other stores as they are", async () => {
+    const kept = await createStore({ sources: [{ content: SOURCE }] });
+    const text = kept.serialize();
+
+    await makeReleased();
+
+    expect(kept.serialize()).toBe(text);
   });
 });

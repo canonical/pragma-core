@@ -6,7 +6,7 @@ import { SHACL_PREFIXES } from "./fixtures.js";
  * Validate a Turtle graph that holds both data and shapes, as one store.
  * The usual prefixes (`ex:`, `sh:`, `rdf:`, `rdfs:`, `xsd:`) are declared.
  *
- * @note Impure — creates and disposes an Oxigraph store.
+ * @note Impure — creates an Oxigraph store, and releases it.
  *
  * @example
  * ```ts
@@ -18,12 +18,9 @@ export default async function validateTurtle(
   ttl: string,
   options: ValidateOptions = {},
 ): Promise<ValidationReport> {
-  const store = await createStore({
+  using store = await createStore({
     sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
   });
-  try {
-    return await store.validate(options);
-  } finally {
-    store.dispose();
-  }
+  // Awaited here: the store is released when this block ends.
+  return await store.validate(options);
 }
