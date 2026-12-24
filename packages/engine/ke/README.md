@@ -4,7 +4,7 @@
 
 Headless triple store runtime built on [Oxigraph](https://oxigraph.org/) WASM. Load RDF data, query it with SPARQL, get typed results.
 
-ke is a library, not a server. Import it, call `createStore()`, and query in-process. No HTTP, no daemon, no port allocation. The consumer controls the lifecycle.
+ke is a library, not a server. Import it, call `createStore()`, and query in-process. No HTTP, no daemon, no port allocation. A store lives until the consumer releases it: `store[Symbol.dispose]()`, or a `using` declaration, frees its memory at once, where a store that is only dropped keeps it until the JavaScript engine collects the store, if it does (see [Releasing a store](#releasing-a-store)).
 
 ## Installation
 
@@ -406,6 +406,7 @@ test("finds components", async () => {
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
 | `store.validation` | The recorded run, under `validation: "report"` or `"enforce"`; frozen |
 | `store.validationMode` | How the store validates itself |
+| `store[Symbol.dispose]()` | Release the store: free its memory at once. A `using` declaration calls it at the end of its block |
 | `Store`, `StoreMembers`, `StoreValidation` | The type of a store: what every store has (`StoreMembers`) and the validation mode with the run that goes with it (`StoreValidation`) |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
@@ -421,7 +422,53 @@ test("finds components", async () => {
 
 ## A store is fixed once it is made
 
-`createStore()` reads its configuration once, sources included, before it awaits anything. Changing the configuration object afterwards, even before the promise resolves, changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws, and what holds the graph is private to the store, out of reach of other code. `store.validation` is typed with the mode: it is a report when `store.validationMode` is `"report"` or `"enforce"` and undefined when it is `"off"`, so checking the mode is enough. A report `store.validate()` returns is a new object each time and is not frozen; the report types (`ValidationReport`, `ValidationResult`, `Term`, `ShaclPath`) are read-only for both, so code that changes a report copies it first.
+`createStore()` reads its configuration once, sources included, before it awaits anything. Changing the configuration object afterwards, even before the promise resolves, changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws, and what holds the graph is private to the store, out of reach of other code. Releasing a store ends it and changes nothing it held: until then it is the store `createStore()` returned, and afterwards it answers no read of its graph (see [Releasing a store](#releasing-a-store)). `store.validation` is typed with the mode: it is a report when `store.validationMode` is `"report"` or `"enforce"` and undefined when it is `"off"`, so checking the mode is enough. A report `store.validate()` returns is a new object each time and is not frozen; the report types (`ValidationReport`, `ValidationResult`, `Term`, `ShaclPath`) are read-only for both, so code that changes a report copies it first.
+
+## Releasing a store
+
+A store's graph lives in Oxigraph's WebAssembly memory. `store[Symbol.dispose]()` frees it at once. A `using` declaration makes the call at the end of its block, whether the block returns or throws:
+
+```typescript
+import { createStore } from "@canonical/ke";
+
+async function countQuads(sources: string[]): Promise<number> {
+  using store = await createStore({ sources });
+  return store.size;
+} // the store is released here
+```
+
+A program that makes stores one after another releases each when it is done with it. A program that replaces its store when its data changes makes the new store first, then releases the one it replaces, once nothing reads it any more:
+
+```typescript
+import { createStore, type Store } from "@canonical/ke";
+
+const sources = ["./data/**/*.ttl"];
+let store: Store = await createStore({ sources });
+
+async function refresh(): Promise<void> {
+  const previous = store;
+  store = await createStore({ sources });
+  previous[Symbol.dispose]();
+}
+```
+
+Releasing ends a store; it does not change it. A store is whole from the moment `createStore()` returns it until it is released, and a released store holds no other graph: `query()`, `validate()`, `describeShapes()`, `serialize()` and `size` throw an error that names the store as released and the member that was read (the three that return a promise reject with it). `prefixes`, `validationMode` and `validation` stay readable: they are plain frozen data made with the store, and they read no graph. Releasing a store twice does nothing the second time. Each member reads the graph in one synchronous step, so a release never interrupts a read: a read that began before it has finished, and one that begins after it throws.
+
+For the types, `Store` is a `Disposable`. TypeScript declares `Symbol.dispose` and `Disposable` in its `esnext.disposable` library, which `@types/node` includes: a project that has neither adds `"esnext.disposable"` to the `lib` of its `tsconfig.json`. Without it, TypeScript refuses `store[Symbol.dispose]()` and `using` where the project writes them, and refuses the declaration in ke's own types when the project checks them (`skipLibCheck: false`). TypeScript compiles `using` from version 5.2, and Node 24 runs it as written.
+
+### A store that is only dropped
+
+A store that is dropped without being released is freed by a finalizer of Oxigraph's: after the store has become unreachable, the JavaScript engine has collected it, and the event loop has turned. When the engine collects it, and whether it does, is the engine's choice. It collects as its own heap fills, and a store is small there: the weight of a store, about 16 MB for 40,000 triples, is in the WebAssembly memory. What was observed, for a loop that made stores of 40,000 triples and gave the event loop a turn after each, releasing none:
+
+| Runtime | Observation |
+|---------|-------------|
+| Node 24.22 | It counts WebAssembly memory as external memory, which brings collections on. In one run of 900 stores the memory reached about 670 MB, the weight of some 40 stores, and was still rising slowly; in another, about 570 MB |
+| Node 26.14 | It does not count WebAssembly memory as external memory, and collected few of the stores or none. In each of three runs the memory grew by about 15 MB a store to the 4 GB that WebAssembly memory can reach, and a `createStore()` then failed: the 268th in one run and the 602nd in another, both with `RuntimeError: unreachable`, and the 704th in the third |
+| Bun 1.5.0 | In one run of 200 stores the process levelled off near 330 MB, and in one of 150 near 300 MB |
+
+The same loop with each store released stayed flat on Node 24.22 and on Node 26.14: in one run of 700 stores on each, the process held between about 105 and 120 MB throughout, which is one store and the runtime.
+
+WebAssembly memory never shrinks. The space a released or collected store leaves is taken by the stores made after it, and is not returned to the system: the process keeps what its stores took when the most of them were alive at once.
 
 ## Migrating from 0.53
 
@@ -431,9 +478,9 @@ The store lost what changed it after it was made: plugins, `reload` and the file
 |--------|-----|
 | `plugins`, `definePlugin`, `Plugin`, `PluginContext`, `store.api()` | Run the code after `createStore()` returns, with the store it returned |
 | `@canonical/ke/plugins/stats` (`statsPlugin`, `StatsApi`, `ClassCount`, `STATS_GRAPH`) | A SPARQL `COUNT` grouped by class, through `store.query()` |
-| `store.reload()`, `ReloadOptions` | Call `createStore()` again, then release the store it replaces with `previous[Symbol.dispose]()`: different data is a different store |
+| `store.reload()`, `ReloadOptions` | Call `createStore()` again, then release the store it replaces with `previous[Symbol.dispose]()`: different data is a different store (see [Releasing a store](#releasing-a-store)) |
 | `cache: path` | `store.serialize()`, kept where the caller likes, and loaded as `{ content, format: "nquads" }`; add `trusted: true` when the caller's own checksum of the text matches |
-| `store.dispose()` | `store[Symbol.dispose]()`, or declare the store with `using`. It frees the store's memory, which `dispose()` did not, and the store answers no read of its graph afterwards |
+| `store.dispose()` | `store[Symbol.dispose]()`, or declare the store with `using`. It frees the store's memory, which `dispose()` did not, and the store answers no read of its graph afterwards (see [Releasing a store](#releasing-a-store)) |
 | `ResolvedSource` | None: it was the argument of a plugin hook |
 | `store.validation` checked for undefined after checking the mode | Check `store.validationMode` alone: `Store` is a union type that ties the two, so it can no longer be extended or implemented as an interface. `StoreMembers` is the interface of what every store has, and `StoreValidation` the union of the mode and its run |
 | A write to a `ValidationReport`, a `ValidationResult`, a `Term` or a `ShaclPath` | Copy it first (`[...report.results]`): their members are read-only |

@@ -544,7 +544,10 @@ function createReportGraph(oxStore: OxStore): ReportGraph {
 }
 
 /**
- * Release a graph's memory (Oxigraph's WebAssembly store is not collected).
+ * Release a graph's memory at once. Left alone, Oxigraph frees a store's
+ * WebAssembly memory only when the store has been collected and a finalizer
+ * runs, which waits for a turn of the event loop and for a collection that
+ * some versions of Node never make.
  *
  * @note Impure — frees the store; it must not be read again.
  */
