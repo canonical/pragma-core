@@ -90,6 +90,25 @@ describe("loadPackSchema", () => {
     expect(schema.getQueryType()?.getFields()).not.toHaveProperty("validation");
   });
 
+  it("compiles the schema with the options the pack states", async () => {
+    await writeSchema();
+    rewriteSchema({ options: { validationReport: false } });
+
+    const schema = loadSchema();
+
+    expect(schema.getType("Component")).toBeDefined();
+    expect(schema.getQueryType()?.getFields()).not.toHaveProperty("validation");
+  });
+
+  it("replaces an option the pack states with the one it is given", async () => {
+    await writeSchema();
+    rewriteSchema({ options: { validationReport: false } });
+
+    const schema = loadSchema({ validationReport: true });
+
+    expect(schema.getQueryType()?.getFields()).toHaveProperty("validation");
+  });
+
   it("shares what one context has read with the next context of the same store", async () => {
     const store = await writeSchema();
     const loaded = loadPackSchema(dir);
