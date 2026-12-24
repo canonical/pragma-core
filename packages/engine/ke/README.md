@@ -406,6 +406,7 @@ test("finds components", async () => {
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
 | `store.validation` | The recorded run, under `validation: "report"` or `"enforce"`; frozen |
 | `store.validationMode` | How the store validates itself |
+| `Store`, `StoreMembers`, `StoreValidation` | The type of a store: what every store has (`StoreMembers`) and the validation mode with the run that goes with it (`StoreValidation`) |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
 | `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A Turtle, N-Triples or RDF/XML source names no graph, so data writes into it only through a source configured for it or an N-Quads source whose statements name it |
@@ -434,7 +435,7 @@ The store lost what changed it after it was made: plugins, `reload` and the file
 | `cache: path` | `store.serialize()`, kept where the caller likes, and loaded as `{ content, format: "nquads" }`; add `trusted: true` when the caller's own checksum of the text matches |
 | `store.dispose()` | `store[Symbol.dispose]()`, or declare the store with `using`. It frees the store's memory, which `dispose()` did not, and the store answers no read of its graph afterwards |
 | `ResolvedSource` | None: it was the argument of a plugin hook |
-| `store.validation` checked for undefined after checking the mode | Check `store.validationMode` alone: `Store` is a union type that ties the two, so it can no longer be extended or implemented as an interface |
+| `store.validation` checked for undefined after checking the mode | Check `store.validationMode` alone: `Store` is a union type that ties the two, so it can no longer be extended or implemented as an interface. `StoreMembers` is the interface of what every store has, and `StoreValidation` the union of the mode and its run |
 | A write to a `ValidationReport`, a `ValidationResult`, a `Term` or a `ShaclPath` | Copy it first (`[...report.results]`): their members are read-only |
 | `plugins` and `cache` of `createTestStore()` | None |
 
