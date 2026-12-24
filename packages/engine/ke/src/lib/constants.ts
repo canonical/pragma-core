@@ -8,7 +8,6 @@
  *
  * A Turtle, N-Triples or RDF/XML source names no graph, so such a data file
  * never writes into this graph: only a source the store's configuration
- * loads into it does, an N-Quads source whose statements name it, or a dump
- * that holds quads in it.
+ * loads into it does, or an N-Quads source whose statements name it.
  */
 export const DEFINITIONS_GRAPH = "urn:ke:definitions";

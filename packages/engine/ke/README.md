@@ -177,23 +177,36 @@ const query = sparql`SELECT ?name WHERE { ?c ${rdf("type")} ${ds("UIBlock")} ; $
 // → SELECT ?name WHERE { ?c <http://www.w3.org/.../type> <https://ds.../UIBlock> ; <https://ds.../name> ?name }
 ```
 
-## Dump
+## Serializing a store
 
-A store hands its content over as text, and another store is made from that text. `store.dump()` returns the quads as N-Quads, the format that keeps the named graphs; `createStore({ dump })` loads it before the sources:
+A store hands its content over as text, and another store loads that text as a source. `store.serialize()` returns the quads as N-Quads, the format that keeps the named graphs:
+
+```typescript
+const nquads = store.serialize();
+// Keep it wherever suits: a file, a bundle, a response body.
+
+const copy = await createStore({
+  sources: [{ content: nquads, format: "nquads" }],
+});
+```
+
+ke reads and writes no file for the text: where it lives is the caller's choice. Parsing large Turtle datasets on every boot is slow, so a caller that boots often keeps the text beside its sources and makes the store from it. The text leaves out the validation report the store wrote, so a store made from it runs its own validation. Blank nodes get new labels at every load, so the texts of two stores over the same data differ in those labels.
+
+What a store made from checked sources serializes loads as it is. A store made from trusted content holds whatever that content held, an IRI that is not absolute for one, and so does its text: loading it takes `trusted: true`. ke computes and compares no checksum. A caller that keeps the text and wants to trust it keeps a checksum of its own beside it, and passes `trusted` only when the two match:
 
 ```typescript
 import { createHash } from "node:crypto";
 
-const nquads = store.dump();
-const sha256 = createHash("sha256").update(nquads).digest("hex");
-// Keep both wherever suits: a file, a bundle, a response body.
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-const copy = await createStore({ sources: [], dump: { nquads, sha256 } });
+const copy = await createStore({
+  sources: [
+    { content: nquads, format: "nquads", trusted: sha256(nquads) === stored },
+  ],
+});
 ```
 
-ke reads and writes no file for a dump: where the text lives is the caller's choice. Parsing large Turtle datasets on every boot is slow, so a caller that boots often keeps the dump beside its sources and makes the store from it. The dump leaves out the validation report the store wrote, so a store made from it runs its own validation. Blank nodes get new labels at every load, so two dumps of the same data differ in those labels.
-
-A store holds terms the N-Quads parser refuses, such as an IRI that is not absolute, and its dump holds them too. When `sha256` is the SHA-256 of `nquads`, the text is proven to be the one that was hashed and is loaded without the parser's checks. With no checksum, or one that does not match, the text is parsed strictly, as a source is. A dump the parser refuses makes `createStore()` reject. The checksum detects accidental corruption, not tampering: anything that can change the text can change its checksum too.
+A checksum detects accidental corruption, not tampering: anything that can change the text can change its checksum too.
 
 ## HTTP handler
 
@@ -310,7 +323,7 @@ A shape's severity is its own: a property shape under a node shape with `sh:seve
 | Mode | What the store does |
 |------|---------------------|
 | `"off"` (default) | Nothing. `store.validation` is undefined and the validation graph is empty. |
-| `"report"` | When the store is made, once the dump and the sources are loaded, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
+| `"report"` | When the store is made, once the sources are loaded, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
 | `"enforce"` | Validates exactly as `"report"` does, and declares that the data may be served only while the latest run completed with no result at `sh:Violation`. The store itself still answers every query and keeps its report, so what is broken stays readable; a consumer that serves the data reads `store.validationMode` and refuses to serve it while the run failed or has a violation. `@canonical/ke-graphql` does: it refuses every operation that reads the data, but the report, while the store does not conform. The mode promises only "no violation of the shapes loaded": it makes no field required and needs no particular graph. Warnings and infos never refuse. |
 
 A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. Only results at `sh:Violation` make data invalid, so read the severities to tell a broken graph from one that only has warnings.
@@ -319,7 +332,7 @@ The validation graph holds the run in the SHACL results vocabulary: one `sh:Vali
 
 - **Where it lives.** The validation graph is part of the default graph, like every graph of the store, so a query reads results beside the data with or without `GRAPH <urn:ke:validation>`, and no other query pays for it. It also means a query over "everything" sees the report: `?x a ?class` counts `sh:ValidationReport` and `sh:ValidationResult`, and `COUNT(*)` counts its triples. To read the data only, exclude the graph on the subject you count, `FILTER NOT EXISTS { GRAPH <urn:ke:validation> { ?x ?anyP ?anyO } }`; the graph's name is exported as `VALIDATION_GRAPH`, and its subjects are IRIs under `urn:ke:validation#` plus the blank nodes of complex result paths. `store.size` does not count the report. A source may not load into the validation graph, and the engine only ever removes triples it wrote there.
 - **No run reads it.** The recorded run, when the store is made, validates a graph that holds no report yet. `store.validate()`, with or without `shapes` or `focus`, takes the report's quads out of the store and puts the same quads back around the validation, which is synchronous: no other code, so no query, runs in between, and nothing can see the report missing. So no run ever sees a report as data, shapes, focus nodes or values, and two runs on the same data give the same results.
-- **When it changes.** Never: the run is recorded once, when the store is made, and the store does not change afterwards. Data that changed is a new store, with its own run. With validation off, the engine writes nothing. A dump never holds the report.
+- **When it changes.** Never: the run is recorded once, when the store is made, and the store does not change afterwards. Data that changed is a new store, with its own run. With validation off, the engine writes nothing. `store.serialize()` never writes the report.
 - **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI from one store to the next and while other results come and go; `ValidationResult.id` carries it. A shape's identity is its IRI, or for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents' identities, path, targets, constraints, messages and hints, each sorted: the same on every load whatever the order of the triples, and different as soon as anything the shape says changes. `sh:sourceShape` still points at the real node (a blank-node label is stable within one load only); group by `urn:ke:validation#shape` across loads.
 - **Messages.** `{$this}`, `{$value}`, `{$path}` and `{$<parameter>}` (as `{$minCount}`) in a `sh:message` are filled; a placeholder with no value is removed.
 - **Size.** There is no cap: the triples grow with the results, about nine each, and SPARQL pages them with `LIMIT` and `OFFSET`.
@@ -388,16 +401,14 @@ test("finds components", async () => {
 | `escapeSparqlValue(v)` | Escape a value for SPARQL interpolation |
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
 | `markAsURI(str)` | Mark a string as a URI at runtime |
-| `store.dump()` | The store's quads as N-Quads, without its validation report |
 | `store.serialize()` | The store's quads as N-Quads, without its validation report: an inline source of format `"nquads"` loads the text |
-| `createStore({ dump })` | Make a store from a dump: `{ nquads, sha256? }` |
 | `store.validate(options)` | Validate the store against SHACL shapes |
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
 | `store.validation` | The latest recorded run, under `validation: "report"` or `"enforce"` |
 | `store.validationMode` | How the store validates itself |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
-| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A Turtle, N-Triples or RDF/XML source names no graph, so data writes into it only through a source configured for it, an N-Quads source whose statements name it, or a dump that holds quads in it |
+| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A Turtle, N-Triples or RDF/XML source names no graph, so data writes into it only through a source configured for it or an N-Quads source whose statements name it |
 
 ### Sub-path exports
 

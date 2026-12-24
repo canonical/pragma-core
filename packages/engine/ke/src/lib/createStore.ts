@@ -2,13 +2,13 @@
 // @canonical/ke — Store creation and implementation
 //
 // This is the core of ke. The `createStore()` function is the sole entry point.
-// It boots an Oxigraph WASM triple store, loads a dump and RDF sources into
-// it, validates the graph when the configuration asks for it, and returns a
+// It boots an Oxigraph WASM triple store, loads RDF sources into it,
+// validates the graph when the configuration asks for it, and returns a
 // Store interface.
 //
 // Architecture:
-//   createStore(config) → [load Oxigraph WASM] → [load dump] → [resolve sources]
-//     → [parse] → [validate] → KeStore
+//   createStore(config) → [load Oxigraph WASM] → [resolve sources] → [parse]
+//     → [validate] → KeStore
 //
 // A store is whole when createStore() returns it: nothing loads into it,
 // replaces its graph or hooks into its queries afterwards. Different data is
@@ -19,10 +19,9 @@
 //   - Query result parsing into discriminated union types
 //   - Named graph support via use_default_graph_as_union
 //   - Its validation run, kept as data and as a graph
-//   - An N-Quads dump another store is made from
+//   - Its quads as N-Quads text, which another store loads as a source
 // =============================================================================
 
-import { createHash } from "node:crypto";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import {
@@ -51,7 +50,6 @@ import type {
   SPARQL,
   Store,
   StoreConfig,
-  StoreDump,
   Term,
   TermBinding,
   Triple,
@@ -445,9 +443,9 @@ function toTerm(term: OxTerm): Term {
 // store.validate(), takes the report's quads out and puts the same quads
 // back around the validation, which is synchronous: no other code, and so
 // no query, runs between the two, so nothing can observe the missing
-// report. A dump leaves the report out the same way. The engine only ever removes
-// triples it wrote in the validation graph, and a source may not load
-// into it.
+// report. Serializing leaves the report out the same way. The engine only
+// ever removes triples it wrote in the validation graph, and a source may
+// not load into it.
 // ---------------------------------------------------------------------------
 
 /** The validation graph of a store, as the engine wrote it. */
@@ -696,10 +694,6 @@ class KeStore implements Store {
     return describeShapes(createSelectRunner(this.oxStore), options);
   }
 
-  dump(): string {
-    return this.serialize();
-  }
-
   serialize(): string {
     // Serializing is synchronous, so no query can see the report missing.
     return this.report.without(() =>
@@ -764,40 +758,6 @@ function loadSource(
 }
 
 // ---------------------------------------------------------------------------
-// Dump
-//
-// A dump is the store's quads as N-Quads, the one format that keeps the
-// named graphs. The store hands the text to its caller and takes it back at
-// creation: it reads and writes no file for it.
-// ---------------------------------------------------------------------------
-
-/**
- * Load a dump into the Oxigraph store, without the parser's checks when
- * its checksum proves the text is the one that was hashed.
- *
- * @note Impure — mutates the Oxigraph store.
- * @throws When the text is not N-Quads the parser accepts.
- */
-function loadDump(oxStore: OxStore, dump: StoreDump): void {
-  try {
-    oxStore.load(dump.nquads, {
-      format: toMimeType("nquads"),
-      lenient: dump.sha256 === checksumOf(dump.nquads),
-    });
-  } catch (error) {
-    throw new Error(
-      `ke: the dump cannot be loaded: ${(error as Error).message}`,
-      { cause: error },
-    );
-  }
-}
-
-/** The lowercase hex SHA-256 of a text, as a dump's checksum states it. */
-function checksumOf(data: string): string {
-  return createHash("sha256").update(data).digest("hex");
-}
-
-// ---------------------------------------------------------------------------
 // Oxigraph WASM module loading
 // ---------------------------------------------------------------------------
 
@@ -833,18 +793,16 @@ async function loadOxigraph() {
  * This is the only way to create a Store. It:
  * 1. Loads the Oxigraph WASM module
  * 2. Creates a new Oxigraph Store instance
- * 3. Loads the dump, if one is given
- * 4. Resolves the sources, reads their files and parses them into the store
- * 5. Validates the graph, if the configuration asks for it
- * 6. Returns a Store interface with prefix expansion
+ * 3. Resolves the sources, reads their files and parses them into the store
+ * 4. Validates the graph, if the configuration asks for it
+ * 5. Returns a Store interface with prefix expansion
  *
- * The store it returns is whole: it holds what the dump and the sources
- * held, and nothing changes it afterwards.
+ * The store it returns is whole: it holds what the sources held, and
+ * nothing changes it afterwards.
  *
  * @note Impure — reads source files from disk and loads the WASM module,
  * which is how the data and the engine get into memory. It writes no file.
- * @throws When a source cannot be parsed, names the validation graph, or the
- * dump cannot be loaded.
+ * @throws When a source cannot be parsed or names the validation graph.
  *
  * @example
  * ```ts
@@ -868,9 +826,6 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   const oxigraph = await loadOxigraph();
   const oxStore = new oxigraph.Store();
 
-  if (config.dump) {
-    loadDump(oxStore, config.dump);
-  }
   for (const source of resolveSources(
     config.sources,
     config.cwd ?? process.cwd(),

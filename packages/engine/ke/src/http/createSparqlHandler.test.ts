@@ -196,7 +196,7 @@ describe("createSparqlHandler", () => {
         throw "string error";
       },
       prefixes: {},
-      dump: () => "",
+      serialize: () => "",
       dispose: () => {},
     };
     const handler = createSparqlHandler(

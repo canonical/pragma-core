@@ -167,13 +167,6 @@ export interface StoreConfig {
   prefixes?: PrefixMap;
 
   /**
-   * A dump to make the store from: the text `Store.dump()` returned. It is
-   * loaded before `sources`, and the store holds both. A dump that is not
-   * N-Quads makes `createStore()` reject.
-   */
-  dump?: StoreDump;
-
-  /**
    * Base directory for resolving relative source paths and glob patterns.
    * Defaults to `process.cwd()` if omitted.
    */
@@ -187,33 +180,13 @@ export interface StoreConfig {
 }
 
 /**
- * A store's content as text, to make another store from. The caller keeps
- * it wherever it likes (a file, a bundle, a response body): the store reads
- * and writes no file for it.
- */
-export interface StoreDump {
-  /** The store's quads as N-Quads: the text `Store.dump()` returned. */
-  nquads: string;
-
-  /**
-   * The SHA-256 of `nquads`, in lowercase hex. A dump holds whatever its
-   * store held, which includes terms the N-Quads parser refuses (an IRI
-   * that is not absolute, for one). When the checksum matches, the text is
-   * proven to be the one that was hashed, and it is loaded without those
-   * checks. Without a checksum, or with one that does not match, the text
-   * is parsed strictly, as a source is.
-   */
-  sha256?: string;
-}
-
-/**
  * How a store validates itself.
  *
  * - `"off"`: no validation runs; `store.validation` is undefined and the
  *   validation graph is empty.
- * - `"report"`: when it is made, once the dump and the sources are loaded,
- *   the store validates its graph under SHACL 1.2, keeps
- *   the run as `store.validation`, and writes it as a SHACL validation
+ * - `"report"`: when it is made, once the sources are loaded, the store
+ *   validates its graph under SHACL 1.2, keeps the run as
+ *   `store.validation`, and writes it as a SHACL validation
  *   report into the named graph `VALIDATION_GRAPH`, which is part of the
  *   default graph. The store serves its data whatever the report says: a
  *   shape the validator cannot read makes a failed run (`error` set, no
@@ -416,11 +389,11 @@ export type InferQueryResult<Q extends string> =
 //
 // The Store is what consumers interact with after calling `createStore()`.
 // It is a thin wrapper around an Oxigraph WASM store with prefix expansion,
-// self-validation and an N-Quads dump layered on top. It is whole when
+// self-validation and N-Quads serialization layered on top. It is whole when
 // `createStore()` returns it and does not change afterwards.
 // ---------------------------------------------------------------------------
 
-/** The ke store — query, validate, dump and inspect a triple store. */
+/** The ke store — query, validate, serialize and inspect a triple store. */
 export interface Store {
   /**
    * Execute a SPARQL query against the store.
@@ -439,14 +412,6 @@ export interface Store {
    * the subject it counts.
    */
   query<Q extends string>(sparql: SPARQL<Q>): Promise<InferQueryResult<Q>>;
-
-  /**
-   * Serialize the store's quads as N-Quads, named graphs included, without
-   * the validation report the store wrote: a store made from the text
-   * (`StoreConfig.dump`) runs its own validation. Blank nodes are written under the labels this
-   * store gave them, which differ from one store to the next.
-   */
-  dump(): string;
 
   /**
    * Serialize the store's quads as N-Quads, named graphs included, without
