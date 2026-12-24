@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { executeLocal } from "@canonical/ke-graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { packDir, packsCacheDir } from "../paths.js";
@@ -476,6 +477,7 @@ describe("the pack dump", () => {
     const inputs = dumpInputs("Same");
     const { dir } = await build(inputs);
     const fromSources = await createStore({
+      engine: await loadEngine(),
       sources: inputs.map((input) => ({
         content: input.content,
         path: input.path,

@@ -1,4 +1,5 @@
 import { createStore } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { compile } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -19,7 +20,10 @@ ex:home a ex:Page ; ex:hasURL "/" ; ex:isHTTPOnly "true" ; ex:title "Home" .
 
 let schema: GraphQLSchema;
 beforeAll(async () => {
-  const store = await createStore({ sources: [{ content: PAGE_TTL }] });
+  const store = await createStore({
+    engine: await loadEngine(),
+    sources: [{ content: PAGE_TTL }],
+  });
   schema = (await compile(store)).schema;
 });
 

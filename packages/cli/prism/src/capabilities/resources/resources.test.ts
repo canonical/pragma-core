@@ -470,12 +470,13 @@ describe("resource surface over the server (a built pack)", () => {
     // a document that only looks right is how a reader gets a syntax error
     // instead of an entity.
     const read = await harness.readResource(STEW_URI);
-    const dir = mkdtempSync(join(tmpdir(), "pragma-resource-ttl-"));
-    const file = join(dir, "entity.ttl");
-    writeFileSync(file, read.text);
 
     const ke = await import("@canonical/ke");
-    const store = await ke.createStore({ sources: [file] });
+    const { loadEngine } = await import("@canonical/ke/node");
+    const store = await ke.createStore({
+      engine: await loadEngine(),
+      sources: [{ content: read.text }],
+    });
     const result = await store.query(
       ke.sparql`SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }`,
     );

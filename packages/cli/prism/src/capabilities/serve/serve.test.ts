@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import { compile } from "@canonical/ke-graphql";
 import { satisfiesContract } from "@canonical/prism-contract";
 import {
@@ -379,11 +380,15 @@ describe("serve — the executor, on the example catalogue", () => {
 
   it("answers as a store made straight from the catalogue's files does", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [
-        { patterns: ["definitions/*.ttl"], graph: DEFINITIONS_GRAPH },
-        "data/*.ttl",
+        ...readSources({
+          patterns: ["definitions/*.ttl"],
+          cwd: CATALOGUE,
+          graph: DEFINITIONS_GRAPH,
+        }),
+        ...readSources({ patterns: ["data/*.ttl"], cwd: CATALOGUE }),
       ],
-      cwd: CATALOGUE,
       prefixes: { ...readManifest(dir)?.prefixes },
     });
     const compiled = await compile(store, { validationReport: false });

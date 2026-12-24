@@ -198,6 +198,8 @@ describe("lazy dispatch — module-graph probe (PROTECTED)", () => {
   it("capabilities/index pulls no ke/ke-graphql/oxigraph/harnesses into the static graph (PROTECTED)", () => {
     const heavy = [
       "@canonical/ke",
+      "@canonical/ke/node",
+      "@canonical/ke/web",
       "@canonical/ke-graphql",
       "oxigraph",
       "@canonical/harnesses",

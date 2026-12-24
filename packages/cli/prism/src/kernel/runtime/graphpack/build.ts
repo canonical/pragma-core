@@ -24,6 +24,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { compile, serializeExtraction } from "@canonical/ke-graphql";
 import { packIsOlderThanCli } from "../packVersion.js";
 import { packDir } from "../paths.js";
@@ -118,6 +119,7 @@ export async function buildPack(
   try {
     const prefixes = options.prefixes ?? {};
     const store = await createStore({
+      engine: await loadEngine(),
       // A package's `definitions/` go into the definitions graph, so the
       // schema is read from them alone and no data file can change it.
       sources: inputs.map((input) => ({
