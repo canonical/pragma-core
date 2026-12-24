@@ -528,10 +528,11 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 ## Development
 
 ```bash
-bun run demo     # GraphiQL on http://localhost:4000/graphql in under a second
-bun run test     # the fixture-suite tests, with coverage gates
-bun run check    # biome + tsc + webarchitect
-bun run bench    # the numbers in this README
+bun run demo            # GraphiQL on http://localhost:4000/graphql in under a second
+bun run test            # the fixture-suite tests, with coverage gates
+bun run check           # biome + tsc + webarchitect
+bun run bench           # the numbers in this README
+bun run record:surface  # re-records surface/ from the sources
 ```
 
 `bun run demo` boots `demo/server.ts` against `demo/graph.ttl` — the library
@@ -541,6 +542,12 @@ activity (sources, triple counts), the compiler diagnostics, and a ready-made
 above can be pasted straight in. The folder is type-checked and linted with
 the package but ships nowhere: it is excluded from the build and the npm
 tarball.
+
+`surface/` holds the recorded public surface: one text file for each entry of the `exports` map (`root.txt` for `@canonical/ke-graphql`, `http.txt`, `naming.txt`), listing every exported name with the text of its declarations. A name whose re-export carries `type` is listed as `type <name>`.
+
+`bun run test` compares these files with the declarations the compiler emits from the current sources. It fails when a file is absent, differs, or matches no entry, and it never writes one. When a change to the surface is intended, run `bun run record:surface` and commit the difference with the change, so that the review shows every name and signature that moved.
+
+`surface/unexported-types.txt` lists each type that an exported signature names and that no entry exports, with the names that use it. A caller can receive such a type but cannot name it. The recorded list is the state today; a new line in it fails the test like any other difference.
 
 The intermediate representations (`RawExtraction`, `OntologyIR`, `MappedIR`) are exported public contracts, not internals — tooling can consume them the way Prisma generators consume the DMMF. They are pinned by the golden-SDL snapshot in the test suite, so changes to the emitted shape are caught.
 
