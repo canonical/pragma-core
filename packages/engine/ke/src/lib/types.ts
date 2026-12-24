@@ -157,7 +157,7 @@ export type SourceSpec = string | SourceConfig | InlineSource;
 
 /** Configuration object passed to `createStore()`. */
 export interface StoreConfig {
-  /** RDF data sources to load. File paths, globs, or SourceConfig objects. */
+  /** RDF data sources to load: file paths, globs, SourceConfig objects or inline content. */
   sources: SourceSpec[];
 
   /**
@@ -193,11 +193,11 @@ export interface StoreConfig {
  *   shape the validator cannot read makes a failed run (`error` set, no
  *   results), not an exception. No run ever reads a report.
  * - `"enforce"`: validates exactly as `"report"` does, and declares that
- *   the store's data may be served only while its latest run completed
+ *   the store's data may be served only when its recorded run completed
  *   with no result at `sh:Violation`. The store still answers every query
  *   and still holds its report, so what is broken stays readable; a
  *   consumer that serves the data (a GraphQL schema) reads
- *   `validationMode` and refuses to serve it while the run failed or has
+ *   `validationMode` and refuses to serve it when the run failed or has
  *   a violation. The promise is only "no violation of the shapes loaded":
  *   the mode makes no field required and needs no particular graph.
  *   Warnings and infos never refuse.

@@ -324,7 +324,7 @@ A shape's severity is its own: a property shape under a node shape with `sh:seve
 |------|---------------------|
 | `"off"` (default) | Nothing. `store.validation` is undefined and the validation graph is empty. |
 | `"report"` | When the store is made, once the sources are loaded, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
-| `"enforce"` | Validates exactly as `"report"` does, and declares that the data may be served only while the latest run completed with no result at `sh:Violation`. The store itself still answers every query and keeps its report, so what is broken stays readable; a consumer that serves the data reads `store.validationMode` and refuses to serve it while the run failed or has a violation. `@canonical/ke-graphql` does: it refuses every operation that reads the data, but the report, while the store does not conform. The mode promises only "no violation of the shapes loaded": it makes no field required and needs no particular graph. Warnings and infos never refuse. |
+| `"enforce"` | Validates exactly as `"report"` does, and declares that the data may be served only when its recorded run completed with no result at `sh:Violation`. The store itself still answers every query and keeps its report, so what is broken stays readable; a consumer that serves the data reads `store.validationMode` and refuses to serve it when the run failed or has a violation. `@canonical/ke-graphql` does: it refuses every operation that reads the data, but the report, while the store does not conform. The mode promises only "no violation of the shapes loaded": it makes no field required and needs no particular graph. Warnings and infos never refuse. |
 
 A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. Only results at `sh:Violation` make data invalid, so read the severities to tell a broken graph from one that only has warnings.
 
@@ -359,7 +359,7 @@ ORDER BY ?shape ?component
 
 | Aspect | Detail |
 |--------|--------|
-| Test files | 43 (unit + integration) |
+| Test files | 44 (unit + integration) |
 | Environment | Node (vitest) |
 | Coverage | 100% enforced (statements, branches, functions, lines) |
 | Posture | Enforced |
@@ -395,7 +395,7 @@ test("finds components", async () => {
 
 | Export | Description |
 |--------|-------------|
-| `createStore(config)` | Create a store from TTL sources (sole entry point) |
+| `createStore(config)` | Create a store from RDF sources (sole entry point) |
 | `sparql\`...\`` | Tagged template for safe SPARQL construction |
 | `createNamespace(iri)` | Create a typed URI constructor |
 | `escapeSparqlValue(v)` | Escape a value for SPARQL interpolation |
@@ -404,7 +404,7 @@ test("finds components", async () => {
 | `store.serialize()` | The store's quads as N-Quads, without its validation report: an inline source of format `"nquads"` loads the text |
 | `store.validate(options)` | Validate the store against SHACL shapes |
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
-| `store.validation` | The latest recorded run, under `validation: "report"` or `"enforce"` |
+| `store.validation` | The recorded run, under `validation: "report"` or `"enforce"`; frozen |
 | `store.validationMode` | How the store validates itself |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
@@ -417,6 +417,24 @@ test("finds components", async () => {
 | `@canonical/ke` | Core API |
 | `@canonical/ke/http` | SPARQL Protocol HTTP handler |
 | `@canonical/ke/testing` | Test utilities (createTestStore, validateTurtle, matchers) |
+
+## A store is fixed once it is made
+
+`createStore()` reads its configuration once. Changing the configuration object afterwards changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws. A report `store.validate()` returns is the caller's own and is not frozen.
+
+## Migrating from 0.53
+
+The store lost what changed it after it was made: plugins, `reload` and the file cache. `dispose()` is now `[Symbol.dispose]()`, and frees the store.
+
+| Before | Now |
+|--------|-----|
+| `plugins`, `definePlugin`, `Plugin`, `PluginContext`, `store.api()` | Run the code after `createStore()` returns, with the store it returned |
+| `@canonical/ke/plugins/stats` (`statsPlugin`, `StatsApi`, `ClassCount`, `STATS_GRAPH`) | A SPARQL `COUNT` grouped by class, through `store.query()` |
+| `store.reload()`, `ReloadOptions` | Call `createStore()` again, then release the store it replaces with `previous[Symbol.dispose]()`: different data is a different store |
+| `cache: path` | `store.serialize()`, kept where the caller likes, and loaded as `{ content, format: "nquads" }`; add `trusted: true` when the caller's own checksum of the text matches |
+| `store.dispose()` | `store[Symbol.dispose]()`, or declare the store with `using`. It frees the store's memory, which `dispose()` did not, and the store answers no read of its graph afterwards |
+| `ResolvedSource` | None: it was the argument of a plugin hook |
+| `plugins` and `cache` of `createTestStore()` | None |
 
 ## Trade-offs
 
