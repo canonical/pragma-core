@@ -507,27 +507,42 @@ describe("the pack dump", () => {
     session.store.dispose();
   });
 
-  it.each([
-    ["is not n-quads", "NOT VALID NQUADS <<<>>>"],
-    ["is missing", undefined],
-  ])(
-    "a data.nq that %s surfaces STORE_UNAVAILABLE and is left as found",
-    async (label, content) => {
-      const { dir } = await build(dumpInputs(`Broken${label.length}`));
-      const dataPath = join(dir, DATA_FILE);
-      if (content === undefined) rmSync(dataPath);
-      else writeFileSync(dataPath, content);
+  it("a missing data.nq surfaces STORE_UNAVAILABLE", async () => {
+    const { dir } = await build(dumpInputs("Missing"));
+    rmSync(join(dir, DATA_FILE));
 
-      await expect(readPack(dir)).rejects.toMatchObject({
-        code: "STORE_UNAVAILABLE",
-      });
+    await expect(readPack(dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+    });
 
-      expect(existsSync(dataPath)).toBe(content !== undefined);
-      if (content !== undefined) {
-        expect(readFileSync(dataPath, "utf-8")).toBe(content);
-      }
-    },
-  );
+    expect(existsSync(join(dir, DATA_FILE))).toBe(false);
+  });
+
+  it("a data.nq that is not n-quads is refused and discarded, and the next build replaces the pack", async () => {
+    const inputs = dumpInputs("Ruined");
+    const { dir } = await build(inputs);
+    const first = await readPack(dir);
+    const healthy = first.store.size;
+    first.store.dispose();
+    writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+    // The size gate cannot tell a ruined dump from a good one.
+    expect(packIsComplete(dir)).toBe(true);
+
+    await expect(readPack(dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+    });
+
+    expect(existsSync(join(dir, DATA_FILE))).toBe(false);
+    expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
+    expect(packIsComplete(dir)).toBe(false);
+
+    const rebuilt = await build(inputs);
+    expect(rebuilt.reused).toBe(false);
+    expect(rebuilt.dir).toBe(dir);
+    const session = await readPack(dir);
+    expect(session.store.size).toBe(healthy);
+    session.store.dispose();
+  });
 });
 
 describe("graphpack read — incomplete pack recovery (CLI + MCP)", () => {

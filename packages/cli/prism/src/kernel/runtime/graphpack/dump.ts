@@ -2,17 +2,17 @@
  * A pack's store dump on disk: `data.nq` and the checksum beside it.
  *
  * ke hands a store's quads over as N-Quads text and makes a store from that
- * text; it reads and writes no file for it. These two functions are the one
- * place the pack's dump files are written and read, so the build and both
- * readers (the session boot and the serve worker) agree on their names and
- * on how the checksum is used.
+ * text; it reads and writes no file for it. These functions are the one
+ * place the pack's dump files are written, read and discarded, so the build
+ * and both readers (the session boot and the serve worker) agree on their
+ * names and on how the checksum is used.
  *
  * Reached only behind a dynamic import (a build or a store boot), never on
  * the storeless fast path: it imports ke.
  */
 
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createStore, type Store } from "@canonical/ke";
 import { DATA_FILE, DATA_FILE_SHA256 } from "./types.js";
@@ -72,4 +72,23 @@ export function loadPackStore(
     prefixes: { ...prefixes },
     dump: { nquads, sha256: readPackChecksum(dir) },
   });
+}
+
+/**
+ * Discard a pack's dump and its checksum, so the pack is no longer complete
+ * and the next build of the same sources rebuilds it instead of reusing it.
+ *
+ * @param dir - The pack directory whose dump was refused.
+ * @note Impure — removes `data.nq` and `data.nq.sha256`. A file that is
+ *   already gone, or cannot be removed, is left: the caller is already
+ *   reporting the pack as unavailable.
+ */
+export function discardPackDump(dir: string): void {
+  for (const file of [DATA_FILE, DATA_FILE_SHA256]) {
+    try {
+      rmSync(join(dir, file), { force: true });
+    } catch {
+      // Nothing more to do here: the read is refused either way.
+    }
+  }
 }

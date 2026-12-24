@@ -20,7 +20,7 @@ import { BIN_NAME } from "../../../constants.js";
 import { callRecovery, PragmaError } from "../../error/index.js";
 import { BUILD_STORE_CALL } from "../../spec/call.js";
 import type { StoreSession } from "../types.js";
-import { loadPackStore } from "./dump.js";
+import { discardPackDump, loadPackStore } from "./dump.js";
 import { readManifest } from "./manifest.js";
 import { packIndexSchema } from "./schemas.js";
 import {
@@ -97,7 +97,8 @@ function readIndex(dir: string): PackIndex {
  * @throws PragmaError STORE_UNAVAILABLE when the pack is incomplete, its
  *   index is unreadable or written by a newer CLI, or its dump is missing,
  *   unreadable or truncated.
- * @note Impure — creates a store from the pack's n-quads dump.
+ * @note Impure — creates a store from the pack's n-quads dump, and removes a
+ *   dump that is not n-quads so the next build replaces the pack.
  */
 export async function readPack(dir: string): Promise<StoreSession> {
   const manifest = readManifest(dir);
@@ -111,8 +112,11 @@ export async function readPack(dir: string): Promise<StoreSession> {
   try {
     store = await loadPackStore(dir, manifest.prefixes);
   } catch {
-    // A dump that is missing or is not n-quads is a pack to rebuild, the
-    // same as a truncated one below.
+    // A dump that is missing or is not n-quads is a pack to rebuild. The
+    // completeness gate only looks at the dump's size, so a ruined dump left
+    // in place would be reused by the very rebuild this error recommends.
+    // Discarding it makes the pack incomplete, and the recovery rebuilds.
+    discardPackDump(dir);
     throw packUnavailable(`The pack at ${dir} has a corrupt data cache.`);
   }
 
