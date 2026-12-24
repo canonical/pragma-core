@@ -503,7 +503,7 @@ bun run check           # biome + tsc + webarchitect
 bun run record:surface  # re-records surface/ from the sources
 ```
 
-`surface/` holds the recorded public surface: one text file for each entry of the `exports` map (`root.txt` for `@canonical/ke`, `http.txt`, `testing.txt`), listing every exported name with the text of its declarations. A name whose re-export carries `type` is listed as `type <name>`.
+`surface/` holds the recorded public surface: one text file for each entry of the `exports` map (`root.txt` for `@canonical/ke`, `http.txt`, `testing.txt`), listing every exported name with the text of its declarations. A name whose re-export carries `type` is listed as `type <name>`. A module exported as a namespace (`export * as ns`) is listed as its exports, each named `ns.<member>`.
 
 `bun run test` compares these files with the declarations the compiler emits from the current sources. It fails when a file is absent, differs, or matches no entry, and it never writes one. When a change to the surface is intended, run `bun run record:surface` and commit the difference with the change, so that the review shows every name and signature that moved.
 
