@@ -109,7 +109,7 @@ describe("listExports", () => {
     ]);
   });
 
-  it("lists a module exported as a namespace by its exports, under the namespace's name", async () => {
+  it("lists a module exported as a namespace by its exports, marked when the namespace or the member is", async () => {
     const names = await list({
       "index.d.ts": [
         'export * as ns from "./spaced.js";',
@@ -119,13 +119,16 @@ describe("listExports", () => {
       "spaced.d.ts": [
         "export interface Inner { a: 1 }",
         'export * as deeper from "./deepest.js";',
+        'export type { MarkedMember } from "./klass.js";',
         "",
       ].join("\n"),
       "deepest.d.ts": "export declare const leaf: 1;\n",
+      "klass.d.ts": "export declare class MarkedMember {}\n",
     });
 
     expect(names).toEqual([
       ["ns.Inner", "export interface Inner { a: 1 }"],
+      ["type ns.MarkedMember", "export declare class MarkedMember {}"],
       ["ns.deeper.leaf", "export declare const leaf: 1;"],
       ["type typed.leaf", "export declare const leaf: 1;"],
     ]);

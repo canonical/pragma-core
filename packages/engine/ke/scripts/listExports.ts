@@ -105,7 +105,8 @@ async function refuseUnresolvedStars(
  * A name is marked type-only when a re-export or import between the module
  * and the declaration carries `type`. A name that stands for a whole module
  * (`export * as ns from "./x.js"`) is replaced by that module's exports, each
- * named `ns.<member>` and marked type-only when the namespace is.
+ * named `ns.<member>` and marked type-only when the namespace or the member
+ * is.
  *
  * Only what resolves in the session can be listed. A module that does not
  * resolve is refused, whether one name is taken from it or all of them.
