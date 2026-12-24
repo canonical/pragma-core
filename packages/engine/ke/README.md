@@ -561,7 +561,7 @@ WebAssembly memory never shrinks. The space a released or collected store leaves
 
 ## Migrating from 0.53
 
-The store takes an engine and text, and reads no file: files are read on Node, by `@canonical/ke/node`. It lost what changed it after it was made: plugins, `reload` and the file cache. `dispose()` is now `[Symbol.dispose]()`, and frees the store.
+The store takes an engine and text, and reads no file: files are read on Node, by `@canonical/ke/node`. It lost what changed it after it was made: plugins, `reload` and the file cache. `dispose()` is now `[Symbol.dispose]()`, and frees the store. On Node, the package now declares the versions it is tested on, 24 and later (`engines` in its manifest); 0.53 declared none.
 
 | Before | Now |
 |--------|-----|
