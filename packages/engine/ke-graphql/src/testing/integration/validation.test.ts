@@ -4,9 +4,6 @@
 // what SPARQL reads from the store's validation graph.
 // =============================================================================
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createStore, type Store, type ValidationMode } from "@canonical/ke";
 import { graphql } from "graphql";
 import { describe, expect, it } from "vitest";
