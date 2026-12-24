@@ -20,7 +20,8 @@ import { BIN_NAME } from "../../../constants.js";
 import { callRecovery, PragmaError } from "../../error/index.js";
 import { BUILD_STORE_CALL } from "../../spec/call.js";
 import type { StoreSession } from "../types.js";
-import { discardPackDump, loadPackStore } from "./dump.js";
+import discardPackData from "./discardPackData.js";
+import loadPackStore from "./loadPackStore.js";
 import { readManifest } from "./manifest.js";
 import { packIndexSchema } from "./schemas.js";
 import {
@@ -116,7 +117,7 @@ export async function readPack(dir: string): Promise<StoreSession> {
     // completeness gate only looks at the dump's size, so a ruined dump left
     // in place would be reused by the very rebuild this error recommends.
     // Discarding it makes the pack incomplete, and the recovery rebuilds.
-    discardPackDump(dir);
+    discardPackData(dir);
     throw packUnavailable(`The pack at ${dir} has a corrupt data cache.`);
   }
 

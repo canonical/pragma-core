@@ -19,7 +19,7 @@ import {
   compileFromExtraction,
 } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
-import { loadPackStore } from "../../kernel/runtime/graphpack/dump.js";
+import loadPackStore from "../../kernel/runtime/graphpack/loadPackStore.js";
 import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";
 import { SCHEMA_FILE } from "../../kernel/runtime/graphpack/types.js";
 

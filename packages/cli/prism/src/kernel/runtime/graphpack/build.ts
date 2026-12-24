@@ -28,7 +28,6 @@ import { compile, serializeExtraction } from "@canonical/ke-graphql";
 import { packIsOlderThanCli } from "../packVersion.js";
 import { packDir } from "../paths.js";
 import { buildIndex } from "./buildIndex.js";
-import { writePackDump } from "./dump.js";
 import { contentHash, hashSources } from "./hash.js";
 import { packIsComplete, readManifest } from "./manifest.js";
 import {
@@ -38,6 +37,7 @@ import {
   SCHEMA_FILE,
   STORIES_FILE,
 } from "./types.js";
+import writePackData from "./writePackData.js";
 
 /** One RDF source to build into a pack. */
 export interface BuildPackInput {
@@ -133,7 +133,7 @@ export async function buildPack(
     try {
       // Before anything else reads the store: the dump holds the sources'
       // quads and nothing a later step could add.
-      writePackDump(temp, store.serialize());
+      writePackData(temp, store.serialize());
 
       const compiled = await compile(store);
       const sourcesHash = hashSources(inputs.map((input) => input.content));
