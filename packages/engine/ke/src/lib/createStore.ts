@@ -52,11 +52,12 @@ import type {
   SPARQL,
   Store,
   StoreConfig,
+  StoreMembers,
+  StoreValidation,
   Term,
   TermBinding,
   Triple,
   ValidateOptions,
-  ValidationMode,
   ValidationReport,
 } from "./types.js";
 
@@ -587,10 +588,10 @@ function assertNotValidationGraph(graph: string | undefined, label: string) {
  * This class is not exported — consumers interact with the Store interface.
  * createStore() is the only way to create an instance.
  */
-class KeStore implements Store {
+class KeStore<V extends StoreValidation> implements StoreMembers {
   readonly prefixes: Readonly<PrefixMap>;
-  readonly validation: ValidationReport | undefined;
-  readonly validationMode: ValidationMode;
+  readonly validation: V["validation"];
+  readonly validationMode: V["validationMode"];
   // Private in the language, not only in the types: what holds the store
   // cannot be reached from outside it, so nothing outside can change it.
   // The graph is the one part that ends: releasing the store frees it and
@@ -602,22 +603,23 @@ class KeStore implements Store {
   readonly #oxigraph: Oxigraph;
   readonly #report: ReportGraph;
 
-  constructor(parts: {
-    oxStore: OxStore;
-    oxigraph: Oxigraph;
-    report: ReportGraph;
-    prefixes: Readonly<PrefixMap>;
-    cwd: string;
-    validationMode: ValidationMode;
-    validation: ValidationReport | undefined;
-  }) {
+  constructor(
+    parts: {
+      oxStore: OxStore;
+      oxigraph: Oxigraph;
+      report: ReportGraph;
+      prefixes: Readonly<PrefixMap>;
+      cwd: string;
+    },
+    validation: V,
+  ) {
     this.#oxStore = parts.oxStore;
     this.#oxigraph = parts.oxigraph; // Held for validate(), which builds a separate shapes store
     this.#report = parts.report;
     this.#cwd = parts.cwd;
     this.prefixes = parts.prefixes;
-    this.validationMode = parts.validationMode;
-    this.validation = parts.validation;
+    this.validationMode = validation.validationMode;
+    this.validation = validation.validation;
     // `readonly` is erased when the code runs: freezing is what makes a
     // write to a member of the store throw.
     Object.freeze(this);
@@ -857,7 +859,6 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   const cwd = config.cwd ?? process.cwd();
   const validationMode = config.validation ?? "off";
   const prefixes = Object.freeze({ ...config.prefixes });
-
   // The sources are read before anything is awaited, so that no change to
   // the configuration made while the engine loads reaches the store.
   const sources = resolveSources(config.sources, cwd);
@@ -870,14 +871,12 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   }
 
   const report = createReportGraph(oxStore);
-  return new KeStore({
-    oxStore,
-    oxigraph,
-    report,
-    prefixes,
-    cwd,
+  const parts = { oxStore, oxigraph, report, prefixes, cwd };
+  if (validationMode === "off") {
+    return new KeStore(parts, { validationMode, validation: undefined });
+  }
+  return new KeStore(parts, {
     validationMode,
-    validation:
-      validationMode === "off" ? undefined : recordValidation(oxStore, report),
+    validation: recordValidation(oxStore, report),
   });
 }

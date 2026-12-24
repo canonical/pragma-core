@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import createTestStore from "../testing/createTestStore.js";
 import {
   MINIMAL_TTL,
@@ -14,7 +14,7 @@ import type { TestStoreResult } from "../testing/types.js";
 import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import { sparql } from "./sparql.js";
-import type { SourceSpec, StoreConfig } from "./types.js";
+import type { SourceSpec, StoreConfig, ValidationReport } from "./types.js";
 
 registerMatchers();
 
@@ -1483,6 +1483,20 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
       "validation",
       "validationMode",
     ]);
+  });
+
+  it("ties the recorded run to the mode in the types", async () => {
+    const store = await createStore({
+      sources: [{ content: SHAPES }],
+      validation: "enforce",
+    });
+
+    if (store.validationMode === "off") {
+      expectTypeOf(store.validation).toEqualTypeOf<undefined>();
+    } else {
+      expectTypeOf(store.validation).toEqualTypeOf<ValidationReport>();
+    }
+    expect(store.validation?.results).toHaveLength(1);
   });
 
   it("refuses a write to its prefixes", async () => {

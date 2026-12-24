@@ -395,11 +395,8 @@ export type InferQueryResult<Q extends string> =
 // ends it, and gives it no other content.
 // ---------------------------------------------------------------------------
 
-/**
- * The ke store — query, validate, serialize, inspect and release a triple
- * store.
- */
-export interface Store {
+/** What every store has, whatever its validation mode. */
+export interface StoreMembers {
   /**
    * Execute a SPARQL query against the store.
    *
@@ -460,22 +457,6 @@ export interface Store {
   validate(options?: ValidateOptions): Promise<ValidationReport>;
 
   /**
-   * The store's validation run when it validates itself
-   * (`StoreConfig.validation` is `"report"` or `"enforce"`); undefined when
-   * validation is off. It is recorded once, when the store is made, and is
-   * the same run the validation graph holds. The run and everything in it
-   * are frozen: a write to any part throws. A report `validate()` returns
-   * is the caller's own and is not frozen.
-   */
-  readonly validation: ValidationReport | undefined;
-
-  /**
-   * How the store validates itself: `StoreConfig.validation` as it was when
-   * the store was made, else `"off"`.
-   */
-  readonly validationMode: ValidationMode;
-
-  /**
    * Describe, as plain data, the SHACL shapes in the store: what the
    * validator reads from them under the profile, with the shapes'
    * presentation hints. The description and `validate()` read the shapes
@@ -509,6 +490,42 @@ export interface Store {
    */
   [Symbol.dispose](): void;
 }
+
+/**
+ * A store's validation mode and its recorded run, which go together: a
+ * store that validates itself holds a run, and a store that does not holds
+ * none. Narrowing on `validationMode` narrows `validation`.
+ */
+export type StoreValidation =
+  | {
+      /** Validation is off (`StoreConfig.validation` is `"off"` or omitted). */
+      readonly validationMode: "off";
+      /** A store that does not validate itself records no run. */
+      readonly validation: undefined;
+    }
+  | {
+      /**
+       * How the store validates itself: `StoreConfig.validation` as it was
+       * when the store was made.
+       */
+      readonly validationMode: Exclude<ValidationMode, "off">;
+      /**
+       * The store's validation run. It is recorded once, when the store is
+       * made, and is the same run the validation graph holds. The run and
+       * everything in it are frozen: a write to any part throws. A report
+       * `validate()` returns is the caller's own and is not frozen.
+       */
+      readonly validation: ValidationReport;
+    };
+
+/**
+ * The ke store — query, validate, serialize, inspect and release a triple
+ * store.
+ *
+ * `validationMode` tells how the store validates itself and `validation` is
+ * the run it recorded: undefined exactly when the mode is `"off"`.
+ */
+export type Store = StoreMembers & StoreValidation;
 
 // ---------------------------------------------------------------------------
 // SHACL validation
