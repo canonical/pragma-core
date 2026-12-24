@@ -10,7 +10,7 @@ import type { SelectRunner, ValidationRun } from "./types.js";
  * Run the queries of a validation of a data graph against a shapes graph:
  * read the shapes under the profile, compile them to SPARQL and run each
  * query on the data, keeping its rows. Every read of the two graphs and of
- * `options` happens here, before the function returns; `validateGraph`
+ * `options` happens here, before the function returns; `gatherReport`
  * gathers the report from what is returned.
  *
  * @note Impure — runs queries against the stores behind `data` and `shapes`.

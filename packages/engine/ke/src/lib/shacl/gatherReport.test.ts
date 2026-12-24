@@ -13,7 +13,7 @@ async function validateApart(data: string, shapes: string) {
   });
 }
 
-describe("validateGraph", () => {
+describe("gatherReport", () => {
   it("returns a conforming report for a graph without shapes", async () => {
     expect(await validateTurtle("ex:a ex:p 1 .")).toEqual({
       conforms: true,

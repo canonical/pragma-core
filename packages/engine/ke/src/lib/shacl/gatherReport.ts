@@ -126,7 +126,7 @@ function compareResults(a: ValidationResult, b: ValidationResult): number {
  * order the results by focus node, path, component, value and source
  * shape. It runs no query.
  */
-export default async function validateGraph(
+export default async function gatherReport(
   run: ValidationRun,
 ): Promise<ValidationReport> {
   const { graph, model, profile, disallowed, answers } = run;

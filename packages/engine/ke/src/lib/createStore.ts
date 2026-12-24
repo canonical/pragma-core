@@ -29,10 +29,10 @@ import freezeDeep from "./freezeDeep.js";
 import {
   createReportTriples,
   describeShapes,
+  gatherReport,
   mintResultIds,
   runValidation,
   VALIDATION_GRAPH,
-  validateGraph,
 } from "./shacl/index.js";
 import type { SelectRunner } from "./shacl/types.js";
 import type {
@@ -670,7 +670,7 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
     const data = createSelectRunner(this.#graph("validate()"));
     if (!options.shapes) {
       // runValidation is synchronous, so no query can see the report missing.
-      return validateGraph(
+      return gatherReport(
         this.#report.without(() => runValidation(data, data, options)),
       );
     }
@@ -683,7 +683,7 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
       const shapes = createSelectRunner(shapesStore);
       // The run holds everything it read of the shapes, so their store is
       // released while the report is gathered.
-      return validateGraph(
+      return gatherReport(
         this.#report.without(() => runValidation(data, shapes, options)),
       );
     } finally {
@@ -738,7 +738,7 @@ async function recordValidation(
   let run: ValidationReport;
   try {
     run = await mintResultIds(
-      await validateGraph(runValidation(select, select)),
+      await gatherReport(runValidation(select, select)),
     );
   } catch (error) {
     run = {
