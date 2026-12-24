@@ -5,6 +5,8 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.test.ts"],
     environment: "node",
+    // The memory tests force a collection, with gc().
+    execArgv: ["--expose-gc"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
