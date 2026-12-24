@@ -1,20 +1,18 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { packageShapes, packageSources } from "./checkShapes.js";
 import readIds from "./readIds.js";
 
-const ROOT = join(import.meta.dirname, "..", "..");
 const IDS = join(import.meta.dirname, "ids.txt");
+const GRAPH = join(import.meta.dirname, "idsGraph.ttl");
+const SHAPES = join(import.meta.dirname, "idsShapes.ttl");
 
-describe("readIds, over the committed graph", () => {
+describe("readIds, over the recorded copy of the graph", () => {
   it("computes the ids the record holds", async () => {
     // Reading throws when the record is absent, and nothing here writes it:
     // `bun run record:ids` does.
     const recorded = readFileSync(IDS, "utf8");
-    expect(await readIds(packageSources(ROOT), packageShapes(ROOT))).toBe(
-      recorded,
-    );
+    expect(await readIds([GRAPH], [SHAPES])).toBe(recorded);
   });
 
   it("holds a record with a computed shape id and a result id", () => {

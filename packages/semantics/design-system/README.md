@@ -298,17 +298,19 @@ or the graph fewer targeted nodes, than the test expects.
 
 `@canonical/ke` names a shape or a property group held in a blank node, and every
 validation result, by an id it computes from what the thing says. Whoever stores such
-an id relies on ke computing the same one for the same graph, so the ids of the
-committed graph are recorded in `src/shapes/ids.txt`: the shapes and groups as
-`store.describeShapes()` gives them for `shapes.ttl`, and the results of the run a
-store records over the ontology, `data/` and the shapes. A second package test
-(`src/shapes/readIds.tests.ts`) compares what ke computes with the record. It fails
-when the record is absent and never writes it. `bun run record:ids` writes the record,
-after ke is built, and is run by hand, with one exception: the Coda sync runs it, as the
-ids of the results follow the data, after it has compared the record with the ids of the
-committed graph, so that it never records a change of ke. A difference that appears when
-neither the graph nor the shapes changed means ke now computes other ids, which changes
-every stored id: that is a matter for ke, not a reason to record again.
+an id relies on ke computing the same one for the same graph. `src/shapes/ids.txt`
+records the ids of one copy of this package's graph, kept beside it: `idsGraph.ttl`
+is `ontology.ttl` followed by the files of `data/` in path order, and `idsShapes.ttl`
+is `shapes.ttl`, both as they were when the ids were first recorded. The record holds
+the shapes and groups as `store.describeShapes()` gives them for the shapes, and the
+results of the run a store records over the graph and the shapes. A second package
+test (`src/shapes/readIds.tests.ts`) compares what ke computes with the record. It
+fails when the record is absent and never writes it.
+
+The copy does not follow `data/` or `definitions/`, so neither a Coda sync nor an edit
+to the shapes changes the record: a difference always means that ke computes other
+ids for the same graph, which changes every stored id. Only a person who changes ke's
+ids on purpose runs `bun run record:ids`, after building ke, to write the record again.
 
 A shape only reaches instances of the class it targets. Two views in `data/` are typed
 `ds:View`, a class the ontology does not declare and does not describe, so no

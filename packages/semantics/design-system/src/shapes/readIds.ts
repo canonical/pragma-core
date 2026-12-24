@@ -12,8 +12,9 @@ import {
  * node (`urn:ke:group:<digest>`) and a validation result
  * (`urn:ke:validation#result-<digest>`). A shape or a group that has an IRI is named
  * by it. Whoever stores one of these ids relies on ke computing the same id for the
- * same graph, so the ids of the committed graph are recorded in `ids.txt`, and the
- * package test compares what ke computes with the record.
+ * same graph, so the ids of one copy of the package's graph (`idsGraph.ttl`) and
+ * shapes (`idsShapes.ttl`) are recorded in `ids.txt`, and the package test compares
+ * what ke computes with the record.
  *
  * The shapes and groups are described from a store that holds the shapes alone.
  * The results are those of the run a store records at creation

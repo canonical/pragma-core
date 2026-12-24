@@ -1,23 +1,26 @@
 #!/usr/bin/env bun
 /**
- * Records the ids `@canonical/ke` gives the committed graph.
+ * Records the ids `@canonical/ke` gives the copy of the package's graph and shapes
+ * kept beside the record.
  *
  * Usage: bun src/scripts/recordIds.ts
  *
- * Writes `src/shapes/ids.txt`, the record the package test compares with what ke
- * computes. Nothing else writes that file. Run it when the graph or the shapes
- * change; when only the code that computes the ids changed, a difference is a
- * change of every stored id and not a reason to record again.
+ * Reads `src/shapes/idsGraph.ttl` and `src/shapes/idsShapes.ttl`, and writes
+ * `src/shapes/ids.txt`, the record the package test compares with what ke computes.
+ * Nothing else writes that file. The copy does not follow `data/`, so a difference
+ * is a change of every id stored for an unchanged graph: run this by hand, and only
+ * when ke changes its ids on purpose.
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { packageShapes, packageSources } from "../shapes/checkShapes.js";
 import readIds from "../shapes/readIds.js";
 
-const root = join(import.meta.dirname, "..", "..");
-const file = join(root, "src", "shapes", "ids.txt");
-const record = await readIds(packageSources(root), packageShapes(root));
-writeFileSync(file, record);
+const folder = join(import.meta.dirname, "..", "shapes");
+const record = await readIds(
+  [join(folder, "idsGraph.ttl")],
+  [join(folder, "idsShapes.ttl")],
+);
+writeFileSync(join(folder, "ids.txt"), record);
 
 const ids = record
   .split("\n")
