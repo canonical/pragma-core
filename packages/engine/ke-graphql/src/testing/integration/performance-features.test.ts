@@ -186,8 +186,8 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // defaulting runs. serializeExtraction stamps version 2, so what is built
     // here is the CURRENT format missing an optional field — the shape a
     // hand-assembled extraction takes — and absence must read as the empty
-    // list. (sourcesHash covers the annotated-sources case separately, by
-    // forcing a live recompile on mismatch.)
+    // list. (Sources annotated after the artifact was built are a separate
+    // case, and the caller's: it compares sourcesHash and recompiles.)
     delete artifact.graphqlAnnotations;
     const { extraction } = deserializeExtraction(artifact);
     expect(extraction.graphqlAnnotations).toEqual([]);
