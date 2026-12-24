@@ -283,6 +283,23 @@ const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
     error instanceof GraphQLError ? error.toJSON() : error,
   );
 
+// graphql groups streamed items, with the errors of all of them beside the
+// group, while Relay takes one payload per item. An error belongs to the item
+// whose list index its path names; one that names none of the group (a caller's
+// error formatter may drop the path) goes with the last item, so none is lost.
+const findItemIndex = (
+  error: unknown,
+  depth: number,
+  first: number,
+  last: number,
+): number => {
+  const { path } = error as { path?: ReadonlyArray<string | number> };
+  const index = path?.[depth];
+  return typeof index === "number" && index >= first && index <= last
+    ? index
+    : last;
+};
+
 /**
  * Translate what `executeLocal` returns into the payloads Relay's network
  * layer consumes (its legacy shape).
@@ -290,7 +307,7 @@ const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
  * A plain result yields exactly one payload: its `data` when it has one, its
  * errors when it has some, its `extensions`, and no `path`. An incremental
  * result yields several: the initial payload, then one payload per deferred
- * fragment / streamed item with path + label. The last payload, and so the
+ * fragment / streamed item with path + label and its errors. The last payload, and so the
  * only one of a plain result, has `is_final` in its extensions.
  *
  * The payloads are plain data: each `GraphQLError` is yielded as the object
@@ -371,14 +388,25 @@ export async function* adaptToRelayPayloads(
             : {}),
         });
       }
-      for (const item of entry.items ?? []) {
-        const index =
-          streamCounters.get(entry.id) ?? computeInitialIndex(pending);
-        streamCounters.set(entry.id, index + 1);
+      const items = entry.items ?? [];
+      if (items.length === 0) {
+        continue;
+      }
+      const first =
+        streamCounters.get(entry.id) ?? computeInitialIndex(pending);
+      const last = first + items.length - 1;
+      streamCounters.set(entry.id, last + 1);
+      for (const [offset, item] of items.entries()) {
+        const index = first + offset;
+        const errors = (entry.errors ?? []).filter(
+          (error) =>
+            findItemIndex(error, pending.path.length, first, last) === index,
+        );
         buffered.push({
           data: item as Record<string, unknown>,
           path: [...pending.path, index],
           ...(pending.label ? { label: pending.label } : {}),
+          ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
         });
       }
     }

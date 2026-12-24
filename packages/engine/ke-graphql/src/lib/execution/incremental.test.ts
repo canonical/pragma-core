@@ -444,6 +444,72 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     expect(streamed[streamed.length - 1]?.extensions?.is_final).toBe(true);
   });
 
+  it("yields the error of a streamed item with that item, as a plain object", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads(
+        makeResults(
+          { data: { list: ["a"] }, pending: [{ id: "1", path: ["list"] }] },
+          {
+            incremental: [
+              {
+                id: "1",
+                items: ["b", null, "d"],
+                errors: [new GraphQLError("failed", { path: ["list", 2] })],
+              },
+            ],
+            completed: [{ id: "1" }],
+            hasNext: false,
+          },
+        ),
+      ),
+    );
+
+    expect(payloads.slice(1)).toEqual([
+      { data: "b", path: ["list", 1] },
+      {
+        data: null,
+        path: ["list", 2],
+        errors: [{ message: "failed", path: ["list", 2] }],
+      },
+      { data: "d", path: ["list", 3], extensions: { is_final: true } },
+    ]);
+    expect(payloads[2]?.errors?.[0]).not.toBeInstanceOf(GraphQLError);
+  });
+
+  it.each([
+    { names: "no path", error: { message: "masked" } },
+    {
+      names: "an item before the group",
+      error: { message: "failed", path: ["list", 0] },
+    },
+    {
+      names: "an item after the group",
+      error: { message: "failed", path: ["list", 9] },
+    },
+  ])(
+    "yields a streamed error that names $names with the last item of its group",
+    async ({ error }) => {
+      const payloads = await collect(
+        adaptToRelayPayloads(
+          makeResults(
+            { data: { list: ["a"] }, pending: [{ id: "1", path: ["list"] }] },
+            {
+              incremental: [{ id: "1", items: ["b", "c"], errors: [error] }],
+              completed: [{ id: "1" }],
+              hasNext: false,
+            },
+          ),
+        ),
+      );
+
+      expect(payloads.map((payload) => payload.errors)).toEqual([
+        undefined,
+        undefined,
+        [error],
+      ]);
+    },
+  );
+
   it("translates a completed-only error and a null deferred payload, keeping path/label", async () => {
     const payloads = await collect(
       adaptToRelayPayloads(
@@ -611,9 +677,12 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     );
     const labelled = payloads.filter((p) => p.label === "stream");
     expect(labelled.length).toBeGreaterThan(0);
-    // The deferred-data payload carried entry.errors through.
-    const withErrors = payloads.find((p) => p.errors !== undefined);
-    expect(withErrors?.errors).toHaveLength(1);
+    // Each payload carried the errors of its entry through.
+    const messages = payloads.flatMap((p) => p.errors ?? []);
+    expect(messages).toEqual([
+      { message: "item warn" },
+      { message: "frag warn" },
+    ]);
     // The streamed item picked up the label too.
     const item = payloads.find((p) => p.path?.[1] === 1);
     expect(item?.label).toBe("stream");
