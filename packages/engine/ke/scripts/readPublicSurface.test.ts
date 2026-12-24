@@ -53,7 +53,9 @@ afterEach(() => {
   rmSync(workDir, { recursive: true });
 });
 
-describe("readPublicSurface", () => {
+// Each test runs the compiler once or twice over the whole package, which
+// takes seconds when the machine is busy with other packages' tests.
+describe("readPublicSurface", { timeout: 60_000 }, () => {
   it("returns one file per exports entry and the unexported types", async () => {
     const manifest = JSON.parse(
       readFileSync(join(packageDir, "package.json"), "utf8"),

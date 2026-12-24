@@ -53,7 +53,9 @@ afterEach(() => {
   rmSync(copy, { recursive: true });
 });
 
-describe("checkPublicSurface", () => {
+// Each test runs the compiler once or twice over the whole package, which
+// takes seconds when the machine is busy with other packages' tests.
+describe("checkPublicSurface", { timeout: 60_000 }, () => {
   it("finds no problem in this package: the recorded surface matches the sources", async () => {
     expect(await checkPublicSurface(packageDir)).toEqual([]);
   });
