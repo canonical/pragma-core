@@ -12,6 +12,7 @@ import {
   isImportClause,
   isImportSpecifier,
   isImportTypeNode,
+  isSourceFile,
   isTypeQueryNode,
   isTypeReferenceNode,
   isVariableDeclaration,
@@ -166,7 +167,12 @@ async function followExport(
   };
 }
 
-/** Lists the names that the module `moduleSymbol` exports. */
+/**
+ * Lists the names that the module `moduleSymbol` exports. A name that stands
+ * for a whole module (`export * as ns from "./x.js"`) is replaced by that
+ * module's exports, each named `ns.<member>` and marked type-only when the
+ * namespace is.
+ */
 async function listExports(
   checker: Checker,
   moduleSymbol: CompilerSymbol,
@@ -174,7 +180,22 @@ async function listExports(
 ): Promise<ExportedName[]> {
   const names: ExportedName[] = [];
   for (const exported of await checker.getExportsOfModule(moduleSymbol)) {
-    names.push(await followExport(checker, exported, entryKey));
+    const followed = await followExport(checker, exported, entryKey);
+    if (!followed.declarations.some(isSourceFile)) {
+      names.push(followed);
+      continue;
+    }
+    for (const member of await listExports(
+      checker,
+      followed.target,
+      entryKey,
+    )) {
+      names.push({
+        ...member,
+        name: `${followed.name}.${member.name}`,
+        isTypeOnly: followed.isTypeOnly || member.isTypeOnly,
+      });
+    }
   }
   return names;
 }
@@ -355,7 +376,9 @@ async function renderUnexportedTypes(
  *   `a.b.txt`. Names are sorted by code unit. Each name is on a line of its
  *   own, prefixed with `type ` when a re-export or import between the entry
  *   and the declaration carries `type`, and is followed by the text of each
- *   of its declarations, indented by two spaces.
+ *   of its declarations, indented by two spaces. A name that stands for a
+ *   whole module (`export * as ns from "./x.js"`) is listed as that module's
+ *   exports, each named `ns.<member>`.
  * - `unexported-types.txt`: one sorted line for each type that an exported
  *   declaration names and that no entry of the package exports, as
  *   `<type> (<declaring file>) <- <entry>: <exported names>`. A type counts

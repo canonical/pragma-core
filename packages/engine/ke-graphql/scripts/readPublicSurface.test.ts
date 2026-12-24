@@ -222,6 +222,55 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
     ]);
   });
 
+  it("lists the exports of a module exported as a namespace under the namespace's name", async () => {
+    const copy = copyThisPackage();
+    writeFileSync(
+      join(copy, "src", "spaced.ts"),
+      [
+        "export interface Inner { a: 1 }",
+        "export declare function make(): Inner;",
+        'export * as deeper from "./deepest.js";',
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(copy, "src", "deepest.ts"),
+      "export declare const leaf: 1;\n",
+    );
+    appendFileSync(
+      join(copy, "src", "index.ts"),
+      [
+        "",
+        'export * as ns from "./spaced.js";',
+        'export type * as typed from "./deepest.js";',
+        'import type { Inner } from "./spaced.js";',
+        "export declare function usesInner(): Inner;",
+        "",
+      ].join("\n"),
+    );
+
+    const surface = await readPublicSurface(copy);
+
+    const root = (surface.get("root.txt") ?? "").split("\n");
+    expect(
+      root.slice(root.indexOf("ns.Inner"), root.indexOf("ns.make") + 2),
+    ).toEqual([
+      "ns.Inner",
+      "  export interface Inner {",
+      "      a: 1;",
+      "  }",
+      "ns.deeper.leaf",
+      "  export declare const leaf: 1;",
+      "ns.make",
+      "  export declare function make(): Inner;",
+    ]);
+    expect(listNames(surface.get("root.txt"))).toEqual(
+      expect.arrayContaining(["type typed.leaf", "usesInner"]),
+    );
+    expect(listNames(surface.get("root.txt"))).not.toContain("ns");
+    expect(surface.get("unexported-types.txt")).not.toContain("Inner");
+  });
+
   it("rejects with the compiler's output when the sources do not compile", async () => {
     const copy = copyThisPackage();
     writeFileSync(
