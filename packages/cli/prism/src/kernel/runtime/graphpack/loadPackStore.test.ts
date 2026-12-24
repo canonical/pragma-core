@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -131,15 +132,40 @@ describe("loadPackStore", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it("refuses and discards data that is not n-quads", async () => {
-    writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+  it("refuses and discards data that is not n-quads when its checksum is stale or absent", async () => {
+    for (const checksum of ["0".repeat(64), undefined]) {
+      writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+      if (checksum !== undefined) {
+        writeFileSync(join(dir, DATA_FILE_SHA256), checksum);
+      }
+
+      const loaded = await loadPackStore(dir, manifest());
+
+      expect(loaded).toEqual({
+        refused: `The pack at ${dir} has a corrupt data cache.`,
+      });
+      expect(readdirSync(dir)).toEqual([]);
+    }
+  });
+
+  it("rejects with the engine's error, and keeps the files, when data that matches its checksum does not load", async () => {
+    writePackData(dir, "NOT VALID NQUADS <<<>>>");
+    const before = snapshot();
+
+    await expect(loadPackStore(dir, manifest())).rejects.toThrow(Error);
+
+    expect(snapshot()).toEqual(before);
+  });
+
+  it("rejects with the read error, and removes nothing, when data.nq cannot be read", async () => {
+    // A directory under the data file's name: it exists and is not readable.
+    mkdirSync(join(dir, DATA_FILE));
     writeFileSync(join(dir, DATA_FILE_SHA256), "0".repeat(64));
 
-    const loaded = await loadPackStore(dir, manifest());
-
-    expect(loaded).toEqual({
-      refused: `The pack at ${dir} has a corrupt data cache.`,
+    await expect(loadPackStore(dir, manifest())).rejects.toMatchObject({
+      code: "EISDIR",
     });
-    expect(readdirSync(dir)).toEqual([]);
+
+    expect(readdirSync(dir).sort()).toEqual([DATA_FILE, DATA_FILE_SHA256]);
   });
 });

@@ -95,7 +95,9 @@ function readIndex(dir: string): PackIndex {
  *   and the pack's own manifest (its provenance, carried rather than re-read).
  * @throws PragmaError STORE_UNAVAILABLE when the pack is incomplete, its
  *   index is unreadable or written by a newer CLI, or its dump is missing,
- *   unreadable or truncated.
+ *   is not n-quads or is truncated.
+ * @throws Error when the dump is not at fault and the store still cannot be
+ *   made (see `loadPackStore`).
  * @note Impure — creates a store from the pack's n-quads dump, and removes a
  *   dump that is missing its file or is not n-quads so the next build
  *   replaces the pack.
