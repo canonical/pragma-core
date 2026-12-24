@@ -11,17 +11,12 @@
  * validation report is `check`'s to give.
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Store } from "@canonical/ke";
-import {
-  type CompilerContext,
-  compileFromExtraction,
-} from "@canonical/ke-graphql";
+import type { CompilerContext } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
+import loadPackSchema from "../../kernel/runtime/graphpack/loadPackSchema.js";
 import loadPackStore from "../../kernel/runtime/graphpack/loadPackStore.js";
 import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";
-import { SCHEMA_FILE } from "../../kernel/runtime/graphpack/types.js";
 
 /** An opened pack: its store, its schema and a context per request. */
 export interface OpenedPack {
@@ -49,10 +44,7 @@ export async function openPack(dir: string): Promise<OpenedPack> {
   const loaded = await loadPackStore(dir, manifest);
   if ("refused" in loaded) throw new Error(loaded.refused);
   const { store } = loaded;
-  const compiled = compileFromExtraction(
-    readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
-    { loaderCache: "process", validationReport: false },
-  );
+  const compiled = loadPackSchema(dir, { validationReport: false });
   return {
     store,
     schema: compiled.schema,

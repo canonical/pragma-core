@@ -14,21 +14,16 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compileFromExtraction } from "@canonical/ke-graphql";
 import { BIN_NAME } from "../../../constants.js";
 import { callRecovery, PragmaError } from "../../error/index.js";
 import { BUILD_STORE_CALL } from "../../spec/call.js";
 import type { StoreSession } from "../types.js";
 import discardPackData from "./discardPackData.js";
+import loadPackSchema from "./loadPackSchema.js";
 import loadPackStore from "./loadPackStore.js";
 import { readManifest } from "./manifest.js";
 import { packIndexSchema } from "./schemas.js";
-import {
-  INDEX_FILE,
-  PACK_INDEX_VERSION,
-  type PackIndex,
-  SCHEMA_FILE,
-} from "./types.js";
+import { INDEX_FILE, PACK_INDEX_VERSION, type PackIndex } from "./types.js";
 
 /** STORE_UNAVAILABLE with the canonical `pragma sources update` recovery (CLI + MCP). */
 function packUnavailable(reason: string): PragmaError {
@@ -114,13 +109,7 @@ export async function readPack(dir: string): Promise<StoreSession> {
   if ("refused" in loaded) throw packUnavailable(loaded.refused);
   const { store } = loaded;
 
-  // `loaderCache: "process"` shares the DataLoader caches across every context
-  // for this store's lifetime (the MCP p95 win) — sound because a store does
-  // not change once it is made.
-  const compiled = compileFromExtraction(
-    readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
-    { loaderCache: "process" },
-  );
+  const compiled = loadPackSchema(dir);
 
   // A pack built before the manifest recorded its triple count has no
   // count for `loadPackStore` to hold the store to. An empty store beside a
