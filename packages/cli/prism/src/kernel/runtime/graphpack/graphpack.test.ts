@@ -139,6 +139,18 @@ describe("graphpack round-trip (PROTECTED)", () => {
     expect(component?.type).toBe("owl:Class");
     expect(component?.box).toBe("tbox");
   });
+
+  it("compiles the pack's schema with the default options, and says so", async () => {
+    const { dir } = await build([{ path: "a.ttl", content: TTL }]);
+
+    const artifact = JSON.parse(readFileSync(join(dir, SCHEMA_FILE), "utf-8"));
+    expect(artifact.options).toEqual({});
+
+    // An option that takes a field out of the schema would take it from
+    // every session of the pack.
+    const { schema } = await readPack(dir);
+    expect(schema.getQueryType()?.getFields()).toHaveProperty("validation");
+  });
 });
 
 describe("the committed embedded pack (PROTECTED)", () => {
