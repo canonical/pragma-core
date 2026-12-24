@@ -4,7 +4,7 @@
 // This is the core of ke. The `createStore()` function is the sole entry point.
 // It boots an Oxigraph WASM triple store, loads RDF sources into it,
 // validates the graph when the configuration asks for it, and returns a
-// Store interface.
+// Store type.
 //
 // Architecture:
 //   createStore(config) → [load Oxigraph WASM] → [resolve sources] → [parse]
@@ -581,7 +581,7 @@ function assertNotValidationGraph(graph: string | undefined, label: string) {
 /**
  * Internal Store implementation wrapping an Oxigraph WASM store.
  *
- * This class is not exported — consumers interact with the Store interface.
+ * This class is not exported — consumers interact with the Store type.
  * createStore() is the only way to create an instance.
  */
 class KeStore<V extends StoreValidation> implements StoreMembers {
@@ -821,7 +821,7 @@ async function loadOxigraph() {
  * 2. Creates a new Oxigraph Store instance
  * 3. Resolves the sources, reads their files and parses them into the store
  * 4. Validates the graph, if the configuration asks for it
- * 5. Returns a Store interface with prefix expansion
+ * 5. Returns a Store with prefix expansion
  *
  * The store it returns is whole: it holds what the sources held, and
  * nothing changes it afterwards. `store[Symbol.dispose]()`, or a `using`

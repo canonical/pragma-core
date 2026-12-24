@@ -402,7 +402,7 @@ export type InferQueryResult<Q extends string> =
         : QueryResult;
 
 // ---------------------------------------------------------------------------
-// Store interface
+// Store type
 //
 // The Store is what consumers interact with after calling `createStore()`.
 // It is a thin wrapper around an Oxigraph WASM store with prefix expansion,
