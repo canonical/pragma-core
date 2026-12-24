@@ -16,7 +16,7 @@ import type {
   QueryFn,
   RuntimeWarningHandler,
 } from "../shared/index.js";
-import type { ContextFactory, SchemaPluginOptions } from "./types.js";
+import type { CompileOptions, ContextFactory } from "./types.js";
 
 /**
  * Create the default runtime-warning handler: logs each distinct
@@ -50,7 +50,7 @@ const createDefaultWarningHandler = (): RuntimeWarningHandler => {
  */
 export default function createContextFactory(
   mapped: MappedIR,
-  options: SchemaPluginOptions,
+  options: CompileOptions,
 ): ContextFactory {
   // Process-lifetime loader caches (loaderCache "process"), bounded LRU
   // (hardening) so ID enumeration can't grow them without limit. They hold

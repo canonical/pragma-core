@@ -5,7 +5,7 @@ import compose from "./compose.js";
 import createContextFactory from "./createContextFactory.js";
 import emit from "./emit.js";
 import map from "./map.js";
-import type { CompilerResult, SchemaPluginOptions } from "./types.js";
+import type { CompileOptions, CompilerResult } from "./types.js";
 import validate from "./validate.js";
 import wireRelay from "./wireRelay.js";
 
@@ -24,7 +24,7 @@ import wireRelay from "./wireRelay.js";
  */
 export default function runPasses(
   extraction: RawExtraction,
-  options: SchemaPluginOptions,
+  options: CompileOptions,
   {
     diagnostics: seed = [],
     skipValidation = false,

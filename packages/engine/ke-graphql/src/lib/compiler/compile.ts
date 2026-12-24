@@ -1,10 +1,6 @@
 import extract from "./extract.js";
 import runPasses from "./runPasses.js";
-import type {
-  CompilerResult,
-  CompileSource,
-  SchemaPluginOptions,
-} from "./types.js";
+import type { CompileOptions, CompilerResult, CompileSource } from "./types.js";
 
 /**
  * Run the full seven-pass pipeline against a ke Store.
@@ -21,7 +17,7 @@ import type {
  */
 export default async function compile(
   source: CompileSource,
-  options: SchemaPluginOptions = {},
+  options: CompileOptions = {},
 ): Promise<CompilerResult> {
   const extracted = await extract(source);
   return runPasses(extracted.output, options, {

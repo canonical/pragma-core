@@ -8,9 +8,9 @@ import { graphql, printSchema } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
   CompilationError,
+  type CompileOptions,
   type CompilerResult,
   compile,
-  type SchemaPluginOptions,
 } from "../../lib/compiler/index.js";
 import { getLocalName } from "../../lib/shared/index.js";
 import { PREFIXES } from "../index.js";
@@ -34,7 +34,7 @@ const boot = async (ttl: string): Promise<Store> => {
 
 const setup = async (
   ttl: string,
-  options: SchemaPluginOptions = {},
+  options: CompileOptions = {},
 ): Promise<{ result: CompilerResult; store: Store }> => {
   const store = await boot(ttl);
   return { result: await compile(store, options), store };

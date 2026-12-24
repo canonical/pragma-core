@@ -1,8 +1,8 @@
 import { deserializeExtraction } from "./artifact.js";
 import runPasses from "./runPasses.js";
 import type {
+  CompileOptions,
   CompilerResult,
-  SchemaPluginOptions,
   SerializedExtraction,
 } from "./types.js";
 
@@ -13,7 +13,7 @@ import type {
  */
 export default function compileFromExtraction(
   artifact: string | SerializedExtraction,
-  options: SchemaPluginOptions = {},
+  options: CompileOptions = {},
   { assumeValid = true }: { assumeValid?: boolean } = {},
 ): CompilerResult {
   const { extraction } = deserializeExtraction(artifact);

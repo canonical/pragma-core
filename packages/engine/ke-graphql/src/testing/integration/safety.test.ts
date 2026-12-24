@@ -26,9 +26,9 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CompilationError,
+  type CompileOptions,
   type CompilerResult,
   compile,
-  type SchemaPluginOptions,
 } from "../../lib/compiler/index.js";
 import { executeLocal } from "../../lib/execution/index.js";
 import { storeRefusal } from "../../lib/gate/index.js";
@@ -429,7 +429,7 @@ describe("the refusal leaks nothing the report would withhold", () => {
     ex:t a ex:Thing ; ex:name "secret-value-t" ; ex:owner ex:o1 .
     ex:o1 a ex:Owner .`;
 
-  it.each<[string, SchemaPluginOptions, boolean]>([
+  it.each<[string, CompileOptions, boolean]>([
     ["by default", {}, true],
     ["with validationReport: false", { validationReport: false }, false],
     ["under mode explicit", { mode: "explicit" }, false],

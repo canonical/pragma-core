@@ -180,7 +180,7 @@ export type SchemaExtensionsInput =
     }) => SchemaExtensions);
 
 /** Options accepted by the compile entry points. */
-export interface SchemaPluginOptions {
+export interface CompileOptions {
   /**
    * @deprecated Prefer the `graphql:` annotations on the ontology terms
    * (see CustomMapping). Kept working; a key shadowing an annotation with

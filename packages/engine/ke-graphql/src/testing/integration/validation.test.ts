@@ -11,9 +11,9 @@ import { createStore, type Store, type ValidationMode } from "@canonical/ke";
 import { graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
+  type CompileOptions,
   type CompilerResult,
   compile,
-  type SchemaPluginOptions,
 } from "../../lib/compiler/index.js";
 import { PREFIXES } from "../index.js";
 
@@ -45,7 +45,7 @@ ex:HiddenShape a sh:NodeShape ; sh:targetClass ex:Hidden ;
 
 const setup = async (
   validation: ValidationMode,
-  options: SchemaPluginOptions = {},
+  options: CompileOptions = {},
   ttl = TTL,
 ): Promise<{ result: CompilerResult; store: Store }> => {
   const store = await createStore({
