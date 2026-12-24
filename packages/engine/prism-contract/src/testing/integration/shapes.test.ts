@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { compile } from "@canonical/ke-graphql";
 import { describe, expect, it } from "vitest";
 import { readContractShapes } from "../../lib/contractShapes.js";
@@ -49,6 +50,7 @@ ex:atlas a ex:Book ; rdfs:label "Atlas" ; ex:note "worn" ; ex:room ex:reading-ro
 
 const storeOf = async (graph: string, shapes = true) => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [
       { content: graph, graph: DEFINITIONS_GRAPH },
       ...(shapes

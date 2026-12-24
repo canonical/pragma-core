@@ -328,7 +328,7 @@ They cover the slot rules: each `graphql:…From` rule is stated on a class's IR
 and names a property by its IRI (not a literal), since the contract identifies classes and
 properties by their IRIs (`OntologyClass.uri`, `OntologyProperty.uri`). A provider loads them as one
 more source of its store, beside its own definitions, and validates with them
-(`createStore({ sources: [...definitions, { content: readContractShapes() }], validation: "report" })`).
+(`createStore({ engine, sources: [...definitions, { content: readContractShapes() }], validation: "report" })`).
 SHACL is a conjunction, so they only add requirements. They target the subjects of the rules, never a
 class, so loading them leaves a schema compiled by `@canonical/ke-graphql` exactly as it was.
 
