@@ -6,7 +6,7 @@ import {
 
 const SH_VIOLATION = "http://www.w3.org/ns/shacl#Violation";
 
-/** Why a store that enforces its shapes cannot be served now. */
+/** Why a store that enforces its shapes is not served. */
 export interface StoreRefusal {
   /**
    * - `"failed"`: the run could not complete (an unreadable shape).
@@ -75,7 +75,7 @@ const refusalOfRun = (
 
 /**
  * Why a store that enforces its shapes (`validation: "enforce"`) may not
- * be served now, or undefined when it may: its latest run completed with
+ * be served, or undefined when it may: its recorded run completed with
  * no result at sh:Violation. Warnings and infos never refuse, and a store
  * in another mode promises nothing, so it is never refused. A server logs
  * the message at boot and keeps serving the report; a command line prints

@@ -68,7 +68,7 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * a plain ExecutionResult. Syntax errors, and a document the schema does not
  * validate, come back as an errors-only result, matching graphql(); a
  * `document` passed in is taken as already validated (the HTTP handler's).
- * A store that enforces its shapes and cannot be served now is answered
+ * A store that enforces its shapes and is refused is answered
  * with one STORE_NOT_CONFORMING error and no data (the schema's resolvers
  * refuse too, for any other executor).
  *

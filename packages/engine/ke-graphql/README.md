@@ -263,9 +263,9 @@ Create the store with `validation: "report"` and it validates itself when it is 
 
 ## A store that enforces its shapes
 
-Create the store with `validation: "enforce"` and it validates exactly as under `"report"`, and the schema refuses to serve its data while the latest run has a result at `sh:Violation` or could not complete. The schema is the same in every mode (the SDL is byte-identical under `"off"`, `"report"` and `"enforce"`): no field becomes non-null because a shape requires it, so a wrong answer is at worst a `null` in a nullable field, never a missing parent. What the mode promises is only "no violation of the shapes loaded"; it needs no definitions graph.
+Create the store with `validation: "enforce"` and it validates exactly as under `"report"`, and the schema refuses to serve its data when the run the store recorded has a result at `sh:Violation` or could not complete. The schema is the same in every mode (the SDL is byte-identical under `"off"`, `"report"` and `"enforce"`): no field becomes non-null because a shape requires it, so a wrong answer is at worst a `null` in a nullable field, never a missing parent. What the mode promises is only "no violation of the shapes loaded"; it needs no definitions graph.
 
-While the store cannot be served, every field that reads its data answers one error, from the schema's own resolvers (so `graphql()` and `execute()` are gated too) and, before anything runs, from `executeLocal`:
+For a store it refuses, every field that reads its data answers one error, from the schema's own resolvers (so `graphql()` and `execute()` are gated too) and, before anything runs, from `executeLocal`:
 
 ```json
 { "errors": [{ "message": "The store does not conform to its shapes, so this schema does not serve it; query `validation` for the report.",
@@ -361,6 +361,7 @@ await compile(store, {
   standardVocabFields: {             // DEPRECATED, superseded by the graphql:*From annotations:
     Category: { "http://www.w3.org/2000/01/rdf-schema#label": "label" },
   },                                 // opt-in instance-level rdfs:label/comment as ordinary fields
+  validationReport: true,            // false leaves the validation report out of the schema
   loaderCache: "request",            // or "process" — see Performance
   onRuntimeWarning: (w) => log.warn(w),  // coercion failures at resolve time
 });
@@ -509,6 +510,20 @@ The ladder to zero: a warm process answers in microseconds; Lambda-style contain
 | `@canonical/ke-graphql/naming` | `camelize`, `pluralize`, `pluralizeSingular`, `stripVerbPrefix` | none |
 
 Consumers that never serve — static extraction in CI, SSR-only processes, tests — never load a byte of HTTP or GraphiQL code.
+
+## Migrating from 0.53
+
+The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is compiled from a store that exists.
+
+| Before | Now |
+|---|---|
+| `createSchemaPlugin(options)` in `plugins`, then `store.api<SchemaPluginApi>("ke-graphql")` | `await compile(store, options)` |
+| `SchemaPluginApi` | `CompilerResult`, which `compile()` and `compileFromExtraction()` return |
+| `SchemaPluginExtra.extraction` | `compileFromExtraction(artifact, options)`; comparing the artifact's `sourcesHash` with `hashSources()` of the sources is the caller's check |
+| The `sdlOutput` option | Write `result.sdl` to the file yourself |
+| `SchemaPluginOptions` | `CompileOptions` |
+| `CompilerContext.servedRun` | None: a store has one run, `store.validation` |
+| The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
 
 ## Development
 
