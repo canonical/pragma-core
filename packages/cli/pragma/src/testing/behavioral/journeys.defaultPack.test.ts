@@ -447,14 +447,15 @@ describe("default-pack journey — real-data shapes the clean fixture masked (E1
   // KNOWN GAP / product follow-up (NOT a lane hand-off): a corrupt, NON-EMPTY
   // `schema.json` currently surfaces UNCLASSIFIED. `packIsComplete` only checks
   // size > 0, so torn-but-nonempty garbage bypasses the completeness guard and
-  // `compileFromExtraction` throws a raw `SyntaxError` (renders as INTERNAL
+  // `loadPackSchema` throws a raw `SyntaxError` (renders as INTERNAL
   // "report") instead of a classified error. It SHOULD degrade to
   // STORE_UNAVAILABLE like the emptied case does — the fix belongs in
-  // `kernel/runtime/graphpack/read.ts` (guard the `schema.json` read/compile).
+  // `kernel/runtime/graphpack/loadPackSchema.ts` (refuse a file that is not
+  // JSON, as it refuses one of another extraction format).
   // No lane in this wave owns that, so rather than a false `it.fails` hand-off
   // that would never flip, this is a plain test pinning the CURRENT behavior:
-  // when read.ts starts classifying it, this guard trips — swap the assertion
-  // to expect a STORE_UNAVAILABLE PragmaError then.
+  // when loadPackSchema.ts starts refusing it, this guard trips — swap the
+  // assertion to expect a STORE_UNAVAILABLE PragmaError then.
   it("corrupt (non-empty, invalid) schema.json currently surfaces an UNCLASSIFIED error (known gap)", async () => {
     const fixture = await boot(DEFAULT_PACK_TTL, DEFAULT_PACK_CONFIG);
     const active = readActivePack(fixture.cwd) ?? "";
@@ -471,7 +472,7 @@ describe("default-pack journey — real-data shapes the clean fixture masked (E1
       caught = error;
     }
     // It throws — but as a raw, unclassified error, NOT a PragmaError. Assert the
-    // gap explicitly so a future classification fix in read.ts trips this guard.
+    // gap explicitly so a future fix in loadPackSchema.ts trips this guard.
     expect(caught).toBeInstanceOf(Error);
     expect(caught).not.toBeInstanceOf(PragmaError);
   });
