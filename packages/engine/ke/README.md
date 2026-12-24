@@ -483,6 +483,7 @@ The store lost what changed it after it was made: plugins, `reload` and the file
 | `store.dispose()` | `store[Symbol.dispose]()`, or declare the store with `using`. It frees the store's memory, which `dispose()` did not, and the store answers no read of its graph afterwards (see [Releasing a store](#releasing-a-store)) |
 | `ResolvedSource` | None: it was the argument of a plugin hook |
 | `store.validation` checked for undefined after checking the mode | Check `store.validationMode` alone: `Store` is a union type that ties the two, so it can no longer be extended or implemented as an interface. `StoreMembers` is the interface of what every store has, and `StoreValidation` the union of the mode and its run |
+| A source object with both `patterns` and `content`, or with `patterns` and `trusted` | Choose one: `{ patterns }` reads files and `{ content }` is the text itself. The types refuse the mix, and `trusted` is for `{ content }` only |
 | A write to a `ValidationReport`, a `ValidationResult`, a `Term` or a `ShaclPath` | Copy it first (`[...report.results]`): their members are read-only |
 | `plugins` and `cache` of `createTestStore()` | None |
 
