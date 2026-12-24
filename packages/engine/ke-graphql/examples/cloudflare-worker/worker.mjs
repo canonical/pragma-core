@@ -19,8 +19,7 @@ import wasm from "./oxigraph.wasm";
 
 const result = compileFromExtraction(artifact, { loaderCache: "process" });
 
-// Lazy store: started by the first request, used only by ABox resolvers.
-// Not started here, in the global scope: Workers refuse random values outside
+// The store is started by the first request. Not started here, in the global scope: Workers refuse random values outside
 // a request, and Oxigraph draws one to load a blank node, so a graph that holds
 // any (an inline SHACL property shape, an OWL list) would fail to load.
 let store;
@@ -36,7 +35,9 @@ const startStore = () => {
 };
 
 const handler = createGraphQLHandler(result.schema, {
-  context: () => result.createContext(startStore()),
+  // The store itself, not its promise: only contexts made over a store share
+  // the "process" caches.
+  context: async () => result.createContext(await startStore()),
   graphiql: false,
   introspection: false,
 });
