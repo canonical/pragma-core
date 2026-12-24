@@ -58,6 +58,7 @@ import type {
   SPARQL,
   Store,
   StoreConfig,
+  StoreDump,
   Term,
   TermBinding,
   Triple,
@@ -807,6 +808,10 @@ class KeStore implements Store {
         this.validationMode,
       );
 
+      if (this.config.dump) {
+        loadDump(next, this.config.dump);
+      }
+
       // Re-resolve sources from disk (files may have changed)
       const sources = resolveSources(
         this.config.sources,
@@ -899,6 +904,13 @@ class KeStore implements Store {
     return describeShapes(createSelectRunner(this.oxStore), options);
   }
 
+  dump(): string {
+    // Serializing is synchronous, so no query can see the report missing.
+    return this.report.without(() =>
+      this.oxStore.dump({ format: NQUADS_MIME }),
+    );
+  }
+
   dispose(): void {
     // Run onDispose hooks in reverse order (LIFO, like destructors)
     for (let i = this.plugins.length - 1; i >= 0; i--) {
@@ -958,6 +970,37 @@ function loadSource(
 }
 
 // ---------------------------------------------------------------------------
+// Dump
+//
+// A dump is the store's quads as N-Quads, the one format that keeps the
+// named graphs. The store hands the text to its caller and takes it back at
+// creation: it reads and writes no file for it.
+// ---------------------------------------------------------------------------
+
+const NQUADS_MIME = "application/n-quads";
+
+/**
+ * Load a dump into the Oxigraph store, without the parser's checks when
+ * its checksum proves the text is the one that was hashed.
+ *
+ * @note Impure — mutates the Oxigraph store.
+ * @throws When the text is not N-Quads the parser accepts.
+ */
+function loadDump(oxStore: OxStore, dump: StoreDump): void {
+  try {
+    oxStore.load(dump.nquads, {
+      format: NQUADS_MIME,
+      lenient: dump.sha256 === checksumOf(dump.nquads),
+    });
+  } catch (error) {
+    throw new Error(
+      `ke: the dump cannot be loaded: ${(error as Error).message}`,
+      { cause: error },
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Cache
 //
 // The cache serializes the entire store to N-Quads format on first boot.
@@ -994,7 +1037,7 @@ function tryLoadCache(oxStore: OxStore, cachePath: string): boolean {
       // Lenient only on bytes proven identical to writeCache's own dump.
       lenient = readFileSync(checksumPath, "utf-8").trim() === checksumOf(data);
     }
-    oxStore.load(data, { format: "application/n-quads", lenient });
+    oxStore.load(data, { format: NQUADS_MIME, lenient });
     return true;
   } catch {
     // Cache is corrupted or unreadable — fall through to normal loading.
@@ -1014,7 +1057,7 @@ function writeCache(oxStore: OxStore, cachePath: string): void {
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
   }
-  const data = oxStore.dump({ format: "application/n-quads" });
+  const data = oxStore.dump({ format: NQUADS_MIME });
   const tempPath = `${absPath}.${randomUUID()}.tmp`;
   try {
     writeFileSync(tempPath, data, "utf-8");
@@ -1125,8 +1168,12 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
     config.validation ?? "off",
   );
 
-  // No cache hit — resolve sources, run plugins, load into Oxigraph
+  // No cache hit — load the dump, then resolve sources, run plugins, load
+  // into Oxigraph
   if (!loadedFromCache) {
+    if (config.dump) {
+      loadDump(oxStore, config.dump);
+    }
     const sources = resolveSources(config.sources, cwd);
 
     for (const source of sources) {

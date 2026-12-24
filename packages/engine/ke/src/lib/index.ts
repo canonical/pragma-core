@@ -38,6 +38,7 @@ export type {
   SPARQL,
   Store,
   StoreConfig,
+  StoreDump,
   Term,
   TermBinding,
   Triple,

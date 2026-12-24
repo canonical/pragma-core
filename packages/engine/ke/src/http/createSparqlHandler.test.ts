@@ -198,6 +198,7 @@ describe("createSparqlHandler", () => {
       prefixes: {},
       api: () => undefined,
       reload: async () => {},
+      dump: () => "",
       dispose: () => {},
     };
     const handler = createSparqlHandler(

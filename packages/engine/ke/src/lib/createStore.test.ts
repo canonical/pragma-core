@@ -2391,3 +2391,175 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     store.dispose();
   });
 });
+
+describe("dump", () => {
+  const sha256 = (text: string) =>
+    createHash("sha256").update(text).digest("hex");
+  // A load gives every blank node a new label, so two stores holding the
+  // same quads are compared with the labels taken out.
+  const readLines = (nquads: string) =>
+    nquads
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => line.replace(/_:[0-9a-z]+/gi, "_:b"))
+      .sort();
+  // An IRI that is not absolute: a store holds it, the N-Quads parser
+  // refuses it (oxigraph 0.5.6).
+  const UNCHECKED =
+    '<http://example.org/a> <http://example.org/p> "valid" .\n' +
+    '<http://example.org/b> <not-absolute> "unchecked" .\n';
+  const WELL_FORMED = '<http://example.org/a> <http://example.org/p> "one" .\n';
+
+  it("gives a store made from it the same quads in the same graphs", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content:
+            '@prefix ex: <http://example.org/> . ex:a ex:p [ ex:q "nested" ] .',
+        },
+        {
+          content: '<http://example.org/b> <http://example.org/p> "data" .',
+          graph: "urn:test:data",
+        },
+        {
+          content:
+            "<http://example.org/C> a <http://www.w3.org/2002/07/owl#Class> .",
+          graph: DEFINITIONS_GRAPH,
+        },
+      ],
+    });
+    const nquads = store.dump();
+    const copy = await createStore({
+      sources: [],
+      dump: { nquads, sha256: sha256(nquads) },
+    });
+
+    expect(readLines(nquads)).toHaveLength(4);
+    expect(readLines(copy.dump())).toEqual(readLines(nquads));
+    expect(copy.size).toBe(store.size);
+    const data = await copy.query(
+      sparql`ASK { GRAPH <urn:test:data> { <http://example.org/b> <http://example.org/p> "data" } }`,
+    );
+    expect(expectAsk(data).result).toBe(true);
+    const definitions = await copy.query(
+      sparql`ASK { GRAPH <urn:ke:definitions> { <http://example.org/C> a <http://www.w3.org/2002/07/owl#Class> } }`,
+    );
+    expect(expectAsk(definitions).result).toBe(true);
+    store.dispose();
+    copy.dispose();
+  });
+
+  it("leaves the validation report out and in the store", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:a a ex:C .
+ex:S a sh:NodeShape ; sh:targetClass ex:C ;
+  sh:property [ sh:path ex:name ; sh:minCount 1 ] .`,
+        },
+      ],
+      validation: "report",
+    });
+    const report = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+    const before = expectSelect(await store.query(report)).bindings;
+    expect(store.validation?.results).toHaveLength(1);
+
+    const nquads = store.dump();
+
+    expect(nquads).not.toContain("urn:ke:validation");
+    expect(readLines(nquads)).toHaveLength(store.size);
+    expect(expectSelect(await store.query(report)).bindings).toEqual(before);
+
+    const copy = await createStore({
+      sources: [],
+      dump: { nquads, sha256: sha256(nquads) },
+      validation: "report",
+    });
+    expect(copy.validation?.results).toHaveLength(1);
+    expect(copy.size).toBe(store.size);
+    store.dispose();
+    copy.dispose();
+  });
+
+  it("loads terms the parser refuses when the checksum matches", async () => {
+    const store = await createStore({
+      sources: [],
+      dump: { nquads: UNCHECKED, sha256: sha256(UNCHECKED) },
+    });
+    const valid = await store.query(
+      sparql`ASK { <http://example.org/a> <http://example.org/p> "valid" }`,
+    );
+    expect(expectAsk(valid).result).toBe(true);
+    const unchecked = await store.query(
+      sparql`ASK { <http://example.org/b> ?p "unchecked" }`,
+    );
+    expect(expectAsk(unchecked).result).toBe(true);
+    store.dispose();
+  });
+
+  it("rejects terms the parser refuses when the checksum does not match", async () => {
+    await expect(
+      createStore({
+        sources: [],
+        dump: { nquads: UNCHECKED, sha256: sha256("different bytes") },
+      }),
+    ).rejects.toThrow(/the dump cannot be loaded/);
+  });
+
+  it("rejects terms the parser refuses when there is no checksum", async () => {
+    await expect(
+      createStore({ sources: [], dump: { nquads: UNCHECKED } }),
+    ).rejects.toThrow(/the dump cannot be loaded/);
+  });
+
+  it("loads well-formed text with no checksum or one that does not match", async () => {
+    for (const dump of [
+      { nquads: WELL_FORMED },
+      { nquads: WELL_FORMED, sha256: sha256("different bytes") },
+    ]) {
+      const store = await createStore({ sources: [], dump });
+      const result = await store.query(
+        sparql`ASK { <http://example.org/a> <http://example.org/p> "one" }`,
+      );
+      expect(expectAsk(result).result).toBe(true);
+      store.dispose();
+    }
+  });
+
+  it("rejects text that is not N-Quads even when the checksum matches", async () => {
+    const text = "NOT VALID NQUADS <<<>>>";
+    await expect(
+      createStore({
+        sources: [],
+        dump: { nquads: text, sha256: sha256(text) },
+      }),
+    ).rejects.toThrow(/the dump cannot be loaded/);
+  });
+
+  it("holds the dump and the sources together", async () => {
+    const store = await createStore({
+      sources: [
+        { content: '<http://example.org/b> <http://example.org/p> "two" .' },
+      ],
+      dump: { nquads: WELL_FORMED },
+    });
+    const result = await store.query(
+      sparql`SELECT ?o WHERE { ?s <http://example.org/p> ?o } ORDER BY ?o`,
+    );
+    expect(expectSelect(result).bindings).toEqual([{ o: "one" }, { o: "two" }]);
+    store.dispose();
+  });
+
+  it("keeps the dump when the store reloads", async () => {
+    const store = await createStore({
+      sources: [],
+      dump: { nquads: WELL_FORMED },
+    });
+    await store.reload({ force: true });
+    expect(store.size).toBe(1);
+    store.dispose();
+  });
+});

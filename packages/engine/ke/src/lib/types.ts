@@ -167,6 +167,13 @@ export interface StoreConfig {
   cache?: string;
 
   /**
+   * A dump to make the store from: the text `Store.dump()` returned. It is
+   * loaded before `sources`, and the store holds both. A dump that is not
+   * N-Quads makes `createStore()` reject.
+   */
+  dump?: StoreDump;
+
+  /**
    * Base directory for resolving relative source paths and glob patterns.
    * Defaults to `process.cwd()` if omitted.
    */
@@ -177,6 +184,26 @@ export interface StoreConfig {
    * own sources. Default: "off". See ValidationMode.
    */
   validation?: ValidationMode;
+}
+
+/**
+ * A store's content as text, to make another store from. The caller keeps
+ * it wherever it likes (a file, a bundle, a response body): the store reads
+ * and writes no file for it.
+ */
+export interface StoreDump {
+  /** The store's quads as N-Quads: the text `Store.dump()` returned. */
+  nquads: string;
+
+  /**
+   * The SHA-256 of `nquads`, in lowercase hex. A dump holds whatever its
+   * store held, which includes terms the N-Quads parser refuses (an IRI
+   * that is not absolute, for one). When the checksum matches, the text is
+   * proven to be the one that was hashed, and it is loaded without those
+   * checks. Without a checksum, or with one that does not match, the text
+   * is parsed strictly, as a source is.
+   */
+  sha256?: string;
 }
 
 /**
@@ -565,6 +592,14 @@ export interface Store {
    * Pass `{ force: true }` to bypass the cache.
    */
   reload(options?: ReloadOptions): Promise<void>;
+
+  /**
+   * Serialize the store's quads as N-Quads, named graphs included, without
+   * the validation graph: a store made from the text (`StoreConfig.dump`)
+   * runs its own validation. Blank nodes are written under the labels this
+   * store gave them, which differ from one store to the next.
+   */
+  dump(): string;
 
   /**
    * Dispose the store and release resources.

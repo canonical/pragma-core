@@ -208,6 +208,24 @@ await store.reload({ force: true });
 
 The cache is written atomically (temp file + rename) with a sha256 sidecar file (`${cache}.sha256`) beside it. On boot, a verified checksum lets the N-Quads load skip parser validation; a mismatched or missing sidecar falls back to strict parsing. The sidecar detects accidental corruption, not tampering — anything that can write the cache file can write a matching sidecar too. A cache whose checksum verifies may therefore contain IRIs strict parsing would reject; the sidecar's job is only to make the dumps ke itself wrote cheap to trust.
 
+## Dump
+
+A store hands its content over as text, and another store is made from that text. `store.dump()` returns the quads as N-Quads, the format that keeps the named graphs; `createStore({ dump })` loads it before the sources:
+
+```typescript
+import { createHash } from "node:crypto";
+
+const nquads = store.dump();
+const sha256 = createHash("sha256").update(nquads).digest("hex");
+// Keep both wherever suits: a file, a bundle, a response body.
+
+const copy = await createStore({ sources: [], dump: { nquads, sha256 } });
+```
+
+ke reads and writes no file for a dump: where the text lives is the caller's choice. The dump leaves the validation graph out, so a store made from it runs its own validation. Blank nodes get new labels at every load, so two dumps of the same data differ in those labels.
+
+A store holds terms the N-Quads parser refuses, such as an IRI that is not absolute, and its dump holds them too. When `sha256` is the SHA-256 of `nquads`, the text is proven to be the one that was hashed and is loaded without the parser's checks. With no checksum, or one that does not match, the text is parsed strictly, as a source is. A dump the parser refuses makes `createStore()` reject. The checksum detects accidental corruption, not tampering: anything that can change the text can change its checksum too.
+
 ## HTTP handler
 
 ke runs in-process by default, but the SPARQL Protocol handler at `@canonical/ke/http` exposes the store over HTTP when needed:
@@ -402,6 +420,8 @@ test("finds components", async () => {
 | `escapeSparqlValue(v)` | Escape a value for SPARQL interpolation |
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
 | `markAsURI(str)` | Mark a string as a URI at runtime |
+| `store.dump()` | The store's quads as N-Quads, without the validation graph |
+| `createStore({ dump })` | Make a store from a dump: `{ nquads, sha256? }` |
 | `store.validate(options)` | Validate the store against SHACL shapes |
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
 | `store.validation` | The latest recorded run, under `validation: "report"` or `"enforce"` |
