@@ -122,6 +122,8 @@ The payloads are plain data. Each `GraphQLError` is yielded as the object its `t
 
 The generator takes no signal. When the execution it reads is aborted, the read that follows rejects as `executeLocal` documents and nothing is yielded after it. One graphql payload can translate into several payloads for Relay; those already translated are still yielded to a consumer that keeps reading after it aborted, so a consumer that must deliver nothing after an abort tests `signal.aborted` before each delivery.
 
+The fetch function an application writes for Relay over `executeLocal` and this generator is [`examples/relay/createFetch.ts`](../examples/relay/createFetch.ts); the README shows it.
+
 ### `extractStatic(options)`
 ```ts
 extractStatic(options: { schema, mapped, context, queries: StaticQuery[] }): Promise<Map<string, ExecutionResult>>

@@ -497,6 +497,70 @@ What runs before graphql's executor is not cancelled. A document that fails to p
 
 `adaptToRelayPayloads` takes no signal: it reads the execution it is given, so the read that follows an abort rejects as the table says and nothing is yielded after it. One case is left to the consumer. One graphql payload can translate into several payloads for Relay, and those already translated are still yielded to a consumer that keeps reading after it aborted. A consumer that must deliver nothing after an abort tests `signal.aborted` before each delivery.
 
+### A fetch function for Relay
+
+This package ships no Relay code and does not depend on `relay-runtime`. The function that puts a compiled schema behind a Relay network is application code, a few lines over `executeLocal` and `adaptToRelayPayloads`:
+
+```typescript
+import {
+  adaptToRelayPayloads,
+  type CompilerContext,
+  executeLocal,
+} from "@canonical/ke-graphql";
+import type { GraphQLSchema } from "graphql";
+import {
+  type FetchFunction,
+  type GraphQLResponse,
+  Observable,
+} from "relay-runtime";
+
+/**
+ * The fetch function of a Relay network that executes each operation in this
+ * process, against a compiled schema. `createContext` is called once for each
+ * operation and returns its context, as `result.createContext(store)` does.
+ */
+export default function createFetch(
+  schema: GraphQLSchema,
+  createContext: () => CompilerContext,
+): FetchFunction {
+  return (request, variables) =>
+    Observable.create<GraphQLResponse>((sink) => {
+      const controller = new AbortController();
+      const run = async (): Promise<void> => {
+        const result = await executeLocal({
+          schema,
+          source: request.text ?? "",
+          variableValues: variables,
+          contextValue: createContext(),
+          abortSignal: controller.signal,
+        });
+        for await (const payload of adaptToRelayPayloads(result)) {
+          // A payload already translated is still yielded after an abort.
+          if (controller.signal.aborted) {
+            return;
+          }
+          // Relay's response type does not accept a payload as it is typed
+          // here: this cast is the application's statement that it does.
+          sink.next(payload as GraphQLResponse);
+        }
+        sink.complete();
+      };
+      run().catch((error: Error) => {
+        // An aborted execution rejects with one of several errors: test the
+        // signal, not the error class.
+        if (!controller.signal.aborted) {
+          sink.error(error);
+        }
+      });
+      // Relay calls this when it unsubscribes from the request.
+      return () => controller.abort();
+    });
+}
+```
+
+The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the execution, and the function tests `signal.aborted` twice: before each delivery, and before it reports an error. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts.
+
+
 ## Fast boot: the extraction artifact
 
 Pass 1 (the SPARQL extraction) is the only part of compilation that needs the store — and its output is ~2 KiB of serializable JSON. Snapshot it at build time and every subsequent boot skips the store entirely:
@@ -577,6 +641,8 @@ activity (sources, triple counts), the compiler diagnostics, and a ready-made
 above can be pasted straight in. The folder is type-checked and linted with
 the package but ships nowhere: it is excluded from the build and the npm
 tarball.
+
+`examples/relay/createFetch.ts` is type-checked and linted with the package in the same way. It imports `@canonical/ke-graphql` as an application does; `tsconfig.json` maps that name to `src/index.ts` so the example is checked against the sources, not against a build. `examples/relay/relay-runtime.d.ts` declares the names of `relay-runtime` it uses, because this package does not install Relay.
 
 `surface/` holds the recorded public surface: one text file for each entry of the `exports` map (`root.txt` for `@canonical/ke-graphql`, `http.txt`, `naming.txt`), listing every exported name with the text of its declarations. A name whose re-export or import carries `type` is listed as `type <name>`. A module exported as a namespace (`export * as ns`) is listed as its exports, each named `ns.<member>`. An entry cannot re-export from another package, whether one name or all of them (`export * from "<package>"`): a signature declared outside this package cannot be listed, so the test fails with an error that names the export or the module.
 

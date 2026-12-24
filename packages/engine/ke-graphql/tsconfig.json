@@ -3,7 +3,15 @@
   "compilerOptions": {
     "types": ["node", "@types/bun"],
     "resolveJsonModule": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": {
+      "@canonical/ke-graphql": ["./src/index.ts"]
+    }
   },
-  "include": ["src/**/*.ts", "demo/**/*.ts", "scripts/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "demo/**/*.ts",
+    "scripts/**/*.ts",
+    "examples/**/*.ts"
+  ]
 }

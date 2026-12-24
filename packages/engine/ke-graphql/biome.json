@@ -1,6 +1,12 @@
 {
   "extends": ["@canonical/biome-config"],
   "files": {
-    "includes": ["**/src/**", "**/demo/**", "**/scripts/**/*.ts", "**/*.json"]
+    "includes": [
+      "**/src/**",
+      "**/demo/**",
+      "**/scripts/**/*.ts",
+      "**/examples/**/*.ts",
+      "**/*.json"
+    ]
   }
 }
