@@ -205,4 +205,38 @@ describe("listUnexportedTypes", () => {
 
     expect(types).toEqual([]);
   });
+
+  it("lists every export of a module that an `import` type names whole", async () => {
+    const types = await list(
+      {
+        "whole.d.ts": [
+          "export interface ByWholeModule { a: 1 }",
+          "export declare const byWholeModule: 2;",
+          'export type { Shown } from "./shown.js";',
+          "",
+        ].join("\n"),
+        "shown.d.ts": "export interface Shown { b: 3 }\n",
+        "index.d.ts": [
+          'export type { Shown } from "./shown.js";',
+          'export type UsesWholeModule = typeof import("./whole.js");',
+          'export type UsesAnotherPackage = typeof import("vitest");',
+          "",
+        ].join("\n"),
+      },
+      { ".": "index.d.ts" },
+    );
+
+    expect(types).toEqual([
+      [
+        "ByWholeModule (whole.d.ts)",
+        "<- .: UsesWholeModule",
+        "export interface ByWholeModule { a: 1 }",
+      ],
+      [
+        "byWholeModule (whole.d.ts)",
+        "<- .: UsesWholeModule",
+        "export declare const byWholeModule: 2;",
+      ],
+    ]);
+  });
 });

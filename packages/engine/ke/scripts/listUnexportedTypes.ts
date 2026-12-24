@@ -5,6 +5,7 @@ import {
   isExpressionWithTypeArguments,
   isIdentifier,
   isImportTypeNode,
+  isLiteralTypeNode,
   isTypeQueryNode,
   isTypeReferenceNode,
   type Node,
@@ -29,13 +30,18 @@ function collectIdentifiers(name: Node): Identifier[] {
 }
 
 /**
- * Collects the dotted names that `declaration` writes where a caller would
- * need the name to write the same declaration: type references, `extends` and
- * `implements` clauses, `typeof` queries, the member named after an
- * `import("…")` type, and computed property keys.
+ * Collects what `declaration` writes where a caller would need a name to
+ * write the same declaration. `names` holds the dotted names of type
+ * references, `extends` and `implements` clauses, `typeof` queries, the member
+ * named after an `import("…")` type, and computed property keys. `modules`
+ * holds the module specifiers of `import("…")` types that name no member.
  */
-function collectWrittenNames(declaration: Node): Identifier[][] {
+function collectWritten(declaration: Node): {
+  names: Identifier[][];
+  modules: Node[];
+} {
   const names: Identifier[][] = [];
+  const modules: Node[] = [];
   const visit = (node: Node): void => {
     if (isTypeReferenceNode(node)) {
       names.push(collectIdentifiers(node.typeName));
@@ -48,11 +54,38 @@ function collectWrittenNames(declaration: Node): Identifier[][] {
       names.push(collectIdentifiers(node.expression));
     } else if (isImportTypeNode(node) && node.qualifier) {
       names.push(collectIdentifiers(node.qualifier));
+    } else if (isImportTypeNode(node) && isLiteralTypeNode(node.argument)) {
+      modules.push(node.argument.literal);
     }
     node.forEachChild(visit);
   };
   visit(declaration);
-  return names;
+  return { names, modules };
+}
+
+/**
+ * Resolves what `declaration` writes to symbols: one list per dotted name,
+ * holding the symbol of each part, and one list of one symbol per export of a
+ * module that is written whole.
+ */
+async function resolveWritten(
+  checker: Checker,
+  declaration: Node,
+): Promise<(CompilerSymbol | undefined)[][]> {
+  const { names, modules } = collectWritten(declaration);
+  const written: (CompilerSymbol | undefined)[][] = [];
+  for (const identifiers of names) {
+    written.push(await checker.getSymbolAtLocation(identifiers));
+  }
+  for (const moduleSymbol of await checker.getSymbolAtLocation(modules)) {
+    // A module of another package does not resolve: it holds no declaration
+    // of this package.
+    if (!moduleSymbol) continue;
+    for (const exported of await checker.getExportsOfModule(moduleSymbol)) {
+      written.push([exported]);
+    }
+  }
+  return written;
 }
 
 /**
@@ -67,8 +100,8 @@ async function findUnexported(
   exportedIds: Set<number>,
 ): Promise<Map<CompilerSymbol, string>> {
   const found = new Map<CompilerSymbol, string>();
-  for (const identifiers of collectWrittenNames(declaration)) {
-    for (const written of await checker.getSymbolAtLocation(identifiers)) {
+  for (const parts of await resolveWritten(checker, declaration)) {
+    for (const written of parts) {
       if (!written) break;
       const symbol =
         written.flags & SymbolFlags.Alias
@@ -105,9 +138,11 @@ async function findUnexported(
  * declaration that is itself reached names it. A name counts where a caller
  * would have to write it: in a type reference, an `extends` or `implements`
  * clause, a `typeof` query, the member named after an `import("…")` type, or
- * a computed property key (a `unique symbol` constant). A name counts when it
- * is declared in a file under `emitDir` and is not a type parameter. A dotted
- * name counts by its first part that is not a whole module.
+ * a computed property key (a `unique symbol` constant). An `import("…")` type
+ * that names no member (`typeof import("./x.js")`) counts as naming every
+ * export of that module. A name counts when it is declared in a file under
+ * `emitDir` and is not a type parameter. A dotted name counts by its first
+ * part that is not a whole module.
  *
  * @param listed - The exported names of every entry of the package.
  * @param emitDir - Absolute path of the directory that holds the package's
