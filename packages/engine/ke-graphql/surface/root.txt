@@ -15,6 +15,11 @@ type ClassNode
       ownProperties: readonly string[];
       allProperties: readonly string[];
   }
+type ClassRange
+  export interface ClassRange {
+      kind: "class";
+      uri: string;
+  }
 CompilationError
   export default class CompilationError extends Error {
       readonly diagnostics: Diagnostic[];
@@ -60,6 +65,11 @@ type CompilerResult
       extraction: RawExtraction;
       createContext(store: Store | Promise<Store>): CompilerContext;
       clearLoaderCache(): void;
+  }
+type CompletedEntry
+  export interface CompletedEntry {
+      id: string;
+      errors?: ReadonlyArray<unknown>;
   }
 type Connection
   export interface Connection<T> {
@@ -124,8 +134,36 @@ type EntityValue
       typename: string;
       triples: TripleSet;
   }
+type ExecuteLocalArgs
+  export interface ExecuteLocalArgs {
+      schema: GraphQLSchema;
+      source: string;
+      document?: DocumentNode;
+      variableValues?: Record<string, unknown> | null;
+      contextValue: CompilerContext;
+      operationName?: string | null;
+  }
+type ExtractStaticOptions
+  export interface ExtractStaticOptions {
+      schema: GraphQLSchema;
+      mapped: MappedIR;
+      context: CompilerContext;
+      queries: StaticQuery[];
+  }
 type FieldPrefixing
   export type FieldPrefixing = "none" | "all";
+type FieldTypeSpec
+  export type FieldTypeSpec = {
+      kind: "scalar";
+      name: string;
+  } | {
+      kind: "type";
+      name: string;
+  } | {
+      kind: "union";
+      name: string;
+      members: readonly string[];
+  };
 GRAPHQL_TERMS
   export declare const GRAPHQL_TERMS: {
       readonly name: "https://pragma.canonical.com/graphql#name";
@@ -146,10 +184,61 @@ GRAPHQL_TERMS
       readonly expose: "https://pragma.canonical.com/graphql#expose";
       readonly searchable: "https://pragma.canonical.com/graphql#searchable";
   };
+type GraphqlAnnotationRow
+  export type GraphqlAnnotationRow = readonly [
+      target: string,
+      term: string,
+      value: string,
+      kind: GraphqlAnnotationValueKind
+  ];
+type GraphqlAnnotationValueKind
+  export type GraphqlAnnotationValueKind = "iri" | "literal";
+type GraphqlClassOverlay
+  export interface GraphqlClassOverlay {
+      name?: string;
+      abstract?: boolean;
+      embeddable?: boolean;
+      expose?: boolean;
+      titleFrom?: string;
+      labelFrom?: string;
+      commentFrom?: string;
+      definitionFrom?: string;
+      locationFrom?: string;
+      parentFrom?: string;
+      statusFrom?: string;
+      versionFrom?: string;
+  }
+type GraphqlOverlay
+  export interface GraphqlOverlay {
+      classes: ReadonlyMap<string, GraphqlClassOverlay>;
+      properties: ReadonlyMap<string, GraphqlPropertyOverlay>;
+      prefixes: ReadonlyMap<string, string>;
+  }
+type GraphqlPropertyOverlay
+  export interface GraphqlPropertyOverlay {
+      name?: string;
+      singular?: boolean;
+      nonNull?: boolean;
+      inverse?: string;
+      searchable?: boolean;
+  }
+type IncrementalEntry
+  export interface IncrementalEntry {
+      id: string;
+      data?: Record<string, unknown> | null;
+      items?: ReadonlyArray<unknown>;
+      subPath?: ReadonlyArray<string | number>;
+      errors?: ReadonlyArray<unknown>;
+  }
 type IncrementalResults
   export interface IncrementalResults {
       initialResult: InitialIncrementalResult;
       subsequentResults: AsyncGenerator<SubsequentIncrementalResult, void, void>;
+  }
+type InitialIncrementalResult
+  export interface InitialIncrementalResult extends ExecutionResult {
+      pending?: ReadonlyArray<PendingEntry>;
+      hasNext?: boolean;
   }
 type InstanceStats
   export interface InstanceStats {
@@ -202,6 +291,11 @@ type MappedType
       pluralName: string;
       singularName: string;
   }
+type MappedUnion
+  export interface MappedUnion {
+      name: string;
+      members: readonly string[];
+  }
 type NameMap
   export interface NameMap {
       toGraphQL(uri: string): string | undefined;
@@ -230,8 +324,16 @@ type PassResult
       output: T;
       diagnostics: Diagnostic[];
   }
+type PendingEntry
+  export interface PendingEntry {
+      id: string;
+      path: ReadonlyArray<string | number>;
+      label?: string;
+  }
 type ProjectionMode
   export type ProjectionMode = "auto" | "annotated" | "explicit";
+type PropertyKind
+  export type PropertyKind = RawPropertyKind;
 type PropertyNode
   export interface PropertyNode {
       uri: string;
@@ -250,6 +352,20 @@ type PropertyNode
   }
 type RangeSpec
   export type RangeSpec = ScalarRange | ClassRange | UnionRange | UnknownRange;
+type RawClass
+  export interface RawClass {
+      uri: string;
+      label?: string;
+      definition?: string;
+      superclasses: string[];
+  }
+type RawDatatype
+  export interface RawDatatype {
+      uri: string;
+      baseType?: string;
+      pattern?: string;
+      members?: string[];
+  }
 type RawExtraction
   export interface RawExtraction {
       classes: RawClass[];
@@ -270,6 +386,59 @@ type RawExtraction
       deepBlankNesting: boolean;
       graphqlAnnotations: readonly GraphqlAnnotationRow[];
   }
+type RawInverse
+  export interface RawInverse {
+      property: string;
+      inverse: string;
+  }
+type RawProperty
+  export interface RawProperty {
+      uri: string;
+      label?: string;
+      definition?: string;
+      kind: RawPropertyKind;
+      domains: string[];
+      ranges: string[];
+  }
+type RawPropertyKind
+  export type RawPropertyKind = "object" | "datatype" | "annotation";
+type RawShaclConstraint
+  export interface RawShaclConstraint {
+      targetClass: string;
+      property: string;
+      shape: string;
+      severity: string;
+      fromOr?: boolean;
+      minCount?: number;
+      maxCount?: number;
+      datatype?: string;
+      classes?: string[];
+      nodeKind?: string;
+      inValues?: string[];
+      pattern?: string;
+      minLength?: number;
+      maxLength?: number;
+      uniqueLang?: boolean;
+      names?: RawText[];
+      descriptions?: RawText[];
+      order?: number;
+      group?: string;
+      defaultValue?: string;
+  }
+type RawShapeGroup
+  export interface RawShapeGroup {
+      uri: string;
+      labels: RawText[];
+      order?: number;
+  }
+type RawText
+  export type RawText = readonly [value: string, language: string];
+type RawUnion
+  export interface RawUnion {
+      uri?: string;
+      property?: string;
+      members: string[];
+  }
 type RelayLegacyPayload
   export interface RelayLegacyPayload {
       data?: Record<string, unknown> | null;
@@ -288,6 +457,14 @@ type RuntimeWarningHandler
   }) => void;
 STORE_NOT_CONFORMING
   export declare const STORE_NOT_CONFORMING = "STORE_NOT_CONFORMING";
+type ScalarRange
+  export interface ScalarRange {
+      kind: "scalar";
+      xsd: string;
+      graphqlScalar: "String" | "Boolean" | "Int" | "Float";
+      customDatatype?: string;
+      assumed?: boolean;
+  }
 type SchemaExtensions
   export interface SchemaExtensions {
       [typeName: string]: Record<string, GraphQLFieldConfig<any, CompilerContext>>;
@@ -340,6 +517,10 @@ type ShapeSpec
       group?: string;
       defaultValue?: string;
   }
+type Sortable
+  export interface Sortable {
+      uri: string | null;
+  }
 type StaticQuery
   export interface StaticQuery {
       name: string;
@@ -352,6 +533,13 @@ type StoreRefusal
       message: string;
       violations: number;
       details?: Record<string, unknown>;
+  }
+type SubsequentIncrementalResult
+  export interface SubsequentIncrementalResult {
+      pending?: ReadonlyArray<PendingEntry>;
+      incremental?: ReadonlyArray<IncrementalEntry>;
+      completed?: ReadonlyArray<CompletedEntry>;
+      hasNext: boolean;
   }
 type TripleSet
   export type TripleSet = Map<string, TripleValue[]>;
@@ -369,6 +557,17 @@ type TripleValue
       id: string;
       triples: TripleSet;
   };
+type UnionRange
+  export interface UnionRange {
+      kind: "union";
+      name?: string;
+      members: readonly string[];
+  }
+type UnknownRange
+  export interface UnknownRange {
+      kind: "unknown";
+      raw: string;
+  }
 type UriPage
   export interface UriPage {
       window: string[];

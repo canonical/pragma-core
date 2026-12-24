@@ -173,7 +173,14 @@ The `node(id:)` admission gate — prefix-map-free, so the same id resolves iden
 
 ## Types
 
-The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `CompileOptions`, `StoreRefusal`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
+The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `CompileOptions`, `StoreRefusal`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`
+
+Every type that an exported signature names is exported too, so a caller can name what it receives:
+
+- parts of the raw extraction: `RawClass`, `RawProperty`, `RawPropertyKind`, `RawDatatype`, `RawInverse`, `RawUnion`, `RawShaclConstraint`, `RawShapeGroup`, `RawText`, `GraphqlAnnotationRow`, `GraphqlAnnotationValueKind`;
+- parts of the ontology and mapped representations: `PropertyKind`, `GraphqlOverlay`, `GraphqlClassOverlay`, `GraphqlPropertyOverlay`, `ClassRange`, `ScalarRange`, `UnionRange`, `UnknownRange`, `MappedUnion`, `FieldTypeSpec`;
+- arguments: `ExecuteLocalArgs`, `ExtractStaticOptions`, `Sortable`;
+- parts of an incremental result: `InitialIncrementalResult`, `SubsequentIncrementalResult`, `PendingEntry`, `IncrementalEntry`, `CompletedEntry`.
 
 ---
 
