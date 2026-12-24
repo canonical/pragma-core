@@ -886,7 +886,10 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   // the configuration made while the engine loads reaches the store.
   const sources = resolveSources(config.sources, cwd);
 
-  const oxigraph = await loadOxigraph();
+  // An engine is the Oxigraph module itself.
+  const oxigraph = config.engine
+    ? (config.engine as unknown as Oxigraph)
+    : await loadOxigraph();
   const oxStore = new oxigraph.Store();
 
   try {

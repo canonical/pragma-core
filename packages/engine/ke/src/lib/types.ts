@@ -38,6 +38,17 @@ export type SPARQL<Q extends string = string> = Q & { [SPARQLBrand]: true };
 declare const GraphNameBrand: unique symbol;
 export type GraphName = string & { [GraphNameBrand]: true };
 
+declare const EngineBrand: unique symbol;
+
+/**
+ * The RDF engine a store runs on, ready to use. It is opaque: hand it to
+ * `createStore()` as it is. `loadEngine()` of `@canonical/ke/node` gives it
+ * on Node, `startEngine()` of `@canonical/ke/web` in a browser or a worker.
+ */
+export interface Engine {
+  readonly [EngineBrand]: true;
+}
+
 // ---------------------------------------------------------------------------
 // Prefix map
 //
@@ -173,6 +184,12 @@ export type SourceSpec = string | SourceConfig | InlineSource;
 
 /** Configuration object passed to `createStore()`. */
 export interface StoreConfig {
+  /**
+   * The engine the store runs on. Without one, `createStore()` loads
+   * Oxigraph's build for Node.
+   */
+  engine?: Engine;
+
   /** RDF data sources to load: file paths, globs, SourceConfig objects or inline content. */
   sources: SourceSpec[];
 

@@ -14,6 +14,7 @@ export type {
   ConstraintDescription,
   ConstructResult,
   DescribeShapesOptions,
+  Engine,
   GraphName,
   InferQueryResult,
   InlineSource,

@@ -25,6 +25,10 @@ type DescribeShapesOptions
       profile?: ShaclProfileName;
       graph?: string;
   }
+type Engine
+  export interface Engine {
+      readonly [EngineBrand]: true;
+  }
 type GraphName
   export type GraphName = string & {
       [GraphNameBrand]: true;
@@ -161,6 +165,7 @@ type Store
   export type Store = StoreMembers & StoreValidation;
 type StoreConfig
   export interface StoreConfig {
+      engine?: Engine;
       sources: SourceSpec[];
       prefixes?: PrefixMap;
       cwd?: string;

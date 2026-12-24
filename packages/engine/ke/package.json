@@ -21,6 +21,10 @@
     "./testing": {
       "types": "./dist/types/testing/index.d.ts",
       "import": "./dist/esm/testing/index.js"
+    },
+    "./web": {
+      "types": "./dist/types/web/index.d.ts",
+      "import": "./dist/esm/web/index.js"
     }
   },
   "files": [
