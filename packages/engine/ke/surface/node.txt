@@ -1,0 +1,7 @@
+readSources
+  export default function readSources(options: {
+      patterns: string[];
+      cwd: string;
+      format?: RdfFormat;
+      graph?: string;
+  }): InlineSource[];
