@@ -13,12 +13,14 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import readIds from "../shapes/readIds.js";
 
 const folder = join(import.meta.dirname, "..", "shapes");
 const record = await readIds(
-  [join(folder, "idsGraph.ttl")],
-  [join(folder, "idsShapes.ttl")],
+  await loadEngine(),
+  readSources({ patterns: ["idsGraph.ttl"], cwd: folder }),
+  readSources({ patterns: ["idsShapes.ttl"], cwd: folder }),
 );
 writeFileSync(join(folder, "ids.txt"), record);
 

@@ -14,15 +14,16 @@
  * shapes hold at least the expected number of targeting node shapes and the graph
  * at least the expected number of nodes those shapes target.
  */
-import { join } from "node:path";
 import {
   createStore,
+  type Engine,
+  type InlineSource,
   type SelectResult,
   type ShaclPath,
-  type SourceSpec,
   sparql,
   type Term,
 } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import { NAMESPACES } from "../constants.js";
 
 const VIOLATION = "http://www.w3.org/ns/shacl#Violation";
@@ -59,17 +60,25 @@ export interface ShapeCoverage {
   focusNodes: number;
 }
 
-/** The package's graph: its ontology and its data. */
-export function packageSources(root: string): SourceSpec[] {
-  return [
-    join(root, "definitions", "ontology.ttl"),
-    join(root, "data", "**", "*.ttl"),
-  ];
+/**
+ * The package's graph: its ontology and its data.
+ *
+ * @note Impure — reads the files.
+ */
+export function packageSources(root: string): InlineSource[] {
+  return readSources({
+    patterns: ["definitions/ontology.ttl", "data/**/*.ttl"],
+    cwd: root,
+  });
 }
 
-/** The package's shapes. */
-export function packageShapes(root: string): SourceSpec[] {
-  return [join(root, "definitions", "shapes.ttl")];
+/**
+ * The package's shapes.
+ *
+ * @note Impure — reads the file.
+ */
+export function packageShapes(root: string): InlineSource[] {
+  return readSources({ patterns: ["definitions/shapes.ttl"], cwd: root });
 }
 
 /** Write a design-system IRI in its prefixed form; leave any other term as it is. */
@@ -97,9 +106,10 @@ function pathName(path: ShaclPath | undefined): string | undefined {
 
 /** The node shapes that target a class or the subjects of a property, and what. */
 async function readTargets(
-  shapes: SourceSpec[],
+  engine: Engine,
+  shapes: InlineSource[],
 ): Promise<SelectResult["termBindings"]> {
-  const store = await createStore({ sources: shapes });
+  const store = await createStore({ engine, sources: shapes });
   const rows = (await store.query(
     sparql`SELECT ?shape ?class ?property WHERE {
       { ?shape <http://www.w3.org/ns/shacl#targetClass> ?class }
@@ -113,26 +123,27 @@ async function readTargets(
 /**
  * Validate a graph against shapes and word each result.
  *
- * @param sources - The graph, in the forms `createStore` takes.
- * @param shapes - The shapes, in the same forms.
+ * @param sources - The graph, as text.
+ * @param shapes - The shapes, as text.
  * @param minimum - The least the shapes and the graph must hold; one of each by
  * default.
  * @throws When the shapes or the graph hold less than the minimum: a missing
  * shapes file or an empty `data/` would otherwise pass with nothing validated.
  */
 export async function checkShapes(
-  sources: SourceSpec[],
-  shapes: SourceSpec[],
+  sources: InlineSource[],
+  shapes: InlineSource[],
   minimum: ShapeCoverage = { nodeShapes: 1, focusNodes: 1 },
 ): Promise<ShapeCheck> {
-  const targets = await readTargets(shapes);
+  const engine = await loadEngine();
+  const targets = await readTargets(engine, shapes);
   const nodeShapes = new Set(targets.map((row) => row.shape.value)).size;
   if (nodeShapes < minimum.nodeShapes) {
     throw new Error(
       `The shapes hold ${nodeShapes} node shape(s) with a target, fewer than the ${minimum.nodeShapes} expected: is the shapes file missing or empty?`,
     );
   }
-  const store = await createStore({ sources });
+  const store = await createStore({ engine, sources });
   // Only class targets count: a shape on the subjects of rdf:type also
   // reaches the ontology's own terms, which are there with no data at all.
   const classes = new Set(

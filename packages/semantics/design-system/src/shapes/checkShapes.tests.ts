@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { readSources } from "@canonical/ke/node";
 import { describe, expect, it } from "vitest";
 import {
   checkShapes,
@@ -9,7 +10,10 @@ import {
 } from "./checkShapes.js";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const ONTOLOGY = join(ROOT, "definitions", "ontology.ttl");
+const ONTOLOGY = readSources({
+  patterns: ["definitions/ontology.ttl"],
+  cwd: ROOT,
+});
 
 const PREFIXES = `
 @prefix ds: <https://ds.canonical.com/> .
@@ -70,7 +74,10 @@ describe("checkShapes, over nothing", () => {
     await expect(
       checkShapes(
         packageSources(ROOT),
-        [join(ROOT, "definitions", "missing-shapes-*.ttl")],
+        readSources({
+          patterns: ["definitions/missing-shapes-*.ttl"],
+          cwd: ROOT,
+        }),
         COMMITTED,
       ),
     ).rejects.toThrow(
@@ -80,14 +87,14 @@ describe("checkShapes, over nothing", () => {
 
   it("refuses a graph with no data", async () => {
     await expect(
-      checkShapes([ONTOLOGY], packageShapes(ROOT), COMMITTED),
+      checkShapes(ONTOLOGY, packageShapes(ROOT), COMMITTED),
     ).rejects.toThrow(
       "The graph holds 0 node(s) the shapes target, fewer than the 1000 expected: is data/ missing or empty?",
     );
   });
 
   it("refuses an empty graph even with the default minimum", async () => {
-    await expect(checkShapes([ONTOLOGY], packageShapes(ROOT))).rejects.toThrow(
+    await expect(checkShapes(ONTOLOGY, packageShapes(ROOT))).rejects.toThrow(
       "is data/ missing or empty?",
     );
   });
@@ -96,7 +103,7 @@ describe("checkShapes, over nothing", () => {
 describe("checkShapes, over a broken graph", () => {
   it("reports a block with no tier as a violation", async () => {
     const { violations } = await checkShapes(
-      [ONTOLOGY, component(`ds:summary "An example."`)],
+      [...ONTOLOGY, component(`ds:summary "An example."`)],
       packageShapes(ROOT),
     );
     expect(violations).toEqual([
@@ -111,7 +118,7 @@ describe("checkShapes, over a broken graph", () => {
 
   it("reports a tier that is not a tier, with the value", async () => {
     const { violations } = await checkShapes(
-      [ONTOLOGY, component(`ds:tier ds:global.component.example`)],
+      [...ONTOLOGY, component(`ds:tier ds:global.component.example`)],
       packageShapes(ROOT),
     );
     expect(violations).toEqual([
@@ -128,7 +135,7 @@ describe("checkShapes, over a broken graph", () => {
   it("names a record held in a blank node by its holder, and keeps warnings apart", async () => {
     const { violations, warnings } = await checkShapes(
       [
-        ONTOLOGY,
+        ...ONTOLOGY,
         component(
           `ds:tier ds:global ; ds:hasProperty [ a ds:Property ; ds:name "size" ; ds:optional "Yes" ]`,
         ),
@@ -169,7 +176,7 @@ describe("checkShapes, over what the ontology states and no more", () => {
   /** The findings for one component, as `severity: property → value`. */
   const findings = async (body: string, extra = "") => {
     const { violations, warnings } = await checkShapes(
-      [ONTOLOGY, { content: `${component(body).content}\n${extra}` }],
+      [...ONTOLOGY, { content: `${component(body).content}\n${extra}` }],
       packageShapes(ROOT),
     );
     const word = (severity: string) => (f: ShapeFinding) =>
@@ -224,7 +231,7 @@ describe("checkShapes, over what the ontology states and no more", () => {
   it("holds a variant to every block requirement", async () => {
     const { violations } = await checkShapes(
       [
-        ONTOLOGY,
+        ...ONTOLOGY,
         {
           content: `${PREFIXES} ds:global.variant.example a ds:Variant ; ds:name "Example+Dense" .`,
         },
@@ -239,7 +246,7 @@ describe("checkShapes, over what the ontology states and no more", () => {
   it("warns about an instance typed with a class the ontology does not declare", async () => {
     const { violations, warnings } = await checkShapes(
       [
-        ONTOLOGY,
+        ...ONTOLOGY,
         component("ds:tier ds:global"),
         { content: `${PREFIXES} ds:global.view.example a ds:View .` },
       ],
@@ -260,7 +267,7 @@ describe("checkShapes, over what the ontology states and no more", () => {
   it("names an inverse path by the property it inverts", async () => {
     const { violations } = await checkShapes(
       [
-        ONTOLOGY,
+        ...ONTOLOGY,
         {
           content: `${PREFIXES} @prefix anatomy: <https://anatomy.canonical.com/> .
             ds:global a ds:Tier ; ds:name "Global" .

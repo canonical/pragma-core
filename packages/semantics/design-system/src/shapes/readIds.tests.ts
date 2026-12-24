@@ -1,18 +1,26 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import { describe, expect, it } from "vitest";
 import readIds from "./readIds.js";
 
 const IDS = join(import.meta.dirname, "ids.txt");
-const GRAPH = join(import.meta.dirname, "idsGraph.ttl");
-const SHAPES = join(import.meta.dirname, "idsShapes.ttl");
+/** The recorded copy of a file, as sources. */
+const readCopy = (file: string) =>
+  readSources({ patterns: [file], cwd: import.meta.dirname });
 
 describe("readIds, over the recorded copy of the graph", () => {
   it("computes the ids the record holds", async () => {
     // Reading throws when the record is absent, and nothing here writes it:
     // `bun run record:ids` does.
     const recorded = readFileSync(IDS, "utf8");
-    expect(await readIds([GRAPH], [SHAPES])).toBe(recorded);
+    expect(
+      await readIds(
+        await loadEngine(),
+        readCopy("idsGraph.ttl"),
+        readCopy("idsShapes.ttl"),
+      ),
+    ).toBe(recorded);
   });
 
   it("holds a record with a computed shape id and a result id", () => {
@@ -40,7 +48,9 @@ ex:ThingShape a sh:NodeShape ; sh:targetClass ex:Thing ; sh:nodeKind sh:IRI .`,
       content: `${PREFIXES}
 ex:Recursive a sh:NodeShape ; sh:targetClass ex:Thing ; sh:node ex:Recursive .`,
     };
-    await expect(readIds([graph], [shapes])).rejects.toThrow(
+    await expect(
+      readIds(await loadEngine(), [graph], [shapes]),
+    ).rejects.toThrow(
       /^The validation did not complete: SHACL: recursive shapes/,
     );
   });
