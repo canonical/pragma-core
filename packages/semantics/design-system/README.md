@@ -296,6 +296,19 @@ in a blank node is named by its holder: `ds:global.component.button › hasPrope
 The check refuses to pass on nothing: it fails when the shapes hold fewer node shapes,
 or the graph fewer targeted nodes, than the test expects.
 
+`@canonical/ke` names a shape or a property group held in a blank node, and every
+validation result, by an id it computes from what the thing says. Whoever stores such
+an id relies on ke computing the same one for the same graph, so the ids of the
+committed graph are recorded in `src/shapes/ids.txt`: the shapes and groups as
+`store.describeShapes()` gives them for `shapes.ttl`, and the results of the run a
+store records over the ontology, `data/` and the shapes. A second package test
+(`src/shapes/readIds.tests.ts`) compares what ke computes with the record. It fails
+when the record is absent and never writes it. `bun run record:ids` writes the record,
+after ke is built; the Coda sync runs it, as the ids of the results follow the data. A
+difference that appears when neither the graph nor the shapes changed means ke now
+computes other ids, which changes every stored id: that is a matter for ke, not a
+reason to record again.
+
 A shape only reaches instances of the class it targets. Two views in `data/` are typed
 `ds:View`, a class the ontology does not declare and does not describe, so no
 requirement checks them; a warning names every instance typed with an undeclared

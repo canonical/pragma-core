@@ -25,7 +25,8 @@
     "build": "echo 'No build step: data/ and definitions/ are published as committed'",
     "generate:coda-types": "openapi-typescript https://coda.io/apis/v1/openapi.json -o src/providers/CodaProvider.types.generated.ts",
     "ds:anatomies": "bun src/cli.ts anatomies",
-    "sync:coda": "bun run ds:extract && bun run ds:transform"
+    "sync:coda": "bun run ds:extract && bun run ds:transform",
+    "record:ids": "bun src/scripts/recordIds.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.14",
