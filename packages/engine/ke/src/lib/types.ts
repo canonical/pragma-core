@@ -462,10 +462,12 @@ export interface StoreMembers {
    *
    * Shapes are compiled to SPARQL and run inside the store, over the union
    * of its graphs. Without `shapes`, the shapes are read from the store
-   * itself. Recursive shapes are refused with an error, and so is any input
-   * the profile cannot validate (an ill-formed shape, a failing query).
-   * The identity of a blank shape is computed with `crypto.subtle`, which a
-   * browser gives only to a secure context (HTTPS or localhost).
+   * itself.
+   *
+   * @throws When a shape is ill-formed or recursive, when a query fails, or
+   * when a blank shape needs an identity and the platform has no
+   * `crypto.subtle`: a browser gives it only to a secure context (HTTPS or
+   * localhost).
    *
    * @example
    * ```ts

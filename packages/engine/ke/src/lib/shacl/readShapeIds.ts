@@ -21,6 +21,9 @@ const byString = (a: string, b: string) => Number(a > b) - Number(a < b);
  * order of triples, and changes when what the shape says changes. Blank
  * shapes that say exactly the same thing in the same place share a digest
  * and are numbered; being identical, which is which is not observable.
+ *
+ * @throws When there is a blank-node shape and the platform has no
+ * `crypto.subtle` (see `digestSha256`).
  */
 export default async function readShapeIds(
   graph: GraphIndex,
@@ -35,8 +38,8 @@ export default async function readShapeIds(
   const spell = (term: Parameters<typeof formatTerm>[0]): string =>
     term.termType === "BlankNode" ? "_" : formatTerm(term);
   const digests = new Map<string, string>();
-  // One digest is awaited at a time, in a fixed order: a digest is kept
-  // once computed, so the order they are computed in is part of the result.
+  // A digest is kept once computed, as a shape is reached both by itself and
+  // as the parent of others.
   const digestOf = async (
     shape: ShapeModel,
     seen: string[],

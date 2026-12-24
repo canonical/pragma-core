@@ -125,6 +125,9 @@ function compareResults(a: ValidationResult, b: ValidationResult): number {
  * shape its stable identity, read the rows of each query as results, and
  * order the results by focus node, path, component, value and source
  * shape. It runs no query.
+ *
+ * @throws When there is a blank-node shape and the platform has no
+ * `crypto.subtle` to compute its identity with.
  */
 export default async function gatherReport(
   run: ValidationRun,

@@ -21,6 +21,9 @@ const spell = (term: Term | undefined): string =>
  * read as `_`. The same data gives the same IRIs, and a result keeps its IRI
  * from one store to the next and while other results come and go. Results that differ
  * only in blank nodes are numbered in report order.
+ *
+ * @throws When there is a result and the platform has no `crypto.subtle`
+ * (see `digestSha256`).
  */
 export default async function mintResultIds(
   report: ValidationReport,

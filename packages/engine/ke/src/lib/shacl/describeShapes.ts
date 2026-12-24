@@ -145,6 +145,8 @@ const GROUP_PREDICATES = [
  * order, names and descriptions, blank values written as `_`),
  * so it is the same on every load whatever its label in the store. Two
  * blank groups that say the same thing share it: nothing tells them apart.
+ *
+ * @throws When the group is blank and the platform has no `crypto.subtle`.
  */
 async function groupIdOf(graph: GraphIndex, term: Term): Promise<string> {
   if (term.termType === "NamedNode") return term.value;
@@ -185,7 +187,8 @@ function describeGroup(
  * first thing awaited.
  *
  * @note Impure — runs queries against the store behind `shapes`.
- * @throws When a shape is ill-formed or recursive.
+ * @throws When a shape is ill-formed or recursive, or when a blank-node shape
+ * or group needs an identity and the platform has no `crypto.subtle`.
  */
 export default async function describeShapes(
   shapes: SelectRunner,
