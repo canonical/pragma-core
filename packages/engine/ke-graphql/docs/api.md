@@ -66,7 +66,7 @@ deserializeExtraction(artifact: string | SerializedExtraction): { extraction: Ra
 ```
 Codec for the boot artifact. `deserializeExtraction` throws if `version !== ARTIFACT_VERSION`, and `ARTIFACT_VERSION` is now **2**. There is therefore **no pre-vocabulary compatibility**: every real v1 artifact is refused outright with a regenerate instruction, before any field defaulting happens. **Regenerate v1 artifacts** — no migration is possible, because v1 folded the namespace→prefix map before the annotation overlay could bind and what was folded is exactly what would have to be recovered. The cost is one recompile.
 
-The `graphqlAnnotations` field is still optional on the wire, but that tolerance applies only **within v2**: a current-format object that omits it — an extraction assembled by hand rather than by `serializeExtraction` — deserializes the field as `[]` and boots. `sourcesHash` covers the rest, forcing a live recompile the moment the sources gain an annotation the artifact has not seen.
+The `graphqlAnnotations` field is still optional on the wire, but that tolerance applies only **within v2**: a current-format object that omits it — an extraction assembled by hand rather than by `serializeExtraction` — deserializes the field as `[]` and boots. An artifact older than its sources — one built before they gained an annotation, say — is not caught here: nothing in this package compares `sourcesHash`. The caller compares it with `hashSources` of the sources it loads and calls `compile(store)` on a mismatch.
 
 ### `hashSources(contents)`
 ```ts
