@@ -4,15 +4,14 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import {
-  type EntityName,
   type Identifier,
   isExportDeclaration,
   isExportSpecifier,
   isExpressionWithTypeArguments,
+  isIdentifier,
   isImportClause,
   isImportSpecifier,
   isImportTypeNode,
-  isQualifiedName,
   isTypeQueryNode,
   isTypeReferenceNode,
   isVariableDeclaration,
@@ -26,12 +25,28 @@ import {
   SymbolFlags,
 } from "typescript/unstable/async";
 
+/** One key of the exports map, with the declaration file emitted for it. */
+interface Entry {
+  key: string;
+  /** The `types` path as `package.json` writes it. */
+  types: string;
+  /** Absolute path of the emitted declaration file. */
+  file: string;
+}
+
 /** One exported name of an entry, with the declarations it resolves to. */
 interface ExportedName {
   name: string;
   isTypeOnly: boolean;
   target: CompilerSymbol;
   declarations: Node[];
+}
+
+/** One entry's exported names, with the checker that resolved them. */
+interface ListedEntry {
+  key: string;
+  checker: Checker;
+  names: ExportedName[];
 }
 
 /**
@@ -45,11 +60,21 @@ const TSC = join(
   "tsc",
 );
 
-/** The name of the recorded file for one key of the exports map. */
-function fileNameOf(entryKey: string): string {
+/** Names the recorded file for one key of the exports map. */
+function nameSurfaceFile(entryKey: string): string {
   return entryKey === "."
     ? "root.txt"
     : `${entryKey.slice(2).replaceAll("/", ".")}.txt`;
+}
+
+/** Indents the text of each declaration by two spaces, one line per item. */
+function indentDeclarations(declarations: Node[]): string[] {
+  return declarations.flatMap((declaration) =>
+    declaration
+      .getText(declaration.getSourceFile())
+      .split("\n")
+      .map((line) => `  ${line}`),
+  );
 }
 
 /** Whether a re-export or import written at `node` carries `type`. */
@@ -65,34 +90,49 @@ function isTypeOnlyAt(node: Node): boolean {
   return false;
 }
 
-/** The identifiers of a dotted name, left to right. */
-function identifiersOf(name: EntityName): Identifier[] {
-  return isQualifiedName(name)
-    ? [...identifiersOf(name.left), name.right]
-    : [name];
+/** Collects the identifiers of a dotted name, left to right. */
+function collectIdentifiers(name: Node): Identifier[] {
+  if (isIdentifier(name)) return [name];
+  const identifiers: Identifier[] = [];
+  name.forEachChild((part) => {
+    identifiers.push(...collectIdentifiers(part));
+  });
+  return identifiers;
 }
 
 /**
- * The dotted names written in type positions inside `declaration`: type
+ * Collects the dotted names that `declaration` writes in type positions: type
  * references, `extends` and `implements` clauses, `typeof` queries and the
  * member named after an `import("…")` type.
  */
-function typeNamesIn(declaration: Node): Identifier[][] {
+function collectWrittenNames(declaration: Node): Identifier[][] {
   const names: Identifier[][] = [];
   const visit = (node: Node): void => {
     if (isTypeReferenceNode(node)) {
-      names.push(identifiersOf(node.typeName));
+      names.push(collectIdentifiers(node.typeName));
     } else if (isTypeQueryNode(node)) {
-      names.push(identifiersOf(node.exprName));
+      names.push(collectIdentifiers(node.exprName));
     } else if (isExpressionWithTypeArguments(node)) {
-      names.push(identifiersOf(node.expression as EntityName));
+      names.push(collectIdentifiers(node.expression));
     } else if (isImportTypeNode(node) && node.qualifier) {
-      names.push(identifiersOf(node.qualifier));
+      names.push(collectIdentifiers(node.qualifier));
     }
     node.forEachChild(visit);
   };
   visit(declaration);
   return names;
+}
+
+/** Resolves the declarations of `symbol` to the nodes that hold their text. */
+async function resolveDeclarations(symbol: CompilerSymbol): Promise<Node[]> {
+  const declarations: Node[] = [];
+  for (const handle of symbol.declarations) {
+    const node = (await handle.resolve()) as Node;
+    // A variable's declaration holds only its name and type: the statement
+    // around it holds `declare const`.
+    declarations.push(isVariableDeclaration(node) ? node.parent.parent : node);
+  }
+  return declarations;
 }
 
 /**
@@ -118,14 +158,166 @@ async function followExport(
     }
     target = next;
   }
-  const declarations: Node[] = [];
-  for (const handle of target.declarations) {
-    const node = (await handle.resolve()) as Node;
-    // A variable's declaration holds only its name and type: the statement
-    // around it holds `export declare const`.
-    declarations.push(isVariableDeclaration(node) ? node.parent.parent : node);
+  return {
+    name: exported.name,
+    isTypeOnly,
+    target,
+    declarations: await resolveDeclarations(target),
+  };
+}
+
+/** Lists the names that the module `moduleSymbol` exports. */
+async function listExports(
+  checker: Checker,
+  moduleSymbol: CompilerSymbol,
+  entryKey: string,
+): Promise<ExportedName[]> {
+  const names: ExportedName[] = [];
+  for (const exported of await checker.getExportsOfModule(moduleSymbol)) {
+    names.push(await followExport(checker, exported, entryKey));
   }
-  return { name: exported.name, isTypeOnly, target, declarations };
+  return names;
+}
+
+/**
+ * Reads the keys of the exports map of the package in `packageDir`, and
+ * places each one's declaration file under `emitDir`.
+ */
+function locateEntries(
+  packageDir: string,
+  declarationDir: string,
+  emitDir: string,
+): Entry[] {
+  const manifest: { exports: Record<string, { types: string }> } = JSON.parse(
+    readFileSync(join(packageDir, "package.json"), "utf8"),
+  );
+  return Object.entries(manifest.exports).map(([key, { types }]) => ({
+    key,
+    types,
+    file: join(emitDir, relative(declarationDir, resolve(packageDir, types))),
+  }));
+}
+
+/**
+ * Emits the declarations of the package in `packageDir` into `emitDir`, with
+ * the package's compiler and `tsconfig.build.json`, and without comments.
+ *
+ * @throws When the compiler reports an error, with the compiler's output.
+ */
+function emitDeclarations(packageDir: string, emitDir: string): void {
+  const emit = spawnSync(
+    process.execPath,
+    [
+      TSC,
+      "-p",
+      join(packageDir, "tsconfig.build.json"),
+      "--emitDeclarationOnly",
+      "--declarationMap",
+      "false",
+      "--removeComments",
+      "--declarationDir",
+      emitDir,
+    ],
+    { encoding: "utf8" },
+  );
+  if (emit.status !== 0) {
+    throw new Error(
+      `The compiler could not emit the declarations of ${packageDir}:\n${emit.stdout}${emit.stderr}`,
+    );
+  }
+}
+
+/** Renders the recorded text of one entry from its exported names. */
+function renderEntry(names: ExportedName[]): string {
+  const blocks = new Map<string, string>();
+  for (const { name, isTypeOnly, declarations } of names) {
+    blocks.set(
+      name,
+      [
+        isTypeOnly ? `type ${name}` : name,
+        ...indentDeclarations(declarations),
+      ].join("\n"),
+    );
+  }
+  return [...blocks.keys()]
+    .sort()
+    .map((name) => `${blocks.get(name)}\n`)
+    .join("");
+}
+
+/**
+ * Finds the types that `declaration` names, that are declared under `emitDir`
+ * and that no entry exports, each as `<name> (<declaring file>)`. Type
+ * parameters do not count. A dotted name counts by its first part that is not
+ * a whole module.
+ */
+async function findUnexported(
+  checker: Checker,
+  declaration: Node,
+  emitDir: string,
+  exportedIds: Set<number>,
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (const identifiers of collectWrittenNames(declaration)) {
+    for (const written of await checker.getSymbolAtLocation(identifiers)) {
+      if (!written) break;
+      const symbol =
+        written.flags & SymbolFlags.Alias
+          ? await checker.getAliasedSymbol(written)
+          : written;
+      const declaredAt = (await symbol.declarations[0]?.resolve()) as
+        | Node
+        | undefined;
+      // A whole module (`import * as ns`) is not a type: the next part of
+      // the dotted name is.
+      if (declaredAt?.kind === SyntaxKind.SourceFile) continue;
+      const declaringFile = declaredAt?.getSourceFile().fileName;
+      if (
+        declaringFile?.startsWith(emitDir + sep) &&
+        !(symbol.flags & SymbolFlags.TypeParameter) &&
+        !exportedIds.has(symbol.id)
+      ) {
+        found.add(
+          `${symbol.name} (${relative(emitDir, declaringFile).replaceAll(sep, "/")})`,
+        );
+      }
+      break;
+    }
+  }
+  return found;
+}
+
+/**
+ * Renders the recorded text of the unexported types: one sorted line for each
+ * type that an exported declaration of an entry names and no entry exports.
+ */
+async function renderUnexportedTypes(
+  listed: ListedEntry[],
+  emitDir: string,
+  exportedIds: Set<number>,
+): Promise<string> {
+  const lines: string[] = [];
+  for (const { key, checker, names } of listed) {
+    const namedBy = new Map<string, Set<string>>();
+    for (const { name, declarations } of names) {
+      for (const declaration of declarations) {
+        for (const type of await findUnexported(
+          checker,
+          declaration,
+          emitDir,
+          exportedIds,
+        )) {
+          namedBy.set(type, (namedBy.get(type) ?? new Set()).add(name));
+        }
+      }
+    }
+    for (const [type, exportedNames] of namedBy) {
+      lines.push(
+        `${type} <- ${key}: ${[...exportedNames].sort().join(", ")}\n`,
+      );
+    }
+  }
+  return lines.sort().join("");
 }
 
 /**
@@ -174,128 +366,51 @@ async function followExport(
 export default async function readPublicSurface(
   packageDir: string,
 ): Promise<Map<string, string>> {
-  const manifest: { exports: Record<string, { types: string }> } = JSON.parse(
-    readFileSync(join(packageDir, "package.json"), "utf8"),
-  );
-  const buildConfig = join(packageDir, "tsconfig.build.json");
   const emitDir = realpathSync(mkdtempSync(join(tmpdir(), "public-surface-")));
   const api = new API({ cwd: packageDir });
   try {
-    const emit = spawnSync(
-      process.execPath,
-      [
-        TSC,
-        "-p",
-        buildConfig,
-        "--emitDeclarationOnly",
-        "--declarationMap",
-        "false",
-        "--removeComments",
-        "--declarationDir",
-        emitDir,
-      ],
-      { encoding: "utf8" },
+    const { options } = await api.parseConfigFile(
+      join(packageDir, "tsconfig.build.json"),
     );
-    if (emit.status !== 0) {
-      throw new Error(
-        `The compiler could not emit the declarations of ${packageDir}:\n${emit.stdout}${emit.stderr}`,
-      );
-    }
-
-    const { options } = await api.parseConfigFile(buildConfig);
-    const declarationDir = options.declarationDir as string;
-    const entries = Object.entries(manifest.exports).map(([key, target]) => ({
-      key,
-      file: join(
-        emitDir,
-        relative(declarationDir, resolve(packageDir, target.types)),
-      ),
-    }));
+    const entries = locateEntries(
+      packageDir,
+      options.declarationDir as string,
+      emitDir,
+    );
+    emitDeclarations(packageDir, emitDir);
     const snapshot = await api.updateSnapshot({
       openFiles: entries.map((entry) => entry.file),
     });
 
-    // Pass 1: every entry's exported names, and the set of everything that
-    // some entry exports.
-    const exportedIds = new Set<number>();
-    const listed: { key: string; checker: Checker; names: ExportedName[] }[] =
-      [];
-    for (const { key, file } of entries) {
+    const listed: ListedEntry[] = [];
+    for (const { key, types, file } of entries) {
       const project = await snapshot.getDefaultProjectForFile(file);
       const sourceFile = await project?.program.getSourceFile(file);
       const moduleSymbol =
         sourceFile && (await project?.checker.getSymbolAtLocation(sourceFile));
       if (!project || !moduleSymbol) {
         throw new Error(
-          `Entry "${key}" has no emitted declaration file: "${manifest.exports[key].types}" is not a module under ${declarationDir}.`,
+          `Entry "${key}" has no emitted declaration file: "${types}" is not a module under ${options.declarationDir}.`,
         );
       }
-      const names: ExportedName[] = [];
-      for (const exported of await project.checker.getExportsOfModule(
-        moduleSymbol,
-      )) {
-        const followed = await followExport(project.checker, exported, key);
-        exportedIds.add(followed.target.id);
-        names.push(followed);
-      }
-      listed.push({ key, checker: project.checker, names });
+      listed.push({
+        key,
+        checker: project.checker,
+        names: await listExports(project.checker, moduleSymbol, key),
+      });
     }
+    const exportedIds = new Set(
+      listed.flatMap(({ names }) => names.map(({ target }) => target.id)),
+    );
 
-    // Pass 2: the text of each entry, and the types its declarations name
-    // that pass 1 did not see exported.
     const surface = new Map<string, string>();
-    const unexported: string[] = [];
-    for (const { key, checker, names } of listed) {
-      const blocks = new Map<string, string>();
-      const namedBy = new Map<string, Set<string>>();
-      for (const { name, isTypeOnly, declarations } of names) {
-        const lines = [isTypeOnly ? `type ${name}` : name];
-        for (const declaration of declarations) {
-          const text = declaration.getText(declaration.getSourceFile());
-          lines.push(...text.split("\n").map((line) => `  ${line}`));
-          for (const identifiers of typeNamesIn(declaration)) {
-            const symbols = await checker.getSymbolAtLocation(identifiers);
-            for (const written of symbols) {
-              if (!written) break;
-              const symbol =
-                written.flags & SymbolFlags.Alias
-                  ? await checker.getAliasedSymbol(written)
-                  : written;
-              const declaredAt = (await symbol.declarations[0]?.resolve()) as
-                | Node
-                | undefined;
-              // A whole module (`import * as ns`) is not a type: the next
-              // part of the dotted name is.
-              if (declaredAt?.kind === SyntaxKind.SourceFile) continue;
-              const declaringFile = declaredAt?.getSourceFile().fileName;
-              if (
-                declaringFile?.startsWith(emitDir + sep) &&
-                !(symbol.flags & SymbolFlags.TypeParameter) &&
-                !exportedIds.has(symbol.id)
-              ) {
-                const type = `${symbol.name} (${relative(emitDir, declaringFile).replaceAll(sep, "/")})`;
-                namedBy.set(type, (namedBy.get(type) ?? new Set()).add(name));
-              }
-              break;
-            }
-          }
-        }
-        blocks.set(name, lines.join("\n"));
-      }
-      surface.set(
-        fileNameOf(key),
-        [...blocks.keys()]
-          .sort()
-          .map((name) => `${blocks.get(name)}\n`)
-          .join(""),
-      );
-      for (const [type, exportedNames] of namedBy) {
-        unexported.push(
-          `${type} <- ${key}: ${[...exportedNames].sort().join(", ")}\n`,
-        );
-      }
+    for (const { key, names } of listed) {
+      surface.set(nameSurfaceFile(key), renderEntry(names));
     }
-    surface.set("unexported-types.txt", unexported.sort().join(""));
+    surface.set(
+      "unexported-types.txt",
+      await renderUnexportedTypes(listed, emitDir, exportedIds),
+    );
     return surface;
   } finally {
     await api.close();
