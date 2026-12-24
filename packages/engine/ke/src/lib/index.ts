@@ -21,6 +21,7 @@ export type {
   PropertyGroupDescription,
   Quad,
   QueryResult,
+  RdfFormat,
   ResultDescription,
   SelectResult,
   ShaclPath,

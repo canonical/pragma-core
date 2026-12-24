@@ -53,7 +53,22 @@ const store = await createStore({
 });
 ```
 
-Globs are resolved at creation time. Each file is read and parsed by Oxigraph. Format is auto-detected from extension (`.ttl` → Turtle, `.nt` → N-Triples, `.rdf` → RDF/XML). For control over which graph receives the data, use the detailed form.
+Globs are resolved at creation time. Each file is read and parsed by Oxigraph. Format is auto-detected from extension (`.ttl` → Turtle, `.nt` → N-Triples, `.nq` → N-Quads, `.rdf` → RDF/XML). For control over which graph receives the data, use the detailed form.
+
+N-Quads is the one format whose statements name their graph. A statement that names a graph is loaded into it; the statements that name none go to the source's `graph`, as those of every other format do. N-Quads that names `urn:ke:validation` is refused, like a source configured to load there: that graph holds the store's validation report.
+
+A source can also be text the caller already holds, with no file involved:
+
+```typescript
+const store = await createStore({
+  sources: [
+    { content: turtleText },
+    { content: nquadsText, format: "nquads", path: "data.nq" },
+  ],
+});
+```
+
+`format` defaults to `"turtle"`, and `path` is the name an error gives the source. `trusted: true` says the caller vouches for the content: its terms are not checked when it loads, so an IRI that is not absolute, which the parser refuses otherwise, is taken as written. The syntax is still parsed, so text that is not in the stated format is refused either way.
 
 ## Prefixes
 
@@ -374,6 +389,7 @@ test("finds components", async () => {
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
 | `markAsURI(str)` | Mark a string as a URI at runtime |
 | `store.dump()` | The store's quads as N-Quads, without its validation report |
+| `store.serialize()` | The store's quads as N-Quads, without its validation report: an inline source of format `"nquads"` loads the text |
 | `createStore({ dump })` | Make a store from a dump: `{ nquads, sha256? }` |
 | `store.validate(options)` | Validate the store against SHACL shapes |
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
@@ -381,7 +397,7 @@ test("finds components", async () => {
 | `store.validationMode` | How the store validates itself |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
-| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A source is Turtle, N-Triples or RDF/XML, none of which names a graph, so data writes into it only through a source configured for it or a dump that holds quads in it |
+| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A Turtle, N-Triples or RDF/XML source names no graph, so data writes into it only through a source configured for it, an N-Quads source whose statements name it, or a dump that holds quads in it |
 
 ### Sub-path exports
 

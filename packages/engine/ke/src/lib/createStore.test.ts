@@ -1158,6 +1158,296 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
   });
 });
 
+describe("N-Quads sources", () => {
+  const NQUADS =
+    '<http://example.org/a> <http://example.org/p> "named" <urn:test:named> .\n' +
+    '<http://example.org/b> <http://example.org/p> "unnamed" .\n';
+  const named = sparql`ASK { GRAPH <urn:test:named> { <http://example.org/a> <http://example.org/p> "named" } }`;
+
+  it("loads inline content into the graphs its statements name", async () => {
+    const store = await createStore({
+      sources: [{ content: NQUADS, format: "nquads" }],
+    });
+
+    expect(store.size).toBe(2);
+    expect(expectAsk(await store.query(named)).result).toBe(true);
+    const elsewhere = await store.query(
+      sparql`ASK { GRAPH ?g { <http://example.org/b> <http://example.org/p> "unnamed" } }`,
+    );
+    expect(expectAsk(elsewhere).result).toBe(false);
+  });
+
+  it("sends the statements that name no graph to the source's graph", async () => {
+    const store = await createStore({
+      sources: [{ content: NQUADS, format: "nquads", graph: "urn:test:rest" }],
+    });
+
+    expect(expectAsk(await store.query(named)).result).toBe(true);
+    const rest = await store.query(
+      sparql`ASK { GRAPH <urn:test:rest> { <http://example.org/b> <http://example.org/p> "unnamed" } }`,
+    );
+    expect(expectAsk(rest).result).toBe(true);
+  });
+
+  it("loads .nq and .nquads files through a pattern", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "ke-format-"));
+    writeFileSync(join(tmpDir, "one.nq"), NQUADS, "utf-8");
+    writeFileSync(
+      join(tmpDir, "two.nquads"),
+      '<http://example.org/c> <http://example.org/p> "other" <urn:test:other> .\n',
+      "utf-8",
+    );
+
+    try {
+      const store = await createStore({ sources: ["*.nq*"], cwd: tmpDir });
+
+      expect(store.size).toBe(3);
+      expect(expectAsk(await store.query(named)).result).toBe(true);
+      const other = await store.query(
+        sparql`ASK { GRAPH <urn:test:other> { <http://example.org/c> <http://example.org/p> "other" } }`,
+      );
+      expect(expectAsk(other).result).toBe(true);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("holds an N-Quads source and a Turtle source together", async () => {
+    const store = await createStore({
+      sources: [
+        { content: NQUADS, format: "nquads" },
+        { content: '<http://example.org/c> <http://example.org/p> "turtle" .' },
+      ],
+    });
+
+    const result = await store.query(
+      sparql`SELECT ?o WHERE { ?s <http://example.org/p> ?o } ORDER BY ?o`,
+    );
+    expect(expectSelect(result).bindings).toEqual([
+      { o: "named" },
+      { o: "turtle" },
+      { o: "unnamed" },
+    ]);
+  });
+
+  it("refuses content with a statement in the validation graph, and names the source", async () => {
+    const foreign = "<urn:mine> <urn:p> <urn:o> <urn:ke:validation> .\n";
+    const tmpDir = mkdtempSync(join(tmpdir(), "ke-format-"));
+    const file = join(tmpDir, "foreign.nq");
+    writeFileSync(file, foreign, "utf-8");
+
+    try {
+      await expect(
+        createStore({ sources: [{ content: foreign, format: "nquads" }] }),
+      ).rejects.toThrow(
+        "ke: the source inline cannot load into urn:ke:validation: that graph holds the store's validation report",
+      );
+      await expect(
+        createStore({
+          sources: [
+            {
+              content: foreign,
+              format: "nquads",
+              path: "kept.nq",
+              trusted: true,
+            },
+          ],
+        }),
+      ).rejects.toThrow(
+        "the source kept.nq cannot load into urn:ke:validation",
+      );
+      await expect(createStore({ sources: [file] })).rejects.toThrow(
+        `the source ${file} cannot load into urn:ke:validation`,
+      );
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses shapes with a statement in the validation graph", async () => {
+    const store = await createStore({
+      sources: [{ content: NQUADS, format: "nquads" }],
+    });
+
+    await expect(
+      store.validate({
+        shapes: [
+          {
+            content: "<urn:mine> <urn:p> <urn:o> <urn:ke:validation> .\n",
+            format: "nquads",
+            path: "shapes.nq",
+          },
+        ],
+      }),
+    ).rejects.toThrow(
+      "the source shapes.nq cannot load into urn:ke:validation",
+    );
+  });
+});
+
+describe("trusted inline sources", () => {
+  // An IRI that is not absolute: a store holds it, the parser refuses it
+  // (oxigraph 0.5.6).
+  const UNCHECKED =
+    '<http://example.org/a> <http://example.org/p> "valid" .\n' +
+    '<http://example.org/b> <not-absolute> "unchecked" .\n';
+  const unchecked = sparql`ASK { <http://example.org/b> ?p "unchecked" }`;
+
+  it("loads a term the parser refuses", async () => {
+    const store = await createStore({
+      sources: [{ content: UNCHECKED, format: "nquads", trusted: true }],
+    });
+
+    expect(store.size).toBe(2);
+    expect(expectAsk(await store.query(unchecked)).result).toBe(true);
+  });
+
+  it("rejects the same content when trusted is false or left out", async () => {
+    await expect(
+      createStore({
+        sources: [{ content: UNCHECKED, format: "nquads", trusted: false }],
+      }),
+    ).rejects.toThrow();
+    await expect(
+      createStore({ sources: [{ content: UNCHECKED, format: "nquads" }] }),
+    ).rejects.toThrow();
+  });
+
+  it("rejects text that is not in the source's format", async () => {
+    await expect(
+      createStore({
+        sources: [
+          {
+            content: "NOT VALID NQUADS <<<>>>",
+            format: "nquads",
+            trusted: true,
+          },
+        ],
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("applies to every format", async () => {
+    await expect(
+      createStore({ sources: [{ content: UNCHECKED, format: "ntriples" }] }),
+    ).rejects.toThrow();
+
+    const store = await createStore({
+      sources: [
+        {
+          content: UNCHECKED,
+          format: "ntriples",
+          graph: "urn:test:trusted",
+          trusted: true,
+        },
+      ],
+    });
+
+    const result = await store.query(
+      sparql`ASK { GRAPH <urn:test:trusted> { <http://example.org/b> ?p "unchecked" } }`,
+    );
+    expect(expectAsk(result).result).toBe(true);
+  });
+});
+
+describe("serialize", () => {
+  // A load gives every blank node a new label, so two stores holding the
+  // same quads are compared with the labels taken out.
+  const readLines = (nquads: string) =>
+    nquads
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => line.replace(/_:[0-9a-z]+/gi, "_:b"))
+      .sort();
+
+  it("gives a store made from the text the same quads in the same graphs", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content:
+            '@prefix ex: <http://example.org/> . ex:a ex:p [ ex:q "nested" ] .',
+        },
+        {
+          content: '<http://example.org/b> <http://example.org/p> "data" .',
+          graph: "urn:test:data",
+        },
+        {
+          content:
+            "<http://example.org/C> a <http://www.w3.org/2002/07/owl#Class> .",
+          graph: DEFINITIONS_GRAPH,
+        },
+      ],
+    });
+
+    const nquads = store.serialize();
+    const copy = await createStore({
+      sources: [{ content: nquads, format: "nquads", trusted: true }],
+    });
+
+    expect(readLines(nquads)).toHaveLength(4);
+    expect(readLines(copy.serialize())).toEqual(readLines(nquads));
+    expect(copy.size).toBe(store.size);
+    const data = await copy.query(
+      sparql`ASK { GRAPH <urn:test:data> { <http://example.org/b> <http://example.org/p> "data" } }`,
+    );
+    expect(expectAsk(data).result).toBe(true);
+    const definitions = await copy.query(
+      sparql`ASK { GRAPH <urn:ke:definitions> { <http://example.org/C> a <http://www.w3.org/2002/07/owl#Class> } }`,
+    );
+    expect(expectAsk(definitions).result).toBe(true);
+  });
+
+  it("gives text a source loads without being trusted", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content:
+            '@prefix ex: <http://example.org/> . ex:a ex:p [ ex:q "nested"@en ] , 1.5 .',
+          graph: "urn:test:data",
+        },
+      ],
+    });
+
+    const copy = await createStore({
+      sources: [{ content: store.serialize(), format: "nquads" }],
+    });
+
+    expect(readLines(copy.serialize())).toEqual(readLines(store.serialize()));
+  });
+
+  it("leaves the validation report out of the text and in the store", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:a a ex:C .
+ex:S a sh:NodeShape ; sh:targetClass ex:C ;
+  sh:property [ sh:path ex:name ; sh:minCount 1 ] .`,
+        },
+      ],
+      validation: "report",
+    });
+    const report = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+    const before = expectSelect(await store.query(report)).bindings;
+    expect(store.validation?.results).toHaveLength(1);
+
+    const nquads = store.serialize();
+
+    expect(nquads).not.toContain("urn:ke:validation");
+    expect(readLines(nquads)).toHaveLength(store.size);
+    expect(expectSelect(await store.query(report)).bindings).toEqual(before);
+
+    const copy = await createStore({
+      sources: [{ content: nquads, format: "nquads" }],
+      validation: "report",
+    });
+    expect(copy.validation?.results).toHaveLength(1);
+    expect(copy.size).toBe(store.size);
+  });
+});
+
 describe("dump", () => {
   const sha256 = (text: string) =>
     createHash("sha256").update(text).digest("hex");

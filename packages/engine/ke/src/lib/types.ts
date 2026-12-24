@@ -86,6 +86,12 @@ export type PrefixMap = Record<string, string>;
 // ---------------------------------------------------------------------------
 
 /**
+ * An RDF serialization a source is written in. `"nquads"` is the one whose
+ * statements name their graph.
+ */
+export type RdfFormat = "turtle" | "ntriples" | "nquads" | "rdfxml";
+
+/**
  * Detailed source configuration. Use when you need to assign sources to a
  * specific named graph or override the format auto-detection.
  */
@@ -96,15 +102,17 @@ export interface SourceConfig {
   /**
    * Named graph URI to load these triples into. If omitted, triples go into
    * the default graph. Named graphs enable provenance queries — you can ask
-   * "which graph did this triple come from?" using GRAPH clauses.
+   * "which graph did this triple come from?" using GRAPH clauses. An N-Quads
+   * statement that names its graph keeps it; only the statements that name
+   * none go here.
    */
   graph?: string;
 
   /**
    * RDF serialization format. Auto-detected from file extension if omitted.
-   * .ttl → turtle, .nt → ntriples, .rdf → rdfxml
+   * .ttl → turtle, .nt → ntriples, .nq → nquads, .rdf → rdfxml
    */
-  format?: "turtle" | "ntriples" | "rdfxml";
+  format?: RdfFormat;
 }
 
 /**
@@ -113,14 +121,27 @@ export interface SourceConfig {
  * data that ships inside the bundle.
  */
 export interface InlineSource {
-  /** Raw RDF content (TTL, N-Triples, or RDF/XML as a string). */
+  /** Raw RDF content (Turtle, N-Triples, N-Quads or RDF/XML as a string). */
   content: string;
   /** Serialization format. Defaults to "turtle". */
-  format?: "turtle" | "ntriples" | "rdfxml";
-  /** Named graph URI to load into (default graph when omitted). */
+  format?: RdfFormat;
+  /**
+   * Named graph URI to load into (default graph when omitted). An N-Quads
+   * statement that names its graph keeps it; only the statements that name
+   * none go here.
+   */
   graph?: string;
   /** Label for diagnostics. Default: "inline". */
   path?: string;
+  /**
+   * The caller vouches for the content, and its terms are not checked when
+   * it loads: an IRI that is not absolute, which the parser refuses
+   * otherwise, is taken as written. The syntax is still parsed, so text that
+   * is not in `format` is refused either way. Meant for text the caller
+   * wrote with `Store.serialize()` and knows to be unchanged, by a checksum
+   * of its own for one. Default: false.
+   */
+  trusted?: boolean;
 }
 
 /**
@@ -426,6 +447,15 @@ export interface Store {
    * store gave them, which differ from one store to the next.
    */
   dump(): string;
+
+  /**
+   * Serialize the store's quads as N-Quads, named graphs included, without
+   * the validation report the store wrote: a store made from the text
+   * validates for itself. The text loads as an inline source of format
+   * `"nquads"`. Blank nodes are written under the labels this store gave
+   * them, which differ from one store to the next.
+   */
+  serialize(): string;
 
   /**
    * A no-op, for callers that mark the end of a store's use: a store holds

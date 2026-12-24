@@ -43,6 +43,7 @@ import type {
   PrefixMap,
   Quad,
   QueryResult,
+  RdfFormat,
   SelectResult,
   ShapesDescription,
   SourceConfig,
@@ -79,11 +80,10 @@ type Oxigraph = typeof import("oxigraph");
 // Oxigraph uses MIME types internally; we expose friendlier names in the API.
 // ---------------------------------------------------------------------------
 
-type RdfFormat = "turtle" | "ntriples" | "rdfxml";
-
 const FORMAT_MIME: Record<RdfFormat, string> = {
   turtle: "text/turtle",
   ntriples: "application/n-triples",
+  nquads: "application/n-quads",
   rdfxml: "application/rdf+xml",
 };
 
@@ -97,12 +97,15 @@ function toMimeType(format: RdfFormat): string {
  * Defaults to Turtle (.ttl) for unknown extensions — Turtle is the most
  * common format in the design system data.
  */
-function inferFormat(filePath: string): "turtle" | "ntriples" | "rdfxml" {
+function inferFormat(filePath: string): RdfFormat {
   const ext = extname(filePath).toLowerCase();
   switch (ext) {
     case ".nt":
     case ".ntriples":
       return "ntriples";
+    case ".nq":
+    case ".nquads":
+      return "nquads";
     case ".rdf":
     case ".xml":
     case ".rdfxml":
@@ -125,12 +128,16 @@ function inferFormat(filePath: string): "turtle" | "ntriples" | "rdfxml" {
 
 /** A source after glob resolution and file reading, ready for Oxigraph to parse. */
 interface ResolvedSource {
+  /** What an error calls the source: its file, or an inline source's `path`. */
+  label: string;
   /** Named graph the source is loaded into, if specified. */
   graph?: string;
   /** Detected or specified RDF format. */
   format: RdfFormat;
-  /** The raw content (TTL, N-Triples, or RDF/XML as a string). */
+  /** The raw content (Turtle, N-Triples, N-Quads or RDF/XML as a string). */
   content: string;
+  /** Whether the caller vouches for the content: its terms are not checked. */
+  trusted?: boolean;
 }
 
 /** Inline sources carry their content directly — no glob/file resolution. */
@@ -187,13 +194,17 @@ function resolveSources(specs: SourceSpec[], cwd: string): ResolvedSource[] {
   for (const spec of specs) {
     assertNotValidationGraph(
       typeof spec === "string" ? undefined : spec.graph,
-      `the source ${isInlineSource(spec) ? (spec.path ?? "inline") : normalizeSource(spec).patterns.join(", ")}`,
+      isInlineSource(spec)
+        ? (spec.path ?? "inline")
+        : normalizeSource(spec).patterns.join(", "),
     );
     if (isInlineSource(spec)) {
       resolved.push({
+        label: spec.path ?? "inline",
         graph: spec.graph,
         format: spec.format ?? "turtle",
         content: spec.content,
+        trusted: spec.trusted,
       });
       continue;
     }
@@ -205,6 +216,7 @@ function resolveSources(specs: SourceSpec[], cwd: string): ResolvedSource[] {
       const content = readFileSync(filePath, "utf-8");
 
       resolved.push({
+        label: filePath,
         graph: config.graph,
         format,
         content,
@@ -540,17 +552,22 @@ function release(graph: OxStore): void {
 }
 
 /**
- * Refuse a source that would load into the validation graph, which belongs
- * to the engine.
+ * Create the error for a source that would write into the validation graph,
+ * which belongs to the engine.
+ */
+function createValidationGraphError(label: string): Error {
+  return new Error(
+    `ke: the source ${label} cannot load into ${VALIDATION_GRAPH}: that graph holds the store's validation report`,
+  );
+}
+
+/**
+ * Refuse a source configured to load into the validation graph.
  *
  * @throws When the graph is the validation graph.
  */
 function assertNotValidationGraph(graph: string | undefined, label: string) {
-  if (graph === VALIDATION_GRAPH) {
-    throw new Error(
-      `ke: ${label} cannot load into ${VALIDATION_GRAPH}: that graph holds the store's validation report`,
-    );
-  }
+  if (graph === VALIDATION_GRAPH) throw createValidationGraphError(label);
 }
 
 // ---------------------------------------------------------------------------
@@ -680,9 +697,13 @@ class KeStore implements Store {
   }
 
   dump(): string {
+    return this.serialize();
+  }
+
+  serialize(): string {
     // Serializing is synchronous, so no query can see the report missing.
     return this.report.without(() =>
-      this.oxStore.dump({ format: NQUADS_MIME }),
+      this.oxStore.dump({ format: toMimeType("nquads") }),
     );
   }
 
@@ -713,24 +734,32 @@ function createSelectRunner(oxStore: OxStore): SelectRunner {
 /**
  * Load a single resolved source into the Oxigraph store.
  * If the source specifies a named graph, triples are loaded into that graph.
- * Otherwise they go into the default graph.
+ * Otherwise they go into the default graph. An N-Quads statement that names
+ * its graph goes there whatever the source specifies.
+ *
+ * It runs before the store's report is written, and on the store a run by
+ * hand loads its shapes into: any quad the validation graph holds afterwards
+ * came from the source.
  *
  * @note Impure — mutates the Oxigraph store.
+ * @throws When the content cannot be parsed, or is N-Quads that names the
+ * validation graph.
  */
 function loadSource(
   oxStore: OxStore,
   oxNamedNode: (value: string) => OxNamedNode,
   source: ResolvedSource,
 ): void {
-  const mimeType = toMimeType(source.format);
-
-  if (source.graph) {
-    oxStore.load(source.content, {
-      format: mimeType,
-      to_graph_name: oxNamedNode(source.graph),
-    });
-  } else {
-    oxStore.load(source.content, { format: mimeType });
+  oxStore.load(source.content, {
+    format: toMimeType(source.format),
+    ...(source.graph ? { to_graph_name: oxNamedNode(source.graph) } : {}),
+    ...(source.trusted ? { lenient: true } : {}),
+  });
+  if (
+    source.format === "nquads" &&
+    oxStore.query(`ASK { GRAPH <${VALIDATION_GRAPH}> { ?s ?p ?o } }`)
+  ) {
+    throw createValidationGraphError(source.label);
   }
 }
 
@@ -742,8 +771,6 @@ function loadSource(
 // creation: it reads and writes no file for it.
 // ---------------------------------------------------------------------------
 
-const NQUADS_MIME = "application/n-quads";
-
 /**
  * Load a dump into the Oxigraph store, without the parser's checks when
  * its checksum proves the text is the one that was hashed.
@@ -754,7 +781,7 @@ const NQUADS_MIME = "application/n-quads";
 function loadDump(oxStore: OxStore, dump: StoreDump): void {
   try {
     oxStore.load(dump.nquads, {
-      format: NQUADS_MIME,
+      format: toMimeType("nquads"),
       lenient: dump.sha256 === checksumOf(dump.nquads),
     });
   } catch (error) {
