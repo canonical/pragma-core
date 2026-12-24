@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadEngine, readSources } from "@canonical/ke/node";
 import { describe, expect, it } from "vitest";
+import startWebEngine from "../testing/startWebEngine.js";
 import readIds from "./readIds.js";
 
 const IDS = join(import.meta.dirname, "ids.txt");
@@ -10,18 +11,24 @@ const readCopy = (file: string) =>
   readSources({ patterns: [file], cwd: import.meta.dirname });
 
 describe("readIds, over the recorded copy of the graph", () => {
-  it("computes the ids the record holds", async () => {
-    // Reading throws when the record is absent, and nothing here writes it:
-    // `bun run record:ids` does.
-    const recorded = readFileSync(IDS, "utf8");
-    expect(
-      await readIds(
-        await loadEngine(),
-        readCopy("idsGraph.ttl"),
-        readCopy("idsShapes.ttl"),
-      ),
-    ).toBe(recorded);
-  });
+  it.each([
+    ["Node", loadEngine],
+    ["the web", startWebEngine],
+  ])(
+    "computes the ids the record holds, on the engine for %s",
+    async (_platform, start) => {
+      // Reading throws when the record is absent, and nothing here writes it:
+      // `bun run record:ids` does.
+      const recorded = readFileSync(IDS, "utf8");
+      expect(
+        await readIds(
+          await start(),
+          readCopy("idsGraph.ttl"),
+          readCopy("idsShapes.ttl"),
+        ),
+      ).toBe(recorded);
+    },
+  );
 
   it("holds a record with a computed shape id and a result id", () => {
     const recorded = readFileSync(IDS, "utf8").split("\n");
