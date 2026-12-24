@@ -42,10 +42,7 @@ import {
 import { createLazyStore } from "../../kernel/runtime/store.js";
 import type { GlobalFlags, PragmaRuntime } from "../../kernel/runtime/types.js";
 import type { VerbSpec } from "../../kernel/spec/types.js";
-import {
-  copyPackAsOlderFormat,
-  OLDER_FORMAT,
-} from "../../testing/helpers/copyPackAsOlderFormat.js";
+import copyPackAsOlderFormat from "../../testing/helpers/copyPackAsOlderFormat.js";
 import { withNormalisedNotice } from "../../testing/helpers/parity.js";
 import { projectMcp } from "../../testing/helpers/projectMcp.js";
 import { discoverSkills } from "../skill/discover.js";
@@ -1475,7 +1472,9 @@ describe("a project built with an earlier extraction format", () => {
     await expect(ask()).rejects.toMatchObject({
       code: "STORE_UNAVAILABLE",
       message: expect.stringMatching(
-        new RegExp(`version ${OLDER_FORMAT} .*expected ${ARTIFACT_VERSION}\\b`),
+        new RegExp(
+          `version ${older.version} .*expected ${ARTIFACT_VERSION}\\b`,
+        ),
       ),
       recovery: { cli: `${BIN_NAME} sources update` },
     });

@@ -14,10 +14,7 @@ import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { loadEngine } from "@canonical/ke/node";
 import { ARTIFACT_VERSION, executeLocal } from "@canonical/ke-graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  copyPackAsOlderFormat,
-  OLDER_FORMAT,
-} from "../../../testing/helpers/copyPackAsOlderFormat.js";
+import copyPackAsOlderFormat from "../../../testing/helpers/copyPackAsOlderFormat.js";
 import { packDir, packsCacheDir } from "../paths.js";
 import { buildPack } from "./build.js";
 import { embeddedManifest, materializeEmbeddedPack } from "./embedded.js";
@@ -773,7 +770,9 @@ describe("graphpack read — extraction format", () => {
     await expect(readPack(older.dir)).rejects.toMatchObject({
       code: "STORE_UNAVAILABLE",
       message: expect.stringMatching(
-        new RegExp(`version ${OLDER_FORMAT} .*expected ${ARTIFACT_VERSION}\\b`),
+        new RegExp(
+          `version ${older.version} .*expected ${ARTIFACT_VERSION}\\b`,
+        ),
       ),
       recovery: {
         cli: "recipes sources update",

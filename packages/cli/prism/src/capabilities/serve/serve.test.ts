@@ -53,10 +53,7 @@ import {
 } from "../../kernel/runtime/graphpack/types.js";
 import writePackData from "../../kernel/runtime/graphpack/writePackData.js";
 import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
-import {
-  copyPackAsOlderFormat,
-  OLDER_FORMAT,
-} from "../../testing/helpers/copyPackAsOlderFormat.js";
+import copyPackAsOlderFormat from "../../testing/helpers/copyPackAsOlderFormat.js";
 import { corpusToTurtle } from "../../testing/helpers/corpusTurtle.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
 import { runCli } from "../../testing/helpers/runCli.js";
@@ -487,7 +484,7 @@ describe("serve — the executor, on the example catalogue", () => {
     const older = copyPackAsOlderFormat(dir);
 
     await expect(openPack(older.dir)).rejects.toThrow(
-      new RegExp(`version ${OLDER_FORMAT} .*expected ${ARTIFACT_VERSION}\\b`),
+      new RegExp(`version ${older.version} .*expected ${ARTIFACT_VERSION}\\b`),
     );
   });
 

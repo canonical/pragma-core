@@ -19,20 +19,20 @@ import {
 } from "../../kernel/runtime/graphpack/types.js";
 import { packDir } from "../../kernel/runtime/paths.js";
 
-/** The extraction format the copy states. */
-export const OLDER_FORMAT = ARTIFACT_VERSION - 1;
-
 /**
  * Copy the pack in `dir` to a directory of its own, in the older format.
  *
  * @param dir - A complete pack directory.
- * @returns The copy's directory and its content hash.
+ * @returns The copy's directory, its content hash, and the extraction format
+ *   it states.
  * @note Impure — writes the copy into the pack cache.
  */
-export function copyPackAsOlderFormat(dir: string): {
+export default function copyPackAsOlderFormat(dir: string): {
   dir: string;
   contentHash: string;
+  version: number;
 } {
+  const version = ARTIFACT_VERSION - 1;
   const contentHash = createHash("sha256").update(basename(dir)).digest("hex");
   const copy = packDir(contentHash);
   cpSync(dir, copy, { recursive: true });
@@ -43,8 +43,8 @@ export function copyPackAsOlderFormat(dir: string): {
       JSON.stringify({ ...JSON.parse(readFileSync(path, "utf-8")), ...fields }),
     );
   };
-  rewrite(SCHEMA_FILE, { version: OLDER_FORMAT, options: undefined });
+  rewrite(SCHEMA_FILE, { version, options: undefined });
   rewrite(INDEX_FILE, { contentHash });
   rewrite(MANIFEST_FILE, { contentHash });
-  return { dir: copy, contentHash };
+  return { dir: copy, contentHash, version };
 }
