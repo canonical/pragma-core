@@ -348,6 +348,18 @@ describe("describeShapes", () => {
     );
   });
 
+  it("gives a blank group this id", async () => {
+    // The id is stored by whoever reads it, so it is held as written: a
+    // change here changes the id of every blank group of every graph.
+    const description = await describeTurtle(`
+      ex:S sh:targetClass ex:C ;
+        sh:property [ sh:path ex:p ; sh:group [ a sh:PropertyGroup ;
+          rdfs:label "Détails" ; sh:order 2 ; sh:description "What it is" ] ] .`);
+    expect(description.groups.map((group) => group.id)).toEqual([
+      "urn:ke:group:68e81c37c6264eba4daf7101f4265dc4",
+    ]);
+  });
+
   it("lists a blank group after named ones, by its labels", async () => {
     const description = await describeTurtle(`
       ex:S sh:targetClass ex:C ;

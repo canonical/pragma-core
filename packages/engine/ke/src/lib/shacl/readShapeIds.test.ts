@@ -46,4 +46,21 @@ describe("readShapeIds", () => {
       expect(await blankIds(ttl)).toEqual(first);
     }
   });
+
+  it("gives a blank shape, a shape nested in it and a repeated shape these ids", async () => {
+    // The ids are stored by whoever reads them, so they are held as written:
+    // a change here changes the id of every blank shape of every graph.
+    expect(
+      await blankIds(`
+      ex:S sh:targetNode ex:a ;
+        sh:property [ sh:path ex:p ; sh:minCount 1 ; sh:message "né" ;
+                      sh:property [ sh:path ex:q ; sh:maxCount 1 ] ],
+                    [ sh:path ex:r ; sh:minCount 1 ], [ sh:path ex:r ; sh:minCount 1 ] .`),
+    ).toEqual([
+      "urn:ke:shape:3ef54dbc8abf900f082225ebc80b1e1c",
+      "urn:ke:shape:3ef54dbc8abf900f082225ebc80b1e1c-1",
+      "urn:ke:shape:57d924b7ab7f84a0b29828f80b5799e4",
+      "urn:ke:shape:7733dcf054f8409a89ec2e2797246a77",
+    ]);
+  });
 });
