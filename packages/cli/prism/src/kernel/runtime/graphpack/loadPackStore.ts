@@ -55,7 +55,9 @@ export type LoadedPackStore =
  * Data that is refused is discarded. The completeness gate only looks at
  * the size of the data file, so refused data left in place would be reused
  * by the very rebuild the refusal recommends; without it the pack is
- * incomplete, and the next build writes it.
+ * incomplete, and the next build writes it. The files are removed only
+ * while the data file still holds the text that was refused: a build that
+ * published new data while the store was being made keeps it.
  *
  * Only data that is itself at fault is refused. The engine throws a plain
  * `Error` for every failure, so a file it cannot parse is not told from
@@ -110,7 +112,7 @@ export default async function loadPackStore(
     });
   } catch (error) {
     if (!(await engineMakesStores())) throw error;
-    discardPackData(dir);
+    discardPackData(dir, nquads);
     return { refused: `${corrupt}.` };
   }
   // `store.size` is the quad count Oxigraph keeps, and equals the count of
@@ -118,7 +120,7 @@ export default async function loadPackStore(
   // triple repeated across graphs (checked against 0.5.6). It leaves out
   // ke's validation graph, which a pack store never has.
   if (manifest.tripleCount !== undefined && store.size < manifest.tripleCount) {
-    discardPackData(dir);
+    discardPackData(dir, nquads);
     return {
       refused: `${corrupt} (expected at least ${manifest.tripleCount} triples, loaded ${store.size}).`,
     };

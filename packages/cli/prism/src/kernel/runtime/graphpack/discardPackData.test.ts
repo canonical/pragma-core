@@ -41,6 +41,32 @@ describe("discardPackData", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it("removes both files when the data file still holds the refused text", () => {
+    writeFileSync(join(dir, DATA_FILE), "refused");
+    writeFileSync(join(dir, DATA_FILE_SHA256), "checksum");
+
+    discardPackData(dir, "refused");
+
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("leaves both files when the data file holds other text than was refused", () => {
+    writeFileSync(join(dir, DATA_FILE), "published since");
+    writeFileSync(join(dir, DATA_FILE_SHA256), "checksum");
+
+    discardPackData(dir, "refused");
+
+    expect(readdirSync(dir).sort()).toEqual([DATA_FILE, DATA_FILE_SHA256]);
+  });
+
+  it("leaves a checksum whose data file is gone when text was refused", () => {
+    writeFileSync(join(dir, DATA_FILE_SHA256), "checksum");
+
+    discardPackData(dir, "refused");
+
+    expect(readdirSync(dir)).toEqual([DATA_FILE_SHA256]);
+  });
+
   it("does nothing in a directory that holds neither file, or does not exist", () => {
     expect(() => discardPackData(dir)).not.toThrow();
     expect(() => discardPackData(join(dir, "absent"))).not.toThrow();

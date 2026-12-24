@@ -201,6 +201,32 @@ describe("loadPackStore", () => {
     }
   });
 
+  it("keeps data published while it was refusing the data it read", async () => {
+    writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+
+    const loading = loadPackStore(dir, manifest());
+    writePackData(dir, NQUADS);
+    const published = snapshot();
+
+    expect(await loading).toEqual({
+      refused: `The pack at ${dir} has a corrupt data cache.`,
+    });
+    expect(snapshot()).toEqual(published);
+  });
+
+  it("keeps data published while it was counting the triples of the data it read", async () => {
+    writePackData(dir, `${NQUADS.split("\n")[0]}\n`);
+
+    const loading = loadPackStore(dir, manifest({ tripleCount: 2 }));
+    writePackData(dir, NQUADS);
+    const published = snapshot();
+
+    expect(await loading).toEqual({
+      refused: `The pack at ${dir} has a corrupt data cache (expected at least 2 triples, loaded 1).`,
+    });
+    expect(snapshot()).toEqual(published);
+  });
+
   it("rejects with the read error, and removes nothing, when data.nq cannot be read", async () => {
     // A directory under the data file's name: it exists and is not readable.
     mkdirSync(join(dir, DATA_FILE));
