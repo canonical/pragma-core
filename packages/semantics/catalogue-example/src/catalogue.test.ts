@@ -15,11 +15,12 @@ import { fileURLToPath } from "node:url";
 import {
   type ConstructResult,
   createStore,
+  type InlineSource,
   type Quad,
-  type SourceSpec,
   sparql,
   type Term,
 } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import { compile, executeLocal } from "@canonical/ke-graphql";
 import { describe, expect, it } from "vitest";
 
@@ -89,9 +90,13 @@ const RULES = [join(DEFINITIONS, "rules.ttl")];
 const SHAPES = [join(DEFINITIONS, "shapes.ttl")];
 const DATA = turtleFiles(manifest.data);
 
+/** The sources of files given by absolute path. */
+const sourcesOf = (files: string[]): InlineSource[] =>
+  readSources({ patterns: files, cwd: ROOT });
+
 /** Every triple in the given sources, with its terms. */
-async function quadsOf(sources: SourceSpec[]): Promise<Quad[]> {
-  const store = await createStore({ sources });
+async function quadsOf(sources: InlineSource[]): Promise<Quad[]> {
+  const store = await createStore({ engine: await loadEngine(), sources });
   const result = (await store.query(
     sparql`CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }`,
   )) as ConstructResult;
@@ -99,9 +104,9 @@ async function quadsOf(sources: SourceSpec[]): Promise<Quad[]> {
 }
 
 /** The shapes' results on a graph, by severity, worded `focus: message`. */
-async function resultsOf(sources: SourceSpec[]) {
-  const store = await createStore({ sources });
-  const report = await store.validate({ shapes: SHAPES });
+async function resultsOf(sources: InlineSource[]) {
+  const store = await createStore({ engine: await loadEngine(), sources });
+  const report = await store.validate({ shapes: sourcesOf(SHAPES) });
   const worded = (severity: string) =>
     report.results
       .filter((result) => result.severity === `${SH}${severity}`)
@@ -128,9 +133,9 @@ function canonicalLine({ subject, predicate, object }: Quad): string {
 const iri = (term: Term): string | undefined =>
   term.termType === "NamedNode" ? term.value : undefined;
 
-const vocabulary = await quadsOf(VOCABULARY);
-const rules = await quadsOf(RULES);
-const data = await quadsOf(DATA);
+const vocabulary = await quadsOf(sourcesOf(VOCABULARY));
+const rules = await quadsOf(sourcesOf(RULES));
+const data = await quadsOf(sourcesOf(DATA));
 
 const typesOf = (quads: Quad[]) => {
   const types = new Map<string, Set<string>>();
@@ -231,7 +236,7 @@ describe("every Turtle file parses", () => {
   });
 
   it.each(files)("%s", async (file) => {
-    expect((await quadsOf([file])).length).toBeGreaterThan(0);
+    expect((await quadsOf(sourcesOf([file]))).length).toBeGreaterThan(0);
   });
 });
 
@@ -240,7 +245,9 @@ describe("the definitions", () => {
     expect(readFileSync(SCHEMA_TTL, "utf8")).toMatch(
       /^# Vocabulary terms derived from Schema\.org \(https:\/\/schema\.org\), version 30\.1\n/,
     );
-    const lines = (await quadsOf([SCHEMA_TTL])).map(canonicalLine).sort();
+    const lines = (await quadsOf(sourcesOf([SCHEMA_TTL])))
+      .map(canonicalLine)
+      .sort();
     const hash = createHash("sha256").update(lines.join("\n")).digest("hex");
     expect(lines).toHaveLength(384);
     expect(hash).toBe(SCHEMA_TTL_SHA256);
@@ -487,7 +494,7 @@ describe("the data", () => {
 
 describe("the shapes", () => {
   it("find no violation in the catalogue, and the two deliberate warnings", async () => {
-    expect(await resultsOf([...VOCABULARY, ...DATA])).toEqual({
+    expect(await resultsOf(sourcesOf([...VOCABULARY, ...DATA]))).toEqual({
       violations: [],
       warnings: [
         "product/arnvale-kettle-1-7l-black: A product has no description yet.",
@@ -511,7 +518,10 @@ describe("the shapes", () => {
           schema:availability schema:Unknown .
       `,
     };
-    const { violations } = await resultsOf([...VOCABULARY, ...DATA, broken]);
+    const { violations } = await resultsOf([
+      ...sourcesOf([...VOCABULARY, ...DATA]),
+      broken,
+    ]);
     // A whole-number price is accepted; "UK" is not the code for the United
     // Kingdom, which is GB.
     expect(violations).toEqual([
@@ -529,7 +539,8 @@ describe("the shapes", () => {
 
 describe("the compiled schema", async () => {
   const store = await createStore({
-    sources: [...VOCABULARY, ...RULES, ...SHAPES, ...DATA],
+    engine: await loadEngine(),
+    sources: sourcesOf([...VOCABULARY, ...RULES, ...SHAPES, ...DATA]),
   });
   const compiled = await compile(store, {});
 

@@ -78,13 +78,26 @@ Every name is invented. Every record is named under `https://example.com/catalog
 
 ## Loading it
 
-With `@canonical/ke`:
+With `@canonical/ke`, from a module in the package's folder:
 
 ```typescript
 import { createStore, sparql } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
+
+const cwd = import.meta.dirname;
 
 const store = await createStore({
-  sources: ["definitions/schema.ttl", "definitions/engine.ttl", "definitions/catalogue.ttl", "definitions/rules.ttl", "data/*.ttl"],
+  engine: await loadEngine(),
+  sources: readSources({
+    patterns: [
+      "definitions/schema.ttl",
+      "definitions/engine.ttl",
+      "definitions/catalogue.ttl",
+      "definitions/rules.ttl",
+      "data/*.ttl",
+    ],
+    cwd,
+  }),
   prefixes: { schema: "https://schema.org/" },
 });
 
@@ -92,7 +105,9 @@ const offers = await store.query(
   sparql`SELECT ?name ?availability WHERE { ?offer a schema:Offer ; schema:name ?name ; schema:availability ?availability }`,
 );
 
-const report = await store.validate({ shapes: ["definitions/shapes.ttl"] });
+const report = await store.validate({
+  shapes: readSources({ patterns: ["definitions/shapes.ttl"], cwd }),
+});
 // No result is a violation; two are warnings. report.conforms is false,
 // because under SHACL every result counts against conformance; pass
 // conformanceDisallows: ["http://www.w3.org/ns/shacl#Violation"] to count
