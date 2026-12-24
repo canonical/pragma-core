@@ -1,3 +1,7 @@
+GraphNameBrand (lib/types.d.ts) <- .: GraphName
+  declare const GraphNameBrand: unique symbol;
+SPARQLBrand (lib/types.d.ts) <- .: SPARQL
+  declare const SPARQLBrand: unique symbol;
 StartsWithAsk (lib/types.d.ts) <- .: InferQueryResult
   type StartsWithAsk<Q extends string> = TrimLeft<Uppercase<Q>> extends `ASK${string}` ? true : false;
 StartsWithConstruct (lib/types.d.ts) <- .: InferQueryResult
@@ -8,3 +12,5 @@ StripPrefixes (lib/types.d.ts) <- .: InferQueryResult
   type StripPrefixes<Q extends string> = TrimLeft<Uppercase<Q>> extends `PREFIX${string}>${infer Rest}` ? StripPrefixes<Rest> : Q;
 TrimLeft (lib/types.d.ts) <- .: InferQueryResult
   type TrimLeft<S extends string> = S extends ` ${infer R}` ? TrimLeft<R> : S extends `\n${infer R}` ? TrimLeft<R> : S extends `\t${infer R}` ? TrimLeft<R> : S extends `\r${infer R}` ? TrimLeft<R> : S;
+URIBrand (lib/types.d.ts) <- .: URI
+  declare const URIBrand: unique symbol;
