@@ -980,6 +980,25 @@ describe("serve — over a socket", () => {
     expect(stderr).toMatch(/warning: listening on 0\.0\.0\.0.*docs\.internal/);
   }, 60_000);
 
+  it("exits 3 with the build recovery when the pack's data is ruined, and serves after that build", async () => {
+    const root = pkg({
+      "definitions/ruined.ttl":
+        "<https://example.com/Ruined> a <http://www.w3.org/2002/07/owl#Class> .",
+    });
+    const { cwd, dir } = await builtProject(root);
+    writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+
+    const result = runCli(["serve", "--port", "0"], { cwd });
+
+    expect(result.exitCode).toBe(3);
+    expect(result.stderr).toContain("corrupt data cache");
+    expect(result.stderr).toContain("sources update");
+    // The recovery it names works: the build writes the data again.
+    const rebuilt = await builtProject(root);
+    expect(rebuilt.dir).toBe(dir);
+    await expect(openPack(dir)).resolves.toBeDefined();
+  }, 60_000);
+
   it("exits 3 with the build recovery when the store is not built", () => {
     const cwd = temp("cold");
     writeFileSync(

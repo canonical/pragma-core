@@ -20,6 +20,7 @@ import { successEnvelope } from "../../kernel/render/envelope.js";
 import type { PragmaRuntime } from "../../kernel/runtime/index.js";
 import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
 import { activePackPath } from "../../kernel/runtime/paths.js";
+import { storeUnavailable } from "../../kernel/runtime/storeReadiness.js";
 import {
   DEFAULT_HOSTNAME,
   DEFAULT_PORT,
@@ -211,9 +212,9 @@ export async function runServe(
     await pool.ready;
   } catch {
     await pool.close();
-    throw PragmaError.storeUnavailable(
-      "The store cannot be opened; the reason is above.",
-    );
+    // A pack a worker refuses is discarded where it is refused, so the
+    // build this recovery names writes it again.
+    throw storeUnavailable("The store cannot be opened; the reason is above");
   }
   const hosts = allowedHosts(options);
   const handler = createServeHandler(
