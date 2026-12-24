@@ -48,7 +48,7 @@ Open `http://localhost:4000` and GraphiQL is talking to your ontology.
 
 ## What gets generated
 
-Everything below is the compiler's actual output for this input — it is the `sdl` that `compile` returns.
+Below are a small input and the schema that `compile` returns for it as `sdl`, shortened for reading.
 
 Given a small ontology and some data:
 
@@ -79,7 +79,7 @@ lib:dune a lib:Book ;
 lib:herbert a lib:Author ; lib:name "Frank Herbert" .
 ```
 
-the compiler emits the following (fields lightly reordered for reading, Relay boilerplate and the TBox types elided — `sdl` holds the full text):
+the compiler emits the following. Fields are reordered for reading, and the comments beside them are this page's. Left out are the descriptions, the connection, edge and `PageInfo` types, and the types behind `ontologies`, `_meta.type`, `_meta.fields`, `_meta.slots` and `validation`; `sdl` holds the full text:
 
 ```graphql
 # ke-graphql · canonical SDL
@@ -104,6 +104,8 @@ type EntityMeta {          # every generic answer lives here, off the data surfa
   type: OntologyClass!
   field(name: String!): ClassProperty
   fields: [ClassProperty!]!
+  slots: EntitySlots!                    # the same eight questions, answered for every node
+  violations(severity: Severity): [ValidationResult!]  # null when the store does not validate itself
 }
 
 interface Work implements Node {
@@ -122,6 +124,14 @@ type Book implements Node & Work {
   inPrint: Boolean         # data stores "true" as a string — the resolver coerces
   authors(first: Int, after: String, last: Int, before: String): AuthorConnection!
   reviews: [Review!]!      # plain list — Review instances are blank nodes
+}
+
+type Film implements Node & Work {
+  uri: ID!
+  _meta: EntityMeta!
+  title: String
+  authors(first: Int, after: String, last: Int, before: String): AuthorConnection!
+  reviews: [Review!]!
 }
 
 type Author implements Node {
@@ -149,6 +159,8 @@ type Query {
   ontology(prefix: String!): Ontology
   ontologyClass(uri: String!): OntologyClass
   ontologyProperty(uri: String!): OntologyProperty
+  search(text: String!, first: Int, after: String, lang: String = "en"): NodeConnection!
+  validation: ValidationReport           # null when the store does not validate itself
 }
 ```
 
