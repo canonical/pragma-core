@@ -2,6 +2,9 @@ name = "ke-graphql-example"
 main = "worker.mjs"
 compatibility_date = "2026-06-01"
 
+[build]
+command = "node copy-engine.mjs"
+
 [[rules]]
 type = "Text"
 globs = ["**/*.ttl"]

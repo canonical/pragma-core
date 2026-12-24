@@ -8,12 +8,12 @@ answer before the TTL even finishes parsing.
 ```sh
 pragma graphql build --sdl schema.graphql --extraction extraction.json <ttl sources>
 cp <your graph>.ttl graph.ttl
-node copy-engine.mjs
 wrangler deploy
 ```
 
-`copy-engine.mjs` copies Oxigraph's WebAssembly to `oxigraph.wasm`, which the
-worker imports: run it again after each update of `@canonical/ke`.
+`wrangler.toml` runs `copy-engine.mjs` before each `wrangler dev` and
+`wrangler deploy`. It copies the WebAssembly of the Oxigraph version installed
+to `oxigraph.wasm`, which the worker imports, so the two always match.
 
 Constraints: paid plan recommended (the wasm is a few MB; free tier's
 compressed size limit is tight), 128 MB isolate memory (fine ≤ ~100k

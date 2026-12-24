@@ -105,7 +105,7 @@ const sources = [
 
 ## In a browser
 
-`startEngine()` of `@canonical/ke/web` starts the engine in a browser or a worker, from the WebAssembly the caller names. ke exports no copy of that file. Copy it from the Oxigraph version ke depends on, in a script that runs before the site is built or served, and again after each update of ke:
+`startEngine()` of `@canonical/ke/web` starts the engine in a browser or a worker, from the WebAssembly the caller names. ke exports no copy of that file. Copy it from the Oxigraph version installed beside ke, in a script that every build and every start of the site runs first. The file and the JavaScript that starts it must come from one version, and an install can move Oxigraph while ke stays the same, so a copy made once and kept can stop matching:
 
 ```javascript
 import { copyFileSync } from "node:fs";

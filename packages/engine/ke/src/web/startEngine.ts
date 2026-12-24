@@ -19,8 +19,8 @@ let started: Promise<Engine> | undefined;
  * started: neither reads its argument. A start that fails leaves no engine,
  * so the next call starts again with its own argument.
  *
- * @param input - Oxigraph's `web_bg.wasm`, of the version this package
- *   depends on: its address, a request for it, the answer that holds it, its
+ * @param input - Oxigraph's `web_bg.wasm`, of the version installed
+ *   beside this package: its address, a request for it, the answer that holds it, its
  *   bytes, or the module compiled from them. An answer served as
  *   `application/wasm` is compiled while it arrives.
  * @returns The engine, for `createStore({ engine })`.
