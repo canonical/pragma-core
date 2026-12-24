@@ -346,7 +346,7 @@ One SHACL validation result: a constraint a focus node fails. The same result is
 """
 type ValidationResult {
   """
-  The result's IRI in the store's validation graph: stable across reloads, and the cursor that pages it.
+  The result's IRI in the store's validation graph: the same in every store made from the same data, and the cursor that pages it.
   """
   id: ID!
 

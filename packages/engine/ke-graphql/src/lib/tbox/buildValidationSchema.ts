@@ -253,7 +253,7 @@ export default function buildValidationSchema(
       id: {
         type: new GraphQLNonNull(GraphQLID),
         description:
-          "The result's IRI in the store's validation graph: stable across reloads, and the cursor that pages it.",
+          "The result's IRI in the store's validation graph: the same in every store made from the same data, and the cursor that pages it.",
         resolve: (e) => e.uri,
       },
       focus: {
