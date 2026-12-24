@@ -19,17 +19,47 @@ import {
   DOCUMENTS_TTL,
 } from "../index.js";
 
+// Two fragments for each document: graphql delivers the three titles in a
+// payload that announces another one, then the authors.
+const TWO_FRAGMENTS = `{
+  docs { edges { node {
+    uri
+    ... @defer(label: "title") { title }
+    ... @defer(label: "authors") { authors { edges { node { name } } } }
+  } } }
+}`;
+
+/** The pauses between an abort and the read that follows it. */
+const PAUSES = [
+  { pause: "no pause", wait: undefined },
+  {
+    pause: "five microtasks",
+    wait: async () => {
+      for (let turn = 0; turn < 5; turn += 1) {
+        await Promise.resolve();
+      }
+    },
+  },
+  {
+    pause: "a turn of the event loop",
+    wait: () => new Promise<void>((resolve) => setImmediate(resolve)),
+  },
+];
+
 describe("the payloads for Relay of an operation that is aborted", () => {
   /**
    * Reads the payloads as a consumer does, noting for each whether the signal
-   * had aborted when it arrived. `abortAtLoad` and `abortAtPayload` are the two
-   * places a test aborts from.
+   * had aborted when it arrived. `abortAtLoad`, `abortBeforeRead` and
+   * `abortAtPayload` are the places a test aborts from; `wait` is what the
+   * consumer awaits between the abort and its next read.
    */
   const consume = async (options: {
     source?: string;
     abortBeforeCall?: boolean;
     abortAtLoad?: number;
+    abortBeforeRead?: boolean;
     abortAtPayload?: number;
+    wait?: () => Promise<void>;
   }) => {
     const { store, api } = await bootStore(DOCUMENTS_TTL, {
       incremental: true,
@@ -52,10 +82,15 @@ describe("the payloads for Relay of an operation that is aborted", () => {
         contextValue: context,
         abortSignal: controller.signal,
       });
+      if (options.abortBeforeRead) {
+        controller.abort();
+        await options.wait?.();
+      }
       for await (const _payload of adaptToRelayPayloads(execution)) {
         arrivedAfterAbort.push(controller.signal.aborted);
         if (arrivedAfterAbort.length === options.abortAtPayload) {
           controller.abort();
+          await options.wait?.();
         }
       }
     } catch (caught) {
@@ -107,14 +142,73 @@ describe("the payloads for Relay of an operation that is aborted", () => {
     },
   );
 
-  it("yields nothing after the initial payload when the consumer aborts on it", async () => {
-    const { controller, arrivedAfterAbort, error } = await consume({
-      abortAtPayload: 1,
-    });
+  describe.each(PAUSES)(
+    "when the consumer reads on after $pause",
+    ({ wait }) => {
+      it.each([
+        { operation: "plain", source: DOCUMENTS_QUERY },
+        { operation: "deferred", source: DOCUMENTS_DEFERRED_QUERY },
+      ])(
+        "yields nothing for a $operation operation whose signal aborts before the first read",
+        async ({ source }) => {
+          const { controller, arrivedAfterAbort, error } = await consume({
+            source,
+            abortBeforeRead: true,
+            wait,
+          });
 
-    expect(error).toBe(controller.signal.reason);
-    expect(arrivedAfterAbort).toEqual([false]);
-  });
+          expect(error).toBe(controller.signal.reason);
+          expect(arrivedAfterAbort).toEqual([]);
+        },
+      );
+
+      it("yields nothing after the initial payload it aborted on", async () => {
+        const { controller, arrivedAfterAbort, error } = await consume({
+          abortAtPayload: 1,
+          wait,
+        });
+
+        expect(error).toBe(controller.signal.reason);
+        expect(arrivedAfterAbort).toEqual([false]);
+      });
+
+      // The second payload for Relay is the first of the three titles that one
+      // graphql payload carries, with the authors still to come.
+      it("yields nothing more of a graphql payload that is not the last", async () => {
+        const { controller, arrivedAfterAbort, error } = await consume({
+          source: TWO_FRAGMENTS,
+          abortAtPayload: 2,
+          wait,
+        });
+
+        expect(error).toBe(controller.signal.reason);
+        expect(arrivedAfterAbort).toEqual([false, false]);
+      });
+
+      // The last payload of graphql carries two fragments, which translate
+      // into the third and the fourth payload for Relay.
+      it("yields nothing more of the last graphql payload", async () => {
+        const { controller, arrivedAfterAbort, error } = await consume({
+          abortAtPayload: 3,
+          wait,
+        });
+
+        expect(error).toBe(controller.signal.reason);
+        expect(arrivedAfterAbort).toEqual([false, false, false]);
+      });
+
+      it("ends without an error when it aborted on the last payload", async () => {
+        const { controller, arrivedAfterAbort, error } = await consume({
+          abortAtPayload: 4,
+          wait,
+        });
+
+        expect(controller.signal.aborted).toBe(true);
+        expect(error).toBeUndefined();
+        expect(arrivedAfterAbort).toEqual([false, false, false, false]);
+      });
+    },
+  );
 
   it("yields nothing after the initial payload when a deferred load aborts", async () => {
     const { controller, arrivedAfterAbort, error } = await consume({
@@ -123,19 +217,5 @@ describe("the payloads for Relay of an operation that is aborted", () => {
 
     expect(error).toBe(controller.signal.reason);
     expect(arrivedAfterAbort).toEqual([false]);
-  });
-
-  // The last payload of graphql carries two fragments, which translate into
-  // the third and the fourth payload for Relay. Aborting on the third leaves
-  // the fourth already translated: nothing is read from graphql any more, so
-  // nothing rejects, and a consumer that keeps reading receives it.
-  it("still yields a payload translated from the same graphql payload as the one the consumer aborted on", async () => {
-    const { controller, arrivedAfterAbort, error } = await consume({
-      abortAtPayload: 3,
-    });
-
-    expect(controller.signal.aborted).toBe(true);
-    expect(error).toBeUndefined();
-    expect(arrivedAfterAbort).toEqual([false, false, false, true]);
   });
 });

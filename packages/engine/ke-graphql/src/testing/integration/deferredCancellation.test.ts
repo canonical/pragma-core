@@ -44,7 +44,7 @@ describe("a deferred operation aborted after its initial result", () => {
     return { controller, counted, execution };
   };
 
-  it("rejects the next read of the stream with the reason, then ends the stream", async () => {
+  it("rejects a read made at once with the reason, then ends the stream", async () => {
     const { controller, execution } = await start();
     expect(execution.initialResult.hasNext).toBe(true);
     controller.abort();
@@ -57,6 +57,20 @@ describe("a deferred operation aborted after its initial result", () => {
       done: true,
       value: undefined,
     });
+  });
+
+  // graphql delivers the rejection to the reads it holds when it aborts. One
+  // made later finds the stream ended, as after a complete execution: only
+  // the signal tells the two apart.
+  it("ends the stream without a rejection for a read made later", async () => {
+    const { controller, execution } = await start();
+    controller.abort();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const read = await execution.subsequentResults.next();
+
+    expect(read).toEqual({ done: true, value: undefined });
+    expect(controller.signal.aborted).toBe(true);
   });
 
   it("rejects the read that was waiting when a deferred load aborts", async () => {

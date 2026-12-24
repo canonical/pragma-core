@@ -31,10 +31,6 @@ export default function createFetch(
           abortSignal: controller.signal,
         });
         for await (const payload of adaptToRelayPayloads(result)) {
-          // A payload already translated is still yielded after an abort.
-          if (controller.signal.aborted) {
-            return;
-          }
           // Relay's response type does not accept a payload as it is typed
           // here: this cast is the application's statement that it does.
           sink.next(payload as GraphQLResponse);
