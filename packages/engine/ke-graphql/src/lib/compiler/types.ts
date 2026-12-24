@@ -179,15 +179,17 @@ export type SchemaExtensionsInput =
       iface(name: string): import("graphql").GraphQLInterfaceType | undefined;
     }) => SchemaExtensions);
 
-/** Options accepted by the compile entry points. */
-export interface CompileOptions {
+/**
+ * The options that shape the schema or its printed SDL. They are plain data:
+ * an extraction artifact can hold every one of them.
+ */
+export interface SchemaOptions {
   /**
    * @deprecated Prefer the `graphql:` annotations on the ontology terms
    * (see CustomMapping). Kept working; a key shadowing an annotation with
    * a different value wins with an A005 warning.
    */
   mappings?: CustomMappings;
-  extensions?: SchemaExtensionsInput;
   /**
    * Wire the Relay conventions: Node membership, the injected uri + _meta
    * structural fields, connections, and the root node/lookup/listing query
@@ -235,6 +237,20 @@ export interface CompileOptions {
    * identically. Kept working, and collision-correct, for the migration.
    */
   standardVocabFields?: Record<string, Record<string, string>>;
+}
+
+/**
+ * The options of a running schema: functions, and settings that change no
+ * type and no field.
+ */
+export interface RuntimeOptions {
+  /**
+   * Fields the consumer adds to the generated types. They do shape the
+   * schema, but they hold resolvers and graphql type objects, which are not
+   * data: an extraction artifact never holds them, and they are passed again
+   * at every boot.
+   */
+  extensions?: SchemaExtensionsInput;
   /** Resolver-time warnings (coercion failures). Default: console.warn, deduplicated. */
   onRuntimeWarning?: RuntimeWarningHandler;
   /**
@@ -252,6 +268,9 @@ export interface CompileOptions {
    */
   processCacheSize?: number;
 }
+
+/** Options accepted by `compile`: those that shape the schema and those of its run. */
+export type CompileOptions = SchemaOptions & RuntimeOptions;
 
 /** Everything a successful compilation produces: schema, SDL, IR, context factory. */
 export interface CompilerResult {
