@@ -1,11 +1,8 @@
 import {
-  cpSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,33 +10,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import readPublicSurface from "./readPublicSurface.js";
+import copyPackage from "./testing/copyPackage.js";
+import readSurfaceState from "./testing/readSurfaceState.js";
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** A copy of what the command reads of this package, removed after the test. */
 let copy: string;
 
-/** Every file under `surface/` of this package, with its size and write time. */
-function recordedState(): string[] {
-  const surfaceDir = join(packageDir, "surface");
-  return readdirSync(surfaceDir).map((name) => {
-    const { size, mtimeMs } = statSync(join(surfaceDir, name));
-    return `${name} ${size} ${mtimeMs}`;
-  });
-}
-
 beforeEach(() => {
   copy = mkdtempSync(join(tmpdir(), "record-public-surface-"));
-  for (const name of [
-    "package.json",
-    "tsconfig.json",
-    "tsconfig.build.json",
-    "src",
-    "surface",
-  ]) {
-    cpSync(join(packageDir, name), join(copy, name), { recursive: true });
-  }
-  symlinkSync(join(packageDir, "node_modules"), join(copy, "node_modules"));
+  copyPackage(packageDir, copy);
 });
 
 afterEach(() => {
@@ -55,7 +36,7 @@ describe("recordPublicSurface", { timeout: 60_000 }, () => {
     rmSync(join(surfaceDir, "root.txt"));
     writeFileSync(join(surfaceDir, "http.txt"), "out of date\n");
     writeFileSync(join(surfaceDir, "gone.txt"), "left behind\n");
-    const before = recordedState();
+    const before = readSurfaceState(packageDir);
     vi.spyOn(process, "cwd").mockReturnValue(copy);
 
     await import("./recordPublicSurface.js");
@@ -65,6 +46,6 @@ describe("recordPublicSurface", { timeout: 60_000 }, () => {
     for (const [fileName, text] of expected) {
       expect(readFileSync(join(surfaceDir, fileName), "utf8")).toBe(text);
     }
-    expect(recordedState()).toEqual(before);
+    expect(readSurfaceState(packageDir)).toEqual(before);
   });
 });
