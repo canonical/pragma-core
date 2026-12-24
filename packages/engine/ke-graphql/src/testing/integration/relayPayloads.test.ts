@@ -1,9 +1,8 @@
 // =============================================================================
 // The payloads Relay's network layer receives, through a compiled schema and
 // a live store: how many payloads a plain operation and a deferred one yield,
-// what each one carries,
-// and that every payload is plain data, which a clone or a message to another
-// thread leaves unchanged.
+// what each one carries, and that every payload is plain data, which a clone or
+// a message to another thread leaves unchanged.
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
@@ -18,7 +17,11 @@ import type { CompilerContext } from "../../lib/shared/index.js";
 import {
   assertData,
   assertPresent,
+  bootStore,
+  DOCUMENTS_DEFERRED_QUERY,
+  DOCUMENTS_TTL,
   DS_REALISTIC_TTL,
+  nodesOf,
   PREFIXES,
 } from "../index.js";
 
@@ -87,11 +90,12 @@ afterAll(() => cleanup());
 const collectPayloads = async (
   api: CompilerResult,
   source: string,
+  contextValue: CompilerContext = context(),
 ): Promise<RelayLegacyPayload[]> => {
   const result = await executeLocal({
     schema: api.schema,
     source,
-    contextValue: context(),
+    contextValue,
   });
   const payloads: RelayLegacyPayload[] = [];
   for await (const payload of adaptToRelayPayloads(result)) {
@@ -158,13 +162,14 @@ describe.each([
   { schema: "without @defer", api: () => plain },
   { schema: "with @defer", api: () => incremental },
 ])("a plain operation, for Relay (schema compiled $schema)", ({ api }) => {
-  it("yields exactly one payload for a list query, with its data and nothing else", async () => {
+  it("yields exactly one payload for a list query, with its data and the final mark", async () => {
     const payloads = await collectPayloads(api(), LIST);
 
     expect(payloads).toHaveLength(1);
     const payload = payloads[0];
     assertPresent(payload, "the payload");
-    expect(Object.keys(payload)).toEqual(["data"]);
+    expect(Object.keys(payload)).toEqual(["data", "extensions"]);
+    expect(payload.extensions).toEqual({ is_final: true });
     expect(payload.data).toEqual({
       components: {
         edges: [
@@ -203,6 +208,7 @@ describe.each([
             path: ["component", "subcomponents"],
           },
         ],
+        extensions: { is_final: true },
       },
     ]);
     expectPlainData(payloads);
@@ -214,7 +220,7 @@ describe.each([
     expect(payloads).toHaveLength(1);
     const payload = payloads[0];
     assertPresent(payload, "the payload");
-    expect(Object.keys(payload)).toEqual(["errors"]);
+    expect(Object.keys(payload)).toEqual(["errors", "extensions"]);
     expect(payload.errors).toEqual([
       {
         message: "Syntax Error: Expected Name, found <EOF>.",
@@ -262,6 +268,31 @@ describe("a deferred fragment, for Relay", () => {
       },
     ]);
     expect(payloads.at(-1)?.extensions?.is_final).toBe(true);
+    expectPlainData(payloads);
+  });
+});
+
+describe("a deferred operation over a store that enforces its shapes, for Relay", () => {
+  it("yields one final payload that holds the deferred data", async () => {
+    const { store, api } = await bootStore(DOCUMENTS_TTL, {
+      incremental: true,
+      validation: "enforce",
+    });
+
+    const payloads = await collectPayloads(
+      api,
+      DOCUMENTS_DEFERRED_QUERY,
+      api.createContext(store),
+    );
+
+    expect(payloads).toHaveLength(1);
+    const payload = payloads[0];
+    assertPresent(payload, "the payload");
+    expect(payload.path).toBeUndefined();
+    expect(payload.extensions).toEqual({ is_final: true });
+    expect(
+      nodesOf<{ title: string }>(payload.data?.docs).map(({ title }) => title),
+    ).toEqual(["One", "Two", "Three"]);
     expectPlainData(payloads);
   });
 });

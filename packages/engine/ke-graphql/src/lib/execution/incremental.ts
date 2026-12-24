@@ -288,10 +288,10 @@ const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
  * layer consumes (its legacy shape).
  *
  * A plain result yields exactly one payload: its `data` when it has one, its
- * errors when it has some, its `extensions` when it has them, and no `path`
- * and no `is_final`. An incremental result yields several: the initial
- * payload, then one payload per deferred fragment / streamed item with
- * path + label, and is_final on the last payload.
+ * errors when it has some, its `extensions`, and no `path`. An incremental
+ * result yields several: the initial payload, then one payload per deferred
+ * fragment / streamed item with path + label. The last payload, and so the
+ * only one of a plain result, has `is_final` in its extensions.
  *
  * The payloads are plain data: each `GraphQLError` is yielded as the object
  * its `toJSON()` returns, so a payload survives `structuredClone` and
@@ -319,7 +319,9 @@ export async function* adaptToRelayPayloads(
       ...(result.errors?.length
         ? { errors: toPlainErrors(result.errors) }
         : {}),
-      ...(result.extensions ? { extensions: result.extensions } : {}),
+      // Relay reads a deferred fragment out of this payload only when it is
+      // final: a store that enforces its shapes answers @defer in one result.
+      extensions: { ...result.extensions, is_final: true },
     };
     return;
   }
