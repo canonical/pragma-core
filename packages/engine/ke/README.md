@@ -429,7 +429,7 @@ ORDER BY ?shape ?component
 
 | Aspect | Detail |
 |--------|--------|
-| Test files | 60 (unit + integration) |
+| Test files | 62 (unit + integration) |
 | Environment | Node (vitest) |
 | Coverage | 100% enforced (statements, branches, functions, lines) |
 | Posture | Enforced |
@@ -595,6 +595,8 @@ bun run record:surface  # re-records surface/ from the sources
 `surface/augmentations.txt` lists each `declare module "…"` and `declare global` block of a declaration file that an entry loads, with the text of the block. Such a block changes types outside this package for whoever imports the entry: `@canonical/ke/testing` adds the signatures of its matchers to `vitest` this way.
 
 The scripts are in `scripts/`: `readPublicSurface.ts` reads the surface, `checkPublicSurface.ts` compares it, `recordPublicSurface.ts` writes it. They read the declarations through the compiler's programmatic entry points, which TypeScript 7 publishes only as `typescript/unstable/*`, so a compiler update can require a change to them. `@canonical/ke-graphql` runs the same scripts on itself.
+
+`readEntryModules.ts` reads the modules an entry runs, from JavaScript the compiler emits for the purpose. A test uses it to hold that `@canonical/ke` and `@canonical/ke/http` import nothing from outside the package and do not use Node's `process`, and that `@canonical/ke/web` adds only Oxigraph's build for the web.
 
 ## Licence
 

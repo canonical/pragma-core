@@ -43,3 +43,13 @@ export interface Augmentation {
   label: string;
   declaration: Node;
 }
+
+/** A module that an entry of the package runs, as the compiler emits it. */
+export interface EntryModule {
+  /** Its path under the `outDir` of the build, with `/` between its parts. */
+  path: string;
+  /** Its JavaScript, without comments. */
+  text: string;
+  /** The specifiers it imports, statically or with `import()`. */
+  specifiers: string[];
+}
