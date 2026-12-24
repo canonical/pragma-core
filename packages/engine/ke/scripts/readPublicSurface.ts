@@ -265,7 +265,7 @@ async function findUnexported(
         written.flags & SymbolFlags.Alias
           ? await checker.getAliasedSymbol(written)
           : written;
-      const declaredAt = (await symbol.declarations[0]?.resolve()) as
+      const declaredAt = (await symbol.declarations.at(0)?.resolve()) as
         | Node
         | undefined;
       // A whole module (`import * as ns`) is not a type: the next part of
