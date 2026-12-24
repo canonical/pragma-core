@@ -1,12 +1,10 @@
 import {
   appendFileSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import readPublicSurface from "./readPublicSurface.js";
+import copyPackage from "./testing/copyPackage.js";
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -22,23 +21,15 @@ let workDir: string;
 /** The directory the reader is given as the system's temporary directory. */
 let emitRoot: string;
 
-/** Copies what the reader reads of this package to a directory of its own. */
-function copyPackage(): string {
+/** Copies this package to a directory of its own under `workDir`. */
+function copyThisPackage(): string {
   const copy = join(workDir, "package");
-  for (const name of [
-    "package.json",
-    "tsconfig.json",
-    "tsconfig.build.json",
-    "src",
-  ]) {
-    cpSync(join(packageDir, name), join(copy, name), { recursive: true });
-  }
-  symlinkSync(join(packageDir, "node_modules"), join(copy, "node_modules"));
+  copyPackage(packageDir, copy);
   return copy;
 }
 
-/** The exported names an entry file lists, with their `type ` marks. */
-function namesIn(text: string | undefined): string[] {
+/** Lists the exported names of an entry file, with their `type ` marks. */
+function listNames(text: string | undefined): string[] {
   return (text ?? "").split("\n").filter((line) => /^\S/.test(line));
 }
 
@@ -71,7 +62,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
       expect(text === "" || text.endsWith("\n")).toBe(true);
     }
     for (const fileName of expected) {
-      const names = namesIn(surface.get(fileName));
+      const names = listNames(surface.get(fileName));
       expect(names.length).toBeGreaterThan(0);
       expect(names).toEqual(
         [...names].sort((a, b) =>
@@ -82,7 +73,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
   });
 
   it("names a deeper entry with dots and lists each declaration of a name", async () => {
-    const copy = copyPackage();
+    const copy = copyThisPackage();
     const manifest = JSON.parse(
       readFileSync(join(copy, "package.json"), "utf8"),
     );
@@ -123,7 +114,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
   });
 
   it("marks a name whose re-export or import carries `type`", async () => {
-    const copy = copyPackage();
+    const copy = copyThisPackage();
     // Re-exporting a type-only import without `export type` compiles only
     // when `verbatimModuleSyntax` is off.
     const buildConfig = JSON.parse(
@@ -164,7 +155,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
       'import type { Unmarked as Local } from "./marks.js";\nexport type Unmarked = Local;\n',
     );
 
-    const names = namesIn((await readPublicSurface(copy)).get("root.txt"));
+    const names = listNames((await readPublicSurface(copy)).get("root.txt"));
 
     expect(names).toEqual(
       expect.arrayContaining([
@@ -179,7 +170,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
   });
 
   it("lists the types an exported declaration names and no entry exports", async () => {
-    const copy = copyPackage();
+    const copy = copyThisPackage();
     writeFileSync(
       join(copy, "src", "hidden.ts"),
       [
@@ -232,7 +223,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
   });
 
   it("rejects with the compiler's output when the sources do not compile", async () => {
-    const copy = copyPackage();
+    const copy = copyThisPackage();
     writeFileSync(
       join(copy, "src", "broken.ts"),
       'export const broken: number = "text";\n',
@@ -244,7 +235,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
   });
 
   it("rejects, naming the export, when a name comes from another package", async () => {
-    const copy = copyPackage();
+    const copy = copyThisPackage();
     appendFileSync(
       join(copy, "src", "index.ts"),
       '\nexport type { Mock as FromOutside } from "vitest";\n',
@@ -256,7 +247,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
   });
 
   it("rejects, naming the entry, when its types path is not an emitted module", async () => {
-    const copy = copyPackage();
+    const copy = copyThisPackage();
     const manifest = JSON.parse(
       readFileSync(join(copy, "package.json"), "utf8"),
     );
@@ -272,7 +263,7 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
     await readPublicSurface(packageDir);
     expect(readdirSync(emitRoot)).toEqual([]);
 
-    const copy = copyPackage();
+    const copy = copyThisPackage();
     writeFileSync(join(copy, "src", "broken.ts"), "export const broken = ;\n");
     await expect(readPublicSurface(copy)).rejects.toThrow();
     expect(readdirSync(emitRoot)).toEqual([]);
