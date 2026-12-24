@@ -1,4 +1,4 @@
-import type { Plugin, PrefixMap, Store } from "../lib/types.js";
+import type { PrefixMap, Store } from "../lib/types.js";
 
 /**
  * A named graph source: TTL content assigned to a specific graph URI.
@@ -27,14 +27,8 @@ export interface TestStoreOptions {
    */
   graphs?: GraphSource[];
 
-  /** Plugins to register. */
-  plugins?: Plugin<unknown>[];
-
   /** Prefix map to register. */
   prefixes?: PrefixMap;
-
-  /** Whether to enable caching. */
-  cache?: boolean;
 }
 
 /**

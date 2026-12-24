@@ -196,8 +196,6 @@ describe("createSparqlHandler", () => {
         throw "string error";
       },
       prefixes: {},
-      api: () => undefined,
-      reload: async () => {},
       dump: () => "",
       dispose: () => {},
     };

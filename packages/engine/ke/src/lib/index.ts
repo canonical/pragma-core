@@ -1,7 +1,6 @@
 export { DEFINITIONS_GRAPH } from "./constants.js";
 export { default as createNamespace } from "./createNamespace.js";
 export { default as createStore } from "./createStore.js";
-export { default as definePlugin } from "./definePlugin.js";
 export { describeValidationResult, VALIDATION_GRAPH } from "./shacl/index.js";
 export {
   escapeSparqlURI,
@@ -18,14 +17,10 @@ export type {
   GraphName,
   InferQueryResult,
   InlineSource,
-  Plugin,
-  PluginContext,
   PrefixMap,
   PropertyGroupDescription,
   Quad,
   QueryResult,
-  ReloadOptions,
-  ResolvedSource,
   ResultDescription,
   SelectResult,
   ShaclPath,

@@ -8,7 +8,6 @@
  *
  * A source is Turtle, N-Triples or RDF/XML, none of which can name a graph,
  * so a data file never writes into this graph: only a source the store's
- * configuration loads into it does, or a plugin through `ctx.load` (with
- * this `graph`) or `ctx.update`.
+ * configuration loads into it does, or a dump that holds quads in it.
  */
 export const DEFINITIONS_GRAPH = "urn:ke:definitions";

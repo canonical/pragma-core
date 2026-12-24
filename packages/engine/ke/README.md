@@ -162,52 +162,6 @@ const query = sparql`SELECT ?name WHERE { ?c ${rdf("type")} ${ds("UIBlock")} ; $
 // → SELECT ?name WHERE { ?c <http://www.w3.org/.../type> <https://ds.../UIBlock> ; <https://ds.../name> ?name }
 ```
 
-## Plugins
-
-The store lifecycle is extensible through plugins. Three hooks, called in array order:
-
-```typescript
-import { createStore, definePlugin } from "@canonical/ke";
-
-const logger = definePlugin({
-  name: "logger",
-  onLoad(source) {
-    console.log(`Loading: ${source.path} (${source.format})`);
-  },
-  onQuery(sparql) {
-    console.log(`Query: ${sparql.slice(0, 80)}...`);
-    // Return a string to rewrite the query, or void to pass through
-  },
-  onResult(result) {
-    console.log(`Result: ${result.type}`);
-    // Return a modified result, or void to pass through
-  },
-});
-
-const store = await createStore({
-  sources: ["./data.ttl"],
-  plugins: [logger],
-});
-```
-
-## Cache
-
-Parsing large TTL datasets on every boot is slow. The cache option serialises the store to N-Quads after first load, bypassing source resolution and parsing on subsequent boots:
-
-```typescript
-const store = await createStore({
-  sources: ["./large-dataset/**/*.ttl"],
-  cache: "./.cache/ke-store.nq",
-});
-// First boot: resolves globs, reads files, parses TTL, writes cache
-// Subsequent boots: loads from cache (skips source resolution + parsing)
-
-// Force a full reload (bypasses cache)
-await store.reload({ force: true });
-```
-
-The cache is written atomically (temp file + rename) with a sha256 sidecar file (`${cache}.sha256`) beside it. On boot, a verified checksum lets the N-Quads load skip parser validation; a mismatched or missing sidecar falls back to strict parsing. The sidecar detects accidental corruption, not tampering — anything that can write the cache file can write a matching sidecar too. A cache whose checksum verifies may therefore contain IRIs strict parsing would reject; the sidecar's job is only to make the dumps ke itself wrote cheap to trust.
-
 ## Dump
 
 A store hands its content over as text, and another store is made from that text. `store.dump()` returns the quads as N-Quads, the format that keeps the named graphs; `createStore({ dump })` loads it before the sources:
@@ -222,7 +176,7 @@ const sha256 = createHash("sha256").update(nquads).digest("hex");
 const copy = await createStore({ sources: [], dump: { nquads, sha256 } });
 ```
 
-ke reads and writes no file for a dump: where the text lives is the caller's choice. The dump leaves the validation graph out, so a store made from it runs its own validation. Blank nodes get new labels at every load, so two dumps of the same data differ in those labels.
+ke reads and writes no file for a dump: where the text lives is the caller's choice. Parsing large Turtle datasets on every boot is slow, so a caller that boots often keeps the dump beside its sources and makes the store from it. The dump leaves out the validation report the store wrote, so a store made from it runs its own validation. Blank nodes get new labels at every load, so two dumps of the same data differ in those labels.
 
 A store holds terms the N-Quads parser refuses, such as an IRI that is not absolute, and its dump holds them too. When `sha256` is the SHA-256 of `nquads`, the text is proven to be the one that was hashed and is loaded without the parser's checks. With no checksum, or one that does not match, the text is parsed strictly, as a source is. A dump the parser refuses makes `createStore()` reject. The checksum detects accidental corruption, not tampering: anything that can change the text can change its checksum too.
 
@@ -328,7 +282,7 @@ The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 9
 
 ## Describing shapes
 
-`store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. A group, and a shape's `group`, is known by a stable identity: a named group's IRI, a blank group's `urn:ke:group:<digest>` (a digest of what it says, never its label in the store), and groups are listed named ones first by IRI, then blank ones by their labels and identities, so the same shapes describe the same way on every load. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity. Plugins reach it as `ctx.describeShapes()`.
+`store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. A group, and a shape's `group`, is known by a stable identity: a named group's IRI, a blank group's `urn:ke:group:<digest>` (a digest of what it says, never its label in the store), and groups are listed named ones first by IRI, then blank ones by their labels and identities, so the same shapes describe the same way on every load. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity.
 
 A shape's severity is its own: a property shape under a node shape with `sh:severity sh:Warning` is still at `sh:Violation` unless it says otherwise, as SHACL defines. Put `sh:severity` on each property shape you mean to soften.
 
@@ -341,7 +295,7 @@ A shape's severity is its own: a property shape under a node shape with `sh:seve
 | Mode | What the store does |
 |------|---------------------|
 | `"off"` (default) | Nothing. `store.validation` is undefined and the validation graph is empty. |
-| `"report"` | After every load and reload, once the plugins ran, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
+| `"report"` | When the store is made, once the dump and the sources are loaded, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
 | `"enforce"` | Validates exactly as `"report"` does, and declares that the data may be served only while the latest run completed with no result at `sh:Violation`. The store itself still answers every query and keeps its report, so what is broken stays readable; a consumer that serves the data reads `store.validationMode` and refuses to serve it while the run failed or has a violation. `@canonical/ke-graphql` does: it refuses every operation that reads the data, but the report, while the store does not conform. The mode promises only "no violation of the shapes loaded": it makes no field required and needs no particular graph. Warnings and infos never refuse. |
 
 A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. Only results at `sh:Violation` make data invalid, so read the severities to tell a broken graph from one that only has warnings.
@@ -349,9 +303,9 @@ A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there i
 The validation graph holds the run in the SHACL results vocabulary: one `sh:ValidationReport` (`urn:ke:validation#report`) with `sh:conforms` and one `sh:result` per result, each a `sh:ValidationResult` with `sh:focusNode`, `sh:resultPath`, `sh:value`, `sh:sourceShape`, `sh:sourceConstraint`, `sh:sourceConstraintComponent`, `sh:resultSeverity` and `sh:resultMessage`, plus `urn:ke:validation#shape`, the source shape's stable identity. A failed run carries `urn:ke:validation#error` on the report node instead of results. About nine triples per result.
 
 - **Where it lives.** The validation graph is part of the default graph, like every graph of the store, so a query reads results beside the data with or without `GRAPH <urn:ke:validation>`, and no other query pays for it. It also means a query over "everything" sees the report: `?x a ?class` counts `sh:ValidationReport` and `sh:ValidationResult`, and `COUNT(*)` counts its triples. To read the data only, exclude the graph on the subject you count, `FILTER NOT EXISTS { GRAPH <urn:ke:validation> { ?x ?anyP ?anyO } }`; the graph's name is exported as `VALIDATION_GRAPH`, and its subjects are IRIs under `urn:ke:validation#` plus the blank nodes of complex result paths. `store.size` does not count the report. A source may not load into the validation graph, and the engine only ever removes triples it wrote there.
-- **No run reads it.** A recorded run (at boot, at reload, on the cache path of reload) validates a newly built graph, which holds no report yet. `store.validate()`, with or without `shapes` or `focus`, takes the report's quads out of the store and puts the same quads back around the validation, which is synchronous: no other code, so no query, runs in between, and nothing can see the report missing. So no run ever sees a report as data, shapes, focus nodes or values, and two runs on the same data give the same results.
-- **When it changes.** Each run replaces the report in one synchronous step, so a query sees the old report or the new one, never a mix. A reload builds the new graph beside the one being served and swaps it in, with its plugin APIs and its run, in one synchronous step: until then every query reads the previous graph whole, with its report and `store.validation`; a reload that fails, or that a newer reload overtook, leaves them in place; the previous graph is then released, and the cache is written only for a graph that was swapped in. A context handed to a plugin follows the graph the store serves (a reload's own context reads the graph it builds until the reload is over), so it never reads a released graph. With validation off, the engine writes nothing. The cache file never holds a report.
-- **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI across reloads and while other results come and go; `ValidationResult.id` carries it. A shape's identity is its IRI, or for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents' identities, path, targets, constraints, messages and hints, each sorted: the same on every load whatever the order of the triples, and different as soon as anything the shape says changes. `sh:sourceShape` still points at the real node (a blank-node label is stable within one load only); group by `urn:ke:validation#shape` across loads.
+- **No run reads it.** The recorded run, when the store is made, validates a graph that holds no report yet. `store.validate()`, with or without `shapes` or `focus`, takes the report's quads out of the store and puts the same quads back around the validation, which is synchronous: no other code, so no query, runs in between, and nothing can see the report missing. So no run ever sees a report as data, shapes, focus nodes or values, and two runs on the same data give the same results.
+- **When it changes.** Never: the run is recorded once, when the store is made, and the store does not change afterwards. Data that changed is a new store, with its own run. With validation off, the engine writes nothing. A dump never holds the report.
+- **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI from one store to the next and while other results come and go; `ValidationResult.id` carries it. A shape's identity is its IRI, or for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents' identities, path, targets, constraints, messages and hints, each sorted: the same on every load whatever the order of the triples, and different as soon as anything the shape says changes. `sh:sourceShape` still points at the real node (a blank-node label is stable within one load only); group by `urn:ke:validation#shape` across loads.
 - **Messages.** `{$this}`, `{$value}`, `{$path}` and `{$<parameter>}` (as `{$minCount}`) in a `sh:message` are filled; a placeholder with no value is removed.
 - **Size.** There is no cap: the triples grow with the results, about nine each, and SPARQL pages them with `LIMIT` and `OFFSET`.
 
@@ -377,7 +331,7 @@ ORDER BY ?shape ?component
 
 | Aspect | Detail |
 |--------|--------|
-| Test files | 40 (unit + integration) |
+| Test files | 43 (unit + integration) |
 | Environment | Node (vitest) |
 | Coverage | 100% enforced (statements, branches, functions, lines) |
 | Posture | Enforced |
@@ -416,19 +370,18 @@ test("finds components", async () => {
 | `createStore(config)` | Create a store from TTL sources (sole entry point) |
 | `sparql\`...\`` | Tagged template for safe SPARQL construction |
 | `createNamespace(iri)` | Create a typed URI constructor |
-| `definePlugin(plugin)` | Define a plugin with type inference |
 | `escapeSparqlValue(v)` | Escape a value for SPARQL interpolation |
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
 | `markAsURI(str)` | Mark a string as a URI at runtime |
-| `store.dump()` | The store's quads as N-Quads, without the validation graph |
+| `store.dump()` | The store's quads as N-Quads, without its validation report |
 | `createStore({ dump })` | Make a store from a dump: `{ nquads, sha256? }` |
 | `store.validate(options)` | Validate the store against SHACL shapes |
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
 | `store.validation` | The latest recorded run, under `validation: "report"` or `"enforce"` |
-| `store.validationMode` | How the store validates itself (also on a plugin's context) |
+| `store.validationMode` | How the store validates itself |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
-| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A source is Turtle, N-Triples or RDF/XML, none of which names a graph, so data writes into it only through a source configured for it or a plugin's `ctx.load`/`ctx.update` |
+| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A source is Turtle, N-Triples or RDF/XML, none of which names a graph, so data writes into it only through a source configured for it or a dump that holds quads in it |
 
 ### Sub-path exports
 
@@ -440,7 +393,7 @@ test("finds components", async () => {
 
 ## Trade-offs
 
-ke uses Oxigraph compiled to WASM. This means the store runs anywhere JavaScript runs---Node, Bun, browsers---without native dependencies. The trade-off is a ~4MB WASM binary added to the bundle, and Oxigraph's SPARQL coverage, which implements SPARQL 1.1 Query but not SPARQL 1.1 Update (no INSERT/DELETE). Data mutation happens through `reload()`, not through SPARQL.
+ke uses Oxigraph compiled to WASM. This means the store runs anywhere JavaScript runs---Node, Bun, browsers---without native dependencies. The trade-off is a ~4MB WASM binary added to the bundle, and Oxigraph's SPARQL coverage, which implements SPARQL 1.1 Query but not SPARQL 1.1 Update (no INSERT/DELETE). A store does not change once it is made: different data is a different store.
 
 ## Licence
 

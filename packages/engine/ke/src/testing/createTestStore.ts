@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import createStore from "../lib/createStore.js";
-import type { SourceSpec, StoreConfig } from "../lib/types.js";
+import type { SourceSpec } from "../lib/types.js";
 import { PEOPLE_TTL } from "./fixtures.js";
 import type { TestStoreOptions, TestStoreResult } from "./types.js";
 
@@ -65,17 +65,7 @@ export default async function createTestStore(
     }
   }
 
-  const config: StoreConfig = {
-    sources,
-    plugins: options.plugins,
-    prefixes: options.prefixes,
-  };
-
-  if (options.cache) {
-    config.cache = join(tmpDir, ".cache.nq");
-  }
-
-  const store = await createStore(config);
+  const store = await createStore({ sources, prefixes: options.prefixes });
 
   const cleanup = () => {
     store.dispose();

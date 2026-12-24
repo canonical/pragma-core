@@ -4,7 +4,7 @@ import compilePath from "./compilePath.js";
 import { VALIDATION_RESULT } from "./constants.js";
 import formatTerm from "./formatTerm.js";
 
-/** A term as the digest reads it: a blank node is `_`, as its label changes on reload. */
+/** A term as the digest reads it: a blank node is `_`, as its label changes at every load. */
 const spell = (term: Term | undefined): string =>
   term === undefined
     ? ""
@@ -18,7 +18,7 @@ const spell = (term: Term | undefined): string =>
  * path, the component, the value, the source shape's stable identity, the
  * source constraint, the severity and the messages, with every blank node
  * read as `_`. The same data gives the same IRIs, and a result keeps its IRI
- * across reloads and while other results come and go. Results that differ
+ * from one store to the next and while other results come and go. Results that differ
  * only in blank nodes are numbered in report order.
  */
 export default function mintResultIds(
