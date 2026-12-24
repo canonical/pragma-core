@@ -8,8 +8,6 @@ import readPublicSurface from "./readPublicSurface.js";
  * `readPublicSurface`. It reads only: nothing is created, changed or removed
  * under `surface/`. The files are written by `bun run record:surface`.
  *
- * `@canonical/ke` and `@canonical/ke-graphql` each carry this same file.
- *
  * @param packageDir - Absolute path of the package directory.
  * @returns One message per problem: an expected file that is absent, a file
  *   whose text differs (with the first differing line), a file that

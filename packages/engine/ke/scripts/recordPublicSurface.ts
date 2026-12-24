@@ -4,8 +4,6 @@
  * `bun run record:surface`; it is the only thing that writes `surface/`. The
  * directory is replaced only after the surface was read, so a compile error
  * leaves the recorded files as they were.
- *
- * `@canonical/ke` and `@canonical/ke-graphql` each carry this same file.
  */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";

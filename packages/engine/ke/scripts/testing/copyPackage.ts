@@ -6,8 +6,6 @@ import { join } from "node:path";
  * `copyDir`: its manifest, its compiler configuration, `src/` and `surface/`.
  * `node_modules` is linked, not copied. The caller removes `copyDir`.
  *
- * `@canonical/ke` and `@canonical/ke-graphql` each carry this same file.
- *
  * @param packageDir - Absolute path of the package directory.
  * @param copyDir - Absolute path of the directory to fill; created when absent.
  */

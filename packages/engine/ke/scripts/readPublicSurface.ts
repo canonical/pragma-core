@@ -442,8 +442,6 @@ function renderUnexportedTypes(unexported: UnexportedType[]): string {
  * with an error naming `x`, but `export * from "<another package>"` exports
  * names that cannot be seen here, and they are not listed.
  *
- * `@canonical/ke` and `@canonical/ke-graphql` each carry this same file.
- *
  * @param packageDir - Absolute path of the package directory.
  * @returns File name to expected text, for every file of `surface/`.
  * @throws When `package.json` has no `exports` map, when
