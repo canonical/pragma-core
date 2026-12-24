@@ -1,0 +1,8 @@
+camelize
+  export declare const camelize: (name: string) => string;
+pluralize
+  export declare const pluralize: (name: string) => string;
+pluralizeSingular
+  export declare const pluralizeSingular: (name: string) => string;
+stripVerbPrefix
+  export declare const stripVerbPrefix: (name: string) => string;

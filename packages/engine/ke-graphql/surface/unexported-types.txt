@@ -1,0 +1,22 @@
+ClassRange (lib/shared/types.d.ts) <- .: RangeSpec
+ExecuteLocalArgs (lib/execution/incremental.d.ts) <- .: executeLocal
+ExtractStaticOptions (lib/execution/extractStatic.d.ts) <- .: extractStatic
+FieldTypeSpec (lib/shared/types.d.ts) <- .: MappedField
+GraphqlAnnotationRow (lib/shared/types.d.ts) <- .: RawExtraction
+GraphqlOverlay (lib/shared/types.d.ts) <- .: OntologyIR
+InitialIncrementalResult (lib/execution/types.d.ts) <- .: IncrementalResults
+MappedUnion (lib/shared/types.d.ts) <- .: MappedIR
+PropertyKind (lib/shared/types.d.ts) <- .: PropertyNode
+RawClass (lib/shared/types.d.ts) <- .: RawExtraction
+RawDatatype (lib/shared/types.d.ts) <- .: RawExtraction
+RawInverse (lib/shared/types.d.ts) <- .: RawExtraction
+RawProperty (lib/shared/types.d.ts) <- .: RawExtraction
+RawShaclConstraint (lib/shared/types.d.ts) <- .: RawExtraction
+RawShapeGroup (lib/shared/types.d.ts) <- .: RawExtraction
+RawText (lib/shared/types.d.ts) <- .: ShapeSpec
+RawUnion (lib/shared/types.d.ts) <- .: RawExtraction
+ScalarRange (lib/shared/types.d.ts) <- .: RangeSpec
+Sortable (lib/resolver/types.d.ts) <- .: connectionFromPage, toConnection
+SubsequentIncrementalResult (lib/execution/types.d.ts) <- .: IncrementalResults
+UnionRange (lib/shared/types.d.ts) <- .: RangeSpec
+UnknownRange (lib/shared/types.d.ts) <- .: RangeSpec

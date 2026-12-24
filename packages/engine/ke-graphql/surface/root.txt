@@ -1,0 +1,454 @@
+ARTIFACT_VERSION
+  export declare const ARTIFACT_VERSION = 4;
+type ClassNode
+  export interface ClassNode {
+      uri: string;
+      label: string;
+      assertedLabel?: string;
+      definition?: string;
+      namespace: string;
+      superclasses: readonly string[];
+      ancestors: readonly string[];
+      subclasses: readonly string[];
+      isAbstract: boolean;
+      embeddable: boolean;
+      ownProperties: readonly string[];
+      allProperties: readonly string[];
+  }
+CompilationError
+  export default class CompilationError extends Error {
+      readonly diagnostics: Diagnostic[];
+      constructor(diagnostics: Diagnostic[]);
+  }
+type CompileOptions
+  export interface CompileOptions {
+      mappings?: CustomMappings;
+      extensions?: SchemaExtensionsInput;
+      relay?: boolean;
+      incremental?: boolean;
+      nonNullOverrides?: NonNullOverrides;
+      mode?: ProjectionMode;
+      prefixing?: FieldPrefixing;
+      validationReport?: boolean;
+      provider?: string;
+      revision?: string;
+      standardVocabFields?: Record<string, Record<string, string>>;
+      onRuntimeWarning?: RuntimeWarningHandler;
+      loaderCache?: "request" | "process";
+      processCacheSize?: number;
+  }
+type CompileSource
+  export type CompileSource = Pick<Store, "query" | "describeShapes" | "prefixes">;
+type CompilerContext
+  export interface CompilerContext {
+      entityLoader: DataLoader<string, EntityValue | null>;
+      listLoader: DataLoader<string, string[]>;
+      inverseLoader: DataLoader<string, string[]>;
+      nameMap: NameMap;
+      namespaces: ReadonlyMap<string, NamespaceInfo>;
+      store: Store | Promise<Store>;
+      warn: RuntimeWarningHandler;
+      [key: string]: unknown;
+  }
+type CompilerResult
+  export interface CompilerResult {
+      schema: GraphQLSchema;
+      diagnostics: Diagnostic[];
+      nameMap: NameMap;
+      sdl: string;
+      mapped: MappedIR;
+      extraction: RawExtraction;
+      createContext(store: Store | Promise<Store>): CompilerContext;
+      clearLoaderCache(): void;
+  }
+type Connection
+  export interface Connection<T> {
+      edges: Array<{
+          node: T;
+          cursor: string;
+      }>;
+      pageInfo: {
+          hasNextPage: boolean;
+          hasPreviousPage: boolean;
+          startCursor: string | null;
+          endCursor: string | null;
+      };
+  }
+type ConnectionArgs
+  export interface ConnectionArgs {
+      first?: number | null;
+      after?: string | null;
+      last?: number | null;
+      before?: string | null;
+  }
+type ContextFactory
+  export interface ContextFactory {
+      (store: Store | Promise<Store>): CompilerContext;
+      clearCache(): void;
+  }
+type CustomMapping
+  export interface CustomMapping {
+      graphqlName?: string;
+      singular?: boolean;
+      abstract?: boolean;
+      embeddable?: boolean;
+      inverse?: {
+          graphqlName: string;
+      };
+  }
+type CustomMappings
+  export type CustomMappings = Record<string, CustomMapping>;
+DEFAULT_MAX_QUERY_DEPTH
+  export declare const DEFAULT_MAX_QUERY_DEPTH = 20;
+DEFAULT_MAX_SEARCHES
+  export declare const DEFAULT_MAX_SEARCHES = 1;
+DEFAULT_PAGE_SIZE
+  export declare const DEFAULT_PAGE_SIZE = 50;
+DEFAULT_PROCESS_CACHE_SIZE
+  export declare const DEFAULT_PROCESS_CACHE_SIZE = 10000;
+type Diagnostic
+  export interface Diagnostic {
+      severity: DiagnosticSeverity;
+      code: DiagnosticCode;
+      message: string;
+      source?: string;
+      phase: string;
+  }
+type DiagnosticCode
+  export type DiagnosticCode = "E001" | "A001" | "A002" | "A003" | "A004" | "A005" | "A006" | "A007" | "A008" | "A009" | "B001" | "B002" | "B003" | "B004" | "B005" | "V001" | "V002" | "V003" | "V004" | "V005" | "V006" | "V007" | "V008" | "V009" | "V010" | "V011" | "V012" | "V013" | "V014" | "V015" | "V016" | "V017" | "V018" | "V019" | "V020" | "V021" | "M001" | "M002" | "M003" | "M004" | "M005" | "M006" | "X002" | "X003" | "W001" | "C001" | "C002" | "C003";
+type DiagnosticSeverity
+  export type DiagnosticSeverity = "error" | "warning" | "info";
+type EntityValue
+  export interface EntityValue {
+      uri: string | null;
+      typename: string;
+      triples: TripleSet;
+  }
+type FieldPrefixing
+  export type FieldPrefixing = "none" | "all";
+GRAPHQL_TERMS
+  export declare const GRAPHQL_TERMS: {
+      readonly name: "https://pragma.canonical.com/graphql#name";
+      readonly singular: "https://pragma.canonical.com/graphql#singular";
+      readonly nonNull: "https://pragma.canonical.com/graphql#nonNull";
+      readonly abstract: "https://pragma.canonical.com/graphql#abstract";
+      readonly embeddable: "https://pragma.canonical.com/graphql#embeddable";
+      readonly inverse: "https://pragma.canonical.com/graphql#inverse";
+      readonly titleFrom: "https://pragma.canonical.com/graphql#titleFrom";
+      readonly labelFrom: "https://pragma.canonical.com/graphql#labelFrom";
+      readonly commentFrom: "https://pragma.canonical.com/graphql#commentFrom";
+      readonly definitionFrom: "https://pragma.canonical.com/graphql#definitionFrom";
+      readonly locationFrom: "https://pragma.canonical.com/graphql#locationFrom";
+      readonly parentFrom: "https://pragma.canonical.com/graphql#parentFrom";
+      readonly statusFrom: "https://pragma.canonical.com/graphql#statusFrom";
+      readonly versionFrom: "https://pragma.canonical.com/graphql#versionFrom";
+      readonly prefix: "https://pragma.canonical.com/graphql#prefix";
+      readonly expose: "https://pragma.canonical.com/graphql#expose";
+      readonly searchable: "https://pragma.canonical.com/graphql#searchable";
+  };
+type IncrementalResults
+  export interface IncrementalResults {
+      initialResult: InitialIncrementalResult;
+      subsequentResults: AsyncGenerator<SubsequentIncrementalResult, void, void>;
+  }
+type InstanceStats
+  export interface InstanceStats {
+      total: number;
+      named: number;
+  }
+type LocalExecutionResult
+  export type LocalExecutionResult = ExecutionResult | IncrementalResults;
+MAX_PAGE_SIZE
+  export declare const MAX_PAGE_SIZE = 100;
+type MappedField
+  export interface MappedField {
+      owlUri: string;
+      graphqlName: string;
+      type: FieldTypeSpec;
+      nullable: boolean;
+      list: boolean;
+      resolverTemplate: ResolverTemplate;
+      propertyUri: string;
+      inverseOf?: string;
+      shaclRequired: boolean;
+      nonNull: boolean;
+      description?: string;
+      lang?: boolean;
+  }
+type MappedIR
+  export interface MappedIR {
+      types: ReadonlyMap<string, MappedType>;
+      interfaces: ReadonlyMap<string, MappedInterface>;
+      unions: ReadonlyMap<string, MappedUnion>;
+      nameMap: NameMap;
+      namespaces: ReadonlyMap<string, NamespaceInfo>;
+      ir: OntologyIR;
+  }
+type MappedInterface
+  export interface MappedInterface {
+      owlUri: string;
+      graphqlName: string;
+      parentInterfaces: readonly string[];
+      fields: ReadonlyMap<string, MappedField>;
+  }
+type MappedType
+  export interface MappedType {
+      owlUri: string;
+      graphqlName: string;
+      interfaces: readonly string[];
+      fields: ReadonlyMap<string, MappedField>;
+      embeddable: boolean;
+      namespace: string;
+      pluralName: string;
+      singularName: string;
+  }
+type NameMap
+  export interface NameMap {
+      toGraphQL(uri: string): string | undefined;
+      toOWL(name: string): string | undefined;
+      entries(): Iterable<[string, string]>;
+  }
+type NamespaceInfo
+  export interface NamespaceInfo {
+      prefix: string;
+      uri: string;
+      classCount: number;
+      propertyCount: number;
+  }
+type NonNullOverrides
+  export type NonNullOverrides = Record<string, string[]>;
+type OntologyIR
+  export interface OntologyIR {
+      classes: ReadonlyMap<string, ClassNode>;
+      properties: ReadonlyMap<string, PropertyNode>;
+      namespaces: ReadonlyMap<string, NamespaceInfo>;
+      graphql: GraphqlOverlay;
+      extraction: RawExtraction;
+  }
+type PassResult
+  export interface PassResult<T> {
+      output: T;
+      diagnostics: Diagnostic[];
+  }
+type ProjectionMode
+  export type ProjectionMode = "auto" | "annotated" | "explicit";
+type PropertyNode
+  export interface PropertyNode {
+      uri: string;
+      label: string;
+      definition?: string;
+      namespace: string;
+      kind: PropertyKind;
+      domains: readonly string[];
+      range: RangeSpec;
+      functional: boolean;
+      explicitSingular?: boolean;
+      classShapes: ReadonlyMap<string, ShapeSpec>;
+      inverse?: string;
+      isAnnotation: boolean;
+      annotations: ReadonlyMap<string, string>;
+  }
+type RangeSpec
+  export type RangeSpec = ScalarRange | ClassRange | UnionRange | UnknownRange;
+type RawExtraction
+  export interface RawExtraction {
+      classes: RawClass[];
+      properties: RawProperty[];
+      inverses: RawInverse[];
+      functionals: Set<string>;
+      datatypes: RawDatatype[];
+      namespaces: Map<string, string>;
+      deferredSyntheticNamespaces?: readonly string[];
+      shaclConstraints: RawShaclConstraint[];
+      shapeGroups: RawShapeGroup[];
+      unions: RawUnion[];
+      instanceStats: Map<string, InstanceStats>;
+      selfReferential: Set<string>;
+      functionalViolations: Set<string>;
+      undeclaredPredicates: Set<string>;
+      annotations: Map<string, Map<string, string>>;
+      deepBlankNesting: boolean;
+      graphqlAnnotations: readonly GraphqlAnnotationRow[];
+  }
+type RelayLegacyPayload
+  export interface RelayLegacyPayload {
+      data?: Record<string, unknown> | null;
+      errors?: ReadonlyArray<unknown>;
+      path?: ReadonlyArray<string | number>;
+      label?: string;
+      extensions?: Record<string, unknown>;
+  }
+type ResolverTemplate
+  export type ResolverTemplate = "datatype" | "datatype-list" | "object-singular" | "object-list" | "embedded-singular" | "embedded-list" | "inverse" | "meta";
+type RuntimeWarningHandler
+  export type RuntimeWarningHandler = (warning: {
+      property: string;
+      value: string;
+      reason: string;
+  }) => void;
+STORE_NOT_CONFORMING
+  export declare const STORE_NOT_CONFORMING = "STORE_NOT_CONFORMING";
+type SchemaExtensions
+  export interface SchemaExtensions {
+      [typeName: string]: Record<string, GraphQLFieldConfig<any, CompilerContext>>;
+  }
+type SchemaExtensionsInput
+  export type SchemaExtensionsInput = SchemaExtensions | ((types: {
+      type(name: string): import("graphql").GraphQLObjectType | undefined;
+      iface(name: string): import("graphql").GraphQLInterfaceType | undefined;
+  }) => SchemaExtensions);
+type SerializedExtraction
+  export interface SerializedExtraction {
+      version: typeof ARTIFACT_VERSION;
+      sourcesHash: string;
+      classes: RawExtraction["classes"];
+      properties: RawExtraction["properties"];
+      inverses: RawExtraction["inverses"];
+      functionals: string[];
+      datatypes: RawExtraction["datatypes"];
+      namespaces: Array<[string, string]>;
+      shaclConstraints: RawExtraction["shaclConstraints"];
+      shapeGroups: RawExtraction["shapeGroups"];
+      unions: RawExtraction["unions"];
+      instanceStats: Array<[string, InstanceStats]>;
+      selfReferential: string[];
+      functionalViolations: string[];
+      undeclaredPredicates: string[];
+      annotations: Array<[string, Array<[string, string]>]>;
+      deepBlankNesting: boolean;
+      graphqlAnnotations?: RawExtraction["graphqlAnnotations"];
+      deferredSyntheticNamespaces?: RawExtraction["deferredSyntheticNamespaces"];
+  }
+type ShapeSpec
+  export interface ShapeSpec {
+      singular: boolean;
+      required: boolean;
+      omit: boolean;
+      minCount?: number;
+      maxCount?: number;
+      datatype?: string;
+      classes?: readonly string[];
+      nodeKind?: string;
+      oneOf?: readonly string[];
+      pattern?: string;
+      minLength?: number;
+      maxLength?: number;
+      uniqueLang?: boolean;
+      names?: readonly RawText[];
+      descriptions?: readonly RawText[];
+      order?: number;
+      group?: string;
+      defaultValue?: string;
+  }
+type StaticQuery
+  export interface StaticQuery {
+      name: string;
+      text: string;
+      variables?: Record<string, string>;
+  }
+type StoreRefusal
+  export interface StoreRefusal {
+      reason: "failed" | "violations";
+      message: string;
+      violations: number;
+      details?: Record<string, unknown>;
+  }
+type TripleSet
+  export type TripleSet = Map<string, TripleValue[]>;
+type TripleValue
+  export type TripleValue = {
+      kind: "uri";
+      value: string;
+  } | {
+      kind: "literal";
+      value: string;
+      datatype?: string;
+      language?: string;
+  } | {
+      kind: "blank";
+      id: string;
+      triples: TripleSet;
+  };
+type UriPage
+  export interface UriPage {
+      window: string[];
+      hasNextPage: boolean;
+      hasPreviousPage: boolean;
+  }
+clampConnectionArgs
+  export default function clampConnectionArgs<T extends {
+      first?: number | null;
+      last?: number | null;
+      after?: string | null;
+      before?: string | null;
+  }>(args: T, limits?: {
+      defaultPageSize: number;
+      maxPageSize: number;
+  }): T;
+compile
+  export default function compile(source: CompileSource, options?: CompileOptions): Promise<CompilerResult>;
+compileFromExtraction
+  export default function compileFromExtraction(artifact: string | SerializedExtraction, options?: CompileOptions, { assumeValid }?: {
+      assumeValid?: boolean;
+  }): CompilerResult;
+connectionFromPage
+  export declare const connectionFromPage: <T extends Sortable>(entities: T[], page: UriPage) => Connection<T>;
+createBoundedCache
+  export default function createBoundedCache<K, V>(maxSize: number): Map<K, V>;
+createContextFactory
+  export default function createContextFactory(mapped: MappedIR, options: CompileOptions): ContextFactory;
+createDepthLimitRule
+  export default function createDepthLimitRule(maxDepth: number): (context: ValidationContext) => ASTVisitor;
+createPersistedManifest
+  export declare const createPersistedManifest: (operations: Iterable<string>) => Promise<Record<string, string>>;
+createSearchLimitRule
+  export default function createSearchLimitRule(maxSearches: number): (context: ValidationContext) => ASTVisitor;
+deserializeExtraction
+  export declare const deserializeExtraction: (artifact: string | SerializedExtraction) => {
+      extraction: RawExtraction;
+      sourcesHash: string;
+  };
+emptyConnection
+  export declare const emptyConnection: <T>() => Connection<T>;
+executeLocal
+  export declare const executeLocal: (args: ExecuteLocalArgs) => Promise<LocalExecutionResult>;
+extractStatic
+  export default function extractStatic(options: ExtractStaticOptions): Promise<Map<string, ExecutionResult>>;
+fromBase64
+  export declare const fromBase64: (value: string) => string;
+hashSources
+  export declare const hashSources: (contents: Iterable<string>) => string;
+isAbsoluteIri
+  export default function isAbsoluteIri(value: string): boolean;
+isEntity
+  export declare const isEntity: (value: EntityValue | Error | null) => value is EntityValue;
+isIncrementalResults
+  export declare const isIncrementalResults: (result: LocalExecutionResult) => result is IncrementalResults;
+isSafeIri
+  export default function isSafeIri(iri: string): boolean;
+maskError
+  export default function maskError(error: GraphQLError, mask: boolean): GraphQLFormattedError;
+mergeIncremental
+  export declare const mergeIncremental: (results: IncrementalResults) => Promise<ExecutionResult>;
+orderClassFields
+  export default function orderClassFields(ir: OntologyIR, node: ClassNode): string[];
+paginateUriWindow
+  export declare const paginateUriWindow: (uris: ReadonlyArray<string>, args: ConnectionArgs) => UriPage;
+relayFormatAdapter
+  export declare function relayFormatAdapter(results: IncrementalResults): AsyncGenerator<RelayLegacyPayload, void, void>;
+serializeExtraction
+  export declare const serializeExtraction: (extraction: RawExtraction, sourcesHash: string) => string;
+sha256Hex
+  export declare const sha256Hex: (text: string) => Promise<string>;
+storeRefusal
+  export default function storeRefusal(store: Store): StoreRefusal | undefined;
+toBase64
+  export declare const toBase64: (value: string) => string;
+toConnection
+  export declare const toConnection: <T extends Sortable>(allItems: T[], args: ConnectionArgs, presorted?: boolean) => Connection<T>;
+toFull
+  export declare const toFull: (prefixed: string, namespaces: ReadonlyMap<string, NamespaceInfo>) => string | undefined;
+toPrefixed
+  export declare const toPrefixed: (fullUri: string, namespaces: ReadonlyMap<string, NamespaceInfo>) => string;
+unwrapEntities
+  export declare const unwrapEntities: (results: ReadonlyArray<EntityValue | Error | null>) => EntityValue[];
