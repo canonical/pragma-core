@@ -656,7 +656,7 @@ Consumers that never serve — static extraction in CI, SSR-only processes, test
 
 ## Migrating from 0.53
 
-The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is compiled from a store that exists. On Node, the package now declares the versions it is tested on, 24 and later (`engines` in its manifest); 0.53 declared none.
+The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is compiled from a store that exists. On Node, the package now declares the versions it runs on, 24 and later (`engines` in its manifest); 0.53 declared none.
 
 | Before | Now |
 |---|---|
