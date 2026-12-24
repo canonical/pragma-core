@@ -1,36 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { SHACL_PREFIXES } from "../../testing/fixtures.js";
-import { expectSelect } from "../../testing/narrow.js";
-import createStore from "../createStore.js";
-import { sparql } from "../sparql.js";
-import type { TermBinding } from "../types.js";
+import createDataRunner from "../../testing/createDataRunner.js";
+import createShapesRunner from "../../testing/createShapesRunner.js";
 import runValidation from "./runValidation.js";
-import type { SelectRunner } from "./types.js";
 
 const EX = "http://example.org/";
 const SH = "http://www.w3.org/ns/shacl#";
-
-/** A runner over a shapes graph that has no definitions graph and no reifier. */
-async function createShapesRunner(ttl: string): Promise<SelectRunner> {
-  const store = await createStore({
-    sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
-  });
-  const triples = expectSelect(
-    await store.query(sparql`SELECT ?s ?p ?o WHERE { ?s ?p ?o }`),
-  );
-  return (query) =>
-    query.startsWith("SELECT ?s ?p ?o") ? triples.termBindings : [];
-}
-
-/** A runner that records each query and answers it with the rows given for its position. */
-function createDataRunner(answers: TermBinding[][] = []) {
-  const queries: string[] = [];
-  const run: SelectRunner = (query) => {
-    queries.push(query);
-    return answers.at(queries.length - 1) ?? [];
-  };
-  return { queries, run };
-}
 
 const FOCUS = { termType: "NamedNode", value: `${EX}a` } as const;
 const TRUE = { termType: "Literal", value: "true" } as const;
