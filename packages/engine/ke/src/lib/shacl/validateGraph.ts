@@ -126,10 +126,12 @@ function compareResults(a: ValidationResult, b: ValidationResult): number {
  * order the results by focus node, path, component, value and source
  * shape. It runs no query.
  */
-export default function validateGraph(run: ValidationRun): ValidationReport {
+export default async function validateGraph(
+  run: ValidationRun,
+): Promise<ValidationReport> {
   const { graph, model, profile, options, answers } = run;
   const disallowed = profile.resolveDisallowed(options.conformanceDisallows);
-  const ids = readShapeIds(graph, model);
+  const ids = await readShapeIds(graph, model);
   const results = answers
     .flatMap(({ compiled, rows }) =>
       readResults(compiled, rows, ids.get(compiled.shape.key) as string),

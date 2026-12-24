@@ -23,7 +23,7 @@ const result = (fields: Partial<ValidationResult> = {}): ValidationResult => ({
   ...fields,
 });
 
-const report = (results: ValidationResult[]): ValidationReport =>
+const report = (results: ValidationResult[]): Promise<ValidationReport> =>
   mintResultIds({
     conforms: results.length === 0,
     results,
@@ -37,16 +37,16 @@ const lines = (triples: Quad[]) =>
   );
 
 describe("createReportTriples", () => {
-  it("writes a conforming report as two triples", () => {
-    expect(lines(createReportTriples(report([])))).toEqual([
+  it("writes a conforming report as two triples", async () => {
+    expect(lines(createReportTriples(await report([])))).toEqual([
       `<urn:ke:validation#report> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <${SH}ValidationReport>`,
       `<urn:ke:validation#report> <${SH}conforms> "true"^^<http://www.w3.org/2001/XMLSchema#boolean>`,
     ]);
   });
 
-  it("writes each result in the SHACL results vocabulary, under a minted IRI", () => {
+  it("writes each result in the SHACL results vocabulary, under a minted IRI", async () => {
     const triples = createReportTriples(
-      report([
+      await report([
         result({
           value: { termType: "Literal", value: "x" },
           sourceConstraint: { termType: "NamedNode", value: `${EX}c` },
@@ -82,24 +82,24 @@ describe("createReportTriples", () => {
     });
   });
 
-  it("gives the same triples for the same report, and keeps a result's IRI as others change", () => {
+  it("gives the same triples for the same report, and keeps a result's IRI as others change", async () => {
     const a = result();
     const b = result({ focus: { termType: "NamedNode", value: `${EX}b` } });
-    expect(lines(createReportTriples(report([a, b])))).toEqual(
-      lines(createReportTriples(report([a, b]))),
+    expect(lines(createReportTriples(await report([a, b])))).toEqual(
+      lines(createReportTriples(await report([a, b]))),
     );
     const iriOf = (triples: Quad[], focus: string) =>
       triples.find(
         (t) =>
           t.predicate.value === `${SH}focusNode` && t.object.value === focus,
       )?.subject.value;
-    expect(iriOf(createReportTriples(report([a, b])), `${EX}a`)).toBe(
-      iriOf(createReportTriples(report([a])), `${EX}a`),
+    expect(iriOf(createReportTriples(await report([a, b])), `${EX}a`)).toBe(
+      iriOf(createReportTriples(await report([a])), `${EX}a`),
     );
   });
 
-  it("tells identical results apart", () => {
-    const triples = createReportTriples(report([result(), result()]));
+  it("tells identical results apart", async () => {
+    const triples = createReportTriples(await report([result(), result()]));
     const nodes = triples
       .filter((t) => t.predicate.value === `${SH}result`)
       .map((t) => t.object.value);
@@ -107,11 +107,11 @@ describe("createReportTriples", () => {
     expect(nodes[1]).toBe(`${nodes[0]}-1`);
   });
 
-  it("writes complex paths as SHACL paths of blank nodes with stable labels", () => {
+  it("writes complex paths as SHACL paths of blank nodes with stable labels", async () => {
     const p: ShaclPath = { kind: "predicate", iri: `${EX}p` };
     const q: ShaclPath = { kind: "predicate", iri: `${EX}q` };
-    const pathOf = (path: ShaclPath) => {
-      const triples = createReportTriples(report([result({ path })]));
+    const pathOf = async (path: ShaclPath) => {
+      const triples = createReportTriples(await report([result({ path })]));
       const root = triples.find((t) => t.predicate.value === `${SH}resultPath`)
         ?.object as Quad["object"];
       return {
@@ -121,12 +121,12 @@ describe("createReportTriples", () => {
         ),
       };
     };
-    const inverse = pathOf({ kind: "inverse", path: p });
+    const inverse = await pathOf({ kind: "inverse", path: p });
     expect(inverse.root.termType).toBe("BlankNode");
     expect(inverse.triples).toEqual([
       `${formatTerm(inverse.root)} <${SH}inversePath> <${EX}p>`,
     ]);
-    const sequence = pathOf({
+    const sequence = await pathOf({
       kind: "sequence",
       paths: [p, { kind: "zeroOrMore", path: q }],
     });
@@ -136,12 +136,12 @@ describe("createReportTriples", () => {
     expect(sequence.triples.join("\n")).toContain(
       "<http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> <http://www.w3.org/1999/02/22-rdf-syntax-ns#nil>",
     );
-    const alternative = pathOf({ kind: "alternative", paths: [p, q] });
+    const alternative = await pathOf({ kind: "alternative", paths: [p, q] });
     expect(alternative.triples.join("\n")).toContain(`<${SH}alternativePath>`);
     for (const kind of ["oneOrMore", "zeroOrOne"] as const) {
-      expect(pathOf({ kind, path: p }).triples).toHaveLength(1);
+      expect((await pathOf({ kind, path: p })).triples).toHaveLength(1);
     }
-    expect(pathOf({ kind: "inverse", path: p }).triples).toEqual(
+    expect((await pathOf({ kind: "inverse", path: p })).triples).toEqual(
       inverse.triples,
     );
   });
@@ -158,21 +158,23 @@ describe("createReportTriples", () => {
     );
   });
 
-  it("mints result IRIs that ignore blank-node labels", () => {
-    const a = report([
+  it("mints result IRIs that ignore blank-node labels", async () => {
+    const a = await report([
       result({ focus: { termType: "BlankNode", value: "x1" } }),
     ]);
-    const b = report([
+    const b = await report([
       result({ focus: { termType: "BlankNode", value: "x2" } }),
     ]);
     expect(a.results[0]?.id).toBe(b.results[0]?.id);
-    expect(report([result({ path: undefined })]).results[0]?.id).toMatch(
-      /^urn:ke:validation#result-[0-9a-f]{32}$/,
-    );
+    expect(
+      (await report([result({ path: undefined })])).results[0]?.id,
+    ).toMatch(/^urn:ke:validation#result-[0-9a-f]{32}$/);
   });
 
-  it("leaves out the path of a result about the node itself", () => {
-    const triples = createReportTriples(report([result({ path: undefined })]));
+  it("leaves out the path of a result about the node itself", async () => {
+    const triples = createReportTriples(
+      await report([result({ path: undefined })]),
+    );
     expect(triples.some((t) => t.predicate.value === `${SH}resultPath`)).toBe(
       false,
     );

@@ -8,7 +8,7 @@ import shacl12Profile from "./shacl12Profile.js";
 const blankIds = async (ttl: string) => {
   const graph = await indexTurtle(ttl);
   const model = readShapes(graph, shacl12Profile);
-  return [...readShapeIds(graph, model).entries()]
+  return [...(await readShapeIds(graph, model)).entries()]
     .filter(([key]) => key.startsWith("_:"))
     .map(([, id]) => id)
     .sort();

@@ -1101,6 +1101,22 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     expect(expectSelect(await store.query(count)).bindings).toEqual(before);
   });
 
+  it("serves the whole report while a run by hand is pending", async () => {
+    const store = await createStore({
+      sources: [{ content: TTL }],
+      validation: "report",
+    });
+    const size = store.size;
+    const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+    const before = expectSelect(await store.query(count)).bindings;
+    // The run is started and not awaited: what follows runs while the
+    // identities of its shapes are still being computed.
+    const pending = store.validate();
+    expect(store.size).toBe(size);
+    expect(expectSelect(await store.query(count)).bindings).toEqual(before);
+    expect((await pending).results.length).toBeGreaterThan(0);
+  });
+
   it("keeps the report out of a run restricted to focus nodes", async () => {
     // ex:W flags ex:a, so the report holds a result whose focus is ex:a.
     const store = await createStore({

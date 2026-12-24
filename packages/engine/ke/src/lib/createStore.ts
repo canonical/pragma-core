@@ -448,7 +448,9 @@ function toTerm(term: OxTerm): Term {
 // back around the reads and the queries of the validation, which are
 // synchronous: no other code, and so no query, runs between the two, so
 // nothing can observe the missing report. The report of the run is
-// gathered from the rows once the quads are back. Serializing leaves the report out the same way. The engine only
+// gathered from the rows once the quads are back: the identities of its
+// shapes are digests, which are awaited, and nothing is awaited while the
+// report is out. Serializing leaves the report out the same way. The engine only
 // ever removes triples it wrote in the validation graph, and a source may
 // not load into it.
 // ---------------------------------------------------------------------------
@@ -679,6 +681,8 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
         loadSource(shapesStore, this.#oxigraph.namedNode, source);
       }
       const shapes = createSelectRunner(shapesStore);
+      // The run holds everything it read of the shapes, so their store is
+      // released while the report is gathered.
       return validateGraph(
         this.#report.without(() => runValidation(data, shapes, options)),
       );
@@ -725,14 +729,14 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
  * @note Impure — writes the validation graph, the one place a query reads
  * the run as RDF.
  */
-function recordValidation(
+async function recordValidation(
   oxStore: OxStore,
   report: ReportGraph,
-): ValidationReport {
+): Promise<ValidationReport> {
   const select = createSelectRunner(oxStore);
   let run: ValidationReport;
   try {
-    run = validateGraph(runValidation(select, select));
+    run = await validateGraph(runValidation(select, select));
   } catch (error) {
     run = {
       conforms: false,
@@ -741,7 +745,7 @@ function recordValidation(
       error: (error as Error).message,
     };
   }
-  const recorded = freezeDeep(mintResultIds(run));
+  const recorded = freezeDeep(await mintResultIds(run));
   report.write(recorded);
   return recorded;
 }
@@ -905,6 +909,6 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   }
   return new KeStore(parts, {
     validationMode,
-    validation: recordValidation(oxStore, report),
+    validation: await recordValidation(oxStore, report),
   });
 }

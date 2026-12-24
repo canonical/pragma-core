@@ -17,17 +17,17 @@ const result = (fields: Partial<ValidationResult> = {}): ValidationResult => ({
 });
 
 /** The ids given to the results of a run, in report order. */
-const idsOf = (results: ValidationResult[]) =>
-  mintResultIds({ conforms: false, results, profile: "shacl-1.2" }).results.map(
-    ({ id }) => id,
-  );
+const idsOf = async (results: ValidationResult[]) =>
+  (
+    await mintResultIds({ conforms: false, results, profile: "shacl-1.2" })
+  ).results.map(({ id }) => id);
 
 describe("mintResultIds", () => {
-  it("gives a result, and results that differ only in a blank node, these ids", () => {
+  it("gives a result, and results that differ only in a blank node, these ids", async () => {
     // The ids are stored by whoever reads them, so they are held as written:
     // a change here changes the id of every result of every graph.
     expect(
-      idsOf([
+      await idsOf([
         result(),
         result({
           focus: { termType: "BlankNode", value: "b0" },
@@ -49,13 +49,13 @@ describe("mintResultIds", () => {
     ]);
   });
 
-  it("keeps the report and its results as they are, beside the ids", () => {
+  it("keeps the report and its results as they are, beside the ids", async () => {
     const run = {
       conforms: false,
       results: [result()],
       profile: "shacl-1.2" as const,
     };
-    const minted = mintResultIds(run);
+    const minted = await mintResultIds(run);
     expect(minted).toEqual({
       ...run,
       results: [{ ...result(), id: minted.results[0]?.id }],
