@@ -77,7 +77,10 @@ function formatValue(term: Term, prefixes: PrefixMap): string {
 }
 
 /** The message in the language asked for, else an untagged one, else the first. */
-function pickMessage(messages: Term[], lang: string): string | undefined {
+function pickMessage(
+  messages: readonly Term[],
+  lang: string,
+): string | undefined {
   return (
     messages.find(
       (message) => message.termType === "Literal" && message.language === lang,

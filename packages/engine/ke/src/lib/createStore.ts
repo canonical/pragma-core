@@ -403,30 +403,26 @@ function toTerm(term: OxTerm): Term {
     return { termType: "BlankNode", value: term.value };
   }
   if (term.termType === "Literal") {
-    const literal: Term = { termType: "Literal", value: term.value };
     // Every Oxigraph literal has a datatype, read as a new term.
     const datatypeTerm = (term as { datatype: OxNamedNode }).datatype;
     const datatype = datatypeTerm.value;
     freeTerm(datatypeTerm);
-    // xsd:string, rdf:langString and rdf:dirLangString are implied by the
-    // language/direction tags — omit them to keep the term canonical.
-    if (
-      datatype &&
+    const language = (term as { language?: string }).language;
+    const direction = (term as { direction?: "ltr" | "rtl" }).direction;
+    return {
+      termType: "Literal",
+      value: term.value,
+      // xsd:string, rdf:langString and rdf:dirLangString are implied by the
+      // language/direction tags — omit them to keep the term canonical.
+      ...(datatype &&
       datatype !== XSD_STRING &&
       datatype !== RDF_LANG_STRING &&
       datatype !== RDF_DIR_LANG_STRING
-    ) {
-      literal.datatype = datatype;
-    }
-    const language = (term as { language?: string }).language;
-    if (language) {
-      literal.language = language;
-    }
-    const direction = (term as { direction?: string }).direction;
-    if (direction) {
-      literal.direction = direction as "ltr" | "rtl";
-    }
-    return literal;
+        ? { datatype }
+        : {}),
+      ...(language ? { language } : {}),
+      ...(direction ? { direction } : {}),
+    };
   }
   // The remaining case is NamedNode. Variable / DefaultGraph / quoted-triple
   // terms do not occur in SELECT bindings or CONSTRUCT subject/predicate/object,

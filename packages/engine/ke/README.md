@@ -420,7 +420,7 @@ test("finds components", async () => {
 
 ## A store is fixed once it is made
 
-`createStore()` reads its configuration once, sources included, before it awaits anything. Changing the configuration object afterwards, even before the promise resolves, changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws, and what holds the graph is private to the store, out of reach of other code. `store.validation` is typed with the mode: it is a report when `store.validationMode` is `"report"` or `"enforce"` and undefined when it is `"off"`, so checking the mode is enough. A report `store.validate()` returns is the caller's own and is not frozen.
+`createStore()` reads its configuration once, sources included, before it awaits anything. Changing the configuration object afterwards, even before the promise resolves, changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws, and what holds the graph is private to the store, out of reach of other code. `store.validation` is typed with the mode: it is a report when `store.validationMode` is `"report"` or `"enforce"` and undefined when it is `"off"`, so checking the mode is enough. A report `store.validate()` returns is a new object each time and is not frozen; the report types (`ValidationReport`, `ValidationResult`, `Term`, `ShaclPath`) are read-only for both, so code that changes a report copies it first.
 
 ## Migrating from 0.53
 
@@ -435,6 +435,7 @@ The store lost what changed it after it was made: plugins, `reload` and the file
 | `store.dispose()` | `store[Symbol.dispose]()`, or declare the store with `using`. It frees the store's memory, which `dispose()` did not, and the store answers no read of its graph afterwards |
 | `ResolvedSource` | None: it was the argument of a plugin hook |
 | `store.validation` checked for undefined after checking the mode | Check `store.validationMode` alone: `Store` is a union type that ties the two, so it can no longer be extended or implemented as an interface |
+| A write to a `ValidationReport`, a `ValidationResult`, a `Term` or a `ShaclPath` | Copy it first (`[...report.results]`): their members are read-only |
 | `plugins` and `cache` of `createTestStore()` | None |
 
 ## Trade-offs

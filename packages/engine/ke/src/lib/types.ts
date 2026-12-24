@@ -255,15 +255,15 @@ export interface Triple {
 
 /** An RDF term with its kind and literal annotations preserved. */
 export type Term =
-  | { termType: "NamedNode"; value: string }
-  | { termType: "BlankNode"; value: string }
+  | { readonly termType: "NamedNode"; readonly value: string }
+  | { readonly termType: "BlankNode"; readonly value: string }
   | {
-      termType: "Literal";
-      value: string;
-      datatype?: string;
-      language?: string;
+      readonly termType: "Literal";
+      readonly value: string;
+      readonly datatype?: string;
+      readonly language?: string;
       /** Base direction ("ltr"/"rtl") for RDF 1.2 directional literals. */
-      direction?: "ltr" | "rtl";
+      readonly direction?: "ltr" | "rtl";
     };
 
 /**
@@ -513,7 +513,8 @@ export type StoreValidation =
        * The store's validation run. It is recorded once, when the store is
        * made, and is the same run the validation graph holds. The run and
        * everything in it are frozen: a write to any part throws. A report
-       * `validate()` returns is the caller's own and is not frozen.
+       * `validate()` returns is a new object each time and is not frozen;
+       * the report types are read-only for both.
        */
       readonly validation: ValidationReport;
     };
@@ -541,13 +542,13 @@ export type ShaclProfileName = "shacl-1.2" | "shacl-1.0";
 
 /** A SHACL property path, as read from a property shape's `sh:path`. */
 export type ShaclPath =
-  | { kind: "predicate"; iri: string }
-  | { kind: "inverse"; path: ShaclPath }
-  | { kind: "sequence"; paths: ShaclPath[] }
-  | { kind: "alternative"; paths: ShaclPath[] }
-  | { kind: "zeroOrMore"; path: ShaclPath }
-  | { kind: "oneOrMore"; path: ShaclPath }
-  | { kind: "zeroOrOne"; path: ShaclPath };
+  | { readonly kind: "predicate"; readonly iri: string }
+  | { readonly kind: "inverse"; readonly path: ShaclPath }
+  | { readonly kind: "sequence"; readonly paths: readonly ShaclPath[] }
+  | { readonly kind: "alternative"; readonly paths: readonly ShaclPath[] }
+  | { readonly kind: "zeroOrMore"; readonly path: ShaclPath }
+  | { readonly kind: "oneOrMore"; readonly path: ShaclPath }
+  | { readonly kind: "zeroOrOne"; readonly path: ShaclPath };
 
 /** Options for `store.validate()`. */
 export interface ValidateOptions {
@@ -574,54 +575,58 @@ export interface ValidateOptions {
   conformanceDisallows?: string[];
 }
 
-/** One validation result: a constraint a focus node fails. */
+/**
+ * One validation result: a constraint a focus node fails. Results and
+ * reports are values to read: their members are read-only, down to their
+ * terms and paths.
+ */
 export interface ValidationResult {
   /** The focus node that was validated. */
-  focus: Term;
+  readonly focus: Term;
   /** The path of the property shape, or the property a closed shape refuses. */
-  path?: ShaclPath;
+  readonly path?: ShaclPath;
   /** The value that caused the result, when the component names one. */
-  value?: Term;
+  readonly value?: Term;
   /** IRI of the constraint component, e.g. `sh:MinCountConstraintComponent`. */
-  component: string;
+  readonly component: string;
   /** IRI of the severity, e.g. `sh:Violation`. */
-  severity: string;
+  readonly severity: string;
   /** The shape that declares the constraint. */
-  sourceShape: Term;
+  readonly sourceShape: Term;
   /**
    * The shape's stable identity: its IRI, or for a blank-node shape an IRI
    * `urn:ke:shape:<digest>` minted from where it sits and what it says (see
    * `ShapeDescription.id`). Unlike a blank-node label, it is the same in
    * every store made from the same shapes.
    */
-  sourceShapeId: string;
+  readonly sourceShapeId: string;
   /**
    * The result's IRI in the validation graph, on a recorded run
    * (`store.validation`): one identity for the result as data, as RDF and
    * in GraphQL.
    */
-  id?: string;
+  readonly id?: string;
   /** The `sh:sparql` constraint that produced the result, if any. */
-  sourceConstraint?: Term;
+  readonly sourceConstraint?: Term;
   /** Messages copied from the shapes graph (literals). */
-  messages: Term[];
+  readonly messages: readonly Term[];
 }
 
 /** The outcome of a validation. */
 export interface ValidationReport {
   /** True when no result has a disallowed severity (SHACL 1.0: no result at all). */
-  conforms: boolean;
+  readonly conforms: boolean;
   /** Every result, ordered by focus node, path, component, value and source shape. */
-  results: ValidationResult[];
+  readonly results: readonly ValidationResult[];
   /** The profile the shapes were read under. */
-  profile: ShaclProfileName;
+  readonly profile: ShaclProfileName;
   /** The disallowed severities, present only when they differ from the default. */
-  conformanceDisallows?: string[];
+  readonly conformanceDisallows?: readonly string[];
   /**
    * Why the run could not complete, on a recorded run only (an ill-formed
    * or recursive shape). A failed run has no results and does not conform.
    */
-  error?: string;
+  readonly error?: string;
 }
 
 // ---------------------------------------------------------------------------

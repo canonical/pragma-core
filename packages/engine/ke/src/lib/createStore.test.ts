@@ -14,7 +14,12 @@ import type { TestStoreResult } from "../testing/types.js";
 import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import { sparql } from "./sparql.js";
-import type { SourceSpec, StoreConfig, ValidationReport } from "./types.js";
+import type {
+  SourceSpec,
+  StoreConfig,
+  ValidationReport,
+  ValidationResult,
+} from "./types.js";
 
 registerMatchers();
 
@@ -1072,7 +1077,7 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
       sources: [{ content: TTL }],
       validation: "report",
     });
-    const key = (results: { focus: { value: string } }[] | undefined) =>
+    const key = (results: readonly ValidationResult[] | undefined) =>
       (results ?? []).map((r) => r.focus.value).sort();
     const recorded = key(store.validation?.results);
     expect(recorded.length).toBeGreaterThan(0);
@@ -1496,6 +1501,9 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
     } else {
       expectTypeOf(store.validation).toEqualTypeOf<ValidationReport>();
     }
+    expectTypeOf<ValidationReport["results"]>().toEqualTypeOf<
+      readonly ValidationResult[]
+    >();
     expect(store.validation?.results).toHaveLength(1);
   });
 
@@ -1529,8 +1537,10 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result?.focus)).toBe(true);
     expect(Object.isFrozen(result?.messages)).toBe(true);
+    // The type refuses the write as well, hence the cast.
+    const results = (run?.results ?? []) as ValidationResult[];
     expect(() => {
-      run?.results.pop();
+      results.pop();
     }).toThrow(TypeError);
     expect(() => {
       (store as { validation: unknown }).validation = undefined;
@@ -1564,7 +1574,7 @@ ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:node ex:S .`,
     });
 
     const report = await store.validate();
-    report.results.pop();
+    (report.results as ValidationResult[]).pop();
 
     expect(Object.isFrozen(report)).toBe(false);
     expect(store.validation?.results).toHaveLength(1);
