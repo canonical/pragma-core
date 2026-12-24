@@ -161,6 +161,8 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
         'import { type ByImportSpecifier } from "./marks.js";',
         "export { ByImportType, ByImportSpecifier };",
         'export * from "./more.js";',
+        'export type { ByEntryHop } from "./hop.js";',
+        'export { ByInnerHop } from "./hop.js";',
         "",
       ].join("\n"),
     );
@@ -168,12 +170,28 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
       join(copy, "src", "more.ts"),
       'import type { Unmarked as Local } from "./marks.js";\nexport type Unmarked = Local;\n',
     );
+    // Two hops to a class: `type` is written on one hop only, the one next
+    // to the entry or the one next to the declaration.
+    writeFileSync(
+      join(copy, "src", "hop.ts"),
+      [
+        'export { ByEntryHop } from "./klass.js";',
+        'export type { ByInnerHop } from "./klass.js";',
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(copy, "src", "klass.ts"),
+      "export class ByEntryHop {}\nexport class ByInnerHop {}\n",
+    );
 
     const names = listNames((await readPublicSurface(copy)).get("root.txt"));
 
     expect(names).toEqual(
       expect.arrayContaining([
         "type ByExportType",
+        "type ByEntryHop",
+        "type ByInnerHop",
         "type BySpecifier",
         "type ByImportType",
         "type ByImportSpecifier",
