@@ -510,3 +510,55 @@ ds:astray a ds:Subcomponent ; rdfs:label "Astray" ; ds:parentComponent ds:not-a-
 ds:shared a ds:Subcomponent ; rdfs:label "Shared" ;
   ds:parentComponent ds:panel , ds:card , ds:not-a-component .
 `;
+
+const DOCUMENTS_DEFINITIONS_TTL = `
+@prefix ex: <http://example.org/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+ex:Doc a owl:Class .
+ex:Author a owl:Class .
+ex:title a owl:DatatypeProperty ; rdfs:domain ex:Doc ; rdfs:range xsd:string .
+ex:name a owl:DatatypeProperty ; rdfs:domain ex:Author ; rdfs:range xsd:string .
+ex:author a owl:ObjectProperty ; rdfs:domain ex:Doc ; rdfs:range ex:Author .
+
+ex:DocShape a sh:NodeShape ; sh:targetClass ex:Doc ;
+  sh:property [ sh:path ex:title ; sh:minCount 1 ; sh:datatype xsd:string ] .
+`;
+
+/**
+ * Three documents, two of them with an author, under a shape that requires a
+ * title. The graph conforms.
+ */
+export const DOCUMENTS_TTL = `${DOCUMENTS_DEFINITIONS_TTL}
+ex:d1 a ex:Doc ; ex:title "One" ; ex:author ex:a1 .
+ex:d2 a ex:Doc ; ex:title "Two" .
+ex:d3 a ex:Doc ; ex:title "Three" ; ex:author ex:a2 .
+ex:a1 a ex:Author ; ex:name "Ann" .
+ex:a2 a ex:Author ; ex:name "Bob" .
+`;
+
+/** Two documents under the same shape, one without its title: it is refused. */
+export const DOCUMENTS_NOT_CONFORMING_TTL = `${DOCUMENTS_DEFINITIONS_TTL}
+ex:d1 a ex:Doc ; ex:title "One" .
+ex:d2 a ex:Doc .
+`;
+
+/** Every document of `DOCUMENTS_TTL`, in one result. */
+export const DOCUMENTS_QUERY = "{ docs { edges { node { uri title } } } }";
+
+/**
+ * The same documents, each with a deferred fragment. The documents are loaded
+ * for the initial result, the two authors while the fragments are produced.
+ */
+export const DOCUMENTS_DEFERRED_QUERY = `{
+  docs { edges { node {
+    uri
+    ... @defer(label: "rest") { title authors { edges { node { name } } } }
+  } } }
+}`;
+
+/** How many entities `DOCUMENTS_DEFERRED_QUERY` loads for its initial result. */
+export const DOCUMENTS_INITIAL_LOADS = 3;

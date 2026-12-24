@@ -1,0 +1,109 @@
+// =============================================================================
+// Cancelling a deferred operation after its initial result, through a compiled
+// schema and a live store: what the stream of the later payloads does when it
+// is read after the abort, while it waits, and not at all.
+// =============================================================================
+
+import { describe, expect, it } from "vitest";
+import {
+  executeLocal,
+  isIncrementalResults,
+} from "../../lib/execution/index.js";
+import {
+  bootStore,
+  catchRejection,
+  countLoads,
+  DOCUMENTS_DEFERRED_QUERY,
+  DOCUMENTS_INITIAL_LOADS,
+  DOCUMENTS_TTL,
+} from "../index.js";
+
+describe("a deferred operation aborted after its initial result", () => {
+  const start = async (abortAtLoad?: number) => {
+    const { store, api } = await bootStore(DOCUMENTS_TTL, {
+      incremental: true,
+    });
+    const controller = new AbortController();
+    const { context, counted } = countLoads(
+      api.createContext(store),
+      (call) => {
+        if (call === abortAtLoad) {
+          controller.abort();
+        }
+      },
+    );
+    const execution = await executeLocal({
+      schema: api.schema,
+      source: DOCUMENTS_DEFERRED_QUERY,
+      contextValue: context,
+      abortSignal: controller.signal,
+    });
+    if (!isIncrementalResults(execution)) {
+      throw new Error("the operation did not defer");
+    }
+    return { controller, counted, execution };
+  };
+
+  it("rejects the next read of the stream with the reason, then ends the stream", async () => {
+    const { controller, execution } = await start();
+    expect(execution.initialResult.hasNext).toBe(true);
+    controller.abort();
+
+    const error = await catchRejection(execution.subsequentResults.next());
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(error).toBe(controller.signal.reason);
+    expect(await execution.subsequentResults.next()).toEqual({
+      done: true,
+      value: undefined,
+    });
+  });
+
+  it("rejects the read that was waiting when a deferred load aborts", async () => {
+    const { controller, counted, execution } = await start(
+      DOCUMENTS_INITIAL_LOADS + 1,
+    );
+    // The initial result was answered before any author was loaded.
+    expect(counted.loads).toBe(DOCUMENTS_INITIAL_LOADS);
+    expect(controller.signal.aborted).toBe(false);
+
+    const error = await catchRejection(execution.subsequentResults.next());
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(error).toBe(controller.signal.reason);
+  });
+
+  it("rejects nothing when nobody reads the stream", async () => {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", record);
+    try {
+      const { controller } = await start();
+      controller.abort();
+      // Node reports an unhandled rejection once the microtasks are done.
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.off("unhandledRejection", record);
+    }
+
+    expect(unhandled).toEqual([]);
+  });
+
+  it("changes nothing once the last payload was read", async () => {
+    const { controller, execution } = await start();
+    const payloads = [];
+    for await (const payload of execution.subsequentResults) {
+      payloads.push(payload);
+    }
+    expect(payloads.at(-1)?.hasNext).toBe(false);
+
+    controller.abort();
+
+    expect(await execution.subsequentResults.next()).toEqual({
+      done: true,
+      value: undefined,
+    });
+  });
+});

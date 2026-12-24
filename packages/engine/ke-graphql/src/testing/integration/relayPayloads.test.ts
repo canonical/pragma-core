@@ -84,7 +84,7 @@ beforeAll(async () => {
 afterAll(() => cleanup());
 
 /** Every payload the operation yields for Relay. */
-const payloadsOf = async (
+const collectPayloads = async (
   api: CompilerResult,
   source: string,
 ): Promise<RelayLegacyPayload[]> => {
@@ -106,7 +106,7 @@ const payloadsOf = async (
  * `Object.prototype` or null. An equality check alone would accept an Error
  * instance on both sides.
  */
-const placesNotPlain = (value: unknown, place = "$"): string[] => {
+const findPlacesNotPlain = (value: unknown, place = "$"): string[] => {
   if (
     value === null ||
     typeof value === "string" ||
@@ -117,7 +117,7 @@ const placesNotPlain = (value: unknown, place = "$"): string[] => {
   }
   if (Array.isArray(value)) {
     return value.flatMap((item, index) =>
-      placesNotPlain(item, `${place}[${index}]`),
+      findPlacesNotPlain(item, `${place}[${index}]`),
     );
   }
   if (typeof value !== "object") {
@@ -128,7 +128,7 @@ const placesNotPlain = (value: unknown, place = "$"): string[] => {
     return [place];
   }
   return Object.entries(value).flatMap(([key, member]) =>
-    placesNotPlain(member, `${place}.${key}`),
+    findPlacesNotPlain(member, `${place}.${key}`),
   );
 };
 
@@ -136,7 +136,7 @@ const placesNotPlain = (value: unknown, place = "$"): string[] => {
 const expectPlainData = (payloads: RelayLegacyPayload[]): void => {
   expect(payloads.length).toBeGreaterThan(0);
   for (const payload of payloads) {
-    expect(placesNotPlain(payload)).toEqual([]);
+    expect(findPlacesNotPlain(payload)).toEqual([]);
     expect(structuredClone(payload)).toEqual(payload);
   }
 };
@@ -145,7 +145,7 @@ describe("the plain-data check of these tests", () => {
   it("names the place of an Error, of a class instance, of undefined and of a function", () => {
     class Custom {}
     expect(
-      placesNotPlain({
+      findPlacesNotPlain({
         errors: [new Error("instance")],
         data: { a: [1, "two", true, null], b: new Custom(), c: undefined },
         call: () => {},
@@ -159,7 +159,7 @@ describe.each([
   { schema: "with @defer", api: () => incremental },
 ])("a plain operation, for Relay (schema compiled $schema)", ({ api }) => {
   it("yields exactly one payload for a list query, with its data and nothing else", async () => {
-    const payloads = await payloadsOf(api(), LIST);
+    const payloads = await collectPayloads(api(), LIST);
 
     expect(payloads).toHaveLength(1);
     const payload = payloads[0];
@@ -181,7 +181,7 @@ describe.each([
   });
 
   it("yields exactly one payload for a search query", async () => {
-    const payloads = await payloadsOf(api(), SEARCH);
+    const payloads = await collectPayloads(api(), SEARCH);
 
     expect(payloads).toHaveLength(1);
     const found = payloads[0]?.data?.search as { edges: unknown[] };
@@ -191,7 +191,7 @@ describe.each([
   });
 
   it("yields the data beside the error of a field that fails, the error as a plain object", async () => {
-    const payloads = await payloadsOf(api(), FAILING_FIELD);
+    const payloads = await collectPayloads(api(), FAILING_FIELD);
 
     expect(payloads).toEqual([
       {
@@ -209,7 +209,7 @@ describe.each([
   });
 
   it("yields one payload without data for a document that does not parse", async () => {
-    const payloads = await payloadsOf(api(), "{ components");
+    const payloads = await collectPayloads(api(), "{ components");
 
     expect(payloads).toHaveLength(1);
     const payload = payloads[0];
@@ -227,7 +227,7 @@ describe.each([
 
 describe("a deferred fragment, for Relay", () => {
   it("yields the initial payload without a path, then the fragment with its path and label, the last one marked final", async () => {
-    const payloads = await payloadsOf(incremental, DEFERRED);
+    const payloads = await collectPayloads(incremental, DEFERRED);
 
     expect(payloads.length).toBeGreaterThan(1);
     const initial = payloads[0];
@@ -249,7 +249,7 @@ describe("a deferred fragment, for Relay", () => {
   });
 
   it("yields the error of a fragment that fails as a plain object with its message, locations and path", async () => {
-    const payloads = await payloadsOf(incremental, DEFERRED_FAILING);
+    const payloads = await collectPayloads(incremental, DEFERRED_FAILING);
 
     const failed = payloads.find((payload) => payload.errors !== undefined);
     assertPresent(failed, "the payload of the failed fragment");
