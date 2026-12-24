@@ -1286,6 +1286,34 @@ describe("trusted inline sources", () => {
     ).rejects.toThrow();
   });
 
+  it("is not taken on a file source, which is checked as it loads", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "ke-trusted-"));
+    writeFileSync(join(tmpDir, "data.nq"), UNCHECKED, "utf-8");
+    const file: SourceSpec = {
+      patterns: ["data.nq"],
+      // @ts-expect-error -- only an inline source can be trusted
+      trusted: true,
+    };
+
+    try {
+      await expect(
+        createStore({ sources: [file], cwd: tmpDir }),
+      ).rejects.toThrow();
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps file sources and inline sources apart in the types", () => {
+    const mixed: SourceSpec = {
+      patterns: ["data.ttl"],
+      // @ts-expect-error -- a source names files or carries content, not both
+      content: "<http://example.org/a> <http://example.org/p> 1 .",
+    };
+
+    expect(mixed).toBeDefined();
+  });
+
   it("rejects text that is not in the source's format", async () => {
     await expect(
       createStore({

@@ -113,6 +113,15 @@ export interface SourceConfig {
    * .ttl → turtle, .nt → ntriples, .nq → nquads, .rdf → rdfxml
    */
   format?: RdfFormat;
+
+  /** A file source carries no content: content makes an InlineSource. */
+  content?: never;
+
+  /**
+   * Files are always checked as they load: only an InlineSource can be
+   * `trusted`. To load a file unchecked, read it and pass its text inline.
+   */
+  trusted?: never;
 }
 
 /**
@@ -142,6 +151,9 @@ export interface InlineSource {
    * of its own for one. Default: false.
    */
   trusted?: boolean;
+
+  /** An inline source names no files: patterns make a SourceConfig. */
+  patterns?: never;
 }
 
 /**
