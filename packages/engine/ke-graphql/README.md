@@ -615,7 +615,7 @@ import { createStore } from "@canonical/ke";
 import { loadEngine } from "@canonical/ke/node";
 import { compileFromExtraction } from "@canonical/ke-graphql";
 
-const result = compileFromExtraction(artifactJson, { loaderCache: "process" });
+const result = compileFromExtraction(artifactJson);
 // The store is made meanwhile, and not awaited: TBox queries answer now,
 // data queries await the store.
 const storeReady = loadEngine().then((engine) =>
@@ -640,7 +640,7 @@ Measured by the committed benchmark (`bun run bench`, 250-entity graph):
 | Listing `first: 24` | **~0.7 ms** warm — pagination runs on the URI list; only the page hydrates |
 | TBox / ontology browsing | ~0.1 ms — store-free |
 
-`loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
+`loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. Only a context made over the store itself shares them: one made over a promise of a store (`createContext(storeReady)`) has caches of its own, whatever the option says, so pass the store once it is made. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
 
 The ladder to zero: a warm process answers in microseconds; Lambda-style containers pay one ~80 ms boot per container with the artifact; Cloudflare Workers (WASM precompiled at deploy, TTL in the bundle as text — see `examples/cloudflare-worker`) cold-start in ~25–60 ms; and with persisted queries in front of a CDN, responses are pure functions of *(hash, variables)* until the next deploy — cacheable to 0 ms. For fully static deployments, `extractStatic` removes the runtime altogether.
 

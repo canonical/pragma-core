@@ -262,7 +262,9 @@ export interface RuntimeOptions {
    * DataLoader cache scope. "request" (default): fresh caches per
    * createContext call. "process": LRU caches shared across contexts for the
    * lifetime of this CompilerResult — sound because a store does not change
-   * once it is made, and each store has caches of its own.
+   * once it is made, and each store has caches of its own. A context made
+   * over a Promise of a store takes no part: its caches are its own, as under
+   * "request". Pass createContext the store itself, once made, to share them.
    * Bounded (see processCacheSize) so enumeration can't grow them without
    * limit; failed batches are evicted, never memoized.
    */
@@ -289,8 +291,9 @@ export interface CompilerResult {
   extraction: RawExtraction;
   /**
    * Fresh DataLoaders per call ("request" mode) or shared caches
-   * ("process" mode). Accepts a Promise for lazy-store boots: TBox
-   * queries answer before the store resolves; ABox loaders await it.
+   * ("process" mode, over a store that is not a Promise). Accepts a Promise
+   * for lazy-store boots: TBox queries answer before the store resolves;
+   * ABox loaders await it.
    */
   createContext(store: Store | Promise<Store>): CompilerContext;
   /** Drop the shared caches ("process" mode); no-op otherwise. */
