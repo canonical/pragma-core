@@ -720,8 +720,9 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
 /**
  * Validate a loaded graph against its own shapes, write the run into the
  * validation graph, and return it frozen. A run that cannot complete (an
- * ill-formed or recursive shape) is recorded as a failed run, never thrown:
- * the store serves its data whatever the validation says.
+ * ill-formed or recursive shape, or a platform without `crypto.subtle` to
+ * compute an identity with) is recorded as a failed run, never thrown: the
+ * store serves its data whatever the validation says.
  *
  * It runs once, when everything is loaded: the graph holds no report yet,
  * so the run never reads one.
@@ -736,7 +737,9 @@ async function recordValidation(
   const select = createSelectRunner(oxStore);
   let run: ValidationReport;
   try {
-    run = await validateGraph(runValidation(select, select));
+    run = await mintResultIds(
+      await validateGraph(runValidation(select, select)),
+    );
   } catch (error) {
     run = {
       conforms: false,
@@ -745,7 +748,7 @@ async function recordValidation(
       error: (error as Error).message,
     };
   }
-  const recorded = freezeDeep(await mintResultIds(run));
+  const recorded = freezeDeep(run);
   report.write(recorded);
   return recorded;
 }

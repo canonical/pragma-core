@@ -206,7 +206,8 @@ export interface StoreConfig {
  *   `store.validation`, and writes it as a SHACL validation
  *   report into the named graph `VALIDATION_GRAPH`, which is part of the
  *   default graph. The store serves its data whatever the report says: a
- *   shape the validator cannot read makes a failed run (`error` set, no
+ *   shape the validator cannot read, or an identity the platform has no
+ *   `crypto.subtle` to compute, makes a failed run (`error` set, no
  *   results), not an exception. No run ever reads a report.
  * - `"enforce"`: validates exactly as `"report"` does, and declares that
  *   the store's data may be served only when its recorded run completed
@@ -463,6 +464,8 @@ export interface StoreMembers {
    * of its graphs. Without `shapes`, the shapes are read from the store
    * itself. Recursive shapes are refused with an error, and so is any input
    * the profile cannot validate (an ill-formed shape, a failing query).
+   * The identity of a blank shape is computed with `crypto.subtle`, which a
+   * browser gives only to a secure context (HTTPS or localhost).
    *
    * @example
    * ```ts
@@ -479,7 +482,9 @@ export interface StoreMembers {
    * the same way, so they agree on what is deactivated, conditional or at
    * which severity.
    *
-   * @throws When a shape is ill-formed or recursive.
+   * @throws When a shape is ill-formed or recursive, or when a blank shape
+   * or group needs an identity and the platform has no `crypto.subtle`: a
+   * browser gives it only to a secure context (HTTPS or localhost).
    */
   describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
 
@@ -640,7 +645,8 @@ export interface ValidationReport {
   readonly conformanceDisallows?: readonly string[];
   /**
    * Why the run could not complete, on a recorded run only (an ill-formed
-   * or recursive shape). A failed run has no results and does not conform.
+   * or recursive shape, or no `crypto.subtle` to compute an identity with).
+   * A failed run has no results and does not conform.
    */
   readonly error?: string;
 }

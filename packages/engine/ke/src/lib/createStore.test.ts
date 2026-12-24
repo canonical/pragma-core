@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import createTestStore from "../testing/createTestStore.js";
 import {
   MINIMAL_TTL,
@@ -1052,6 +1052,53 @@ ex:S sh:targetClass ex:C ;
     expect(withReport.queries).toBeLessThan(oneGraph.queries * 3 + 500);
     expect(withReport.validate).toBeLessThan(baseline.validate * 4 + 1000);
   }, 60_000);
+});
+
+describe("On a platform without crypto.subtle", () => {
+  // A browser page outside a secure context: Web Crypto is there, and its
+  // digests are not.
+  const { crypto } = globalThis;
+  const NAMED = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:nodeKind sh:Literal .`;
+  const BLANK = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:S a sh:NodeShape ; sh:targetNode ex:a ;
+  sh:property [ sh:path ex:p ; sh:minCount 1 ] .`;
+
+  beforeEach(() => {
+    vi.stubGlobal("crypto", {
+      getRandomValues: (array: Uint8Array) => crypto.getRandomValues(array),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["a result", NAMED],
+    ["a blank shape", BLANK],
+  ])(
+    "records a failed run when the id of %s cannot be computed",
+    async (_what, content) => {
+      const store = await createStore({
+        sources: [{ content }],
+        validation: "report",
+      });
+      expect(store.validation).toMatchObject({ conforms: false, results: [] });
+      expect(store.validation?.error).toBeDefined();
+      expect(store.size).toBeGreaterThan(0);
+    },
+  );
+
+  it("rejects a run by hand and a description that need the id of a blank shape", async () => {
+    const store = await createStore({ sources: [{ content: BLANK }] });
+    await expect(store.validate()).rejects.toThrow(TypeError);
+    await expect(store.describeShapes()).rejects.toThrow(TypeError);
+  });
 });
 
 describe("No validation run reads the report", () => {
