@@ -446,6 +446,27 @@ describe("serve — the executor, on the example catalogue", () => {
     expect(JSON.parse(answer.body).data.ontologyClass).not.toBeNull();
   }, 60_000);
 
+  it("refuses a pack whose dump holds fewer triples than were built, and discards the dump", async () => {
+    const truncated = await builtProject(
+      pkg({
+        "definitions/truncated.ttl":
+          "<https://example.com/Truncated> a <http://www.w3.org/2002/07/owl#Class> .\n<https://example.com/Other> a <http://www.w3.org/2002/07/owl#Class> .",
+      }),
+    );
+    const dataPath = join(truncated.dir, DATA_FILE);
+    const lines = readFileSync(dataPath, "utf-8")
+      .split("\n")
+      .filter((line) => line !== "");
+    writeFileSync(dataPath, `${lines.slice(0, -1).join("\n")}\n`);
+
+    await expect(openPack(truncated.dir)).rejects.toThrow(
+      `expected at least ${lines.length} triples, loaded ${lines.length - 1}`,
+    );
+
+    expect(existsSync(dataPath)).toBe(false);
+    expect(packIsComplete(truncated.dir)).toBe(false);
+  }, 60_000);
+
   it("serves a schema that satisfies the contract, every field answering", async () => {
     const answer = await conformanceOf(execute)(getIntrospectionQuery());
     const sdl = printSchema(buildClientSchema(answer.data as never));

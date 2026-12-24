@@ -151,7 +151,7 @@ export function packArtifactsPresent(dir: string): boolean {
  * — a story a third party got wrong must not make the whole pack unreadable.
  *
  * `data.nq` and `schema.json` stay SIZE-gated on purpose. A truncated `data.nq`
- * is caught downstream by `readPack`'s A9 triple-count cross-check, which is
+ * is caught downstream by `loadPackStore`'s triple-count check, which is
  * stronger than any parse here; a corrupt `schema.json` still surfaces
  * unclassified, and that gap is pinned separately rather than absorbed into this
  * one — this is the fast path, and it parses only the artifact whose failure is

@@ -51,10 +51,17 @@ export type LoadedPackStore =
  * data file and a checksum written together by something other than the
  * build, holding text that does not load, are kept.
  *
+ * Data cut at a line end is well-formed N-Quads, so the store loads it and
+ * would serve a partial graph. When the manifest records the triple count
+ * of the build, the store must hold at least that many. More is tolerated:
+ * a change in how the engine counts must not make every pack unavailable.
+ *
  * @param dir - The pack directory.
- * @param manifest - The pack's manifest, for the prefixes it was built with.
- * @returns The store, or the reason `data.nq` was refused: it is missing, or
- *   it does not match its checksum and is not N-Quads the store can load.
+ * @param manifest - The pack's manifest, for the prefixes it was built with
+ *   and the triple count it recorded.
+ * @returns The store, or the reason `data.nq` was refused: it is missing,
+ *   it does not match its checksum and is not N-Quads the store can load,
+ *   or it holds fewer triples than the manifest records.
  * @throws Error when `data.nq` exists and cannot be read, or matches its
  *   checksum and the store still cannot be made. Nothing is discarded.
  * @note Impure — reads the data file from disk and creates a store. It
@@ -65,30 +72,41 @@ export default async function loadPackStore(
   dir: string,
   manifest: Manifest,
 ): Promise<LoadedPackStore> {
-  const corrupt = `The pack at ${dir} has a corrupt data cache.`;
+  const corrupt = `The pack at ${dir} has a corrupt data cache`;
   let nquads: string;
   try {
     nquads = readFileSync(join(dir, DATA_FILE), "utf-8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     discardPackData(dir);
-    return { refused: corrupt };
+    return { refused: `${corrupt}.` };
   }
   // A store holds terms a strict parse refuses, and so does its text: text
   // that matches the checksum loads without those checks.
   const trusted =
     readPackChecksum(dir) === createHash("sha256").update(nquads).digest("hex");
+  let store: Store;
   try {
-    const store = await createStore({
+    store = await createStore({
       sources: [
         { content: nquads, format: "nquads", path: DATA_FILE, trusted },
       ],
       prefixes: { ...manifest.prefixes },
     });
-    return { store };
   } catch (error) {
     if (trusted) throw error;
     discardPackData(dir);
-    return { refused: corrupt };
+    return { refused: `${corrupt}.` };
   }
+  // `store.size` is the quad count Oxigraph keeps, and equals the count of
+  // the union graph the build recorded: Oxigraph does not deduplicate a
+  // triple repeated across graphs (checked against 0.5.6). It leaves out
+  // ke's validation graph, which a pack store never has.
+  if (manifest.tripleCount !== undefined && store.size < manifest.tripleCount) {
+    discardPackData(dir);
+    return {
+      refused: `${corrupt} (expected at least ${manifest.tripleCount} triples, loaded ${store.size}).`,
+    };
+  }
+  return { store };
 }

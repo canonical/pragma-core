@@ -19,6 +19,7 @@ import { BIN_NAME } from "../../../constants.js";
 import { callRecovery, PragmaError } from "../../error/index.js";
 import { BUILD_STORE_CALL } from "../../spec/call.js";
 import type { StoreSession } from "../types.js";
+import discardPackData from "./discardPackData.js";
 import loadPackStore from "./loadPackStore.js";
 import { readManifest } from "./manifest.js";
 import { packIndexSchema } from "./schemas.js";
@@ -99,8 +100,7 @@ function readIndex(dir: string): PackIndex {
  * @throws Error when the dump is not at fault and the store still cannot be
  *   made (see `loadPackStore`).
  * @note Impure — creates a store from the pack's n-quads dump, and removes a
- *   dump that is missing its file or is not n-quads so the next build
- *   replaces the pack.
+ *   dump it refuses so the next build replaces the pack.
  */
 export async function readPack(dir: string): Promise<StoreSession> {
   const manifest = readManifest(dir);
@@ -122,40 +122,15 @@ export async function readPack(dir: string): Promise<StoreSession> {
     { loaderCache: "process" },
   );
 
-  // Guard against a TRUNCATED `data.nq` beside an intact manifest: a dump cut
-  // at a line end is well-formed n-quads, so the store loads it and serves
-  // whatever it holds. When the manifest records the
-  // build-time triple count (A9), require the booted store to hold AT LEAST it:
-  // a SHORTFALL means the dump was truncated (fewer triples than were built) —
-  // it passes the mere size>0 completeness gate yet would serve a partial graph
-  // silently, so it must surface STORE_UNAVAILABLE here. A benign SUPERSET (more
-  // triples than recorded — e.g. a future ke counting change) is TOLERATED
-  // rather than treated as corruption, so such a change can't trip a fleet-wide
-  // false STORE_UNAVAILABLE. Older packs without the count fall back to the
-  // "populated index but empty store" check rather than serving an empty
-  // graph as the pack.
-  // `store.size` is a field oxigraph maintains. The equivalent query —
-  // `SELECT (COUNT(*)) WHERE { ?s ?p ?o }`, which is what `build.ts` still runs
-  // to WRITE `tripleCount` — is a scan, and it ran on every boot to read a
-  // number the store already knew.
-  //
-  // The two agree: ke queries with `use_default_graph_as_union`, and oxigraph
-  // does not deduplicate across that union, so a quad count and the union's
-  // solution count are the same number even for a triple repeated across
-  // graphs. Verified against 0.5.6 rather than assumed — and the guard is `<`,
-  // which tolerates the direction a set-semantic union would drift.
-  // `store.size` leaves out ke's validation graph, which a pack store never
-  // has: it does not validate itself.
-  const actualQuads = store.size;
-  if (manifest.tripleCount !== undefined) {
-    if (actualQuads < manifest.tripleCount) {
-      store.dispose();
-      throw packUnavailable(
-        `The pack at ${dir} has a corrupt data cache (expected at least ${manifest.tripleCount} triples, loaded ${actualQuads}).`,
-      );
-    }
-  } else if (index.entities.length > 0 && actualQuads === 0) {
-    store.dispose();
+  // A pack built before the manifest recorded its triple count has no
+  // count for `loadPackStore` to hold the store to. An empty store beside a
+  // populated index is still not that pack's graph.
+  if (
+    manifest.tripleCount === undefined &&
+    index.entities.length > 0 &&
+    store.size === 0
+  ) {
+    discardPackData(dir);
     throw packUnavailable(`The pack at ${dir} has a corrupt data cache.`);
   }
 

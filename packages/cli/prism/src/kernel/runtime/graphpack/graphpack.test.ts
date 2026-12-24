@@ -380,11 +380,12 @@ describe("the manifest hand validator agrees with the schema (PROTECTED)", () =>
   }
 });
 
-describe("graphpack read — truncated data cache (A9)", () => {
-  it("a truncated-but-non-empty data.nq surfaces STORE_UNAVAILABLE", async () => {
+describe("graphpack read — truncated data cache", () => {
+  it("a truncated-but-non-empty data.nq surfaces STORE_UNAVAILABLE and is discarded, and the next build replaces the pack", async () => {
     // A UNIQUE graph so corrupting its cache never poisons the shared TTL pack.
     const uniqueTtl = `${TTL}\nex:Truncated a ex:Component ; rdfs:label "Truncated" .\n`;
-    const { dir } = await build([{ path: "trunc.ttl", content: uniqueTtl }]);
+    const inputs = [{ path: "trunc.ttl", content: uniqueTtl }];
+    const { dir, manifest } = await build(inputs);
     const dataPath = join(dir, DATA_FILE);
     const lines = readFileSync(dataPath, "utf-8")
       .split("\n")
@@ -394,15 +395,45 @@ describe("graphpack read — truncated data cache (A9)", () => {
     // non-empty (so it passes the size>0 completeness gate) but fewer triples
     // than the manifest recorded, which the boot cross-check must catch.
     writeFileSync(dataPath, `${lines.slice(0, -1).join("\n")}\n`);
+    expect(packIsComplete(dir)).toBe(true);
 
-    let caught: unknown;
-    try {
-      const session = await readPack(dir);
-      session.store.dispose();
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toMatchObject({ code: "STORE_UNAVAILABLE" });
+    await expect(readPack(dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+      message: expect.stringContaining(
+        `expected at least ${manifest.tripleCount} triples, loaded ${lines.length - 1}`,
+      ),
+    });
+
+    expect(existsSync(dataPath)).toBe(false);
+    expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
+    expect(packIsComplete(dir)).toBe(false);
+
+    const rebuilt = await build(inputs);
+    expect(rebuilt.reused).toBe(false);
+    expect(rebuilt.dir).toBe(dir);
+    const session = await readPack(dir);
+    expect(session.store.size).toBe(manifest.tripleCount);
+  });
+
+  it("a pack with no recorded count and an empty store beside a populated index is refused and discarded", async () => {
+    const uniqueTtl = `${TTL}\nex:Uncounted a ex:Component ; rdfs:label "Uncounted" .\n`;
+    const { dir } = await build([
+      { path: "uncounted.ttl", content: uniqueTtl },
+    ]);
+    const manifestPath = join(dir, MANIFEST_FILE);
+    const { tripleCount: _, ...uncounted } = JSON.parse(
+      readFileSync(manifestPath, "utf-8"),
+    ) as { tripleCount: number };
+    writeFileSync(manifestPath, JSON.stringify(uncounted));
+    // Well-formed n-quads that hold no statement.
+    writeFileSync(join(dir, DATA_FILE), "# no statements\n");
+
+    await expect(readPack(dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+    });
+
+    expect(existsSync(join(dir, DATA_FILE))).toBe(false);
+    expect(packIsComplete(dir)).toBe(false);
   });
 
   it("tolerates a benign superset (actual > recorded), not corruption", async () => {

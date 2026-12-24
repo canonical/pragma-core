@@ -168,4 +168,27 @@ describe("loadPackStore", () => {
 
     expect(readdirSync(dir).sort()).toEqual([DATA_FILE, DATA_FILE_SHA256]);
   });
+
+  it("refuses and discards data that holds fewer triples than the manifest records", async () => {
+    writePackData(dir, NQUADS);
+    // The first statement only, under the checksum of the whole text.
+    writeFileSync(join(dir, DATA_FILE), `${NQUADS.split("\n")[0]}\n`);
+
+    const loaded = await loadPackStore(dir, manifest({ tripleCount: 2 }));
+
+    expect(loaded).toEqual({
+      refused: `The pack at ${dir} has a corrupt data cache (expected at least 2 triples, loaded 1).`,
+    });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("loads data that holds as many triples as the manifest records, or more", async () => {
+    writePackData(dir, NQUADS);
+
+    for (const tripleCount of [2, 1]) {
+      const loaded = await loadPackStore(dir, manifest({ tripleCount }));
+
+      expect("store" in loaded && loaded.store.size).toBe(2);
+    }
+  });
 });
