@@ -2,13 +2,17 @@
 // @canonical/ke — Store creation and implementation
 //
 // This is the core of ke. The `createStore()` function is the sole entry point.
-// It boots an Oxigraph WASM triple store, loads RDF sources into it,
+// It makes a triple store on the engine it is given, loads RDF text into it,
 // validates the graph when the configuration asks for it, and returns a
 // Store type.
 //
 // Architecture:
-//   createStore(config) → [load Oxigraph WASM] → [resolve sources] → [parse]
-//     → [validate] → KeStore
+//   createStore(config) → [parse] → [validate] → KeStore
+//
+// The engine is Oxigraph, and this module names it in types only: the build
+// that runs is the caller's choice, made in `@canonical/ke/node` or
+// `@canonical/ke/web`. So this module, and all it imports, runs wherever
+// WebAssembly does.
 //
 // A store is whole when createStore() returns it: nothing loads into it,
 // replaces its graph or hooks into its queries afterwards. Different data is
@@ -23,8 +27,6 @@
 //   - Its release, which frees the graph's memory and ends the store
 // =============================================================================
 
-import { existsSync, globSync, readFileSync } from "node:fs";
-import { extname, resolve } from "node:path";
 import freezeDeep from "./freezeDeep.js";
 import {
   createReportTriples,
@@ -41,15 +43,13 @@ import type {
   ConstructResult,
   DescribeShapesOptions,
   InferQueryResult,
-  InlineSource,
   PrefixMap,
   Quad,
   QueryResult,
   RdfFormat,
   SelectResult,
   ShapesDescription,
-  SourceConfig,
-  SourceSpec,
+  Source,
   SPARQL,
   Store,
   StoreConfig,
@@ -65,8 +65,8 @@ import type {
 // ---------------------------------------------------------------------------
 // Oxigraph type aliases
 //
-// We import Oxigraph's types via `import("oxigraph")` to avoid pulling the
-// WASM module at import time. Oxigraph is loaded dynamically in createStore().
+// Types only: nothing here loads Oxigraph. Its builds share these types, so
+// the ones of the build for Node stand for both.
 // ---------------------------------------------------------------------------
 
 type OxTerm = import("oxigraph").Term;
@@ -92,145 +92,6 @@ const FORMAT_MIME: Record<RdfFormat, string> = {
 /** Resolve a format key to its MIME type. */
 function toMimeType(format: RdfFormat): string {
   return FORMAT_MIME[format];
-}
-
-/**
- * Infer the RDF serialization format from a file's extension.
- * Defaults to Turtle (.ttl) for unknown extensions — Turtle is the most
- * common format in the design system data.
- */
-function inferFormat(filePath: string): RdfFormat {
-  const ext = extname(filePath).toLowerCase();
-  switch (ext) {
-    case ".nt":
-    case ".ntriples":
-      return "ntriples";
-    case ".nq":
-    case ".nquads":
-      return "nquads";
-    case ".rdf":
-    case ".xml":
-    case ".rdfxml":
-      return "rdfxml";
-    default:
-      return "turtle";
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Source resolution
-//
-// Sources go through two stages:
-// 1. Normalize: convert string shortcuts to SourceConfig objects
-// 2. Resolve: expand glob patterns to file paths, read file contents
-//
-// The result is an array of ResolvedSource objects — each containing the
-// file content as a string, ready to be parsed by Oxigraph.
-// ---------------------------------------------------------------------------
-
-/** A source after glob resolution and file reading, ready for Oxigraph to parse. */
-interface ResolvedSource {
-  /** What an error calls the source: its file, or an inline source's `path`. */
-  label: string;
-  /** Named graph the source is loaded into, if specified. */
-  graph?: string;
-  /** Detected or specified RDF format. */
-  format: RdfFormat;
-  /** The raw content (Turtle, N-Triples, N-Quads or RDF/XML as a string). */
-  content: string;
-  /** Whether the caller vouches for the content: its terms are not checked. */
-  trusted?: boolean;
-}
-
-/**
- * Inline sources carry their content directly — no glob/file resolution.
- * The content decides, not the key: the types let a file source state
- * `content: undefined`, and it is still a file source.
- */
-function isInlineSource(spec: SourceSpec): spec is InlineSource {
-  return typeof spec !== "string" && typeof spec.content === "string";
-}
-
-/** Convert a path/glob SourceSpec to a normalized SourceConfig. */
-function normalizeSource(spec: string | SourceConfig): SourceConfig {
-  if (typeof spec === "string") {
-    return { patterns: [spec] };
-  }
-  return spec;
-}
-
-/**
- * Resolve an array of file path patterns (literal paths or globs) to
- * absolute file paths. Non-existent literal paths are silently skipped.
- *
- * @note Impure — reads filesystem to resolve glob patterns and check existence.
- */
-function resolveGlobsSync(patterns: string[], cwd: string): string[] {
-  const files: string[] = [];
-  for (const pattern of patterns) {
-    // Detect glob patterns by the presence of wildcard characters
-    if (
-      pattern.includes("*") ||
-      pattern.includes("?") ||
-      pattern.includes("[")
-    ) {
-      for (const file of globSync(pattern, { cwd })) {
-        files.push(resolve(cwd, file));
-      }
-    } else {
-      // Literal file path — resolve to absolute and verify it exists
-      const absPath = resolve(cwd, pattern);
-      if (existsSync(absPath)) {
-        files.push(absPath);
-      }
-    }
-  }
-  return files;
-}
-
-/**
- * Resolve all source specs to their file contents. Each source's glob patterns
- * are expanded, files are read from disk, and format is inferred or applied.
- *
- * @note Impure — reads file contents from disk.
- */
-function resolveSources(specs: SourceSpec[], cwd: string): ResolvedSource[] {
-  const resolved: ResolvedSource[] = [];
-
-  for (const spec of specs) {
-    assertNotValidationGraph(
-      typeof spec === "string" ? undefined : spec.graph,
-      isInlineSource(spec)
-        ? (spec.path ?? "inline")
-        : normalizeSource(spec).patterns.join(", "),
-    );
-    if (isInlineSource(spec)) {
-      resolved.push({
-        label: spec.path ?? "inline",
-        graph: spec.graph,
-        format: spec.format ?? "turtle",
-        content: spec.content,
-        trusted: spec.trusted,
-      });
-      continue;
-    }
-    const config = normalizeSource(spec);
-    const files = resolveGlobsSync(config.patterns, cwd);
-
-    for (const filePath of files) {
-      const format = config.format ?? inferFormat(filePath);
-      const content = readFileSync(filePath, "utf-8");
-
-      resolved.push({
-        label: filePath,
-        graph: config.graph,
-        format,
-        content,
-      });
-    }
-  }
-
-  return resolved;
 }
 
 // ---------------------------------------------------------------------------
@@ -570,19 +431,10 @@ function createReleasedError(member: string): Error {
  * Create the error for a source that would write into the validation graph,
  * which belongs to the engine.
  */
-function createValidationGraphError(label: string): Error {
+function createValidationGraphError({ label = "inline" }: Source): Error {
   return new Error(
     `ke: the source ${label} cannot load into ${VALIDATION_GRAPH}: that graph holds the store's validation report`,
   );
-}
-
-/**
- * Refuse a source configured to load into the validation graph.
- *
- * @throws When the graph is the validation graph.
- */
-function assertNotValidationGraph(graph: string | undefined, label: string) {
-  if (graph === VALIDATION_GRAPH) throw createValidationGraphError(label);
 }
 
 // ---------------------------------------------------------------------------
@@ -606,7 +458,6 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
   // none can hand Oxigraph a graph it has freed. Freezing the store does not
   // reach a private field.
   #oxStore: OxStore | undefined;
-  readonly #cwd: string;
   readonly #oxigraph: Oxigraph;
   readonly #report: ReportGraph;
 
@@ -616,14 +467,12 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
       oxigraph: Oxigraph;
       report: ReportGraph;
       prefixes: Readonly<PrefixMap>;
-      cwd: string;
     },
     validation: V,
   ) {
     this.#oxStore = parts.oxStore;
     this.#oxigraph = parts.oxigraph; // Held for validate(), which builds a separate shapes store
     this.#report = parts.report;
-    this.#cwd = parts.cwd;
     this.prefixes = parts.prefixes;
     this.validationMode = validation.validationMode;
     this.validation = validation.validation;
@@ -676,10 +525,7 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
     }
     const shapesStore = new this.#oxigraph.Store();
     try {
-      const sources = resolveSources(options.shapes, this.#cwd);
-      for (const source of sources) {
-        loadSource(shapesStore, this.#oxigraph.namedNode, source);
-      }
+      loadSources(shapesStore, this.#oxigraph, options.shapes);
       const shapes = createSelectRunner(shapesStore);
       // The run holds everything it read of the shapes, so their store is
       // released while the report is gathered.
@@ -772,7 +618,7 @@ function createSelectRunner(oxStore: OxStore): SelectRunner {
 // ---------------------------------------------------------------------------
 
 /**
- * Load a single resolved source into the Oxigraph store.
+ * Load a single source into the Oxigraph store.
  * If the source specifies a named graph, triples are loaded into that graph.
  * Otherwise they go into the default graph. An N-Quads statement that names
  * its graph goes there whatever the source specifies.
@@ -788,14 +634,15 @@ function createSelectRunner(oxStore: OxStore): SelectRunner {
 function loadSource(
   oxStore: OxStore,
   oxNamedNode: (value: string) => OxNamedNode,
-  source: ResolvedSource,
+  source: Source,
 ): void {
+  const { format = "turtle" } = source;
   // The name of the graph is an Oxigraph object apart from the store, which
   // releasing the store does not free.
   const graphName = source.graph ? oxNamedNode(source.graph) : undefined;
   try {
     oxStore.load(source.content, {
-      format: toMimeType(source.format),
+      format: toMimeType(format),
       ...(graphName ? { to_graph_name: graphName } : {}),
       ...(source.trusted ? { lenient: true } : {}),
     });
@@ -803,36 +650,33 @@ function loadSource(
     if (graphName) freeTerm(graphName);
   }
   if (
-    source.format === "nquads" &&
+    format === "nquads" &&
     oxStore.query(`ASK { GRAPH <${VALIDATION_GRAPH}> { ?s ?p ?o } }`)
   ) {
-    throw createValidationGraphError(source.label);
+    throw createValidationGraphError(source);
   }
 }
 
-// ---------------------------------------------------------------------------
-// Oxigraph WASM module loading
-// ---------------------------------------------------------------------------
-
 /**
- * Dynamically import the Oxigraph WASM module.
+ * Load sources into the Oxigraph store, in order. A source whose `graph` is
+ * the validation graph is refused before any is loaded.
  *
- * We use dynamic import() rather than a top-level import because:
- * 1. Oxigraph is a WASM module that needs initialization
- * 2. Dynamic import allows ke to be imported without triggering WASM loading
- *    (useful for type-only imports, testing, etc.)
- * 3. The consumer controls when the WASM cost is paid (at createStore() time)
- *
- * @note Impure — loads WASM module, triggers WASM initialization.
+ * @note Impure — mutates the Oxigraph store.
+ * @throws When a source cannot be parsed, or would write into the validation
+ * graph.
  */
-async function loadOxigraph() {
-  try {
-    return await import("oxigraph");
-  } catch (error) {
-    /* v8 ignore next 3 -- only triggers if oxigraph is not installed */
-    throw new Error(
-      `Failed to load oxigraph. Make sure it is installed: ${error}`,
-    );
+function loadSources(
+  oxStore: OxStore,
+  oxigraph: Oxigraph,
+  sources: Source[],
+): void {
+  for (const source of sources) {
+    if (source.graph === VALIDATION_GRAPH) {
+      throw createValidationGraphError(source);
+    }
+  }
+  for (const source of sources) {
+    loadSource(oxStore, oxigraph.namedNode, source);
   }
 }
 
@@ -844,31 +688,35 @@ async function loadOxigraph() {
  * Create a new ke triple store (sole entry point).
  *
  * This is the only way to create a Store. It:
- * 1. Loads the Oxigraph WASM module
- * 2. Creates a new Oxigraph Store instance
- * 3. Resolves the sources, reads their files and parses them into the store
- * 4. Validates the graph, if the configuration asks for it
- * 5. Returns a Store with prefix expansion
+ * 1. Creates a new Oxigraph store on the engine it is given
+ * 2. Parses the sources into it
+ * 3. Validates the graph, if the configuration asks for it
+ * 4. Returns a Store with prefix expansion
  *
  * The store it returns is whole: it holds what the sources held, and
  * nothing changes it afterwards. `store[Symbol.dispose]()`, or a `using`
  * declaration, frees its memory when the caller is done with it.
  *
- * @note Impure — reads source files from disk and loads the WASM module,
- * which is how the data and the engine get into memory. It writes no file.
+ * It reads no file and loads no engine. On Node, `readSources()` and
+ * `loadEngine()` of `@canonical/ke/node` do; in a browser or a worker,
+ * `startEngine()` of `@canonical/ke/web` gives the engine.
+ *
+ * @note Impure — allocates memory of the engine, and, to name what a
+ * validation found, computes digests with `crypto.subtle`.
  * @throws When a source cannot be parsed or names the validation graph.
  *
  * @example
  * ```ts
+ * import { createStore, sparql } from "@canonical/ke";
+ * import { loadEngine, readSources } from "@canonical/ke/node";
+ *
  * const store = await createStore({
- *   sources: [
- *     "./ontology.ttl",
- *     { patterns: ["./data/*.ttl"], graph: "urn:pragma:data" },
- *   ],
- *   prefixes: {
- *     ds: "https://ds.canonical.com/",
- *     cso: "http://pragma.canonical.com/codestandards#",
- *   },
+ *   engine: await loadEngine(),
+ *   sources: readSources({
+ *     patterns: ["ontology.ttl", "data/*.ttl"],
+ *     cwd: import.meta.dirname,
+ *   }),
+ *   prefixes: { ds: "https://ds.canonical.com/" },
  * });
  *
  * const result = await store.query(sparql`SELECT ?name WHERE { ?c a ds:UIBlock ; ds:name ?name }`);
@@ -877,25 +725,16 @@ async function loadOxigraph() {
  * ```
  */
 export default async function createStore(config: StoreConfig): Promise<Store> {
-  // Everything the store reads of its configuration is read here, once: a
-  // caller that changes the object afterwards changes nothing of the store.
-  const cwd = config.cwd ?? process.cwd();
+  // Everything the store reads of its configuration is read here, before
+  // anything is awaited: a caller that changes the object afterwards changes
+  // nothing of the store.
   const validationMode = config.validation ?? "off";
   const prefixes = Object.freeze({ ...config.prefixes });
-  // The sources are read before anything is awaited, so that no change to
-  // the configuration made while the engine loads reaches the store.
-  const sources = resolveSources(config.sources, cwd);
-
-  // An engine is the Oxigraph module itself.
-  const oxigraph = config.engine
-    ? (config.engine as unknown as Oxigraph)
-    : await loadOxigraph();
+  // An engine is the Oxigraph module itself (see loadEngine and startEngine).
+  const oxigraph = config.engine as unknown as Oxigraph;
   const oxStore = new oxigraph.Store();
-
   try {
-    for (const source of sources) {
-      loadSource(oxStore, oxigraph.namedNode, source);
-    }
+    loadSources(oxStore, oxigraph, config.sources);
   } catch (error) {
     // No store is returned to release this graph, so it is released here.
     try {
@@ -909,7 +748,7 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   }
 
   const report = createReportGraph(oxStore);
-  const parts = { oxStore, oxigraph, report, prefixes, cwd };
+  const parts = { oxStore, oxigraph, report, prefixes };
   if (validationMode === "off") {
     return new KeStore(parts, { validationMode, validation: undefined });
   }

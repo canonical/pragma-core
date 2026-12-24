@@ -578,7 +578,7 @@ async function isolateBadSource(
     try {
       await createStore({
         engine,
-        sources: [{ content: input.content, path: input.path }],
+        sources: [{ content: input.content, label: input.path }],
       });
     } catch (error) {
       return {
@@ -612,7 +612,7 @@ async function collectBadSources(
     try {
       await createStore({
         engine,
-        sources: [{ content: input.content, path: input.path }],
+        sources: [{ content: input.content, label: input.path }],
       });
     } catch (error) {
       bad.push({

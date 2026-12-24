@@ -11,6 +11,7 @@ import {
   DEFINITIONS_GRAPH,
   type ValidationMode,
 } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import type { ExecutionResult } from "graphql";
 import { describe, expect, it } from "vitest";
 import { compile } from "../../lib/compiler/index.js";
@@ -44,6 +45,7 @@ const RELEASED = /^ke: cannot read query\(\) of a released store: /;
 /** A schema compiled from a store of `ttl`, and the store released under it. */
 const bootReleased = async (ttl: string, validation: ValidationMode) => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: ttl, graph: DEFINITIONS_GRAPH }],
     validation,
   });

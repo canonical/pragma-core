@@ -124,7 +124,7 @@ export async function buildPack(
       // schema is read from them alone and no data file can change it.
       sources: inputs.map((input) => ({
         content: input.content,
-        path: input.path,
+        label: input.path,
         ...(input.path.includes("/definitions/")
           ? { graph: DEFINITIONS_GRAPH }
           : {}),

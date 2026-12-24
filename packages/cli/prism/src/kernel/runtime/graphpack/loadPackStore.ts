@@ -113,7 +113,7 @@ export default async function loadPackStore(
     store = await createStore({
       engine,
       sources: [
-        { content: nquads, format: "nquads", path: DATA_FILE, trusted },
+        { content: nquads, format: "nquads", label: DATA_FILE, trusted },
       ],
       prefixes: { ...manifest.prefixes },
     });

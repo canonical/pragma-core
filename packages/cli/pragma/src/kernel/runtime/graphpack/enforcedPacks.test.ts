@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import {
   createStore,
   DEFINITIONS_GRAPH,
-  type InlineSource,
+  type Source,
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
@@ -34,7 +34,7 @@ const DEFINITIONS: readonly string[] = [
  * schema reads its classes and properties from them alone, and, unless
  * `data` is false, every pack's data.
  */
-const sources = (data = true, extra: string[] = []): InlineSource[] => [
+const sources = (data = true, extra: string[] = []): Source[] => [
   ...DEFINITIONS.flatMap((definitions) => [
     ...readSources({
       patterns: ["**/*.ttl"],

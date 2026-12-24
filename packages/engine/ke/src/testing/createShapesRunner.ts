@@ -1,6 +1,7 @@
 import createStore from "../lib/createStore.js";
 import type { SelectRunner } from "../lib/shacl/types.js";
 import { sparql } from "../lib/sparql.js";
+import loadEngine from "../node/loadEngine.js";
 import { SHACL_PREFIXES } from "./fixtures.js";
 import { expectSelect } from "./narrow.js";
 
@@ -15,6 +16,7 @@ export default async function createShapesRunner(
   ttl: string,
 ): Promise<SelectRunner> {
   using store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
   });
   const triples = expectSelect(

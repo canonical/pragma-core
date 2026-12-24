@@ -1,7 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import loadEngine from "../node/loadEngine.js";
 import createTestStore from "../testing/createTestStore.js";
 import {
   MINIMAL_TTL,
@@ -14,9 +12,11 @@ import type { TestStoreResult } from "../testing/types.js";
 import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import { sparql } from "./sparql.js";
-import type { SourceSpec, StoreConfig, ValidationResult } from "./types.js";
+import type { Source, StoreConfig, ValidationResult } from "./types.js";
 
 registerMatchers();
+
+const engine = await loadEngine();
 
 describe("Store creation", () => {
   let testResult: TestStoreResult | undefined;
@@ -50,15 +50,15 @@ describe("Store creation", () => {
     expect(selectResult.bindings.length).toBe(2);
   });
 
-  it("creates a store from inline sources without touching the filesystem", async () => {
+  it("creates a store from several sources", async () => {
     const store = await createStore({
+      engine,
       sources: [
         { content: '<http://example.org/a> <http://example.org/p> "one" .' },
         {
           content:
             "<http://example.org/b> <http://example.org/p> <http://example.org/a> .",
           format: "ntriples",
-          path: "bundle:data",
           graph: "urn:test:inline",
         },
       ],
@@ -279,71 +279,6 @@ describe("Prefix expansion", () => {
 });
 
 // =============================================================================
-// inferFormat — format detection by file extension
-// =============================================================================
-
-describe("inferFormat — file extension detection", () => {
-  let testResult: TestStoreResult | undefined;
-
-  afterEach(() => {
-    testResult?.cleanup();
-    testResult = undefined;
-  });
-
-  it("infers ntriples format from .nt extension", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-format-"));
-    const ntFile = join(tmpDir, "data.nt");
-    writeFileSync(
-      ntFile,
-      '<http://example.org/s> <http://example.org/p> "ntriples" .\n',
-      "utf-8",
-    );
-
-    try {
-      const store = await createStore({
-        sources: [ntFile],
-      });
-
-      const result = await store.query(
-        sparql`ASK { <http://example.org/s> <http://example.org/p> "ntriples" }`,
-      );
-      expect(expectAsk(result).result).toBe(true);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-
-  it("infers rdfxml format from .rdf extension", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-format-"));
-    const rdfFile = join(tmpDir, "data.rdf");
-    writeFileSync(
-      rdfFile,
-      `<?xml version="1.0"?>
-<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-         xmlns:ex="http://example.org/">
-  <rdf:Description rdf:about="http://example.org/s">
-    <ex:p>rdfxml</ex:p>
-  </rdf:Description>
-</rdf:RDF>`,
-      "utf-8",
-    );
-
-    try {
-      const store = await createStore({
-        sources: [rdfFile],
-      });
-
-      const result = await store.query(
-        sparql`ASK { <http://example.org/s> <http://example.org/p> "rdfxml" }`,
-      );
-      expect(expectAsk(result).result).toBe(true);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-});
-
-// =============================================================================
 // termToString — BlankNode and default cases
 // =============================================================================
 
@@ -415,59 +350,6 @@ describe("Query result parsing", () => {
     expect(result.type).toBe("select");
     expect(expectSelect(result).bindings.length).toBe(0);
     expect(expectSelect(result).termBindings).toEqual([]);
-  });
-});
-
-// =============================================================================
-// Source resolution — glob patterns
-// =============================================================================
-
-describe("Source resolution — glob patterns", () => {
-  it("resolves glob patterns in source specs", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-glob-"));
-    writeFileSync(
-      join(tmpDir, "a.ttl"),
-      '<http://example.org/a> <http://example.org/type> "A" .',
-      "utf-8",
-    );
-    writeFileSync(
-      join(tmpDir, "b.ttl"),
-      '<http://example.org/b> <http://example.org/type> "B" .',
-      "utf-8",
-    );
-
-    try {
-      const store = await createStore({
-        sources: [{ patterns: ["*.ttl"] }],
-        cwd: tmpDir,
-      });
-
-      const result = await store.query(
-        sparql`SELECT ?x WHERE { ?s <http://example.org/type> ?x } ORDER BY ?x`,
-      );
-      expect(expectSelect(result).bindings.length).toBe(2);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-
-  it("silently skips non-existent literal file paths", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-glob-"));
-    writeFileSync(join(tmpDir, "exists.ttl"), MINIMAL_TTL, "utf-8");
-
-    try {
-      const store = await createStore({
-        sources: ["exists.ttl", "nonexistent.ttl"],
-        cwd: tmpDir,
-      });
-
-      const result = await store.query(
-        sparql`ASK { <http://example.org/subject> <http://example.org/predicate> "object" }`,
-      );
-      expect(expectAsk(result).result).toBe(true);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
   });
 });
 
@@ -657,7 +539,7 @@ ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:int
 `;
 
   it("validates against shapes loaded apart from the data", async () => {
-    const store = await createStore({ sources: [{ content: DATA }] });
+    const store = await createStore({ engine, sources: [{ content: DATA }] });
     const report = await store.validate({ shapes: [{ content: SHAPES }] });
     expect(report.conforms).toBe(false);
     expect(report.results.map((result) => result.focus.value)).toEqual([
@@ -669,13 +551,14 @@ ex:s sh:targetSubjectsOf ex:p ; sh:property [ sh:path ex:p ; sh:datatype xsd:int
 
   it("reads shapes from the store itself when none are given", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: DATA }, { content: SHAPES, graph: "urn:shapes" }],
     });
     expect((await store.validate()).results).toHaveLength(1);
   });
 
   it("validates only the given focus nodes", async () => {
-    const store = await createStore({ sources: [{ content: DATA }] });
+    const store = await createStore({ engine, sources: [{ content: DATA }] });
     const report = await store.validate({
       shapes: [{ content: SHAPES }],
       focus: ["http://example.org/a"],
@@ -705,13 +588,14 @@ ex:S sh:targetClass ex:C ;
     }`;
 
   it("does not validate by default", async () => {
-    const store = await createStore({ sources: [{ content: SOURCE }] });
+    const store = await createStore({ engine, sources: [{ content: SOURCE }] });
     expect(store.validation).toBeUndefined();
     expect(expectSelect(await store.query(RESULTS)).bindings).toEqual([]);
   });
 
   it("keeps the run and writes it into the validation graph", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: SOURCE }],
       validation: "report",
     });
@@ -733,6 +617,7 @@ ex:S sh:targetClass ex:C ;
 
   it("keeps the language and direction of a message", async () => {
     const store = await createStore({
+      engine,
       sources: [
         {
           content: `@prefix ex: <http://example.org/> . @prefix sh: <http://www.w3.org/ns/shacl#> .
@@ -754,6 +639,7 @@ ex:S sh:targetClass ex:C ;
 
   it("keeps the report in the default graph and out of every validation run", async () => {
     const store = await createStore({
+      engine,
       sources: [
         { content: SOURCE },
         {
@@ -794,10 +680,12 @@ ex:S sh:targetClass ex:C ;
   it("gives a result the same IRI in every store over the same data, and joins it with the data", async () => {
     const RESULT_IRIS = sparql`SELECT ?r WHERE { GRAPH <urn:ke:validation> { ?x <http://www.w3.org/ns/shacl#result> ?r } }`;
     const store = await createStore({
+      engine,
       sources: [{ content: SOURCE }],
       validation: "report",
     });
     const fixed = await createStore({
+      engine,
       sources: [
         {
           content: `${SOURCE}\n<http://example.org/b> <http://example.org/name> "B" .`,
@@ -806,6 +694,7 @@ ex:S sh:targetClass ex:C ;
       validation: "report",
     });
     const again = await createStore({
+      engine,
       sources: [{ content: SOURCE }],
       validation: "report",
     });
@@ -833,7 +722,7 @@ ex:S sh:targetClass ex:C ;
   });
 
   it("describes its shapes", async () => {
-    const store = await createStore({ sources: [{ content: SOURCE }] });
+    const store = await createStore({ engine, sources: [{ content: SOURCE }] });
     const description = await store.describeShapes();
     expect(description.shapes.map((shape) => shape.key)).toContain(
       "<http://example.org/S>",
@@ -842,6 +731,7 @@ ex:S sh:targetClass ex:C ;
 
   it("records a run that cannot complete instead of refusing to serve", async () => {
     const store = await createStore({
+      engine,
       sources: [
         {
           content: `@prefix sh: <http://www.w3.org/ns/shacl#> . @prefix ex: <http://example.org/> .
@@ -871,6 +761,7 @@ ex:S sh:targetClass ex:C ;
 
   it("validates when it is made under enforce, and still serves", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: SOURCE, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
     });
@@ -888,6 +779,7 @@ ex:S sh:targetClass ex:C ;
 
   it("keeps definitions loaded into the definitions graph apart from the data", async () => {
     const store = await createStore({
+      engine,
       sources: [
         {
           content: SOURCE.split("ex:a a ex:C")[0] as string,
@@ -908,6 +800,7 @@ ex:S sh:targetClass ex:C ;
 
   it("enforces with no definitions graph: the mode promises only the shapes loaded", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: SOURCE }],
       validation: "enforce",
     });
@@ -935,6 +828,7 @@ ex:S sh:targetClass ex:C ;
     ];
     for (const data of ["", ...overrides]) {
       const store = await createStore({
+        engine,
         sources: [
           { content: DEFS, graph: DEFINITIONS_GRAPH },
           { content: `${HEAD}\n${data}` },
@@ -951,6 +845,7 @@ ex:S sh:targetClass ex:C ;
     }
     // A shape wholly in the data still validates: it adds a requirement.
     const added = await createStore({
+      engine,
       sources: [
         { content: DEFS, graph: DEFINITIONS_GRAPH },
         {
@@ -963,8 +858,9 @@ ex:S sh:targetClass ex:C ;
   });
 
   it("names its validation mode, off by default", async () => {
-    const off = await createStore({ sources: [{ content: SOURCE }] });
+    const off = await createStore({ engine, sources: [{ content: SOURCE }] });
     const report = await createStore({
+      engine,
       sources: [{ content: SOURCE }],
       validation: "report",
     });
@@ -977,25 +873,28 @@ ex:S sh:targetClass ex:C ;
   it("refuses a source in the validation graph, by its configuration or by its statements", async () => {
     await expect(
       createStore({
+        engine,
         sources: [{ content: SOURCE, graph: "urn:ke:validation" }],
       }),
     ).rejects.toThrow("cannot load into urn:ke:validation");
     await expect(
       createStore({
-        sources: [{ patterns: ["./none.ttl"], graph: "urn:ke:validation" }],
+        engine,
+        sources: [
+          { content: "", graph: "urn:ke:validation", label: "none.ttl" },
+        ],
       }),
-    ).rejects.toThrow(
-      "the source ./none.ttl cannot load into urn:ke:validation",
-    );
+    ).rejects.toThrow("the source none.ttl cannot load into urn:ke:validation");
     // Statements that name the graph are refused too, whatever the store
     // validates.
     const foreign = "<urn:mine> <urn:p> <urn:o> <urn:ke:validation> .\n";
     for (const validation of ["off", "report"] as const) {
       await expect(
         createStore({
+          engine,
           sources: [
             { content: SOURCE },
-            { content: foreign, format: "nquads", path: "foreign.nq" },
+            { content: foreign, format: "nquads", label: "foreign.nq" },
           ],
           validation,
         }),
@@ -1018,6 +917,7 @@ ex:S sh:targetClass ex:C ;
     // load on a shared machine only ever adds time.
     const time = async (named: boolean, validation: "off" | "report") => {
       const store = await createStore({
+        engine,
         sources: [
           ...files.map((content, i) => ({
             content,
@@ -1086,6 +986,7 @@ ex:S a sh:NodeShape ; sh:targetNode ex:a ;
     "records a failed run when the id of %s cannot be computed",
     async (_what, content) => {
       const store = await createStore({
+        engine,
         sources: [{ content }],
         validation: "report",
       });
@@ -1096,7 +997,7 @@ ex:S a sh:NodeShape ; sh:targetNode ex:a ;
   );
 
   it("rejects a run by hand and a description that need the id of a blank shape", async () => {
-    const store = await createStore({ sources: [{ content: BLANK }] });
+    const store = await createStore({ engine, sources: [{ content: BLANK }] });
     await expect(store.validate()).rejects.toThrow(MISSING);
     await expect(store.describeShapes()).rejects.toThrow(MISSING);
   });
@@ -1117,6 +1018,7 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
 
   it("gives the same results when the store is made, by hand twice, and in a store made from its text", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: TTL }],
       validation: "report",
     });
@@ -1141,6 +1043,7 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     ).toEqual(recorded.filter((focus) => focus === "http://example.org/a"));
     // A store made from the text validates a graph that holds no report.
     const copy = await createStore({
+      engine,
       sources: [{ content: store.serialize(), format: "nquads" }],
       validation: "report",
     });
@@ -1159,6 +1062,7 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     "serves the whole report while a run by hand with %s is pending",
     async (_what, options) => {
       const store = await createStore({
+        engine,
         sources: [{ content: TTL }],
         validation: "report",
       });
@@ -1177,6 +1081,7 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
   it("keeps the report out of a run restricted to focus nodes", async () => {
     // ex:W flags ex:a, so the report holds a result whose focus is ex:a.
     const store = await createStore({
+      engine,
       sources: [
         {
           content: `${TTL}\nex:W a sh:NodeShape ; sh:targetNode ex:a ; sh:class ex:Missing .`,
@@ -1205,8 +1110,9 @@ describe("N-Quads sources", () => {
     '<http://example.org/b> <http://example.org/p> "unnamed" .\n';
   const named = sparql`ASK { GRAPH <urn:test:named> { <http://example.org/a> <http://example.org/p> "named" } }`;
 
-  it("loads inline content into the graphs its statements name", async () => {
+  it("loads content into the graphs its statements name", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: NQUADS, format: "nquads" }],
     });
 
@@ -1220,6 +1126,7 @@ describe("N-Quads sources", () => {
 
   it("sends the statements that name no graph to the source's graph", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: NQUADS, format: "nquads", graph: "urn:test:rest" }],
     });
 
@@ -1230,31 +1137,9 @@ describe("N-Quads sources", () => {
     expect(expectAsk(rest).result).toBe(true);
   });
 
-  it("loads .nq and .nquads files through a pattern", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-format-"));
-    writeFileSync(join(tmpDir, "one.nq"), NQUADS, "utf-8");
-    writeFileSync(
-      join(tmpDir, "two.nquads"),
-      '<http://example.org/c> <http://example.org/p> "other" <urn:test:other> .\n',
-      "utf-8",
-    );
-
-    try {
-      const store = await createStore({ sources: ["*.nq*"], cwd: tmpDir });
-
-      expect(store.size).toBe(3);
-      expect(expectAsk(await store.query(named)).result).toBe(true);
-      const other = await store.query(
-        sparql`ASK { GRAPH <urn:test:other> { <http://example.org/c> <http://example.org/p> "other" } }`,
-      );
-      expect(expectAsk(other).result).toBe(true);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-
   it("holds an N-Quads source and a Turtle source together", async () => {
     const store = await createStore({
+      engine,
       sources: [
         { content: NQUADS, format: "nquads" },
         { content: '<http://example.org/c> <http://example.org/p> "turtle" .' },
@@ -1273,40 +1158,33 @@ describe("N-Quads sources", () => {
 
   it("refuses content with a statement in the validation graph, and names the source", async () => {
     const foreign = "<urn:mine> <urn:p> <urn:o> <urn:ke:validation> .\n";
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-format-"));
-    const file = join(tmpDir, "foreign.nq");
-    writeFileSync(file, foreign, "utf-8");
 
-    try {
-      await expect(
-        createStore({ sources: [{ content: foreign, format: "nquads" }] }),
-      ).rejects.toThrow(
-        "ke: the source inline cannot load into urn:ke:validation: that graph holds the store's validation report",
-      );
-      await expect(
-        createStore({
-          sources: [
-            {
-              content: foreign,
-              format: "nquads",
-              path: "kept.nq",
-              trusted: true,
-            },
-          ],
-        }),
-      ).rejects.toThrow(
-        "the source kept.nq cannot load into urn:ke:validation",
-      );
-      await expect(createStore({ sources: [file] })).rejects.toThrow(
-        `the source ${file} cannot load into urn:ke:validation`,
-      );
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
+    await expect(
+      createStore({
+        engine,
+        sources: [{ content: foreign, format: "nquads" }],
+      }),
+    ).rejects.toThrow(
+      "ke: the source inline cannot load into urn:ke:validation: that graph holds the store's validation report",
+    );
+    await expect(
+      createStore({
+        engine,
+        sources: [
+          {
+            content: foreign,
+            format: "nquads",
+            label: "kept.nq",
+            trusted: true,
+          },
+        ],
+      }),
+    ).rejects.toThrow("the source kept.nq cannot load into urn:ke:validation");
   });
 
   it("refuses shapes with a statement in the validation graph", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: NQUADS, format: "nquads" }],
     });
 
@@ -1316,7 +1194,7 @@ describe("N-Quads sources", () => {
           {
             content: "<urn:mine> <urn:p> <urn:o> <urn:ke:validation> .\n",
             format: "nquads",
-            path: "shapes.nq",
+            label: "shapes.nq",
           },
         ],
       }),
@@ -1326,7 +1204,7 @@ describe("N-Quads sources", () => {
   });
 });
 
-describe("trusted inline sources", () => {
+describe("trusted sources", () => {
   // An IRI that is not absolute: a store holds it, the parser refuses it
   // (oxigraph 0.5.6).
   const UNCHECKED =
@@ -1336,6 +1214,7 @@ describe("trusted inline sources", () => {
 
   it("loads a term the parser refuses", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: UNCHECKED, format: "nquads", trusted: true }],
     });
 
@@ -1346,56 +1225,22 @@ describe("trusted inline sources", () => {
   it("rejects the same content when trusted is false or left out", async () => {
     await expect(
       createStore({
+        engine,
         sources: [{ content: UNCHECKED, format: "nquads", trusted: false }],
       }),
     ).rejects.toThrow();
     await expect(
-      createStore({ sources: [{ content: UNCHECKED, format: "nquads" }] }),
+      createStore({
+        engine,
+        sources: [{ content: UNCHECKED, format: "nquads" }],
+      }),
     ).rejects.toThrow();
-  });
-
-  it("is not taken on a file source, which is checked as it loads", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-trusted-"));
-    writeFileSync(join(tmpDir, "data.nq"), UNCHECKED, "utf-8");
-    // The types refuse `trusted` beside `patterns`; a caller that gets past
-    // them still has its file checked.
-    const file = {
-      patterns: ["data.nq"],
-      trusted: true,
-    } as unknown as SourceSpec;
-
-    try {
-      await expect(
-        createStore({ sources: [file], cwd: tmpDir }),
-      ).rejects.toThrow();
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-
-  it("loads the files of a source whose content is stated as undefined", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-file-source-"));
-    writeFileSync(
-      join(tmpDir, "data.nt"),
-      '<http://example.org/a> <http://example.org/p> "valid" .\n',
-      "utf-8",
-    );
-
-    try {
-      const store = await createStore({
-        sources: [{ patterns: ["data.nt"], content: undefined }],
-        cwd: tmpDir,
-      });
-
-      expect(store.size).toBe(1);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
   });
 
   it("rejects text that is not in the source's format", async () => {
     await expect(
       createStore({
+        engine,
         sources: [
           {
             content: "NOT VALID NQUADS <<<>>>",
@@ -1409,10 +1254,14 @@ describe("trusted inline sources", () => {
 
   it("applies to every format", async () => {
     await expect(
-      createStore({ sources: [{ content: UNCHECKED, format: "ntriples" }] }),
+      createStore({
+        engine,
+        sources: [{ content: UNCHECKED, format: "ntriples" }],
+      }),
     ).rejects.toThrow();
 
     const store = await createStore({
+      engine,
       sources: [
         {
           content: UNCHECKED,
@@ -1442,6 +1291,7 @@ describe("serialize", () => {
 
   it("gives a store made from the text the same quads in the same graphs", async () => {
     const store = await createStore({
+      engine,
       sources: [
         {
           content:
@@ -1461,6 +1311,7 @@ describe("serialize", () => {
 
     const nquads = store.serialize();
     const copy = await createStore({
+      engine,
       sources: [{ content: nquads, format: "nquads", trusted: true }],
     });
 
@@ -1479,6 +1330,7 @@ describe("serialize", () => {
 
   it("gives text a source loads without being trusted", async () => {
     const store = await createStore({
+      engine,
       sources: [
         {
           content:
@@ -1489,6 +1341,7 @@ describe("serialize", () => {
     });
 
     const copy = await createStore({
+      engine,
       sources: [{ content: store.serialize(), format: "nquads" }],
     });
 
@@ -1497,6 +1350,7 @@ describe("serialize", () => {
 
   it("leaves the validation report out of the text and in the store", async () => {
     const store = await createStore({
+      engine,
       sources: [
         {
           content: `
@@ -1520,6 +1374,7 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
     expect(expectSelect(await store.query(report)).bindings).toEqual(before);
 
     const copy = await createStore({
+      engine,
       sources: [{ content: nquads, format: "nquads" }],
       validation: "report",
     });
@@ -1536,43 +1391,32 @@ ex:a a ex:C .
 ex:S a sh:NodeShape ; sh:targetClass ex:C ;
   sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:message "A thing needs a name." ] .`;
 
-  it("keeps its mode, prefixes and directory when its configuration changes", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "ke-fixed-"));
-    writeFileSync(join(tmpDir, "shapes.ttl"), SHAPES, "utf-8");
+  it("keeps its mode and prefixes when its configuration changes", async () => {
     const prefixes: Record<string, string> = { ex: "http://example.org/" };
     const config: StoreConfig = {
-      sources: [
-        { content: "<http://example.org/a> a <http://example.org/C> ." },
-      ],
+      engine,
+      sources: [{ content: SHAPES }],
       prefixes,
-      cwd: tmpDir,
       validation: "report",
     };
 
-    try {
-      const store = await createStore(config);
-      config.validation = "enforce";
-      config.cwd = join(tmpDir, "elsewhere");
-      config.prefixes = { other: "http://example.org/other#" };
-      prefixes.ex = "http://example.org/changed#";
-      prefixes.added = "http://example.org/added#";
+    const store = await createStore(config);
+    config.validation = "enforce";
+    config.prefixes = { other: "http://example.org/other#" };
+    prefixes.ex = "http://example.org/changed#";
+    prefixes.added = "http://example.org/added#";
 
-      expect(store.validationMode).toBe("report");
-      expect(store.prefixes).toEqual({ ex: "http://example.org/" });
-      const viaPrefix = await store.query(sparql`ASK { ex:a a ex:C }`);
-      expect(expectAsk(viaPrefix).result).toBe(true);
-      const report = await store.validate({ shapes: ["./shapes.ttl"] });
-      expect(report.results).toHaveLength(1);
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
+    expect(store.validationMode).toBe("report");
+    expect(store.prefixes).toEqual({ ex: "http://example.org/" });
+    const viaPrefix = await store.query(sparql`ASK { ex:a a ex:C }`);
+    expect(expectAsk(viaPrefix).result).toBe(true);
   });
 
   it("holds the sources as they are when createStore() is called", async () => {
-    const sources: SourceSpec[] = [
+    const sources: Source[] = [
       { content: '<http://example.org/a> <http://example.org/p> "one" .' },
     ];
-    const config: StoreConfig = { sources };
+    const config: StoreConfig = { engine, sources };
 
     const pending = createStore(config);
     sources.push({
@@ -1585,6 +1429,7 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
 
   it("keeps what holds its graph out of reach", async () => {
     const store = await createStore({
+      engine,
       sources: [
         { content: "<http://example.org/a> a <http://example.org/C> ." },
       ],
@@ -1599,6 +1444,7 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
 
   it("refuses a write to its prefixes", async () => {
     const store = await createStore({
+      engine,
       sources: [],
       prefixes: { ex: "http://example.org/" },
     });
@@ -1615,6 +1461,7 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
 
   it("refuses a write to any part of its recorded run", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: SHAPES }],
       validation: "report",
     });
@@ -1642,6 +1489,7 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
 
   it("freezes a run that could not complete", async () => {
     const store = await createStore({
+      engine,
       sources: [
         {
           content: `
@@ -1659,6 +1507,7 @@ ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:node ex:S .`,
 
   it("hands the caller a report of its own from validate()", async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: SHAPES }],
       validation: "report",
     });
@@ -1682,6 +1531,7 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
 
   const makeReleased = async () => {
     const store = await createStore({
+      engine,
       sources: [{ content: SOURCE }],
       prefixes: { ex: "http://example.org/" },
       validation: "report",
@@ -1713,6 +1563,7 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
 
   it("keeps the data that was made with it readable, and frozen", async () => {
     const live = await createStore({
+      engine,
       sources: [{ content: SOURCE }],
       prefixes: { ex: "http://example.org/" },
       validation: "report",
@@ -1740,7 +1591,10 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
   it("is released at the end of the block that declares it with using", async () => {
     let escaped: Awaited<ReturnType<typeof createStore>>;
     {
-      using store = await createStore({ sources: [{ content: SOURCE }] });
+      using store = await createStore({
+        engine,
+        sources: [{ content: SOURCE }],
+      });
       escaped = store;
       expect(store.size).toBe(7);
     }
@@ -1751,7 +1605,10 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
   it("is released when the block that declares it with using throws", async () => {
     let escaped: Awaited<ReturnType<typeof createStore>> | undefined;
     const fail = async () => {
-      using store = await createStore({ sources: [{ content: SOURCE }] });
+      using store = await createStore({
+        engine,
+        sources: [{ content: SOURCE }],
+      });
       escaped = store;
       throw new Error("the block failed");
     };
@@ -1761,7 +1618,10 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
   });
 
   it("leaves the other stores as they are", async () => {
-    const kept = await createStore({ sources: [{ content: SOURCE }] });
+    const kept = await createStore({
+      engine,
+      sources: [{ content: SOURCE }],
+    });
     const text = kept.serialize();
 
     await makeReleased();

@@ -15,8 +15,8 @@ import { fileURLToPath } from "node:url";
 import {
   type ConstructResult,
   createStore,
-  type InlineSource,
   type Quad,
+  type Source,
   sparql,
   type Term,
 } from "@canonical/ke";
@@ -91,11 +91,11 @@ const SHAPES = [join(DEFINITIONS, "shapes.ttl")];
 const DATA = turtleFiles(manifest.data);
 
 /** The sources of files given by absolute path. */
-const sourcesOf = (files: string[]): InlineSource[] =>
+const sourcesOf = (files: string[]): Source[] =>
   readSources({ patterns: files, cwd: ROOT });
 
 /** Every triple in the given sources, with its terms. */
-async function quadsOf(sources: InlineSource[]): Promise<Quad[]> {
+async function quadsOf(sources: Source[]): Promise<Quad[]> {
   const store = await createStore({ engine: await loadEngine(), sources });
   const result = (await store.query(
     sparql`CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }`,
@@ -104,7 +104,7 @@ async function quadsOf(sources: InlineSource[]): Promise<Quad[]> {
 }
 
 /** The shapes' results on a graph, by severity, worded `focus: message`. */
-async function resultsOf(sources: InlineSource[]) {
+async function resultsOf(sources: Source[]) {
   const store = await createStore({ engine: await loadEngine(), sources });
   const report = await store.validate({ shapes: sourcesOf(SHAPES) });
   const worded = (severity: string) =>

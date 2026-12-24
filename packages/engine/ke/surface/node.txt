@@ -6,4 +6,4 @@ readSources
       cwd: string;
       format?: RdfFormat;
       graph?: string;
-  }): InlineSource[];
+  }): Source[];

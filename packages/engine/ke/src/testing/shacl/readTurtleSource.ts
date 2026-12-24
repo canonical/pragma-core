@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import type { InlineSource } from "../../lib/types.js";
+import type { Source } from "../../lib/types.js";
 
 /**
  * The Turtle source of a file, with its file URL as base so the relative
@@ -8,7 +8,10 @@ import type { InlineSource } from "../../lib/types.js";
  *
  * @note Impure — reads the file.
  */
-export default function readTurtleSource(path: string): InlineSource {
+export default function readTurtleSource(path: string): Source {
   const base = pathToFileURL(path).href;
-  return { content: `@base <${base}> .\n${readFileSync(path, "utf-8")}`, path };
+  return {
+    content: `@base <${base}> .\n${readFileSync(path, "utf-8")}`,
+    label: path,
+  };
 }

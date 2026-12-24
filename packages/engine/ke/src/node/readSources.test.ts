@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import createStore from "../lib/createStore.js";
 import { sparql } from "../lib/sparql.js";
 import { expectAsk } from "../testing/index.js";
+import loadEngine from "./loadEngine.js";
 import readSources from "./readSources.js";
 
 let cwd: string;
@@ -27,8 +28,8 @@ function writeFiles(...names: string[]): void {
 
 /** The paths of the sources, under `cwd`. */
 const pathsOf = (patterns: string[]) =>
-  readSources({ patterns, cwd }).map(({ path }) =>
-    relative(cwd, path as string),
+  readSources({ patterns, cwd }).map(({ label }) =>
+    relative(cwd, label as string),
   );
 
 describe("readSources", () => {
@@ -36,7 +37,7 @@ describe("readSources", () => {
     writeFiles("a.ttl");
 
     expect(readSources({ patterns: ["a.ttl"], cwd })).toEqual([
-      { content: "text of a.ttl", format: "turtle", path: join(cwd, "a.ttl") },
+      { content: "text of a.ttl", format: "turtle", label: join(cwd, "a.ttl") },
     ]);
   });
 
@@ -106,7 +107,7 @@ describe("readSources", () => {
       { patterns: ["a.ttl"], cwd: relative(process.cwd(), cwd) },
       { patterns: ["*.ttl"], cwd: relative(process.cwd(), cwd) },
     ]) {
-      expect(readSources(options).map((source) => source.path)).toEqual([path]);
+      expect(readSources(options).map(({ label }) => label)).toEqual([path]);
     }
   });
 
@@ -153,6 +154,7 @@ describe("readSources", () => {
     );
 
     const store = await createStore({
+      engine: await loadEngine(),
       sources: readSources({
         patterns: ["data.*"],
         cwd,

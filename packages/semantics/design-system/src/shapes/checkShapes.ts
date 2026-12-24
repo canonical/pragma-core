@@ -17,9 +17,9 @@
 import {
   createStore,
   type Engine,
-  type InlineSource,
   type SelectResult,
   type ShaclPath,
+  type Source,
   sparql,
   type Term,
 } from "@canonical/ke";
@@ -65,7 +65,7 @@ export interface ShapeCoverage {
  *
  * @note Impure — reads the files.
  */
-export function packageSources(root: string): InlineSource[] {
+export function packageSources(root: string): Source[] {
   return readSources({
     patterns: ["definitions/ontology.ttl", "data/**/*.ttl"],
     cwd: root,
@@ -77,7 +77,7 @@ export function packageSources(root: string): InlineSource[] {
  *
  * @note Impure — reads the file.
  */
-export function packageShapes(root: string): InlineSource[] {
+export function packageShapes(root: string): Source[] {
   return readSources({ patterns: ["definitions/shapes.ttl"], cwd: root });
 }
 
@@ -107,7 +107,7 @@ function pathName(path: ShaclPath | undefined): string | undefined {
 /** The node shapes that target a class or the subjects of a property, and what. */
 async function readTargets(
   engine: Engine,
-  shapes: InlineSource[],
+  shapes: Source[],
 ): Promise<SelectResult["termBindings"]> {
   const store = await createStore({ engine, sources: shapes });
   const rows = (await store.query(
@@ -131,8 +131,8 @@ async function readTargets(
  * shapes file or an empty `data/` would otherwise pass with nothing validated.
  */
 export async function checkShapes(
-  sources: InlineSource[],
-  shapes: InlineSource[],
+  sources: Source[],
+  shapes: Source[],
   minimum: ShapeCoverage = { nodeShapes: 1, focusNodes: 1 },
 ): Promise<ShapeCheck> {
   const engine = await loadEngine();

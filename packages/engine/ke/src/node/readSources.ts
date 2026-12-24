@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
-import type { InlineSource, RdfFormat } from "../lib/types.js";
+import type { RdfFormat, Source } from "../lib/types.js";
 import { FORMAT_BY_EXTENSION } from "./constants.js";
 
 /**
@@ -70,8 +70,8 @@ function readText(file: string): string {
  *   read.
  * @param options.graph - The named graph every source loads into. Without it
  *   they load into the default graph.
- * @returns One source per file, with its text, its format and its absolute
- *   path.
+ * @returns One source per file: its text, its format, the graph, and its
+ *   absolute path as `label`.
  * @note Impure — reads directories and files.
  * @throws When a file does not exist or cannot be read, or when its extension
  *   is not one of the above and no `format` is given. The error names the
@@ -92,14 +92,14 @@ export default function readSources(options: {
   cwd: string;
   format?: RdfFormat;
   graph?: string;
-}): InlineSource[] {
+}): Source[] {
   const { patterns, cwd, format, graph } = options;
   return patterns
     .flatMap((pattern) => resolvePattern(pattern, cwd))
     .map((file) => ({
       format: format ?? readFormat(file),
       content: readText(file),
-      path: file,
+      label: file,
       graph,
     }));
 }

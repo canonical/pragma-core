@@ -480,7 +480,6 @@ describe("the pack dump", () => {
       engine: await loadEngine(),
       sources: inputs.map((input) => ({
         content: input.content,
-        path: input.path,
         ...(input.path.includes("/definitions/")
           ? { graph: DEFINITIONS_GRAPH }
           : {}),

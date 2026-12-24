@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
+import loadEngine from "../node/loadEngine.js";
 import createStore from "./createStore.js";
 import type { Store } from "./types.js";
 
@@ -7,7 +8,7 @@ import type { Store } from "./types.js";
 // everything else it holds; Node 24.22 counts it as external memory as well,
 // and Node 26.14 does not. These tests read its size itself: they record the
 // memory of every WebAssembly instance made from here on, and Oxigraph makes
-// its one instance when the first store below is made.
+// its one instance when the engine is loaded, below.
 const memories: WebAssembly.Memory[] = [];
 const Instance = WebAssembly.Instance;
 WebAssembly.Instance = class extends Instance {
@@ -18,6 +19,8 @@ WebAssembly.Instance = class extends Instance {
     }
   }
 };
+
+const engine = await loadEngine();
 
 afterAll(() => {
   WebAssembly.Instance = Instance;
@@ -37,6 +40,7 @@ async function makeValidatingStore(): Promise<Store> {
   ];
   for (let i = 0; i < 800; i++) lines.push(`ex:s${i} a ex:C .`);
   const store = await createStore({
+    engine,
     sources: [{ content: lines.join("\n") }],
     validation: "report",
   });
@@ -59,6 +63,7 @@ function writeLargeGraph(): string {
 /** A store of 40,000 triples. */
 async function makeLargeStore(): Promise<Store> {
   const store = await createStore({
+    engine,
     sources: [{ content: writeLargeGraph(), format: "ntriples" }],
   });
   expect(store.size).toBe(40000);
@@ -122,10 +127,6 @@ async function growthAcross(
   count: number,
   make: () => Promise<object>,
 ): Promise<{ first: number; rest: number }> {
-  // A small store loads Oxigraph, so that there is a memory to read.
-  await makeAndFree(() =>
-    createStore({ sources: [{ content: "<urn:a> <urn:b> <urn:c> ." }] }),
-  );
   const empty = engineMemory();
   await makeAndFree(make);
   const first = engineMemory() - empty;
@@ -210,7 +211,7 @@ describe("A released store's memory", () => {
     const content = `${writeLargeGraph()}\nnot a triple`;
     const failToMake = () =>
       expect(
-        createStore({ sources: [{ content, format: "ntriples" }] }),
+        createStore({ engine, sources: [{ content, format: "ntriples" }] }),
       ).rejects.toThrow();
     await failToMake();
     const settled = engineMemory();
@@ -239,7 +240,7 @@ describe("The memory of a source's graph name", () => {
       graph: `http://example.org/graph/${i}`,
     }));
     const makeNamedGraphs = async () => {
-      using store = await createStore({ sources });
+      using store = await createStore({ engine, sources });
       return store.size;
     };
     expect(await makeNamedGraphs()).toBe(1000);
@@ -254,6 +255,7 @@ describe("The memory of a source's graph name", () => {
     const failToMake = () =>
       expect(
         createStore({
+          engine,
           sources: [{ content: "not a triple", graph: "http://example.org/g" }],
         }),
       ).rejects.toThrow();

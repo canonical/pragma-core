@@ -1,7 +1,7 @@
 import {
   createStore,
   type Engine,
-  type InlineSource,
+  type Source,
   type ValidationReport,
 } from "@canonical/ke";
 
@@ -33,8 +33,8 @@ import {
  */
 export default async function readIds(
   engine: Engine,
-  sources: InlineSource[],
-  shapes: InlineSource[],
+  sources: Source[],
+  shapes: Source[],
 ): Promise<string> {
   const shapesStore = await createStore({ engine, sources: shapes });
   const description = await shapesStore.describeShapes();
