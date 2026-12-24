@@ -26,15 +26,16 @@ export default function compileFromExtraction(
 ): CompilerResult {
   const { extraction, options: schemaOptions } =
     deserializeExtraction(artifact);
+  // Named one by one, so that a schema option from untyped code stays out.
+  const runtimeOptions = {
+    extensions: options.extensions,
+    onRuntimeWarning: options.onRuntimeWarning,
+    loaderCache: options.loaderCache,
+    processCacheSize: options.processCacheSize,
+  } satisfies Record<keyof RuntimeOptions, unknown>;
   return runPasses(
     extraction,
-    {
-      ...schemaOptions,
-      extensions: options.extensions,
-      onRuntimeWarning: options.onRuntimeWarning,
-      loaderCache: options.loaderCache,
-      processCacheSize: options.processCacheSize,
-    },
+    { ...schemaOptions, ...runtimeOptions },
     { skipValidation: assumeValid },
   );
 }
