@@ -45,7 +45,7 @@ describe("the entries of the package", { timeout: 30_000 }, () => {
     [
       "./node",
       [
-        "node/loadEngine.js imports oxigraph",
+        "node/loadEngine.js imports oxigraph/node.js",
         "node/readSources.js imports node:fs",
         "node/readSources.js imports node:path",
       ],

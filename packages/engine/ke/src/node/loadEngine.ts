@@ -20,5 +20,8 @@ import type { Engine } from "../lib/types.js";
  * ```
  */
 export default async function loadEngine(): Promise<Engine> {
-  return (await import("oxigraph")) as unknown as Engine;
+  // The build is named: a bundler that reads the "browser" field of Oxigraph's
+  // manifest would take the bare name for the build for the web, which holds
+  // no engine until it is started.
+  return (await import("oxigraph/node.js")) as unknown as Engine;
 }
