@@ -11,7 +11,7 @@
  * exist" is the strongest claim the read can honestly make.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import { executeVerb } from "../project/cli/dispatch.js";
 import type { GlobalFlags, PragmaRuntime } from "../runtime/types.js";
@@ -98,9 +98,6 @@ const as = (flags: GlobalFlags): PragmaRuntime => ({
 
 beforeAll(async () => {
   ({ rt } = await buildFixtureRuntime({ ttl: TTL, prefixes: PREFIXES }));
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 describe("a truncated page says so in every format", () => {

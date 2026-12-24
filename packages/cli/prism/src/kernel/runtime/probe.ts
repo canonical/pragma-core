@@ -22,18 +22,14 @@ export async function runStoreProbe(): Promise<string> {
     import("./graphpack/read.js"),
   ]);
   const session = await readPack(await materializeEmbeddedPack());
-  try {
-    const result = await session.store.query(
-      "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never,
-    );
-    const triples =
-      result.type === "select" ? (result.bindings[0]?.n ?? "0") : "0";
-    return JSON.stringify({
-      ok: true,
-      entities: session.index.entities.length,
-      triples,
-    });
-  } finally {
-    session.store.dispose();
-  }
+  const result = await session.store.query(
+    "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never,
+  );
+  const triples =
+    result.type === "select" ? (result.bindings[0]?.n ?? "0") : "0";
+  return JSON.stringify({
+    ok: true,
+    entities: session.index.entities.length,
+    triples,
+  });
 }

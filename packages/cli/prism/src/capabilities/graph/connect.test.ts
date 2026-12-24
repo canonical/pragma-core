@@ -15,7 +15,7 @@
  * this name" from "these two are unrelated" has been told nothing.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { verbKey } from "../../kernel/packs/uniqueness.js";
 import { ROSTER_THRESHOLD } from "../../kernel/runtime/readEntity.js";
 import type { PragmaRuntime } from "../../kernel/runtime/types.js";
@@ -44,9 +44,6 @@ beforeAll(async () => {
     ttl: CONNECT_TTL,
     prefixes: CONNECT_PREFIXES,
   }));
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 /** Ask one connect question through the verb, as a projector would. */

@@ -103,42 +103,38 @@ describe("graphpack round-trip (PROTECTED)", () => {
   it("boots the pack: SPARQL data + an executable schema + the entity index", async () => {
     const { dir } = await build([{ path: "a.ttl", content: TTL }]);
     const session = await readPack(dir);
-    try {
-      const count = await session.store.query(
-        "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never,
-      );
-      expect(count.type).toBe("select");
-      if (count.type !== "select") {
-        throw new Error("expected a select result");
-      }
-      expect(Number(count.bindings[0]?.n)).toBeGreaterThan(0);
-
-      // compileFromExtraction produced a working schema.
-      expect(session.schema.getType("Component")).toBeDefined();
-
-      // A GraphQL query resolves ABox data through the booted store.
-      const gql = await executeLocal({
-        schema: session.schema,
-        source: "{ __schema { queryType { name } } }",
-        contextValue: session.createContext(session.store),
-      });
-      expect((gql as { errors?: unknown[] }).errors).toBeUndefined();
-
-      // The index carries the FROZEN { name, type } minimum.
-      const names = session.index.entities.map((e) => e.name);
-      expect(names).toContain("ex:Button");
-      expect(names).toContain("ex:Component");
-      const button = session.index.entities.find((e) => e.name === "ex:Button");
-      expect(button?.type).toBe("ex:Component");
-      expect(button?.box).toBe("abox");
-      const component = session.index.entities.find(
-        (e) => e.name === "ex:Component",
-      );
-      expect(component?.type).toBe("owl:Class");
-      expect(component?.box).toBe("tbox");
-    } finally {
-      session.store.dispose();
+    const count = await session.store.query(
+      "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never,
+    );
+    expect(count.type).toBe("select");
+    if (count.type !== "select") {
+      throw new Error("expected a select result");
     }
+    expect(Number(count.bindings[0]?.n)).toBeGreaterThan(0);
+
+    // compileFromExtraction produced a working schema.
+    expect(session.schema.getType("Component")).toBeDefined();
+
+    // A GraphQL query resolves ABox data through the booted store.
+    const gql = await executeLocal({
+      schema: session.schema,
+      source: "{ __schema { queryType { name } } }",
+      contextValue: session.createContext(session.store),
+    });
+    expect((gql as { errors?: unknown[] }).errors).toBeUndefined();
+
+    // The index carries the FROZEN { name, type } minimum.
+    const names = session.index.entities.map((e) => e.name);
+    expect(names).toContain("ex:Button");
+    expect(names).toContain("ex:Component");
+    const button = session.index.entities.find((e) => e.name === "ex:Button");
+    expect(button?.type).toBe("ex:Component");
+    expect(button?.box).toBe("abox");
+    const component = session.index.entities.find(
+      (e) => e.name === "ex:Component",
+    );
+    expect(component?.type).toBe("owl:Class");
+    expect(component?.box).toBe("tbox");
   });
 });
 
@@ -190,11 +186,7 @@ describe("the committed embedded pack (PROTECTED)", () => {
     // 0.5.6; oxigraph is pinned by caret, so this is where a future version
     // that deduplicates the union would be caught.
     const session = await readPack(dir);
-    try {
-      expect(session.store.size).toBe(manifest.tripleCount);
-    } finally {
-      session.store.dispose();
-    }
+    expect(session.store.size).toBe(manifest.tripleCount);
   });
 });
 
@@ -456,7 +448,6 @@ describe("graphpack read — truncated data cache", () => {
     // superset. On the pre-fix exact-equality guard this threw; now it boots.
     const session = await readPack(dir);
     expect(session.index.entities.length).toBeGreaterThan(0);
-    session.store.dispose();
   });
 });
 
@@ -494,23 +485,18 @@ describe("the pack dump", () => {
       prefixes: PREFIXES,
     });
     const session = await readPack(dir);
-    try {
-      const file = readFileSync(join(dir, DATA_FILE), "utf-8");
-      const expected = readLines(fromSources.serialize());
-      expect(expected.length).toBeGreaterThan(0);
-      expect(expected.some((line) => line.includes("_:b"))).toBe(true);
-      expect(
-        expected.some((line) => line.endsWith(`<${DEFINITIONS_GRAPH}> .`)),
-      ).toBe(true);
-      expect(readLines(file)).toEqual(expected);
-      expect(readLines(session.store.serialize())).toEqual(expected);
-      expect(readFileSync(join(dir, DATA_FILE_SHA256), "utf-8")).toBe(
-        createHash("sha256").update(file).digest("hex"),
-      );
-    } finally {
-      fromSources.dispose();
-      session.store.dispose();
-    }
+    const file = readFileSync(join(dir, DATA_FILE), "utf-8");
+    const expected = readLines(fromSources.serialize());
+    expect(expected.length).toBeGreaterThan(0);
+    expect(expected.some((line) => line.includes("_:b"))).toBe(true);
+    expect(
+      expected.some((line) => line.endsWith(`<${DEFINITIONS_GRAPH}> .`)),
+    ).toBe(true);
+    expect(readLines(file)).toEqual(expected);
+    expect(readLines(session.store.serialize())).toEqual(expected);
+    expect(readFileSync(join(dir, DATA_FILE_SHA256), "utf-8")).toBe(
+      createHash("sha256").update(file).digest("hex"),
+    );
   });
 
   it("is left as it was built by a read", async () => {
@@ -521,8 +507,7 @@ describe("the pack dump", () => {
         .map((file) => [file, readFileSync(join(dir, file), "base64")]);
     const built = snapshot();
 
-    const session = await readPack(dir);
-    session.store.dispose();
+    await readPack(dir);
 
     expect(snapshot()).toEqual(built);
   });
@@ -535,7 +520,6 @@ describe("the pack dump", () => {
 
     expect(session.store.size).toBeGreaterThan(0);
     expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
-    session.store.dispose();
   });
 
   it("a missing data.nq surfaces STORE_UNAVAILABLE", async () => {
@@ -554,7 +538,6 @@ describe("the pack dump", () => {
     const { dir } = await build(inputs);
     const first = await readPack(dir);
     const healthy = first.store.size;
-    first.store.dispose();
     writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
     // The size gate cannot tell a ruined dump from a good one.
     expect(packIsComplete(dir)).toBe(true);
@@ -572,7 +555,6 @@ describe("the pack dump", () => {
     expect(rebuilt.dir).toBe(dir);
     const session = await readPack(dir);
     expect(session.store.size).toBe(healthy);
-    session.store.dispose();
   });
 });
 
@@ -716,8 +698,7 @@ describe("graphpack read — index format", () => {
   /** The error `readPack` rejects with. */
   const readError = async (dir: string): Promise<unknown> => {
     try {
-      const session = await readPack(dir);
-      session.store.dispose();
+      await readPack(dir);
     } catch (error) {
       return error;
     }

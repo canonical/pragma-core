@@ -107,7 +107,7 @@ export async function readPack(dir: string): Promise<StoreSession> {
   if (!manifest) {
     throw packUnavailable(`The pack at ${dir} is incomplete.`);
   }
-  // Read before the store boots, so a refused index leaves nothing to dispose.
+  // Read before the store boots: a refused index costs no store.
   const index = readIndex(dir);
 
   const loaded = await loadPackStore(dir, manifest);

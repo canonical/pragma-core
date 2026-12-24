@@ -14,7 +14,7 @@ import {
   executeLocal,
   storeRefusal,
 } from "@canonical/ke-graphql";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 
@@ -63,11 +63,7 @@ const sdlUnder = async (
   extra: string[] = [],
 ): Promise<string> => {
   const each = await createStore({ sources: sources(true, extra), validation });
-  try {
-    return (await compile(each)).sdl;
-  } finally {
-    each.dispose();
-  }
+  return (await compile(each)).sdl;
 };
 
 describe("the packs' graph on a store that enforces its shapes", () => {
@@ -78,8 +74,6 @@ describe("the packs' graph on a store that enforces its shapes", () => {
     store = await createStore({ sources: sources(), validation: "enforce" });
     compiled = await compile(store);
   }, 120_000);
-
-  afterAll(() => store.dispose());
 
   it("conforms, so it is served", async () => {
     expect(storeRefusal(store)).toBeUndefined();

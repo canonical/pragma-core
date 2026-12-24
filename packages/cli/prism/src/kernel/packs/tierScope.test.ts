@@ -19,7 +19,7 @@
  *   thing" about a thing the store holds.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import { executeVerb } from "../project/cli/dispatch.js";
 import type { GlobalFlags, PragmaRuntime } from "../runtime/types.js";
@@ -158,9 +158,6 @@ async function page(
 
 beforeAll(async () => {
   ({ rt } = await buildFixtureRuntime({ ttl: TTL, prefixes: PREFIXES }));
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 describe("the scope rule, over the tiers themselves", () => {
@@ -467,15 +464,9 @@ describe("a scoped answer says so, in every format", () => {
       ttl: `${TTL}\nex:button ex:tier ex:apps .`,
       prefixes: PREFIXES,
     });
-    try {
-      const answer = (await verbFor(KIT, "list").run({}, twice)) as PackPage;
-      expect(answer.rows.filter((row) => row.name === "Button")).toHaveLength(
-        1,
-      );
-      expect(answer.scope?.counts).toMatchObject({ global: 2, apps: 2 });
-    } finally {
-      (await twice.store.get()).store.dispose();
-    }
+    const answer = (await verbFor(KIT, "list").run({}, twice)) as PackPage;
+    expect(answer.rows.filter((row) => row.name === "Button")).toHaveLength(1);
+    expect(answer.scope?.counts).toMatchObject({ global: 2, apps: 2 });
   });
 
   it("an unscoped read says nothing about a scope", async () => {
@@ -528,23 +519,19 @@ describe("a lookup prefers the scope and falls back rather than refusing", () =>
       ttl: `${TTL}\n${wide}`,
       prefixes: PREFIXES,
     });
-    try {
-      const out = await lookup("*.*", {}, crowded);
-      // Cut inside the scope: the total is the scope's, the rest is named.
-      expect(out).toMatchObject({ total: 55, elsewhere: 5 });
-      expect(
-        lookupFormatters({ by: "ex:name" }, PREFIXES).notice?.(out, "mcp"),
-      ).toContain(
-        '50 of 55 matches shown, and 5 more in other tiers: pass `tier: "all"`.',
-      );
-      expect(out.results).toHaveLength(GLOB_EXPANSION_CAP);
-      expect(out.results.every((e) => String(e.name).startsWith("w."))).toBe(
-        true,
-      );
-      expect(out.outOfScope).toBeUndefined();
-    } finally {
-      (await crowded.store.get()).store.dispose();
-    }
+    const out = await lookup("*.*", {}, crowded);
+    // Cut inside the scope: the total is the scope's, the rest is named.
+    expect(out).toMatchObject({ total: 55, elsewhere: 5 });
+    expect(
+      lookupFormatters({ by: "ex:name" }, PREFIXES).notice?.(out, "mcp"),
+    ).toContain(
+      '50 of 55 matches shown, and 5 more in other tiers: pass `tier: "all"`.',
+    );
+    expect(out.results).toHaveLength(GLOB_EXPANSION_CAP);
+    expect(out.results.every((e) => String(e.name).startsWith("w."))).toBe(
+      true,
+    );
+    expect(out.outOfScope).toBeUndefined();
   });
 
   it("a pattern answers a shared name with the in-scope one alone, and an out-of-scope one with a line", async () => {

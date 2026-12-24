@@ -48,7 +48,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const SOURCE = distributionSource("pragma.conf.ts");
 
@@ -179,9 +179,6 @@ beforeAll(async () => {
   rt = bootRuntime(TEST_FLAGS);
   await rt.store.get();
 }, 60_000);
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
-});
 
 /** One scalar from the shipped graph, queried directly. */
 async function count(query: string): Promise<number> {

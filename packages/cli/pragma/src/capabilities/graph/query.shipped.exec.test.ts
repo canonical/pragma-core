@@ -18,7 +18,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 type Select = { type: string; bindings?: readonly unknown[] };
 
@@ -29,9 +29,6 @@ const queryVerb = graphModule.verbs.find(
 let rt: PragmaRuntime;
 beforeAll(() => {
   rt = bootRuntime(TEST_FLAGS);
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 const rows = async (sparql: string): Promise<readonly unknown[]> => {

@@ -40,7 +40,7 @@ import {
   type PackPage,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const variablePack = declaredStories.get("variable");
 if (!variablePack) {
@@ -197,9 +197,6 @@ const verb = (label: string) =>
 let rt: PragmaRuntime;
 beforeAll(async () => {
   ({ rt } = await buildFixtureRuntime({ ttl: TTL, prefixes: PREFIXES }));
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 const page = (label: string, params: Record<string, unknown> = {}) =>

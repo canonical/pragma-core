@@ -78,7 +78,7 @@ const blockListVerb = blockModule.verbs.find(
   (verb) => verb.path.join(" ") === "block list",
 ) as VerbSpec;
 
-/** Track fixtures so a single `afterAll` disposes every temp dir + store. */
+/** Track fixtures so a single `afterAll` disposes every temp dir. */
 const fixtures: FixtureGraph[] = [];
 
 /** Boot a tracked fixture from inline TTL (+ optional config), for auto-disposal. */

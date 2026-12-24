@@ -5,9 +5,9 @@
 // validation modes.
 // =============================================================================
 
-import { createStore, type Store, type ValidationMode } from "@canonical/ke";
+import { createStore, type ValidationMode } from "@canonical/ke";
 import { graphql } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { compile } from "../../lib/compiler/index.js";
 import { PREFIXES, SLOTS_TTL } from "../index.js";
 
@@ -23,20 +23,12 @@ ex:BlockShape a sh:NodeShape ;
     sh:message "A block needs something it never has." ] .
 `;
 
-const stores: Store[] = [];
-afterEach(() => {
-  for (const store of stores.splice(0)) {
-    store.dispose();
-  }
-});
-
 const boot = async (validation: ValidationMode | undefined) => {
   const store = await createStore({
     sources: [{ content: SLOTS_TTL }, { content: SHAPES }],
     prefixes: PREFIXES,
     ...(validation === undefined ? {} : { validation }),
   });
-  stores.push(store);
   return { store, result: await compile(store) };
 };
 

@@ -7,7 +7,7 @@
  * resource read is asserted in the resources suite.)
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { verbKey } from "../../kernel/packs/uniqueness.js";
 import type { InspectResult } from "../../kernel/runtime/readEntity.js";
 import type { PragmaRuntime } from "../../kernel/runtime/types.js";
@@ -31,9 +31,6 @@ beforeAll(async () => {
     ttl: TTL,
     prefixes: RECIPE_PREFIXES,
   }));
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 describe("graph inspect", () => {
@@ -136,7 +133,6 @@ describe("graph inspect", () => {
       { uri: "ex:stone" },
       summary.rt,
     )) as InspectResult;
-    (await summary.rt.store.get()).store.dispose();
 
     const oven = result.inbound.find((g) => g.predicate.value === `${EX}oven`);
     expect(result.detail).toBe("summary");
@@ -162,7 +158,6 @@ describe("graph inspect", () => {
       { uri: "ex:rosterHub" },
       detailed.rt,
     )) as InspectResult;
-    (await detailed.rt.store.get()).store.dispose();
 
     const roster = result.inbound.find(
       (g) => g.predicate.value === `${EX}oven`,
@@ -202,7 +197,6 @@ describe("graph inspect", () => {
       { uri: "ex:stone" },
       configured.rt,
     )) as InspectResult;
-    (await configured.rt.store.get()).store.dispose();
     expect(result.detail).toBe("summary");
   });
 
@@ -301,7 +295,6 @@ describe("bounds and losslessness the review surfaced", () => {
       { uri: "ex:stone" },
       summary.rt,
     )) as InspectResult;
-    (await summary.rt.store.get()).store.dispose();
     const oven = result.inbound.find((g) => g.predicate.value === `${EX}oven`);
     expect(oven?.exhibits).toBe(0);
     expect(oven?.count).toBeGreaterThan(0);
@@ -356,14 +349,10 @@ describe("an outbound predicate is cut below `detailed`, and says so", () => {
       prefixes: RECIPE_PREFIXES,
       detail,
     });
-    try {
-      return (await inspectVerb.run(
-        { uri: "ex:wide" },
-        fixture.rt,
-      )) as InspectResult;
-    } finally {
-      (await fixture.rt.store.get()).store.dispose();
-    }
+    return (await inspectVerb.run(
+      { uri: "ex:wide" },
+      fixture.rt,
+    )) as InspectResult;
   };
   const group = (result: InspectResult, local: string) =>
     result.groups.find((g) => g.predicate.value === `${EX}${local}`);
@@ -424,9 +413,6 @@ ex:clash ex:edition "5"^^<urn:isbn:1>, "6"^^<${URN}isbn:1> ;
       ttl: TTL,
       prefixes: { ...RECIPE_PREFIXES, urn: URN },
     }));
-  });
-  afterAll(async () => {
-    (await clashRt.store.get()).store.dispose();
   });
 
   it("prints Turtle that reads back to the graph's triples", async () => {

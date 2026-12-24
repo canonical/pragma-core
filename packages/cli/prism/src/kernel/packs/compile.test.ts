@@ -7,7 +7,7 @@
  * against a fixture store (list filter/search, lookup by name, sample).
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { RECOVERY_CLI_PREFIX } from "../../constants.js";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
 import { PragmaError } from "../error/index.js";
@@ -404,10 +404,6 @@ describe("pack compiler — SPARQL fetch path (PROTECTED)", () => {
     );
   });
 
-  afterAll(async () => {
-    (await rt.store.get()).store.dispose();
-  });
-
   /**
    * The INVALID_INPUT recovery a call raises, which is where a pack error puts
    * the sentence a caller acts on — the factory's own message is the uniform
@@ -614,15 +610,11 @@ describe("a lookup that declares no disclosure can still be asked for less", () 
         ? { configDetail: options.configDetail, detailOrigin: "project" }
         : {}),
     });
-    try {
-      const out = (await lookupVerb.run(
-        { name: ["Button"] },
-        rt,
-      )) as LookupOutput;
-      return out.results.at(0);
-    } finally {
-      (await rt.store.get()).store.dispose();
-    }
+    const out = (await lookupVerb.run(
+      { name: ["Button"] },
+      rt,
+    )) as LookupOutput;
+    return out.results.at(0);
   };
 
   it("advertises the canonical levels, defaulting to the fullest", () => {

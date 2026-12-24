@@ -40,7 +40,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The ceiling on ONE looked-up entity, in bytes, per level.
@@ -108,9 +108,6 @@ beforeAll(async () => {
   rt = bootRuntime(TEST_FLAGS);
   await rt.store.get();
 }, 60_000);
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
-});
 
 /** The runtime one call at `detail` sees — what `--detail`/`detail` seed. */
 const at = (detail: DetailLevel): PragmaRuntime => ({

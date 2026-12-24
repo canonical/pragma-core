@@ -15,7 +15,7 @@ function writeTerm(term: Term | undefined): string {
  * return its triples as sorted N-Triples-like lines, so two documents can be
  * compared by what they assert rather than by how they spell it.
  *
- * @note Impure: creates and disposes a store. A document the parser rejects
+ * @note Impure: creates a store. A document the parser rejects
  *   rejects the returned promise.
  *
  * @param turtle - The Turtle document to read.
@@ -23,15 +23,9 @@ function writeTerm(term: Term | undefined): string {
  */
 export default async function readTriples(turtle: string): Promise<string[]> {
   const store = await createStore({ sources: [{ content: turtle }] });
-  try {
-    const result = await store.query(
-      sparql`SELECT ?s ?p ?o WHERE { ?s ?p ?o }`,
-    );
-    if (result.type !== "select") return [];
-    return result.termBindings
-      .map((row) => [row.s, row.p, row.o].map(writeTerm).join(" "))
-      .sort();
-  } finally {
-    store.dispose();
-  }
+  const result = await store.query(sparql`SELECT ?s ?p ?o WHERE { ?s ?p ?o }`);
+  if (result.type !== "select") return [];
+  return result.termBindings
+    .map((row) => [row.s, row.p, row.o].map(writeTerm).join(" "))
+    .sort();
 }

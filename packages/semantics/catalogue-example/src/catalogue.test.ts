@@ -21,7 +21,7 @@ import {
   type Term,
 } from "@canonical/ke";
 import { compile, executeLocal } from "@canonical/ke-graphql";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -92,32 +92,24 @@ const DATA = turtleFiles(manifest.data);
 /** Every triple in the given sources, with its terms. */
 async function quadsOf(sources: SourceSpec[]): Promise<Quad[]> {
   const store = await createStore({ sources });
-  try {
-    const result = (await store.query(
-      sparql`CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }`,
-    )) as ConstructResult;
-    return result.quads;
-  } finally {
-    store.dispose();
-  }
+  const result = (await store.query(
+    sparql`CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }`,
+  )) as ConstructResult;
+  return result.quads;
 }
 
 /** The shapes' results on a graph, by severity, worded `focus: message`. */
 async function resultsOf(sources: SourceSpec[]) {
   const store = await createStore({ sources });
-  try {
-    const report = await store.validate({ shapes: SHAPES });
-    const worded = (severity: string) =>
-      report.results
-        .filter((result) => result.severity === `${SH}${severity}`)
-        .map(
-          (result) =>
-            `${result.focus.value.slice(RECORDS.length)}: ${result.messages[0]?.value ?? result.component}`,
-        );
-    return { violations: worded("Violation"), warnings: worded("Warning") };
-  } finally {
-    store.dispose();
-  }
+  const report = await store.validate({ shapes: SHAPES });
+  const worded = (severity: string) =>
+    report.results
+      .filter((result) => result.severity === `${SH}${severity}`)
+      .map(
+        (result) =>
+          `${result.focus.value.slice(RECORDS.length)}: ${result.messages[0]?.value ?? result.component}`,
+      );
+  return { violations: worded("Violation"), warnings: worded("Warning") };
 }
 
 /** One triple as a line: N-Triples terms, literals with JSON escapes. */
@@ -540,7 +532,6 @@ describe("the compiled schema", async () => {
     sources: [...VOCABULARY, ...RULES, ...SHAPES, ...DATA],
   });
   const compiled = await compile(store, {});
-  afterAll(() => store.dispose());
 
   /** Run a query against the compiled schema; fail on any error. */
   async function query(source: string) {

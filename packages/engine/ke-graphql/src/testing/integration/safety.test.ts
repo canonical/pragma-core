@@ -86,7 +86,6 @@ const fileStore = async (
     validation: options.validation ?? "enforce",
   });
   cleanups.push(() => {
-    store.dispose();
     rmSync(dir, { recursive: true, force: true });
   });
   return { store };
@@ -299,11 +298,7 @@ describe("the schema reads class and property texts from the definitions", () =>
           ],
           validation,
         });
-        try {
-          return (await compile(store)).sdl;
-        } finally {
-          store.dispose();
-        }
+        return (await compile(store)).sdl;
       };
       const alone = await compileFrom(false);
       expect(alone).toContain("The owner's name.");
@@ -321,7 +316,6 @@ describe("the schema reads class and property texts from the definitions", () =>
         { content: `${HEAD}\nex:Owner rdfs:label "Data label"@en .` },
       ],
     });
-    cleanups.push(() => store.dispose());
     const result = await compile(store);
     const answer = await graphql({
       schema: result.schema,
@@ -360,11 +354,7 @@ describe("data never changes the schema of a store with a definitions graph", ()
           ],
           validation,
         });
-        try {
-          return await compile(store);
-        } finally {
-          store.dispose();
-        }
+        return await compile(store);
       };
       const clean = await compileWith([]);
       let seed = 7;

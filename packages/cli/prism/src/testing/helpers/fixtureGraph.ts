@@ -74,7 +74,7 @@ export interface FixtureGraph {
   readonly runtime: PragmaRuntime;
   /** The project directory whose project config + active-pack pointer were written. */
   readonly cwd: string;
-  /** Remove the temp directories and dispose the store session, if booted. */
+  /** Remove the temp directories. */
   dispose(): Promise<void>;
 }
 
@@ -154,10 +154,6 @@ export async function bootFixtureRuntime(
     runtime,
     cwd,
     async dispose() {
-      if (runtime.store.booted) {
-        const session = await runtime.store.get();
-        session.store.dispose();
-      }
       rmSync(cwd, { recursive: true, force: true });
       rmSync(pkgDir, { recursive: true, force: true });
     },

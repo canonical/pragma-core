@@ -35,7 +35,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const SOURCE = distributionSource("pragma.conf.ts");
 
@@ -312,9 +312,6 @@ describe("every printed link resolves, whole corpus (PROTECTED)", () => {
     rt = bootRuntime(TEST_FLAGS);
     await rt.store.get();
   }, 60_000);
-  afterAll(async () => {
-    (await rt.store.get()).store.dispose();
-  });
 
   it("every value a noun cell prints is a name that noun's lookup resolves", async () => {
     const printed = await printedNames(rt, declaredStories);

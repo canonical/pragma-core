@@ -24,7 +24,7 @@ import {
   parsePackDefinition,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const standardPack = declaredStories.get("standard");
 if (!standardPack) {
@@ -97,9 +97,6 @@ const verb = (label: string) =>
 let rt: PragmaRuntime;
 beforeAll(async () => {
   ({ rt } = await buildFixtureRuntime({ ttl: TTL, prefixes: PREFIXES }));
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 async function lookupAt(

@@ -17,14 +17,11 @@ import {
   compactUri,
   TEST_FLAGS,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 let rt: PragmaRuntime;
 beforeAll(() => {
   rt = bootRuntime(TEST_FLAGS);
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 /** The distinct IRIs one SELECT binds to `?iri`. */

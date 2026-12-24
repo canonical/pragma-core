@@ -13,7 +13,7 @@ import {
   type ValidationMode,
 } from "@canonical/ke";
 import { type ExecutionResult, graphql } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   compile,
   compileFromExtraction,
@@ -51,19 +51,12 @@ const DOCS = "{ docs { edges { node { uri title } } } }";
 const REPORT =
   "{ __typename validation { violationFree results(first: 5) { edges { node { focusUri message } } } } }";
 
-let cleanups: (() => void)[] = [];
-afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
-  cleanups = [];
-});
-
 /** A store with `ttl` in its definitions graph, and the schema compiled from it. */
 const bootStore = async (ttl: string, validation: ValidationMode) => {
   const store = await createStore({
     sources: [{ content: ttl, graph: DEFINITIONS_GRAPH }],
     validation,
   });
-  cleanups.push(() => store.dispose());
   const api = await compile(store);
   return {
     store,
@@ -182,9 +175,7 @@ describe("a refused store", () => {
       (await compile(enforcing)).extraction,
       "0",
     );
-    enforcing.dispose();
     const off = await createStore({ sources: [{ content: BROKEN }] });
-    cleanups.push(() => off.dispose());
     const result = compileFromExtraction(artifact);
     const served = (await executeLocal({
       schema: result.schema,
@@ -219,7 +210,6 @@ describe("a refused store", () => {
       ],
       validation: "enforce",
     });
-    cleanups.push(() => store.dispose());
     expect(storeRefusal(store)?.message).toContain(
       "the first on <http://example.org/d1>: Not a missing thing. Query",
     );
@@ -265,7 +255,6 @@ describe("an answer over a store that enforces its shapes", () => {
       sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
     });
-    cleanups.push(() => store.dispose());
     const api = await compile(store, { incremental: true });
     const result = (await executeLocal({
       schema: api.schema,
@@ -286,11 +275,7 @@ describe("the schema is the same in every mode", () => {
         sources: [{ content: BROKEN, graph: DEFINITIONS_GRAPH }],
         validation,
       });
-      try {
-        return (await compile(store)).sdl;
-      } finally {
-        store.dispose();
-      }
+      return (await compile(store)).sdl;
     };
     const off = await sdlUnder("off");
     expect(off).toContain("# validated-store: false");

@@ -44,7 +44,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The ceiling on ONE list-shaped answer, in bytes of the serialised payload.
@@ -105,10 +105,6 @@ beforeAll(async () => {
   rt = bootRuntime(TEST_FLAGS);
   await rt.store.get();
 }, 60_000);
-
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
-});
 
 /**
  * The payload one call transmits, in bytes.

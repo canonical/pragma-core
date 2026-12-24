@@ -26,7 +26,7 @@ import {
   isNonNullType,
   isObjectType,
 } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { compile } from "../../lib/compiler/index.js";
 import { executeLocal } from "../../lib/execution/index.js";
 import { GATED_FIELDS } from "../../lib/gate/index.js";
@@ -65,12 +65,6 @@ const DATA_ONLY = [
   '"http://example.org/o"',
 ];
 
-let stores: Store[] = [];
-afterEach(() => {
-  for (const store of stores) store.dispose();
-  stores = [];
-});
-
 const served = async (data: string) => {
   const store = await createStore({
     sources: [
@@ -79,7 +73,6 @@ const served = async (data: string) => {
     ],
     validation: "enforce",
   });
-  stores.push(store);
   return { store, result: await compile(store) };
 };
 
@@ -187,7 +180,6 @@ describe("a refused store withholds its data on every path", () => {
       ],
       validation: "enforce",
     });
-    stores.push(store);
     const result = await compile(store, {
       extensions: {
         Thing: {

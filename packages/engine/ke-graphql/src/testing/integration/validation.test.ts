@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStore, type Store, type ValidationMode } from "@canonical/ke";
 import { graphql } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   type CompilerResult,
   compile,
@@ -43,12 +43,6 @@ ex:HiddenShape a sh:NodeShape ; sh:targetClass ex:Hidden ;
   sh:property [ sh:path ex:secret ; sh:minCount 1 ; sh:severity sh:Info ] .
 `;
 
-let stores: Store[] = [];
-afterEach(() => {
-  for (const store of stores) store.dispose();
-  stores = [];
-});
-
 const setup = async (
   validation: ValidationMode,
   options: SchemaPluginOptions = {},
@@ -59,7 +53,6 @@ const setup = async (
     prefixes: PREFIXES,
     validation,
   });
-  stores.push(store);
   return { result: await compile(store, options), store };
 };
 
@@ -306,7 +299,6 @@ describe("the validation report in GraphQL", () => {
       prefixes: PREFIXES,
       validation: "report",
     });
-    stores.push(broken);
     const ask = async (result: CompilerResult) =>
       (
         await graphql({
@@ -390,7 +382,6 @@ describe("the validation report in GraphQL", () => {
         prefixes: PREFIXES,
         validation: "report",
       });
-      stores.push(store);
       const result = await compile(store);
       return async (after?: string) =>
         (

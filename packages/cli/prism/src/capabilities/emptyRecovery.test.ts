@@ -13,7 +13,7 @@
  * a binary itself would render it twice, and the grammar now refuses one.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { compilePack } from "../kernel/packs/compile.js";
 import { DEFAULT_LIST_LIMIT } from "../kernel/packs/paging.js";
 import type { PackDefinition } from "../kernel/packs/types.js";
@@ -83,9 +83,6 @@ beforeAll(async () => {
       compilePack(pack, distributionSource("recipes.conf.ts"), PREFIXES),
     );
   }
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 const listVerb = (pack: PackDefinition): VerbSpec =>

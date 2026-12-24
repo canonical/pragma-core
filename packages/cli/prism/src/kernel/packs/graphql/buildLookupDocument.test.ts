@@ -1,7 +1,7 @@
 import { createStore } from "@canonical/ke";
 import { compile } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildLookupDocument } from "./buildLookupDocument.js";
 
 /** A page whose properties carry a verb and an acronym, as compiled names. */
@@ -18,13 +18,10 @@ ex:home a ex:Page ; ex:hasURL "/" ; ex:isHTTPOnly "true" ; ex:title "Home" .
 `;
 
 let schema: GraphQLSchema;
-let dispose: () => void;
 beforeAll(async () => {
   const store = await createStore({ sources: [{ content: PAGE_TTL }] });
-  dispose = () => store.dispose();
   schema = (await compile(store)).schema;
 });
-afterAll(() => dispose());
 
 describe("buildLookupDocument", () => {
   it("selects the field the compiler named from an acronym property", () => {

@@ -364,14 +364,14 @@ describe("slice-before-hydrate listings", () => {
 });
 
 describe("store-free TBox (tboxLoader removed)", () => {
-  it("serves class structure and annotations after the store is disposed", async () => {
+  it("serves class structure and annotations after the store's source files are removed", async () => {
     const { store, cleanup } = await createTestStore({
       ttl: DS_REALISTIC_TTL,
       prefixes: PREFIXES,
     });
     const result = await compile(store);
     const ctx = result.createContext(store);
-    cleanup(); // disposes the store — TBox must not notice
+    cleanup(); // removes the source files — TBox must not notice
 
     const tbox = await graphql({
       schema: result.schema,

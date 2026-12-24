@@ -5,7 +5,7 @@
  * as every pack.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
 import { RECIPE_PREFIXES } from "../../testing/fixtures/packs/recipe.js";
 import { buildFixtureRuntime } from "../../testing/helpers/packRuntime.js";
@@ -313,10 +313,6 @@ describe("GraphQL engine — against the compiled fixture schema (PROTECTED)", (
     schema = (await rt.store.get()).schema;
   });
 
-  afterAll(async () => {
-    (await rt.store.get()).store.dispose();
-  });
-
   const lookup = GBAKE.lookup as PackLookup;
 
   /** The fixture runtime with its GraphQL executor replaced by a canned answer. */
@@ -478,10 +474,6 @@ describe("GraphQL lookup end to end + shape parity with SPARQL (PROTECTED)", () 
       prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     }));
-  });
-
-  afterAll(async () => {
-    (await rt.store.get()).store.dispose();
   });
 
   const lookupVia = (definition: PackDefinition, name: string) => {

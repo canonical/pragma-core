@@ -16,11 +16,7 @@ const rowsOf = async (ttl: string) => {
       },
     ],
   });
-  try {
-    return readShapeDescription(await store.describeShapes());
-  } finally {
-    store.dispose();
-  }
+  return readShapeDescription(await store.describeShapes());
 };
 
 describe("readShapeDescription", () => {

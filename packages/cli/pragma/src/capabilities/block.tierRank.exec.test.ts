@@ -39,7 +39,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const story = declaredStories.get("block");
 if (!story?.lookup)
@@ -76,9 +76,6 @@ beforeAll(async () => {
   rt = bootRuntime(TEST_FLAGS);
   await rt.store.get();
 }, 60_000);
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
-});
 
 /** Rows from the shipped store, as plain records. */
 async function rows(query: string): Promise<Record<string, string>[]> {

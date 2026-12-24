@@ -376,8 +376,6 @@ describe("serve — the executor, on the example catalogue", () => {
     execute = createExecutor(pack.schema, pack.context);
   }, 60_000);
 
-  afterAll(() => pack.store.dispose());
-
   it("answers as a store made straight from the catalogue's files does", async () => {
     const store = await createStore({
       sources: [
@@ -416,7 +414,6 @@ describe("serve — the executor, on the example catalogue", () => {
     expect(readLines(readFileSync(join(dir, DATA_FILE), "utf-8"))).toEqual(
       readLines(store.serialize()),
     );
-    store.dispose();
   });
 
   it("refuses a pack whose dump is not n-quads and discards the dump, so the next build replaces it", async () => {
@@ -608,7 +605,6 @@ describe("serve — the conformance corpus", () => {
     const pack = await openPack(dir);
     const execute = createExecutor(pack.schema, pack.context);
     expect(await checkCorpusSlots(conformanceOf(execute))).toEqual([]);
-    pack.store.dispose();
   }, 60_000);
 });
 
