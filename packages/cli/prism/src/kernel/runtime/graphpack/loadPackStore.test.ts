@@ -148,6 +148,16 @@ describe("loadPackStore", () => {
     }
   });
 
+  it("trusts data whose checksum file ends with a line break", async () => {
+    writePackData(dir, UNCHECKED);
+    const checksum = readFileSync(join(dir, DATA_FILE_SHA256), "utf-8");
+    writeFileSync(join(dir, DATA_FILE_SHA256), `${checksum}\n`);
+
+    const store = await loadStore();
+
+    expect(store.size).toBe(2);
+  });
+
   it("rejects with the engine's error, and keeps the files, when data that matches its checksum does not load", async () => {
     writePackData(dir, "NOT VALID NQUADS <<<>>>");
     const before = snapshot();
