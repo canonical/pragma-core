@@ -14,9 +14,10 @@
  *    format builds a new directory instead of reusing a `schema.json` it can
  *    no longer read.
  * 2. `hashSources` (re-exported from ke-graphql) — an order-independent FNV-1a
- *    64 fingerprint stored *inside* `schema.json` as the extraction's freshness
- *    token. ke-graphql compares it against the loaded sources to detect a stale
- *    artifact. It is a staleness signal, not a cache key.
+ *    64 fingerprint of the sources, stored *inside* `schema.json` because the
+ *    extraction's format has a field for it. ke-graphql leaves comparing it to
+ *    its callers, and no reader of a pack compares it: the pack's directory is
+ *    named after its sources, so its schema cannot be older than they are.
  */
 
 import {
