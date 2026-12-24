@@ -1,6 +1,7 @@
 // =============================================================================
 // The payloads Relay's network layer receives, through a compiled schema and
-// a live store: how many payloads an operation yields, what each one carries,
+// a live store: how many payloads a plain operation and a deferred one yield,
+// what each one carries,
 // and that every payload is plain data, which a clone or a message to another
 // thread leaves unchanged.
 // =============================================================================
@@ -11,7 +12,6 @@ import { type CompilerResult, compile } from "../../lib/compiler/index.js";
 import {
   adaptToRelayPayloads,
   executeLocal,
-  isIncrementalResults,
   type RelayLegacyPayload,
 } from "../../lib/execution/index.js";
 import type { CompilerContext } from "../../lib/shared/index.js";
@@ -52,7 +52,18 @@ const DEFERRED_FAILING = `
   }
 `;
 
+const LIST = "{ components(first: 3) { edges { node { uri name } } } }";
+const SEARCH = `{ search(text: "Button") { edges { node { uri } } } }`;
+// The component is nullable, so the refused field leaves data beside the error.
+const FAILING_FIELD = `{
+  component(uri: "${BUTTON}") {
+    name
+    subcomponents(first: -1) { edges { node { uri } } }
+  }
+}`;
+
 let incremental: CompilerResult;
+let plain: CompilerResult;
 let context: () => CompilerContext;
 let cleanup: () => void;
 
@@ -66,6 +77,7 @@ beforeAll(async () => {
     incremental: true,
     mappings: MAPPINGS,
   });
+  plain = await compile(test.store, { mappings: MAPPINGS });
   context = () => incremental.createContext(test.store);
 });
 
@@ -81,9 +93,6 @@ const payloadsOf = async (
     source,
     contextValue: context(),
   });
-  if (!isIncrementalResults(result)) {
-    throw new Error("the operation did not defer");
-  }
   const payloads: RelayLegacyPayload[] = [];
   for await (const payload of adaptToRelayPayloads(result)) {
     payloads.push(payload);
@@ -142,6 +151,77 @@ describe("the plain-data check of these tests", () => {
         call: () => {},
       }),
     ).toEqual(["$.errors[0]", "$.data.b", "$.data.c", "$.call"]);
+  });
+});
+
+describe.each([
+  { schema: "without @defer", api: () => plain },
+  { schema: "with @defer", api: () => incremental },
+])("a plain operation, for Relay (schema compiled $schema)", ({ api }) => {
+  it("yields exactly one payload for a list query, with its data and nothing else", async () => {
+    const payloads = await payloadsOf(api(), LIST);
+
+    expect(payloads).toHaveLength(1);
+    const payload = payloads[0];
+    assertPresent(payload, "the payload");
+    expect(Object.keys(payload)).toEqual(["data"]);
+    expect(payload.data).toEqual({
+      components: {
+        edges: [
+          {
+            node: {
+              uri: "https://ds.canonical.com/global.component.button",
+              name: "Button",
+            },
+          },
+        ],
+      },
+    });
+    expectPlainData(payloads);
+  });
+
+  it("yields exactly one payload for a search query", async () => {
+    const payloads = await payloadsOf(api(), SEARCH);
+
+    expect(payloads).toHaveLength(1);
+    const found = payloads[0]?.data?.search as { edges: unknown[] };
+    expect(found.edges).toHaveLength(3);
+    expect(payloads[0]?.errors).toBeUndefined();
+    expectPlainData(payloads);
+  });
+
+  it("yields the data beside the error of a field that fails, the error as a plain object", async () => {
+    const payloads = await payloadsOf(api(), FAILING_FIELD);
+
+    expect(payloads).toEqual([
+      {
+        data: { component: null },
+        errors: [
+          {
+            message: 'Argument "first" must be a non-negative integer',
+            locations: [{ line: 4, column: 5 }],
+            path: ["component", "subcomponents"],
+          },
+        ],
+      },
+    ]);
+    expectPlainData(payloads);
+  });
+
+  it("yields one payload without data for a document that does not parse", async () => {
+    const payloads = await payloadsOf(api(), "{ components");
+
+    expect(payloads).toHaveLength(1);
+    const payload = payloads[0];
+    assertPresent(payload, "the payload");
+    expect(Object.keys(payload)).toEqual(["errors"]);
+    expect(payload.errors).toEqual([
+      {
+        message: "Syntax Error: Expected Name, found <EOF>.",
+        locations: [{ line: 1, column: 13 }],
+      },
+    ]);
+    expectPlainData(payloads);
   });
 });
 

@@ -303,6 +303,46 @@ describe("mergeIncremental (crafted payloads)", () => {
   });
 });
 
+describe("adaptToRelayPayloads (crafted plain results)", () => {
+  it("yields one payload with the data, and nothing else, for a result that has only data", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads({ data: { node: { name: "x" } }, errors: [] }),
+    );
+    expect(payloads).toEqual([{ data: { node: { name: "x" } } }]);
+    expect(Object.keys(payloads[0] ?? {})).toEqual(["data"]);
+  });
+
+  it("yields one payload without a data member for a result that has only errors", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads({
+        errors: [new GraphQLError("refused", { extensions: { code: "NO" } })],
+      }),
+    );
+    expect(payloads).toEqual([
+      { errors: [{ message: "refused", extensions: { code: "NO" } }] },
+    ]);
+    expect(Object.keys(payloads[0] ?? {})).toEqual(["errors"]);
+    expect(payloads[0]?.errors?.[0]).not.toBeInstanceOf(GraphQLError);
+  });
+
+  it("keeps null data, the errors and the extensions of a result that has them", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads({
+        data: null,
+        errors: [new GraphQLError("failed", { path: ["node"] })],
+        extensions: { took: 3 },
+      }),
+    );
+    expect(payloads).toEqual([
+      {
+        data: null,
+        errors: [{ message: "failed", path: ["node"] }],
+        extensions: { took: 3 },
+      },
+    ]);
+  });
+});
+
 describe("adaptToRelayPayloads (crafted payloads)", () => {
   it("emits the initial payload with errors, then a labelled deferred payload with is_final", async () => {
     const payloads = await collect(

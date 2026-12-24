@@ -109,11 +109,14 @@ The steps before graphql's executor are not cancelled: a syntax error, a validat
 ### `mergeIncremental(results)` / `isIncrementalResults(result)`
 Drain an `IncrementalResults` stream into one complete `{ data, errors }`; the type guard distinguishes a stream from a plain result.
 
-### `adaptToRelayPayloads(results)`
+### `adaptToRelayPayloads(result)`
 ```ts
-adaptToRelayPayloads(results: IncrementalResults): AsyncGenerator<RelayLegacyPayload, void, void>
+adaptToRelayPayloads(result: LocalExecutionResult): AsyncGenerator<RelayLegacyPayload, void, void>
 ```
-Translate v17 incremental payloads to Relay's legacy `path`/`label`/`is_final` shape: the initial payload, then one payload for each deferred fragment or streamed item with its `path` and `label`, and `extensions.is_final` on the last. **`@experimental`** — coupled to the graphql v17 payload format.
+Translate what `executeLocal` returns into the payloads Relay's network layer consumes.
+
+- A plain result yields exactly one payload: its `data` when it has one, its `errors` when it has some, its `extensions` when it has them. It has no `path` and no `is_final`; Relay completes a response of one payload without it.
+- An incremental result yields several, in Relay's legacy `path`/`label`/`is_final` shape: the initial payload, then one payload for each deferred fragment or streamed item with its `path` and `label`, and `extensions.is_final` on the last. **`@experimental`** — coupled to the graphql v17 payload format.
 
 The payloads are plain data. Each `GraphQLError` is yielded as the object its `toJSON()` returns (`message`, and `locations`, `path` and `extensions` when it has them), and an error that is not an instance is yielded as given; a payload therefore survives `structuredClone` and `postMessage` unchanged.
 

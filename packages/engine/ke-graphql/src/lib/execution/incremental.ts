@@ -6,9 +6,10 @@
 // - mergeIncremental: drain-and-merge fallback — folds every increment into
 //   one complete result (used by the handler for non-multipart clients and by
 //   Path B static extraction)
-// - adaptToRelayPayloads: translates v17's 2023 payload format
-//   (pending/id/incremental/completed) into Relay's legacy shape
-//   (path/label per payload, is_final extension), as plain data
+// - adaptToRelayPayloads: translates a plain result into one payload for
+//   Relay, and v17's 2023 payload format (pending/id/incremental/completed)
+//   into Relay's legacy shape (path/label per payload, is_final extension),
+//   as plain data
 // =============================================================================
 
 import {
@@ -246,9 +247,14 @@ const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
   );
 
 /**
- * Translate graphql v17 incremental results into Relay's legacy payload
- * stream: the initial payload plain, then one payload per deferred fragment /
- * streamed item with path + label, and is_final on the last payload.
+ * Translate what `executeLocal` returns into the payloads Relay's network
+ * layer consumes (its legacy shape).
+ *
+ * A plain result yields exactly one payload: its `data` when it has one, its
+ * errors when it has some, its `extensions` when it has them, and no `path`
+ * and no `is_final`. An incremental result yields several: the initial
+ * payload, then one payload per deferred fragment / streamed item with
+ * path + label, and is_final on the last payload.
  *
  * The payloads are plain data: each `GraphQLError` is yielded as the object
  * its `toJSON()` returns, so a payload survives `structuredClone` and
@@ -266,15 +272,25 @@ const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
  * exactly. May need adjustment when the payload shape changes.
  */
 export async function* adaptToRelayPayloads(
-  results: IncrementalResults,
+  result: LocalExecutionResult,
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
+  if (!isIncrementalResults(result)) {
+    yield {
+      ...(result.data !== undefined ? { data: result.data } : {}),
+      ...(result.errors?.length
+        ? { errors: toPlainErrors(result.errors) }
+        : {}),
+      ...(result.extensions ? { extensions: result.extensions } : {}),
+    };
+    return;
+  }
   const pendingById = new Map<string, PendingEntry>();
   const streamCounters = new Map<string, number>();
   // @stream(initialCount: n): the first incremental item is list index n —
   // seed each stream counter from the length of the array already delivered
   // at the pending path in the initial result.
   const computeInitialIndex = (pending: PendingEntry): number => {
-    let cursor: unknown = results.initialResult.data ?? null;
+    let cursor: unknown = result.initialResult.data ?? null;
     for (const segment of pending.path) {
       if (cursor == null || typeof cursor !== "object") {
         return 0;
@@ -283,22 +299,19 @@ export async function* adaptToRelayPayloads(
     }
     return Array.isArray(cursor) ? cursor.length : 0;
   };
-  for (const pending of results.initialResult.pending ?? []) {
+  for (const pending of result.initialResult.pending ?? []) {
     pendingById.set(pending.id, pending);
   }
 
   yield {
-    data: (results.initialResult.data ?? null) as Record<
-      string,
-      unknown
-    > | null,
-    ...(results.initialResult.errors?.length
-      ? { errors: toPlainErrors(results.initialResult.errors) }
+    data: (result.initialResult.data ?? null) as Record<string, unknown> | null,
+    ...(result.initialResult.errors?.length
+      ? { errors: toPlainErrors(result.initialResult.errors) }
       : {}),
   };
 
   const buffered: RelayLegacyPayload[] = [];
-  for await (const payload of results.subsequentResults) {
+  for await (const payload of result.subsequentResults) {
     for (const pending of payload.pending ?? []) {
       pendingById.set(pending.id, pending);
     }

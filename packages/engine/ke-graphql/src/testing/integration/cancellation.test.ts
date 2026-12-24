@@ -310,13 +310,14 @@ describe("a deferred operation aborted after its initial result", () => {
   });
 });
 
-describe("the payloads for Relay of a deferred operation that is aborted", () => {
+describe("the payloads for Relay of an operation that is aborted", () => {
   /**
    * Reads the payloads as a consumer does, noting for each whether the signal
    * had aborted when it arrived. `abortAtLoad` and `abortAtPayload` are the two
    * places a test aborts from.
    */
   const consume = async (options: {
+    source?: string;
     abortBeforeCall?: boolean;
     abortAtLoad?: number;
     abortAtPayload?: number;
@@ -336,13 +337,10 @@ describe("the payloads for Relay of a deferred operation that is aborted", () =>
     try {
       const execution = await executeLocal({
         schema: api.schema,
-        source: DEFERRED,
+        source: options.source ?? DEFERRED,
         contextValue: context,
         abortSignal: controller.signal,
       });
-      if (!isIncrementalResults(execution)) {
-        throw new Error("the operation did not defer");
-      }
       for await (const _payload of adaptToRelayPayloads(execution)) {
         arrivedAfterAbort.push(controller.signal.aborted);
         if (arrivedAfterAbort.length === options.abortAtPayload) {
@@ -355,31 +353,48 @@ describe("the payloads for Relay of a deferred operation that is aborted", () =>
     return { controller, arrivedAfterAbort, error };
   };
 
-  it("yields four payloads when the signal never aborts", async () => {
-    const { arrivedAfterAbort, error } = await consume({});
+  it("yields four payloads for the deferred operation and one for the plain one when the signal never aborts", async () => {
+    const deferred = await consume({});
+    const plain = await consume({ source: LIST });
 
-    expect(error).toBeUndefined();
-    expect(arrivedAfterAbort).toEqual([false, false, false, false]);
+    expect(deferred.error).toBeUndefined();
+    expect(deferred.arrivedAfterAbort).toEqual([false, false, false, false]);
+    expect(plain.error).toBeUndefined();
+    expect(plain.arrivedAfterAbort).toEqual([false]);
   });
 
-  it("yields nothing when the signal aborted before graphql starts", async () => {
-    const { controller, arrivedAfterAbort, error } = await consume({
-      abortBeforeCall: true,
-    });
+  it.each([
+    { operation: "plain", source: LIST },
+    { operation: "deferred", source: DEFERRED },
+  ])(
+    "yields nothing for a $operation operation when the signal aborted before graphql starts",
+    async ({ source }) => {
+      const { controller, arrivedAfterAbort, error } = await consume({
+        source,
+        abortBeforeCall: true,
+      });
 
-    expect(error).toBe(controller.signal.reason);
-    expect(arrivedAfterAbort).toEqual([]);
-  });
+      expect(error).toBe(controller.signal.reason);
+      expect(arrivedAfterAbort).toEqual([]);
+    },
+  );
 
-  it("yields nothing when the signal aborts while graphql executes", async () => {
-    const { controller, arrivedAfterAbort, error } = await consume({
-      abortAtLoad: 1,
-    });
+  it.each([
+    { operation: "plain", source: LIST },
+    { operation: "deferred", source: DEFERRED },
+  ])(
+    "yields nothing for a $operation operation when the signal aborts while graphql executes",
+    async ({ source }) => {
+      const { controller, arrivedAfterAbort, error } = await consume({
+        source,
+        abortAtLoad: 1,
+      });
 
-    expect(controller.signal.aborted).toBe(true);
-    expect(error).toBeInstanceOf(AbortedGraphQLExecutionError);
-    expect(arrivedAfterAbort).toEqual([]);
-  });
+      expect(controller.signal.aborted).toBe(true);
+      expect(error).toBeInstanceOf(AbortedGraphQLExecutionError);
+      expect(arrivedAfterAbort).toEqual([]);
+    },
+  );
 
   it("yields nothing after the initial payload when the consumer aborts on it", async () => {
     const { controller, arrivedAfterAbort, error } = await consume({
