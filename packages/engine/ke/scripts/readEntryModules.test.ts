@@ -67,7 +67,9 @@ function writePackage(files: Record<string, string>): string {
   return dir;
 }
 
-describe("readEntryModules", () => {
+// Each test runs the compiler, which on a loaded machine can take longer than
+// a test's default five seconds.
+describe("readEntryModules", { timeout: 30_000 }, () => {
   it("follows what an entry imports, exports from and imports when it runs", async () => {
     const dir = writePackage({
       "index.ts": `import { a } from "./a.js";
@@ -81,7 +83,6 @@ export const a = 1;`,
       "c.ts": `import { later } from "./index.js";
 export const c = later;`,
       "unreached.ts": `import "node:os";`,
-      "other/index.ts": `import "node:path";`,
     });
 
     const modules = await readEntryModules(dir, ".");
@@ -94,6 +95,14 @@ export const c = later;`,
       { path: "b/index.js", specifiers: ["../a.js"] },
       { path: "c.js", specifiers: ["./index.js"] },
     ]);
+  });
+
+  it("reads the entry it is asked for", async () => {
+    const dir = writePackage({
+      "index.ts": `import "node:fs";`,
+      "other/index.ts": `import "node:path";`,
+    });
+
     expect(await readEntryModules(dir, "./other")).toEqual([
       {
         path: "other/index.js",

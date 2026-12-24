@@ -28,7 +28,9 @@ async function listPlatformUses(dir: string, entry: string): Promise<string[]> {
   ]);
 }
 
-describe("the entries of the package", () => {
+// Each test runs the compiler, which on a loaded machine can take longer than
+// a test's default five seconds.
+describe("the entries of the package", { timeout: 30_000 }, () => {
   it("reach the store from the main entry", async () => {
     // What the next test says of the main entry holds of createStore() only
     // while the main entry reaches it.
