@@ -1,0 +1,187 @@
+// =============================================================================
+// The payloads Relay's network layer receives, through a compiled schema and
+// a live store: how many payloads an operation yields, what each one carries,
+// and that every payload is plain data, which a clone or a message to another
+// thread leaves unchanged.
+// =============================================================================
+
+import { createTestStore } from "@canonical/ke/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type CompilerResult, compile } from "../../lib/compiler/index.js";
+import {
+  adaptToRelayPayloads,
+  executeLocal,
+  isIncrementalResults,
+  type RelayLegacyPayload,
+} from "../../lib/execution/index.js";
+import type { CompilerContext } from "../../lib/shared/index.js";
+import {
+  assertData,
+  assertPresent,
+  DS_REALISTIC_TTL,
+  PREFIXES,
+} from "../index.js";
+
+const MAPPINGS = {
+  "ds:hasSubcomponent": { graphqlName: "subcomponents" },
+};
+
+const BUTTON = "ds:global.component.button";
+const DEFERRED = `
+  query ButtonQuery {
+    component(uri: "${BUTTON}") {
+      name
+      ... DeferredSummary @defer(label: "summary")
+    }
+  }
+  fragment DeferredSummary on Component {
+    summary
+    tier { name }
+  }
+`;
+// A negative page size is refused by the field, inside the deferred fragment.
+const DEFERRED_FAILING = `
+  query ButtonQuery {
+    component(uri: "${BUTTON}") {
+      name
+      ... Failing @defer(label: "failing")
+    }
+  }
+  fragment Failing on Component {
+    subcomponents(first: -1) { edges { node { uri } } }
+  }
+`;
+
+let incremental: CompilerResult;
+let context: () => CompilerContext;
+let cleanup: () => void;
+
+beforeAll(async () => {
+  const test = await createTestStore({
+    ttl: DS_REALISTIC_TTL,
+    prefixes: PREFIXES,
+  });
+  cleanup = test.cleanup;
+  incremental = await compile(test.store, {
+    incremental: true,
+    mappings: MAPPINGS,
+  });
+  context = () => incremental.createContext(test.store);
+});
+
+afterAll(() => cleanup());
+
+/** Every payload the operation yields for Relay. */
+const payloadsOf = async (
+  api: CompilerResult,
+  source: string,
+): Promise<RelayLegacyPayload[]> => {
+  const result = await executeLocal({
+    schema: api.schema,
+    source,
+    contextValue: context(),
+  });
+  if (!isIncrementalResults(result)) {
+    throw new Error("the operation did not defer");
+  }
+  const payloads: RelayLegacyPayload[] = [];
+  for await (const payload of adaptToRelayPayloads(result)) {
+    payloads.push(payload);
+  }
+  return payloads;
+};
+
+/**
+ * The places of `value` that are not plain data: anything but null, a string,
+ * a number, a boolean, an array, or an object whose prototype is
+ * `Object.prototype` or null. An equality check alone would accept an Error
+ * instance on both sides.
+ */
+const placesNotPlain = (value: unknown, place = "$"): string[] => {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return [];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) =>
+      placesNotPlain(item, `${place}[${index}]`),
+    );
+  }
+  if (typeof value !== "object") {
+    return [place];
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    return [place];
+  }
+  return Object.entries(value).flatMap(([key, member]) =>
+    placesNotPlain(member, `${place}.${key}`),
+  );
+};
+
+/** Asserts that a clone, or a message to another thread, changes no payload. */
+const expectPlainData = (payloads: RelayLegacyPayload[]): void => {
+  expect(payloads.length).toBeGreaterThan(0);
+  for (const payload of payloads) {
+    expect(placesNotPlain(payload)).toEqual([]);
+    expect(structuredClone(payload)).toEqual(payload);
+  }
+};
+
+describe("the plain-data check of these tests", () => {
+  it("names the place of an Error, of a class instance, of undefined and of a function", () => {
+    class Custom {}
+    expect(
+      placesNotPlain({
+        errors: [new Error("instance")],
+        data: { a: [1, "two", true, null], b: new Custom(), c: undefined },
+        call: () => {},
+      }),
+    ).toEqual(["$.errors[0]", "$.data.b", "$.data.c", "$.call"]);
+  });
+});
+
+describe("a deferred fragment, for Relay", () => {
+  it("yields the initial payload without a path, then the fragment with its path and label, the last one marked final", async () => {
+    const payloads = await payloadsOf(incremental, DEFERRED);
+
+    expect(payloads.length).toBeGreaterThan(1);
+    const initial = payloads[0];
+    assertPresent(initial, "the initial payload");
+    assertData(initial);
+    expect(initial.path).toBeUndefined();
+    expect(initial.extensions).toBeUndefined();
+    expect((initial.data.component as Record<string, unknown>).name).toBe(
+      "Button",
+    );
+    const last = payloads.at(-1);
+    assertPresent(last, "the final deferred payload");
+    assertData(last);
+    expect(last.path).toEqual(["component"]);
+    expect(last.label).toBe("summary");
+    expect(last.extensions?.is_final).toBe(true);
+    expect(last.data.summary).toBe("Primary action trigger.");
+    expectPlainData(payloads);
+  });
+
+  it("yields the error of a fragment that fails as a plain object with its message, locations and path", async () => {
+    const payloads = await payloadsOf(incremental, DEFERRED_FAILING);
+
+    const failed = payloads.find((payload) => payload.errors !== undefined);
+    assertPresent(failed, "the payload of the failed fragment");
+    expect(failed.label).toBe("failing");
+    expect(failed.errors).toEqual([
+      {
+        message: 'Argument "first" must be a non-negative integer',
+        locations: [{ line: 9, column: 5 }],
+        path: ["component", "subcomponents"],
+      },
+    ]);
+    expect(payloads.at(-1)?.extensions?.is_final).toBe(true);
+    expectPlainData(payloads);
+  });
+});

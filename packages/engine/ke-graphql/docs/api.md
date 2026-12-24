@@ -109,11 +109,15 @@ The steps before graphql's executor are not cancelled: a syntax error, a validat
 ### `mergeIncremental(results)` / `isIncrementalResults(result)`
 Drain an `IncrementalResults` stream into one complete `{ data, errors }`; the type guard distinguishes a stream from a plain result.
 
-### `relayFormatAdapter(results)`
+### `adaptToRelayPayloads(results)`
 ```ts
-relayFormatAdapter(results: IncrementalResults): AsyncGenerator<RelayLegacyPayload>
+adaptToRelayPayloads(results: IncrementalResults): AsyncGenerator<RelayLegacyPayload, void, void>
 ```
-Translate v17 incremental payloads to Relay's legacy `path`/`label`/`is_final` shape. **`@experimental`** — coupled to the graphql v17 payload format.
+Translate v17 incremental payloads to Relay's legacy `path`/`label`/`is_final` shape: the initial payload, then one payload for each deferred fragment or streamed item with its `path` and `label`, and `extensions.is_final` on the last. **`@experimental`** — coupled to the graphql v17 payload format.
+
+The payloads are plain data. Each `GraphQLError` is yielded as the object its `toJSON()` returns (`message`, and `locations`, `path` and `extensions` when it has them), and an error that is not an instance is yielded as given; a payload therefore survives `structuredClone` and `postMessage` unchanged.
+
+The generator takes no signal. When the execution it reads is aborted, the read that follows rejects as `executeLocal` documents and nothing is yielded after it. One graphql payload can translate into several payloads for Relay; those already translated are still yielded to a consumer that keeps reading after it aborted, so a consumer that must deliver nothing after an abort tests `signal.aborted` before each delivery.
 
 ### `extractStatic(options)`
 ```ts

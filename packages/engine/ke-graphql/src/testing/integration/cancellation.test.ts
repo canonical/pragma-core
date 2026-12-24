@@ -2,8 +2,9 @@
 // Cancelling a local execution with an abort signal, through a compiled
 // schema and a live store: how the call settles when the signal aborts before
 // graphql starts, while it executes, after the initial result of a deferred
-// operation and after the last payload, and which steps the signal does not
-// reach.
+// operation and after the last payload, which steps the signal does not
+// reach, and what a consumer of the payloads for Relay receives after it
+// aborted.
 // =============================================================================
 
 import {
@@ -16,6 +17,7 @@ import { AbortedGraphQLExecutionError, type ExecutionResult } from "graphql";
 import { describe, expect, it } from "vitest";
 import { compile } from "../../lib/compiler/index.js";
 import {
+  adaptToRelayPayloads,
   executeLocal,
   isIncrementalResults,
 } from "../../lib/execution/index.js";
@@ -305,6 +307,110 @@ describe("a deferred operation aborted after its initial result", () => {
       done: true,
       value: undefined,
     });
+  });
+});
+
+describe("the payloads for Relay of a deferred operation that is aborted", () => {
+  /**
+   * Reads the payloads as a consumer does, noting for each whether the signal
+   * had aborted when it arrived. `abortAtLoad` and `abortAtPayload` are the two
+   * places a test aborts from.
+   */
+  const consume = async (options: {
+    abortBeforeCall?: boolean;
+    abortAtLoad?: number;
+    abortAtPayload?: number;
+  }) => {
+    const { store, api } = await boot(GOOD, { incremental: true });
+    const controller = new AbortController();
+    if (options.abortBeforeCall) {
+      controller.abort();
+    }
+    const { context } = countLoads(api.createContext(store), (call) => {
+      if (call === options.abortAtLoad) {
+        controller.abort();
+      }
+    });
+    const arrivedAfterAbort: boolean[] = [];
+    let error: unknown;
+    try {
+      const execution = await executeLocal({
+        schema: api.schema,
+        source: DEFERRED,
+        contextValue: context,
+        abortSignal: controller.signal,
+      });
+      if (!isIncrementalResults(execution)) {
+        throw new Error("the operation did not defer");
+      }
+      for await (const _payload of adaptToRelayPayloads(execution)) {
+        arrivedAfterAbort.push(controller.signal.aborted);
+        if (arrivedAfterAbort.length === options.abortAtPayload) {
+          controller.abort();
+        }
+      }
+    } catch (caught) {
+      error = caught;
+    }
+    return { controller, arrivedAfterAbort, error };
+  };
+
+  it("yields four payloads when the signal never aborts", async () => {
+    const { arrivedAfterAbort, error } = await consume({});
+
+    expect(error).toBeUndefined();
+    expect(arrivedAfterAbort).toEqual([false, false, false, false]);
+  });
+
+  it("yields nothing when the signal aborted before graphql starts", async () => {
+    const { controller, arrivedAfterAbort, error } = await consume({
+      abortBeforeCall: true,
+    });
+
+    expect(error).toBe(controller.signal.reason);
+    expect(arrivedAfterAbort).toEqual([]);
+  });
+
+  it("yields nothing when the signal aborts while graphql executes", async () => {
+    const { controller, arrivedAfterAbort, error } = await consume({
+      abortAtLoad: 1,
+    });
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(error).toBeInstanceOf(AbortedGraphQLExecutionError);
+    expect(arrivedAfterAbort).toEqual([]);
+  });
+
+  it("yields nothing after the initial payload when the consumer aborts on it", async () => {
+    const { controller, arrivedAfterAbort, error } = await consume({
+      abortAtPayload: 1,
+    });
+
+    expect(error).toBe(controller.signal.reason);
+    expect(arrivedAfterAbort).toEqual([false]);
+  });
+
+  it("yields nothing after the initial payload when a deferred load aborts", async () => {
+    const { controller, arrivedAfterAbort, error } = await consume({
+      abortAtLoad: DOCUMENT_LOADS + 1,
+    });
+
+    expect(error).toBe(controller.signal.reason);
+    expect(arrivedAfterAbort).toEqual([false]);
+  });
+
+  // The last payload of graphql carries two fragments, which translate into
+  // the third and the fourth payload for Relay. Aborting on the third leaves
+  // the fourth already translated: nothing is read from graphql any more, so
+  // nothing rejects, and a consumer that keeps reading receives it.
+  it("still yields a payload translated from the same graphql payload as the one the consumer aborted on", async () => {
+    const { controller, arrivedAfterAbort, error } = await consume({
+      abortAtPayload: 3,
+    });
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(error).toBeUndefined();
+    expect(arrivedAfterAbort).toEqual([false, false, false, true]);
   });
 });
 

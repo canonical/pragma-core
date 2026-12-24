@@ -1,6 +1,6 @@
 // =============================================================================
 // Execution paths: local execution, @defer incremental
-// delivery, drain-and-merge, the Relay format adapter, static extraction.
+// delivery, drain-and-merge, the translation for Relay, static extraction.
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
@@ -17,10 +17,10 @@ import { type CompilerResult, compile } from "../compiler/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import extractStatic from "./extractStatic.js";
 import {
+  adaptToRelayPayloads,
   executeLocal,
   isIncrementalResults,
   mergeIncremental,
-  relayFormatAdapter,
 } from "./incremental.js";
 import type {
   IncrementalResults,
@@ -151,43 +151,6 @@ describe("executeLocal (in-process execution)", () => {
       expect(component.summary).toBe("Primary action trigger.");
       expect((component.tier as { name: string }).name).toBe("global");
     }
-  });
-});
-
-describe("relayFormatAdapter", () => {
-  it("translates v17 payloads to the Relay legacy shape", async () => {
-    const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
-    const execution = await executeLocal({
-      schema: result.schema,
-      source: DEFERRED_QUERY,
-      contextValue: context,
-    });
-    expect(isIncrementalResults(execution)).toBe(true);
-    if (!isIncrementalResults(execution)) {
-      return;
-    }
-    const payloads = [];
-    for await (const payload of relayFormatAdapter(execution)) {
-      payloads.push(payload);
-    }
-    // initial payload: plain data, no path
-    const initial = payloads[0];
-    assertPresent(initial, "the initial payload");
-    assertData(initial);
-    expect(initial.path).toBeUndefined();
-    expect((initial.data.component as Record<string, unknown>).name).toBe(
-      "Button",
-    );
-    // deferred payload: path + label, is_final on the last
-    const deferred = payloads.slice(1);
-    expect(deferred.length).toBeGreaterThan(0);
-    const last = deferred[deferred.length - 1];
-    assertPresent(last, "the final deferred payload");
-    assertData(last);
-    expect(last.path).toEqual(["component"]);
-    expect(last.label).toBe("summary");
-    expect(last.extensions?.is_final).toBe(true);
-    expect(last.data.summary).toBe("Primary action trigger.");
   });
 });
 
@@ -340,10 +303,10 @@ describe("mergeIncremental (crafted payloads)", () => {
   });
 });
 
-describe("relayFormatAdapter (crafted payloads)", () => {
+describe("adaptToRelayPayloads (crafted payloads)", () => {
   it("emits the initial payload with errors, then a labelled deferred payload with is_final", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           {
             data: { node: { name: "x" } },
@@ -367,9 +330,52 @@ describe("relayFormatAdapter (crafted payloads)", () => {
     expect(last?.extensions?.is_final).toBe(true);
   });
 
+  it("yields each GraphQLError as the plain object of its toJSON, and any other error as given", async () => {
+    const located = new GraphQLError("located", {
+      path: ["node", "name"],
+      extensions: { code: "CODE" },
+    });
+    const formatted = { message: "already formatted" };
+    const payloads = await collect(
+      adaptToRelayPayloads(
+        makeResults(
+          {
+            data: { node: null },
+            errors: [located],
+            pending: [
+              { id: "0", path: ["node"] },
+              { id: "1", path: ["other"] },
+            ],
+          },
+          {
+            incremental: [
+              { id: "0", data: { extra: "y" }, errors: [located, formatted] },
+            ],
+            completed: [{ id: "1", errors: [located, formatted] }],
+            hasNext: false,
+          },
+        ),
+      ),
+    );
+    const plain = {
+      message: "located",
+      path: ["node", "name"],
+      extensions: { code: "CODE" },
+    };
+    expect(payloads).toHaveLength(3);
+    const [initial, ...later] = payloads;
+    expect(initial?.errors).toEqual([plain]);
+    expect(initial?.errors?.[0]).not.toBeInstanceOf(GraphQLError);
+    for (const payload of later) {
+      expect(payload.errors).toEqual([plain, formatted]);
+      expect(payload.errors?.[0]).not.toBeInstanceOf(GraphQLError);
+      expect(payload.errors?.[1]).toBe(formatted);
+    }
+  });
+
   it("indexes streamed items from the initial array length and flushes while hasNext", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           // No label on this pending → the label-omitting branches run.
           { data: { list: ["a"] }, pending: [{ id: "1", path: ["list"] }] },
@@ -395,7 +401,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
 
   it("translates a completed-only error and a null deferred payload, keeping path/label", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           {
             data: { node: { name: "x" }, other: null },
@@ -426,7 +432,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
 
   it("flushes more than one trailing payload and marks only the last is_final", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           {
             data: { a: {}, b: {} },
@@ -454,7 +460,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
 
   it("emits a synthetic is_final payload when everything was flushed before the final notice", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           { data: { node: {} }, pending: [{ id: "0", path: ["node"] }] },
           // Flushed during hasNext: true …
@@ -475,7 +481,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
     // initialResult.data is undefined → the `?? null` default and the
     // null-cursor guard in computeInitialIndex both run; index starts at 0.
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           { pending: [{ id: "1", path: ["missing"] }] },
           {
@@ -493,7 +499,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
 
   it("seeds the stream index at 0 when the path leads to a non-array value", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           {
             data: { box: { notAList: true } },
@@ -512,7 +518,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
 
   it("skips incremental entries whose id has no pending announcement", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           { data: { node: {} } },
           {
@@ -532,7 +538,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
 
   it("honors a pending announced in a subsequent payload, with labelled items and per-entry errors", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           { data: { feed: ["seed"] } },
           // The pending for "9" arrives in this subsequent payload, not the
@@ -570,7 +576,7 @@ describe("relayFormatAdapter (crafted payloads)", () => {
 
   it("emits a completed-error payload without path/label when the id was never announced", async () => {
     const payloads = await collect(
-      relayFormatAdapter(
+      adaptToRelayPayloads(
         makeResults(
           { data: { node: {} } },
           {

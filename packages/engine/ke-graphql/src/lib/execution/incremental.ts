@@ -6,9 +6,9 @@
 // - mergeIncremental: drain-and-merge fallback — folds every increment into
 //   one complete result (used by the handler for non-multipart clients and by
 //   Path B static extraction)
-// - relayFormatAdapter: translates v17's 2023 payload format
+// - adaptToRelayPayloads: translates v17's 2023 payload format
 //   (pending/id/incremental/completed) into Relay's legacy shape
-//   (path/label per payload, is_final extension)
+//   (path/label per payload, is_final extension), as plain data
 // =============================================================================
 
 import {
@@ -16,6 +16,7 @@ import {
   type ExecutionResult,
   execute,
   experimentalExecuteIncrementally,
+  GraphQLError,
   type GraphQLSchema,
   parse,
   validate,
@@ -235,16 +236,36 @@ export const mergeIncremental = async (
     : ({ data } as ExecutionResult);
 };
 
+// A GraphQLError instance loses its locations, path and extensions when it is
+// cloned or posted to another thread: they are not own enumerable properties.
+// Its toJSON() is the plain object a response carries. Anything else (an
+// error already formatted) is yielded as it was given.
+const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
+  errors.map((error) =>
+    error instanceof GraphQLError ? error.toJSON() : error,
+  );
+
 /**
  * Translate graphql v17 incremental results into Relay's legacy payload
  * stream: the initial payload plain, then one payload per deferred fragment /
  * streamed item with path + label, and is_final on the last payload.
  *
+ * The payloads are plain data: each `GraphQLError` is yielded as the object
+ * its `toJSON()` returns, so a payload survives `structuredClone` and
+ * `postMessage` unchanged.
+ *
+ * The generator takes no abort signal. When the execution it reads is
+ * aborted, the read that follows rejects as `executeLocal` documents, and
+ * nothing is yielded after it. One graphql payload can translate into
+ * several Relay payloads; those already translated are still yielded to a
+ * consumer that keeps reading after it aborted, so a consumer that must
+ * deliver nothing after an abort tests `signal.aborted` before each delivery.
+ *
  * @experimental Coupled to graphql v17's 2023 incremental payload
  * format (pending/incremental/completed) — the reason `graphql` is pinned
  * exactly. May need adjustment when the payload shape changes.
  */
-export async function* relayFormatAdapter(
+export async function* adaptToRelayPayloads(
   results: IncrementalResults,
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
   const pendingById = new Map<string, PendingEntry>();
@@ -272,7 +293,7 @@ export async function* relayFormatAdapter(
       unknown
     > | null,
     ...(results.initialResult.errors?.length
-      ? { errors: results.initialResult.errors }
+      ? { errors: toPlainErrors(results.initialResult.errors) }
       : {}),
   };
 
@@ -291,7 +312,9 @@ export async function* relayFormatAdapter(
           data: entry.data ?? null,
           path: [...pending.path, ...(entry.subPath ?? [])],
           ...(pending.label ? { label: pending.label } : {}),
-          ...(entry.errors?.length ? { errors: entry.errors } : {}),
+          ...(entry.errors?.length
+            ? { errors: toPlainErrors(entry.errors) }
+            : {}),
         });
       }
       for (const item of entry.items ?? []) {
@@ -314,7 +337,7 @@ export async function* relayFormatAdapter(
       const pending = pendingById.get(completed.id);
       buffered.push({
         data: null,
-        errors: completed.errors,
+        errors: toPlainErrors(completed.errors),
         ...(pending ? { path: pending.path } : {}),
         ...(pending?.label ? { label: pending.label } : {}),
       });

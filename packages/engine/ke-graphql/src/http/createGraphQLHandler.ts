@@ -30,11 +30,11 @@ import {
   validate,
 } from "graphql";
 import {
+  adaptToRelayPayloads,
   executeLocal,
   type IncrementalResults,
   isIncrementalResults,
   mergeIncremental,
-  relayFormatAdapter,
 } from "../lib/execution/index.js";
 import {
   createDepthLimitRule,
@@ -576,7 +576,7 @@ export default function createGraphQLHandler(
       async start(controller) {
         try {
           if (format === "relay-legacy") {
-            for await (const payload of relayFormatAdapter(masked)) {
+            for await (const payload of adaptToRelayPayloads(masked)) {
               controller.enqueue(encodePart(payload));
             }
           } else {

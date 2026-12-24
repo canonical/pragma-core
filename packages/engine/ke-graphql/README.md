@@ -432,7 +432,7 @@ GraphiQL's assets load as version-pinned UMD bundles from unpkg; air-gapped depl
 
 `incremental: true` on the compile adds the `@defer`/`@stream` directives (graphql v17 doesn't define them by default), and `incremental: true` on the handler streams deferred payloads as `multipart/mixed` to clients that accept it — everyone else gets a single, complete, drained-and-merged JSON response. Correctness can't be lost to a transport mismatch, only streaming.
 
-One ecosystem wrinkle this package absorbs for you: graphql v17 emits the 2023 incremental payload format (`pending`/`incremental`/`completed`), while Relay's network layer still consumes the legacy shape (`path`/`label` per payload, `is_final`). The `relayFormatAdapter` translates between them — used in-process for SSR and by the handler's `incrementalFormat: "relay-legacy"` option. This is also why `graphql` is **pinned exactly**: the adapter is coupled to the pinned version's payload format, and upgrades should be deliberate, snapshot-diffed events.
+One ecosystem wrinkle this package absorbs for you: graphql v17 emits the 2023 incremental payload format (`pending`/`incremental`/`completed`), while Relay's network layer still consumes the legacy shape (`path`/`label` per payload, `is_final`). `adaptToRelayPayloads` translates between them — used in-process for SSR and by the handler's `incrementalFormat: "relay-legacy"` option. Its payloads are plain data: each `GraphQLError` is yielded as the object its `toJSON()` returns, so a payload survives `structuredClone` and `postMessage` unchanged. This is also why `graphql` is **pinned exactly**: the adapter is coupled to the pinned version's payload format, and upgrades should be deliberate, snapshot-diffed events.
 
 ## Executing without a server
 
@@ -495,6 +495,8 @@ try {
 
 What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
 
+`adaptToRelayPayloads` takes no signal: it reads the execution it is given, so the read that follows an abort rejects as the table says and nothing is yielded after it. One case is left to the consumer. One graphql payload can translate into several payloads for Relay, and those already translated are still yielded to a consumer that keeps reading after it aborted. A consumer that must deliver nothing after an abort tests `signal.aborted` before each delivery.
+
 ## Fast boot: the extraction artifact
 
 Pass 1 (the SPARQL extraction) is the only part of compilation that needs the store — and its output is ~2 KiB of serializable JSON. Snapshot it at build time and every subsequent boot skips the store entirely:
@@ -537,7 +539,7 @@ The ladder to zero: a warm process answers in microseconds; Lambda-style contain
 
 | Entry | Exports | Dependencies |
 |---|---|---|
-| `@canonical/ke-graphql` | `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`/`STORE_NOT_CONFORMING`, `extractStatic`, `mergeIncremental`, `relayFormatAdapter`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
+| `@canonical/ke-graphql` | `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`/`STORE_NOT_CONFORMING`, `extractStatic`, `mergeIncremental`, `adaptToRelayPayloads`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
 | `@canonical/ke-graphql/http` | `createGraphQLHandler`, `graphiqlHtml` | the root, plus platform-native fetch |
 | `@canonical/ke-graphql/naming` | `camelize`, `pluralize`, `pluralizeSingular`, `stripVerbPrefix` | none |
 
@@ -556,6 +558,7 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 | `SchemaPluginOptions` | `CompileOptions` |
 | `CompilerContext.servedRun` | None: a store has one run, `store.validation` |
 | The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
+| `relayFormatAdapter(results)` | `adaptToRelayPayloads(results)`; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
 
 ## Development
 

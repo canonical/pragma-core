@@ -78,6 +78,7 @@ export {
 } from "./compiler/index.js";
 export { toFull, toPrefixed } from "./dataloader/index.js";
 export {
+  adaptToRelayPayloads,
   type CompletedEntry,
   createPersistedManifest,
   type ExecuteLocalArgs,
@@ -92,7 +93,6 @@ export {
   mergeIncremental,
   type PendingEntry,
   type RelayLegacyPayload,
-  relayFormatAdapter,
   type StaticQuery,
   type SubsequentIncrementalResult,
   sha256Hex,

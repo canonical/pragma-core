@@ -575,6 +575,8 @@ type UriPage
       hasNextPage: boolean;
       hasPreviousPage: boolean;
   }
+adaptToRelayPayloads
+  export declare function adaptToRelayPayloads(results: IncrementalResults): AsyncGenerator<RelayLegacyPayload, void, void>;
 clampConnectionArgs
   export default function clampConnectionArgs<T extends {
       first?: number | null;
@@ -634,8 +636,6 @@ orderClassFields
   export default function orderClassFields(ir: OntologyIR, node: ClassNode): string[];
 paginateUriWindow
   export declare const paginateUriWindow: (uris: ReadonlyArray<string>, args: ConnectionArgs) => UriPage;
-relayFormatAdapter
-  export declare function relayFormatAdapter(results: IncrementalResults): AsyncGenerator<RelayLegacyPayload, void, void>;
 serializeExtraction
   export declare const serializeExtraction: (extraction: RawExtraction, sourcesHash: string) => string;
 sha256Hex
