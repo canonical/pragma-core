@@ -169,4 +169,20 @@ describe("checkPublicSurface", { timeout: 60_000 }, () => {
     );
     expect(problems.at(0)).toContain("  built:          second?: number;");
   });
+
+  it("carries the same surface scripts as @canonical/ke", () => {
+    const keScripts = join(dirname(packageDir), "ke", "scripts");
+    for (const fileName of [
+      "readPublicSurface.ts",
+      "checkPublicSurface.ts",
+      "recordPublicSurface.ts",
+      join("testing", "copyPackage.ts"),
+      join("testing", "readSurfaceState.ts"),
+    ]) {
+      expect(
+        readFileSync(join(packageDir, "scripts", fileName), "utf8"),
+        fileName,
+      ).toBe(readFileSync(join(keScripts, fileName), "utf8"));
+    }
+  });
 });
