@@ -43,10 +43,12 @@ describe("the recorded public surface", { timeout: 60_000 }, () => {
     const problems = await checkPublicSurface(copy);
 
     expect(problems).toHaveLength(1);
+    const recorded = readFileSync(join(copy, "surface", "root.txt"), "utf8");
+    const line = recorded.split("\n").indexOf(EXPORT_NAME) + 1;
+    expect(line).toBeGreaterThan(1);
     expect(problems.at(0)).toContain(
-      "surface/root.txt differs from the sources",
+      `surface/root.txt differs from the sources at line ${line}:\n  recorded: ${EXPORT_NAME}\n`,
     );
-    expect(problems.at(0)).toContain(`  recorded: ${EXPORT_NAME}`);
     expect(readSurfaceState(copy)).toEqual(before);
   });
 });
