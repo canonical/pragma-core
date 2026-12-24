@@ -381,7 +381,10 @@ await compile(store, {
 Domain-specific computed fields stay out of the compiler and in your code. The object form covers scalar-typed fields; the **factory form** receives the generated types, for extension fields typed as them:
 
 ```typescript
-import type { SchemaExtensionsInput } from "@canonical/ke-graphql";
+import { compile, type SchemaExtensionsInput } from "@canonical/ke-graphql";
+import { GraphQLList, GraphQLNonNull, GraphQLString } from "graphql";
+
+// `store`, `formatCitation`, `SearchHitType` and `searchIndex` are your own.
 
 const extensions: SchemaExtensionsInput = (types) => ({
   Book: {
@@ -409,6 +412,8 @@ Extensions are validated at composition: an unknown type name is `C001`, a clash
 ```typescript
 import { createGraphQLHandler } from "@canonical/ke-graphql/http";
 
+// `schema` and `createContext` come from `await compile(store)`. The complexity
+// rule and its `estimators`, `manifest`, `redact` and `metrics` are your own.
 const handler = createGraphQLHandler(schema, {
   context: (request) => createContext(store),   // fresh DataLoaders per request
   graphiql: true,            // GET + Accept: text/html → GraphiQL (dev default)
