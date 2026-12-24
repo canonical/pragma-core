@@ -465,6 +465,36 @@ const artifacts = await extractStatic({
 });
 ```
 
+### Cancelling an execution
+
+`executeLocal` takes an `abortSignal` and hands it to graphql's executor; nothing else reads it. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
+
+```typescript
+const controller = new AbortController();
+try {
+  const result = await executeLocal({
+    schema,
+    source,
+    contextValue: createContext(store),
+    abortSignal: controller.signal,
+  });
+  // use the result
+} catch (error) {
+  if (!controller.signal.aborted) {
+    throw error; // a failure, not a cancellation
+  }
+}
+```
+
+| The signal aborts | What the caller observes |
+|---|---|
+| before graphql starts | the promise rejects with `signal.reason` (by default a `DOMException` named `AbortError`); no loader is called |
+| while graphql executes | the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store |
+| after the initial result of a deferred operation | the next `subsequentResults.next()` rejects with `signal.reason`, and the stream is done after that; a stream nobody reads rejects nothing |
+| after the last payload | nothing |
+
+What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
+
 ## Fast boot: the extraction artifact
 
 Pass 1 (the SPARQL extraction) is the only part of compilation that needs the store — and its output is ~2 KiB of serializable JSON. Snapshot it at build time and every subsequent boot skips the store entirely:

@@ -48,6 +48,11 @@ export interface ExecuteLocalArgs {
   variableValues?: Record<string, unknown> | null;
   contextValue: CompilerContext;
   operationName?: string | null;
+  /**
+   * Cancels the execution. The signal is handed to graphql's executor and
+   * to nothing else; `executeLocal` documents how an aborted call settles.
+   */
+  abortSignal?: AbortSignal;
 }
 
 const usesIncrementalDirectives = (source: string): boolean =>
@@ -71,6 +76,29 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * A store that enforces its shapes and is refused is answered
  * with one STORE_NOT_CONFORMING error and no data (the schema's resolvers
  * refuse too, for any other executor).
+ *
+ * `abortSignal` cancels the execution and nothing before it. The signal is
+ * handed to graphql's executor; this function never reads it. How an aborted
+ * call settles depends on when the signal aborts, so a caller tests
+ * `signal.aborted`, not the error class:
+ *
+ * - already aborted when graphql starts: the promise rejects with
+ *   `signal.reason`, and no loader is called;
+ * - while graphql executes: the promise rejects with graphql's
+ *   `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`. Loader
+ *   calls that graphql had already reached may still follow and read the
+ *   store;
+ * - after the initial result of a deferred operation: the next
+ *   `subsequentResults.next()` rejects with `signal.reason`, and the stream
+ *   is done after that. A stream nobody reads rejects nothing;
+ * - after the last payload: nothing happens.
+ *
+ * What runs before graphql's executor is not cancelled: a document that
+ * fails to parse or to validate, and a refused store, answer their errors
+ * result even when the signal is already aborted, and the wait for a lazy
+ * `Promise<Store>` lasts until that promise settles. Over a store that
+ * enforces its shapes the result is drained here, so an abort while the
+ * deferred payloads are produced rejects this promise with `signal.reason`.
  *
  * @note Impure — resolvers read the store through the context's loaders
  * while the operation executes.
@@ -103,6 +131,7 @@ export const executeLocal = async (
     variableValues: args.variableValues ?? undefined,
     contextValue: args.contextValue,
     operationName: args.operationName ?? undefined,
+    abortSignal: args.abortSignal,
   };
   const run = async (): Promise<LocalExecutionResult> =>
     usesIncrementalDirectives(args.source) ||

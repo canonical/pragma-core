@@ -142,6 +142,7 @@ type ExecuteLocalArgs
       variableValues?: Record<string, unknown> | null;
       contextValue: CompilerContext;
       operationName?: string | null;
+      abortSignal?: AbortSignal;
   }
 type ExtractStaticOptions
   export interface ExtractStaticOptions {

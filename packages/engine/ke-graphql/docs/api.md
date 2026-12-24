@@ -93,9 +93,18 @@ The artifact format version (a number); bump invalidates old artifacts.
 
 ### `executeLocal(args)`
 ```ts
-executeLocal(args: { schema, source: string, document?: DocumentNode, variableValues?, contextValue: CompilerContext, operationName? }): Promise<LocalExecutionResult>
+executeLocal(args: { schema, source: string, document?: DocumentNode, variableValues?, contextValue: CompilerContext, operationName?, abortSignal?: AbortSignal }): Promise<LocalExecutionResult>
 ```
 In-process execution (no HTTP). Plain documents return an `ExecutionResult`; `@defer`/`@stream` (or any incremental-capable schema) return `IncrementalResults`. Pass `document` to skip an internal parse.
+
+`abortSignal` cancels the execution. It is handed to graphql's executor and nothing else reads it, so the settlement is graphql's and depends on the moment of the abort. Test `signal.aborted`, not the error class:
+
+- aborted before graphql starts: the promise rejects with `signal.reason`, and no loader is called;
+- aborted while graphql executes: the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store;
+- aborted after the initial result of a deferred operation: the next `subsequentResults.next()` rejects with `signal.reason`, and the stream is done after that; a stream nobody reads rejects nothing;
+- aborted after the last payload: nothing happens.
+
+The steps before graphql's executor are not cancelled: a syntax error, a validation error and the refusal of a store that enforces its shapes are answered as an errors result even when the signal is already aborted, and the wait for a lazy `Promise<Store>` lasts until that promise settles. Over a store that enforces its shapes and conforms, the deferred payloads are drained inside `executeLocal`, so an abort during the drain rejects its promise with `signal.reason`.
 
 ### `mergeIncremental(results)` / `isIncrementalResults(result)`
 Drain an `IncrementalResults` stream into one complete `{ data, errors }`; the type guard distinguishes a stream from a plain result.
