@@ -591,15 +591,16 @@ class KeStore implements Store {
   readonly prefixes: Readonly<PrefixMap>;
   readonly validation: ValidationReport | undefined;
   readonly validationMode: ValidationMode;
+  // Private in the language, not only in the types: what holds the store
+  // cannot be reached from outside it, so nothing outside can change it.
   // The graph is the one part that ends: releasing the store frees it and
-  // leaves none here, and members read it through graph() alone, so none
-  // can hand Oxigraph a graph it has freed. The store is frozen, so the
-  // graph is held by an object of its own, which is not.
-  private readonly held: { oxStore: OxStore | undefined };
-  private readonly cwd: string;
-  private readonly oxNamedNode: (value: string) => OxNamedNode;
-  private readonly oxigraph: Oxigraph;
-  private readonly report: ReportGraph;
+  // leaves undefined here, and members read it through #graph() alone, so
+  // none can hand Oxigraph a graph it has freed. Freezing the store does not
+  // reach a private field.
+  #oxStore: OxStore | undefined;
+  readonly #cwd: string;
+  readonly #oxigraph: Oxigraph;
+  readonly #report: ReportGraph;
 
   constructor(parts: {
     oxStore: OxStore;
@@ -610,12 +611,11 @@ class KeStore implements Store {
     validationMode: ValidationMode;
     validation: ValidationReport | undefined;
   }) {
-    this.held = { oxStore: parts.oxStore };
-    this.oxigraph = parts.oxigraph; // Held for validate(), which builds a separate shapes store
-    this.oxNamedNode = parts.oxigraph.namedNode; // Held for validate(), which loads shapes into named graphs
-    this.report = parts.report;
+    this.#oxStore = parts.oxStore;
+    this.#oxigraph = parts.oxigraph; // Held for validate(), which builds a separate shapes store
+    this.#report = parts.report;
+    this.#cwd = parts.cwd;
     this.prefixes = parts.prefixes;
-    this.cwd = parts.cwd;
     this.validationMode = parts.validationMode;
     this.validation = parts.validation;
     // `readonly` is erased when the code runs: freezing is what makes a
@@ -628,21 +628,20 @@ class KeStore implements Store {
    *
    * @throws When the store was released.
    */
-  private graph(member: string): OxStore {
-    const { oxStore } = this.held;
-    if (!oxStore) throw createReleasedError(member);
-    return oxStore;
+  #graph(member: string): OxStore {
+    if (!this.#oxStore) throw createReleasedError(member);
+    return this.#oxStore;
   }
 
   /** @see Store.size */
   get size(): number {
-    return this.graph("size").size - this.report.size;
+    return this.#graph("size").size - this.#report.size;
   }
 
   async query<Q extends string>(
     sparqlQuery: SPARQL<Q>,
   ): Promise<InferQueryResult<Q>> {
-    const graph = this.graph("query()");
+    const graph = this.#graph("query()");
 
     // Prepend the registered PREFIX declarations.
     const queryStr = expandPrefixes(sparqlQuery as string, this.prefixes);
@@ -659,19 +658,19 @@ class KeStore implements Store {
   async validate(options: ValidateOptions = {}): Promise<ValidationReport> {
     // Shapes run their queries straight on Oxigraph: registered prefixes
     // apply to consumer queries, not to compiled shapes.
-    const data = createSelectRunner(this.graph("validate()"));
+    const data = createSelectRunner(this.#graph("validate()"));
     if (!options.shapes) {
       // validateGraph is synchronous, so no query can see the report missing.
-      return this.report.without(() => validateGraph(data, data, options));
+      return this.#report.without(() => validateGraph(data, data, options));
     }
-    const shapesStore = new this.oxigraph.Store();
+    const shapesStore = new this.#oxigraph.Store();
     try {
-      const sources = resolveSources(options.shapes, this.cwd);
+      const sources = resolveSources(options.shapes, this.#cwd);
       for (const source of sources) {
-        loadSource(shapesStore, this.oxNamedNode, source);
+        loadSource(shapesStore, this.#oxigraph.namedNode, source);
       }
       const shapes = createSelectRunner(shapesStore);
-      return this.report.without(() => validateGraph(data, shapes, options));
+      return this.#report.without(() => validateGraph(data, shapes, options));
     } finally {
       release(shapesStore);
     }
@@ -681,15 +680,15 @@ class KeStore implements Store {
     options?: DescribeShapesOptions,
   ): Promise<ShapesDescription> {
     return describeShapes(
-      createSelectRunner(this.graph("describeShapes()")),
+      createSelectRunner(this.#graph("describeShapes()")),
       options,
     );
   }
 
   serialize(): string {
-    const graph = this.graph("serialize()");
+    const graph = this.#graph("serialize()");
     // Serializing is synchronous, so no query can see the report missing.
-    return this.report.without(() =>
+    return this.#report.without(() =>
       graph.dump({ format: toMimeType("nquads") }),
     );
   }
@@ -697,10 +696,9 @@ class KeStore implements Store {
   [Symbol.dispose](): void {
     // Every member reads the graph synchronously, so none is part-way
     // through it here.
-    const { oxStore } = this.held;
-    if (!oxStore) return;
-    release(oxStore);
-    this.held.oxStore = undefined;
+    if (!this.#oxStore) return;
+    release(this.#oxStore);
+    this.#oxStore = undefined;
   }
 }
 
@@ -860,10 +858,14 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   const validationMode = config.validation ?? "off";
   const prefixes = Object.freeze({ ...config.prefixes });
 
+  // The sources are read before anything is awaited, so that no change to
+  // the configuration made while the engine loads reaches the store.
+  const sources = resolveSources(config.sources, cwd);
+
   const oxigraph = await loadOxigraph();
   const oxStore = new oxigraph.Store();
 
-  for (const source of resolveSources(config.sources, cwd)) {
+  for (const source of sources) {
     loadSource(oxStore, oxigraph.namedNode, source);
   }
 

@@ -420,7 +420,7 @@ test("finds components", async () => {
 
 ## A store is fixed once it is made
 
-`createStore()` reads its configuration once. Changing the configuration object afterwards changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws. A report `store.validate()` returns is the caller's own and is not frozen.
+`createStore()` reads its configuration once, sources included, before it awaits anything. Changing the configuration object afterwards, even before the promise resolves, changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws, and what holds the graph is private to the store, out of reach of other code. A report `store.validate()` returns is the caller's own and is not frozen.
 
 ## Migrating from 0.53
 

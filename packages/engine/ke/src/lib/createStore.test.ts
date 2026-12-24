@@ -14,7 +14,7 @@ import type { TestStoreResult } from "../testing/types.js";
 import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import { sparql } from "./sparql.js";
-import type { StoreConfig } from "./types.js";
+import type { SourceSpec, StoreConfig } from "./types.js";
 
 registerMatchers();
 
@@ -1454,6 +1454,35 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("holds the sources as they are when createStore() is called", async () => {
+    const sources: SourceSpec[] = [
+      { content: '<http://example.org/a> <http://example.org/p> "one" .' },
+    ];
+    const config: StoreConfig = { sources };
+
+    const pending = createStore(config);
+    sources.push({
+      content: '<http://example.org/b> <http://example.org/p> "two" .',
+    });
+    config.sources = [];
+
+    expect((await pending).size).toBe(1);
+  });
+
+  it("keeps what holds its graph out of reach", async () => {
+    const store = await createStore({
+      sources: [
+        { content: "<http://example.org/a> a <http://example.org/C> ." },
+      ],
+    });
+
+    expect(Object.keys(store).sort()).toEqual([
+      "prefixes",
+      "validation",
+      "validationMode",
+    ]);
   });
 
   it("refuses a write to its prefixes", async () => {
