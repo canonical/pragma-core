@@ -24,6 +24,7 @@
 
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
+import freezeDeep from "./freezeDeep.js";
 import {
   createReportTriples,
   describeShapes,
@@ -579,27 +580,35 @@ function assertNotValidationGraph(graph: string | undefined, label: string) {
  * createStore() is the only way to create an instance.
  */
 class KeStore implements Store {
+  readonly prefixes: Readonly<PrefixMap>;
+  readonly validation: ValidationReport | undefined;
+  readonly validationMode: ValidationMode;
   private readonly oxStore: OxStore;
-  private readonly config: StoreConfig;
-  private readonly _prefixes: PrefixMap;
+  private readonly cwd: string;
   private readonly oxNamedNode: (value: string) => OxNamedNode;
   private readonly oxigraph: Oxigraph;
   private readonly report: ReportGraph;
-  private run: ValidationReport | undefined;
 
-  constructor(
-    oxStore: OxStore,
-    config: StoreConfig,
-    prefixes: PrefixMap,
-    oxigraph: Oxigraph,
-    report: ReportGraph,
-  ) {
-    this.report = report;
-    this.oxStore = oxStore;
-    this.config = config;
-    this._prefixes = { ...prefixes }; // Shallow copy — consumer can't mutate
-    this.oxigraph = oxigraph; // Held for validate(), which builds a separate shapes store
-    this.oxNamedNode = oxigraph.namedNode; // Held for validate(), which loads shapes into named graphs
+  constructor(parts: {
+    oxStore: OxStore;
+    oxigraph: Oxigraph;
+    report: ReportGraph;
+    prefixes: Readonly<PrefixMap>;
+    cwd: string;
+    validationMode: ValidationMode;
+    validation: ValidationReport | undefined;
+  }) {
+    this.oxStore = parts.oxStore;
+    this.oxigraph = parts.oxigraph; // Held for validate(), which builds a separate shapes store
+    this.oxNamedNode = parts.oxigraph.namedNode; // Held for validate(), which loads shapes into named graphs
+    this.report = parts.report;
+    this.prefixes = parts.prefixes;
+    this.cwd = parts.cwd;
+    this.validationMode = parts.validationMode;
+    this.validation = parts.validation;
+    // `readonly` is erased when the code runs: freezing is what makes a
+    // write to a member of the store throw.
+    Object.freeze(this);
   }
 
   /** @see Store.size */
@@ -607,53 +616,11 @@ class KeStore implements Store {
     return this.oxStore.size - this.report.size;
   }
 
-  get prefixes(): Readonly<PrefixMap> {
-    return this._prefixes;
-  }
-
-  get validation(): ValidationReport | undefined {
-    return this.run;
-  }
-
-  get validationMode(): ValidationMode {
-    return this.config.validation ?? "off";
-  }
-
-  /**
-   * Validate the store as its validation mode says, keep the run, and
-   * write it into the validation graph; with validation off, keep neither.
-   * A run that cannot complete (an ill-formed or recursive shape) is kept
-   * as a failed run, never thrown: the store serves its data whatever the
-   * validation says.
-   *
-   * @internal — used by createStore(), once, when everything is loaded: the
-   * graph holds no report yet, so the run never reads one.
-   * @note Impure — writes the validation graph, the one place a query reads
-   * the run as RDF.
-   */
-  recordValidation(): void {
-    if (this.validationMode === "off") return;
-    const select = createSelectRunner(this.oxStore);
-    let run: ValidationReport;
-    try {
-      run = validateGraph(select, select);
-    } catch (error) {
-      run = {
-        conforms: false,
-        results: [],
-        profile: "shacl-1.2",
-        error: (error as Error).message,
-      };
-    }
-    this.run = mintResultIds(run);
-    this.report.write(this.run);
-  }
-
   async query<Q extends string>(
     sparqlQuery: SPARQL<Q>,
   ): Promise<InferQueryResult<Q>> {
     // Prepend the registered PREFIX declarations.
-    const queryStr = expandPrefixes(sparqlQuery as string, this._prefixes);
+    const queryStr = expandPrefixes(sparqlQuery as string, this.prefixes);
 
     // The default graph is the union of every graph, so you don't need
     // explicit GRAPH clauses to query across graphs.
@@ -674,10 +641,7 @@ class KeStore implements Store {
     }
     const shapesStore = new this.oxigraph.Store();
     try {
-      const sources = resolveSources(
-        options.shapes,
-        this.config.cwd ?? process.cwd(),
-      );
+      const sources = resolveSources(options.shapes, this.cwd);
       for (const source of sources) {
         loadSource(shapesStore, this.oxNamedNode, source);
       }
@@ -705,6 +669,39 @@ class KeStore implements Store {
     // A store holds no file, timer or handle, and the engine keeps the
     // graph's memory: there is nothing to let go of.
   }
+}
+
+/**
+ * Validate a loaded graph against its own shapes, write the run into the
+ * validation graph, and return it frozen. A run that cannot complete (an
+ * ill-formed or recursive shape) is recorded as a failed run, never thrown:
+ * the store serves its data whatever the validation says.
+ *
+ * It runs once, when everything is loaded: the graph holds no report yet,
+ * so the run never reads one.
+ *
+ * @note Impure — writes the validation graph, the one place a query reads
+ * the run as RDF.
+ */
+function recordValidation(
+  oxStore: OxStore,
+  report: ReportGraph,
+): ValidationReport {
+  const select = createSelectRunner(oxStore);
+  let run: ValidationReport;
+  try {
+    run = validateGraph(select, select);
+  } catch (error) {
+    run = {
+      conforms: false,
+      results: [],
+      profile: "shacl-1.2",
+      error: (error as Error).message,
+    };
+  }
+  const recorded = freezeDeep(mintResultIds(run));
+  report.write(recorded);
+  return recorded;
 }
 
 /**
@@ -823,24 +820,28 @@ async function loadOxigraph() {
  * ```
  */
 export default async function createStore(config: StoreConfig): Promise<Store> {
+  // Everything the store reads of its configuration is read here, once: a
+  // caller that changes the object afterwards changes nothing of the store.
+  const cwd = config.cwd ?? process.cwd();
+  const validationMode = config.validation ?? "off";
+  const prefixes = Object.freeze({ ...config.prefixes });
+
   const oxigraph = await loadOxigraph();
   const oxStore = new oxigraph.Store();
 
-  for (const source of resolveSources(
-    config.sources,
-    config.cwd ?? process.cwd(),
-  )) {
+  for (const source of resolveSources(config.sources, cwd)) {
     loadSource(oxStore, oxigraph.namedNode, source);
   }
 
-  const store = new KeStore(
+  const report = createReportGraph(oxStore);
+  return new KeStore({
     oxStore,
-    config,
-    config.prefixes ?? {},
     oxigraph,
-    createReportGraph(oxStore),
-  );
-  store.recordValidation();
-
-  return store;
+    report,
+    prefixes,
+    cwd,
+    validationMode,
+    validation:
+      validationMode === "off" ? undefined : recordValidation(oxStore, report),
+  });
 }

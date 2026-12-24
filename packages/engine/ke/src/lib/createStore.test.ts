@@ -14,6 +14,7 @@ import type { TestStoreResult } from "../testing/types.js";
 import { DEFINITIONS_GRAPH } from "./constants.js";
 import createStore from "./createStore.js";
 import { sparql } from "./sparql.js";
+import type { StoreConfig } from "./types.js";
 
 registerMatchers();
 
@@ -1440,5 +1441,118 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ;
     });
     expect(copy.validation?.results).toHaveLength(1);
     expect(copy.size).toBe(store.size);
+  });
+});
+
+describe("A store is fixed once it is made", () => {
+  const SHAPES = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:a a ex:C .
+ex:S a sh:NodeShape ; sh:targetClass ex:C ;
+  sh:property [ sh:path ex:name ; sh:minCount 1 ; sh:message "A thing needs a name." ] .`;
+
+  it("keeps its mode, prefixes and directory when its configuration changes", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "ke-fixed-"));
+    writeFileSync(join(tmpDir, "shapes.ttl"), SHAPES, "utf-8");
+    const prefixes: Record<string, string> = { ex: "http://example.org/" };
+    const config: StoreConfig = {
+      sources: [
+        { content: "<http://example.org/a> a <http://example.org/C> ." },
+      ],
+      prefixes,
+      cwd: tmpDir,
+      validation: "report",
+    };
+
+    try {
+      const store = await createStore(config);
+      config.validation = "enforce";
+      config.cwd = join(tmpDir, "elsewhere");
+      config.prefixes = { other: "http://example.org/other#" };
+      prefixes.ex = "http://example.org/changed#";
+      prefixes.added = "http://example.org/added#";
+
+      expect(store.validationMode).toBe("report");
+      expect(store.prefixes).toEqual({ ex: "http://example.org/" });
+      const viaPrefix = await store.query(sparql`ASK { ex:a a ex:C }`);
+      expect(expectAsk(viaPrefix).result).toBe(true);
+      const report = await store.validate({ shapes: ["./shapes.ttl"] });
+      expect(report.results).toHaveLength(1);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a write to its prefixes", async () => {
+    const store = await createStore({
+      sources: [],
+      prefixes: { ex: "http://example.org/" },
+    });
+
+    expect(Object.isFrozen(store)).toBe(true);
+    expect(Object.isFrozen(store.prefixes)).toBe(true);
+    expect(() => {
+      (store.prefixes as Record<string, string>).ex = "http://example.org/x#";
+    }).toThrow(TypeError);
+    expect(() => {
+      (store as { prefixes: unknown }).prefixes = {};
+    }).toThrow(TypeError);
+  });
+
+  it("refuses a write to any part of its recorded run", async () => {
+    const store = await createStore({
+      sources: [{ content: SHAPES }],
+      validation: "report",
+    });
+    const run = store.validation;
+    const result = run?.results[0];
+
+    expect(run?.results).toHaveLength(1);
+    expect(Object.isFrozen(run)).toBe(true);
+    expect(Object.isFrozen(run?.results)).toBe(true);
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(Object.isFrozen(result?.focus)).toBe(true);
+    expect(Object.isFrozen(result?.messages)).toBe(true);
+    expect(() => {
+      run?.results.pop();
+    }).toThrow(TypeError);
+    expect(() => {
+      (store as { validation: unknown }).validation = undefined;
+    }).toThrow(TypeError);
+    expect(() => {
+      (store as { validationMode: unknown }).validationMode = "off";
+    }).toThrow(TypeError);
+  });
+
+  it("freezes a run that could not complete", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:node ex:S .`,
+        },
+      ],
+      validation: "report",
+    });
+
+    expect(store.validation?.error).toBeDefined();
+    expect(Object.isFrozen(store.validation)).toBe(true);
+  });
+
+  it("hands the caller a report of its own from validate()", async () => {
+    const store = await createStore({
+      sources: [{ content: SHAPES }],
+      validation: "report",
+    });
+
+    const report = await store.validate();
+    report.results.pop();
+
+    expect(Object.isFrozen(report)).toBe(false);
+    expect(store.validation?.results).toHaveLength(1);
+    expect((await store.validate()).results).toHaveLength(1);
   });
 });

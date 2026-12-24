@@ -53,7 +53,7 @@ export type GraphName = string & { [GraphNameBrand]: true };
 //
 // How it works internally:
 // 1. Consumer passes `prefixes: { ds: "https://ds.canonical.com/" }` to `createStore()`
-// 2. The store saves a shallow copy of this map
+// 2. The store keeps a frozen copy of this map
 // 3. On every `store.query()` call, `expandPrefixes()` prepends
 //    `PREFIX ds: <https://ds.canonical.com/>` before the query string
 // 4. Oxigraph's SPARQL parser resolves `ds:UIBlock` → `<https://ds.canonical.com/UIBlock>`
@@ -167,8 +167,9 @@ export interface StoreConfig {
   prefixes?: PrefixMap;
 
   /**
-   * Base directory for resolving relative source paths and glob patterns.
-   * Defaults to `process.cwd()` if omitted.
+   * Base directory for resolving relative source paths and glob patterns,
+   * those of `Store.validate({ shapes })` included. Defaults to
+   * `process.cwd()` as it is when `createStore()` is called.
    */
   cwd?: string;
 
@@ -440,8 +441,11 @@ export interface Store {
    */
   readonly size: number;
 
-  /** The registered prefix map (readonly). See PrefixMap documentation. */
-  prefixes: Readonly<PrefixMap>;
+  /**
+   * The registered prefix map: a frozen copy of `StoreConfig.prefixes`,
+   * taken when the store is made. See PrefixMap documentation.
+   */
+  readonly prefixes: Readonly<PrefixMap>;
 
   /**
    * Validate the store's graph against SHACL shapes and return the report.
@@ -463,11 +467,16 @@ export interface Store {
    * The store's validation run when it validates itself
    * (`StoreConfig.validation` is `"report"` or `"enforce"`); undefined when
    * validation is off. It is recorded once, when the store is made, and is
-   * the same run the validation graph holds.
+   * the same run the validation graph holds. The run and everything in it
+   * are frozen: a write to any part throws. A report `validate()` returns
+   * is the caller's own and is not frozen.
    */
   readonly validation: ValidationReport | undefined;
 
-  /** How the store validates itself: `StoreConfig.validation`, else `"off"`. */
+  /**
+   * How the store validates itself: `StoreConfig.validation` as it was when
+   * the store was made, else `"off"`.
+   */
   readonly validationMode: ValidationMode;
 
   /**
