@@ -312,7 +312,9 @@ const findItemIndex = (
  *
  * The payloads are plain data: each `GraphQLError` is yielded as the object
  * its `toJSON()` returns, so a payload survives `structuredClone` and
- * `postMessage` unchanged.
+ * `postMessage` unchanged. What a custom resolver returns, and the
+ * `extensions` it gives an error, are yielded as they are: a function in one
+ * of them makes the payload impossible to clone.
  *
  * No payload is yielded after the `abortSignal` given to `executeLocal`
  * aborts: the next read rejects with `signal.reason`, whether the payload it
