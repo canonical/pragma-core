@@ -411,7 +411,7 @@ The SHACL validation report of the store this schema serves: the validation run 
 """
 type ValidationReport {
   """
-  Why the run could not complete; null when it completed. It is non-null when the shapes could be read but the run failed (a SPARQL constraint reporting ?failure, a query the store refuses), or when this schema serves a store other than the one it was compiled from. A shape that cannot be read at all refuses the compile instead, so no schema compiled from that store serves its failure. A failed run has no results, is not violation-free and does not conform. Under mode "explicit" the reason is withheld, since it names shapes.
+  Why the run could not complete; null when it completed. It is non-null when the shapes could be read but the run failed (a SPARQL constraint reporting ?failure, a query the store refuses, a platform without the crypto.subtle that computes the ids), or when this schema serves a store other than the one it was compiled from. A shape that cannot be read at all refuses the compile instead, so no schema compiled from that store serves its failure. A failed run has no results, is not violation-free and does not conform. Under mode "explicit" the reason is withheld, since it names shapes.
   """
   error: String
 
