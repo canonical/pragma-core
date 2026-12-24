@@ -1,5 +1,11 @@
+import {
+  createStore,
+  type SourceSpec,
+  type ValidationReport,
+} from "@canonical/ke";
+
 /**
- * The ids `@canonical/ke` gives the design-system graph, as the text of a record.
+ * Read the ids `@canonical/ke` gives a graph and its shapes, as the text of a record.
  *
  * ke names three kinds of thing by an id it computes from what they say: a shape
  * held in a blank node (`urn:ke:shape:<digest>`), a property group held in a blank
@@ -9,19 +15,6 @@
  * same graph, so the ids of the committed graph are recorded in `ids.txt`, and the
  * package test compares what ke computes with the record.
  *
- * The record has three sections, `# shapes`, `# groups` and `# results`, with one
- * id per line: shapes and groups in the order `store.describeShapes()` gives them,
- * results in the order of their ids.
- */
-import {
-  createStore,
-  type SourceSpec,
-  type ValidationReport,
-} from "@canonical/ke";
-
-/**
- * Read the ids ke gives a graph and its shapes.
- *
  * The shapes and groups are described from a store that holds the shapes alone.
  * The results are those of the run a store records at creation
  * (`validation: "report"`) over the graph and the shapes together: only a recorded
@@ -29,7 +22,9 @@ import {
  *
  * @param sources - The graph, in the forms `createStore` takes.
  * @param shapes - The shapes, in the forms `createStore` takes.
- * @returns The text of the record, ending in a newline.
+ * @returns The text of the record, ending in a newline. It has three sections,
+ * `# shapes`, `# groups` and `# results`, with one id per line: shapes and groups in
+ * the order `store.describeShapes()` gives them, results in the order of their ids.
  * @throws When the validation could not complete: a run that did not complete has
  * no results to record.
  */
