@@ -598,13 +598,14 @@ export default async function extract(
     shapeGroups = read.groups;
   } catch (error) {
     // A schema is never built from a partial reading of the shapes: one
-    // shape the engine cannot read refuses the compile, naming it. (A store
+    // shape the engine cannot read refuses the compile, naming it, and so
+    // does a platform that cannot compute the shapes' ids. (A store
     // that validates itself records the same failure as a failed run and
     // keeps serving its data; that is the store's concern, not the schema's.)
     diagnostics.push({
       severity: "error",
       code: "E001",
-      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)} — the schema is not built from a partial reading of the shapes; fix the shape`,
+      message: `Q7 shapes: ${error instanceof Error ? error.message : String(error)} — the schema is not built from a partial reading of the shapes`,
       phase: PHASE,
     });
   }
