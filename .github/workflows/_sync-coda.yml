@@ -92,6 +92,17 @@ jobs:
       - name: Validate the anatomies and regenerate the census
         run: bun src/cli.ts anatomies validate --write-register
 
+      # The ids ke gives the validation results follow the data, and the package
+      # test compares them with `src/shapes/ids.txt`, so the record is written again
+      # over the regenerated graph. The package reads ke through its build, which the
+      # install does not make.
+      - name: Build the engine that computes the ids
+        working-directory: packages/engine/ke
+        run: bun run build
+
+      - name: Record the ids of the regenerated graph
+        run: bun run record:ids
+
       # Detected BEFORE the staging below: once `git add` has run, only
       # `git diff --cached` sees anything. `--exit-code` is deliberately not used —
       # a diff here is a success path, not a failure.
