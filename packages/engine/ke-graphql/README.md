@@ -467,7 +467,7 @@ const artifacts = await extractStatic({
 
 ### Cancelling an execution
 
-`executeLocal` takes an `abortSignal`, which cancels the execution and ends the reading of its result by `adaptToRelayPayloads`. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
+`executeLocal` takes an `abortSignal`, which cancels the execution and ends the reading of its result by `adaptToRelayPayloads` and `mergeIncremental`. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
 
 ```typescript
 const controller = new AbortController();
@@ -497,7 +497,7 @@ What runs before graphql's executor is not cancelled. A document that fails to p
 
 So a caller that reads `subsequentResults` itself tests `signal.aborted` when the stream ends: a stream cut short late ends without an error.
 
-`adaptToRelayPayloads` makes that test itself. Once the signal given to `executeLocal` aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. The signal belongs to the object `executeLocal` returned; a copy of that object has none.
+`adaptToRelayPayloads` makes that test itself. Once the signal given to `executeLocal` aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. The signal belongs to the object `executeLocal` returned; a copy of that object has none. `mergeIncremental` rejects with `signal.reason` too when the signal aborts before the last payload was read, so it never answers a part of the data as the whole.
 
 ### A fetch function for Relay
 

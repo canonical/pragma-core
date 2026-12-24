@@ -97,7 +97,7 @@ executeLocal(args: { schema, source: string, document?: DocumentNode, variableVa
 ```
 In-process execution (no HTTP). Plain documents return an `ExecutionResult`; `@defer`/`@stream` (or any incremental-capable schema) return `IncrementalResults`. Pass `document` to skip an internal parse.
 
-`abortSignal` cancels the execution. It is handed to graphql's executor, so the settlement is graphql's and depends on the moment of the abort; it is also remembered for the result, so that `adaptToRelayPayloads` stops when it aborts. Test `signal.aborted`, not the error class:
+`abortSignal` cancels the execution. It is handed to graphql's executor, so the settlement is graphql's and depends on the moment of the abort; it is also remembered for the result, so that `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. Test `signal.aborted`, not the error class:
 
 - aborted before graphql starts: the promise rejects with `signal.reason`, and no loader is called;
 - aborted while graphql executes: the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store;
@@ -107,7 +107,7 @@ In-process execution (no HTTP). Plain documents return an `ExecutionResult`; `@d
 The steps before graphql's executor are not cancelled: a syntax error, a validation error and the refusal of a store that enforces its shapes are answered as an errors result even when the signal is already aborted, and the wait for a lazy `Promise<Store>` lasts until that promise settles. Over a store that enforces its shapes and conforms, the deferred payloads are drained inside `executeLocal`, so an abort during the drain rejects its promise with `signal.reason`.
 
 ### `mergeIncremental(results)` / `isIncrementalResults(result)`
-Drain an `IncrementalResults` stream into one complete `{ data, errors }`; the type guard distinguishes a stream from a plain result.
+Drain an `IncrementalResults` stream into one complete `{ data, errors }`. It rejects with `signal.reason` when the `abortSignal` given to `executeLocal` aborts before the last payload was read. The type guard distinguishes a stream from a plain result.
 
 ### `adaptToRelayPayloads(result)`
 ```ts

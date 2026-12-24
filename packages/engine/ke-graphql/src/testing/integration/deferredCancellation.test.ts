@@ -8,14 +8,17 @@ import { describe, expect, it } from "vitest";
 import {
   executeLocal,
   isIncrementalResults,
+  mergeIncremental,
 } from "../../lib/execution/index.js";
 import {
+  assertPresent,
   bootStore,
   catchRejection,
   countLoads,
   DOCUMENTS_DEFERRED_QUERY,
   DOCUMENTS_INITIAL_LOADS,
   DOCUMENTS_TTL,
+  nodesOf,
 } from "../index.js";
 
 describe("a deferred operation aborted after its initial result", () => {
@@ -85,6 +88,50 @@ describe("a deferred operation aborted after its initial result", () => {
 
     expect(controller.signal.aborted).toBe(true);
     expect(error).toBe(controller.signal.reason);
+  });
+
+  it.each([
+    { read: "at once", wait: async () => {} },
+    {
+      read: "later",
+      wait: () => new Promise<void>((resolve) => setImmediate(resolve)),
+    },
+  ])(
+    "is not merged from the part that arrived, when it is read $read",
+    async ({ wait }) => {
+      const { controller, execution } = await start();
+      controller.abort();
+      await wait();
+
+      const error = await catchRejection(mergeIncremental(execution));
+
+      expect(controller.signal.aborted).toBe(true);
+      expect(error).toBe(controller.signal.reason);
+    },
+  );
+
+  it("is merged whole when the signal aborts on the last payload", async () => {
+    const { controller, execution } = await start();
+    const stream = execution.subsequentResults;
+    execution.subsequentResults = (async function* () {
+      for await (const payload of stream) {
+        if (!payload.hasNext) {
+          controller.abort();
+        }
+        yield payload;
+      }
+    })();
+
+    const merged = await mergeIncremental(execution);
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(merged.errors).toBeUndefined();
+    const [first] = nodesOf<{ title: string; authors: unknown }>(
+      merged.data?.docs,
+    );
+    assertPresent(first, "the first document");
+    expect(first.title).toBe("One");
+    expect(nodesOf(first.authors)).toEqual([{ name: "Ann" }]);
   });
 
   it("rejects nothing when nobody reads the stream", async () => {
