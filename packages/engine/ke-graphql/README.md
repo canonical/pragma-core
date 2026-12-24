@@ -560,7 +560,6 @@ export default function createFetch(
 
 The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the execution, and the function tests `signal.aborted` twice: before each delivery, and before it reports an error. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts.
 
-
 ## Fast boot: the extraction artifact
 
 Pass 1 (the SPARQL extraction) is the only part of compilation that needs the store — and its output is ~2 KiB of serializable JSON. Snapshot it at build time and every subsequent boot skips the store entirely:
