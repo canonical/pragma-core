@@ -259,6 +259,44 @@ describe("readPublicSurface", { timeout: 60_000 }, () => {
     );
   });
 
+  it("rejects, naming the package, when its manifest has no exports map", async () => {
+    const copy = copyThisPackage();
+    writeFileSync(join(copy, "package.json"), JSON.stringify({ name: "bare" }));
+
+    await expect(readPublicSurface(copy)).rejects.toThrow(
+      `package.json of ${copy} has no "exports" map.`,
+    );
+  });
+
+  it("rejects, naming the entry, when it has no types path", async () => {
+    const copy = copyThisPackage();
+    const manifest = JSON.parse(
+      readFileSync(join(copy, "package.json"), "utf8"),
+    );
+    manifest.exports["./untyped"] = { import: "./dist/esm/untyped.js" };
+    writeFileSync(join(copy, "package.json"), JSON.stringify(manifest));
+
+    await expect(readPublicSurface(copy)).rejects.toThrow(
+      `Entry "./untyped" of the exports map of ${copy} has no "types" path.`,
+    );
+  });
+
+  it("rejects, naming the package, when the build configuration sets no declarationDir", async () => {
+    const copy = copyThisPackage();
+    const buildConfig = JSON.parse(
+      readFileSync(join(copy, "tsconfig.build.json"), "utf8"),
+    );
+    delete buildConfig.compilerOptions.declarationDir;
+    writeFileSync(
+      join(copy, "tsconfig.build.json"),
+      JSON.stringify(buildConfig),
+    );
+
+    await expect(readPublicSurface(copy)).rejects.toThrow(
+      `tsconfig.build.json of ${copy} sets no "declarationDir".`,
+    );
+  });
+
   it("removes the emitted declarations, whether it returns or rejects", async () => {
     await readPublicSurface(packageDir);
     expect(readdirSync(emitRoot)).toEqual([]);
