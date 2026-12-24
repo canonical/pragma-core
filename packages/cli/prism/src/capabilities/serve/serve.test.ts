@@ -50,6 +50,7 @@ import {
   DATA_FILE,
   DATA_FILE_SHA256,
 } from "../../kernel/runtime/graphpack/types.js";
+import writePackData from "../../kernel/runtime/graphpack/writePackData.js";
 import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
 import { corpusToTurtle } from "../../testing/helpers/corpusTurtle.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
@@ -416,32 +417,41 @@ describe("serve — the executor, on the example catalogue", () => {
     );
   });
 
-  it("refuses a pack whose dump is not n-quads and discards the dump, so the next build replaces it", async () => {
-    const root = pkg({
-      "definitions/broken.ttl":
-        "<https://example.com/Broken> a <http://www.w3.org/2002/07/owl#Class> .",
-    });
-    const broken = await builtProject(root);
-    writeFileSync(join(broken.dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
-    // The size gate cannot tell a ruined dump from a good one.
-    expect(packIsComplete(broken.dir)).toBe(true);
+  it.each([
+    ["no longer matches", false],
+    ["matches", true],
+  ])(
+    "refuses a pack whose dump is not n-quads and %s its checksum, and discards the dump, so the next build replaces it",
+    async (_, matching) => {
+      const root = pkg({
+        "definitions/broken.ttl":
+          "<https://example.com/Broken> a <http://www.w3.org/2002/07/owl#Class> .",
+      });
+      const broken = await builtProject(root);
+      if (matching) writePackData(broken.dir, "NOT VALID NQUADS <<<>>>");
+      else
+        writeFileSync(join(broken.dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+      // The size gate cannot tell a ruined dump from a good one.
+      expect(packIsComplete(broken.dir)).toBe(true);
 
-    await expect(openPack(broken.dir)).rejects.toThrow(/corrupt data cache/);
+      await expect(openPack(broken.dir)).rejects.toThrow(/corrupt data cache/);
 
-    expect(existsSync(join(broken.dir, DATA_FILE))).toBe(false);
-    expect(existsSync(join(broken.dir, DATA_FILE_SHA256))).toBe(false);
-    expect(packIsComplete(broken.dir)).toBe(false);
+      expect(existsSync(join(broken.dir, DATA_FILE))).toBe(false);
+      expect(existsSync(join(broken.dir, DATA_FILE_SHA256))).toBe(false);
+      expect(packIsComplete(broken.dir)).toBe(false);
 
-    const rebuilt = await builtProject(root);
-    expect(rebuilt.dir).toBe(broken.dir);
-    const opened = await openPack(rebuilt.dir);
-    const answer = await createExecutor(
-      opened.schema,
-      opened.context,
-    )(served('{ ontologyClass(uri: "https://example.com/Broken") { uri } }'));
-    expect(JSON.parse(answer.body).errors).toBeUndefined();
-    expect(JSON.parse(answer.body).data.ontologyClass).not.toBeNull();
-  }, 60_000);
+      const rebuilt = await builtProject(root);
+      expect(rebuilt.dir).toBe(broken.dir);
+      const opened = await openPack(rebuilt.dir);
+      const answer = await createExecutor(
+        opened.schema,
+        opened.context,
+      )(served('{ ontologyClass(uri: "https://example.com/Broken") { uri } }'));
+      expect(JSON.parse(answer.body).errors).toBeUndefined();
+      expect(JSON.parse(answer.body).data.ontologyClass).not.toBeNull();
+    },
+    60_000,
+  );
 
   it("refuses a pack whose dump holds fewer triples than were built, and discards the dump", async () => {
     const truncated = await builtProject(

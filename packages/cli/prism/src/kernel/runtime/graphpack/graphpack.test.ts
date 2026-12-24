@@ -31,6 +31,7 @@ import {
   SCHEMA_FILE,
   STORIES_FILE,
 } from "./types.js";
+import writePackData from "./writePackData.js";
 
 const PREFIXES = {
   ex: "https://pragma.canonical.com/sample#",
@@ -533,29 +534,36 @@ describe("the pack dump", () => {
     expect(existsSync(join(dir, DATA_FILE))).toBe(false);
   });
 
-  it("a data.nq that is not n-quads is refused and discarded, and the next build replaces the pack", async () => {
-    const inputs = dumpInputs("Ruined");
-    const { dir } = await build(inputs);
-    const first = await readPack(dir);
-    const healthy = first.store.size;
-    writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
-    // The size gate cannot tell a ruined dump from a good one.
-    expect(packIsComplete(dir)).toBe(true);
+  it.each([
+    ["no longer matches", false],
+    ["matches", true],
+  ])(
+    "a data.nq that is not n-quads and %s its checksum is refused and discarded, and the next build replaces the pack",
+    async (_, matching) => {
+      const inputs = dumpInputs(matching ? "RuinedWhole" : "Ruined");
+      const { dir } = await build(inputs);
+      const first = await readPack(dir);
+      const healthy = first.store.size;
+      if (matching) writePackData(dir, "NOT VALID NQUADS <<<>>>");
+      else writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+      // The size gate cannot tell a ruined dump from a good one.
+      expect(packIsComplete(dir)).toBe(true);
 
-    await expect(readPack(dir)).rejects.toMatchObject({
-      code: "STORE_UNAVAILABLE",
-    });
+      await expect(readPack(dir)).rejects.toMatchObject({
+        code: "STORE_UNAVAILABLE",
+      });
 
-    expect(existsSync(join(dir, DATA_FILE))).toBe(false);
-    expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
-    expect(packIsComplete(dir)).toBe(false);
+      expect(existsSync(join(dir, DATA_FILE))).toBe(false);
+      expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
+      expect(packIsComplete(dir)).toBe(false);
 
-    const rebuilt = await build(inputs);
-    expect(rebuilt.reused).toBe(false);
-    expect(rebuilt.dir).toBe(dir);
-    const session = await readPack(dir);
-    expect(session.store.size).toBe(healthy);
-  });
+      const rebuilt = await build(inputs);
+      expect(rebuilt.reused).toBe(false);
+      expect(rebuilt.dir).toBe(dir);
+      const session = await readPack(dir);
+      expect(session.store.size).toBe(healthy);
+    },
+  );
 });
 
 describe("graphpack read — incomplete pack recovery (CLI + MCP)", () => {

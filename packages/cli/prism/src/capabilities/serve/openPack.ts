@@ -35,9 +35,9 @@ export interface OpenedPack {
  *
  * @param dir - A complete pack directory.
  * @returns The opened pack.
- * @throws Error when the pack has no manifest, its dump is missing or is
- *   not n-quads the store can load, or the store cannot be made for a
- *   reason that is not the dump's (see `loadPackStore`).
+ * @throws Error when the pack has no manifest, its dump is missing, is not
+ *   n-quads the store can load or is truncated, or the engine cannot make
+ *   any store (see `loadPackStore`).
  * @note Impure — loads the store from the pack's dump, and removes a dump it
  *   refuses so the next build replaces the pack.
  */

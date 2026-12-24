@@ -10,10 +10,24 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Store } from "@canonical/ke";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import loadPackStore from "./loadPackStore.js";
 import { DATA_FILE, DATA_FILE_SHA256, type Manifest } from "./types.js";
 import writePackData from "./writePackData.js";
+
+// The engine, with a switch that makes it fail whatever it is given.
+const engine = vi.hoisted(() => ({ broken: false }));
+
+vi.mock("@canonical/ke", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@canonical/ke")>();
+  return {
+    ...actual,
+    createStore: (config: Parameters<typeof actual.createStore>[0]) =>
+      engine.broken
+        ? Promise.reject(new Error("the engine cannot load"))
+        : actual.createStore(config),
+  };
+});
 
 const PREFIXES = { ex: "https://example.com/" };
 
@@ -34,6 +48,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  engine.broken = false;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -158,13 +173,32 @@ describe("loadPackStore", () => {
     expect(store.size).toBe(2);
   });
 
-  it("rejects with the engine's error, and keeps the files, when data that matches its checksum does not load", async () => {
+  it("refuses and discards data that matches its checksum and is not n-quads", async () => {
     writePackData(dir, "NOT VALID NQUADS <<<>>>");
-    const before = snapshot();
 
-    await expect(loadPackStore(dir, manifest())).rejects.toThrow(Error);
+    const loaded = await loadPackStore(dir, manifest());
 
-    expect(snapshot()).toEqual(before);
+    expect(loaded).toEqual({
+      refused: `The pack at ${dir} has a corrupt data cache.`,
+    });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("rejects with the engine's error, and keeps the files, when the engine cannot make any store", async () => {
+    for (const checksum of [undefined, "0".repeat(64)]) {
+      writePackData(dir, NQUADS);
+      if (checksum !== undefined) {
+        writeFileSync(join(dir, DATA_FILE_SHA256), checksum);
+      }
+      const before = snapshot();
+      engine.broken = true;
+
+      await expect(loadPackStore(dir, manifest())).rejects.toThrow(
+        "the engine cannot load",
+      );
+
+      expect(snapshot()).toEqual(before);
+    }
   });
 
   it("rejects with the read error, and removes nothing, when data.nq cannot be read", async () => {

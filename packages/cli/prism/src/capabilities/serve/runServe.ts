@@ -212,7 +212,7 @@ export async function runServe(
     await pool.ready;
   } catch {
     await pool.close();
-    // A pack a worker refuses is discarded where it is refused, so the
+    // Data a worker cannot load is discarded where it is refused, so the
     // build this recovery names writes it again.
     throw storeUnavailable("The store cannot be opened; the reason is above");
   }

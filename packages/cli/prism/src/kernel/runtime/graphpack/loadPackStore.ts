@@ -22,6 +22,22 @@ function readPackChecksum(dir: string): string | undefined {
 }
 
 /**
+ * Whether the engine can make a store at all, asked after it failed to make
+ * one from a pack's data: an empty store needs the engine and nothing else.
+ *
+ * @returns `false` when the engine fails with no data to blame.
+ * @note Impure — loads the engine and creates a store.
+ */
+async function engineMakesStores(): Promise<boolean> {
+  try {
+    await createStore({ sources: [] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What loading a pack's store came to: the store, or why the pack's data was
  * refused and discarded.
  */
@@ -43,13 +59,12 @@ export type LoadedPackStore =
  *
  * Only data that is itself at fault is refused. The engine throws a plain
  * `Error` for every failure, so a file it cannot parse is not told from
- * another failure by the error. The checksum tells them apart: text that
- * matches the checksum the build wrote is the build's own, a rebuild of the
- * same sources would write the same bytes, and a failure to load it is
- * rethrown with the files kept. Text that does not match, or has no
- * checksum, is not the build's, and is discarded when it does not load. A
- * data file and a checksum written together by something other than the
- * build, holding text that does not load, are kept.
+ * another failure by the error. The engine is asked instead: when it cannot
+ * make the store from the data, it is asked for an empty store. An engine
+ * that makes one is sound, so the data is at fault, whether or not it
+ * matches its checksum, and is discarded. An engine that cannot make even
+ * an empty store is at fault itself: the failure is rethrown and the files
+ * are kept.
  *
  * Data cut at a line end is well-formed N-Quads, so the store loads it and
  * would serve a partial graph. When the manifest records the triple count
@@ -60,10 +75,10 @@ export type LoadedPackStore =
  * @param manifest - The pack's manifest, for the prefixes it was built with
  *   and the triple count it recorded.
  * @returns The store, or the reason `data.nq` was refused: it is missing,
- *   it does not match its checksum and is not N-Quads the store can load,
- *   or it holds fewer triples than the manifest records.
- * @throws Error when `data.nq` exists and cannot be read, or matches its
- *   checksum and the store still cannot be made. Nothing is discarded.
+ *   it is not N-Quads the store can load, or it holds fewer triples than
+ *   the manifest records.
+ * @throws Error when `data.nq` exists and cannot be read, or when the
+ *   engine cannot make any store. Nothing is discarded.
  * @note Impure — reads the data file from disk and creates a store. It
  *   leaves a directory whose data it loads as it found it, and removes
  *   `data.nq` and its checksum when it refuses them.
@@ -94,7 +109,7 @@ export default async function loadPackStore(
       prefixes: { ...manifest.prefixes },
     });
   } catch (error) {
-    if (trusted) throw error;
+    if (!(await engineMakesStores())) throw error;
     discardPackData(dir);
     return { refused: `${corrupt}.` };
   }
