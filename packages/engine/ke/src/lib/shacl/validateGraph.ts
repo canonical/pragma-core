@@ -129,15 +129,14 @@ function compareResults(a: ValidationResult, b: ValidationResult): number {
 export default async function validateGraph(
   run: ValidationRun,
 ): Promise<ValidationReport> {
-  const { graph, model, profile, options, answers } = run;
-  const disallowed = profile.resolveDisallowed(options.conformanceDisallows);
+  const { graph, model, profile, disallowed, answers } = run;
   const ids = await readShapeIds(graph, model);
   const results = answers
     .flatMap(({ compiled, rows }) =>
       readResults(compiled, rows, ids.get(compiled.shape.key) as string),
     )
     .sort(compareResults);
-  const requested = options.conformanceDisallows;
+  const requested = run.conformanceDisallows;
   const custom =
     requested !== undefined &&
     (requested.length !== DEFAULT_DISALLOWED.length ||

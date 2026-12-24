@@ -9,9 +9,9 @@ import type { SelectRunner, ValidationRun } from "./types.js";
 /**
  * Run the queries of a validation of a data graph against a shapes graph:
  * read the shapes under the profile, compile them to SPARQL and run each
- * query on the data, keeping its rows. Every read of the two graphs happens
- * here, before the function returns; `validateGraph` gathers the report
- * from what is returned.
+ * query on the data, keeping its rows. Every read of the two graphs and of
+ * `options` happens here, before the function returns; `validateGraph`
+ * gathers the report from what is returned.
  *
  * @note Impure — runs queries against the stores behind `data` and `shapes`.
  * @throws When a shape is ill-formed or recursive, when a query fails, or
@@ -24,7 +24,12 @@ export default function runValidation(
   options: ValidateOptions = {},
 ): ValidationRun {
   const profile = resolveProfile(options.profile);
-  const disallowed = profile.resolveDisallowed(options.conformanceDisallows);
+  // The report is gathered later: a caller that changes the list meanwhile
+  // changes nothing of this run.
+  const conformanceDisallows = options.conformanceDisallows && [
+    ...options.conformanceDisallows,
+  ];
+  const disallowed = profile.resolveDisallowed(conformanceDisallows);
   const graph = readShapesGraph(shapes);
   const model = readShapes(graph, profile);
   checkPatterns(shapes, graph, model);
@@ -46,5 +51,5 @@ export default function runValidation(
     }
     return { compiled, rows };
   });
-  return { graph, model, profile, options, answers };
+  return { graph, model, profile, conformanceDisallows, disallowed, answers };
 }

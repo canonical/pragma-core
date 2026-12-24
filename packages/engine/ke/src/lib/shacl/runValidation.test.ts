@@ -8,6 +8,7 @@ import runValidation from "./runValidation.js";
 import type { SelectRunner } from "./types.js";
 
 const EX = "http://example.org/";
+const SH = "http://www.w3.org/ns/shacl#";
 
 /** A runner over a shapes graph that has no definitions graph and no reifier. */
 async function createShapesRunner(ttl: string): Promise<SelectRunner> {
@@ -81,4 +82,16 @@ describe("runValidation", () => {
       expect(failing.queries).toEqual(complete.queries.slice(0, position + 1));
     },
   );
+
+  it("keeps the disallowed severities it was called with", async () => {
+    const shapes = await createShapesRunner(SHAPES);
+    const conformanceDisallows = [`${SH}Violation`];
+    const run = runValidation(createDataRunner().run, shapes, {
+      conformanceDisallows,
+    });
+    conformanceDisallows.push(`${SH}Warning`);
+    expect(run.conformanceDisallows).toEqual([`${SH}Violation`]);
+    expect(run.disallowed(`${SH}Violation`)).toBe(true);
+    expect(run.disallowed(`${SH}Warning`)).toBe(false);
+  });
 });

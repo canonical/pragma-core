@@ -147,6 +147,25 @@ describe("validateGraph", () => {
     expect(report.conforms).toBe(false);
   });
 
+  it("reports the disallowed severities the run was started with", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `${SHACL_PREFIXES}
+            ex:s sh:targetNode ex:a ; sh:severity sh:Warning ; sh:nodeKind sh:Literal .`,
+        },
+      ],
+    });
+    const violation = "http://www.w3.org/ns/shacl#Violation";
+    const conformanceDisallows = [violation];
+    const pending = store.validate({ conformanceDisallows });
+    conformanceDisallows.push("http://www.w3.org/ns/shacl#Warning");
+    expect(await pending).toMatchObject({
+      conforms: true,
+      conformanceDisallows: [violation],
+    });
+  });
+
   it("orders results by focus node, path, component and value", async () => {
     const report = await validateTurtle(`
       ex:b ex:p 2, 1 . ex:a ex:q "x" .

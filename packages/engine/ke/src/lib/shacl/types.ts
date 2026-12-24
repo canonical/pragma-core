@@ -3,7 +3,6 @@ import type {
   ShaclProfileName,
   Term,
   TermBinding,
-  ValidateOptions,
 } from "../types.js";
 
 /** Runs a SPARQL SELECT and returns its rows with terms preserved. */
@@ -294,8 +293,10 @@ export interface ValidationRun {
   model: ShapesModel;
   /** The profile the shapes were read under. */
   profile: ShaclProfile;
-  /** The options the validation was asked with. */
-  options: ValidateOptions;
+  /** The disallowed severities the caller named, copied; undefined when it named none. */
+  conformanceDisallows: string[] | undefined;
+  /** Whether a severity makes the graph non-conforming. */
+  disallowed: (severity: string) => boolean;
   /** Each compiled query with the rows the data gave it, in the order they ran. */
   answers: { compiled: CompiledQuery; rows: TermBinding[] }[];
 }
