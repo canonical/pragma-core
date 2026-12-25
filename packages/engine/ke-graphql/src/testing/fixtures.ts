@@ -1118,6 +1118,48 @@ export const DEFERRED_CASES: DeferredCase[] = [
     mergesOtherwise: true,
   },
   {
+    names: "two fragments that share a field that fails, its error in each",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { strict }
+      fragment G on Item { summary strict }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: null,
+        errors: [{ message: "no strict", path: ["item", "strict"] }],
+      },
+      {
+        path: ["item"],
+        label: "g",
+        data: null,
+        errors: [{ message: "no strict", path: ["item", "strict"] }],
+      },
+    ],
+    mergesOtherwise: true,
+  },
+  {
+    names:
+      "two fragments that share a field that fails and can be null, its error in one",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { bad }
+      fragment G on Item { bad }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", bad: null },
+        errors: [{ message: "no bad", path: ["item", "bad"] }],
+      },
+      { path: ["item"], label: "g", data: { title: "title 1" } },
+    ],
+    withholds: "bad",
+  },
+  {
     names: "a fragment with a field that fails and can be null",
     source: `
       { item { title ...F @defer(label: "f") } }

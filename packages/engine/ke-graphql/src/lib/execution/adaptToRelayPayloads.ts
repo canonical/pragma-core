@@ -75,6 +75,10 @@ const identifyFragment = ({
  * payloads are yielded as graphql finishes the fragments: none waits for
  * another. The adapter keeps the whole result until the stream ends.
  *
+ * An error is yielded with the fragment graphql names for it. That is one
+ * fragment, unless a field that several fragments share fails and cannot be
+ * null: each of them fails, and each yields the error.
+ *
  * One thing is not repeated: a field that failed, once its error was yielded.
  * Relay would drop the error it keeps for the field on reading the field again
  * without it. The field is found by the `path` of the error, so an error
