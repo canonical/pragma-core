@@ -192,5 +192,14 @@ describe("trackDelivered", () => {
 
       expect(delivered.readObject(["node"])).toEqual({ summary: "S" });
     });
+
+    it("keeps a field that arrives where an earlier error found nothing", () => {
+      const delivered = trackDelivered({ node: {} });
+
+      delivered.withholdFailed(["node", "late"]);
+      delivered.addFields(["node"], { late: "L" });
+
+      expect(delivered.readObject(["node"])).toEqual({ late: "L" });
+    });
   });
 });
