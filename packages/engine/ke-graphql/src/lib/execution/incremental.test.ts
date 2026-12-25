@@ -18,6 +18,7 @@ import {
 import { type CompilerResult, compile } from "../compiler/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
+import executionRecord from "./executionRecord.js";
 import extractStatic from "./extractStatic.js";
 import {
   executeLocal,
@@ -148,6 +149,31 @@ describe("executeLocal (in-process execution)", () => {
       expect(component.summary).toBe("Primary action trigger.");
       expect((component.tier as { name: string }).name).toBe("global");
     }
+  });
+
+  it("remembers the operation of an incremental result, not its context", async () => {
+    const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
+    const document = parse(DEFERRED_QUERY);
+    const { signal } = new AbortController();
+    const execution = await executeLocal({
+      schema: result.schema,
+      source: DEFERRED_QUERY,
+      document,
+      operationName: "ButtonQuery",
+      variableValues: {},
+      contextValue: context,
+      abortSignal: signal,
+    });
+
+    const { operation } = executionRecord.read(execution);
+    expect(Object.keys(operation ?? {}).sort()).toEqual([
+      "document",
+      "operationName",
+      "schema",
+      "variableValues",
+    ]);
+    expect(operation?.schema).toBe(result.schema);
+    expect(operation?.document).toBe(document);
   });
 });
 
