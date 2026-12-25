@@ -314,7 +314,9 @@ const createLaterTranslator = (
  * interface or a union that takes the `__typename` that relay-compiler selects.
  * Fragments are told apart by label and path, so two without a label on the
  * same object count as one: when either adds nothing, the two get one payload.
- * relay-compiler labels every fragment.
+ * relay-compiler labels every fragment. An operation that passes arguments to
+ * fragments, an experiment of graphql's parser, has only the fragments graphql
+ * announces.
  *
  * A payload is never changed after it is yielded. Two payloads can share an
  * object, so a consumer reads them and does not change them.
