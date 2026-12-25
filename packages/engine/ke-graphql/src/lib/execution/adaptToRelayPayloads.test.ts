@@ -9,6 +9,7 @@ import { GraphQLError } from "graphql";
 import { describe, expect, it } from "vitest";
 import { collectAll, craftIncrementalResults } from "../../testing/index.js";
 import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
+import executionRecord from "./executionRecord.js";
 
 describe("adaptToRelayPayloads (crafted plain results)", () => {
   it("yields one final payload with the data for a result that has only data", async () => {
@@ -288,6 +289,33 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     expect(trailing).toHaveLength(2);
     expect(trailing[0]?.extensions?.is_final).toBeUndefined();
     expect(trailing[1]?.extensions?.is_final).toBe(true);
+  });
+
+  it("yields none of several trailing payloads after an abort on the first of them", async () => {
+    const controller = new AbortController();
+    const result = executionRecord.add(
+      craftIncrementalResults(
+        {
+          data: { a: {}, b: {}, c: {} },
+          pending: [
+            { id: "0", path: ["a"] },
+            { id: "1", path: ["b"] },
+            { id: "2", path: ["c"] },
+          ],
+        },
+        {
+          completed: [{ id: "0" }, { id: "1" }, { id: "2" }],
+          hasNext: false,
+        },
+      ),
+      { signal: controller.signal },
+    );
+    const payloads = adaptToRelayPayloads(result);
+    await payloads.next();
+    expect((await payloads.next()).value).toEqual({ data: {}, path: ["a"] });
+    controller.abort(new Error("gone"));
+
+    await expect(payloads.next()).rejects.toThrow("gone");
   });
 
   it("emits a synthetic is_final payload when everything was flushed before the final notice", async () => {
