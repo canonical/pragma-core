@@ -140,7 +140,10 @@ export default function trackDelivered(data: unknown): Delivered {
       const depth = errorPath.findIndex(
         (_, index) => find(errorPath.slice(0, index + 1)).value === null,
       );
-      const key = errorPath[depth];
+      if (depth === -1) {
+        return;
+      }
+      const key = errorPath.at(depth);
       if (typeof key === "string") {
         ensureAdditions(errorPath.slice(0, depth)).withheld.add(key);
       }
