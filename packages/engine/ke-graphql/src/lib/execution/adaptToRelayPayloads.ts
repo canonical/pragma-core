@@ -5,7 +5,12 @@
 // deferred fragment whole.
 // =============================================================================
 
-import { GraphQLError, validateExecutionArgs } from "graphql";
+import {
+  type ExecutionArgs,
+  type ExecutionResult,
+  GraphQLError,
+  validateExecutionArgs,
+} from "graphql";
 import executionRecord from "./executionRecord.js";
 import findDeferredFragments from "./findDeferredFragments.js";
 import { isIncrementalResults } from "./incremental.js";
@@ -13,9 +18,12 @@ import trackDelivered from "./trackDelivered.js";
 import type {
   CompletedEntry,
   DeferredFragment,
+  IncrementalEntry,
+  InitialIncrementalResult,
   LocalExecutionResult,
   PendingEntry,
   RelayLegacyPayload,
+  SubsequentIncrementalResult,
 } from "./types.js";
 
 // A GraphQLError instance loses its locations, path and extensions when it is
@@ -55,84 +63,52 @@ const identifyFragment = ({
 }: Pick<PendingEntry, "label" | "path">): string =>
   JSON.stringify([label, path]);
 
-/**
- * Translate what `executeLocal` returns into the payloads Relay's network
- * layer consumes (its legacy shape).
- *
- * A plain result yields exactly one payload: its `data` when it has one, its
- * errors when it has some, its `extensions`, and no `path`. An incremental
- * result yields several: the initial payload, then one payload per streamed
- * item and one per deferred fragment, with path + label and its errors. The
- * last payload, and so the only one of a plain result, has `is_final` in its
- * extensions.
- *
- * The payload of a deferred fragment is at the fragment's own path and holds
- * all the data delivered so far at that path, not only what is new. graphql
- * leaves out of a deferred payload what an earlier one said, while Relay reads
- * each payload on its own and takes a missing field for one the server did not
- * send. A fragment therefore repeats the object it is on: one on a list item
- * repeats that item, and each one at the root repeats the whole result. The
- * payloads are yielded as graphql finishes the fragments: none waits for
- * another. The adapter keeps the whole result until the stream ends.
- *
- * An error is yielded with the fragment graphql names for it. That is one
- * fragment, unless a field that several fragments share fails and cannot be
- * null: each of them fails, and each yields the error.
- *
- * One thing is not repeated: a field that failed, once its error was yielded.
- * Relay would drop the error it keeps for the field on reading the field again
- * without it. The field is found by the `path` of the error, so an error
- * without one leaves its field in. A list item that an error emptied stays, as
- * null: without it the items after it would change places.
- *
- * graphql does not announce a fragment whose every field an earlier payload
- * already held. It gets its payload too, right after what delivered the last of
- * those fields and the fragment around it: Relay applies a deferred fragment,
- * and what is deferred inside it, only on a payload of its own. Such a fragment
- * is found in the operation, on the objects its type condition holds for; on an
- * interface or a union that takes the `__typename` that relay-compiler selects.
- *
- * A payload is never changed after it is yielded. Two payloads can share an
- * object, so a consumer reads them and does not change them.
- *
- * The payloads are plain data: each `GraphQLError` is yielded as the object
- * its `toJSON()` returns, so a payload survives `structuredClone` and
- * `postMessage` unchanged. What a custom resolver returns, and the
- * `extensions` it gives an error, are yielded as they are: a function in one
- * of them makes the payload impossible to clone.
- *
- * No payload is yielded after the `abortSignal` given to `executeLocal`
- * aborts: the next read rejects with `signal.reason`, whether the payload it
- * would have yielded was still to come from graphql or already here, and
- * whether the result is plain or incremental. An abort after the last payload
- * changes nothing.
- *
- * The signal and the operation belong to the object `executeLocal` returned. A
- * copy of that object has neither, so the payloads of a copy do not stop at an
- * abort and leave out the fragments that graphql did not announce.
- *
- * @experimental Coupled to graphql v17's 2023 incremental payload
- * format (pending/incremental/completed) — the reason `graphql` is pinned
- * exactly. May need adjustment when the payload shape changes.
- */
-export async function* adaptToRelayPayloads(
-  result: LocalExecutionResult,
-): AsyncGenerator<RelayLegacyPayload, void, void> {
-  const { signal, operation } = executionRecord.read(result);
-  signal?.throwIfAborted();
-  if (!isIncrementalResults(result)) {
-    yield {
-      ...(result.data !== undefined ? { data: result.data } : {}),
-      ...(result.errors?.length
-        ? { errors: toPlainErrors(result.errors) }
-        : {}),
-      // Relay reads a deferred fragment out of this payload only when it is
-      // final: a store that enforces its shapes answers @defer in one result.
-      extensions: { ...result.extensions, is_final: true },
-    };
-    return;
-  }
-  const { initialResult, subsequentResults } = result;
+/** The one payload of a result that is not incremental. */
+const translatePlain = (result: ExecutionResult): RelayLegacyPayload => ({
+  ...(result.data !== undefined ? { data: result.data } : {}),
+  ...(result.errors?.length ? { errors: toPlainErrors(result.errors) } : {}),
+  // Relay reads a deferred fragment out of this payload only when it is
+  // final: a store that enforces its shapes answers @defer in one result.
+  extensions: { ...result.extensions, is_final: true },
+});
+
+/** The payload of the initial result, which has neither path nor label. */
+const translateInitial = ({
+  data,
+  errors,
+}: InitialIncrementalResult): RelayLegacyPayload => ({
+  data: (data ?? null) as Record<string, unknown> | null,
+  ...(errors?.length ? { errors: toPlainErrors(errors) } : {}),
+});
+
+/** The last payload with its mark, or one that is only the mark. */
+const markFinal = (last: RelayLegacyPayload | undefined): RelayLegacyPayload =>
+  last
+    ? { ...last, extensions: { ...last.extensions, is_final: true } }
+    : // Everything was flushed while hasNext was still true, or the final
+      // payload only ended a stream — legacy Relay needs SOME payload with
+      // is_final or it treats the operation as incomplete.
+      { data: null, extensions: { is_final: true } };
+
+/** Translates what comes after the initial payload, in the order it came. */
+interface LaterTranslator {
+  /** Those of the initial result that graphql does not announce. */
+  completeInitial(): RelayLegacyPayload[];
+  /** The payloads for one payload of graphql. */
+  translate(payload: SubsequentIncrementalResult): RelayLegacyPayload[];
+}
+
+/** What gives payloads for Relay, taken after the steps less deep than it. */
+interface TranslationStep {
+  depth: number;
+  take: () => RelayLegacyPayload[];
+}
+
+/** Keeps what an incremental result delivered, from its initial result on. */
+const createLaterTranslator = (
+  initialResult: InitialIncrementalResult,
+  operation: ExecutionArgs | undefined,
+): LaterTranslator => {
   const pendingById = new Map<string, PendingEntry>();
   // The fragments graphql announced, and those that had a payload without it.
   const known = new Set<string>();
@@ -231,86 +207,169 @@ export async function* adaptToRelayPayloads(
     ];
   };
 
-  for (const pending of initialResult.pending ?? []) {
-    announce(pending);
-  }
-
-  yield {
-    data: (initialResult.data ?? null) as Record<string, unknown> | null,
-    ...(initialResult.errors?.length
-      ? { errors: toPlainErrors(initialResult.errors) }
-      : {}),
+  /** Adds the data of one entry of a fragment, and keeps its errors for it. */
+  const addEntry = (
+    pending: PendingEntry,
+    { id, subPath, data, errors }: IncrementalEntry,
+  ): void => {
+    delivered.addFields([...pending.path, ...(subPath ?? [])], data ?? {});
+    errorsById.set(id, [...(errorsById.get(id) ?? []), ...(errors ?? [])]);
   };
-  withholdFailed(initialResult.errors ?? []);
-  for (const payload of completeUnannounced(
-    fragments?.findInResult(initialResult.data) ?? [],
-  )) {
+
+  /** Adds the data of each fragment; returns the steps for the streamed items. */
+  const readIncremental = (
+    entries: ReadonlyArray<IncrementalEntry>,
+  ): TranslationStep[] =>
+    entries.flatMap((entry) => {
+      const pending = pendingById.get(entry.id);
+      if (!pending) {
+        return [];
+      }
+      const { items, errors } = entry;
+      if (!items) {
+        addEntry(pending, entry);
+        return [];
+      }
+      return [
+        {
+          depth: pending.path.length,
+          take: () => translateItems(pending, items, errors ?? []),
+        },
+      ];
+    });
+
+  // graphql gives the last values of a fragment and its completion in one
+  // payload, so a fragment read here is whole and has not waited.
+  const readCompleted = (
+    entries: ReadonlyArray<CompletedEntry>,
+  ): TranslationStep[] =>
+    entries.map((completed) => {
+      const pending = pendingById.get(completed.id);
+      return {
+        depth: pending?.path.length ?? 0,
+        take: () => translateCompleted(pending, completed),
+      };
+    });
+
+  initialResult.pending?.forEach(announce);
+
+  return {
+    completeInitial() {
+      withholdFailed(initialResult.errors ?? []);
+      return completeUnannounced(
+        fragments?.findInResult(initialResult.data) ?? [],
+      );
+    },
+
+    translate({ pending, incremental, completed }) {
+      pending?.forEach(announce);
+      const steps = [
+        ...readIncremental(incremental ?? []),
+        ...readCompleted(completed ?? []),
+      ];
+      // A fragment and the items of a stream it holds can arrive together, and
+      // an item together with a fragment inside it: the outer one goes first.
+      // Its path is the shorter, and the sort keeps the order of equal lengths.
+      steps.sort((a, b) => a.depth - b.depth);
+      return steps.flatMap(({ take }) => take());
+    },
+  };
+};
+
+/**
+ * Translate what `executeLocal` returns into the payloads Relay's network
+ * layer consumes (its legacy shape).
+ *
+ * A plain result yields exactly one payload: its `data` when it has one, its
+ * errors when it has some, its `extensions`, and no `path`. An incremental
+ * result yields several: the initial payload, then one payload per streamed
+ * item and one per deferred fragment, with path + label and its errors. The
+ * last payload, and so the only one of a plain result, has `is_final` in its
+ * extensions.
+ *
+ * The payload of a deferred fragment is at the fragment's own path and holds
+ * all the data delivered so far at that path, not only what is new. graphql
+ * leaves out of a deferred payload what an earlier one said, while Relay reads
+ * each payload on its own and takes a missing field for one the server did not
+ * send. A fragment therefore repeats the object it is on: one on a list item
+ * repeats that item, and each one at the root repeats the whole result. The
+ * payloads are yielded as graphql finishes the fragments: none waits for
+ * another. The adapter keeps the whole result until the stream ends.
+ *
+ * An error is yielded with the fragment graphql names for it. That is one
+ * fragment, unless a field that several fragments share fails and cannot be
+ * null: each of them fails, and each yields the error.
+ *
+ * One thing is not repeated: a field that failed, once its error was yielded.
+ * Relay would drop the error it keeps for the field on reading the field again
+ * without it. The field is found by the `path` of the error, so an error
+ * without one leaves its field in. A list item that an error emptied stays, as
+ * null: without it the items after it would change places.
+ *
+ * graphql does not announce a fragment whose every field an earlier payload
+ * already held. It gets its payload too, right after what delivered the last of
+ * those fields and the fragment around it: Relay applies a deferred fragment,
+ * and what is deferred inside it, only on a payload of its own. Such a fragment
+ * is found in the operation, on the objects its type condition holds for; on an
+ * interface or a union that takes the `__typename` that relay-compiler selects.
+ *
+ * A payload is never changed after it is yielded. Two payloads can share an
+ * object, so a consumer reads them and does not change them.
+ *
+ * The payloads are plain data: each `GraphQLError` is yielded as the object
+ * its `toJSON()` returns, so a payload survives `structuredClone` and
+ * `postMessage` unchanged. What a custom resolver returns, and the
+ * `extensions` it gives an error, are yielded as they are: a function in one
+ * of them makes the payload impossible to clone.
+ *
+ * No payload is yielded after the `abortSignal` given to `executeLocal`
+ * aborts: the next read rejects with `signal.reason`, whether the payload it
+ * would have yielded was still to come from graphql or already here, and
+ * whether the result is plain or incremental. An abort after the last payload
+ * changes nothing.
+ *
+ * The signal and the operation belong to the object `executeLocal` returned. A
+ * copy of that object has neither, so the payloads of a copy do not stop at an
+ * abort and leave out the fragments that graphql did not announce.
+ *
+ * @experimental Coupled to graphql v17's 2023 incremental payload
+ * format (pending/incremental/completed) — the reason `graphql` is pinned
+ * exactly. May need adjustment when the payload shape changes.
+ */
+export async function* adaptToRelayPayloads(
+  result: LocalExecutionResult,
+): AsyncGenerator<RelayLegacyPayload, void, void> {
+  const { signal, operation } = executionRecord.read(result);
+  signal?.throwIfAborted();
+  if (!isIncrementalResults(result)) {
+    yield translatePlain(result);
+    return;
+  }
+  const { initialResult, subsequentResults } = result;
+  const translator = createLaterTranslator(initialResult, operation);
+
+  yield translateInitial(initialResult);
+  for (const payload of translator.completeInitial()) {
     signal?.throwIfAborted();
     yield payload;
   }
 
+  // What came with the last payload of graphql waits here for its end: the
+  // final one needs is_final.
   const buffered: RelayLegacyPayload[] = [];
   for await (const payload of subsequentResults) {
-    for (const pending of payload.pending ?? []) {
-      announce(pending);
+    for (const translated of translator.translate(payload)) {
+      buffered.push(translated);
     }
-    const steps: Array<{ depth: number; take: () => RelayLegacyPayload[] }> =
-      [];
-    for (const { id, items, subPath, data, errors } of payload.incremental ??
-      []) {
-      const pending = pendingById.get(id);
-      if (!pending) {
-        continue;
-      }
-      if (items) {
-        steps.push({
-          depth: pending.path.length,
-          take: () => translateItems(pending, items, errors ?? []),
-        });
-        continue;
-      }
-      delivered.addFields([...pending.path, ...(subPath ?? [])], data ?? {});
-      errorsById.set(id, [...(errorsById.get(id) ?? []), ...(errors ?? [])]);
-    }
-    // graphql gives the last values of a fragment and its completion in one
-    // payload, so a fragment read here is whole and has not waited.
-    for (const completed of payload.completed ?? []) {
-      const pending = pendingById.get(completed.id);
-      steps.push({
-        depth: pending?.path.length ?? 0,
-        take: () => translateCompleted(pending, completed),
-      });
-    }
-    // A fragment and the items of a stream it holds can arrive together, and
-    // an item together with a fragment inside it: the outer one goes first.
-    // Its path is the shorter, and the sort keeps the order of equal lengths.
-    steps.sort((a, b) => a.depth - b.depth);
-    for (const { take } of steps) {
-      for (const one of take()) {
-        buffered.push(one);
-      }
-    }
-    // Flush all but the last buffered payload; the final one needs is_final.
-    if (payload.hasNext) {
-      while (buffered.length > 0) {
-        signal?.throwIfAborted();
-        yield buffered.shift() as RelayLegacyPayload;
-      }
+    while (payload.hasNext && buffered.length > 0) {
+      signal?.throwIfAborted();
+      yield buffered.shift() as RelayLegacyPayload;
     }
   }
-
   while (buffered.length > 1) {
     signal?.throwIfAborted();
     yield buffered.shift() as RelayLegacyPayload;
   }
   signal?.throwIfAborted();
-  const last = buffered.shift();
-  if (last) {
-    yield { ...last, extensions: { ...last.extensions, is_final: true } };
-  } else {
-    // Everything was flushed while hasNext was still true, or the final
-    // payload only ended a stream — legacy Relay needs SOME payload with
-    // is_final or it treats the operation as incomplete.
-    yield { data: null, extensions: { is_final: true } };
-  }
+  yield markFinal(buffered.shift());
 }
