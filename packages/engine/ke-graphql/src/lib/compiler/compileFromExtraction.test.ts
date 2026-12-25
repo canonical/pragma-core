@@ -32,7 +32,7 @@ const boot = async (ttl: string) => {
 };
 
 /** The SDL a boot from `artifact` prints: only a full validation prints one. */
-const bootedSdl = (
+const printBootedSdl = (
   artifact: string | SerializedExtraction,
   options: RuntimeOptions = {},
 ): string =>
@@ -108,7 +108,7 @@ describe("compileFromExtraction", () => {
 
       const artifact = serializeExtraction(live.extraction, "0", options);
 
-      expect(bootedSdl(artifact)).toBe(live.sdl);
+      expect(printBootedSdl(artifact)).toBe(live.sdl);
     },
   );
 
@@ -125,7 +125,7 @@ describe("compileFromExtraction", () => {
 
     const artifact = serializeExtraction(live.extraction, "0", options);
 
-    expect(bootedSdl(artifact)).toBe(live.sdl);
+    expect(printBootedSdl(artifact)).toBe(live.sdl);
   });
 
   it("reads artifacts that hold schema options only, and adds extensions when they are passed again", async () => {
@@ -137,8 +137,8 @@ describe("compileFromExtraction", () => {
     expect(deserializeExtraction(artifact).options).toEqual({
       provider: "library",
     });
-    expect(bootedSdl(artifact)).not.toContain("shout");
-    expect(bootedSdl(artifact, { extensions: EXTENDED.extensions })).toBe(
+    expect(printBootedSdl(artifact)).not.toContain("shout");
+    expect(printBootedSdl(artifact, { extensions: EXTENDED.extensions })).toBe(
       live.sdl,
     );
   });
@@ -193,7 +193,7 @@ describe("compileFromExtraction", () => {
         serializeExtraction(extraction, "0", {}),
       );
 
-      expect(bootedSdl({ ...artifact, options })).toBe(
+      expect(printBootedSdl({ ...artifact, options })).toBe(
         (await compile(store, options)).sdl,
       );
     },
@@ -204,7 +204,7 @@ describe("compileFromExtraction", () => {
     const artifact = serializeExtraction(live.extraction, "0", {});
     const untyped = JSON.parse('{ "relay": false }');
 
-    expect(bootedSdl(artifact, untyped)).toBe(live.sdl);
+    expect(printBootedSdl(artifact, untyped)).toBe(live.sdl);
   });
 
   it("refuses an artifact of the format before, which does not say its options", async () => {
