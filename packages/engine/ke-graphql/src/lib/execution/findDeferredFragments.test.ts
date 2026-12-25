@@ -138,6 +138,31 @@ describe("findDeferredFragments", () => {
       found: { "d at node": {}, "b at node": {} },
     },
     {
+      names: "an inline one in a fragment reached in two ways, under both",
+      source: `
+        { node { ...A @defer(label: "a") ...B @defer(label: "b") } }
+        fragment A on Node { ...C }
+        fragment B on Node { ...C }
+        fragment C on Node { ... @defer(label: "d") { title } }
+      `,
+      data: NODE,
+      found: {
+        "a at node": { "d at node": {} },
+        "b at node": { "d at node": {} },
+      },
+    },
+    {
+      names:
+        "an inline one in a fragment reached outside any other, under none",
+      source: `
+        { node { ...C ...B @defer(label: "b") } }
+        fragment B on Node { ...C }
+        fragment C on Node { ... @defer(label: "d") { title } }
+      `,
+      data: NODE,
+      found: { "d at node": {}, "b at node": {} },
+    },
+    {
       names: "one in each selection of the same field",
       source: `
         { node { ... @defer(label: "a") { title } } node { ... @defer(label: "b") { title } } }

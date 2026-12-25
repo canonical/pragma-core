@@ -348,6 +348,26 @@ const CASES: Case[] = [
     ],
   },
   {
+    names: "such a fragment reached through two others, once",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") ...H @defer(label: "h") } }
+      fragment F on Item { ...Shared }
+      fragment G on Item { ...Shared }
+      fragment Shared on Item { ... @defer(label: "inner") { title } }
+      fragment H on Item { summary }
+    `,
+    later: [
+      { path: ["item"], label: "f", data: { title: "title 1" } },
+      { path: ["item"], label: "inner", data: { title: "title 1" } },
+      { path: ["item"], label: "g", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "h",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
     names: "such a fragment without a label",
     source: `
       { item { title ... @defer { title } ...G @defer(label: "g") } }
