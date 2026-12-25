@@ -5,7 +5,12 @@
 // on its own, so a field that an earlier payload carried must be in it again.
 // =============================================================================
 
-import { buildSchema, type GraphQLSchema, parse } from "graphql";
+import {
+  buildSchema,
+  type GraphQLSchema,
+  legacyExecuteIncrementally,
+  parse,
+} from "graphql";
 import { describe, expect, it } from "vitest";
 import {
   adaptToRelayPayloads,
@@ -124,6 +129,8 @@ interface Case {
   later: RelayLegacyPayload[];
   /** A failure that empties more when the fields are not deferred. */
   mergesOtherwise?: boolean;
+  /** The field that failed before and is not given again. */
+  withholds?: string;
 }
 
 const CASES: Case[] = [
@@ -460,6 +467,7 @@ const CASES: Case[] = [
         data: { title: "title 1", summary: "summary 1" },
       },
     ],
+    withholds: "bad",
   },
   {
     names: "an object that a failure inside it emptied, left out as well",
@@ -474,6 +482,7 @@ const CASES: Case[] = [
         data: { title: "title 1", summary: "summary 1" },
       },
     ],
+    withholds: "tier",
   },
   {
     names: "a field that failed in the items of a list",
@@ -493,6 +502,7 @@ const CASES: Case[] = [
         },
       },
     ],
+    withholds: "bad",
   },
   {
     names: "a field that failed in a streamed item",
@@ -513,6 +523,7 @@ const CASES: Case[] = [
         data: { title: "title 0", summary: "summary 0" },
       },
     ],
+    withholds: "bad",
   },
   {
     names: "a fragment whose condition holds",
@@ -672,4 +683,96 @@ describe("mergeIncremental, for the operations above", () => {
       expect((await mergeIncremental(deferred)).data).toEqual(plain.data);
     },
   );
+});
+
+// graphql's older executor answers one payload for each deferred fragment with
+// all the fields of that fragment, resolved again. It is what Relay's format
+// was made for, so it says which payloads and which fields must be there.
+describe("the payloads for Relay beside those of graphql's legacy executor", () => {
+  interface LegacyPayload {
+    label: string | undefined;
+    path: ReadonlyArray<string | number>;
+    data: unknown;
+  }
+
+  const collectLegacy = async (
+    source: string,
+    variableValues?: Record<string, unknown>,
+  ): Promise<LegacyPayload[]> => {
+    const result = await legacyExecuteIncrementally({
+      schema: createSchema(),
+      document: parse(source),
+      variableValues,
+    });
+    if (!("initialResult" in result)) {
+      throw new Error("the operation did not defer");
+    }
+    const payloads: LegacyPayload[] = [];
+    for await (const { incremental } of result.subsequentResults) {
+      for (const entry of incremental ?? []) {
+        const { label, path } = entry;
+        assertPresent(path, "the path of a legacy payload");
+        if ("items" in entry) {
+          const [item] = entry.items ?? [];
+          payloads.push({ label, path, data: item });
+        } else {
+          payloads.push({ label, path, data: entry.data });
+        }
+      }
+    }
+    return payloads;
+  };
+
+  const omitField = (value: unknown, field: string | undefined): unknown =>
+    JSON.parse(
+      JSON.stringify(value, (key, member) =>
+        key === field ? undefined : member,
+      ),
+    );
+
+  it.each(CASES)(
+    "hold the same fields and more: $names",
+    async ({ source, variableValues, withholds }) => {
+      const legacy = await collectLegacy(source, variableValues);
+      const payloads = await collectPayloads({ source, variableValues });
+
+      expect(legacy.length).toBeGreaterThan(0);
+      for (const { label, path, data } of legacy) {
+        const payload = payloads.find(
+          (candidate) =>
+            candidate.label === label &&
+            JSON.stringify(candidate.path) === JSON.stringify(path),
+        );
+        assertPresent(payload, `the payload of ${label} at ${path.join(".")}`);
+        // The one difference: a field whose error was already yielded, or an
+        // object that the error emptied. The legacy executor resolves it again
+        // for the fragment alone, where graphql answers it once for both.
+        const expected = label === "s" ? data : omitField(data, withholds);
+        if (expected === null) {
+          expect(payload.data).toBeNull();
+        } else {
+          expect(payload.data).toMatchObject(expected as object);
+        }
+      }
+    },
+  );
+
+  it("miss only the fragment that adds nothing and holds no deferred one, whose fields were all given", async () => {
+    const source = `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { title }
+      fragment G on Item { summary }
+    `;
+
+    const legacy = await collectLegacy(source);
+    const payloads = await collectPayloads({ source });
+
+    expect(legacy).toContainEqual({
+      label: "f",
+      path: ["item"],
+      data: { title: "title 1" },
+    });
+    expect(payloads.map(({ label }) => label)).toEqual([undefined, "g"]);
+    expect(payloads[0]?.data).toEqual({ item: { title: "title 1" } });
+  });
 });
