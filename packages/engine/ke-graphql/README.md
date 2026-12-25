@@ -652,9 +652,9 @@ Measured by the committed benchmark (`bun run bench`, 250-entity graph):
 |---|---|
 | Schema boot from artifact (`compileFromExtraction`) | **~10 ms** — no store |
 | Live compile (Pass 1 + passes 2–7 + validate) | ~50–110 ms |
-| Detail page / `node()` with `loaderCache: "process"` | **~0.3 ms** |
-| Listing `first: 24` | **~0.7 ms** warm — pagination runs on the URI list; only the page hydrates |
-| TBox / ontology browsing | ~0.1 ms — store-free, but for a class's `label`, `_meta` and `instances` |
+| Detail page / `node()` with `loaderCache: "process"` | **~0.7 ms** |
+| Listing `first: 24` | **~0.6 ms** warm — pagination runs on the URI list; only the page hydrates |
+| TBox / ontology browsing | ~0.4 ms — store-free, but for a class's `label`, `_meta` and `instances` |
 
 `loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. Only a context made over the store itself shares them: one made over a promise of a store (`createContext(storeReady)`) has caches of its own, whatever the option says, so pass the store once it is made. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
 
