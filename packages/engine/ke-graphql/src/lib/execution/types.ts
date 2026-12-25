@@ -2,7 +2,8 @@
 // Shared types for the execution domain: the graphql v17 incremental
 // delivery payload shapes and the Relay legacy payload they translate to.
 // Grouped here because executeLocal, the drain-and-merge fallback, the Relay
-// adapter, and the HTTP handler all exchange these shapes.
+// adapter, and the HTTP handler all exchange these shapes. The deferred
+// fragment that the adapter looks for in a result is here too.
 //
 // The structural types mirror graphql v17's published shapes rather than
 // importing them: this module is the single place that would absorb a
@@ -63,4 +64,19 @@ export interface RelayLegacyPayload {
   path?: ReadonlyArray<string | number>;
   label?: string;
   extensions?: Record<string, unknown>;
+}
+
+/** Where a value is in a result: the keys and list indexes that lead to it. */
+export type ResultPath = ReadonlyArray<string | number>;
+
+/** A deferred fragment of the operation, at one place of the result. */
+export interface DeferredFragment {
+  label?: string;
+  path: ResultPath;
+  /**
+   * The deferred fragments written directly inside this one, each before those
+   * that come later in the document, given the object at `path` once this
+   * fragment was delivered.
+   */
+  findInner(object: unknown): DeferredFragment[];
 }

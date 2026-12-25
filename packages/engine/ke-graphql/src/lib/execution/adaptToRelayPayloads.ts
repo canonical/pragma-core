@@ -7,13 +7,12 @@
 
 import { GraphQLError, validateExecutionArgs } from "graphql";
 import executionRecord from "./executionRecord.js";
-import findDeferredFragments, {
-  type DeferredFragment,
-} from "./findDeferredFragments.js";
+import findDeferredFragments from "./findDeferredFragments.js";
 import { isIncrementalResults } from "./incremental.js";
 import trackDelivered from "./trackDelivered.js";
 import type {
   CompletedEntry,
+  DeferredFragment,
   LocalExecutionResult,
   PendingEntry,
   RelayLegacyPayload,

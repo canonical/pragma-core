@@ -8,7 +8,7 @@
 // the place read, not of the whole result.
 // =============================================================================
 
-type Path = ReadonlyArray<string | number>;
+import type { ResultPath } from "./types.js";
 
 /** What was added at one place of the result, beside graphql's own value. */
 interface Additions {
@@ -23,18 +23,18 @@ interface Additions {
 /** The data an incremental execution has delivered so far. */
 export interface Delivered {
   /** Adds the fields of a deferred fragment to the object at `path`. */
-  addFields(path: Path, fields: Record<string, unknown>): void;
+  addFields(path: ResultPath, fields: Record<string, unknown>): void;
   /** Appends to the list at `path`; returns the index of the first item. */
-  appendItems(path: Path, items: ReadonlyArray<unknown>): number;
+  appendItems(path: ResultPath, items: ReadonlyArray<unknown>): number;
   /**
    * Leaves the field that an error emptied out of every later read. The error
    * empties the first null along its path, which is above the failed field
    * when that one cannot be null. A list item is never left out: the items
    * after it would change places.
    */
-  withholdFailed(errorPath: Path): void;
+  withholdFailed(errorPath: ResultPath): void;
   /** The object at `path` with all that arrived in it, or null. */
-  readObject(path: Path): Record<string, unknown> | null;
+  readObject(path: ResultPath): Record<string, unknown> | null;
 }
 
 const createAdditions = (): Additions => ({
@@ -90,7 +90,7 @@ export default function trackDelivered(data: unknown): Delivered {
   const root = createAdditions();
 
   const find = (
-    path: Path,
+    path: ResultPath,
   ): { value: unknown; additions: Additions | undefined } => {
     let value = data;
     let additions: Additions | undefined = root;
@@ -105,7 +105,7 @@ export default function trackDelivered(data: unknown): Delivered {
     return { value, additions };
   };
 
-  const ensureAdditions = (path: Path): Additions => {
+  const ensureAdditions = (path: ResultPath): Additions => {
     let additions = root;
     for (const key of path) {
       let deeper = additions.below.get(key);

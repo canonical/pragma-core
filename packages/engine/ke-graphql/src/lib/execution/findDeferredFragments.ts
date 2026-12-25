@@ -33,28 +33,18 @@ import {
   typeFromAST,
   type validateExecutionArgs,
 } from "graphql";
-import type { PendingEntry } from "./types.js";
-
-type Path = PendingEntry["path"];
-
-/** A deferred fragment of the operation, at one place of the result. */
-export interface DeferredFragment {
-  label?: string;
-  path: Path;
-  /**
-   * The deferred fragments written directly inside this one, each before those
-   * that come later in the document, given the object at `path` once this
-   * fragment was delivered.
-   */
-  findInner(object: unknown): DeferredFragment[];
-}
+import type { DeferredFragment, ResultPath } from "./types.js";
 
 /** The deferred fragments of one operation. */
 export interface DeferredFragments {
   /** The outermost ones, given the data of the initial result. */
   findInResult(data: unknown): DeferredFragment[];
   /** The outermost ones of an item that was streamed into the list at `path`. */
-  findInItem(path: Path, index: number, item: unknown): DeferredFragment[];
+  findInItem(
+    path: ResultPath,
+    index: number,
+    item: unknown,
+  ): DeferredFragment[];
 }
 
 const getResponseKey = ({ alias, name }: FieldNode): string =>
@@ -284,7 +274,7 @@ export default function findDeferredFragments(
   const search = (
     value: unknown,
     selection: FieldSelection,
-    path: Path,
+    path: ResultPath,
     outer: DeferUsage | undefined,
   ): DeferredFragment[] => {
     if (Array.isArray(value)) {

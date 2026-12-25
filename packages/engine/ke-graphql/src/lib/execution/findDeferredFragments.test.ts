@@ -6,9 +6,8 @@
 
 import { buildSchema, parse, validateExecutionArgs } from "graphql";
 import { describe, expect, it } from "vitest";
-import findDeferredFragments, {
-  type DeferredFragment,
-} from "./findDeferredFragments.js";
+import findDeferredFragments from "./findDeferredFragments.js";
+import type { DeferredFragment } from "./types.js";
 
 const schema = buildSchema(`
   directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
