@@ -308,6 +308,29 @@ describe("loaderCache: process", () => {
     expect(count()).toBeGreaterThan(afterFirst);
   });
 
+  it("shares nothing between contexts made over a promise of the store", async () => {
+    const raw = await boot(MINIMAL_TTL);
+    const { store, count } = countingStore(raw);
+    const result = await compile(store, { loaderCache: "process" });
+    const storeReady = Promise.resolve(store);
+    const countQueries = async (over: Store | Promise<Store>) => {
+      const before = count();
+      const answer = await graphql({
+        schema: result.schema,
+        source: `{ thing(uri: "ex:widget") { name } }`,
+        contextValue: result.createContext(over),
+      });
+      expect(answer.errors).toBeUndefined();
+      return count() - before;
+    };
+
+    expect(await countQueries(storeReady)).toBeGreaterThan(0);
+    expect(await countQueries(storeReady)).toBeGreaterThan(0);
+    // Nor do they fill the caches that contexts over the store share.
+    expect(await countQueries(store)).toBeGreaterThan(0);
+    expect(await countQueries(store)).toBe(0);
+  });
+
   it("request mode (default) re-queries per context", async () => {
     const raw = await boot(MINIMAL_TTL);
     const { store, count } = countingStore(raw);
