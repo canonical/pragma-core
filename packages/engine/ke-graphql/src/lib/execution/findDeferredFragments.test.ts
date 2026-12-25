@@ -13,7 +13,7 @@ const schema = buildSchema(`
   directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
   directive @stream(if: Boolean! = true, label: String, initialCount: Int! = 0) on FIELD
   interface Titled { title: String }
-  type Node implements Titled { title: String child: Node children: [Node] any: Any titled: Titled }
+  type Node implements Titled { title: String child: Node children: [Node] any: Any anys: [Any] titled: Titled }
   type Other { title: String }
   union Any = Node | Other
   type Query { node: Node }
@@ -201,6 +201,29 @@ describe("findDeferredFragments", () => {
       found: { "b at node.any": {} },
     },
     {
+      names: "those of its own type on each item of a list that mixes types",
+      source: `
+        { node { anys { __typename
+          ... on Node @defer(label: "a") { child { ... @defer(label: "b") { title } } }
+          ... on Other @defer(label: "c") { title }
+        } } }
+      `,
+      data: {
+        node: {
+          anys: [
+            { __typename: "Node", child: {} },
+            { __typename: "Other" },
+            { __typename: "Node", child: null },
+          ],
+        },
+      },
+      found: {
+        "a at node.anys.0": { "b at node.anys.0.child": {} },
+        "c at node.anys.1": {},
+        "a at node.anys.2": {},
+      },
+    },
+    {
       names:
         "only one on the whole type when the name of the type was not delivered",
       source: `
@@ -312,21 +335,37 @@ describe("findDeferredFragments", () => {
     expect(operation.findInItem(["node"], 0, {})).toEqual([]);
   });
 
-  it("reads fragments that each spread the next one twice in a time that does not double", () => {
-    const depth = 200;
-    const links = Array.from(
-      { length: depth },
-      (_, index) =>
-        `fragment F${index} on Node { ...F${index + 1} ... { ...F${index + 1} } }`,
-    );
-    const source = `
-      { node { ...F0 @defer(label: "a") } }
-      ${links.join("\n")}
-      fragment F${depth} on Node { ... @defer(label: "b") { title } }
-    `;
+  it.each([
+    {
+      on: "an object type",
+      select: (inner: string) => `node ${inner}`,
+      data: NODE,
+      at: "node",
+    },
+    {
+      on: "a union, whose type it looks for in them",
+      select: (inner: string) => `node { any ${inner} }`,
+      data: { node: { any: { __typename: "Node" } } },
+      at: "node.any",
+    },
+  ])(
+    "reads fragments that each spread the next one twice in a time that does not double, on $on",
+    ({ select, data, at }) => {
+      const depth = 200;
+      const links = Array.from(
+        { length: depth },
+        (_, index) =>
+          `fragment F${index} on Node { ...F${index + 1} ... { ...F${index + 1} } }`,
+      );
+      const source = `
+        { ${select(`{ __typename ...F0 @defer(label: "a") }`)} }
+        ${links.join("\n")}
+        fragment F${depth} on Node { ... @defer(label: "b") { title } }
+      `;
 
-    expect(outlineResult(source, NODE)).toEqual({
-      "a at node": { "b at node": {} },
-    });
-  });
+      expect(outlineResult(source, data)).toEqual({
+        [`a at ${at}`]: { [`b at ${at}`]: {} },
+      });
+    },
+  );
 });
