@@ -1,6 +1,8 @@
 // =============================================================================
 // HTTP handler tests: request parsing, GraphiQL,
 // hardening seams, persisted queries, multipart incremental + fallback.
+// It is one long file because the cases are the list of what one function
+// answers to a request: divided, a missing answer would be harder to see.
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
