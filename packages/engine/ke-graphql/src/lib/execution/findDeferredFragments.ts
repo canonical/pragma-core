@@ -73,7 +73,7 @@ interface Selected {
 interface FieldSelection {
   type: GraphQLCompositeType;
   scopes: Scope[];
-  /** The response keys that can hold the name of the object's type. */
+  /** The response keys that hold the name of the object's type, and nothing else. */
   typenameKeys: ReadonlySet<string>;
   /** Kept for each type the objects have, so a list is read once, not per item. */
   selectedByType: Map<GraphQLCompositeType, Selected>;
@@ -88,7 +88,8 @@ interface FieldSelection {
  *
  * A type condition is evaluated on the type the schema gives a field and, for
  * an interface or a union, on the `__typename` the operation asks for there,
- * under any alias. Without one, a fragment on a narrower type is not found.
+ * under any alias that is not also the key of another field on that object.
+ * Without one, a fragment on a narrower type is not found.
  */
 export default function findDeferredFragments(
   operation: ReturnType<typeof validateExecutionArgs>,
@@ -131,13 +132,15 @@ export default function findDeferredFragments(
 
   const findTypenameKeys = (scopes: ReadonlyArray<Scope>): Set<string> => {
     const keys = new Set<string>();
+    // Objects of different types can have different fields under one key. Such
+    // a key says nothing before the type is known.
+    const otherKeys = new Set<string>();
     const read = new Set<unknown>();
     const visit = ({ selections }: SelectionSetNode): void => {
       for (const selection of selections) {
         if (selection.kind === "Field") {
-          if (selection.name.value === "__typename") {
-            keys.add(getResponseKey(selection));
-          }
+          const isTypename = selection.name.value === "__typename";
+          (isTypename ? keys : otherKeys).add(getResponseKey(selection));
           continue;
         }
         const definition = readDefinition(selection);
@@ -150,7 +153,7 @@ export default function findDeferredFragments(
     for (const { selectionSet } of scopes) {
       visit(selectionSet);
     }
-    return keys;
+    return new Set([...keys].filter((key) => !otherKeys.has(key)));
   };
 
   const createSelection = (

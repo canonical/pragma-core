@@ -236,6 +236,34 @@ describe("findDeferredFragments", () => {
       found: { "a at node.titled": {} },
     },
     {
+      names:
+        "one by the name of the type, not by a field that has the same key on another type",
+      source: `
+        { node { any {
+          ... on Node { kind: __typename }
+          ... on Other { kind: title }
+          __typename
+          ... on Node @defer(label: "a") { title }
+          ... on Other @defer(label: "b") { title }
+        } } }
+      `,
+      data: { node: { any: { kind: "Node", __typename: "Other" } } },
+      found: { "b at node.any": {} },
+    },
+    {
+      names:
+        "none on a narrower type when the only key for its name is another field elsewhere",
+      source: `
+        { node { any {
+          ... on Node { kind: __typename }
+          ... on Other { kind: title }
+          ... on Node @defer(label: "a") { title }
+        } } }
+      `,
+      data: { node: { any: { kind: "Node" } } },
+      found: {},
+    },
+    {
       names: "none in a fragment the document does not define",
       source: `
         { node { any { __typename ...Absent @defer(label: "a") } } }
