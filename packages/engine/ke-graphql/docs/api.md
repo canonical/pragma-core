@@ -117,7 +117,7 @@ executeLocal(args: { schema, source: string, document?: DocumentNode, variableVa
 ```
 In-process execution (no HTTP). Plain documents return an `ExecutionResult`; `@defer`/`@stream` (or any incremental-capable schema) return `IncrementalResults`. Pass `document` to skip an internal parse.
 
-`abortSignal` cancels the execution. It is handed to graphql's executor, so the settlement is graphql's and depends on the moment of the abort; it is also remembered for the result, so that `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. Test `signal.aborted`, not the error class:
+`abortSignal` cancels the execution. It is handed to graphql's executor, so the settlement is graphql's and depends on the moment of the abort; it is also remembered for the result, so that `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. The operation of an incremental result is remembered too, not its context, for `adaptToRelayPayloads`. Test `signal.aborted`, not the error class:
 
 - aborted before graphql starts: the promise rejects with `signal.reason`, and no loader is called;
 - aborted while graphql executes: the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store;
@@ -142,12 +142,12 @@ The payload of a deferred fragment is at the fragment's own path and holds all t
 
 - The cost: a payload grows by what was already delivered at its path. A fragment on a list item repeats that item; each fragment on the root repeats the whole result. The adapter keeps the whole result until the stream ends.
 - Each error is yielded once, with the fragment graphql names for it. A field that failed is left out of the payloads that follow its error, because Relay would drop the error on reading the field again. It is found by the error's `path`; an error without one leaves its field in, and so does an error that empties a list item.
-- A fragment whose every field an earlier payload already held gets no payload while other fragments are to come: graphql does not announce it. No field is lost; a Relay handle that only that fragment declares (`@connection`) does not run.
+- graphql does not announce a fragment whose every field an earlier payload already held. When it holds a deferred fragment that does add something, it is found in the operation and gets its payload just before the inner one, because Relay looks for the inner fragment only in what it read for the outer one. When it holds none, it gets no payload while other fragments are to come. No field is lost; a Relay handle that only that fragment declares (`@connection`) does not run.
 - A payload is never changed after it is yielded. Two payloads can share an object: read them and do not change them.
 
 The payloads are plain data. Each `GraphQLError` is yielded as the object its `toJSON()` returns (`message`, and `locations`, `path` and `extensions` when it has them), and an error that is not an instance is yielded as given; a payload therefore survives `structuredClone` and `postMessage` unchanged. What a custom resolver returns, and the `extensions` it gives an error, are yielded as they are: a function in one of them makes the payload impossible to clone.
 
-No payload is yielded after the `abortSignal` given to `executeLocal` aborts: the next read rejects with `signal.reason`, whether the payload was still to come from graphql or already translated, and whether the result is plain or incremental. An abort after the last payload changes nothing. The signal belongs to the object `executeLocal` returned; a copy of that object has none.
+No payload is yielded after the `abortSignal` given to `executeLocal` aborts: the next read rejects with `signal.reason`, whether the payload was still to come from graphql or already translated, and whether the result is plain or incremental. An abort after the last payload changes nothing. The signal and the operation belong to the object `executeLocal` returned; a copy of that object has neither, so its payloads do not stop at an abort and leave out the fragments that graphql does not announce.
 
 The fetch function an application writes for Relay over `executeLocal` and this generator is [`examples/relay/createFetch.ts`](../examples/relay/createFetch.ts); the README shows it.
 

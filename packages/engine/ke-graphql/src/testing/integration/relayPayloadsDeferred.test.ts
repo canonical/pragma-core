@@ -226,6 +226,100 @@ const CASES: Case[] = [
     ],
   },
   {
+    names: "a fragment that adds nothing but the deferred one inside it",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title ...Inner @defer(label: "inner") }
+      fragment Inner on Item { summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "two such fragments, one inside the other, on two objects",
+    source: `
+      { item { title tier { a } ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title ...Middle @defer(label: "middle") }
+      fragment Middle on Item { tier { a ...Inner @defer(label: "inner") } }
+      fragment Inner on Tier { b }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1", tier: { a: "a 1", b: "b 1" } },
+      },
+      {
+        path: ["item"],
+        label: "middle",
+        data: { title: "title 1", tier: { a: "a 1", b: "b 1" } },
+      },
+      {
+        path: ["item", "tier"],
+        label: "inner",
+        data: { a: "a 1", b: "b 1" },
+      },
+    ],
+  },
+  {
+    names: "such a fragment around the items of a list, once",
+    source: `
+      { item { items { id } ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { items { id ...Inner @defer(label: "inner") } }
+      fragment Inner on Item { title }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: {
+          items: [
+            { id: "1.0", title: "title 1.0" },
+            { id: "1.1", title: "title 1.1" },
+          ],
+        },
+      },
+      {
+        path: ["item", "items", 0],
+        label: "inner",
+        data: { id: "1.0", title: "title 1.0" },
+      },
+      {
+        path: ["item", "items", 1],
+        label: "inner",
+        data: { id: "1.1", title: "title 1.1" },
+      },
+    ],
+  },
+  {
+    names: "such a fragment around one that fails",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title ...Inner @defer(label: "inner") }
+      fragment Inner on Item { strict }
+    `,
+    later: [
+      { path: ["item"], label: "outer", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "inner",
+        data: null,
+        errors: [failure("no strict", ["item", "strict"])],
+      },
+    ],
+    mergesOtherwise: true,
+  },
+  {
     names: "a fragment on a streamed item, with a nested object",
     source: `
       { items(count: 2) @stream(initialCount: 1, label: "s") { title tier { a } ...F @defer(label: "f") } }
@@ -483,6 +577,23 @@ describe("the payloads for Relay after the initial one", () => {
         tier: { a: `a ${index}`, b: `b ${index}` },
       });
     }
+  });
+
+  it("leave out a fragment that graphql does not announce when the result is a copy", async () => {
+    const result = await execute({
+      source: `
+        { item { title ...Outer @defer(label: "outer") } }
+        fragment Outer on Item { title ...Inner @defer(label: "inner") }
+        fragment Inner on Item { summary }
+      `,
+    });
+
+    const labels: unknown[] = [];
+    for await (const { label } of adaptToRelayPayloads({ ...result })) {
+      labels.push(label);
+    }
+
+    expect(labels).toEqual([undefined, "inner"]);
   });
 
   it("leave graphql's initial result as it was", async () => {

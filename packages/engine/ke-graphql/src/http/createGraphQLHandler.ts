@@ -34,6 +34,7 @@ import {
   executeLocal,
   type IncrementalResults,
   isIncrementalResults,
+  mapIncrementalResults,
   mergeIncremental,
 } from "../lib/execution/index.js";
 import {
@@ -568,14 +569,7 @@ export default function createGraphQLHandler(
           : {}),
       } as Payload;
     };
-    const masked: IncrementalResults = {
-      initialResult: maskPayload(results.initialResult),
-      subsequentResults: (async function* () {
-        for await (const payload of results.subsequentResults) {
-          yield maskPayload(payload);
-        }
-      })(),
-    };
+    const masked = mapIncrementalResults(results, maskPayload);
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {

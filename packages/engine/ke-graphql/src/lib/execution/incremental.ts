@@ -14,6 +14,7 @@
 
 import {
   type DocumentNode,
+  type ExecutionArgs,
   type ExecutionResult,
   execute,
   experimentalExecuteIncrementally,
@@ -21,9 +22,11 @@ import {
   type GraphQLSchema,
   parse,
   validate,
+  validateExecutionArgs,
 } from "graphql";
 import { readsStoreData, refusalError, storeRefusal } from "../gate/index.js";
 import type { CompilerContext } from "../shared/index.js";
+import findEnclosingFragments from "./findEnclosingFragments.js";
 import trackDelivered from "./trackDelivered.js";
 import type {
   IncrementalResults,
@@ -59,19 +62,33 @@ export interface ExecuteLocalArgs {
   abortSignal?: AbortSignal;
 }
 
-// The signal each result of executeLocal was executed under, for the functions
-// that read the result afterwards. graphql ends the stream of an aborted
-// execution as it ends a complete one once its rejection was delivered, so the
-// stream alone does not tell a reader that it was cut short.
-const signalByResult = new WeakMap<LocalExecutionResult, AbortSignal>();
+/** What the functions that read a result afterwards know of its execution. */
+interface ExecutionRecord {
+  /**
+   * The signal it was executed under. graphql ends the stream of an aborted
+   * execution as it ends a complete one once its rejection was delivered, so
+   * the stream alone does not tell a reader that it was cut short.
+   */
+  signal?: AbortSignal;
+  /**
+   * The operation of an incremental result. graphql does not announce every
+   * deferred fragment, so the payloads alone do not tell a reader which ones
+   * the operation has.
+   */
+  operation?: Pick<
+    ExecutionArgs,
+    "schema" | "document" | "variableValues" | "operationName"
+  >;
+}
 
-const recordSignal = <Result extends LocalExecutionResult>(
+const recordByResult = new WeakMap<LocalExecutionResult, ExecutionRecord>();
+
+/** Adds to what is recorded for `result`, and returns it. */
+const recordExecution = <Result extends LocalExecutionResult>(
   result: Result,
-  signal: AbortSignal | undefined,
+  record: ExecutionRecord | undefined,
 ): Result => {
-  if (signal) {
-    signalByResult.set(result, signal);
-  }
+  recordByResult.set(result, { ...recordByResult.get(result), ...record });
   return result;
 };
 
@@ -99,7 +116,9 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  *
  * `abortSignal` cancels the execution and nothing before it. The signal is
  * handed to graphql's executor, and remembered for the result, so that
- * `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. How an
+ * `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. The
+ * operation of an incremental result is remembered too, not its context, for
+ * `adaptToRelayPayloads`. How an
  * aborted call settles depends on when the signal aborts, so a caller tests
  * `signal.aborted`, not the error class:
  *
@@ -130,7 +149,7 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
 export const executeLocal = async (
   args: ExecuteLocalArgs,
 ): Promise<LocalExecutionResult> =>
-  recordSignal(await executeGated(args), args.abortSignal);
+  recordExecution(await executeGated(args), { signal: args.abortSignal });
 
 /** `executeLocal`, before the signal is recorded for its result. */
 const executeGated = async (
@@ -155,20 +174,26 @@ const executeGated = async (
       return { errors: invalid };
     }
   }
-  const executionArgs = {
+  const operation = {
     schema: args.schema,
     document,
     variableValues: args.variableValues ?? undefined,
-    contextValue: args.contextValue,
     operationName: args.operationName ?? undefined,
+  };
+  const executionArgs = {
+    ...operation,
+    contextValue: args.contextValue,
     abortSignal: args.abortSignal,
   };
   const run = async (): Promise<LocalExecutionResult> =>
     usesIncrementalDirectives(args.source) ||
     schemaCarriesIncrementalDirectives(args.schema)
-      ? ((await experimentalExecuteIncrementally(
-          executionArgs,
-        )) as LocalExecutionResult)
+      ? recordExecution(
+          (await experimentalExecuteIncrementally(
+            executionArgs,
+          )) as LocalExecutionResult,
+          { operation },
+        )
       : execute(executionArgs);
   // An operation that reads no data runs as it is, without waiting for a
   // lazy store: what it reads is the report or the compiled definitions.
@@ -188,7 +213,7 @@ const executeGated = async (
   if (refusal) {
     return { errors: [refusalError(refusal, args.schema)] };
   }
-  const executed = recordSignal(await run(), args.abortSignal);
+  const executed = recordExecution(await run(), { signal: args.abortSignal });
   return isIncrementalResults(executed)
     ? await mergeIncremental(executed)
     : executed;
@@ -267,13 +292,34 @@ export const mergeIncremental = async (
   }
 
   if (!complete) {
-    signalByResult.get(results)?.throwIfAborted();
+    recordByResult.get(results)?.signal?.throwIfAborted();
   }
 
   return errors.length > 0
     ? ({ data, errors } as ExecutionResult)
     : ({ data } as ExecutionResult);
 };
+
+/**
+ * The same incremental execution with `map` applied to the initial result and
+ * to each later payload. What is recorded for the execution holds for the
+ * returned object too, which a copy made by hand would not have.
+ */
+export const mapIncrementalResults = (
+  results: IncrementalResults,
+  map: <Payload extends object>(payload: Payload) => Payload,
+): IncrementalResults =>
+  recordExecution(
+    {
+      initialResult: map(results.initialResult),
+      subsequentResults: (async function* () {
+        for await (const payload of results.subsequentResults) {
+          yield map(payload);
+        }
+      })(),
+    },
+    recordByResult.get(results),
+  );
 
 // A GraphQLError instance loses its locations, path and extensions when it is
 // cloned or posted to another thread: they are not own enumerable properties.
@@ -306,6 +352,12 @@ const findItemIndex = (
     : last;
 };
 
+const identifyFragment = ({
+  label,
+  path,
+}: Pick<PendingEntry, "label" | "path">): string =>
+  JSON.stringify([label, path]);
+
 const measureDepth = ({ path }: RelayLegacyPayload): number =>
   path?.length ?? 0;
 
@@ -334,8 +386,11 @@ const measureDepth = ({ path }: RelayLegacyPayload): number =>
  * without it. The field is found by the `path` of the error, so an error
  * without one leaves its field in.
  *
- * A fragment whose every field an earlier payload already held gets no payload
- * while other fragments are to come, since graphql does not announce it.
+ * graphql does not announce a fragment whose every field an earlier payload
+ * already held. When such a fragment holds a deferred one that is delivered,
+ * it gets a payload too, just before it: Relay looks for the inner fragment
+ * only in what it read for the outer one. When it holds none, it gets no
+ * payload while other fragments are to come.
  *
  * A payload is never changed after it is yielded. Two payloads can share an
  * object, so a consumer reads them and does not change them.
@@ -350,8 +405,11 @@ const measureDepth = ({ path }: RelayLegacyPayload): number =>
  * aborts: the next read rejects with `signal.reason`, whether the payload it
  * would have yielded was still to come from graphql or already here, and
  * whether the result is plain or incremental. An abort after the last payload
- * changes nothing. The signal belongs to the object `executeLocal` returned; a
- * copy of that object has none.
+ * changes nothing.
+ *
+ * The signal and the operation belong to the object `executeLocal` returned. A
+ * copy of that object has neither, so the payloads of a copy do not stop at an
+ * abort and leave out the fragments that graphql did not announce.
  *
  * @experimental Coupled to graphql v17's 2023 incremental payload
  * format (pending/incremental/completed) — the reason `graphql` is pinned
@@ -360,7 +418,7 @@ const measureDepth = ({ path }: RelayLegacyPayload): number =>
 export async function* adaptToRelayPayloads(
   result: LocalExecutionResult,
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
-  const signal = signalByResult.get(result);
+  const { signal, operation } = recordByResult.get(result) ?? {};
   signal?.throwIfAborted();
   if (!isIncrementalResults(result)) {
     yield {
@@ -376,6 +434,11 @@ export async function* adaptToRelayPayloads(
   }
   const { initialResult, subsequentResults } = result;
   const pendingById = new Map<string, PendingEntry>();
+  const announced = new Set<string>();
+  const announce = (pending: PendingEntry): void => {
+    pendingById.set(pending.id, pending);
+    announced.add(identifyFragment(pending));
+  };
   const errorsById = new Map<string, unknown[]>();
   const delivered = trackDelivered(initialResult.data);
   const withholdFailed = (errors: ReadonlyArray<unknown>): void => {
@@ -385,8 +448,14 @@ export async function* adaptToRelayPayloads(
       }
     }
   };
+  // Fragments that graphql leaves unannounced; see findEnclosingFragments.
+  const validated = operation ? validateExecutionArgs(operation) : [];
+  const findUnannounced = (pending: PendingEntry) =>
+    findEnclosingFragments(validated, pending).filter(
+      (fragment) => !announced.has(identifyFragment(fragment)),
+    );
   for (const pending of initialResult.pending ?? []) {
-    pendingById.set(pending.id, pending);
+    announce(pending);
   }
 
   yield {
@@ -401,7 +470,7 @@ export async function* adaptToRelayPayloads(
   for await (const payload of subsequentResults) {
     const translated: RelayLegacyPayload[] = [];
     for (const pending of payload.pending ?? []) {
-      pendingById.set(pending.id, pending);
+      announce(pending);
     }
     for (const entry of payload.incremental ?? []) {
       const pending = pendingById.get(entry.id);
@@ -451,6 +520,13 @@ export async function* adaptToRelayPayloads(
       // A stream that ends: each of its items had a payload of its own.
       if (data === null && errors.length === 0) {
         continue;
+      }
+      for (const fragment of pending ? findUnannounced(pending) : []) {
+        announced.add(identifyFragment(fragment));
+        translated.push({
+          data: delivered.readObject(fragment.path),
+          ...fragment,
+        });
       }
       translated.push({
         data,

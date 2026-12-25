@@ -20,6 +20,7 @@ import {
   adaptToRelayPayloads,
   executeLocal,
   isIncrementalResults,
+  mapIncrementalResults,
   mergeIncremental,
 } from "./incremental.js";
 import type {
@@ -300,6 +301,50 @@ describe("mergeIncremental (crafted payloads)", () => {
     expect(merged.data?.scalar).toBe("leaf");
     expect(merged.data?.obj).toEqual({ kind: "map" });
     expect(merged.data?.leaf).toBeNull();
+  });
+});
+
+describe("mapIncrementalResults", () => {
+  it("applies the function to the initial result and to each later payload", async () => {
+    const mapped = mapIncrementalResults(
+      makeResults(
+        { data: { node: {} } },
+        { hasNext: true },
+        { completed: [], hasNext: false },
+      ),
+      (payload) => ({ ...payload, seen: true }),
+    );
+
+    const later: unknown[] = [];
+    for await (const payload of mapped.subsequentResults) {
+      later.push(payload);
+    }
+    expect(mapped.initialResult).toEqual({ data: { node: {} }, seen: true });
+    expect(later).toEqual([
+      { hasNext: true, seen: true },
+      { completed: [], hasNext: false, seen: true },
+    ]);
+  });
+
+  it("answers a result that still ends when its execution is aborted", async () => {
+    const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
+    const controller = new AbortController();
+    const execution = await executeLocal({
+      schema: result.schema,
+      source: DEFERRED_QUERY,
+      contextValue: context,
+      abortSignal: controller.signal,
+    });
+    if (!isIncrementalResults(execution)) {
+      throw new Error("the operation did not defer");
+    }
+    const mapped = mapIncrementalResults(execution, (payload) => payload);
+
+    controller.abort();
+
+    await expect(collect(adaptToRelayPayloads(mapped))).rejects.toBe(
+      controller.signal.reason,
+    );
   });
 });
 
