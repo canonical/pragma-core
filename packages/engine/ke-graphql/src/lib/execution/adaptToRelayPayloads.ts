@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { GraphQLError, validateExecutionArgs } from "graphql";
-import { readExecution } from "./executionRecord.js";
+import executionRecord from "./executionRecord.js";
 import findDeferredFragments, {
   type DeferredFragment,
 } from "./findDeferredFragments.js";
@@ -115,7 +115,7 @@ const identifyFragment = ({
 export async function* adaptToRelayPayloads(
   result: LocalExecutionResult,
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
-  const { signal, operation } = readExecution(result);
+  const { signal, operation } = executionRecord.read(result);
   signal?.throwIfAborted();
   if (!isIncrementalResults(result)) {
     yield {

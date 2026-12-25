@@ -21,7 +21,7 @@ import {
 } from "graphql";
 import { readsStoreData, refusalError, storeRefusal } from "../gate/index.js";
 import type { CompilerContext } from "../shared/index.js";
-import { readExecution, recordExecution } from "./executionRecord.js";
+import executionRecord from "./executionRecord.js";
 import type {
   IncrementalResults,
   LocalExecutionResult,
@@ -112,7 +112,7 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
 export const executeLocal = async (
   args: ExecuteLocalArgs,
 ): Promise<LocalExecutionResult> =>
-  recordExecution(await executeGated(args), { signal: args.abortSignal });
+  executionRecord.add(await executeGated(args), { signal: args.abortSignal });
 
 /** `executeLocal`, before the signal is recorded for its result. */
 const executeGated = async (
@@ -151,7 +151,7 @@ const executeGated = async (
   const run = async (): Promise<LocalExecutionResult> =>
     usesIncrementalDirectives(args.source) ||
     schemaCarriesIncrementalDirectives(args.schema)
-      ? recordExecution(
+      ? executionRecord.add(
           (await experimentalExecuteIncrementally(
             executionArgs,
           )) as LocalExecutionResult,
@@ -176,7 +176,9 @@ const executeGated = async (
   if (refusal) {
     return { errors: [refusalError(refusal, args.schema)] };
   }
-  const executed = recordExecution(await run(), { signal: args.abortSignal });
+  const executed = executionRecord.add(await run(), {
+    signal: args.abortSignal,
+  });
   return isIncrementalResults(executed)
     ? await mergeIncremental(executed)
     : executed;
@@ -255,7 +257,7 @@ export const mergeIncremental = async (
   }
 
   if (!complete) {
-    readExecution(results).signal?.throwIfAborted();
+    executionRecord.read(results).signal?.throwIfAborted();
   }
 
   return errors.length > 0
@@ -272,7 +274,7 @@ export const mapIncrementalResults = (
   results: IncrementalResults,
   map: <Payload extends object>(payload: Payload) => Payload,
 ): IncrementalResults =>
-  recordExecution(
+  executionRecord.add(
     {
       initialResult: map(results.initialResult),
       subsequentResults: (async function* () {
@@ -281,5 +283,5 @@ export const mapIncrementalResults = (
         }
       })(),
     },
-    readExecution(results),
+    executionRecord.read(results),
   );
