@@ -73,18 +73,14 @@ describe("trackDelivered", () => {
     expect(delivered.readObject(["node"])?.scalar).toBe(scalar);
   });
 
-  it("keeps a field whose response key is __proto__", () => {
-    const node = Object.assign(Object.create(null), { title: "T" });
-    Object.defineProperty(node, "__proto__", {
-      value: "alias",
-      enumerable: true,
-    });
-    const delivered = trackDelivered({ node });
+  it("adds a field whose response key is __proto__ to a plain object", () => {
+    const fields = JSON.parse(`{ "__proto__": "alias" }`);
+    const delivered = trackDelivered({ node: { title: "T" } });
 
-    delivered.addFields(["node"], { summary: "S" });
+    delivered.addFields(["node"], fields);
 
     const read = delivered.readObject(["node"]);
-    expect(Object.keys(read ?? {})).toEqual(["title", "__proto__", "summary"]);
+    expect(Object.keys(read ?? {})).toEqual(["title", "__proto__"]);
   });
 
   it("answers the index of the first item appended, after those already there", () => {

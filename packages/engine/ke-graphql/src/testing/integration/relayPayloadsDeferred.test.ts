@@ -27,7 +27,7 @@ const SDL = `
   directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
   directive @stream(if: Boolean! = true, label: String, initialCount: Int! = 0) on FIELD
   interface Titled { title: String }
-  type Tier { a: String b: String strict: String! }
+  type Tier { a: String b: String broken: String strict: String! }
   type Item implements Titled {
     id: ID
     title: String
@@ -57,7 +57,12 @@ const createItem = (
   title: `title ${id}`,
   summary: async () => `summary ${id}`,
   slow: async () => `slow ${id}`,
-  tier: { a: `a ${id}`, b: async () => `b ${id}`, strict: fail("no tier") },
+  tier: {
+    a: `a ${id}`,
+    b: async () => `b ${id}`,
+    broken: fail("no broken"),
+    strict: fail("no tier"),
+  },
   items: () => [createItem(`${id}.0`), createItem(`${id}.1`)],
   bad: fail("no bad"),
   strict: fail("no strict"),
@@ -116,7 +121,7 @@ const collectPayloads = async (
 };
 
 /** An error as a payload carries it, whatever its locations. */
-const failure = (message: string, path: Array<string | number>) => ({
+const createFailure = (message: string, path: Array<string | number>) => ({
   message,
   path,
   locations: expect.any(Array),
@@ -504,7 +509,7 @@ const CASES: Case[] = [
         path: ["item"],
         label: "inner",
         data: null,
-        errors: [failure("no strict", ["item", "strict"])],
+        errors: [createFailure("no strict", ["item", "strict"])],
       },
     ],
     mergesOtherwise: true,
@@ -607,6 +612,20 @@ const CASES: Case[] = [
     ],
   },
   {
+    names: "a field asked for under the alias __proto__",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { __proto__: summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: JSON.parse(`{ "title": "title 1", "__proto__": "summary 1" }`),
+      },
+    ],
+  },
+  {
     names: "a fragment that fails",
     source: `
       { item { title ...F @defer(label: "f") } }
@@ -617,7 +636,7 @@ const CASES: Case[] = [
         path: ["item"],
         label: "f",
         data: null,
-        errors: [failure("no strict", ["item", "strict"])],
+        errors: [createFailure("no strict", ["item", "strict"])],
       },
     ],
     mergesOtherwise: true,
@@ -633,9 +652,49 @@ const CASES: Case[] = [
         path: ["item"],
         label: "f",
         data: { title: "title 1", bad: null, summary: "summary 1" },
-        errors: [failure("no bad", ["item", "bad"])],
+        errors: [createFailure("no bad", ["item", "bad"])],
       },
     ],
+  },
+  {
+    names: "every error of a fragment that graphql gives in several entries",
+    source: `
+      { item { title tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { bad tier { broken } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", tier: { a: "a 1", broken: null }, bad: null },
+        errors: [
+          createFailure("no broken", ["item", "tier", "broken"]),
+          createFailure("no bad", ["item", "bad"]),
+        ],
+      },
+    ],
+  },
+  {
+    names: "a field that failed in one fragment, which the next leaves out",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { bad ...G @defer(label: "g") }
+      fragment G on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", bad: null },
+        errors: [createFailure("no bad", ["item", "bad"])],
+      },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+    withholds: "bad",
   },
   {
     names: "a field that failed in the query, which the fragment leaves out",
@@ -698,7 +757,7 @@ const CASES: Case[] = [
         path: ["items", 0],
         label: "s",
         data: { title: "title 0", bad: null },
-        errors: [failure("no bad", ["items", 0, "bad"])],
+        errors: [createFailure("no bad", ["items", 0, "bad"])],
       },
       {
         path: ["items", 0],
