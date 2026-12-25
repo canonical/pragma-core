@@ -1,9 +1,11 @@
 /**
- * Self-contained TTL fixtures for the compiler/pipeline/execution tests
- * Each constant is a complete document — TBox + ABox together —
+ * Self-contained fixtures for the compiler/pipeline/execution tests
+ * Each TTL constant is a complete document — TBox + ABox together —
  * that exercises one specific compiler behavior, kept minimal by design;
- * `PREFIXES` is the prefix map the fixture stores share. They live in one
- * file so a test can pull whichever scenario it needs from a single import.
+ * `PREFIXES` is the prefix map the fixture stores share. `DEFERRED_CASES` is
+ * the table of deferred operations with the payloads Relay must get for them.
+ * They live in one file so a test can pull whichever scenario it needs from a
+ * single import.
  * Internal test data only: excluded from the build, never shipped in dist.
  */
 
@@ -562,3 +564,698 @@ export const DOCUMENTS_DEFERRED_QUERY = `{
 
 /** How many entities `DOCUMENTS_DEFERRED_QUERY` loads for its initial result. */
 export const DOCUMENTS_INITIAL_LOADS = 3;
+
+/** A payload of a deferred fragment or of a streamed item. */
+interface DeferredCasePayload {
+  path: Array<string | number>;
+  label?: string;
+  data: Record<string, unknown> | null;
+  errors?: Array<{ message: string; path: Array<string | number> }>;
+}
+
+/** An operation, and what Relay must get for it. */
+interface DeferredCase {
+  names: string;
+  source: string;
+  variableValues?: Record<string, unknown>;
+  /**
+   * The payloads after the initial one, without the locations of their errors
+   * and without the mark of the last one.
+   */
+  later: DeferredCasePayload[];
+  /** A failure that empties more when the fields are not deferred. */
+  mergesOtherwise?: boolean;
+  /** The field that failed before and is not given again. */
+  withholds?: string;
+}
+
+/**
+ * Operations with `@defer` and `@stream`, each with the payloads Relay must
+ * get for it, over the schema of the test that reads them: an item whose
+ * fields hold their own name and the item's id, and whose `bad`, `strict` and
+ * `broken` fail.
+ */
+export const DEFERRED_CASES: DeferredCase[] = [
+  {
+    names: "a key that the query and the fragment both ask for",
+    source: `
+      { entry { __typename ... on Titled { __isTitled: __typename title } ...F @defer(label: "f") } }
+      fragment F on Entry { ... on Titled { __isTitled: __typename } ... on Item { summary } }
+    `,
+    later: [
+      {
+        path: ["entry"],
+        label: "f",
+        data: {
+          __typename: "Item",
+          __isTitled: "Item",
+          title: "title 1",
+          summary: "summary 1",
+        },
+      },
+    ],
+  },
+  {
+    names: "a nested object that the query and the fragment share",
+    source: `
+      { item { tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { tier { a b } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { tier: { a: "a 1", b: "b 1" } },
+      },
+    ],
+  },
+  {
+    names: "a list whose items the query and the fragment share",
+    source: `
+      { item { items { title } ...F @defer(label: "f") } }
+      fragment F on Item { summary items { title summary tier { b } } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: {
+          summary: "summary 1",
+          items: [
+            {
+              title: "title 1.0",
+              summary: "summary 1.0",
+              tier: { b: "b 1.0" },
+            },
+            {
+              title: "title 1.1",
+              summary: "summary 1.1",
+              tier: { b: "b 1.1" },
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    names: "a fragment on the root",
+    source: `
+      { item { title } ...F @defer(label: "f") }
+      fragment F on Query { item { title summary } items(count: 1) { id } }
+    `,
+    later: [
+      {
+        path: [],
+        label: "f",
+        data: {
+          item: { title: "title 1", summary: "summary 1" },
+          items: [{ id: "0" }],
+        },
+      },
+    ],
+  },
+  {
+    names: "a deferred fragment inside another",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title summary ...Inner @defer(label: "inner") }
+      fragment Inner on Item { summary slow }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", summary: "summary 1", slow: "slow 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment that adds nothing but the deferred one inside it",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title ...Inner @defer(label: "inner") }
+      fragment Inner on Item { summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1" },
+      },
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "two such fragments, one inside the other, on two objects",
+    source: `
+      { item { title tier { a } ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title ...Middle @defer(label: "middle") }
+      fragment Middle on Item { tier { a ...Inner @defer(label: "inner") } }
+      fragment Inner on Tier { b }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["item"],
+        label: "middle",
+        data: { title: "title 1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["item", "tier"],
+        label: "inner",
+        data: { a: "a 1", b: "b 1" },
+      },
+    ],
+  },
+  {
+    names: "such a fragment around the items of a list, once",
+    source: `
+      { item { items { id } ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { items { id ...Inner @defer(label: "inner") } }
+      fragment Inner on Item { title }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { items: [{ id: "1.0" }, { id: "1.1" }] },
+      },
+      {
+        path: ["item", "items", 0],
+        label: "inner",
+        data: { id: "1.0", title: "title 1.0" },
+      },
+      {
+        path: ["item", "items", 1],
+        label: "inner",
+        data: { id: "1.1", title: "title 1.1" },
+      },
+    ],
+  },
+  {
+    names: "such a fragment on each item of a list",
+    source: `
+      { items(count: 2) { id ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { id ...Inner @defer(label: "inner") }
+      fragment Inner on Item { summary }
+    `,
+    later: [
+      { path: ["items", 0], label: "outer", data: { id: "0" } },
+      { path: ["items", 1], label: "outer", data: { id: "1" } },
+      {
+        path: ["items", 0],
+        label: "inner",
+        data: { id: "0", summary: "summary 0" },
+      },
+      {
+        path: ["items", 1],
+        label: "inner",
+        data: { id: "1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment that adds nothing and holds no deferred one, at once",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { title }
+      fragment G on Item { summary }
+    `,
+    later: [
+      { path: ["item"], label: "f", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "such a fragment reached through two others, once",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") ...H @defer(label: "h") } }
+      fragment F on Item { ...Shared }
+      fragment G on Item { ...Shared }
+      fragment Shared on Item { ... @defer(label: "inner") { title } }
+      fragment H on Item { summary }
+    `,
+    later: [
+      { path: ["item"], label: "f", data: { title: "title 1" } },
+      { path: ["item"], label: "inner", data: { title: "title 1" } },
+      { path: ["item"], label: "g", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "h",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "such a fragment without a label",
+    source: `
+      { item { title ... @defer { title } ...G @defer(label: "g") } }
+      fragment G on Item { summary }
+    `,
+    later: [
+      { path: ["item"], data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment that adds nothing to the deferred one around it",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { summary ...Inner @defer(label: "inner") }
+      fragment Inner on Item { title summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    // graphql announces C only when B is delivered. That the deferred fragment
+    // inside Shared is delivered before says nothing of C.
+    names: "a fragment around one that was delivered before, once and whole",
+    source: `
+      { item { title ...Shared ...B @defer(label: "b") } }
+      fragment Shared on Item { id ...Inner @defer(label: "inner") }
+      fragment Inner on Item { tier { a } }
+      fragment B on Item { summary ...C @defer(label: "c") }
+      fragment C on Item { ... on Titled { __isTitled: __typename } slow ...Shared }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", id: "1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["item"],
+        label: "b",
+        data: {
+          title: "title 1",
+          id: "1",
+          tier: { a: "a 1" },
+          summary: "summary 1",
+        },
+      },
+      {
+        path: ["item"],
+        label: "c",
+        data: {
+          title: "title 1",
+          id: "1",
+          tier: { a: "a 1" },
+          summary: "summary 1",
+          __isTitled: "Item",
+          slow: "slow 1",
+        },
+      },
+    ],
+  },
+  {
+    names: "three fragments, each inside the one before",
+    source: `
+      { item { id ...A @defer(label: "a") } }
+      fragment A on Item { title ...B @defer(label: "b") }
+      fragment B on Item { summary ...C @defer(label: "c") }
+      fragment C on Item { slow }
+    `,
+    later: [
+      { path: ["item"], label: "a", data: { id: "1", title: "title 1" } },
+      {
+        path: ["item"],
+        label: "b",
+        data: { id: "1", title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "c",
+        data: {
+          id: "1",
+          title: "title 1",
+          summary: "summary 1",
+          slow: "slow 1",
+        },
+      },
+    ],
+  },
+  {
+    names: "a fragment on a field that the query asks for twice",
+    source: `
+      { item { ...A @defer(label: "a") } item { title } }
+      fragment A on Item { title ...B @defer(label: "b") }
+      fragment B on Item { summary }
+    `,
+    later: [
+      { path: ["item"], label: "a", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "b",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment that adds nothing to a streamed item",
+    source: `
+      { items(count: 2) @stream(initialCount: 1, label: "s") { id ...F @defer(label: "f") } }
+      fragment F on Item { id }
+    `,
+    later: [
+      { path: ["items", 0], label: "f", data: { id: "0" } },
+      { path: ["items", 1], label: "s", data: { id: "1" } },
+      { path: ["items", 1], label: "f", data: { id: "1" } },
+    ],
+  },
+  {
+    names: "such a fragment on the items of a stream inside another",
+    source: `
+      { item { id ...F @defer(label: "f") } }
+      fragment F on Item { items @stream(initialCount: 1, label: "s") { id ...G @defer(label: "g") } }
+      fragment G on Item { id }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { id: "1", items: [{ id: "1.0" }] },
+      },
+      { path: ["item", "items", 0], label: "g", data: { id: "1.0" } },
+      { path: ["item", "items", 1], label: "s", data: { id: "1.1" } },
+      { path: ["item", "items", 1], label: "g", data: { id: "1.1" } },
+    ],
+  },
+  {
+    names: "such a fragment around one that fails",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title ...Inner @defer(label: "inner") }
+      fragment Inner on Item { strict }
+    `,
+    later: [
+      { path: ["item"], label: "outer", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "inner",
+        data: null,
+        errors: [{ message: "no strict", path: ["item", "strict"] }],
+      },
+    ],
+    mergesOtherwise: true,
+  },
+  {
+    names: "a fragment on a streamed item, with a nested object",
+    source: `
+      { items(count: 2) @stream(initialCount: 1, label: "s") { title tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { title tier { a b } }
+    `,
+    later: [
+      {
+        path: ["items", 1],
+        label: "s",
+        data: { title: "title 1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["items", 0],
+        label: "f",
+        data: { title: "title 0", tier: { a: "a 0", b: "b 0" } },
+      },
+      {
+        path: ["items", 1],
+        label: "f",
+        data: { title: "title 1", tier: { a: "a 1", b: "b 1" } },
+      },
+    ],
+  },
+  {
+    names: "a stream inside a deferred fragment, counted from its own items",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { items @stream(initialCount: 1, label: "s") { title } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", items: [{ title: "title 1.0" }] },
+      },
+      { path: ["item", "items", 1], label: "s", data: { title: "title 1.1" } },
+    ],
+  },
+  {
+    names: "two fragments that share a field, each with its own label",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { summary }
+      fragment G on Item { summary tier { a } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1", tier: { a: "a 1" } },
+      },
+    ],
+  },
+  {
+    names: "two fragments that ask for the same fields",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { summary }
+      fragment G on Item { summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a field asked for under several aliases",
+    source: `
+      { item { one: title nest: tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { one: title two: title nest: tier { a z: b } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: {
+          one: "title 1",
+          two: "title 1",
+          nest: { a: "a 1", z: "b 1" },
+        },
+      },
+    ],
+  },
+  {
+    names: "a field asked for under the alias __proto__",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { __proto__: summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: JSON.parse(`{ "title": "title 1", "__proto__": "summary 1" }`),
+      },
+    ],
+  },
+  {
+    names: "a fragment that fails",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { summary strict }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: null,
+        errors: [{ message: "no strict", path: ["item", "strict"] }],
+      },
+    ],
+    mergesOtherwise: true,
+  },
+  {
+    names: "a fragment with a field that fails and can be null",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", bad: null, summary: "summary 1" },
+        errors: [{ message: "no bad", path: ["item", "bad"] }],
+      },
+    ],
+  },
+  {
+    names: "every error of a fragment that graphql gives in several entries",
+    source: `
+      { item { title tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { bad tier { broken } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", tier: { a: "a 1", broken: null }, bad: null },
+        errors: [
+          { message: "no broken", path: ["item", "tier", "broken"] },
+          { message: "no bad", path: ["item", "bad"] },
+        ],
+      },
+    ],
+  },
+  {
+    names: "a field that failed in one fragment, which the next leaves out",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { bad ...G @defer(label: "g") }
+      fragment G on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", bad: null },
+        errors: [{ message: "no bad", path: ["item", "bad"] }],
+      },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+    withholds: "bad",
+  },
+  {
+    names: "a field that failed in the query, which the fragment leaves out",
+    source: `
+      { item { title bad ...F @defer(label: "f") } }
+      fragment F on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+    withholds: "bad",
+  },
+  {
+    names: "an object that a failure inside it emptied, left out as well",
+    source: `
+      { item { title tier { a strict } ...F @defer(label: "f") } }
+      fragment F on Item { tier { a } summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+    withholds: "tier",
+  },
+  {
+    names: "a field that failed in the items of a list",
+    source: `
+      { items(count: 2) { title bad } ...F @defer(label: "f") }
+      fragment F on Query { items(count: 2) { bad summary } }
+    `,
+    later: [
+      {
+        path: [],
+        label: "f",
+        data: {
+          items: [
+            { title: "title 0", summary: "summary 0" },
+            { title: "title 1", summary: "summary 1" },
+          ],
+        },
+      },
+    ],
+    withholds: "bad",
+  },
+  {
+    names: "a field that failed in a streamed item",
+    source: `
+      { items(count: 1) @stream(label: "s") { title bad ...F @defer(label: "f") } }
+      fragment F on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["items", 0],
+        label: "s",
+        data: { title: "title 0", bad: null },
+        errors: [{ message: "no bad", path: ["items", 0, "bad"] }],
+      },
+      {
+        path: ["items", 0],
+        label: "f",
+        data: { title: "title 0", summary: "summary 0" },
+      },
+    ],
+    withholds: "bad",
+  },
+  {
+    names: "a fragment whose condition holds",
+    source: `
+      query ($on: Boolean!) { item { title ...F @defer(if: $on, label: "f") } }
+      fragment F on Item { summary }
+    `,
+    variableValues: { on: true },
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+];
