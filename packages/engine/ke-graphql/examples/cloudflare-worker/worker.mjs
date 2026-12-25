@@ -19,9 +19,10 @@ import wasm from "./oxigraph.wasm";
 
 const result = compileFromExtraction(artifact, { loaderCache: "process" });
 
-// The store is started by the first request. Not started here, in the global scope: Workers refuse random values outside
-// a request, and Oxigraph draws one to load a blank node, so a graph that holds
-// any (an inline SHACL property shape, an OWL list) would fail to load.
+// The store is started by the first request. Not started here, in the global
+// scope: Workers refuse random values outside a request, and Oxigraph draws one
+// to load a blank node, so a graph that holds any (an inline SHACL property
+// shape, an OWL list) would fail to load.
 let store;
 const startStore = () => {
   store ??= startEngine(wasm).then((engine) =>
