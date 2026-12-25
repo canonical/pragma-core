@@ -293,7 +293,8 @@ export interface CompilerResult {
    * Fresh DataLoaders per call ("request" mode) or shared caches
    * ("process" mode, over a store that is not a Promise). Accepts a Promise
    * for lazy-store boots: TBox queries answer before the store resolves,
-   * but for a class's labels; those and the ABox loaders await it.
+   * but for a class's `label`, `_meta` and `instances`; those and the ABox
+   * loaders await it.
    */
   createContext(store: Store | Promise<Store>): CompilerContext;
   /** Drop the shared caches ("process" mode); no-op otherwise. */

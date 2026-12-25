@@ -741,7 +741,7 @@ export default async function extract(
   }
 
   // ── Annotation assertions (acceptanceCriteria/completionGuidance).
-  //    Extracted so the TBox schema is fully store-free at request time. ──
+  //    Extracted so that reading one asks nothing of the store. ──
   const annotations = new Map<string, Map<string, string>>();
   const annotationProps = [...propertyMap.values()]
     .filter((prop) => prop.kind === "annotation")

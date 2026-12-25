@@ -347,7 +347,7 @@ Every TBox list is a connection paged by `first` and `after` (`Ontology.classes`
 
 `slots.description` answers `{ text, mentions }`. `mentions` lists the nodes the text links to: Markdown inline links (`[words](target)`, `[words](<target>)`, images included) and autolinks (`<prefix:local>`), whose target, as written or percent-decoded, is an IRI `node(id:)` resolves or a compact name of the namespace inventory. Only the first 100 links are read; each node comes once, in the order of its first link; a bare IRI or a name in running prose is not a link, so no mention is guessed.
 
-This is what powers documentation UIs: "which fields *should* this entity have, which are required, what does good look like" — asked of the schema itself, in the same query as the data. The reflective surface reads the compiler's frozen IR, **not the store** — definitions, cardinality, sub/superclasses, `isAbstract`, even `instanceCount` (a Pass 1 statistic) — so ontology browsing answers before the TTL finishes parsing, and it can't disagree with the schema's own shape because both came from the same compilation. Two things need a live store. A class's labels (`OntologyClass.label`, a class's `_meta.title` and `_meta.label`, and the `category` slot) are read from it in every language, since the IR keeps one label per class. `OntologyClass.instances` hands back real entities, so it goes through the same loaders as any data field.
+This is what powers documentation UIs: "which fields *should* this entity have, which are required, what does good look like" — asked of the schema itself, in the same query as the data. The reflective surface reads the compiler's frozen IR, **not the store** — definitions, cardinality, sub/superclasses, `isAbstract`, even `instanceCount` (a Pass 1 statistic) — so ontology browsing answers before the TTL finishes parsing, and it can't disagree with the schema's own shape because both came from the same compilation. Two things need a live store. A class's labels are read from it in every language, since the IR keeps one label per class: `OntologyClass.label` waits for them, and so does a class's `_meta` as a whole, whichever of its fields is asked. `OntologyClass.instances` hands back real entities, so it goes through the same loaders as any data field.
 
 ## Diagnostics
 
@@ -632,7 +632,8 @@ import { compileFromExtraction } from "@canonical/ke-graphql";
 
 const result = compileFromExtraction(artifactJson);
 // The store is made meanwhile, and not awaited: TBox queries answer now, but
-// for the labels of classes; those and data queries await the store.
+// for a class's `label`, `_meta` and `instances`; those and data queries await
+// the store.
 const storeReady = loadEngine().then((engine) =>
   createStore({ engine, sources, prefixes }),
 );
@@ -653,7 +654,7 @@ Measured by the committed benchmark (`bun run bench`, 250-entity graph):
 | Live compile (Pass 1 + passes 2–7 + validate) | ~50–110 ms |
 | Detail page / `node()` with `loaderCache: "process"` | **~0.3 ms** |
 | Listing `first: 24` | **~0.7 ms** warm — pagination runs on the URI list; only the page hydrates |
-| TBox / ontology browsing | ~0.1 ms — store-free, but for the labels of classes |
+| TBox / ontology browsing | ~0.1 ms — store-free, but for a class's `label`, `_meta` and `instances` |
 
 `loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. Only a context made over the store itself shares them: one made over a promise of a store (`createContext(storeReady)`) has caches of its own, whatever the option says, so pass the store once it is made. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
 

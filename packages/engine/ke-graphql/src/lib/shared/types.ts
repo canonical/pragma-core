@@ -688,9 +688,9 @@ export interface CompilerContext {
   namespaces: ReadonlyMap<string, NamespaceInfo>;
   /**
    * The ke store (escape hatch for extensions). May be a Promise for
-   * lazy-store boots: ABox loaders await it, and so do a class's labels
-   * (`OntologyClass.label`, a class's `_meta.title`/`label`, the `category`
-   * slot); every other TBox field reads the frozen IR and never touches it.
+   * lazy-store boots: ABox loaders await it, and so do `OntologyClass.label`
+   * and a class's whole `_meta`, which need the class's labels; the other
+   * fields that describe the ontology read the frozen IR and never touch it.
    */
   store: Store | Promise<Store>;
   /** Resolver-time warning channel (e.g. literal coercion failures). */
