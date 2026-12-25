@@ -1,0 +1,564 @@
+// =============================================================================
+// What each deferred fragment gives Relay, through graphql's own incremental
+// execution: one payload at the fragment's path, with every field the fragment
+// asks for, in the order in which graphql finishes them. Relay reads a payload
+// on its own, so a field that an earlier payload carried must be in it again.
+// =============================================================================
+
+import { buildSchema, type GraphQLSchema, parse } from "graphql";
+import { describe, expect, it } from "vitest";
+import {
+  adaptToRelayPayloads,
+  type ExecuteLocalArgs,
+  executeLocal,
+  isIncrementalResults,
+  mergeIncremental,
+  type RelayLegacyPayload,
+} from "../../lib/execution/index.js";
+import type { CompilerContext } from "../../lib/shared/index.js";
+import { assertPresent } from "../index.js";
+
+const SDL = `
+  directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
+  directive @stream(if: Boolean! = true, label: String, initialCount: Int! = 0) on FIELD
+  interface Titled { title: String }
+  type Tier { a: String b: String strict: String! }
+  type Item implements Titled {
+    id: ID
+    title: String
+    summary: String
+    slow: String
+    tier: Tier
+    items: [Item]
+    bad: String
+    strict: String!
+  }
+  union Entry = Item
+  type Query { item: Item entry: Entry items(count: Int = 3): [Item] }
+`;
+
+const fail = (message: string) => () => {
+  throw new Error(message);
+};
+
+/** An item: its summary and its tier's `b` settle later than the rest. */
+const createItem = (
+  id: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  __typename: "Item",
+  id,
+  title: `title ${id}`,
+  summary: async () => `summary ${id}`,
+  slow: async () => `slow ${id}`,
+  tier: { a: `a ${id}`, b: async () => `b ${id}`, strict: fail("no tier") },
+  items: () => [createItem(`${id}.0`), createItem(`${id}.1`)],
+  bad: fail("no bad"),
+  strict: fail("no strict"),
+  ...overrides,
+});
+
+const createSchema = (
+  overrides: Record<string, unknown> = {},
+): GraphQLSchema => {
+  const schema = buildSchema(SDL);
+  const fields = schema.getQueryType()?.getFields();
+  assertPresent(fields, "the fields of Query");
+  assertPresent(fields.item, "Query.item");
+  assertPresent(fields.entry, "Query.entry");
+  assertPresent(fields.items, "Query.items");
+  fields.item.resolve = () => createItem("1", overrides);
+  fields.entry.resolve = () => createItem("1", overrides);
+  fields.items.resolve = (_source, { count }) =>
+    Array.from({ length: count }, (_, index) =>
+      createItem(String(index), overrides),
+    );
+  return schema;
+};
+
+const execute = (args: Partial<ExecuteLocalArgs> & { source: string }) =>
+  executeLocal({
+    schema: createSchema(),
+    contextValue: {} as CompilerContext,
+    ...args,
+  });
+
+const freezeDeep = (value: unknown): void => {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(freezeDeep);
+  }
+};
+
+/**
+ * Every payload the operation yields. Each is frozen as it arrives, and
+ * compared at the end with a clone made then: a payload that is changed once
+ * it was handed out fails the test that reads it.
+ */
+const collectPayloads = async (
+  args: Partial<ExecuteLocalArgs> & { source: string },
+): Promise<RelayLegacyPayload[]> => {
+  const payloads: RelayLegacyPayload[] = [];
+  const clones: RelayLegacyPayload[] = [];
+  for await (const payload of adaptToRelayPayloads(await execute(args))) {
+    freezeDeep(payload);
+    payloads.push(payload);
+    clones.push(structuredClone(payload));
+  }
+  expect(payloads).toEqual(clones);
+  return payloads;
+};
+
+/** An error as a payload carries it, whatever its locations. */
+const failure = (message: string, path: Array<string | number>) => ({
+  message,
+  path,
+  locations: expect.any(Array),
+});
+
+interface Case {
+  names: string;
+  source: string;
+  variableValues?: Record<string, unknown>;
+  /** The payloads after the initial one; the last one is marked final. */
+  later: RelayLegacyPayload[];
+  /** A failure that empties more when the fields are not deferred. */
+  mergesOtherwise?: boolean;
+}
+
+const CASES: Case[] = [
+  {
+    names: "a key that the query and the fragment both ask for",
+    source: `
+      { entry { __typename ... on Titled { __isTitled: __typename title } ...F @defer(label: "f") } }
+      fragment F on Entry { ... on Titled { __isTitled: __typename } ... on Item { summary } }
+    `,
+    later: [
+      {
+        path: ["entry"],
+        label: "f",
+        data: {
+          __typename: "Item",
+          __isTitled: "Item",
+          title: "title 1",
+          summary: "summary 1",
+        },
+      },
+    ],
+  },
+  {
+    names: "a nested object that the query and the fragment share",
+    source: `
+      { item { tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { tier { a b } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { tier: { a: "a 1", b: "b 1" } },
+      },
+    ],
+  },
+  {
+    names: "a list whose items the query and the fragment share",
+    source: `
+      { item { items { title } ...F @defer(label: "f") } }
+      fragment F on Item { summary items { title summary tier { b } } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: {
+          summary: "summary 1",
+          items: [
+            {
+              title: "title 1.0",
+              summary: "summary 1.0",
+              tier: { b: "b 1.0" },
+            },
+            {
+              title: "title 1.1",
+              summary: "summary 1.1",
+              tier: { b: "b 1.1" },
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    names: "a fragment on the root",
+    source: `
+      { item { title } ...F @defer(label: "f") }
+      fragment F on Query { item { title summary } items(count: 1) { id } }
+    `,
+    later: [
+      {
+        path: [],
+        label: "f",
+        data: {
+          item: { title: "title 1", summary: "summary 1" },
+          items: [{ id: "0" }],
+        },
+      },
+    ],
+  },
+  {
+    names: "a deferred fragment inside another",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { title summary ...Inner @defer(label: "inner") }
+      fragment Inner on Item { summary slow }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", summary: "summary 1", slow: "slow 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment on a streamed item, with a nested object",
+    source: `
+      { items(count: 2) @stream(initialCount: 1, label: "s") { title tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { title tier { a b } }
+    `,
+    later: [
+      {
+        path: ["items", 1],
+        label: "s",
+        data: { title: "title 1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["items", 0],
+        label: "f",
+        data: { title: "title 0", tier: { a: "a 0", b: "b 0" } },
+      },
+      {
+        path: ["items", 1],
+        label: "f",
+        data: { title: "title 1", tier: { a: "a 1", b: "b 1" } },
+      },
+    ],
+  },
+  {
+    names: "a stream inside a deferred fragment, counted from its own items",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { items @stream(initialCount: 1, label: "s") { title } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", items: [{ title: "title 1.0" }] },
+      },
+      { path: ["item", "items", 1], label: "s", data: { title: "title 1.1" } },
+    ],
+  },
+  {
+    names: "two fragments that share a field, each with its own label",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { summary }
+      fragment G on Item { summary tier { a } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1", tier: { a: "a 1" } },
+      },
+    ],
+  },
+  {
+    names: "two fragments that ask for the same fields",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { summary }
+      fragment G on Item { summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a field asked for under several aliases",
+    source: `
+      { item { one: title nest: tier { a } ...F @defer(label: "f") } }
+      fragment F on Item { one: title two: title nest: tier { a z: b } }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: {
+          one: "title 1",
+          two: "title 1",
+          nest: { a: "a 1", z: "b 1" },
+        },
+      },
+    ],
+  },
+  {
+    names: "a fragment that fails",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { summary strict }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: null,
+        errors: [failure("no strict", ["item", "strict"])],
+      },
+    ],
+    mergesOtherwise: true,
+  },
+  {
+    names: "a fragment with a field that fails and can be null",
+    source: `
+      { item { title ...F @defer(label: "f") } }
+      fragment F on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", bad: null, summary: "summary 1" },
+        errors: [failure("no bad", ["item", "bad"])],
+      },
+    ],
+  },
+  {
+    names: "a field that failed in the query, which the fragment leaves out",
+    source: `
+      { item { title bad ...F @defer(label: "f") } }
+      fragment F on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "an object that a failure inside it emptied, left out as well",
+    source: `
+      { item { title tier { a strict } ...F @defer(label: "f") } }
+      fragment F on Item { tier { a } summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a field that failed in the items of a list",
+    source: `
+      { items(count: 2) { title bad } ...F @defer(label: "f") }
+      fragment F on Query { items(count: 2) { bad summary } }
+    `,
+    later: [
+      {
+        path: [],
+        label: "f",
+        data: {
+          items: [
+            { title: "title 0", summary: "summary 0" },
+            { title: "title 1", summary: "summary 1" },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    names: "a field that failed in a streamed item",
+    source: `
+      { items(count: 1) @stream(label: "s") { title bad ...F @defer(label: "f") } }
+      fragment F on Item { bad summary }
+    `,
+    later: [
+      {
+        path: ["items", 0],
+        label: "s",
+        data: { title: "title 0", bad: null },
+        errors: [failure("no bad", ["items", 0, "bad"])],
+      },
+      {
+        path: ["items", 0],
+        label: "f",
+        data: { title: "title 0", summary: "summary 0" },
+      },
+    ],
+  },
+  {
+    names: "a fragment whose condition holds",
+    source: `
+      query ($on: Boolean!) { item { title ...F @defer(if: $on, label: "f") } }
+      fragment F on Item { summary }
+    `,
+    variableValues: { on: true },
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+];
+
+describe("the payloads for Relay after the initial one", () => {
+  it.each(CASES)("hold $names", async ({ source, variableValues, later }) => {
+    const payloads = await collectPayloads({ source, variableValues });
+
+    const expected = later.map((payload, index) =>
+      index === later.length - 1
+        ? { ...payload, extensions: { is_final: true } }
+        : payload,
+    );
+    expect(payloads.slice(1)).toEqual(expected);
+  });
+
+  it("are none for a fragment whose condition does not hold", async () => {
+    const payloads = await collectPayloads({
+      source: `
+        query ($on: Boolean!) { item { title ...F @defer(if: $on, label: "f") } }
+        fragment F on Item { summary }
+      `,
+      variableValues: { on: false },
+    });
+
+    expect(payloads).toEqual([
+      {
+        data: { item: { title: "title 1", summary: "summary 1" } },
+        extensions: { is_final: true },
+      },
+    ]);
+  });
+
+  it("are one for each of 100 deferred items, which holds that item alone", async () => {
+    const payloads = await collectPayloads({
+      source: `
+        { items(count: 100) { id tier { a } ...F @defer(label: "f") } }
+        fragment F on Item { summary tier { b } }
+      `,
+    });
+
+    expect(payloads).toHaveLength(101);
+    for (const [index, payload] of payloads.slice(1).entries()) {
+      expect(payload.path).toEqual(["items", index]);
+      expect(payload.data).toEqual({
+        id: `${index}`,
+        summary: `summary ${index}`,
+        tier: { a: `a ${index}`, b: `b ${index}` },
+      });
+    }
+  });
+
+  it("leave graphql's initial result as it was", async () => {
+    const result = await execute({
+      source: `
+        { item { title tier { a } ...F @defer(label: "f") } }
+        fragment F on Item { summary tier { b } }
+      `,
+    });
+    if (!isIncrementalResults(result)) {
+      throw new Error("the operation did not defer");
+    }
+    const before = structuredClone(result.initialResult);
+
+    for await (const _payload of adaptToRelayPayloads(result)) {
+      // Read to the end.
+    }
+
+    expect(result.initialResult).toEqual(before);
+  });
+});
+
+describe("the order of the payloads for Relay", () => {
+  const source = `
+    { item { title ...Slow @defer(label: "slow") ...Fast @defer(label: "fast") } }
+    fragment Slow on Item { slow }
+    fragment Fast on Item { summary }
+  `;
+
+  it("does not hold the initial payload, nor a finished fragment, for one that is still to come", async () => {
+    const slow = Promise.withResolvers<string>();
+    const payloads = adaptToRelayPayloads(
+      await execute({
+        source,
+        schema: createSchema({ slow: () => slow.promise }),
+      }),
+    );
+
+    const initial = await payloads.next();
+    const fast = await payloads.next();
+    slow.resolve("at last");
+    const last = await payloads.next();
+
+    expect(initial.value).toEqual({ data: { item: { title: "title 1" } } });
+    expect(fast.value).toEqual({
+      path: ["item"],
+      label: "fast",
+      data: { title: "title 1", summary: "summary 1" },
+    });
+    expect(last.value).toEqual({
+      path: ["item"],
+      label: "slow",
+      data: { title: "title 1", summary: "summary 1", slow: "at last" },
+      extensions: { is_final: true },
+    });
+    expect((await payloads.next()).done).toBe(true);
+  });
+});
+
+describe("mergeIncremental, for the operations above", () => {
+  it.each(CASES.filter(({ mergesOtherwise }) => !mergesOtherwise))(
+    "answers what the operation answers without the directives: $names",
+    async ({ source, variableValues }) => {
+      const deferred = await execute({ source, variableValues });
+      const whole = source.replaceAll(/@(defer|stream)\([^)]*\)/g, "");
+      // Given parsed, so that a variable only a directive used is not refused.
+      const plain = await execute({
+        source: whole,
+        document: parse(whole),
+        variableValues,
+      });
+      if (!isIncrementalResults(deferred) || isIncrementalResults(plain)) {
+        throw new Error("the directives did not select the execution");
+      }
+
+      expect((await mergeIncremental(deferred)).data).toEqual(plain.data);
+    },
+  );
+});

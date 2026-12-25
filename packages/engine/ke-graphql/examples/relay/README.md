@@ -22,7 +22,10 @@ What it relies on:
   execution rejects with one of several errors, so the function tests
   `signal.aborted`, not the error class, before it reports an error.
 - `adaptToRelayPayloads` yields one payload for a plain operation and several
-  for a deferred one, as plain data, and none after the signal aborts.
+  for a deferred one, as plain data, and none after the signal aborts. The
+  payload of a deferred fragment holds every field delivered so far at the
+  fragment's path, so Relay finds each field it asks for; it repeats what an
+  earlier payload held.
 - Relay gives a persisted operation an id and no text. The function reports
   such an operation as an error; an application that persists its operations
   resolves the text first.

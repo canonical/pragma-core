@@ -9,7 +9,7 @@
 // - adaptToRelayPayloads: translates a plain result into one payload for
 //   Relay, and v17's 2023 payload format (pending/id/incremental/completed)
 //   into Relay's legacy shape (path/label per payload, is_final extension),
-//   as plain data
+//   as plain data, each deferred fragment whole
 // =============================================================================
 
 import {
@@ -24,6 +24,7 @@ import {
 } from "graphql";
 import { readsStoreData, refusalError, storeRefusal } from "../gate/index.js";
 import type { CompilerContext } from "../shared/index.js";
+import trackDelivered from "./trackDelivered.js";
 import type {
   IncrementalResults,
   LocalExecutionResult,
@@ -283,6 +284,11 @@ const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
     error instanceof GraphQLError ? error.toJSON() : error,
   );
 
+/** An error as graphql or a caller's formatter gives it: the path may be gone. */
+interface ErrorWithPath {
+  path?: ReadonlyArray<string | number>;
+}
+
 // graphql groups streamed items, with the errors of all of them beside the
 // group, while Relay takes one payload per item. An error belongs to the item
 // whose list index its path names; one that names none of the group (a caller's
@@ -293,12 +299,15 @@ const findItemIndex = (
   first: number,
   last: number,
 ): number => {
-  const { path } = error as { path?: ReadonlyArray<string | number> };
+  const { path } = error as ErrorWithPath;
   const index = path?.[depth];
   return typeof index === "number" && index >= first && index <= last
     ? index
     : last;
 };
+
+const measureDepth = ({ path }: RelayLegacyPayload): number =>
+  path?.length ?? 0;
 
 /**
  * Translate what `executeLocal` returns into the payloads Relay's network
@@ -306,9 +315,30 @@ const findItemIndex = (
  *
  * A plain result yields exactly one payload: its `data` when it has one, its
  * errors when it has some, its `extensions`, and no `path`. An incremental
- * result yields several: the initial payload, then one payload per deferred
- * fragment / streamed item with path + label and its errors. The last payload, and so the
- * only one of a plain result, has `is_final` in its extensions.
+ * result yields several: the initial payload, then one payload per streamed
+ * item and one per deferred fragment, with path + label and its errors. The
+ * last payload, and so the only one of a plain result, has `is_final` in its
+ * extensions.
+ *
+ * The payload of a deferred fragment is at the fragment's own path and holds
+ * all the data delivered so far at that path, not only what is new. graphql
+ * leaves out of a deferred payload what an earlier one said, while Relay reads
+ * each payload on its own and takes a missing field for one the server did not
+ * send. A fragment therefore repeats the object it is on: one on a list item
+ * repeats that item, and each one at the root repeats the whole result. The
+ * payloads are yielded as graphql finishes the fragments: none waits for
+ * another. The adapter keeps the whole result until the stream ends.
+ *
+ * One thing is not repeated: a field that failed, once its error was yielded.
+ * Relay would drop the error it keeps for the field on reading the field again
+ * without it. The field is found by the `path` of the error, so an error
+ * without one leaves its field in.
+ *
+ * A fragment whose every field an earlier payload already held gets no payload
+ * while other fragments are to come, since graphql does not announce it.
+ *
+ * A payload is never changed after it is yielded. Two payloads can share an
+ * object, so a consumer reads them and does not change them.
  *
  * The payloads are plain data: each `GraphQLError` is yielded as the object
  * its `toJSON()` returns, so a payload survives `structuredClone` and
@@ -344,34 +374,32 @@ export async function* adaptToRelayPayloads(
     };
     return;
   }
+  const { initialResult, subsequentResults } = result;
   const pendingById = new Map<string, PendingEntry>();
-  const streamCounters = new Map<string, number>();
-  // @stream(initialCount: n): the first incremental item is list index n —
-  // seed each stream counter from the length of the array already delivered
-  // at the pending path in the initial result.
-  const computeInitialIndex = (pending: PendingEntry): number => {
-    let cursor: unknown = result.initialResult.data ?? null;
-    for (const segment of pending.path) {
-      if (cursor == null || typeof cursor !== "object") {
-        return 0;
+  const errorsById = new Map<string, unknown[]>();
+  const delivered = trackDelivered(initialResult.data);
+  const withholdFailed = (errors: ReadonlyArray<unknown>): void => {
+    for (const { path } of errors as ReadonlyArray<ErrorWithPath>) {
+      if (path) {
+        delivered.withholdFailed(path);
       }
-      cursor = (cursor as Record<string | number, unknown>)[segment];
     }
-    return Array.isArray(cursor) ? cursor.length : 0;
   };
-  for (const pending of result.initialResult.pending ?? []) {
+  for (const pending of initialResult.pending ?? []) {
     pendingById.set(pending.id, pending);
   }
 
   yield {
-    data: (result.initialResult.data ?? null) as Record<string, unknown> | null,
-    ...(result.initialResult.errors?.length
-      ? { errors: toPlainErrors(result.initialResult.errors) }
+    data: (initialResult.data ?? null) as Record<string, unknown> | null,
+    ...(initialResult.errors?.length
+      ? { errors: toPlainErrors(initialResult.errors) }
       : {}),
   };
+  withholdFailed(initialResult.errors ?? []);
 
   const buffered: RelayLegacyPayload[] = [];
-  for await (const payload of result.subsequentResults) {
+  for await (const payload of subsequentResults) {
+    const translated: RelayLegacyPayload[] = [];
     for (const pending of payload.pending ?? []) {
       pendingById.set(pending.id, pending);
     }
@@ -380,51 +408,64 @@ export async function* adaptToRelayPayloads(
       if (!pending) {
         continue;
       }
-      if (entry.data !== undefined) {
-        buffered.push({
-          data: entry.data ?? null,
-          path: [...pending.path, ...(entry.subPath ?? [])],
-          ...(pending.label ? { label: pending.label } : {}),
-          ...(entry.errors?.length
-            ? { errors: toPlainErrors(entry.errors) }
-            : {}),
-        });
-      }
-      const items = entry.items ?? [];
-      if (items.length === 0) {
+      if (!entry.items) {
+        delivered.addFields(
+          [...pending.path, ...(entry.subPath ?? [])],
+          entry.data ?? {},
+        );
+        errorsById.set(entry.id, [
+          ...(errorsById.get(entry.id) ?? []),
+          ...(entry.errors ?? []),
+        ]);
         continue;
       }
-      const first =
-        streamCounters.get(entry.id) ?? computeInitialIndex(pending);
-      const last = first + items.length - 1;
-      streamCounters.set(entry.id, last + 1);
-      for (const [offset, item] of items.entries()) {
+      const first = delivered.appendItems(pending.path, entry.items);
+      const last = first + entry.items.length - 1;
+      for (const [offset, item] of entry.items.entries()) {
         const index = first + offset;
         const errors = (entry.errors ?? []).filter(
           (error) =>
             findItemIndex(error, pending.path.length, first, last) === index,
         );
-        buffered.push({
+        translated.push({
           data: item as Record<string, unknown>,
           path: [...pending.path, index],
           ...(pending.label ? { label: pending.label } : {}),
           ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
         });
       }
+      withholdFailed(entry.errors ?? []);
     }
-    // A deferred fragment that fails entirely is reported ONLY via
-    // completed[{id, errors}] — translate it so legacy clients see the error.
+    // graphql gives the last values of a fragment and its completion in one
+    // payload, so a fragment read here is whole and has not waited.
     for (const completed of payload.completed ?? []) {
-      if (!completed.errors?.length) {
+      const pending = pendingById.get(completed.id);
+      const errors = [
+        ...(errorsById.get(completed.id) ?? []),
+        ...(completed.errors ?? []),
+      ];
+      const data =
+        pending && !completed.errors?.length
+          ? delivered.readObject(pending.path)
+          : null;
+      // A stream that ends: each of its items had a payload of its own.
+      if (data === null && errors.length === 0) {
         continue;
       }
-      const pending = pendingById.get(completed.id);
-      buffered.push({
-        data: null,
-        errors: toPlainErrors(completed.errors),
+      translated.push({
+        data,
         ...(pending ? { path: pending.path } : {}),
         ...(pending?.label ? { label: pending.label } : {}),
+        ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
       });
+      withholdFailed(errors);
+    }
+    // A fragment and the items of a stream it holds can arrive together, and
+    // an item together with a fragment inside it: the outer one goes first.
+    // Its path is the shorter, and the sort keeps the order of equal lengths.
+    translated.sort((a, b) => measureDepth(a) - measureDepth(b));
+    for (const one of translated) {
+      buffered.push(one);
     }
     // Flush all but the last buffered payload; the final one needs is_final.
     if (payload.hasNext) {
@@ -444,9 +485,9 @@ export async function* adaptToRelayPayloads(
   if (last) {
     yield { ...last, extensions: { ...last.extensions, is_final: true } };
   } else {
-    // Everything was flushed while hasNext was still true (or the final
-    // payload carried only completed[] bookkeeping) — legacy Relay needs
-    // SOME payload with is_final or it treats the operation as incomplete.
+    // Everything was flushed while hasNext was still true, or the final
+    // payload only ended a stream — legacy Relay needs SOME payload with
+    // is_final or it treats the operation as incomplete.
     yield { data: null, extensions: { is_final: true } };
   }
 }

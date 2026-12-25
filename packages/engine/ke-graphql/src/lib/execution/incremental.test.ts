@@ -371,7 +371,7 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     const last = payloads[payloads.length - 1];
     expect(last?.path).toEqual(["node"]);
     expect(last?.label).toBe("frag");
-    expect(last?.data).toEqual({ extra: "y" });
+    expect(last?.data).toEqual({ name: "x", extra: "y" });
     expect(last?.extensions?.is_final).toBe(true);
   });
 
@@ -385,7 +385,7 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
       adaptToRelayPayloads(
         makeResults(
           {
-            data: { node: null },
+            data: { node: {} },
             errors: [located],
             pending: [
               { id: "0", path: ["node"] },
@@ -396,7 +396,7 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
             incremental: [
               { id: "0", data: { extra: "y" }, errors: [located, formatted] },
             ],
-            completed: [{ id: "1", errors: [located, formatted] }],
+            completed: [{ id: "0" }, { id: "1", errors: [located, formatted] }],
             hasNext: false,
           },
         ),
@@ -510,35 +510,49 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     },
   );
 
-  it("translates a completed-only error and a null deferred payload, keeping path/label", async () => {
+  it("translates a completed-only error, keeping path/label", async () => {
     const payloads = await collect(
       adaptToRelayPayloads(
         makeResults(
           {
-            data: { node: { name: "x" }, other: null },
-            pending: [
-              { id: "0", path: ["node"], label: "ok" },
-              { id: "1", path: ["other"], label: "bad" },
-            ],
+            data: { node: { name: "x" } },
+            pending: [{ id: "0", path: ["node"], label: "bad" }],
           },
           {
-            // entry.data === null → relay still buffers a null-data payload.
-            incremental: [{ id: "0", data: null }],
-            hasNext: true,
-          },
-          {
-            completed: [{ id: "1", errors: [{ message: "fragment failed" }] }],
+            completed: [{ id: "0", errors: [{ message: "fragment failed" }] }],
             hasNext: false,
           },
         ),
       ),
     );
-    const nullData = payloads.find((p) => p.label === "ok");
-    expect(nullData?.data).toBeNull();
-    const failed = payloads.find((p) => p.label === "bad");
-    expect(failed?.data).toBeNull();
-    expect(failed?.errors).toHaveLength(1);
-    expect(failed?.path).toEqual(["other"]);
+    expect(payloads.slice(1)).toEqual([
+      {
+        data: null,
+        path: ["node"],
+        label: "bad",
+        errors: [{ message: "fragment failed" }],
+        extensions: { is_final: true },
+      },
+    ]);
+  });
+
+  it("yields what is known at the path of a fragment whose entry has null data", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads(
+        makeResults(
+          {
+            data: { node: { name: "x" } },
+            pending: [{ id: "0", path: ["node"], label: "ok" }],
+          },
+          {
+            incremental: [{ id: "0", data: null }],
+            completed: [{ id: "0" }],
+            hasNext: false,
+          },
+        ),
+      ),
+    );
+    expect(payloads[1]?.data).toEqual({ name: "x" });
   });
 
   it("flushes more than one trailing payload and marks only the last is_final", async () => {
@@ -575,9 +589,13 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
         makeResults(
           { data: { node: {} }, pending: [{ id: "0", path: ["node"] }] },
           // Flushed during hasNext: true …
-          { incremental: [{ id: "0", data: { x: 1 } }], hasNext: true },
-          // … the final payload carries only completed bookkeeping.
-          { completed: [{ id: "0" }], hasNext: false },
+          {
+            incremental: [{ id: "0", data: { x: 1 } }],
+            completed: [{ id: "0" }],
+            hasNext: true,
+          },
+          // … the final payload carries nothing.
+          { hasNext: false },
         ),
       ),
     );
@@ -590,7 +608,7 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
 
   it("seeds the stream index at 0 when the initial result has no data and the path is absent", async () => {
     // initialResult.data is undefined → the `?? null` default and the
-    // null-cursor guard in computeInitialIndex both run; index starts at 0.
+    // read of an absent path both run; index starts at 0.
     const payloads = await collect(
       adaptToRelayPayloads(
         makeResults(
@@ -618,7 +636,6 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
           },
           {
             incremental: [{ id: "1", items: ["x"] }],
-            completed: [{ id: "1" }],
             hasNext: false,
           },
         ),
@@ -651,11 +668,14 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     const payloads = await collect(
       adaptToRelayPayloads(
         makeResults(
-          { data: { feed: ["seed"] } },
-          // The pending for "9" arrives in this subsequent payload, not the
-          // initial result — the subsequent-pending loop registers it.
+          { data: { feed: [{ id: "seed" }] } },
+          // Both pendings arrive in this subsequent payload, not in the
+          // initial result — the subsequent-pending loop registers them.
           {
-            pending: [{ id: "9", path: ["feed"], label: "stream" }],
+            pending: [
+              { id: "9", path: ["feed"], label: "stream" },
+              { id: "10", path: ["feed", 0], label: "fragment" },
+            ],
             incremental: [
               { id: "9", items: ["one"], errors: [{ message: "item warn" }] },
             ],
@@ -664,37 +684,126 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
           {
             incremental: [
               {
-                id: "9",
+                id: "10",
                 data: { tail: 1 },
                 errors: [{ message: "frag warn" }],
               },
             ],
-            completed: [{ id: "9" }],
+            completed: [{ id: "9" }, { id: "10" }],
             hasNext: false,
           },
         ),
       ),
     );
-    const labelled = payloads.filter((p) => p.label === "stream");
-    expect(labelled.length).toBeGreaterThan(0);
+    expect(payloads.map((p) => p.label)).toEqual([
+      undefined,
+      "stream",
+      "fragment",
+    ]);
     // Each payload carried the errors of its entry through.
     const messages = payloads.flatMap((p) => p.errors ?? []);
     expect(messages).toEqual([
       { message: "item warn" },
       { message: "frag warn" },
     ]);
-    // The streamed item picked up the label too.
-    const item = payloads.find((p) => p.path?.[1] === 1);
-    expect(item?.label).toBe("stream");
+    expect(payloads[1]?.path).toEqual(["feed", 1]);
+    expect(payloads[2]?.data).toEqual({ id: "seed", tail: 1 });
+  });
+
+  it("yields an error once, with the fragment graphql names for it, when that one completes later", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads(
+        makeResults(
+          {
+            data: { node: { tier: {} } },
+            pending: [
+              { id: "0", path: ["node"], label: "outer" },
+              { id: "1", path: ["node", "tier"], label: "inner" },
+            ],
+          },
+          {
+            incremental: [
+              { id: "1", data: { b: null }, errors: [{ message: "failed" }] },
+            ],
+            completed: [{ id: "0" }],
+            hasNext: true,
+          },
+          { completed: [{ id: "1" }], hasNext: false },
+        ),
+      ),
+    );
+    expect(payloads.slice(1)).toEqual([
+      { data: { tier: { b: null } }, path: ["node"], label: "outer" },
+      {
+        data: { b: null },
+        path: ["node", "tier"],
+        label: "inner",
+        errors: [{ message: "failed" }],
+        extensions: { is_final: true },
+      },
+    ]);
+  });
+
+  it("repeats a field that failed when its error has no path to find it by", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads(
+        makeResults(
+          {
+            data: { node: { bad: null } },
+            errors: [{ message: "masked" } as GraphQLError],
+            pending: [{ id: "0", path: ["node"] }],
+          },
+          {
+            incremental: [{ id: "0", data: { extra: "y" } }],
+            completed: [{ id: "0" }],
+            hasNext: false,
+          },
+        ),
+      ),
+    );
+    expect(payloads[1]?.data).toEqual({ bad: null, extra: "y" });
+  });
+
+  it("yields a fragment before the items of a stream in it, and an item before a fragment in it, when graphql gives them together", async () => {
+    const payloads = await collect(
+      adaptToRelayPayloads(
+        makeResults(
+          {
+            data: { node: {} },
+            pending: [{ id: "0", path: ["node"], label: "outer" }],
+          },
+          {
+            pending: [
+              { id: "1", path: ["node", "list"], label: "stream" },
+              { id: "2", path: ["node", "list", 0], label: "inner" },
+            ],
+            incremental: [
+              { id: "0", data: { list: [] } },
+              { id: "1", items: [{ id: "a" }] },
+              { id: "2", data: { late: true } },
+            ],
+            completed: [{ id: "0" }, { id: "2" }, { id: "1" }],
+            hasNext: false,
+          },
+        ),
+      ),
+    );
+    expect(payloads.map((p) => p.label)).toEqual([
+      undefined,
+      "outer",
+      "stream",
+      "inner",
+    ]);
   });
 
   it("emits a completed-error payload without path/label when the id was never announced", async () => {
     const payloads = await collect(
       adaptToRelayPayloads(
         makeResults(
-          { data: { node: {} } },
+          { data: { node: {} }, pending: [{ id: "0", path: ["node"] }] },
           {
             completed: [
+              { id: "0" },
               { id: "unknown", errors: [{ message: "orphan failure" }] },
             ],
             hasNext: false,
@@ -706,7 +815,8 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     expect(failed?.errors).toHaveLength(1);
     expect(failed?.path).toBeUndefined();
     expect(failed?.label).toBeUndefined();
-    expect(failed?.extensions?.is_final).toBe(true);
+    expect(payloads).toHaveLength(3);
+    expect(payloads.at(-1)?.extensions?.is_final).toBe(true);
   });
 });
 

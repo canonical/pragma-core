@@ -105,7 +105,12 @@ export interface GraphQLHandlerOptions {
   onOperation?: (event: OperationEvent) => void;
   /** Incremental delivery over multipart/mixed. Default: false. */
   incremental?: boolean;
-  /** Payload format for incremental parts. Default: 'graphql17'. */
+  /**
+   * Payload format for incremental parts. Default: 'graphql17', the parts
+   * graphql produces, in which each field is sent once. 'relay-legacy' sends
+   * the payloads of `adaptToRelayPayloads`: the part of a deferred fragment
+   * holds all the data sent so far at the fragment's path.
+   */
   incrementalFormat?: "graphql17" | "relay-legacy";
   /**
    * Override the GraphiQL HTML. The default template loads version-pinned

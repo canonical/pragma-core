@@ -136,7 +136,14 @@ adaptToRelayPayloads(result: LocalExecutionResult): AsyncGenerator<RelayLegacyPa
 Translate what `executeLocal` returns into the payloads Relay's network layer consumes.
 
 - A plain result yields exactly one payload: its `data` when it has one, its `errors` when it has some, its `extensions`, with `is_final` added. It has no `path`. The mark matters for a store that enforces its shapes, which answers a `@defer` operation in one plain result: Relay reads the deferred fragments out of that payload only when it is final. Relay then warns, in development, that the operation ran in non-streaming mode.
-- An incremental result yields several, in Relay's legacy `path`/`label`/`is_final` shape: the initial payload, then one payload for each deferred fragment or streamed item with its `path`, its `label` and its errors, and `extensions.is_final` on the last. **`@experimental`** — coupled to the graphql v17 payload format.
+- An incremental result yields several, in Relay's legacy `path`/`label`/`is_final` shape: the initial payload, then one payload for each streamed item and one for each deferred fragment, with its `path`, its `label` and its errors, and `extensions.is_final` on the last. **`@experimental`** — coupled to the graphql v17 payload format.
+
+The payload of a deferred fragment is at the fragment's own path and holds all the data delivered so far at that path, not only what is new. graphql leaves out what an earlier payload held; Relay reads each payload on its own and takes a missing field for one the server did not send. The payloads come in the order in which graphql finishes the fragments, and none waits for another.
+
+- The cost: a payload grows by what was already delivered at its path. A fragment on a list item repeats that item; each fragment on the root repeats the whole result. The adapter keeps the whole result until the stream ends.
+- Each error is yielded once, with the fragment graphql names for it. A field that failed is left out of the payloads that follow its error, because Relay would drop the error on reading the field again. It is found by the error's `path`; an error without one leaves its field in, and so does an error that empties a list item.
+- A fragment whose every field an earlier payload already held gets no payload while other fragments are to come: graphql does not announce it. No field is lost; a Relay handle that only that fragment declares (`@connection`) does not run.
+- A payload is never changed after it is yielded. Two payloads can share an object: read them and do not change them.
 
 The payloads are plain data. Each `GraphQLError` is yielded as the object its `toJSON()` returns (`message`, and `locations`, `path` and `extensions` when it has them), and an error that is not an instance is yielded as given; a payload therefore survives `structuredClone` and `postMessage` unchanged. What a custom resolver returns, and the `extensions` it gives an error, are yielded as they are: a function in one of them makes the payload impossible to clone.
 
@@ -231,7 +238,7 @@ createGraphQLHandler(schema: GraphQLSchema, options: GraphQLHandlerOptions): (re
 A framework-free GraphQL-over-HTTP handler: GET (query param) / POST JSON, persisted-query extension, CORS preflight, `Accept` q-values, multipart incremental delivery.
 
 **`GraphQLHandlerOptions`** (every policy seam + the built-in hardening defaults):
-`context` (required, per-request `CompilerContext`), `graphiql`, `cors`, `maxQueryLength`, `maxDepth` (default `DEFAULT_MAX_QUERY_DEPTH`, 0 disables), `maxSearches` (default `DEFAULT_MAX_SEARCHES`, 0 disables), `validationRules`, `introspection`, `persistedQueries` (`{ get, allowArbitraryQueries? }`), `hideFieldSuggestions`, `formatError`, `maskErrors` (default: production), `onOperation`, `incremental`, `incrementalFormat` (`"graphql17"`|`"relay-legacy"`), `graphiqlHtml`. Defaults are dev-vs-production aware (`NODE_ENV`; hardened where `process` is absent).
+`context` (required, per-request `CompilerContext`), `graphiql`, `cors`, `maxQueryLength`, `maxDepth` (default `DEFAULT_MAX_QUERY_DEPTH`, 0 disables), `maxSearches` (default `DEFAULT_MAX_SEARCHES`, 0 disables), `validationRules`, `introspection`, `persistedQueries` (`{ get, allowArbitraryQueries? }`), `hideFieldSuggestions`, `formatError`, `maskErrors` (default: production), `onOperation`, `incremental`, `incrementalFormat` (`"graphql17"`: graphql's own parts | `"relay-legacy"`: the payloads of `adaptToRelayPayloads`, in which a deferred fragment repeats what was already sent at its path), `graphiqlHtml`. Defaults are dev-vs-production aware (`NODE_ENV`; hardened where `process` is absent).
 
 ### `graphiqlHtml(endpoint)`
 ```ts
