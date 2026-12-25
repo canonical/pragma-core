@@ -75,7 +75,17 @@ const assemble = (
   return copy;
 };
 
-/** Start from the data of the initial result, which is only read. */
+/**
+ * Starts from the data of the initial result, and returns the object that
+ * keeps what is delivered after it. That object changes with each call of
+ * `addFields`, `appendItems` and `withholdFailed`; every later `readObject`
+ * answers with them.
+ *
+ * Neither `data` nor anything handed in later is changed, and an object that
+ * `readObject` answered stays as it was. A read copies only what gained
+ * something at or below its path and shares the rest, so its cost is that of
+ * the place read, not of the whole result.
+ */
 export default function trackDelivered(data: unknown): Delivered {
   const root = createAdditions();
 
