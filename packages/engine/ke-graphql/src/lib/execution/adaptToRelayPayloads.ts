@@ -318,6 +318,12 @@ const createLaterTranslator = (
  * fragments, an experiment of graphql's parser, has only the fragments graphql
  * announces.
  *
+ * A streamed item that is null, or that an error emptied, is a payload whose
+ * `data` is null, and relay-runtime 21 rejects the operation on it. Only when
+ * it is the last payload and has no error does Relay skip it instead, and the
+ * item is then missing from the list. A null item that comes with the initial
+ * payload is read as null. Put `@stream` only on a list that holds no null item.
+ *
  * A payload is never changed after it is yielded. Two payloads can share an
  * object, so a consumer reads them and does not change them.
  *
