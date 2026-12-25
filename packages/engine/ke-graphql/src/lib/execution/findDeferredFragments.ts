@@ -31,6 +31,7 @@ import {
   type SelectionNode,
   type SelectionSetNode,
   typeFromAST,
+  type ValidatedExecutionArgs,
   type validateExecutionArgs,
 } from "graphql";
 import type { DeferredFragment, ResultPath } from "./types.js";
@@ -81,6 +82,203 @@ interface FieldSelection {
   stream?: { initialCount: number; item: FieldSelection };
 }
 
+const readDefinition = (
+  { fragmentDefinitions }: ValidatedExecutionArgs,
+  selection: FragmentSpreadNode | InlineFragmentNode,
+): FragmentDefinitionNode | InlineFragmentNode | undefined =>
+  selection.kind === "InlineFragment"
+    ? selection
+    : fragmentDefinitions[selection.name.value];
+
+const isLeftOut = (
+  { variableValues }: ValidatedExecutionArgs,
+  selection: SelectionNode,
+): boolean =>
+  getDirectiveValues(GraphQLSkipDirective, selection, variableValues)?.if ===
+    true ||
+  getDirectiveValues(GraphQLIncludeDirective, selection, variableValues)?.if ===
+    false;
+
+const appliesTo = (
+  { schema }: ValidatedExecutionArgs,
+  { typeCondition }: FragmentDefinitionNode | InlineFragmentNode,
+  type: GraphQLCompositeType,
+): boolean => {
+  const condition = typeCondition && typeFromAST(schema, typeCondition);
+  return (
+    condition === undefined ||
+    condition === type ||
+    (isAbstractType(condition) &&
+      schema.isSubType(condition, type as GraphQLObjectType))
+  );
+};
+
+const findTypenameKeys = (
+  operation: ValidatedExecutionArgs,
+  scopes: ReadonlyArray<Scope>,
+): Set<string> => {
+  const keys = new Set<string>();
+  // Objects of different types can have different fields under one key. Such
+  // a key says nothing before the type is known.
+  const otherKeys = new Set<string>();
+  const read = new Set<unknown>();
+  const visit = ({ selections }: SelectionSetNode): void => {
+    for (const selection of selections) {
+      if (selection.kind === "Field") {
+        const isTypename = selection.name.value === "__typename";
+        (isTypename ? keys : otherKeys).add(getResponseKey(selection));
+        continue;
+      }
+      const definition = readDefinition(operation, selection);
+      if (definition && !read.has(definition)) {
+        read.add(definition);
+        visit(definition.selectionSet);
+      }
+    }
+  };
+  for (const { selectionSet } of scopes) {
+    visit(selectionSet);
+  }
+  return new Set([...keys].filter((key) => !otherKeys.has(key)));
+};
+
+const createSelection = (
+  operation: ValidatedExecutionArgs,
+  type: GraphQLCompositeType,
+  scopes: Scope[],
+): FieldSelection => ({
+  type,
+  scopes,
+  typenameKeys: isAbstractType(type)
+    ? findTypenameKeys(operation, scopes)
+    : new Set(),
+  selectedByType: new Map(),
+});
+
+const readUsage = (
+  { variableValues }: ValidatedExecutionArgs,
+  selection: DeferUsage["selection"],
+  within: DeferUsage | undefined,
+): DeferUsage | undefined => {
+  const defer = getDirectiveValues(
+    GraphQLDeferDirective,
+    selection,
+    variableValues,
+  );
+  return defer?.if === true
+    ? {
+        label: typeof defer.label === "string" ? defer.label : undefined,
+        selection,
+        within,
+      }
+    : undefined;
+};
+
+/** What `collect` reads for an object: its fields that hold objects, by key, and its `@defer`s. */
+interface Collected {
+  /** Of several nodes for one key, graphql reads the first one's `@stream`. */
+  grouped: Map<string, { first: FieldNode; scopes: Scope[] }>;
+  usages: DeferUsage[];
+}
+
+/** Reads the selections as graphql's `collectFields` does. */
+const collect = (
+  operation: ValidatedExecutionArgs,
+  scopes: ReadonlyArray<Scope>,
+  type: GraphQLCompositeType,
+): Collected => {
+  const grouped: Collected["grouped"] = new Map();
+  const usages: DeferUsage[] = [];
+  // Under which `@defer` each named fragment was read. As in graphql, one
+  // read outside any is not read again: its fields are delivered already.
+  const read = new Map<string, Set<DeferUsage["selection"] | undefined>>();
+
+  const visit = ({ selectionSet, within }: Scope): void => {
+    for (const selection of selectionSet.selections) {
+      if (isLeftOut(operation, selection)) {
+        continue;
+      }
+      if (selection.kind === "Field") {
+        if (selection.selectionSet) {
+          const key = getResponseKey(selection);
+          const group = grouped.get(key) ?? { first: selection, scopes: [] };
+          group.scopes.push({ selectionSet: selection.selectionSet, within });
+          grouped.set(key, group);
+        }
+        continue;
+      }
+      const definition = readDefinition(operation, selection);
+      if (!definition || !appliesTo(operation, definition, type)) {
+        continue;
+      }
+      const usage = readUsage(operation, selection, within);
+      const innermost = usage ?? within;
+      if (selection.kind === "FragmentSpread") {
+        const name = selection.name.value;
+        const under = read.get(name) ?? new Set();
+        if (under.has(undefined) || under.has(innermost?.selection)) {
+          continue;
+        }
+        read.set(name, under.add(innermost?.selection));
+      }
+      if (usage) {
+        usages.push(usage);
+      }
+      visit({ selectionSet: definition.selectionSet, within: innermost });
+    }
+  };
+  scopes.forEach(visit);
+  return { grouped, usages };
+};
+
+/** What the operation selects on an object of `type`, for the search in its value. */
+const select = (
+  operation: ValidatedExecutionArgs,
+  scopes: ReadonlyArray<Scope>,
+  type: GraphQLCompositeType,
+): Selected => {
+  const { schema, variableValues } = operation;
+  const { grouped, usages } = collect(operation, scopes, type);
+  const fields = new Map<string, FieldSelection>();
+  for (const [key, { first, scopes: fieldScopes }] of grouped) {
+    const fieldType = getNamedType(
+      schema.getField(type, first.name.value)?.type,
+    ) as GraphQLCompositeType;
+    const field = createSelection(operation, fieldType, fieldScopes);
+    const stream = getDirectiveValues(
+      GraphQLStreamDirective,
+      first,
+      variableValues,
+    );
+    if (stream?.if === true) {
+      // An item that is streamed comes whole: graphql forgets what `@defer`
+      // the list itself was in.
+      const item = createSelection(
+        operation,
+        fieldType,
+        fieldScopes.map((scope) => ({ ...scope, within: undefined })),
+      );
+      field.stream = { initialCount: stream.initialCount as number, item };
+    }
+    fields.set(key, field);
+  }
+  return { fields, usages };
+};
+
+const readType = (
+  { schema }: ValidatedExecutionArgs,
+  object: Record<string, unknown>,
+  { type, typenameKeys }: FieldSelection,
+): GraphQLCompositeType => {
+  for (const key of typenameKeys) {
+    const named = schema.getType(String(object[key]));
+    if (isObjectType(named)) {
+      return named;
+    }
+  }
+  return type;
+};
+
 /**
  * Reads the deferred fragments of a validated operation; none is found when its
  * arguments were not valid, or when it declares fragment variables, an
@@ -102,173 +300,6 @@ export default function findDeferredFragments(
   ) {
     return { findInResult: () => [], findInItem: () => [] };
   }
-  const { schema, variableValues, fragmentDefinitions } = operation;
-
-  const readDefinition = (
-    selection: FragmentSpreadNode | InlineFragmentNode,
-  ): FragmentDefinitionNode | InlineFragmentNode | undefined =>
-    selection.kind === "InlineFragment"
-      ? selection
-      : fragmentDefinitions[selection.name.value];
-
-  const isLeftOut = (selection: SelectionNode): boolean =>
-    getDirectiveValues(GraphQLSkipDirective, selection, variableValues)?.if ===
-      true ||
-    getDirectiveValues(GraphQLIncludeDirective, selection, variableValues)
-      ?.if === false;
-
-  const appliesTo = (
-    { typeCondition }: FragmentDefinitionNode | InlineFragmentNode,
-    type: GraphQLCompositeType,
-  ): boolean => {
-    const condition = typeCondition && typeFromAST(schema, typeCondition);
-    return (
-      condition === undefined ||
-      condition === type ||
-      (isAbstractType(condition) &&
-        schema.isSubType(condition, type as GraphQLObjectType))
-    );
-  };
-
-  const findTypenameKeys = (scopes: ReadonlyArray<Scope>): Set<string> => {
-    const keys = new Set<string>();
-    // Objects of different types can have different fields under one key. Such
-    // a key says nothing before the type is known.
-    const otherKeys = new Set<string>();
-    const read = new Set<unknown>();
-    const visit = ({ selections }: SelectionSetNode): void => {
-      for (const selection of selections) {
-        if (selection.kind === "Field") {
-          const isTypename = selection.name.value === "__typename";
-          (isTypename ? keys : otherKeys).add(getResponseKey(selection));
-          continue;
-        }
-        const definition = readDefinition(selection);
-        if (definition && !read.has(definition)) {
-          read.add(definition);
-          visit(definition.selectionSet);
-        }
-      }
-    };
-    for (const { selectionSet } of scopes) {
-      visit(selectionSet);
-    }
-    return new Set([...keys].filter((key) => !otherKeys.has(key)));
-  };
-
-  const createSelection = (
-    type: GraphQLCompositeType,
-    scopes: Scope[],
-  ): FieldSelection => ({
-    type,
-    scopes,
-    typenameKeys: isAbstractType(type) ? findTypenameKeys(scopes) : new Set(),
-    selectedByType: new Map(),
-  });
-
-  const readUsage = (
-    selection: DeferUsage["selection"],
-    within: DeferUsage | undefined,
-  ): DeferUsage | undefined => {
-    const defer = getDirectiveValues(
-      GraphQLDeferDirective,
-      selection,
-      variableValues,
-    );
-    return defer?.if === true
-      ? {
-          label: typeof defer.label === "string" ? defer.label : undefined,
-          selection,
-          within,
-        }
-      : undefined;
-  };
-
-  /** Reads the selections as graphql's `collectFields` does. */
-  const select = (
-    scopes: ReadonlyArray<Scope>,
-    type: GraphQLCompositeType,
-  ): Selected => {
-    // Of several nodes for one key, graphql reads the first one's @stream.
-    const grouped = new Map<string, { first: FieldNode; scopes: Scope[] }>();
-    const usages: DeferUsage[] = [];
-    // Under which `@defer` each named fragment was read. As in graphql, one
-    // read outside any is not read again: its fields are delivered already.
-    const read = new Map<string, Set<DeferUsage["selection"] | undefined>>();
-
-    const visit = ({ selectionSet, within }: Scope): void => {
-      for (const selection of selectionSet.selections) {
-        if (isLeftOut(selection)) {
-          continue;
-        }
-        if (selection.kind === "Field") {
-          if (selection.selectionSet) {
-            const key = getResponseKey(selection);
-            const group = grouped.get(key) ?? { first: selection, scopes: [] };
-            group.scopes.push({ selectionSet: selection.selectionSet, within });
-            grouped.set(key, group);
-          }
-          continue;
-        }
-        const definition = readDefinition(selection);
-        if (!definition || !appliesTo(definition, type)) {
-          continue;
-        }
-        const usage = readUsage(selection, within);
-        const innermost = usage ?? within;
-        if (selection.kind === "FragmentSpread") {
-          const name = selection.name.value;
-          const under = read.get(name) ?? new Set();
-          if (under.has(undefined) || under.has(innermost?.selection)) {
-            continue;
-          }
-          read.set(name, under.add(innermost?.selection));
-        }
-        if (usage) {
-          usages.push(usage);
-        }
-        visit({ selectionSet: definition.selectionSet, within: innermost });
-      }
-    };
-    scopes.forEach(visit);
-
-    const fields = new Map<string, FieldSelection>();
-    for (const [key, { first, scopes: fieldScopes }] of grouped) {
-      const fieldType = getNamedType(
-        schema.getField(type, first.name.value)?.type,
-      ) as GraphQLCompositeType;
-      const field = createSelection(fieldType, fieldScopes);
-      const stream = getDirectiveValues(
-        GraphQLStreamDirective,
-        first,
-        variableValues,
-      );
-      if (stream?.if === true) {
-        // An item that is streamed comes whole: graphql forgets what `@defer`
-        // the list itself was in.
-        const item = createSelection(
-          fieldType,
-          fieldScopes.map((scope) => ({ ...scope, within: undefined })),
-        );
-        field.stream = { initialCount: stream.initialCount as number, item };
-      }
-      fields.set(key, field);
-    }
-    return { fields, usages };
-  };
-
-  const readType = (
-    object: Record<string, unknown>,
-    { type, typenameKeys }: FieldSelection,
-  ): GraphQLCompositeType => {
-    for (const key of typenameKeys) {
-      const named = schema.getType(String(object[key]));
-      if (isObjectType(named)) {
-        return named;
-      }
-    }
-    return type;
-  };
 
   /** The later items of each streamed list that was delivered, by its path. */
   const streamedByPath = new Map<string, FieldSelection>();
@@ -289,9 +320,10 @@ export default function findDeferredFragments(
       return [];
     }
     const object = value as Record<string, unknown>;
-    const type = readType(object, selection);
+    const type = readType(operation, object, selection);
     const selected =
-      selection.selectedByType.get(type) ?? select(selection.scopes, type);
+      selection.selectedByType.get(type) ??
+      select(operation, selection.scopes, type);
     selection.selectedByType.set(type, selected);
 
     const found = selected.usages
@@ -319,9 +351,11 @@ export default function findDeferredFragments(
   };
 
   const { selectionSet, operation: kind } = operation.operation;
-  const root = createSelection(schema.getRootType(kind) as GraphQLObjectType, [
-    { selectionSet, within: undefined },
-  ]);
+  const root = createSelection(
+    operation,
+    operation.schema.getRootType(kind) as GraphQLObjectType,
+    [{ selectionSet, within: undefined }],
+  );
   return {
     findInResult: (data) => search(data, root, [], undefined),
     findInItem: (path, index, item) => {
