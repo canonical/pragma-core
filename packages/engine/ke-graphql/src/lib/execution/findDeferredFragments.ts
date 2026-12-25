@@ -37,7 +37,7 @@ import {
 import type { DeferredFragment, ResultPath } from "./types.js";
 
 /** The deferred fragments of one operation. */
-export interface DeferredFragments {
+interface DeferredFragments {
   /** The outermost ones, given the data of the initial result. */
   findInResult(data: unknown): DeferredFragment[];
   /** The outermost ones of an item that was streamed into the list at `path`. */

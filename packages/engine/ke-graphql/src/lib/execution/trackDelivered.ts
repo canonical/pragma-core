@@ -21,7 +21,7 @@ interface Additions {
 }
 
 /** The data an incremental execution has delivered so far. */
-export interface Delivered {
+interface Delivered {
   /** Adds the fields of a deferred fragment to the object at `path`. */
   addFields(path: ResultPath, fields: Record<string, unknown>): void;
   /** Appends to the list at `path`; returns the index of the first item. */
