@@ -312,6 +312,9 @@ const createLaterTranslator = (
  * and what is deferred inside it, only on a payload of its own. Such a fragment
  * is found in the operation, on the objects its type condition holds for; on an
  * interface or a union that takes the `__typename` that relay-compiler selects.
+ * Fragments are told apart by label and path, so two without a label on the
+ * same object count as one: when either adds nothing, the two get one payload.
+ * relay-compiler labels every fragment.
  *
  * A payload is never changed after it is yielded. Two payloads can share an
  * object, so a consumer reads them and does not change them.
