@@ -110,7 +110,8 @@ export interface GraphQLHandlerOptions {
    * Payload format for incremental parts. Default: 'graphql17', the parts
    * graphql produces, in which each field is sent once. 'relay-legacy' sends
    * the payloads of `adaptToRelayPayloads`: the part of a deferred fragment
-   * holds all the data sent so far at the fragment's path.
+   * holds all the data sent so far at the fragment's path, without the fields
+   * whose error was already sent.
    */
   incrementalFormat?: "graphql17" | "relay-legacy";
   /**
