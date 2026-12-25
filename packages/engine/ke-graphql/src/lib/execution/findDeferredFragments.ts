@@ -36,11 +36,24 @@ import {
 } from "graphql";
 import type { DeferredFragment, ResultPath } from "./types.js";
 
-/** The deferred fragments of one operation. */
+/**
+ * The deferred fragments of one operation. The object keeps state: each search
+ * that reaches a list with `@stream` remembers, by the path of the list, what
+ * the operation selects on its later items. Those items arrive one by one, long
+ * after the search that found their list, and `findInItem` has only the path
+ * to know them by.
+ */
 interface DeferredFragments {
-  /** The outermost ones, given the data of the initial result. */
+  /**
+   * The outermost ones, given the data of the initial result. Called first: it
+   * remembers the streamed lists of that data, as `findInner` of a fragment
+   * and `findInItem` do for the lists they reach.
+   */
   findInResult(data: unknown): DeferredFragment[];
-  /** The outermost ones of an item that was streamed into the list at `path`. */
+  /**
+   * The outermost ones of an item that was streamed into the list at `path`;
+   * none when no earlier search reached that list.
+   */
   findInItem(
     path: ResultPath,
     index: number,
@@ -288,6 +301,9 @@ const readType = (
  * an interface or a union, on the `__typename` the operation asks for there,
  * under any alias that is not also the key of another field on that object.
  * Without one, a fragment on a narrower type is not found.
+ *
+ * The object returned remembers the streamed lists its searches reach, so the
+ * data is searched in the order it is delivered.
  */
 export default function findDeferredFragments(
   operation: ReturnType<typeof validateExecutionArgs>,
