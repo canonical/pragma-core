@@ -758,7 +758,7 @@ describe("incremental delivery over HTTP", () => {
         {
           path: ["root"],
           label: "outer",
-          data: { ok: "fine", late: "fine" },
+          data: { ok: "fine" },
         },
         {
           path: ["root"],

@@ -38,7 +38,8 @@ const SDL = `
     bad: String
     strict: String!
   }
-  union Entry = Item
+  type Other { id: ID }
+  union Entry = Item | Other
   type Query { item: Item entry: Entry items(count: Int = 3): [Item] }
 `;
 
@@ -243,7 +244,7 @@ const CASES: Case[] = [
       {
         path: ["item"],
         label: "outer",
-        data: { title: "title 1", summary: "summary 1" },
+        data: { title: "title 1" },
       },
       {
         path: ["item"],
@@ -264,12 +265,12 @@ const CASES: Case[] = [
       {
         path: ["item"],
         label: "outer",
-        data: { title: "title 1", tier: { a: "a 1", b: "b 1" } },
+        data: { title: "title 1", tier: { a: "a 1" } },
       },
       {
         path: ["item"],
         label: "middle",
-        data: { title: "title 1", tier: { a: "a 1", b: "b 1" } },
+        data: { title: "title 1", tier: { a: "a 1" } },
       },
       {
         path: ["item", "tier"],
@@ -289,12 +290,7 @@ const CASES: Case[] = [
       {
         path: ["item"],
         label: "outer",
-        data: {
-          items: [
-            { id: "1.0", title: "title 1.0" },
-            { id: "1.1", title: "title 1.1" },
-          ],
-        },
+        data: { items: [{ id: "1.0" }, { id: "1.1" }] },
       },
       {
         path: ["item", "items", 0],
@@ -306,6 +302,193 @@ const CASES: Case[] = [
         label: "inner",
         data: { id: "1.1", title: "title 1.1" },
       },
+    ],
+  },
+  {
+    names: "such a fragment on each item of a list",
+    source: `
+      { items(count: 2) { id ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { id ...Inner @defer(label: "inner") }
+      fragment Inner on Item { summary }
+    `,
+    later: [
+      { path: ["items", 0], label: "outer", data: { id: "0" } },
+      { path: ["items", 1], label: "outer", data: { id: "1" } },
+      {
+        path: ["items", 0],
+        label: "inner",
+        data: { id: "0", summary: "summary 0" },
+      },
+      {
+        path: ["items", 1],
+        label: "inner",
+        data: { id: "1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment that adds nothing and holds no deferred one, at once",
+    source: `
+      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+      fragment F on Item { title }
+      fragment G on Item { summary }
+    `,
+    later: [
+      { path: ["item"], label: "f", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "such a fragment without a label",
+    source: `
+      { item { title ... @defer { title } ...G @defer(label: "g") } }
+      fragment G on Item { summary }
+    `,
+    later: [
+      { path: ["item"], data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "g",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment that adds nothing to the deferred one around it",
+    source: `
+      { item { title ...Outer @defer(label: "outer") } }
+      fragment Outer on Item { summary ...Inner @defer(label: "inner") }
+      fragment Inner on Item { title summary }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "outer",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    // graphql announces C only when B is delivered. That the deferred fragment
+    // inside Shared is delivered before says nothing of C.
+    names: "a fragment around one that was delivered before, once and whole",
+    source: `
+      { item { title ...Shared ...B @defer(label: "b") } }
+      fragment Shared on Item { id ...Inner @defer(label: "inner") }
+      fragment Inner on Item { tier { a } }
+      fragment B on Item { summary ...C @defer(label: "c") }
+      fragment C on Item { ... on Titled { __isTitled: __typename } slow ...Shared }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "inner",
+        data: { title: "title 1", id: "1", tier: { a: "a 1" } },
+      },
+      {
+        path: ["item"],
+        label: "b",
+        data: {
+          title: "title 1",
+          id: "1",
+          tier: { a: "a 1" },
+          summary: "summary 1",
+        },
+      },
+      {
+        path: ["item"],
+        label: "c",
+        data: {
+          title: "title 1",
+          id: "1",
+          tier: { a: "a 1" },
+          summary: "summary 1",
+          __isTitled: "Item",
+          slow: "slow 1",
+        },
+      },
+    ],
+  },
+  {
+    names: "three fragments, each inside the one before",
+    source: `
+      { item { id ...A @defer(label: "a") } }
+      fragment A on Item { title ...B @defer(label: "b") }
+      fragment B on Item { summary ...C @defer(label: "c") }
+      fragment C on Item { slow }
+    `,
+    later: [
+      { path: ["item"], label: "a", data: { id: "1", title: "title 1" } },
+      {
+        path: ["item"],
+        label: "b",
+        data: { id: "1", title: "title 1", summary: "summary 1" },
+      },
+      {
+        path: ["item"],
+        label: "c",
+        data: {
+          id: "1",
+          title: "title 1",
+          summary: "summary 1",
+          slow: "slow 1",
+        },
+      },
+    ],
+  },
+  {
+    names: "a fragment on a field that the query asks for twice",
+    source: `
+      { item { ...A @defer(label: "a") } item { title } }
+      fragment A on Item { title ...B @defer(label: "b") }
+      fragment B on Item { summary }
+    `,
+    later: [
+      { path: ["item"], label: "a", data: { title: "title 1" } },
+      {
+        path: ["item"],
+        label: "b",
+        data: { title: "title 1", summary: "summary 1" },
+      },
+    ],
+  },
+  {
+    names: "a fragment that adds nothing to a streamed item",
+    source: `
+      { items(count: 2) @stream(initialCount: 1, label: "s") { id ...F @defer(label: "f") } }
+      fragment F on Item { id }
+    `,
+    later: [
+      { path: ["items", 0], label: "f", data: { id: "0" } },
+      { path: ["items", 1], label: "s", data: { id: "1" } },
+      { path: ["items", 1], label: "f", data: { id: "1" } },
+    ],
+  },
+  {
+    names: "such a fragment on the items of a stream inside another",
+    source: `
+      { item { id ...F @defer(label: "f") } }
+      fragment F on Item { items @stream(initialCount: 1, label: "s") { id ...G @defer(label: "g") } }
+      fragment G on Item { id }
+    `,
+    later: [
+      {
+        path: ["item"],
+        label: "f",
+        data: { id: "1", items: [{ id: "1.0" }] },
+      },
+      { path: ["item", "items", 0], label: "g", data: { id: "1.0" } },
+      { path: ["item", "items", 1], label: "s", data: { id: "1.1" } },
+      { path: ["item", "items", 1], label: "g", data: { id: "1.1" } },
     ],
   },
   {
@@ -590,6 +773,72 @@ describe("the payloads for Relay after the initial one", () => {
     }
   });
 
+  it.each([
+    {
+      names: "the operation has a variable",
+      source: `
+        query X($on: Boolean!) { item { title ...Outer @defer(label: "outer", if: $on) } }
+      `,
+      args: { variableValues: { on: true } },
+    },
+    {
+      names: "the document has several operations",
+      source: `
+        query X { item { title ...Outer @defer(label: "outer") } }
+        query Y { item { id } }
+      `,
+      args: { operationName: "X" },
+    },
+  ])(
+    "have the fragment that graphql does not announce when $names",
+    async ({ source, args }) => {
+      const payloads = await collectPayloads({
+        source: `
+          ${source}
+          fragment Outer on Item { title ...Inner @defer(label: "inner") }
+          fragment Inner on Item { summary }
+        `,
+        ...args,
+      });
+
+      expect(payloads.map(({ label }) => label)).toEqual([
+        undefined,
+        "outer",
+        "inner",
+      ]);
+    },
+  );
+
+  it("are none for a fragment on a type the object does not have", async () => {
+    const payloads = await collectPayloads({
+      source: `
+        { entry { __typename ... on Item { title } ...F @defer(label: "f") ...G @defer(label: "g") } }
+        fragment F on Entry { ... on Item { summary } }
+        fragment G on Other { id }
+      `,
+    });
+
+    expect(payloads.map(({ label }) => label)).toEqual([undefined, "f"]);
+  });
+
+  it("stop at an abort between the initial one and a fragment that adds nothing", async () => {
+    const controller = new AbortController();
+    const payloads = adaptToRelayPayloads(
+      await execute({
+        source: `
+          { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
+          fragment F on Item { title }
+          fragment G on Item { summary }
+        `,
+        abortSignal: controller.signal,
+      }),
+    );
+    await payloads.next();
+    controller.abort(new Error("gone"));
+
+    await expect(payloads.next()).rejects.toThrow("gone");
+  });
+
   it("leave out a fragment that graphql does not announce when the result is a copy", async () => {
     const result = await execute({
       source: `
@@ -628,6 +877,27 @@ describe("the payloads for Relay after the initial one", () => {
 });
 
 describe("the order of the payloads for Relay", () => {
+  it("does not hold a fragment that adds nothing for one that is still to come", async () => {
+    const payloads = adaptToRelayPayloads(
+      await execute({
+        source: `
+          { item { title ...Slow @defer(label: "slow") ...Given @defer(label: "given") } }
+          fragment Slow on Item { slow }
+          fragment Given on Item { title }
+        `,
+        schema: createSchema({ slow: () => new Promise(() => {}) }),
+      }),
+    );
+
+    await payloads.next();
+
+    expect((await payloads.next()).value).toEqual({
+      path: ["item"],
+      label: "given",
+      data: { title: "title 1" },
+    });
+  });
+
   const source = `
     { item { title ...Slow @defer(label: "slow") ...Fast @defer(label: "fast") } }
     fragment Slow on Item { slow }
@@ -756,23 +1026,4 @@ describe("the payloads for Relay beside those of graphql's legacy executor", () 
       }
     },
   );
-
-  it("miss only the fragment that adds nothing and holds no deferred one, whose fields were all given", async () => {
-    const source = `
-      { item { title ...F @defer(label: "f") ...G @defer(label: "g") } }
-      fragment F on Item { title }
-      fragment G on Item { summary }
-    `;
-
-    const legacy = await collectLegacy(source);
-    const payloads = await collectPayloads({ source });
-
-    expect(legacy).toContainEqual({
-      label: "f",
-      path: ["item"],
-      data: { title: "title 1" },
-    });
-    expect(payloads.map(({ label }) => label)).toEqual([undefined, "g"]);
-    expect(payloads[0]?.data).toEqual({ item: { title: "title 1" } });
-  });
 });

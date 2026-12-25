@@ -7,10 +7,13 @@
 
 import { GraphQLError, validateExecutionArgs } from "graphql";
 import { readExecution } from "./executionRecord.js";
-import findEnclosingFragments from "./findEnclosingFragments.js";
+import findDeferredFragments, {
+  type DeferredFragment,
+} from "./findDeferredFragments.js";
 import { isIncrementalResults } from "./incremental.js";
 import trackDelivered from "./trackDelivered.js";
 import type {
+  CompletedEntry,
   LocalExecutionResult,
   PendingEntry,
   RelayLegacyPayload,
@@ -53,9 +56,6 @@ const identifyFragment = ({
 }: Pick<PendingEntry, "label" | "path">): string =>
   JSON.stringify([label, path]);
 
-const measureDepth = ({ path }: RelayLegacyPayload): number =>
-  path?.length ?? 0;
-
 /**
  * Translate what `executeLocal` returns into the payloads Relay's network
  * layer consumes (its legacy shape).
@@ -79,13 +79,15 @@ const measureDepth = ({ path }: RelayLegacyPayload): number =>
  * One thing is not repeated: a field that failed, once its error was yielded.
  * Relay would drop the error it keeps for the field on reading the field again
  * without it. The field is found by the `path` of the error, so an error
- * without one leaves its field in.
+ * without one leaves its field in. A list item that an error emptied stays, as
+ * null: without it the items after it would change places.
  *
  * graphql does not announce a fragment whose every field an earlier payload
- * already held. When such a fragment holds a deferred one that is delivered,
- * it gets a payload too, just before it: Relay looks for the inner fragment
- * only in what it read for the outer one. When it holds none, it gets no
- * payload while other fragments are to come.
+ * already held. It gets its payload too, right after what delivered the last of
+ * those fields and the fragment around it: Relay applies a deferred fragment,
+ * and what is deferred inside it, only on a payload of its own. Such a fragment
+ * is found in the operation, on the objects its type condition holds for; on an
+ * interface or a union that takes the `__typename` that relay-compiler selects.
  *
  * A payload is never changed after it is yielded. Two payloads can share an
  * object, so a consumer reads them and does not change them.
@@ -129,10 +131,11 @@ export async function* adaptToRelayPayloads(
   }
   const { initialResult, subsequentResults } = result;
   const pendingById = new Map<string, PendingEntry>();
-  const announced = new Set<string>();
+  // The fragments graphql announced, and those that had a payload without it.
+  const known = new Set<string>();
   const announce = (pending: PendingEntry): void => {
     pendingById.set(pending.id, pending);
-    announced.add(identifyFragment(pending));
+    known.add(identifyFragment(pending));
   };
   const errorsById = new Map<string, unknown[]>();
   const delivered = trackDelivered(initialResult.data);
@@ -143,12 +146,88 @@ export async function* adaptToRelayPayloads(
       }
     }
   };
-  // Fragments that graphql leaves unannounced; see findEnclosingFragments.
-  const validated = operation ? validateExecutionArgs(operation) : [];
-  const findUnannounced = (pending: PendingEntry) =>
-    findEnclosingFragments(validated, pending).filter(
-      (fragment) => !announced.has(identifyFragment(fragment)),
+  const fragments = operation
+    ? findDeferredFragments(validateExecutionArgs(operation))
+    : undefined;
+  const foundByIdentity = new Map<string, DeferredFragment>();
+  // Takes the fragments directly inside what was just delivered, after the
+  // announcements that came with it: graphql announces the others never, so
+  // they are complete already, and what is inside them is looked at in turn.
+  const completeUnannounced = (
+    found: ReadonlyArray<DeferredFragment>,
+  ): RelayLegacyPayload[] =>
+    found.flatMap((fragment) => {
+      const { label, path } = fragment;
+      const identity = identifyFragment(fragment);
+      if (known.has(identity)) {
+        foundByIdentity.set(identity, fragment);
+        return [];
+      }
+      known.add(identity);
+      const data = delivered.readObject(path);
+      return [
+        { data, path, ...(label === undefined ? {} : { label }) },
+        ...completeUnannounced(fragment.findInner(data)),
+      ];
+    });
+
+  const translateItems = (
+    { path, label }: PendingEntry,
+    items: ReadonlyArray<unknown>,
+    entryErrors: ReadonlyArray<unknown>,
+  ): RelayLegacyPayload[] => {
+    const first = delivered.appendItems(path, items);
+    const last = first + items.length - 1;
+    const payloads = items.map((item, offset): RelayLegacyPayload => {
+      const index = first + offset;
+      const errors = entryErrors.filter(
+        (error) => findItemIndex(error, path.length, first, last) === index,
+      );
+      return {
+        data: item as Record<string, unknown>,
+        path: [...path, index],
+        ...(label ? { label } : {}),
+        ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
+      };
+    });
+    withholdFailed(entryErrors);
+    const unannounced = items.flatMap((item, offset) =>
+      completeUnannounced(
+        fragments?.findInItem(path, first + offset, item) ?? [],
+      ),
     );
+    return [...payloads, ...unannounced];
+  };
+
+  const translateCompleted = (
+    pending: PendingEntry | undefined,
+    completed: CompletedEntry,
+  ): RelayLegacyPayload[] => {
+    const errors = [
+      ...(errorsById.get(completed.id) ?? []),
+      ...(completed.errors ?? []),
+    ];
+    const data =
+      pending && !completed.errors?.length
+        ? delivered.readObject(pending.path)
+        : null;
+    // A stream that ends: each of its items had a payload of its own.
+    if (data === null && errors.length === 0) {
+      return [];
+    }
+    withholdFailed(errors);
+    const fragment = pending && foundByIdentity.get(identifyFragment(pending));
+    return [
+      {
+        data,
+        ...(pending ? { path: pending.path } : {}),
+        ...(pending?.label ? { label: pending.label } : {}),
+        ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
+      },
+      ...completeUnannounced(fragment?.findInner(data) ?? []),
+    ];
+  };
+
   for (const pending of initialResult.pending ?? []) {
     announce(pending);
   }
@@ -160,83 +239,53 @@ export async function* adaptToRelayPayloads(
       : {}),
   };
   withholdFailed(initialResult.errors ?? []);
+  for (const payload of completeUnannounced(
+    fragments?.findInResult(initialResult.data) ?? [],
+  )) {
+    signal?.throwIfAborted();
+    yield payload;
+  }
 
   const buffered: RelayLegacyPayload[] = [];
   for await (const payload of subsequentResults) {
-    const translated: RelayLegacyPayload[] = [];
     for (const pending of payload.pending ?? []) {
       announce(pending);
     }
-    for (const entry of payload.incremental ?? []) {
-      const pending = pendingById.get(entry.id);
+    const steps: Array<{ depth: number; take: () => RelayLegacyPayload[] }> =
+      [];
+    for (const { id, items, subPath, data, errors } of payload.incremental ??
+      []) {
+      const pending = pendingById.get(id);
       if (!pending) {
         continue;
       }
-      if (!entry.items) {
-        delivered.addFields(
-          [...pending.path, ...(entry.subPath ?? [])],
-          entry.data ?? {},
-        );
-        errorsById.set(entry.id, [
-          ...(errorsById.get(entry.id) ?? []),
-          ...(entry.errors ?? []),
-        ]);
+      if (items) {
+        steps.push({
+          depth: pending.path.length,
+          take: () => translateItems(pending, items, errors ?? []),
+        });
         continue;
       }
-      const first = delivered.appendItems(pending.path, entry.items);
-      const last = first + entry.items.length - 1;
-      for (const [offset, item] of entry.items.entries()) {
-        const index = first + offset;
-        const errors = (entry.errors ?? []).filter(
-          (error) =>
-            findItemIndex(error, pending.path.length, first, last) === index,
-        );
-        translated.push({
-          data: item as Record<string, unknown>,
-          path: [...pending.path, index],
-          ...(pending.label ? { label: pending.label } : {}),
-          ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
-        });
-      }
-      withholdFailed(entry.errors ?? []);
+      delivered.addFields([...pending.path, ...(subPath ?? [])], data ?? {});
+      errorsById.set(id, [...(errorsById.get(id) ?? []), ...(errors ?? [])]);
     }
     // graphql gives the last values of a fragment and its completion in one
     // payload, so a fragment read here is whole and has not waited.
     for (const completed of payload.completed ?? []) {
       const pending = pendingById.get(completed.id);
-      const errors = [
-        ...(errorsById.get(completed.id) ?? []),
-        ...(completed.errors ?? []),
-      ];
-      const data =
-        pending && !completed.errors?.length
-          ? delivered.readObject(pending.path)
-          : null;
-      // A stream that ends: each of its items had a payload of its own.
-      if (data === null && errors.length === 0) {
-        continue;
-      }
-      for (const fragment of pending ? findUnannounced(pending) : []) {
-        announced.add(identifyFragment(fragment));
-        translated.push({
-          data: delivered.readObject(fragment.path),
-          ...fragment,
-        });
-      }
-      translated.push({
-        data,
-        ...(pending ? { path: pending.path } : {}),
-        ...(pending?.label ? { label: pending.label } : {}),
-        ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
+      steps.push({
+        depth: pending?.path.length ?? 0,
+        take: () => translateCompleted(pending, completed),
       });
-      withholdFailed(errors);
     }
     // A fragment and the items of a stream it holds can arrive together, and
     // an item together with a fragment inside it: the outer one goes first.
     // Its path is the shorter, and the sort keeps the order of equal lengths.
-    translated.sort((a, b) => measureDepth(a) - measureDepth(b));
-    for (const one of translated) {
-      buffered.push(one);
+    steps.sort((a, b) => a.depth - b.depth);
+    for (const { take } of steps) {
+      for (const one of take()) {
+        buffered.push(one);
+      }
     }
     // Flush all but the last buffered payload; the final one needs is_final.
     if (payload.hasNext) {
