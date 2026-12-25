@@ -11,7 +11,9 @@
 export { assertData, assertPresent } from "./assertPresent.js";
 export { default as bootStore } from "./bootStore.js";
 export { default as catchRejection } from "./catchRejection.js";
+export { default as collectAll } from "./collectAll.js";
 export { default as countLoads } from "./countLoads.js";
+export { default as craftIncrementalResults } from "./craftIncrementalResults.js";
 export {
   ANNOTATED_BASE_TTL,
   ANNOTATED_TTL,

@@ -6,13 +6,13 @@
  * @module execution
  */
 
+export { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
 export type {
   ExtractStaticOptions,
   StaticQuery,
 } from "./extractStatic.js";
 export { default as extractStatic } from "./extractStatic.js";
 export {
-  adaptToRelayPayloads,
   type ExecuteLocalArgs,
   executeLocal,
   isIncrementalResults,
