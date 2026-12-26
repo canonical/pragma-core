@@ -125,7 +125,8 @@ export type DeskTab =
   | "blocks"
   | "frames"
   | "studio"
-  | "plan";
+  | "plan"
+  | "handovers";
 
 export interface DeskAnswers {
   /** Directory to create, relative to the working directory */

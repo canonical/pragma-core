@@ -110,5 +110,19 @@
       "headline": "No plan yet.",
       "until": "Start with an outcome and what stands between here and there."
     }
+  },
+  {
+    "skill": "desk-write-handover",
+    "id": "handovers",
+    "title": "Handovers",
+    "file": "handovers.html",
+    "rank": 90,
+    "kind": "shared",
+    "purpose": "What each person or session left for whoever takes over: the state of the work, what is owed and what to do first.",
+    "filledFrom": "Repository state, checks, the plan and recorded decisions",
+    "empty": {
+      "headline": "No handovers yet.",
+      "until": "Write one when the work passes to another person or session."
+    }
   }
 ]

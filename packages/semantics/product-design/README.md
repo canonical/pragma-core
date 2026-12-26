@@ -33,6 +33,7 @@ guided interview to work through them together.
 | Frames | `desk-draw-frames` | Views and states shown as stills, comparisons or playable interactions. |
 | Studio | `desk-run-studio` | Open design questions explored through sketches, comparisons or working prototypes. |
 | Plan | `desk-plan-ladder` | Delivery work, decisions and dependencies, with links to the changes in progress. |
+| Handovers | `desk-write-handover` | What each person or session left for whoever takes over: the state of the work, what is owed and what to do first. |
 
 Start with any question. The order is a suggestion for new desks. Keep existing
 URLs, dedicated motion or signage pages and local workflows. Each skill can
