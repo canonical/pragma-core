@@ -104,6 +104,7 @@ const prompts: PromptDefinition[] = [
       { label: "Frames — stills, sequences and motion", value: "frames" },
       { label: "Studio — open explorations", value: "studio" },
       { label: "Plan — delivery and dependencies", value: "plan" },
+      { label: "Handovers — state and what is owed", value: "handovers" },
     ],
     default: [],
     group: "Desk",
@@ -297,6 +298,7 @@ TABS (--tabs, comma-separated; Info is always there):
   frames    Frames      (desk-draw-frames)
   studio    Studio      (desk-run-studio)
   plan      Plan        (desk-plan-ladder)
+  handovers Handovers   (desk-write-handover)
 
 The default loads pinned styles and reading tools from cdn.jsdelivr.net.
 Use --plain for local HTML and CSS, or --local to generate an npm manifest for offline reading.
