@@ -33,7 +33,6 @@ Use `desk-assemble` for Info or a custom page. Ask for the subject you need. The
 | Frames | `desk-draw-frames` | Views and states shown as stills, comparisons or playable interactions. |
 | Studio | `desk-run-studio` | Open design questions explored through sketches, comparisons or working prototypes. |
 | Plan | `desk-plan-ladder` | Delivery work, decisions and dependencies, with links to the changes in progress. |
-| Handovers | `desk-write-handover` | What each person or session left for whoever takes over: the state of the work, what is owed and what to do first. |
 
 The skills come with the `@canonical/product-design` package. With the `pragma` command
 installed, `pragma skill lookup <skill>` reads one, and `pragma setup skills` adds them

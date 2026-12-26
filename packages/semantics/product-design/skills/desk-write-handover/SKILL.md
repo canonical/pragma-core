@@ -58,9 +58,6 @@ to the record that holds a decision and say which wins if they disagree.
 A copy starts to age at once. Carry only the few decisions that change the
 next action.
 
-[The parts of the page](page.md) shows what each part holds, with examples.
-Use the parts this work needs.
-
 ## Keep it short
 
 Aim for roughly 1,000 to 1,600 words. Put the state and what is owed in tables
