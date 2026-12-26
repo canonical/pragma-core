@@ -90,6 +90,10 @@ distinct from an accepted decision. Cite its source and preserve identifiers whe
 a decision changes. Link the replacement. Carry forward unanswered questions.
 Update visible status when it changes. Where the folder keeps a `log.md` for contributors' notes, append a line when the desk changes. Avoid rewriting the rest of the desk.
 
+Keep handovers in one Handovers tab, one page and one subtab each, newest first,
+with the tab opening the newest. A reader then finds them all in one place. Never
+edit or merge an earlier one: it records what was known when it was written.
+
 ## Optional tools
 
 Read [delivery and components](components.md) when adding an interaction or
