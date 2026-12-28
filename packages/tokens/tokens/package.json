@@ -43,7 +43,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@canonical/biome-config": "^0.53.0",
     "@canonical/terrazzo-plugin-css": "^0.53.0",
     "@canonical/typescript-config": "^0.53.0",
