@@ -54,7 +54,7 @@ export const THIRD_PARTY_ACTIONS = {
   },
   semanticPullRequest: {
     repository: "amannn/action-semantic-pull-request",
-    sha: "66e72920af32222769c386d81f89656ebcb6d6d5",
-    tag: "v6.1.4",
+    sha: "b0fd9c20aede61f407aa35cbbc880859a51ceac5",
+    tag: "v6.1.5",
   },
 } as const satisfies Record<string, ActionPin>;
