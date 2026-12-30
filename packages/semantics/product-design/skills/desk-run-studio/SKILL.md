@@ -53,8 +53,10 @@ and the argument for it stays in the studio. Otherwise a reader has to go
 through every round to learn where things stand.
 
 Follow existing round IDs, files and ledger conventions. Where there are none,
-a number per round works well, since rounds get cited and replaced. If a
-studio has a generator, change its source and check the rebuilt page.
+give each round a page of its own in a folder, with its number first:
+`studio/12-search.html`. Rounds get cited and replaced, and a number survives
+both. The folder keeps a long series out of the desk's root, where the current
+pages live. If a studio has a generator, change its source and check the rebuilt page.
 `tab.json` suggests a starting page and `desk-assemble` covers navigation.
 Keep links to earlier work intact. Reopen the result from disk and check the most revealing detail
 at the size the reader will use. Link any actual ruling to its affected work.

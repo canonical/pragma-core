@@ -80,6 +80,11 @@ A few habits help:
   which to trust as current. Name current pages for their subject, and give
   dated ones an order that lasts: a number for rounds, since they are cited and
   replaced, or the opening date for research, since it ages.
+- Give each series a folder of its own: `studio/`, `research/`, `handovers/`.
+  The desk's root then holds only the current pages, and a series can grow
+  without crowding them. With the number or date first in each file name, the
+  folder lists its entries in order. A page in a folder reaches `desk.js` and
+  the stylesheet one level up.
 - When a dated page closes, carry its findings to the subject's current page, so
   there is still one place to look.
 - Give each fact one home and link to it. An open item kept in both Plan and a
