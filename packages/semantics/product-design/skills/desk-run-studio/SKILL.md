@@ -46,8 +46,17 @@ author to try the consequential interaction. Ask what surprised them or which
 constraint you missed. Follow their answer. Distinguish your recommendation
 from their decision. An exploration can remain open.
 
-Follow existing round IDs, files and ledger conventions. If a studio has a
-generator, change its source and check the rebuilt page. `tab.json` suggests
-a starting page and `desk-assemble` covers navigation. Keep links to earlier
-work intact. Reopen the result from disk and check the most revealing detail
+A round records a moment. Once the author decides, carry the result to the
+page it changes, such as Frames or Settings, and leave the round as it was,
+marked as answered or replaced. The current design then sits on its own page
+and the argument for it stays in the studio. Otherwise a reader has to go
+through every round to learn where things stand.
+
+Follow existing round IDs, files and ledger conventions. Where there are none,
+give each round a page of its own in a folder, with its number first:
+`studio/12-search.html`. Rounds get cited and replaced, and a number survives
+both. The folder keeps a long series out of the desk's root, where the current
+pages live. If a studio has a generator, change its source and check the rebuilt page.
+`tab.json` suggests a starting page and `desk-assemble` covers navigation.
+Keep links to earlier work intact. Reopen the result from disk and check the most revealing detail
 at the size the reader will use. Link any actual ruling to its affected work.

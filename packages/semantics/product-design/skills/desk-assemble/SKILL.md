@@ -61,6 +61,40 @@ Link each new page from Info with an ordinary anchor so readers can reach it
 even when the interactive menu is unavailable.
 For collections see `desk-context`.
 
+## Keeping order as the desk grows
+
+A desk is memory that people and agents read back, so its order matters: a
+newcomer should be able to tell what is current from what is history. That order
+erodes quietly, one reasonable addition at a time, until the menu reads like a
+log. When a desk starts to feel that way, say so and suggest a tidy-up. A small
+desk needs none of this, and the author's order always wins.
+
+A few habits help:
+
+- Before adding a page, decide where it belongs: a new subject, or one more
+  entry in a series such as rounds or studies. Pages added without a place pile
+  up at the top level.
+- Separate the pages you keep current (Journeys, Settings, Plan) from those that
+  record a moment (a Studio round, a study, a handover). Two headings in the
+  menu, or two `presentational` entries in `navigationItems`, tell a reader
+  which to trust as current. Name current pages for their subject, and give
+  dated ones an order that lasts: a number for rounds, since they are cited and
+  replaced, or the opening date for research, since it ages.
+- Give each series a folder of its own: `studio/`, `research/`, `handovers/`.
+  The desk's root then holds only the current pages, and a series can grow
+  without crowding them. With the number or date first in each file name, the
+  folder lists its entries in order. A page in a folder reaches `desk.js` and
+  the stylesheet one level up.
+- When a dated page closes, carry its findings to the subject's current page, so
+  there is still one place to look.
+- Give each fact one home and link to it. An open item kept in both Plan and a
+  handover will only be updated in one. Likewise, draw counts from their source
+  where you can, because typed ones go stale first.
+- Lead with what a returning reader wants: where things stand, which Info can
+  cover, and what awaits a decision.
+- Tidy without losing anything: regroup the menu before moving files, keep
+  addresses, and leave a note on a retired page saying what replaced it.
+
 ## Editing the desk
 
 Copy the nearest page shell. Give the page a descriptive title and heading.
