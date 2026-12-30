@@ -383,6 +383,10 @@ export const generatorSurface: GeneratorSurface = {
             {
               "label": "Plan — delivery and dependencies",
               "value": "plan"
+            },
+            {
+              "label": "Handovers — state and what is owed",
+              "value": "handovers"
             }
           ],
           "group": "Desk"

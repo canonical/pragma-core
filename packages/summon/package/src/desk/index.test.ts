@@ -92,6 +92,7 @@ describe("desk generator", () => {
       "frames",
       "studio",
       "plan",
+      "handovers",
     ]);
   });
 
@@ -255,6 +256,6 @@ describe("the desk's files", () => {
       );
       expect(tab, skill).toEqual(declared);
     }
-    expect(tabs).toHaveLength(8);
+    expect(tabs).toHaveLength(9);
   });
 });

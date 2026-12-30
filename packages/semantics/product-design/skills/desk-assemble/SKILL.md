@@ -54,6 +54,7 @@ the design, answer it and leave files alone.
 | 60 | Frames | `desk-draw-frames` |
 | 70 | Studio | `desk-run-studio` |
 | 80 | Plan | `desk-plan-ladder` |
+| 90 | Handovers | `desk-write-handover` |
 
 Start anywhere. A skill's `tab.json` suggests a new page's filename and words.
 Authored navigation determines the actual order. A custom page needs no skill.
@@ -89,6 +90,10 @@ Use the author's existing record, whether on Info or elsewhere. Keep a proposal
 distinct from an accepted decision. Cite its source and preserve identifiers when
 a decision changes. Link the replacement. Carry forward unanswered questions.
 Update visible status when it changes. Where the folder keeps a `log.md` for contributors' notes, append a line when the desk changes. Avoid rewriting the rest of the desk.
+
+Keep handovers in one Handovers tab, one page and one subtab each, newest first,
+with the tab opening the newest. A reader then finds them all in one place.
+`desk-write-handover` says what goes in one and when an earlier one may change.
 
 ## Optional tools
 
