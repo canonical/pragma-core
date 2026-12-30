@@ -93,7 +93,10 @@ desk's existing arrangement if it has one. `desk-assemble` covers navigation.
 
 Freeze the page once it is taken up. It records what was known on that date.
 Correct only a false statement, visibly and with the date of the correction.
-Progress goes on the plan or a page of its own. A handover kept as a live log
+Progress goes on the plan or a page of its own. So does what is owed: give each
+open item a home that outlives the page, on the plan or among the open
+questions, and link to it from here. It gets closed there, and nobody has to
+come back to a frozen page to tick it off. A handover kept as a live log
 ends up contradicting its own opening. If you go on working after writing one,
 say so in its first lines, with who owns what from then.
 
