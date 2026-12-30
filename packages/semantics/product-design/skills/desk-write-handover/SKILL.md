@@ -67,18 +67,20 @@ status page, plan or changelog grows until nobody finds the first action.
 
 ## Give it a subtab
 
-Make one page per handover, named by date, under one Handovers tab. The label
-gives direction and date. List the newest first and point the tab at it. One
+Make one page per handover, named by date, in a folder of their own and under
+one Handovers tab. The folder keeps a growing series out of the desk's root,
+where the current pages live, and the date keeps it in order. The label gives
+direction and date. List the newest first and point the tab at it. One
 long page of every handover is hard to read, and a page missing from the menu
 goes unfound. In `navigationItems`:
 
 ```json
 {
   "key": "handovers", "label": "Handovers", "mode": "drill",
-  "url": "handover-2030-03-12.html",
+  "url": "handovers/2030-03-12.html",
   "items": [
-    { "label": "Design to build, 12 March", "url": "handover-2030-03-12.html" },
-    { "label": "Research to design, 2 March", "url": "handover-2030-03-02.html" },
+    { "label": "Design to build, 12 March", "url": "handovers/2030-03-12.html" },
+    { "label": "Research to design, 2 March", "url": "handovers/2030-03-02.html" },
     { "label": "All handovers", "url": "handovers.html" }
   ]
 }
