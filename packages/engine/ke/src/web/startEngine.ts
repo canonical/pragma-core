@@ -9,6 +9,117 @@ const start = oxigraph.default as unknown as typeof oxigraph.default.default;
 /** The start that is pending or done; undefined before one and after a failure. */
 let started: Promise<Engine> | undefined;
 
+/** Whether a start was given an address, which is fetched, not the file. */
+function isAddress(input: unknown): input is string | URL | Request {
+  return (
+    typeof input === "string" ||
+    input instanceof URL ||
+    input instanceof Request
+  );
+}
+
+/**
+ * Whether a start was given the bytes of the file. An ArrayBuffer made in an
+ * iframe or another context is no instance of the class of this one, so it
+ * is known by its tag.
+ */
+function isBytes(
+  input: unknown,
+): input is ArrayBuffer | ArrayBufferView<ArrayBuffer> {
+  return (
+    ArrayBuffer.isView(input) ||
+    Object.prototype.toString.call(input) === "[object ArrayBuffer]"
+  );
+}
+
+/**
+ * Name what a start was given, for the message of its failure. An address is
+ * never printed: it can hold a secret, and the caller has it.
+ */
+function describeInput(input: unknown): string {
+  if (input instanceof Request) return "the Request given";
+  if (isAddress(input)) return "the address given";
+  return isBytes(input) ? "the bytes given" : "the module given";
+}
+
+/**
+ * Reject a step of a start, with an error that says what the start was given
+ * and what went wrong, and holds what the step failed with as its cause.
+ */
+function fail(input: unknown, explanation: string, cause?: unknown): never {
+  throw new Error(
+    `Starting Oxigraph's WebAssembly from ${describeInput(input)} failed: ${explanation}`,
+    cause === undefined ? undefined : { cause },
+  );
+}
+
+// What fetching and reading fail with is the platform's own error, whose text
+// can hold the address, so the message leaves that text on the cause.
+const SEE_CAUSE =
+  "See the cause of this error for what the platform rejected with.";
+
+/** Say that the file could not be compiled, with what, and what that may mean. */
+function describeCompileFailure(cause: unknown): string {
+  return `it could not be compiled as WebAssembly (${cause}). It may be a page in place of the file, an incomplete download, or a host that forbids compiling WebAssembly.`;
+}
+
+/**
+ * Fetch the file at an address and compile it: while it arrives when the
+ * answer is served as `application/wasm`, which is the only type the
+ * platform compiles a stream of, otherwise once it is read whole.
+ */
+async function compileAddress(
+  input: string | URL | Request,
+): Promise<WebAssembly.Module> {
+  const response = await fetch(input).catch((cause) =>
+    fail(input, `the file could not be fetched. ${SEE_CAUSE}`, cause),
+  );
+  if (!response.ok) {
+    fail(input, `the answer was not ok: its status is ${response.status}.`);
+  }
+  if (
+    typeof WebAssembly.compileStreaming === "function" &&
+    response.headers.get("Content-Type") === "application/wasm"
+  ) {
+    return WebAssembly.compileStreaming(response).catch((cause) =>
+      fail(
+        input,
+        cause instanceof WebAssembly.CompileError
+          ? describeCompileFailure(cause)
+          : `the answer could not be read. ${SEE_CAUSE}`,
+        cause,
+      ),
+    );
+  }
+  const bytes = await response
+    .arrayBuffer()
+    .catch((cause) =>
+      fail(input, `the answer could not be read. ${SEE_CAUSE}`, cause),
+    );
+  return WebAssembly.compile(bytes).catch((cause) =>
+    fail(input, describeCompileFailure(cause), cause),
+  );
+}
+
+/**
+ * Compile what a start was given, unless it is compiled already. Bytes are
+ * handed to the platform where they are: `startEngine()` does not copy them.
+ */
+async function compileInput(
+  input: Parameters<typeof startEngine>[0],
+): Promise<WebAssembly.Module> {
+  if (isAddress(input)) return compileAddress(input);
+  if (!isBytes(input)) return input;
+  // The platform refuses a `DataView` as the bytes to compile, so a view is
+  // read as bytes over the same memory.
+  const bytes = ArrayBuffer.isView(input)
+    ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+    : input;
+  return WebAssembly.compile(bytes).catch((cause) =>
+    fail(input, describeCompileFailure(cause), cause),
+  );
+}
+
 /**
  * Start the engine `createStore()` runs on, from Oxigraph's build for the
  * web and the WebAssembly the caller names. It runs in a browser and in a
@@ -22,15 +133,26 @@ let started: Promise<Engine> | undefined;
  * @param input - Oxigraph's `web_bg.wasm`, of the version installed beside
  *   this package: its address, a request for it, its bytes, or the module
  *   compiled from them. An address or a request is fetched by the call that
- *   starts the engine, and an answer served as `application/wasm` is compiled
- *   while it arrives.
+ *   starts the engine. An answer served as `application/wasm`, spelled so,
+ *   is compiled while it arrives; one of another type is read whole first.
  * @returns The engine, for `createStore({ engine })`.
  * @note Impure — fetches when given an address or a request, and holds the
  *   start: Oxigraph keeps one WebAssembly memory for the whole module. Once a
  *   start has finished, Oxigraph's own start returns early; of two starts in
  *   flight, the last to finish would replace the memory of every store made
  *   since the first did.
- * @throws When the WebAssembly cannot be fetched or compiled.
+ * @throws When the WebAssembly cannot be started. The message says what kind
+ *   of input was given, never the address itself, and which step failed: the
+ *   file could not be fetched, the answer was not ok, the answer could not
+ *   be read, it could not be compiled, it does not match Oxigraph's
+ *   JavaScript, or Oxigraph could not start it. The `cause` is the error
+ *   that step failed with; an answer that was not ok has none. The message
+ *   gives the text of the cause for the last three steps only; a compile
+ *   error is the JavaScript engine's own and can quote the first bytes of the
+ *   file. A `data:` address is the file itself, so the first bytes it holds
+ *   can reach the message that way. When the file could not be fetched or
+ *   read, the `cause` is the platform's own error, which may hold the address
+ *   as it was given.
  *
  * @example
  * ```ts
@@ -52,13 +174,25 @@ export default function startEngine(
     | ArrayBufferView<ArrayBuffer>
     | WebAssembly.Module,
 ): Promise<Engine> {
-  started ??= start({ module_or_path: input }).then(
-    // The engine is the Oxigraph module itself.
-    () => oxigraph as unknown as Engine,
-    (error) => {
-      started = undefined;
-      throw error;
-    },
-  );
+  started ??= compileInput(input)
+    .then((module) =>
+      start({ module_or_path: module }).catch((cause) =>
+        fail(
+          input,
+          cause instanceof WebAssembly.LinkError
+            ? `it does not match the JavaScript that starts it (${cause}), as a file from another Oxigraph version does not. Copy web_bg.wasm from the oxigraph installed beside @canonical/ke.`
+            : `Oxigraph could not start it (${cause}).`,
+          cause,
+        ),
+      ),
+    )
+    .then(
+      // The engine is the Oxigraph module itself.
+      () => oxigraph as unknown as Engine,
+      (error) => {
+        started = undefined;
+        throw error;
+      },
+    );
   return started;
 }
