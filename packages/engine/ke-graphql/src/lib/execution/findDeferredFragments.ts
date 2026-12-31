@@ -32,7 +32,6 @@ import {
   type SelectionSetNode,
   typeFromAST,
   type ValidatedExecutionArgs,
-  type validateExecutionArgs,
 } from "graphql";
 import type { DeferredFragment, ResultPath } from "./types.js";
 
@@ -293,9 +292,8 @@ const readType = (
 };
 
 /**
- * Reads the deferred fragments of a validated operation; none is found when its
- * arguments were not valid, or when it declares fragment variables, an
- * experiment of graphql's parser.
+ * Reads the deferred fragments of a validated operation; none is found when it
+ * declares fragment variables, an experiment of graphql's parser.
  *
  * A type condition is evaluated on the type the schema gives a field and, for
  * an interface or a union, on the `__typename` the operation asks for there,
@@ -306,10 +304,9 @@ const readType = (
  * data is searched in the order it is delivered.
  */
 export default function findDeferredFragments(
-  operation: ReturnType<typeof validateExecutionArgs>,
+  operation: ValidatedExecutionArgs,
 ): DeferredFragments {
   if (
-    !("operation" in operation) ||
     Object.values(operation.fragments).some(
       ({ variableSignatures }) => variableSignatures,
     )

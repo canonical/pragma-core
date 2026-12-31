@@ -23,14 +23,17 @@ const readOperation = (
   source: string,
   variableValues: Record<string, unknown> = {},
   options: Parameters<typeof parse>[1] = {},
-) =>
-  findDeferredFragments(
-    validateExecutionArgs({
-      schema,
-      document: parse(source, options),
-      variableValues,
-    }),
-  );
+) => {
+  const validated = validateExecutionArgs({
+    schema,
+    document: parse(source, options),
+    variableValues,
+  });
+  if (!("operation" in validated)) {
+    throw new Error("the arguments of the operation are not valid");
+  }
+  return findDeferredFragments(validated);
+};
 
 /** A fragment as `label at path`, with those inside it under it. */
 interface Outline {
@@ -342,23 +345,16 @@ describe("findDeferredFragments", () => {
     });
   });
 
-  it.each([
-    {
-      names: "the arguments are not valid",
-      operation: readOperation("{ node { title } } { node { title } }"),
-    },
-    {
-      names: "a fragment declares variables",
-      operation: readOperation(
-        `
-          { node { ...A(off: false) @defer(label: "a") } }
-          fragment A($off: Boolean!) on Node { title @skip(if: $off) }
-        `,
-        {},
-        { experimentalFragmentArguments: true },
-      ),
-    },
-  ])("finds none when $names", ({ operation }) => {
+  it("finds none when a fragment declares variables", () => {
+    const operation = readOperation(
+      `
+        { node { ...A(off: false) @defer(label: "a") } }
+        fragment A($off: Boolean!) on Node { title @skip(if: $off) }
+      `,
+      {},
+      { experimentalFragmentArguments: true },
+    );
+
     expect(operation.findInResult(NODE)).toEqual([]);
     expect(operation.findInItem(["node"], 0, {})).toEqual([]);
   });
