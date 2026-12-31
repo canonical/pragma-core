@@ -320,6 +320,45 @@ describe("mergeIncremental (crafted payloads)", () => {
   });
 });
 
+describe("mergeIncremental (a stream that ends before its last payload)", () => {
+  const CUT =
+    "mergeIncremental: the stream of the incremental result ended before its last payload, the one with `hasNext: false`, so the result is not whole. A stream ends so when its execution was aborted, or when its `subsequentResults` was closed with `return()`. Execute the operation again; a caller that aborted on purpose tests `signal.aborted`.";
+  /** One of two items arrived, and no payload says `hasNext: false`. */
+  const craftCut = () =>
+    craftIncrementalResults(
+      { data: { items: [] }, pending: [{ id: "0", path: ["items"] }] },
+      { incremental: [{ id: "0", items: ["a"] }], hasNext: true },
+    );
+
+  it("rejects with an error that says so, and answers no part", async () => {
+    await expect(mergeIncremental(craftCut())).rejects.toThrow(new Error(CUT));
+  });
+
+  it("rejects so when the stream has no payload at all", async () => {
+    await expect(
+      mergeIncremental(craftIncrementalResults({ data: {}, hasNext: true })),
+    ).rejects.toThrow(new Error(CUT));
+  });
+
+  it("rejects so when the stream was closed before it was read", async () => {
+    const results = craftIncrementalResults(
+      { data: {}, hasNext: true },
+      { hasNext: false },
+    );
+    await results.subsequentResults.return();
+
+    await expect(mergeIncremental(results)).rejects.toThrow(new Error(CUT));
+  });
+
+  it("answers an initial result that says it is the last, with no later payload", async () => {
+    const merged = await mergeIncremental(
+      craftIncrementalResults({ data: { a: 1 }, hasNext: false }),
+    );
+
+    expect(merged).toEqual({ data: { a: 1 } });
+  });
+});
+
 describe("extractStatic (build-time static extraction)", () => {
   it("runs nullary queries once and uri queries per entity", async () => {
     const { result, context } = await setup(MINIMAL_TTL);

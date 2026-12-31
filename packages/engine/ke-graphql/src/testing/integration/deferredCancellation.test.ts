@@ -63,8 +63,8 @@ describe("a deferred operation aborted after its initial result", () => {
   });
 
   // graphql delivers the rejection to the reads it holds when it aborts. One
-  // made later finds the stream ended, as after a complete execution: only
-  // the signal tells the two apart.
+  // made later finds the stream ended, and no payload said `hasNext: false`
+  // before: that is what tells it from the end of a complete execution.
   it("ends the stream without a rejection for a read made later", async () => {
     const { controller, execution } = await start();
     controller.abort();
@@ -90,6 +90,21 @@ describe("a deferred operation aborted after its initial result", () => {
     expect(error).toBe(controller.signal.reason);
   });
 
+  // The merge takes no signal. Read later, the stream ends with no rejection
+  // and no last payload, and the merge refuses it by that alone.
+  it("is not merged from the part that arrived, when it is read later", async () => {
+    const { controller, execution } = await start();
+    controller.abort();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const error = await catchRejection(mergeIncremental(execution));
+
+    expect(error).not.toBe(controller.signal.reason);
+    expect((error as Error).message).toContain(
+      "mergeIncremental: the stream of the incremental result ended before its last payload",
+    );
+  });
+
   // Read at once, the read is waiting when graphql ends the stream, and the
   // rejection is graphql's.
   it("is not merged from the part that arrived, when it is read at once", async () => {
@@ -99,23 +114,6 @@ describe("a deferred operation aborted after its initial result", () => {
     const error = await catchRejection(mergeIncremental(execution));
 
     expect(error).toBe(controller.signal.reason);
-  });
-
-  // The stream of an aborted execution ends as a complete one does, and the
-  // merge takes no signal: the caller tests its own.
-  it("is merged from the part that arrived, when it is read later", async () => {
-    const { controller, execution } = await start();
-    controller.abort();
-    await new Promise((resolve) => setImmediate(resolve));
-
-    const merged = await mergeIncremental(execution);
-
-    expect(merged.errors).toBeUndefined();
-    const [first] = nodesOf<{ title: string; authors?: unknown }>(
-      merged.data?.docs,
-    );
-    assertPresent(first, "the first document");
-    expect(first.authors).toBeUndefined();
   });
 
   it("is merged whole when the signal aborts on the last payload", async () => {

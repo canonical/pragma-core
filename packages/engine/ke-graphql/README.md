@@ -511,7 +511,7 @@ const artifacts = await extractStatic({
 
 ### Cancelling an execution
 
-`executeLocal` takes an `abortSignal`, which cancels the execution. The result does not hold the signal: give the same one to `adaptToRelayPayloads`, as `{ signal }`, to end the reading of the result too. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
+`executeLocal` takes an `abortSignal`, which cancels the execution. The result does not hold the signal. `adaptToRelayPayloads` and `mergeIncremental` refuse the stream of an aborted execution without it; given the same signal, as `{ signal }`, the adapter yields no payload once it aborts. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
 
 ```typescript
 const controller = new AbortController();
@@ -534,14 +534,16 @@ try {
 |---|---|
 | before graphql starts | the promise rejects with `signal.reason` (by default a `DOMException` named `AbortError`); no loader is called |
 | while graphql executes | the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store |
-| after the initial result of a deferred operation | graphql ends the stream: a `subsequentResults.next()` that is waiting, or called at once, rejects with `signal.reason`; one called later resolves as done, as at the end of a complete stream; a stream nobody reads rejects nothing |
+| after the initial result of a deferred operation | graphql ends the stream: a `subsequentResults.next()` that is waiting, or called at once, rejects with `signal.reason`; one called later resolves as done, with no payload whose `hasNext` is `false` before it; a stream nobody reads rejects nothing |
 | after the last payload | nothing |
 
-A caller that reads `subsequentResults` itself therefore tests `signal.aborted` when the stream ends: the end alone does not say that the stream is complete.
+graphql ends every complete stream with a payload whose `hasNext` is `false`, and ends the stream of an aborted execution, or one closed with `return()`, without it. A caller that reads `subsequentResults` itself therefore takes a stream that ends without that payload as cut short, whatever the signal says.
 
 What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
 
-`adaptToRelayPayloads(result, { signal })` makes that test itself. Once the signal aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. Without the signal, the payloads of an aborted execution end as those of a complete one do. `mergeIncremental(results)` takes no signal. When the execution aborts while the merge waits for a payload, its promise rejects with `signal.reason`: that rejection is graphql's. When the merge reads the stream after graphql has ended it, it answers the part that arrived, so test `signal.aborted` before using what it answers.
+`adaptToRelayPayloads` and `mergeIncremental` make that test themselves, and need no signal for it: a stream that ends before its last payload is never answered as the whole. The merge rejects, and the adapter rejects in place of a payload with `is_final`, with an error that says ``the stream of the incremental result ended before its last payload``.
+
+Only the adapter takes the signal, and it adds this. `adaptToRelayPayloads(result, { signal })` yields no payload once the signal aborts, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one; without the signal, the payloads already translated are still yielded before the read rejects. `mergeIncremental(results)` takes no signal. When the execution aborts while the merge waits for a payload, its promise rejects with `signal.reason`: that rejection is graphql's, and the adapter passes it on the same way. When the merge reads the stream after graphql has ended it, its promise rejects with the error above, so test `signal.aborted` to tell a cancellation from a failure. For both, an abort after the last payload changes nothing.
 
 ```typescript
 const result = await executeLocal({ schema, source, contextValue, abortSignal: controller.signal });
@@ -732,6 +734,7 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 | `relayFormatAdapter(results)` | `adaptToRelayPayloads(result)`, which also takes a plain result; the payload of a deferred fragment holds all the data delivered so far at the fragment's path, no longer only what is new, and a fragment that adds nothing gets a payload too; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
 | An `IncrementalResults` written by hand, or taken from graphql's own executor | Add its `operation`, `{ schema, document, variableValues, operationName }` (`ExecutedOperation`): `adaptToRelayPayloads` requires it, `mergeIncremental` does not |
 | `isIncrementalResults(result)` on what graphql's own `experimentalExecuteIncrementally` returns | It no longer compiles: that result has no `operation`, so it is not a `LocalExecutionResult`. Test `"initialResult" in result`, then add the `operation`; `isIncrementalResults` is for what `executeLocal` returns |
+| An incremental stream that ends without a payload whose `hasNext` is `false` (written by hand, or of an execution that was aborted), which `mergeIncremental` merged from the part that arrived and `relayFormatAdapter` ended with `is_final` | `mergeIncremental` and `adaptToRelayPayloads` reject: ``the stream of the incremental result ended before its last payload``. End a stream written by hand with `{ hasNext: false }`, or give its initial result `hasNext: false` when it has no later payload |
 | A function, or another value that is not plain data, inside `mappings`, `nonNullOverrides` or `standardVocabFields`, which `compile` ignored | Remove it: `compile` throws an `Error` that names the option |
 | A list typed `NonNullOverrides[string]` that code writes to | Declare the list as `string[]`: `NonNullOverrides` is `Record<string, readonly string[]>` |
 

@@ -21,8 +21,10 @@ What it relies on:
 - `executeLocal` and `adaptToRelayPayloads` each take the signal Relay's
   unsubscription aborts: the first cancels the execution, the second stops
   yielding. Neither learns it from the other. An aborted execution rejects
-  with one of several errors, so the function tests `signal.aborted`, not the
-  error class, before it reports an error.
+  with one of several errors, among them the adapter's own for a stream that
+  ended before its last payload, so the function tests `signal.aborted`, not
+  the error class, before it reports an error. An unsubscribed request ends
+  with no error and no completion.
 - `adaptToRelayPayloads` yields one payload for a plain operation and several
   for a deferred one, as plain data, and none after the signal aborts. The
   payload of a deferred fragment holds every field delivered so far at the

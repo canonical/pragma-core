@@ -12,6 +12,7 @@ import {
 } from "../../lib/execution/index.js";
 import {
   bootStore,
+  catchRejection,
   countLoads,
   DOCUMENTS_DEFERRED_QUERY,
   DOCUMENTS_INITIAL_LOADS,
@@ -211,6 +212,33 @@ describe("the payloads for Relay of an operation that is aborted", () => {
       });
     },
   );
+
+  // Without the signal the adapter does not know of the abort: read later,
+  // graphql's stream ends with no rejection and no last payload.
+  it("yields the initial payload, then rejects without a final one, when it was not given the signal", async () => {
+    const { store, api } = await bootStore(DOCUMENTS_TTL, {
+      incremental: true,
+    });
+    const controller = new AbortController();
+    const execution = await executeLocal({
+      schema: api.schema,
+      source: DOCUMENTS_DEFERRED_QUERY,
+      contextValue: api.createContext(store),
+      abortSignal: controller.signal,
+    });
+    controller.abort();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const payloads = adaptToRelayPayloads(execution);
+    const initial = await payloads.next();
+    const error = await catchRejection(payloads.next());
+
+    expect(initial.value?.extensions?.is_final).toBeUndefined();
+    expect((error as Error).message).toContain(
+      "adaptToRelayPayloads: the stream of the incremental result ended before its last payload",
+    );
+    expect(await payloads.next()).toEqual({ done: true, value: undefined });
+  });
 
   it("yields nothing after the initial payload when a deferred load aborts", async () => {
     const { controller, arrivedAfterAbort, error } = await consume({

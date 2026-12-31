@@ -13,7 +13,7 @@ import {
   validateExecutionArgs,
 } from "graphql";
 import findDeferredFragments from "./findDeferredFragments.js";
-import { isIncrementalResults } from "./incremental.js";
+import { createCutStreamError, isIncrementalResults } from "./incremental.js";
 import trackDelivered from "./trackDelivered.js";
 import type {
   CompletedEntry,
@@ -407,15 +407,23 @@ const createLaterTranslator = (
  * copies each payload in its own fetch function, for example with
  * `structuredClone`, whose clone has prototypes. The adapter makes no copy.
  *
+ * The payloads end with `is_final` or the read rejects. graphql ends every
+ * complete stream with a payload whose `hasNext` is false, and ends the
+ * stream of an aborted execution, or one that was closed with `return()`,
+ * without that payload. No `is_final` is put on a stream that ends so: the
+ * read rejects with an error that says the stream ended before its last
+ * payload. An initial result whose `hasNext` is false is complete with no
+ * later payload.
+ *
  * `options.signal` is the `abortSignal` the caller gave to `executeLocal`.
- * graphql ends the stream of an aborted execution as it ends a complete one,
- * so the result alone does not say that it was cut short. With the signal, no
- * payload is yielded after it aborts: the next read rejects with
+ * With it, no payload is yielded after it aborts: the next read rejects with
  * `signal.reason`, whether the payload it would have yielded was still to come
  * from graphql or already here, and whether the result is plain or
- * incremental. An abort after the last payload changes nothing. Without the
- * signal, the payloads of an aborted execution end as those of a complete one
- * do.
+ * incremental. An abort after the last payload changes nothing. Without it,
+ * the payloads already translated when the execution aborts are still
+ * yielded, and so is the one payload of a plain result; the read then rejects
+ * as graphql ends the stream, with the reason of the abort when a read was
+ * waiting and with the error above otherwise.
  *
  * The stream of an incremental result is closed when the read ends, however
  * it ends: on the last payload, on an error, or when the consumer stops.
@@ -451,7 +459,9 @@ export async function* adaptToRelayPayloads(
     // What came with the last payload of graphql waits here for its end: the
     // final one needs is_final.
     const buffered: RelayLegacyPayload[] = [];
+    let complete = initialResult.hasNext === false;
     for await (const payload of subsequentResults) {
+      complete = !payload.hasNext;
       for (const translated of translator.translate(payload)) {
         buffered.push(translated);
       }
@@ -459,6 +469,10 @@ export async function* adaptToRelayPayloads(
         signal?.throwIfAborted();
         yield buffered.shift() as RelayLegacyPayload;
       }
+    }
+    if (!complete) {
+      signal?.throwIfAborted();
+      throw createCutStreamError("adaptToRelayPayloads");
     }
     while (buffered.length > 1) {
       signal?.throwIfAborted();

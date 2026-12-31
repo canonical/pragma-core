@@ -45,9 +45,11 @@ export interface ExecuteLocalArgs {
   contextValue: CompilerContext;
   operationName?: string | null;
   /**
-   * Cancels the execution. It does not end the reading of the result: give
-   * the same signal to `adaptToRelayPayloads` for that.
-   * `executeLocal` documents how an aborted call settles.
+   * Cancels the execution. The result does not keep the signal:
+   * `adaptToRelayPayloads` and `mergeIncremental` refuse a stream that was
+   * cut short without it, and the adapter takes the same signal to yield no
+   * payload once it aborts. `executeLocal` documents how an aborted call
+   * settles.
    */
   abortSignal?: AbortSignal;
 }
@@ -79,10 +81,11 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * the context. `adaptToRelayPayloads` reads it.
  *
  * `abortSignal` cancels the execution and nothing before it. The signal is
- * handed to graphql's executor and kept nowhere: the result does not know it,
- * so a caller gives the same signal to `adaptToRelayPayloads`, which then
- * stops when it aborts. How an aborted call settles depends on when the
- * signal aborts, so a caller tests `signal.aborted`, not the error class:
+ * handed to graphql's executor and kept nowhere: the result does not know it.
+ * `adaptToRelayPayloads` and `mergeIncremental` refuse a stream that was cut
+ * short without it; a caller gives the adapter the same signal to have no
+ * payload yielded once it aborts. How an aborted call settles depends on when
+ * the signal aborts, so a caller tests `signal.aborted`, not the error class:
  *
  * - already aborted when graphql starts: the promise rejects with
  *   `signal.reason`, and no loader is called;
@@ -93,8 +96,9 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * - after the initial result of a deferred operation: graphql ends the
  *   stream. A `subsequentResults.next()` that is waiting, or that is called
  *   at once, rejects with `signal.reason`; one called later resolves as done,
- *   as at the end of a complete stream. A caller that reads the stream itself
- *   tests `signal.aborted` when it ends. A stream nobody reads rejects
+ *   with no payload whose `hasNext` is false before it. Every complete stream
+ *   ends with such a payload, so a caller that reads the stream itself takes
+ *   one that ends without it as cut short. A stream nobody reads rejects
  *   nothing;
  * - after the last payload: nothing happens.
  *
@@ -173,11 +177,14 @@ export const executeLocal = async (
   if (!isIncrementalResults(executed)) {
     return executed;
   }
-  const merged = await mergeIncremental(executed);
-  // The stream of an aborted execution ends as a complete one does: only the
-  // signal says that the merge is of a part.
-  args.abortSignal?.throwIfAborted();
-  return merged;
+  try {
+    return await mergeIncremental(executed);
+  } catch (error) {
+    // The merge refuses a stream that the abort ended with an error of its
+    // own: the caller that aborted is answered the reason it gave.
+    args.abortSignal?.throwIfAborted();
+    throw error;
+  }
 };
 
 const setAtPath = (
@@ -199,20 +206,39 @@ const setAtPath = (
 };
 
 /**
+ * The error for a stream that ended before its last payload. graphql ends
+ * every complete stream with a payload whose `hasNext` is false, and ends a
+ * stream that was cut without one.
+ */
+export const createCutStreamError = (reader: string): Error =>
+  new Error(
+    `${reader}: the stream of the incremental result ended before its last payload, the one with \`hasNext: false\`, so the result is not whole. A stream ends so when its execution was aborted, or when its \`subsequentResults\` was closed with \`return()\`. Execute the operation again; a caller that aborted on purpose tests \`signal.aborted\`.`,
+  );
+
+/**
  * Drain every increment and fold it into one complete ExecutionResult.
  * Correctness-preserving fallback: streaming is lost, data is identical.
  *
- * It takes no abort signal. When the execution aborts while a read of the
- * stream is waiting, graphql rejects that read and the promise rejects with
- * the reason of the abort. graphql ends the stream of an aborted execution as
- * it ends a complete one, so when the stream is read later the part that
- * arrived is answered as if it were the whole: a caller that aborted tests
- * `signal.aborted` before it uses the result.
+ * The result is whole or the promise rejects. graphql ends every complete
+ * stream with a payload whose `hasNext` is false, and ends the stream of an
+ * aborted execution, or one that was closed with `return()`, without that
+ * payload. A stream that ends so is not merged from the part that arrived:
+ * the promise rejects with an error that says the stream ended before its
+ * last payload. An initial result whose `hasNext` is false is complete with
+ * no later payload.
+ *
+ * It takes no abort signal: the stream says by itself that it was cut. When
+ * the execution aborts while a read of the stream is waiting, graphql rejects
+ * that read and the promise rejects with the reason of the abort. When the
+ * stream is read later, it ends short and the promise rejects with the error
+ * above. A caller that aborted on purpose tests `signal.aborted`, not the
+ * error.
  */
 export const mergeIncremental = async (
   results: Pick<IncrementalResults, "initialResult" | "subsequentResults">,
 ): Promise<ExecutionResult> => {
   const { initialResult, subsequentResults } = results;
+  let complete = initialResult.hasNext === false;
   const data = (initialResult.data ?? null) as Record<string, unknown> | null;
   const errors: unknown[] = [...(initialResult.errors ?? [])];
   const pendingById = new Map<string, PendingEntry>();
@@ -221,6 +247,7 @@ export const mergeIncremental = async (
   }
 
   for await (const payload of subsequentResults) {
+    complete = !payload.hasNext;
     for (const pending of payload.pending ?? []) {
       pendingById.set(pending.id, pending);
     }
@@ -251,6 +278,10 @@ export const mergeIncremental = async (
         errors.push(...completed.errors);
       }
     }
+  }
+
+  if (!complete) {
+    throw createCutStreamError("mergeIncremental");
   }
 
   return errors.length > 0

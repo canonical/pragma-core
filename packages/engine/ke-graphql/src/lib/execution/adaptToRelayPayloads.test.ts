@@ -680,6 +680,71 @@ describe("adaptToRelayPayloads (a crafted operation member)", () => {
   });
 });
 
+describe("adaptToRelayPayloads (a stream that ends before its last payload)", () => {
+  const CUT =
+    "adaptToRelayPayloads: the stream of the incremental result ended before its last payload, the one with `hasNext: false`, so the result is not whole. A stream ends so when its execution was aborted, or when its `subsequentResults` was closed with `return()`. Execute the operation again; a caller that aborted on purpose tests `signal.aborted`.";
+  /** One of two items arrived, and no payload says `hasNext: false`. */
+  const craftCut = () =>
+    craftIncrementalResults(
+      { data: { items: [] }, pending: [{ id: "0", path: ["items"] }] },
+      { incremental: [{ id: "0", items: ["a"] }], hasNext: true },
+    );
+
+  it("yields what arrived, then rejects with an error that says so, and marks nothing final", async () => {
+    const payloads = adaptToRelayPayloads(craftCut());
+
+    expect((await payloads.next()).value).toEqual({ data: { items: [] } });
+    expect((await payloads.next()).value).toEqual({
+      data: "a",
+      path: ["items", 0],
+    });
+    await expect(payloads.next()).rejects.toThrow(new Error(CUT));
+    expect(await payloads.next()).toEqual({ done: true, value: undefined });
+  });
+
+  it("rejects so with a signal that has not aborted", async () => {
+    const payloads = adaptToRelayPayloads(
+      craftIncrementalResults({ data: {}, hasNext: true }),
+      { signal: new AbortController().signal },
+    );
+    await payloads.next();
+
+    await expect(payloads.next()).rejects.toThrow(new Error(CUT));
+  });
+
+  it("rejects with the reason of a signal that aborts as the stream ends", async () => {
+    const reason = new Error("the page was left");
+    const controller = new AbortController();
+    const result = craftIncrementalResults({ data: {}, hasNext: true });
+    const payloads = adaptToRelayPayloads(
+      {
+        ...result,
+        subsequentResults: (async function* () {
+          yield { hasNext: true };
+          controller.abort(reason);
+        })(),
+      },
+      { signal: controller.signal },
+    );
+    await payloads.next();
+
+    await expect(payloads.next()).rejects.toBe(reason);
+  });
+
+  it("marks final an initial result that says it is the last, with no later payload", async () => {
+    const payloads = await collectAll(
+      adaptToRelayPayloads(
+        craftIncrementalResults({ data: { a: 1 }, hasNext: false }),
+      ),
+    );
+
+    expect(payloads).toEqual([
+      { data: { a: 1 } },
+      { data: null, extensions: { is_final: true } },
+    ]);
+  });
+});
+
 describe("adaptToRelayPayloads (closing the stream of the result)", () => {
   const craftWatched = () => {
     const result = craftIncrementalResults(
