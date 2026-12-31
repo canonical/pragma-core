@@ -6,7 +6,7 @@ import type { Engine } from "../lib/types.js";
 // too deep.
 const start = oxigraph.default as unknown as typeof oxigraph.default.default;
 
-/** The start that is pending or done; undefined before one and after a failure. */
+/** The start that is pending or done; undefined before one and after a failure that leaves no engine. */
 let started: Promise<Engine> | undefined;
 
 /** Whether a start was given an address, which is fetched, not the file. */
@@ -140,8 +140,16 @@ async function compileInput(input: unknown): Promise<WebAssembly.Module> {
  *
  * The engine starts once. A call made while a start is pending shares it, its
  * failure included, and a call made after it is done gives the engine already
- * started: neither reads its argument. A start that fails leaves no engine,
- * so the next call starts again with its own argument.
+ * started: neither reads its argument.
+ *
+ * A start that fails before Oxigraph takes the compiled file, or because the
+ * file does not match Oxigraph's JavaScript, leaves no engine, so the next
+ * call starts again with its own argument. Any other failure of Oxigraph's
+ * own step is treated as one that may leave Oxigraph half-started, which
+ * cannot be undone. A failure to instantiate the file is among them, although
+ * it leaves Oxigraph not started, because `startEngine()` does not tell these
+ * failures apart. Every later call then rejects with that same error, and the
+ * page or the worker must be loaded again.
  *
  * @param input - Oxigraph's `web_bg.wasm`, of the version installed beside
  *   this package: its address, a request for it, its bytes, or the module
@@ -192,23 +200,29 @@ export default function startEngine(
     | ArrayBufferView<ArrayBuffer>
     | WebAssembly.Module,
 ): Promise<Engine> {
+  // Oxigraph keeps the instance before its last step, so a failure of that
+  // step leaves it started without an engine that works. A failure to
+  // instantiate leaves it not started, but only one of linking is told apart
+  // here: every other failure of Oxigraph's step is held as the first kind.
+  let mayBeHalfStarted = false;
   started ??= compileInput(input)
     .then((module) =>
-      start({ module_or_path: module }).catch((cause) =>
-        fail(
+      start({ module_or_path: module }).catch((cause) => {
+        mayBeHalfStarted = !(cause instanceof WebAssembly.LinkError);
+        return fail(
           input,
-          cause instanceof WebAssembly.LinkError
-            ? `it does not match the JavaScript that starts it (${cause}), as a file from another Oxigraph version does not. Copy web_bg.wasm from the oxigraph installed beside @canonical/ke.`
-            : `Oxigraph could not start it (${cause}).`,
+          mayBeHalfStarted
+            ? `Oxigraph could not start it (${cause}). That may leave Oxigraph half-started, which cannot be undone, and startEngine() does not tell whether it did, so every later call fails with this error. Load the page or the worker again.`
+            : `it does not match the JavaScript that starts it (${cause}), as a file from another Oxigraph version does not. Copy web_bg.wasm from the oxigraph installed beside @canonical/ke.`,
           cause,
-        ),
-      ),
+        );
+      }),
     )
     .then(
       // The engine is the Oxigraph module itself.
       () => oxigraph as unknown as Engine,
       (error) => {
-        started = undefined;
+        if (!mayBeHalfStarted) started = undefined;
         throw error;
       },
     );

@@ -72,6 +72,8 @@ const POSSIBLY =
   "It may be a page in place of the file, an incomplete download, or a host that forbids compiling WebAssembly.";
 const COPY =
   "as a file from another Oxigraph version does not. Copy web_bg.wasm from the oxigraph installed beside @canonical/ke.";
+const LATER_CALLS_FAIL =
+  "That may leave Oxigraph half-started, which cannot be undone, and startEngine() does not tell whether it did, so every later call fails with this error. Load the page or the worker again.";
 const TAKES =
   "startEngine() takes the address of the file (a string or a URL), a Request, the bytes (an ArrayBuffer or a view of one) or a compiled WebAssembly.Module. It fetches the file itself: pass the address, not the answer of a fetch.";
 
@@ -260,14 +262,14 @@ describe("the step of startEngine that failed", () => {
     ["exports nothing", EMPTY],
     ["traps as it is instantiated", TRAPS],
   ])(
-    "says that Oxigraph could not start a module that %s, and with what",
+    "says that Oxigraph could not start a module that %s, with what, and that later calls fail",
     async (_kind, bytes) => {
       const error = await failToStart(bytes);
 
       expect(error.cause).toBeInstanceOf(Error);
       expect(error.cause).not.toBeInstanceOf(WebAssembly.LinkError);
       expect(error.message).toBe(
-        `${FROM} the bytes given failed: Oxigraph could not start it (${error.cause}).`,
+        `${FROM} the bytes given failed: Oxigraph could not start it (${error.cause}). ${LATER_CALLS_FAIL}`,
       );
     },
   );
@@ -278,7 +280,7 @@ describe("the step of startEngine that failed", () => {
     const error = await failToStart(ADDRESS);
 
     expect(error.message).toBe(
-      `${AT_ADDRESS} Oxigraph could not start it (${error.cause}).`,
+      `${AT_ADDRESS} Oxigraph could not start it (${error.cause}). ${LATER_CALLS_FAIL}`,
     );
   });
 
@@ -361,6 +363,22 @@ describe("startEngine given what it does not take", () => {
 });
 
 describe("startEngine after a start that failed", () => {
+  it.each([
+    ["exports nothing", EMPTY],
+    ["traps as it is instantiated", TRAPS],
+  ])(
+    "rejects every later call with the error of a start Oxigraph failed on a module that %s",
+    async (_kind, bytes) => {
+      const startEngine = await importStartEngine();
+      const first = await startEngine(bytes).catch((error: Error) => error);
+
+      const later = await startEngine(WASM).catch((error: Error) => error);
+
+      expect(first).toBeInstanceOf(Error);
+      expect(later).toBe(first);
+    },
+  );
+
   it.each([
     ["whose file could not be fetched", ADDRESS, refuseToFetch],
     [
