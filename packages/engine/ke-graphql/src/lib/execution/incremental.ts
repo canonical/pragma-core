@@ -219,13 +219,18 @@ export const createCutStreamError = (reader: string): Error =>
  * Drain every increment and fold it into one complete ExecutionResult.
  * Correctness-preserving fallback: streaming is lost, data is identical.
  *
- * The result is whole or the promise rejects. graphql ends every complete
- * stream with a payload whose `hasNext` is false, and ends the stream of an
- * aborted execution, or one that was closed with `return()`, without that
- * payload. A stream that ends so is not merged from the part that arrived:
- * the promise rejects with an error that says the stream ended before its
- * last payload. An initial result whose `hasNext` is false is complete with
- * no later payload.
+ * The result must be handed over with its stream unread; it is then answered
+ * whole or the promise rejects. graphql ends every complete stream with a
+ * payload whose `hasNext` is false, and ends the stream of an aborted
+ * execution, or one that was closed with `return()`, without that payload. A
+ * stream that ends so is not merged from the part that arrived: the promise
+ * rejects with an error that says the stream ended before its last payload.
+ * An initial result whose `hasNext` is false is complete with no later
+ * payload.
+ *
+ * A payload that the caller read from `subsequentResults` beforehand is not
+ * seen here. The last payload still says `hasNext: false`, so the result is
+ * answered as whole with the data of that payload missing.
  *
  * It takes no abort signal: the stream says by itself that it was cut. When
  * the execution aborts while a read of the stream is waiting, graphql rejects

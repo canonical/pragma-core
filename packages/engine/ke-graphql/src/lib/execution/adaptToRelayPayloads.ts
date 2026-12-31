@@ -407,13 +407,18 @@ const createLaterTranslator = (
  * copies each payload in its own fetch function, for example with
  * `structuredClone`, whose clone has prototypes. The adapter makes no copy.
  *
- * The payloads end with `is_final` or the read rejects. graphql ends every
+ * An incremental result must be handed over with its stream unread; its
+ * payloads then end with `is_final` or the read rejects. graphql ends every
  * complete stream with a payload whose `hasNext` is false, and ends the
  * stream of an aborted execution, or one that was closed with `return()`,
  * without that payload. No `is_final` is put on a stream that ends so: the
  * read rejects with an error that says the stream ended before its last
  * payload. An initial result whose `hasNext` is false is complete with no
  * later payload.
+ *
+ * A payload that the caller read from `subsequentResults` beforehand is not
+ * seen here. The last payload still says `hasNext: false`, so the payloads
+ * end with `is_final` with the data of that payload missing.
  *
  * `options.signal` is the `abortSignal` the caller gave to `executeLocal`.
  * With it, no payload is yielded after it aborts: the next read rejects with
