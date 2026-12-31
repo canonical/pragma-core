@@ -163,7 +163,7 @@ Hand an incremental result over with its stream unread: a payload already read f
 
 `signal` is the `abortSignal` given to `executeLocal`. With it, no payload is yielded after it aborts: the next read rejects with `signal.reason`, whether the payload was still to come from graphql or already translated, and whether the result is plain or incremental. An abort after the last payload changes nothing. Without it, the payloads already translated when the execution aborts are still yielded, and so is the one payload of a plain result; the read then rejects as graphql ends the stream, with the reason of the abort when a read was waiting and with the error above otherwise.
 
-The stream of an incremental result is closed when the read ends, however it ends: on the last payload, on an error, or when the consumer stops.
+The stream of an incremental result is closed when the read ends, however it ends: on the last payload, on an error, or when the consumer stops. What is closed is the stream given: a caller that wraps `subsequentResults` in a generator of its own must forward `return()` for the close to reach graphql, and a generator function forwards it only once it was read from.
 
 The fetch function an application writes for Relay over `executeLocal` and this generator is [`examples/relay/createFetch.ts`](../examples/relay/createFetch.ts); the README shows it.
 

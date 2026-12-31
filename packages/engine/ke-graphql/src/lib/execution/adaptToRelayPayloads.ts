@@ -431,7 +431,10 @@ const createLaterTranslator = (
  * waiting and with the error above otherwise.
  *
  * The stream of an incremental result is closed when the read ends, however
- * it ends: on the last payload, on an error, or when the consumer stops.
+ * it ends: on the last payload, on an error, or when the consumer stops. What
+ * is closed is the stream given: a caller that wraps `subsequentResults` in a
+ * generator of its own must forward `return()` for the close to reach
+ * graphql, and a generator function forwards it only once it was read from.
  *
  * @experimental Coupled to graphql v17's 2023 incremental payload
  * format (pending/incremental/completed) — the reason `graphql` is pinned
