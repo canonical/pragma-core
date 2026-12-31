@@ -161,6 +161,8 @@ The objects in `data` have no prototype: graphql builds its results with `Object
 
 `signal` is the `abortSignal` given to `executeLocal`. With it, no payload is yielded after it aborts: the next read rejects with `signal.reason`, whether the payload was still to come from graphql or already translated, and whether the result is plain or incremental. An abort after the last payload changes nothing. Without it, the payloads of an aborted execution end as those of a complete one do.
 
+The stream of an incremental result is closed when the read ends, however it ends: on the last payload, on an error, or when the consumer stops.
+
 The fetch function an application writes for Relay over `executeLocal` and this generator is [`examples/relay/createFetch.ts`](../examples/relay/createFetch.ts); the README shows it.
 
 ### `extractStatic(options)`

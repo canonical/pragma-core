@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { buildSchema, GraphQLError, parse } from "graphql";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { collectAll, craftIncrementalResults } from "../../testing/index.js";
 import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
 import type { IncrementalResults } from "./types.js";
@@ -677,5 +677,83 @@ describe("adaptToRelayPayloads (a crafted operation member)", () => {
     await expect(read).rejects.toThrow(
       new Error(`adaptToRelayPayloads: ${missing}. ${ADD}`),
     );
+  });
+});
+
+describe("adaptToRelayPayloads (closing the stream of the result)", () => {
+  const craftWatched = () => {
+    const result = craftIncrementalResults(
+      { data: {}, hasNext: true },
+      { hasNext: false },
+    );
+    const closed = vi.spyOn(result.subsequentResults, "return");
+    return { result, closed };
+  };
+
+  it("closes it when the operation member is refused, before any payload", async () => {
+    const { result, closed } = craftWatched();
+    const read = adaptToRelayPayloads({
+      ...result,
+      operation: { ...result.operation, operationName: "Absent" },
+    }).next();
+
+    await expect(read).rejects.toThrow('Unknown operation named "Absent".');
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(await result.subsequentResults.next()).toEqual({
+      done: true,
+      value: undefined,
+    });
+  });
+
+  it("closes it when the signal has aborted before the first read", async () => {
+    const { result, closed } = craftWatched();
+    const controller = new AbortController();
+    controller.abort();
+    const read = adaptToRelayPayloads(result, {
+      signal: controller.signal,
+    }).next();
+
+    await expect(read).rejects.toBe(controller.signal.reason);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes it when the signal aborts after the initial payload", async () => {
+    const { result, closed } = craftWatched();
+    const controller = new AbortController();
+    const payloads = adaptToRelayPayloads(result, {
+      signal: controller.signal,
+    });
+    await payloads.next();
+    controller.abort();
+
+    await expect(payloads.next()).rejects.toBe(controller.signal.reason);
+    expect(closed).toHaveBeenCalled();
+  });
+
+  it("closes it when the consumer stops after the initial payload", async () => {
+    const { result, closed } = craftWatched();
+    const payloads = adaptToRelayPayloads(result);
+    await payloads.next();
+    expect(closed).not.toHaveBeenCalled();
+
+    await payloads.return();
+
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes it after the last payload", async () => {
+    const { result, closed } = craftWatched();
+
+    await collectAll(adaptToRelayPayloads(result));
+
+    expect(closed).toHaveBeenCalled();
+  });
+
+  it("does not read the stream of a result whose first read never comes", async () => {
+    const { result, closed } = craftWatched();
+
+    adaptToRelayPayloads(result);
+
+    expect(closed).not.toHaveBeenCalled();
   });
 });

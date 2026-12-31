@@ -417,6 +417,9 @@ const createLaterTranslator = (
  * signal, the payloads of an aborted execution end as those of a complete one
  * do.
  *
+ * The stream of an incremental result is closed when the read ends, however
+ * it ends: on the last payload, on an error, or when the consumer stops.
+ *
  * @experimental Coupled to graphql v17's 2023 incremental payload
  * format (pending/incremental/completed) — the reason `graphql` is pinned
  * exactly. May need adjustment when the payload shape changes.
@@ -426,39 +429,45 @@ export async function* adaptToRelayPayloads(
   options: { signal?: AbortSignal } = {},
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
   const { signal } = options;
-  signal?.throwIfAborted();
   if (!isIncrementalResults(result)) {
+    signal?.throwIfAborted();
     yield translatePlain(result);
     return;
   }
   const { initialResult, subsequentResults, operation } = result;
-  const translator = createLaterTranslator(
-    initialResult,
-    validateOperation(operation),
-  );
-
-  yield translateInitial(initialResult);
-  for (const payload of translator.completeInitial()) {
+  try {
     signal?.throwIfAborted();
-    yield payload;
-  }
+    const translator = createLaterTranslator(
+      initialResult,
+      validateOperation(operation),
+    );
 
-  // What came with the last payload of graphql waits here for its end: the
-  // final one needs is_final.
-  const buffered: RelayLegacyPayload[] = [];
-  for await (const payload of subsequentResults) {
-    for (const translated of translator.translate(payload)) {
-      buffered.push(translated);
+    yield translateInitial(initialResult);
+    for (const payload of translator.completeInitial()) {
+      signal?.throwIfAborted();
+      yield payload;
     }
-    while (payload.hasNext && buffered.length > 0) {
+
+    // What came with the last payload of graphql waits here for its end: the
+    // final one needs is_final.
+    const buffered: RelayLegacyPayload[] = [];
+    for await (const payload of subsequentResults) {
+      for (const translated of translator.translate(payload)) {
+        buffered.push(translated);
+      }
+      while (payload.hasNext && buffered.length > 0) {
+        signal?.throwIfAborted();
+        yield buffered.shift() as RelayLegacyPayload;
+      }
+    }
+    while (buffered.length > 1) {
       signal?.throwIfAborted();
       yield buffered.shift() as RelayLegacyPayload;
     }
-  }
-  while (buffered.length > 1) {
     signal?.throwIfAborted();
-    yield buffered.shift() as RelayLegacyPayload;
+    yield markFinal(buffered.shift());
+  } finally {
+    // graphql keeps a deferred execution open until its stream is closed.
+    await subsequentResults.return();
   }
-  signal?.throwIfAborted();
-  yield markFinal(buffered.shift());
 }

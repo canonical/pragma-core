@@ -391,6 +391,26 @@ describe("the payloads for Relay after the initial one", () => {
     });
   });
 
+  it("close graphql's stream when the first read throws", async () => {
+    const operation = { schema: createSchema(), document: parse(UNANNOUNCED) };
+    const result = await experimentalExecuteIncrementally(operation);
+    if (!("initialResult" in result)) {
+      throw new Error("the operation did not defer");
+    }
+
+    await catchRejection(
+      adaptToRelayPayloads({
+        ...result,
+        operation: { ...operation, operationName: "Absent" },
+      }).next(),
+    );
+
+    expect(await result.subsequentResults.next()).toEqual({
+      done: true,
+      value: undefined,
+    });
+  });
+
   it("hold objects without a prototype in their data, which a clone gives one", async () => {
     const payloads = await collectPayloads({
       source: `
