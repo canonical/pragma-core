@@ -124,7 +124,7 @@ Then start the engine from it, and give the store its text:
 import { createStore } from "@canonical/ke";
 import { startEngine } from "@canonical/ke/web";
 
-const engine = await startEngine(fetch("/oxigraph.wasm"));
+const engine = await startEngine("/oxigraph.wasm");
 const response = await fetch("/ontology.ttl");
 const store = await createStore({
   engine,
@@ -132,8 +132,8 @@ const store = await createStore({
 });
 ```
 
-- **What it takes.** The address of the file (a string or a `URL`), a `Request`, a `Response` or the promise of one, the bytes (an `ArrayBuffer` or a view of one), or a compiled `WebAssembly.Module`, which is what a Cloudflare Worker's `.wasm` import gives. Serve the file as `application/wasm`: it is then compiled while it arrives. Under another type Oxigraph warns on the console and takes a slower path.
-- **It starts once.** Oxigraph keeps one WebAssembly memory for the whole module. A call made while a start is pending shares it, its failure included, and a call made after it is done gives the engine already started: neither reads its argument. A promise passed to such a call is not awaited: its request has already gone out, its answer is left unread, and its rejection is the caller's to handle. A start that fails leaves no engine, so the next call starts again with its own argument.
+- **What it takes.** The address of the file (a string or a `URL`), a `Request`, the bytes (an `ArrayBuffer` or a view of one), or a compiled `WebAssembly.Module`, which is what a Cloudflare Worker's `.wasm` import gives. An address or a `Request` is fetched by the call that starts the engine, so pass the address itself, not `fetch()` of it. Serve the file as `application/wasm`: it is then compiled while it arrives. Under another type Oxigraph warns on the console and takes a slower path.
+- **It starts once.** Oxigraph keeps one WebAssembly memory for the whole module. A call made while a start is pending shares it, its failure included, and a call made after it is done gives the engine already started: neither reads its argument. A start that fails leaves no engine, so the next call starts again with its own argument.
 - **Types.** The signature names types of the platform, so a TypeScript project that imports `@canonical/ke/web` needs the `dom` or the `webworker` library in its `lib`.
 
 ## Prefixes

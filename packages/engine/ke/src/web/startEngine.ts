@@ -16,15 +16,14 @@ let started: Promise<Engine> | undefined;
  *
  * The engine starts once. A call made while a start is pending shares it, its
  * failure included, and a call made after it is done gives the engine already
- * started: neither reads its argument. A promise passed to such a call is not
- * awaited: its request has already gone out, its answer is left unread, and
- * its rejection is the caller's to handle. A start that fails leaves no
- * engine, so the next call starts again with its own argument.
+ * started: neither reads its argument. A start that fails leaves no engine,
+ * so the next call starts again with its own argument.
  *
  * @param input - Oxigraph's `web_bg.wasm`, of the version installed beside
- *   this package: its address, a request for it, the answer that holds it,
- *   its bytes, or the module compiled from them. An answer served as
- *   `application/wasm` is compiled while it arrives.
+ *   this package: its address, a request for it, its bytes, or the module
+ *   compiled from them. An address or a request is fetched by the call that
+ *   starts the engine, and an answer served as `application/wasm` is compiled
+ *   while it arrives.
  * @returns The engine, for `createStore({ engine })`.
  * @note Impure — fetches when given an address or a request, and holds the
  *   started engine: Oxigraph keeps one WebAssembly memory for the whole
@@ -47,8 +46,6 @@ export default function startEngine(
     | string
     | URL
     | Request
-    | Response
-    | Promise<Response>
     | ArrayBuffer
     | ArrayBufferView<ArrayBuffer>
     | WebAssembly.Module,
