@@ -61,7 +61,8 @@ export interface SubsequentIncrementalResult {
  * `executeLocal` writes it. A caller of graphql's own
  * `experimentalExecuteIncrementally` writes it from the arguments it gave that
  * function: `{ ...results, operation: { schema, document, variableValues,
- * operationName } }`.
+ * operationName } }`. Each member takes what graphql's `ExecutionArgs` takes
+ * for it, so those arguments are an `ExecutedOperation` as they are.
  */
 export interface ExecutedOperation {
   /** The schema the operation was executed against. */
@@ -69,9 +70,9 @@ export interface ExecutedOperation {
   /** The document that was executed, parsed. */
   readonly document: DocumentNode;
   /** The values of the operation's variables, as the executor was given them. */
-  readonly variableValues?: { readonly [variable: string]: unknown };
+  readonly variableValues?: { readonly [variable: string]: unknown } | null;
   /** Which operation of the document was executed, when it holds several. */
-  readonly operationName?: string;
+  readonly operationName?: string | null;
 }
 
 /**

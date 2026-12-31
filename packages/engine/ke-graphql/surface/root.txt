@@ -141,8 +141,8 @@ type ExecutedOperation
       readonly document: DocumentNode;
       readonly variableValues?: {
           readonly [variable: string]: unknown;
-      };
-      readonly operationName?: string;
+      } | null;
+      readonly operationName?: string | null;
   }
 type ExtractStaticOptions
   export interface ExtractStaticOptions {

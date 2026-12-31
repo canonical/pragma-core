@@ -1,4 +1,7 @@
-import type { ExperimentalIncrementalExecutionResults } from "graphql";
+import type {
+  ExecutionArgs,
+  ExperimentalIncrementalExecutionResults,
+} from "graphql";
 import { describe, it } from "vitest";
 import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
 import { mergeIncremental } from "./incremental.js";
@@ -12,6 +15,7 @@ declare const local: LocalExecutionResult;
 declare const incremental: IncrementalResults;
 declare const ofGraphql: ExperimentalIncrementalExecutionResults;
 declare const operation: ExecutedOperation;
+declare const executionArgs: ExecutionArgs;
 declare const signal: AbortSignal;
 
 describe("adaptToRelayPayloads", () => {
@@ -39,6 +43,14 @@ describe("adaptToRelayPayloads", () => {
 
   it("takes a result of graphql's own executor once it has its operation", () => {
     adaptToRelayPayloads({ ...ofGraphql, operation });
+  });
+
+  it("takes the arguments graphql's executor was given as the operation", () => {
+    adaptToRelayPayloads({ ...ofGraphql, operation: executionArgs });
+    adaptToRelayPayloads({
+      ...ofGraphql,
+      operation: { ...operation, variableValues: null, operationName: null },
+    });
   });
 });
 
