@@ -9,7 +9,10 @@ import { buildSchema, GraphQLError, parse } from "graphql";
 import { describe, expect, it, vi } from "vitest";
 import { collectAll, craftIncrementalResults } from "../../testing/index.js";
 import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
-import type { IncrementalResults } from "./types.js";
+import type {
+  IncrementalResults,
+  SubsequentIncrementalResult,
+} from "./types.js";
 
 describe("adaptToRelayPayloads (crafted plain results)", () => {
   it("yields one final payload with the data for a result that has only data", async () => {
@@ -700,6 +703,25 @@ describe("adaptToRelayPayloads (a stream that ends before its last payload)", ()
     });
     await expect(payloads.next()).rejects.toThrow(new Error(CUT));
     expect(await payloads.next()).toEqual({ done: true, value: undefined });
+  });
+
+  it("does not take a payload without `hasNext` for the last", async () => {
+    const decoded = JSON.parse(
+      '{"incremental":[{"id":"0","items":["a"]}]}',
+    ) as SubsequentIncrementalResult;
+    const payloads = adaptToRelayPayloads(
+      craftIncrementalResults(
+        { data: { items: [] }, pending: [{ id: "0", path: ["items"] }] },
+        decoded,
+      ),
+    );
+
+    expect((await payloads.next()).value).toEqual({ data: { items: [] } });
+    expect((await payloads.next()).value).toEqual({
+      data: "a",
+      path: ["items", 0],
+    });
+    await expect(payloads.next()).rejects.toThrow(new Error(CUT));
   });
 
   it("rejects so with a signal that has not aborted", async () => {

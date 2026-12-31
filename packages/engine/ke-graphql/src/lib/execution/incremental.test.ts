@@ -22,6 +22,7 @@ import {
   isIncrementalResults,
   mergeIncremental,
 } from "./incremental.js";
+import type { SubsequentIncrementalResult } from "./types.js";
 
 type Cleanup = () => void;
 let cleanups: Cleanup[] = [];
@@ -348,6 +349,21 @@ describe("mergeIncremental (a stream that ends before its last payload)", () => 
     await results.subsequentResults.return();
 
     await expect(mergeIncremental(results)).rejects.toThrow(new Error(CUT));
+  });
+
+  it("does not take a payload without `hasNext` for the last", async () => {
+    const decoded = JSON.parse(
+      '{"incremental":[{"id":"0","items":["a"]}]}',
+    ) as SubsequentIncrementalResult;
+
+    await expect(
+      mergeIncremental(
+        craftIncrementalResults(
+          { data: { items: [] }, pending: [{ id: "0", path: ["items"] }] },
+          decoded,
+        ),
+      ),
+    ).rejects.toThrow(new Error(CUT));
   });
 
   it("answers an initial result that says it is the last, with no later payload", async () => {

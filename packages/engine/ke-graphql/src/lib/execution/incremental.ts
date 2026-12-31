@@ -247,7 +247,8 @@ export const mergeIncremental = async (
   }
 
   for await (const payload of subsequentResults) {
-    complete = !payload.hasNext;
+    // Only `false` says so: a payload without the member is not the last.
+    complete = payload.hasNext === false;
     for (const pending of payload.pending ?? []) {
       pendingById.set(pending.id, pending);
     }

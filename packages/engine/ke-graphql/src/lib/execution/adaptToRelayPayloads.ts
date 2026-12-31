@@ -461,11 +461,12 @@ export async function* adaptToRelayPayloads(
     const buffered: RelayLegacyPayload[] = [];
     let complete = initialResult.hasNext === false;
     for await (const payload of subsequentResults) {
-      complete = !payload.hasNext;
+      // Only `false` says so: a payload without the member is not the last.
+      complete = payload.hasNext === false;
       for (const translated of translator.translate(payload)) {
         buffered.push(translated);
       }
-      while (payload.hasNext && buffered.length > 0) {
+      while (!complete && buffered.length > 0) {
         signal?.throwIfAborted();
         yield buffered.shift() as RelayLegacyPayload;
       }
