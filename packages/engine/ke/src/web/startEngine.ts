@@ -26,8 +26,10 @@ let started: Promise<Engine> | undefined;
  *   while it arrives.
  * @returns The engine, for `createStore({ engine })`.
  * @note Impure — fetches when given an address or a request, and holds the
- *   started engine: Oxigraph keeps one WebAssembly memory for the whole
- *   module, and a second start would replace the memory every store lives in.
+ *   start: Oxigraph keeps one WebAssembly memory for the whole module. Once a
+ *   start has finished, Oxigraph's own start returns early; of two starts in
+ *   flight, the last to finish would replace the memory of every store made
+ *   since the first did.
  * @throws When the WebAssembly cannot be fetched or compiled.
  *
  * @example
