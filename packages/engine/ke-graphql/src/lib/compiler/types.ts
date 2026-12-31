@@ -51,7 +51,9 @@ export interface SerializedExtraction {
    * What the compile's `extensions` defined, as
    * `CompilerResult.extensionDefinitions` states it: `{}` for a compile
    * without extensions. Extensions hold functions and are not stored: a boot
-   * passes them again.
+   * passes them again, and is refused when they do not define these fields
+   * and types with these texts. What an SDL does not say, such as a
+   * resolver, is not compared.
    */
   extensionDefinitions: Record<string, string>;
   classes: RawExtraction["classes"];
@@ -264,7 +266,11 @@ export interface RuntimeOptions {
    * Fields the consumer adds to the generated types. They do shape the
    * schema, but they hold resolvers and graphql type objects, which are not
    * data: an extraction artifact holds only what they define, as SDL prints
-   * it, and they are passed again at every boot.
+   * it, and they are passed again at every boot. `compileFromExtraction`
+   * refuses a boot whose extensions define another field or type than the
+   * artifact holds, or define one differently. What an SDL does not say is
+   * not compared: the resolver of a field and the other functions of a type,
+   * and the value behind the name of an enum member.
    */
   extensions?: SchemaExtensionsInput;
   /** Resolver-time warnings (coercion failures). Default: console.warn, deduplicated. */

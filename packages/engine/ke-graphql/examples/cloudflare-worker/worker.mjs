@@ -18,7 +18,7 @@ import ontologyTtl from "./graph.ttl";
 import wasm from "./oxigraph.wasm";
 
 // The artifact states the schema options it was compiled with. Were it compiled
-// with `extensions`, they would be passed here again.
+// with `extensions`, they would be passed here again: a boot without them throws.
 const result = compileFromExtraction(artifact, { loaderCache: "process" });
 
 // The store is started by the first request. Not started here, in the global

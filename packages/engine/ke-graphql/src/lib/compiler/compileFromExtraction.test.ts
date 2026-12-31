@@ -130,6 +130,29 @@ const makeExtra = (...fields: string[]) =>
     ),
   });
 
+const HEADING =
+  "ke-graphql: the extensions of this boot are not defined as the extraction artifact holds those of its compile:";
+
+const REMEDY =
+  "Pass compileFromExtraction the `extensions` that `compile` was given, or build the artifact again with those of this boot. An artifact built by another version of ke-graphql is built again too: it holds each definition as that version printed it.";
+
+/**
+ * Extensions whose field returns `Outer`, a type they bring, which alone
+ * refers to `Inner`, described as given.
+ */
+const nestTypes = (innerDescription: string) => {
+  const inner = new GraphQLObjectType({
+    name: "Inner",
+    description: innerDescription,
+    fields: { label: { type: GraphQLString } },
+  });
+  const outer = new GraphQLObjectType({
+    name: "Outer",
+    fields: { inner: { type: inner } },
+  });
+  return { Query: { outer: { type: outer, resolve: () => null } } };
+};
+
 /** A second entity, whose count is not an integer. */
 const TWO_THINGS_TTL = `${MINIMAL_TTL}
 ex:gadget a ex:Thing ; ex:name "Gadget" ; ex:count "many" .`;
@@ -324,6 +347,338 @@ describe("compileFromExtraction", () => {
       "Tone",
     ]);
     expect(printBootedSdl(artifact, { extensions: extend() })).toBe(live.sdl);
+  });
+
+  it("refuses a boot without the extensions the schema was compiled with", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+
+    const message = [
+      "ke-graphql: the extraction artifact was compiled with extensions, and this boot was given none, or some that define nothing. It does not define:",
+      "  Query.motto",
+      "  Thing.whisper",
+      "  Thing.shout",
+      REMEDY,
+    ].join("\n");
+
+    expect(() => compileFromExtraction(artifact)).toThrow(message);
+    expect(() =>
+      compileFromExtraction(artifact, { extensions: { Query: {} } }),
+    ).toThrow(message);
+  });
+
+  it("refuses a boot whose extensions add other fields than those the schema was compiled with", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+    const { whisper: _, ...shoutOnly } = EXTENDED_THING;
+
+    expect(() =>
+      compileFromExtraction(artifact, {
+        extensions: { Query: EXTENDED_QUERY, Thing: shoutOnly },
+      }),
+    ).toThrow([HEADING, "  Thing.whisper is not defined", REMEDY].join("\n"));
+  });
+
+  it("refuses a boot whose extensions define a field with another type or other arguments", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+    const counted = {
+      motto: {
+        type: GraphQLInt,
+        args: { n: { type: GraphQLInt } },
+        resolve: () => 1,
+      },
+    };
+
+    expect(() =>
+      compileFromExtraction(artifact, {
+        extensions: { Query: counted, Thing: EXTENDED_THING },
+      }),
+    ).toThrow(
+      [
+        HEADING,
+        "  Query.motto is defined as",
+        "      motto(n: Int): Int",
+        "    and was at the compile",
+        "      motto: String",
+        REMEDY,
+      ].join("\n"),
+    );
+  });
+
+  it("refuses a boot whose extensions describe a field otherwise", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+    const described = {
+      motto: { ...EXTENDED_QUERY.motto, description: "Words to live by." },
+    };
+
+    expect(() =>
+      compileFromExtraction(artifact, {
+        extensions: { Query: described, Thing: EXTENDED_THING },
+      }),
+    ).toThrow(
+      [
+        HEADING,
+        "  Query.motto is defined as",
+        '      """Words to live by."""',
+        "      motto: String",
+        "    and was at the compile",
+        "      motto: String",
+        REMEDY,
+      ].join("\n"),
+    );
+  });
+
+  it("refuses a boot whose extensions give the fields of a type in another order, which prints another schema", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+    const { whisper, shout } = EXTENDED_THING;
+
+    expect(() =>
+      compileFromExtraction(artifact, {
+        extensions: { Query: EXTENDED_QUERY, Thing: { shout, whisper } },
+      }),
+    ).toThrow(
+      [
+        HEADING,
+        "  the fields of a type are given in another order:",
+        "      Query.motto, Thing.shout, Thing.whisper",
+        "    and were at the compile",
+        "      Query.motto, Thing.whisper, Thing.shout",
+        REMEDY,
+      ].join("\n"),
+    );
+  });
+
+  it("boots the same schema from extensions that name their types in another order", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+
+    expect(
+      printBootedSdl(serializeExtraction(live, "0"), {
+        extensions: { Query: EXTENDED_QUERY, Thing: EXTENDED_THING },
+      }),
+    ).toBe(live.sdl);
+  });
+
+  it("boots the same schema with other resolvers, which it cannot compare", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+    const quiet = {
+      motto: { type: GraphQLString, resolve: () => "per aspera" },
+    };
+
+    expect(
+      printBootedSdl(artifact, {
+        extensions: { Query: quiet, Thing: EXTENDED_THING },
+      }),
+    ).toBe(live.sdl);
+  });
+
+  it("refuses a boot with extensions when the schema was compiled with none", async () => {
+    const live = await compile(await boot(MINIMAL_TTL));
+    const artifact = serializeExtraction(live, "0");
+
+    expect(() =>
+      compileFromExtraction(artifact, { extensions: EXTENDED.extensions }),
+    ).toThrow(
+      [
+        HEADING,
+        "  Query.motto is defined, and was not at the compile",
+        "  Thing.whisper is defined, and was not at the compile",
+        "  Thing.shout is defined, and was not at the compile",
+        REMEDY,
+      ].join("\n"),
+    );
+  });
+
+  it("lists every difference between the extensions of a boot and those of the compile, one to a line", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+    const { whisper: _, ...shoutOnly } = EXTENDED_THING;
+
+    expect(() =>
+      compileFromExtraction(artifact, {
+        extensions: {
+          Query: { motto: { type: GraphQLInt }, slogan: EXTENDED_QUERY.motto },
+          Thing: shoutOnly,
+        },
+      }),
+    ).toThrow(
+      [
+        HEADING,
+        "  Thing.whisper is not defined",
+        "  Query.motto is defined as",
+        "      motto: Int",
+        "    and was at the compile",
+        "      motto: String",
+        "  Query.slogan is defined, and was not at the compile",
+        REMEDY,
+      ].join("\n"),
+    );
+  });
+
+  it("refuses a boot whose extensions bring a type that only another of their types refers to, defined otherwise", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), {
+      extensions: nestTypes("Within."),
+    });
+    const artifact = serializeExtraction(live, "0");
+
+    expect(() =>
+      compileFromExtraction(artifact, { extensions: nestTypes("Inside.") }),
+    ).toThrow(
+      [
+        HEADING,
+        "  Inner is defined as",
+        '      """Inside."""',
+        "      type Inner {",
+        "        label: String",
+        "      }",
+        "    and was at the compile",
+        '      """Within."""',
+        "      type Inner {",
+        "        label: String",
+        "      }",
+        REMEDY,
+      ].join("\n"),
+    );
+  });
+
+  it.each([
+    [
+      "an object type with another field",
+      makeExtra("a"),
+      makeExtra("a", "b"),
+      [
+        "  Extra is defined as",
+        "      type Extra {",
+        "        a: Int",
+        "        b: Int",
+        "      }",
+        "    and was at the compile",
+        "      type Extra {",
+        "        a: Int",
+        "      }",
+      ],
+    ],
+    [
+      "an enum with another member",
+      makeTone("LOUD"),
+      makeTone("LOUD", "QUIET"),
+      [
+        "  Tone is defined as",
+        "      enum Tone {",
+        "        LOUD",
+        "        QUIET",
+        "      }",
+        "    and was at the compile",
+        "      enum Tone {",
+        "        LOUD",
+        "      }",
+      ],
+    ],
+    [
+      "a scalar described and specified otherwise",
+      makeStamp("A time.", "https://example.org/stamp"),
+      makeStamp("An instant.", "https://example.org/instant"),
+      [
+        "  Stamp is defined as",
+        '      """An instant."""',
+        '      scalar Stamp @specifiedBy(url: "https://example.org/instant")',
+        "    and was at the compile",
+        '      """A time."""',
+        '      scalar Stamp @specifiedBy(url: "https://example.org/stamp")',
+      ],
+    ],
+  ])(
+    "refuses a boot whose extensions bring %s",
+    async (_, compiled, booted, difference) => {
+      const live = await compile(await boot(MINIMAL_TTL), {
+        extensions: { Query: { extra: { type: compiled } } },
+      });
+      const artifact = serializeExtraction(live, "0");
+
+      expect(() =>
+        compileFromExtraction(artifact, {
+          extensions: { Query: { extra: { type: booted } } },
+        }),
+      ).toThrow([HEADING, ...difference, REMEDY].join("\n"));
+    },
+  );
+
+  it("refuses a boot whose extensions bring an input object with another required member as the type of an argument", async () => {
+    const extend = (strict: boolean) => ({
+      Query: {
+        found: {
+          type: GraphQLString,
+          args: { filter: { type: makeFilter(strict) } },
+        },
+      },
+    });
+    const live = await compile(await boot(MINIMAL_TTL), {
+      extensions: extend(false),
+    });
+    const artifact = serializeExtraction(live, "0");
+
+    expect(() =>
+      compileFromExtraction(artifact, { extensions: extend(true) }),
+    ).toThrow(
+      [
+        HEADING,
+        "  Filter is defined as",
+        "      input Filter {",
+        "        prefix: String",
+        "        limit: Int!",
+        "      }",
+        "    and was at the compile",
+        "      input Filter {",
+        "        prefix: String",
+        "      }",
+        REMEDY,
+      ].join("\n"),
+    );
+  });
+
+  it("boots the same schema when the types its extensions bring have other functions, which it cannot compare", async () => {
+    const extend = (value: number, serialize: (value: unknown) => unknown) => ({
+      Query: {
+        tone: {
+          type: new GraphQLEnumType({
+            name: "Tone",
+            values: { LOUD: { value } },
+          }),
+        },
+        stamp: {
+          type: new GraphQLScalarType({ name: "Stamp", serialize }),
+        },
+      },
+    });
+    const live = await compile(await boot(MINIMAL_TTL), {
+      extensions: extend(1, String),
+    });
+
+    expect(
+      printBootedSdl(serializeExtraction(live, "0"), {
+        extensions: extend(2, Number),
+      }),
+    ).toBe(live.sdl);
+  });
+
+  it("boots with other extensions from an artifact whose extensionDefinitions are replaced", async () => {
+    const store = await boot(MINIMAL_TTL);
+    const artifact: SerializedExtraction = JSON.parse(
+      serializeExtraction(await compile(store), "0"),
+    );
+
+    expect(
+      printBootedSdl(
+        {
+          ...artifact,
+          extensionDefinitions: { "Thing.shout": "shout: String" },
+        },
+        { extensions: { Thing: { shout: EXTENDED_THING.shout } } },
+      ),
+    ).toContain("shout");
   });
 
   it("refuses an artifact that states no options", async () => {

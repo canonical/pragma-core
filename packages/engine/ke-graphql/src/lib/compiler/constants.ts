@@ -86,7 +86,14 @@ export const XSD_PATTERN = `${XSD}pattern`;
  * another schema than the one that was built. Every option is stored with the
  * value the compile used, a default included, so a change to a default changes
  * no artifact that exists. `extensionDefinitions` holds what the compile's
- * extensions defined.
+ * extensions defined, which those of a boot must define again.
+ *
+ * Those definitions are text that graphql printed, and a boot compares them
+ * with what its own graphql prints. A change of the pinned graphql version
+ * that prints any part of a definition differently (a description, a default
+ * value, a directive) is therefore a change of this format, and must move
+ * the version in the same release: an artifact built before it would
+ * otherwise be refused as if its extensions had changed.
  */
 export const ARTIFACT_VERSION = 5;
 
