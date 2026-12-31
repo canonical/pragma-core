@@ -157,18 +157,17 @@ ex:S a sh:NodeShape ; sh:targetClass ex:C ; sh:property [ sh:path ex:name ; sh:m
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("rejects for every caller that shares a start that fails", async () => {
+  it("rejects with one error for every caller that shares a start that fails", async () => {
     const startEngine = await importStartEngine();
 
-    const starts = await Promise.allSettled([
-      startEngine(NOT_WASM),
-      startEngine(WASM),
-    ]);
+    const [first, second] = await Promise.all(
+      [startEngine(NOT_WASM), startEngine(WASM)].map((shared) =>
+        shared.catch((error: unknown) => error),
+      ),
+    );
 
-    expect(starts.map(({ status }) => status)).toEqual([
-      "rejected",
-      "rejected",
-    ]);
+    expect(first).toBeInstanceOf(Error);
+    expect(second).toBe(first);
   });
 
   it("starts with its own argument after a start that failed", async () => {
