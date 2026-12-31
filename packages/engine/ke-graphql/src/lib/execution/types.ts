@@ -70,6 +70,10 @@ export interface SubsequentIncrementalResult {
  * several operations, a name the document does not hold. It cannot tell values
  * that differ and are still valid: with `if: $on` on a `@defer`, `on: false`
  * here where the execution had `on: true` gives wrong payloads and no error.
+ *
+ * The check is graphql's own, which coerces the variables a second time: the
+ * `parseValue` of a custom scalar runs again on each value, so it must give
+ * the same answer twice.
  */
 export interface ExecutedOperation {
   /** The schema the operation was executed against. */
