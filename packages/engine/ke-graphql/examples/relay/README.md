@@ -28,6 +28,11 @@ What it relies on:
   payload of a deferred fragment holds every field delivered so far at the
   fragment's path, so Relay finds each field it asks for; it repeats what an
   earlier payload held.
+- The objects in a payload's `data` have no prototype, as graphql builds
+  them. As observed, relay-runtime 21.0.1 accepts them and relay-runtime
+  18.2.0 failed on them with `hasOwnProperty is not a function`; no other
+  version was tried. An application whose Relay fails so copies each payload
+  here, before `sink.next`, for example with `structuredClone`.
 - Relay gives a persisted operation an id and no text. The function reports
   such an operation as an error; an application that persists its operations
   resolves the text first.

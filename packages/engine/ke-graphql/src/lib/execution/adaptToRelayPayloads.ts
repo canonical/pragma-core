@@ -328,10 +328,18 @@ const createLaterTranslator = (
  * object, so a consumer reads them and does not change them.
  *
  * The payloads are plain data: each `GraphQLError` is yielded as the object
- * its `toJSON()` returns, so a payload survives `structuredClone` and
- * `postMessage` unchanged. What a custom resolver returns, and the
- * `extensions` it gives an error, are yielded as they are: a function in one
- * of them makes the payload impossible to clone.
+ * its `toJSON()` returns, so the clone that `structuredClone` or `postMessage`
+ * makes of a payload is equal to it in content. What a custom resolver
+ * returns, and the `extensions` it gives an error, are yielded as they are: a
+ * function in one of them makes the payload impossible to clone.
+ *
+ * The objects in `data` have no prototype: graphql builds its results with
+ * `Object.create(null)`, and the objects the adapter builds for a deferred
+ * fragment are the same. As observed, relay-runtime 21.0.1 accepts them and
+ * relay-runtime 18.2.0 failed on them with "hasOwnProperty is not a
+ * function"; no other version was tried. An application whose Relay fails so
+ * copies each payload in its own fetch function, for example with
+ * `structuredClone`, whose clone has prototypes. The adapter makes no copy.
  *
  * `options.signal` is the `abortSignal` the caller gave to `executeLocal`.
  * graphql ends the stream of an aborted execution as it ends a complete one,

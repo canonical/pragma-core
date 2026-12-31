@@ -91,7 +91,12 @@ export interface IncrementalResults {
 /** What executeLocal returns: a plain result or an incremental stream. */
 export type LocalExecutionResult = ExecutionResult | IncrementalResults;
 
-/** A payload in Relay's legacy incremental shape (path/label, is_final). */
+/**
+ * A payload in Relay's legacy incremental shape (path/label, is_final).
+ *
+ * The objects in `data` have no prototype, as graphql builds them:
+ * `adaptToRelayPayloads` says which versions of Relay accept that.
+ */
 export interface RelayLegacyPayload {
   data?: Record<string, unknown> | null;
   errors?: ReadonlyArray<unknown>;
