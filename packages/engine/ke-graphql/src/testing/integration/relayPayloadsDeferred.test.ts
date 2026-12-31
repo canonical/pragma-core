@@ -280,6 +280,30 @@ describe("the payloads for Relay after the initial one", () => {
     expect(labels).toEqual([undefined, "outer", "inner"]);
   });
 
+  it("hold objects without a prototype in their data, which a clone gives one", async () => {
+    const payloads = await collectPayloads({
+      source: `
+        { item { title tier { a } ...F @defer(label: "f") } }
+        fragment F on Item { summary tier { b } }
+      `,
+    });
+    const readPrototypes = ({ data }: RelayLegacyPayload) => {
+      const item = data?.item ?? data;
+      const { tier } = item as { tier: object };
+      return [data, item, tier].map(Object.getPrototypeOf);
+    };
+
+    expect(payloads.map(({ label }) => label)).toEqual([undefined, "f"]);
+    for (const payload of payloads) {
+      expect(readPrototypes(payload)).toEqual([null, null, null]);
+      expect(readPrototypes(structuredClone(payload))).toEqual([
+        Object.prototype,
+        Object.prototype,
+        Object.prototype,
+      ]);
+    }
+  });
+
   it("leave graphql's initial result as it was", async () => {
     const result = await execute({
       source: `
