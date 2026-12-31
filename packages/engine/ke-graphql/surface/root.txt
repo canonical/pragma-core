@@ -589,7 +589,9 @@ type UriPage
       hasPreviousPage: boolean;
   }
 adaptToRelayPayloads
-  export declare function adaptToRelayPayloads(result: LocalExecutionResult): AsyncGenerator<RelayLegacyPayload, void, void>;
+  export declare function adaptToRelayPayloads(result: LocalExecutionResult, options?: {
+      signal?: AbortSignal;
+  }): AsyncGenerator<RelayLegacyPayload, void, void>;
 clampConnectionArgs
   export default function clampConnectionArgs<T extends {
       first?: number | null;

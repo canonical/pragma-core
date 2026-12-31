@@ -333,15 +333,19 @@ const createLaterTranslator = (
  * `extensions` it gives an error, are yielded as they are: a function in one
  * of them makes the payload impossible to clone.
  *
- * No payload is yielded after the `abortSignal` given to `executeLocal`
- * aborts: the next read rejects with `signal.reason`, whether the payload it
- * would have yielded was still to come from graphql or already here, and
- * whether the result is plain or incremental. An abort after the last payload
- * changes nothing.
+ * `options.signal` is the `abortSignal` the caller gave to `executeLocal`.
+ * graphql ends the stream of an aborted execution as it ends a complete one,
+ * so the result alone does not say that it was cut short. With the signal, no
+ * payload is yielded after it aborts: the next read rejects with
+ * `signal.reason`, whether the payload it would have yielded was still to come
+ * from graphql or already here, and whether the result is plain or
+ * incremental. An abort after the last payload changes nothing. Without the
+ * signal, the payloads of an aborted execution end as those of a complete one
+ * do.
  *
- * The signal and the operation belong to the object `executeLocal` returned. A
- * copy of that object has neither, so the payloads of a copy do not stop at an
- * abort and leave out the fragments that graphql did not announce.
+ * The operation belongs to the object `executeLocal` returned. A copy of that
+ * object has none, so the payloads of a copy leave out the fragments that
+ * graphql did not announce.
  *
  * @experimental Coupled to graphql v17's 2023 incremental payload
  * format (pending/incremental/completed) — the reason `graphql` is pinned
@@ -349,8 +353,10 @@ const createLaterTranslator = (
  */
 export async function* adaptToRelayPayloads(
   result: LocalExecutionResult,
+  options: { signal?: AbortSignal } = {},
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
-  const { signal, operation } = executionRecord.read(result);
+  const { signal } = options;
+  const { operation } = executionRecord.read(result);
   signal?.throwIfAborted();
   if (!isIncrementalResults(result)) {
     yield translatePlain(result);

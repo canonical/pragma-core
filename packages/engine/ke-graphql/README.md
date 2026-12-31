@@ -511,7 +511,7 @@ const artifacts = await extractStatic({
 
 ### Cancelling an execution
 
-`executeLocal` takes an `abortSignal`, which cancels the execution and ends the reading of its result by `adaptToRelayPayloads` and `mergeIncremental`. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
+`executeLocal` takes an `abortSignal`, which cancels the execution. The result does not hold the signal: give the same one to `adaptToRelayPayloads`, as `{ signal }`, to end the reading of the result too. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
 
 ```typescript
 const controller = new AbortController();
@@ -541,7 +541,16 @@ A caller that reads `subsequentResults` itself therefore tests `signal.aborted` 
 
 What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
 
-`adaptToRelayPayloads` makes that test itself. Once the signal given to `executeLocal` aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. The signal and the operation belong to the object `executeLocal` returned; a copy of that object has neither, so its payloads do not stop at an abort and leave out the fragments that graphql does not announce. `mergeIncremental` rejects with `signal.reason` too when the signal aborts before the last payload was read, so it never answers a part of the data as the whole.
+`adaptToRelayPayloads(result, { signal })` makes that test itself. Once the signal aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. Without the signal, the payloads of an aborted execution end as those of a complete one do. `mergeIncremental(results)` takes no signal. When the execution aborts while the merge waits for a payload, its promise rejects with `signal.reason`: that rejection is graphql's. When the merge reads the stream after graphql has ended it, it answers the part that arrived, so test `signal.aborted` before using what it answers.
+
+```typescript
+const result = await executeLocal({ schema, source, contextValue, abortSignal: controller.signal });
+for await (const payload of adaptToRelayPayloads(result, { signal: controller.signal })) {
+  // no payload arrives after controller.abort()
+}
+```
+
+The operation belongs to the object `executeLocal` returned; a copy of that object has none, so its payloads leave out the fragments that graphql does not announce.
 
 ### A fetch function for Relay
 
@@ -584,7 +593,9 @@ export default function createFetch(
           contextValue: createContext(),
           abortSignal: controller.signal,
         });
-        for await (const payload of adaptToRelayPayloads(result)) {
+        for await (const payload of adaptToRelayPayloads(result, {
+          signal: controller.signal,
+        })) {
           // Relay's response type does not accept a payload as it is typed
           // here: this cast is the application's statement that it does.
           sink.next(payload as GraphQLResponse);
@@ -604,7 +615,7 @@ export default function createFetch(
 }
 ```
 
-The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the execution, which ends the payloads with an error; the function tests `signal.aborted` before it reports one. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts. An operation compiled without its text (a persisted one) is reported as an error: resolve its text first if you persist operations.
+The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the signal, which the function gives to both `executeLocal` and `adaptToRelayPayloads`: the execution is cancelled and the payloads end with an error, and the function tests `signal.aborted` before it reports one. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts. An operation compiled without its text (a persisted one) is reported as an error: resolve its text first if you persist operations.
 
 ## Fast boot: the extraction artifact
 

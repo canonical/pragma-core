@@ -48,9 +48,9 @@ export interface ExecuteLocalArgs {
   contextValue: CompilerContext;
   operationName?: string | null;
   /**
-   * Cancels the execution, and ends the reading of its result by
-   * `adaptToRelayPayloads` and `mergeIncremental`. `executeLocal` documents how an aborted call
-   * settles.
+   * Cancels the execution. It does not end the reading of the result: give
+   * the same signal to `adaptToRelayPayloads` for that.
+   * `executeLocal` documents how an aborted call settles.
    */
   abortSignal?: AbortSignal;
 }
@@ -77,13 +77,14 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * with one STORE_NOT_CONFORMING error and no data (the schema's resolvers
  * refuse too, for any other executor).
  *
+ * The operation of an incremental result is remembered, not its context, for
+ * `adaptToRelayPayloads`.
+ *
  * `abortSignal` cancels the execution and nothing before it. The signal is
- * handed to graphql's executor, and remembered for the result, so that
- * `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. The
- * operation of an incremental result is remembered too, not its context, for
- * `adaptToRelayPayloads`. How an
- * aborted call settles depends on when the signal aborts, so a caller tests
- * `signal.aborted`, not the error class:
+ * handed to graphql's executor and kept nowhere: the result does not know it,
+ * so a caller gives the same signal to `adaptToRelayPayloads`, which then
+ * stops when it aborts. How an aborted call settles depends on when the
+ * signal aborts, so a caller tests `signal.aborted`, not the error class:
  *
  * - already aborted when graphql starts: the promise rejects with
  *   `signal.reason`, and no loader is called;
@@ -110,12 +111,6 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * while the operation executes.
  */
 export const executeLocal = async (
-  args: ExecuteLocalArgs,
-): Promise<LocalExecutionResult> =>
-  executionRecord.add(await executeGated(args), { signal: args.abortSignal });
-
-/** `executeLocal`, before the signal is recorded for its result. */
-const executeGated = async (
   args: ExecuteLocalArgs,
 ): Promise<LocalExecutionResult> => {
   let document: DocumentNode;
@@ -176,12 +171,15 @@ const executeGated = async (
   if (refusal) {
     return { errors: [refusalError(refusal, args.schema)] };
   }
-  const executed = executionRecord.add(await run(), {
-    signal: args.abortSignal,
-  });
-  return isIncrementalResults(executed)
-    ? await mergeIncremental(executed)
-    : executed;
+  const executed = await run();
+  if (!isIncrementalResults(executed)) {
+    return executed;
+  }
+  const merged = await mergeIncremental(executed);
+  // The stream of an aborted execution ends as a complete one does: only the
+  // signal says that the merge is of a part.
+  args.abortSignal?.throwIfAborted();
+  return merged;
 };
 
 const setAtPath = (
@@ -206,15 +204,17 @@ const setAtPath = (
  * Drain every increment and fold it into one complete ExecutionResult.
  * Correctness-preserving fallback: streaming is lost, data is identical.
  *
- * Rejects with `signal.reason` when the `abortSignal` given to `executeLocal`
- * aborts before the last payload was read, never answering a part of the data
- * as the whole.
+ * It takes no abort signal. When the execution aborts while a read of the
+ * stream is waiting, graphql rejects that read and the promise rejects with
+ * the reason of the abort. graphql ends the stream of an aborted execution as
+ * it ends a complete one, so when the stream is read later the part that
+ * arrived is answered as if it were the whole: a caller that aborted tests
+ * `signal.aborted` before it uses the result.
  */
 export const mergeIncremental = async (
   results: IncrementalResults,
 ): Promise<ExecutionResult> => {
   const { initialResult, subsequentResults } = results;
-  let complete = false;
   const data = (initialResult.data ?? null) as Record<string, unknown> | null;
   const errors: unknown[] = [...(initialResult.errors ?? [])];
   const pendingById = new Map<string, PendingEntry>();
@@ -223,7 +223,6 @@ export const mergeIncremental = async (
   }
 
   for await (const payload of subsequentResults) {
-    complete = !payload.hasNext;
     for (const pending of payload.pending ?? []) {
       pendingById.set(pending.id, pending);
     }
@@ -254,10 +253,6 @@ export const mergeIncremental = async (
         errors.push(...completed.errors);
       }
     }
-  }
-
-  if (!complete) {
-    executionRecord.read(results).signal?.throwIfAborted();
   }
 
   return errors.length > 0

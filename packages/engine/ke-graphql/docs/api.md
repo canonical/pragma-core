@@ -117,7 +117,7 @@ executeLocal(args: { schema, source: string, document?: DocumentNode, variableVa
 ```
 In-process execution (no HTTP). Plain documents return an `ExecutionResult`; `@defer`/`@stream` (or any incremental-capable schema) return `IncrementalResults`. Pass `document` to skip an internal parse.
 
-`abortSignal` cancels the execution. It is handed to graphql's executor, so the settlement is graphql's and depends on the moment of the abort; it is also remembered for the result, so that `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. The operation of an incremental result is remembered too, not its context, for `adaptToRelayPayloads`. Test `signal.aborted`, not the error class:
+`abortSignal` cancels the execution. It is handed to graphql's executor, so the settlement is graphql's and depends on the moment of the abort; it is kept nowhere, so give the same signal to `adaptToRelayPayloads` for it to stop when the signal aborts. The operation of an incremental result is remembered, not its context, for `adaptToRelayPayloads`. Test `signal.aborted`, not the error class:
 
 - aborted before graphql starts: the promise rejects with `signal.reason`, and no loader is called;
 - aborted while graphql executes: the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store;
@@ -127,11 +127,14 @@ In-process execution (no HTTP). Plain documents return an `ExecutionResult`; `@d
 The steps before graphql's executor are not cancelled: a syntax error, a validation error and the refusal of a store that enforces its shapes are answered as an errors result even when the signal is already aborted, and the wait for a lazy `Promise<Store>` lasts until that promise settles. Over a store that enforces its shapes and conforms, the deferred payloads are drained inside `executeLocal`, so an abort during the drain rejects its promise with `signal.reason`.
 
 ### `mergeIncremental(results)` / `isIncrementalResults(result)`
-Drain an `IncrementalResults` stream into one complete `{ data, errors }`. It rejects with `signal.reason` when the `abortSignal` given to `executeLocal` aborts before the last payload was read. The type guard distinguishes a stream from a plain result.
-
-### `adaptToRelayPayloads(result)`
 ```ts
-adaptToRelayPayloads(result: LocalExecutionResult): AsyncGenerator<RelayLegacyPayload, void, void>
+mergeIncremental(results: IncrementalResults): Promise<ExecutionResult>
+```
+Drain an `IncrementalResults` stream into one complete `{ data, errors }`. It takes no abort signal. When the execution aborts while a read of the stream is waiting, graphql rejects that read and the promise rejects with the reason of the abort; when the stream is read later, the part that arrived is answered as if it were the whole, because graphql ends the stream of an aborted execution as it ends a complete one. A caller that aborted tests `signal.aborted` before it uses the result. The type guard distinguishes a stream from a plain result.
+
+### `adaptToRelayPayloads(result, options?)`
+```ts
+adaptToRelayPayloads(result: LocalExecutionResult, options?: { signal?: AbortSignal }): AsyncGenerator<RelayLegacyPayload, void, void>
 ```
 Translate what `executeLocal` returns into the payloads Relay's network layer consumes.
 
@@ -148,7 +151,9 @@ The payload of a deferred fragment is at the fragment's own path and holds all t
 
 The payloads are plain data. Each `GraphQLError` is yielded as the object its `toJSON()` returns (`message`, and `locations`, `path` and `extensions` when it has them), and an error that is not an instance is yielded as given; a payload therefore survives `structuredClone` and `postMessage` unchanged. What a custom resolver returns, and the `extensions` it gives an error, are yielded as they are: a function in one of them makes the payload impossible to clone.
 
-No payload is yielded after the `abortSignal` given to `executeLocal` aborts: the next read rejects with `signal.reason`, whether the payload was still to come from graphql or already translated, and whether the result is plain or incremental. An abort after the last payload changes nothing. The signal and the operation belong to the object `executeLocal` returned; a copy of that object has neither, so its payloads do not stop at an abort and leave out the fragments that graphql does not announce.
+`signal` is the `abortSignal` given to `executeLocal`. With it, no payload is yielded after it aborts: the next read rejects with `signal.reason`, whether the payload was still to come from graphql or already translated, and whether the result is plain or incremental. An abort after the last payload changes nothing. Without it, the payloads of an aborted execution end as those of a complete one do.
+
+The operation belongs to the object `executeLocal` returned; a copy of that object has none, so its payloads leave out the fragments that graphql does not announce.
 
 The fetch function an application writes for Relay over `executeLocal` and this generator is [`examples/relay/createFetch.ts`](../examples/relay/createFetch.ts); the README shows it.
 

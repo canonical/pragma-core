@@ -90,25 +90,33 @@ describe("a deferred operation aborted after its initial result", () => {
     expect(error).toBe(controller.signal.reason);
   });
 
-  it.each([
-    { read: "at once", wait: async () => {} },
-    {
-      read: "later",
-      wait: () => new Promise<void>((resolve) => setImmediate(resolve)),
-    },
-  ])(
-    "is not merged from the part that arrived, when it is read $read",
-    async ({ wait }) => {
-      const { controller, execution } = await start();
-      controller.abort();
-      await wait();
+  // Read at once, the read is waiting when graphql ends the stream, and the
+  // rejection is graphql's.
+  it("is not merged from the part that arrived, when it is read at once", async () => {
+    const { controller, execution } = await start();
+    controller.abort();
 
-      const error = await catchRejection(mergeIncremental(execution));
+    const error = await catchRejection(mergeIncremental(execution));
 
-      expect(controller.signal.aborted).toBe(true);
-      expect(error).toBe(controller.signal.reason);
-    },
-  );
+    expect(error).toBe(controller.signal.reason);
+  });
+
+  // The stream of an aborted execution ends as a complete one does, and the
+  // merge takes no signal: the caller tests its own.
+  it("is merged from the part that arrived, when it is read later", async () => {
+    const { controller, execution } = await start();
+    controller.abort();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const merged = await mergeIncremental(execution);
+
+    expect(merged.errors).toBeUndefined();
+    const [first] = nodesOf<{ title: string; authors?: unknown }>(
+      merged.data?.docs,
+    );
+    assertPresent(first, "the first document");
+    expect(first.authors).toBeUndefined();
+  });
 
   it("is merged whole when the signal aborts on the last payload", async () => {
     const { controller, execution } = await start();

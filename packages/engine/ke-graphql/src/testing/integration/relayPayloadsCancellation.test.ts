@@ -86,7 +86,9 @@ describe("the payloads for Relay of an operation that is aborted", () => {
         controller.abort();
         await options.wait?.();
       }
-      for await (const _payload of adaptToRelayPayloads(execution)) {
+      for await (const _payload of adaptToRelayPayloads(execution, {
+        signal: controller.signal,
+      })) {
         arrivedAfterAbort.push(controller.signal.aborted);
         if (arrivedAfterAbort.length === options.abortAtPayload) {
           controller.abort();

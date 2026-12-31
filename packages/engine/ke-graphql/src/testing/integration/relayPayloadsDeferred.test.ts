@@ -236,6 +236,7 @@ describe("the payloads for Relay after the initial one", () => {
         `,
         abortSignal: controller.signal,
       }),
+      { signal: controller.signal },
     );
     await payloads.next();
     controller.abort(new Error("gone"));

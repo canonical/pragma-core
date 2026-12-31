@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   assertData,
   assertPresent,
-  collectAll,
   craftIncrementalResults,
   DS_REALISTIC_TTL,
   MINIMAL_TTL,
@@ -17,7 +16,6 @@ import {
 } from "../../testing/index.js";
 import { type CompilerResult, compile } from "../compiler/index.js";
 import type { CompilerContext } from "../shared/index.js";
-import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
 import executionRecord from "./executionRecord.js";
 import extractStatic from "./extractStatic.js";
 import {
@@ -151,7 +149,7 @@ describe("executeLocal (in-process execution)", () => {
     }
   });
 
-  it("remembers the operation of an incremental result, not its context", async () => {
+  it("remembers the operation of an incremental result, not its context or its signal", async () => {
     const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
     const document = parse(DEFERRED_QUERY);
     const { signal } = new AbortController();
@@ -165,7 +163,9 @@ describe("executeLocal (in-process execution)", () => {
       abortSignal: signal,
     });
 
-    const { operation } = executionRecord.read(execution);
+    const record = executionRecord.read(execution);
+    expect(Object.keys(record)).toEqual(["operation"]);
+    const { operation } = record;
     expect(Object.keys(operation ?? {}).sort()).toEqual([
       "document",
       "operationName",
@@ -326,24 +326,20 @@ describe("mapIncrementalResults", () => {
     ]);
   });
 
-  it("answers a result that still ends when its execution is aborted", async () => {
+  it("answers a result that has the operation of the one it was given", async () => {
     const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
-    const controller = new AbortController();
     const execution = await executeLocal({
       schema: result.schema,
       source: DEFERRED_QUERY,
       contextValue: context,
-      abortSignal: controller.signal,
     });
     if (!isIncrementalResults(execution)) {
       throw new Error("the operation did not defer");
     }
     const mapped = mapIncrementalResults(execution, (payload) => payload);
 
-    controller.abort();
-
-    await expect(collectAll(adaptToRelayPayloads(mapped))).rejects.toBe(
-      controller.signal.reason,
+    expect(executionRecord.read(mapped)).toEqual(
+      executionRecord.read(execution),
     );
   });
 });
