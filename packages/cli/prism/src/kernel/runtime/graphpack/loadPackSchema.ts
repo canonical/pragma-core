@@ -30,7 +30,8 @@ export type LoadedPackSchema =
  * The options that shape a schema are part of the extraction, and a pack
  * holds one extraction for both readers. A reader that needs another schema
  * than the pack states has it compiled from a copy of the extraction with its
- * own options in place: the file is left as it is.
+ * own options in place: the file is left as it is. An option given as
+ * `undefined` replaces nothing, so the pack's own value stays.
  *
  * Only a file of another extraction format is refused: the engine reads one
  * format, and its message names the two. The format is part of a pack's
@@ -56,10 +57,16 @@ export default function loadPackSchema(
   const artifact: SerializedExtraction = JSON.parse(
     readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
   );
+  // Named one by one, and only when given: spreading an `undefined` over
+  // the pack's value would erase it, and the boot would refuse the artifact.
+  const replaced =
+    options.validationReport === undefined
+      ? {}
+      : { validationReport: options.validationReport };
   try {
     return {
       compiled: compileFromExtraction(
-        { ...artifact, options: { ...artifact.options, ...options } },
+        { ...artifact, options: { ...artifact.options, ...replaced } },
         { loaderCache: "process" },
       ),
     };

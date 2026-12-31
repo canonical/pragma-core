@@ -1,7 +1,8 @@
 /**
  * Test helper: a copy of a built pack as an earlier version left it in the
  * cache, whose `schema.json` states the extraction format before the one the
- * engine reads and, as that format did, not the options of its schema.
+ * engine reads and, as that format did, neither the options of its schema nor
+ * the fields of its extensions.
  *
  * The copy sits under another content hash, as such a pack does: the hash
  * covers the extraction format. Editing the pack in place would keep its
@@ -43,7 +44,11 @@ export default function copyPackAsOlderFormat(dir: string): {
       JSON.stringify({ ...JSON.parse(readFileSync(path, "utf-8")), ...fields }),
     );
   };
-  rewrite(SCHEMA_FILE, { version, options: undefined });
+  rewrite(SCHEMA_FILE, {
+    version,
+    options: undefined,
+    extensionDefinitions: undefined,
+  });
   rewrite(INDEX_FILE, { contentHash });
   rewrite(MANIFEST_FILE, { contentHash });
   return { dir: copy, contentHash, version };

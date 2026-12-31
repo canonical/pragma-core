@@ -174,11 +174,7 @@ describe("a refused store", () => {
       sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
     });
-    const artifact = serializeExtraction(
-      (await compile(enforcing)).extraction,
-      "0",
-      {},
-    );
+    const artifact = serializeExtraction(await compile(enforcing), "0");
     const off = await createStore({
       engine: await loadEngine(),
       sources: [{ content: BROKEN }],

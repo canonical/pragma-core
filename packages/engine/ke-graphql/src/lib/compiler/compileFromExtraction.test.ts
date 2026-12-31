@@ -1,6 +1,15 @@
 import type { Store } from "@canonical/ke";
 import { createTestStore } from "@canonical/ke/testing";
-import { GraphQLString, graphql } from "graphql";
+import {
+  GraphQLEnumType,
+  GraphQLInputObjectType,
+  GraphQLInt,
+  GraphQLNonNull,
+  GraphQLObjectType,
+  GraphQLScalarType,
+  GraphQLString,
+  graphql,
+} from "graphql";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DS_REALISTIC_TTL,
@@ -13,7 +22,9 @@ import compileFromExtraction from "./compileFromExtraction.js";
 import { ARTIFACT_VERSION } from "./constants.js";
 import type {
   CompileOptions,
+  CustomMappings,
   RuntimeOptions,
+  SchemaExtensions,
   SchemaOptions,
   SerializedExtraction,
 } from "./types.js";
@@ -56,15 +67,68 @@ const SCHEMA_OPTIONS = {
   },
 } satisfies Record<keyof SchemaOptions, SchemaOptions>;
 
+const EXTENDED_QUERY = {
+  motto: { type: GraphQLString, resolve: () => "ad astra" },
+};
+
+const EXTENDED_THING = {
+  whisper: { type: GraphQLString, resolve: () => "widget" },
+  shout: { type: GraphQLString, resolve: () => "WIDGET" },
+};
+
+/** Options that are not the defaults, with extensions of two types. */
 const EXTENDED: CompileOptions = {
   provider: "library",
-  extensions: {
-    Thing: { shout: { type: GraphQLString, resolve: () => "WIDGET" } },
-  },
+  prefixing: "all",
+  extensions: { Thing: EXTENDED_THING, Query: EXTENDED_QUERY },
   onRuntimeWarning: () => {},
   loaderCache: "process",
   processCacheSize: 10,
 };
+
+/** Every schema option, with the value a compile without options uses. */
+const DEFAULTS: Required<SchemaOptions> = {
+  mappings: {},
+  relay: true,
+  incremental: false,
+  nonNullOverrides: {},
+  mode: "annotated",
+  prefixing: "none",
+  validationReport: true,
+  provider: "unknown",
+  revision: "0",
+  standardVocabFields: {},
+};
+
+/** A scalar that extensions bring, described and specified as given. */
+const makeStamp = (description: string, specifiedByURL: string) =>
+  new GraphQLScalarType({ name: "Stamp", description, specifiedByURL });
+
+/** An enum that extensions bring, with the members named. */
+const makeTone = (...members: string[]) =>
+  new GraphQLEnumType({
+    name: "Tone",
+    values: Object.fromEntries(members.map((member) => [member, {}])),
+  });
+
+/** An input object that extensions bring, with one more member when `strict`. */
+const makeFilter = (strict: boolean) =>
+  new GraphQLInputObjectType({
+    name: "Filter",
+    fields: {
+      prefix: { type: GraphQLString },
+      ...(strict ? { limit: { type: new GraphQLNonNull(GraphQLInt) } } : {}),
+    },
+  });
+
+/** An object type that extensions bring, with the fields named. */
+const makeExtra = (...fields: string[]) =>
+  new GraphQLObjectType({
+    name: "Extra",
+    fields: Object.fromEntries(
+      fields.map((field) => [field, { type: GraphQLInt }]),
+    ),
+  });
 
 /** A second entity, whose count is not an integer. */
 const TWO_THINGS_TTL = `${MINIMAL_TTL}
@@ -77,9 +141,8 @@ ex:gadget a ex:Thing ; ex:name "Gadget" ; ex:count "many" .`;
  */
 const bootTwoThings = async (options: RuntimeOptions) => {
   const store = await boot(TWO_THINGS_TTL);
-  const { extraction } = await compile(store);
   const booted = compileFromExtraction(
-    serializeExtraction(extraction, "0", {}),
+    serializeExtraction(await compile(store), "0"),
     options,
   );
   // A store is frozen: the reads go through a copy that counts its queries.
@@ -106,7 +169,7 @@ describe("compileFromExtraction", () => {
       // Guards against an empty pass: the option must change this schema.
       expect(live.sdl).not.toBe((await compile(store)).sdl);
 
-      const artifact = serializeExtraction(live.extraction, "0", options);
+      const artifact = serializeExtraction(live, "0");
 
       expect(printBootedSdl(artifact)).toBe(live.sdl);
     },
@@ -123,24 +186,391 @@ describe("compileFromExtraction", () => {
     };
     const live = await compile(store, options);
 
-    const artifact = serializeExtraction(live.extraction, "0", options);
+    const artifact = serializeExtraction(live, "0");
 
     expect(printBootedSdl(artifact)).toBe(live.sdl);
   });
 
-  it("reads artifacts that hold schema options only, and adds extensions when they are passed again", async () => {
+  it("prints the schema that was built with options that are not the defaults and with extensions, when the extensions are passed again", async () => {
     const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
     expect(live.sdl).toContain("shout");
+    expect(live.sdl).toContain("# provider: library");
+    expect(live.sdl).toContain("# prefixing: all");
 
-    const artifact = serializeExtraction(live.extraction, "0", EXTENDED);
+    const artifact = serializeExtraction(live, "0");
 
-    expect(deserializeExtraction(artifact).options).toEqual({
-      provider: "library",
-    });
-    expect(printBootedSdl(artifact)).not.toContain("shout");
     expect(printBootedSdl(artifact, { extensions: EXTENDED.extensions })).toBe(
       live.sdl,
     );
+  });
+
+  it("prints the same schema when the extensions are passed again as a function", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+
+    const artifact = serializeExtraction(live, "0");
+
+    expect(
+      printBootedSdl(artifact, {
+        extensions: () => EXTENDED.extensions as SchemaExtensions,
+      }),
+    ).toBe(live.sdl);
+  });
+
+  it("gives a result that serializes to the artifact it was booted from", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+    const artifact = serializeExtraction(live, "0");
+
+    const booted = compileFromExtraction(artifact, {
+      extensions: EXTENDED.extensions,
+    });
+
+    expect(serializeExtraction(booted, "0")).toBe(artifact);
+  });
+
+  it("serializes the options its schema was built with, whatever is done afterwards to those it was given", async () => {
+    const mappings = { "ex:name": { graphqlName: "title" } };
+    const nonNullOverrides = { Thing: ["title"] };
+    const live = await compile(await boot(MINIMAL_TTL), {
+      mappings,
+      nonNullOverrides,
+    });
+    const artifact = serializeExtraction(live, "0");
+
+    Object.assign(mappings, { "ex:count": { graphqlName: "total" } });
+    nonNullOverrides.Thing.push("total");
+
+    expect(live.schemaOptions.mappings).toEqual({
+      "ex:name": { graphqlName: "title" },
+    });
+    expect(live.schemaOptions.nonNullOverrides).toEqual({ Thing: ["title"] });
+    expect(serializeExtraction(live, "0")).toBe(artifact);
+    expect(printBootedSdl(serializeExtraction(live, "0"))).toBe(live.sdl);
+  });
+
+  it("gives a result whose schema options and extension definitions cannot be written to", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), EXTENDED);
+
+    expect(() => {
+      (live.schemaOptions as SchemaOptions).relay = false;
+    }).toThrow(TypeError);
+    expect(() => {
+      (live.schemaOptions.mappings as CustomMappings)["ex:name"] = {};
+    }).toThrow(TypeError);
+    expect(() => {
+      (live.extensionDefinitions as Record<string, string>).Extra = "";
+    }).toThrow(TypeError);
+  });
+
+  it("states every schema option in the artifact, a default as the value the compile used", async () => {
+    const store = await boot(MINIMAL_TTL);
+
+    const defaults = deserializeExtraction(
+      serializeExtraction(await compile(store), "0"),
+    );
+    const extended = deserializeExtraction(
+      serializeExtraction(await compile(store, EXTENDED), "0"),
+    );
+
+    expect(defaults.options).toEqual(DEFAULTS);
+    expect(defaults.extensionDefinitions).toEqual({});
+    expect(extended.options).toEqual({
+      ...DEFAULTS,
+      provider: "library",
+      prefixing: "all",
+    });
+    expect(extended.extensionDefinitions).toEqual({
+      "Query.motto": "motto: String",
+      "Thing.shout": "shout: String",
+      "Thing.whisper": "whisper: String",
+    });
+  });
+
+  it("leaves a type that the extensions give no field out of the artifact", async () => {
+    const live = await compile(await boot(MINIMAL_TTL), {
+      extensions: { Thing: {} },
+    });
+
+    expect(live.extensionDefinitions).toEqual({});
+    expect(printBootedSdl(serializeExtraction(live, "0"))).toBe(live.sdl);
+  });
+
+  it("prints the schema that was built with extensions that bring types, when they are passed again", async () => {
+    const extend = () => ({
+      Query: {
+        extra: { type: makeExtra("a") },
+        toned: {
+          type: makeTone("LOUD"),
+          args: { filter: { type: makeFilter(false) } },
+        },
+        stamp: { type: makeStamp("A time.", "https://example.org/stamp") },
+      },
+    });
+    const live = await compile(await boot(MINIMAL_TTL), {
+      extensions: extend(),
+    });
+    expect(live.sdl).toContain("input Filter");
+
+    const artifact = serializeExtraction(live, "0");
+
+    expect(
+      Object.keys(deserializeExtraction(artifact).extensionDefinitions),
+    ).toEqual([
+      "Query.extra",
+      "Query.toned",
+      "Query.stamp",
+      "Extra",
+      "Filter",
+      "Stamp",
+      "Tone",
+    ]);
+    expect(printBootedSdl(artifact, { extensions: extend() })).toBe(live.sdl);
+  });
+
+  it("refuses an artifact that states no options", async () => {
+    const { options: _, ...stated } = JSON.parse(
+      serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+    );
+    const message =
+      "ke-graphql: extraction artifact states no `options`, the options that shape its schema — regenerate it";
+
+    expect(() => compileFromExtraction(stated)).toThrow(message);
+    expect(() => compileFromExtraction({ ...stated, options: null })).toThrow(
+      message,
+    );
+  });
+
+  it("refuses an artifact that leaves a schema option to a default", async () => {
+    const artifact: SerializedExtraction = JSON.parse(
+      serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+    );
+    const { mode: _, ...withoutMode } = artifact.options;
+
+    expect(() =>
+      compileFromExtraction({
+        ...artifact,
+        options: withoutMode as SerializedExtraction["options"],
+      }),
+    ).toThrow(
+      "ke-graphql: the `options` of the extraction artifact state no value for `mode`, and a boot applies no default — regenerate the artifact; or, if its options were replaced, leave out a replacement that is `undefined`, which erases the value",
+    );
+    expect(() =>
+      compileFromExtraction(
+        JSON.stringify({
+          ...artifact,
+          options: { ...withoutMode, relay: null },
+        }),
+      ),
+    ).toThrow(
+      "ke-graphql: the `options` of the extraction artifact state no value for `relay`, `mode`, and a boot applies no default — regenerate the artifact; or, if its options were replaced, leave out a replacement that is `undefined`, which erases the value",
+    );
+  });
+
+  it("refuses options replaced by undefined, and says that the replacement erased them", async () => {
+    const artifact: SerializedExtraction = JSON.parse(
+      serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+    );
+    const replacement: SchemaOptions = { validationReport: undefined };
+
+    expect(() =>
+      compileFromExtraction({
+        ...artifact,
+        options: {
+          ...artifact.options,
+          ...replacement,
+        } as SerializedExtraction["options"],
+      }),
+    ).toThrow(
+      "state no value for `validationReport`, and a boot applies no default — regenerate the artifact; or, if its options were replaced, leave out a replacement that is `undefined`, which erases the value",
+    );
+  });
+
+  it.each([
+    ["relay", "false", 'options.relay is "false", where true or false'],
+    ["relay", 0, "options.relay is 0, where true or false"],
+    ["incremental", 1, "options.incremental is 1, where true or false"],
+    [
+      "validationReport",
+      "no",
+      'options.validationReport is "no", where true or false',
+    ],
+    [
+      "mode",
+      "bogus",
+      'options.mode is "bogus", where one of "auto", "annotated", "explicit"',
+    ],
+    [
+      "prefixing",
+      true,
+      'options.prefixing is true, where one of "none", "all"',
+    ],
+    ["provider", 5, "options.provider is 5, where a string"],
+    ["revision", {}, "options.revision is {}, where a string"],
+    ["mappings", [], "options.mappings is [], where an object"],
+    [
+      "mappings",
+      { "ex:name": "title" },
+      'options.mappings["ex:name"] is "title", where an object',
+    ],
+    [
+      "mappings",
+      { "ex:name": { graphqlName: "title", singular: "yes" } },
+      'options.mappings["ex:name"].singular is "yes", where true or false',
+    ],
+    [
+      "mappings",
+      { "ex:name": { inverse: { graphqlName: 1 } } },
+      'options.mappings["ex:name"].inverse.graphqlName is 1, where a string',
+    ],
+    [
+      "nonNullOverrides",
+      "x",
+      'options.nonNullOverrides is "x", where an object',
+    ],
+    [
+      "nonNullOverrides",
+      { Thing: "name" },
+      'options.nonNullOverrides["Thing"] is "name", where an array',
+    ],
+    [
+      "nonNullOverrides",
+      { Thing: ["name", 2] },
+      'options.nonNullOverrides["Thing"][1] is 2, where a string',
+    ],
+    [
+      "standardVocabFields",
+      3,
+      "options.standardVocabFields is 3, where an object",
+    ],
+    [
+      "standardVocabFields",
+      { Thing: { "ex:label": ["label"] } },
+      'options.standardVocabFields["Thing"]["ex:label"] is ["label"], where a string',
+    ],
+  ])(
+    "refuses an artifact that states %s as %j",
+    async (name, value, described) => {
+      const artifact: SerializedExtraction = JSON.parse(
+        serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+      );
+
+      expect(() =>
+        compileFromExtraction(
+          JSON.stringify({
+            ...artifact,
+            options: { ...artifact.options, [name]: value },
+          }),
+        ),
+      ).toThrow(
+        [
+          "ke-graphql: the extraction artifact holds values of another kind than they must be:",
+          `  ${described} is expected`,
+          "Regenerate the artifact, giving the compile a value of that kind if this one came from its options; or, if the artifact was changed on purpose, state a value of that kind there.",
+        ].join("\n"),
+      );
+    },
+  );
+
+  it("boots from an artifact whose mappings hold every member a mapping has, and one it has not", async () => {
+    const store = await boot(MINIMAL_TTL);
+    const mappings = {
+      "ex:name": {
+        graphqlName: "title",
+        singular: true,
+        abstract: false,
+        embeddable: false,
+        inverse: { graphqlName: "titled" },
+        note: "kept",
+      },
+    };
+    const live = await compile(store, { mappings });
+
+    expect(printBootedSdl(serializeExtraction(live, "0"))).toBe(live.sdl);
+  });
+
+  it("names every value that an artifact holds as another kind, one to a line, and cuts a long one", async () => {
+    const artifact: SerializedExtraction = JSON.parse(
+      serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+    );
+
+    expect(() =>
+      compileFromExtraction(
+        JSON.stringify({
+          ...artifact,
+          options: {
+            ...artifact.options,
+            relay: "no",
+            provider: { name: "x".repeat(80) },
+          },
+          extensionDefinitions: { "Query.motto": 1, "Query.slogan": 2 },
+        }),
+      ),
+    ).toThrow(
+      [
+        "ke-graphql: the extraction artifact holds values of another kind than they must be:",
+        '  options.relay is "no", where true or false is expected',
+        `  options.provider is {"name":"${"x".repeat(51)}…, where a string is expected`,
+        '  extensionDefinitions["Query.motto"] is 1, where a string is expected',
+        "Regenerate the artifact, giving the compile a value of that kind if this one came from its options; or, if the artifact was changed on purpose, state a value of that kind there.",
+      ].join("\n"),
+    );
+  });
+
+  it("names a value that code left undefined inside an option of a parsed artifact", async () => {
+    const artifact: SerializedExtraction = JSON.parse(
+      serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+    );
+    const nonNullOverrides = { Thing: undefined } as unknown as Record<
+      string,
+      string[]
+    >;
+
+    expect(() =>
+      compileFromExtraction({
+        ...artifact,
+        options: { ...artifact.options, nonNullOverrides },
+      }),
+    ).toThrow(
+      '  options.nonNullOverrides["Thing"] is undefined, where an array is expected',
+    );
+  });
+
+  it.each([
+    [[], "extensionDefinitions is [], where an object"],
+    ["motto", 'extensionDefinitions is "motto", where an object'],
+    [
+      { Query: { motto: "motto: String" } },
+      'extensionDefinitions["Query"] is {"motto":"motto: String"}, where a string',
+    ],
+  ])(
+    "refuses an artifact that states what its extensions defined as %j",
+    async (extensionDefinitions, described) => {
+      const artifact = JSON.parse(
+        serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+      );
+
+      expect(() =>
+        compileFromExtraction({ ...artifact, extensionDefinitions }),
+      ).toThrow(
+        [
+          "ke-graphql: the extraction artifact holds values of another kind than they must be:",
+          `  ${described} is expected`,
+          "Regenerate the artifact, giving the compile a value of that kind if this one came from its options; or, if the artifact was changed on purpose, state a value of that kind there.",
+        ].join("\n"),
+      );
+    },
+  );
+
+  it("refuses an artifact that does not state what its extensions defined", async () => {
+    const { extensionDefinitions: _, ...stated } = JSON.parse(
+      serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+    );
+    const message =
+      "ke-graphql: extraction artifact states no `extensionDefinitions`, what its extensions defined — regenerate it";
+
+    expect(() => compileFromExtraction(stated)).toThrow(message);
+    expect(() =>
+      compileFromExtraction({ ...stated, extensionDefinitions: null }),
+    ).toThrow(message);
   });
 
   it("reports a value it cannot coerce to the onRuntimeWarning of the boot", async () => {
@@ -188,30 +618,46 @@ describe("compileFromExtraction", () => {
     "prints the schema of a compile with %s from an artifact whose options are replaced",
     async (_, options) => {
       const store = await boot(MINIMAL_TTL);
-      const { extraction } = await compile(store);
       const artifact: SerializedExtraction = JSON.parse(
-        serializeExtraction(extraction, "0", {}),
+        serializeExtraction(await compile(store), "0"),
       );
 
-      expect(printBootedSdl({ ...artifact, options })).toBe(
-        (await compile(store, options)).sdl,
-      );
+      expect(
+        printBootedSdl({
+          ...artifact,
+          options: { ...artifact.options, ...options },
+        }),
+      ).toBe((await compile(store, options)).sdl);
     },
   );
 
   it("ignores a schema option that untyped code passes", async () => {
     const live = await compile(await boot(MINIMAL_TTL));
-    const artifact = serializeExtraction(live.extraction, "0", {});
+    const artifact = serializeExtraction(live, "0");
     const untyped = JSON.parse('{ "relay": false }');
 
     expect(printBootedSdl(artifact, untyped)).toBe(live.sdl);
   });
 
+  it("refuses an artifact whose version is the supported number as text, and shows it so", async () => {
+    const artifact = JSON.parse(
+      serializeExtraction(await compile(await boot(MINIMAL_TTL)), "0"),
+    );
+
+    expect(() =>
+      compileFromExtraction({ ...artifact, version: String(ARTIFACT_VERSION) }),
+    ).toThrow(
+      `version "${ARTIFACT_VERSION}" is not supported (expected ${ARTIFACT_VERSION}) — regenerate it`,
+    );
+  });
+
   it("refuses an artifact of the format before, which does not say its options", async () => {
     const live = await compile(await boot(MINIMAL_TTL));
-    const { options: _, ...before } = JSON.parse(
-      serializeExtraction(live.extraction, "0", {}),
-    );
+    const {
+      options: _,
+      extensionDefinitions: __,
+      ...before
+    } = JSON.parse(serializeExtraction(live, "0"));
     const version = ARTIFACT_VERSION - 1;
 
     expect(() =>

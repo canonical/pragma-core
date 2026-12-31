@@ -1,12 +1,32 @@
 import { describe, expectTypeOf, it } from "vitest";
+import type { RawExtraction } from "../shared/index.js";
+import type { deserializeExtraction, serializeExtraction } from "./artifact.js";
 import type {
   CompileOptions,
   CompilerResult,
+  DeepReadonly,
   RuntimeOptions,
   SchemaOptions,
+  SerializedExtraction,
 } from "./types.js";
 
-describe("the schema options a compile states on its result", () => {
+/** What a compile states of its schema, and an artifact after it. */
+type Stated = {
+  extraction: RawExtraction;
+  readonly schemaOptions: DeepReadonly<Required<SchemaOptions>>;
+  readonly extensionDefinitions: Readonly<Record<string, string>>;
+};
+
+describe("what a compile states of its schema", () => {
+  it("is every schema option and what its extensions define", () => {
+    expectTypeOf<
+      Pick<
+        CompilerResult,
+        "extraction" | "schemaOptions" | "extensionDefinitions"
+      >
+    >().toEqualTypeOf<Stated>();
+  });
+
   it("cannot be written to at any depth", () => {
     expectTypeOf<
       CompilerResult["schemaOptions"]["nonNullOverrides"][string]
@@ -27,8 +47,29 @@ describe("the schema options a compile states on its result", () => {
     }>();
   });
 
-  it("are taken again by a compile as its options", () => {
+  it("is taken again by a compile as its options", () => {
     expectTypeOf<CompilerResult["schemaOptions"]>().toExtend<CompileOptions>();
+  });
+
+  it("is all that serializeExtraction takes beside the sources hash", () => {
+    expectTypeOf<Parameters<typeof serializeExtraction>>().toEqualTypeOf<
+      [compiled: Stated, sourcesHash: string]
+    >();
+  });
+
+  it("is in an artifact with no option left out, and is read from it so", () => {
+    expectTypeOf<SerializedExtraction["options"]>().toEqualTypeOf<
+      Required<SchemaOptions>
+    >();
+    expectTypeOf<SerializedExtraction["extensionDefinitions"]>().toEqualTypeOf<
+      Record<string, string>
+    >();
+    expectTypeOf<ReturnType<typeof deserializeExtraction>>().toEqualTypeOf<{
+      extraction: RawExtraction;
+      sourcesHash: string;
+      options: Required<SchemaOptions>;
+      extensionDefinitions: Record<string, string>;
+    }>();
   });
 });
 

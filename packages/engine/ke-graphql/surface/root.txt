@@ -490,7 +490,8 @@ type SerializedExtraction
   export interface SerializedExtraction {
       version: typeof ARTIFACT_VERSION;
       sourcesHash: string;
-      options: SchemaOptions;
+      options: Required<SchemaOptions>;
+      extensionDefinitions: Record<string, string>;
       classes: RawExtraction["classes"];
       properties: RawExtraction["properties"];
       inverses: RawExtraction["inverses"];
@@ -623,7 +624,8 @@ deserializeExtraction
   export declare const deserializeExtraction: (artifact: string | SerializedExtraction) => {
       extraction: RawExtraction;
       sourcesHash: string;
-      options: SchemaOptions;
+      options: Required<SchemaOptions>;
+      extensionDefinitions: Record<string, string>;
   };
 emptyConnection
   export declare const emptyConnection: <T>() => Connection<T>;
@@ -652,7 +654,7 @@ orderClassFields
 paginateUriWindow
   export declare const paginateUriWindow: (uris: ReadonlyArray<string>, args: ConnectionArgs) => UriPage;
 serializeExtraction
-  export declare const serializeExtraction: (extraction: RawExtraction, sourcesHash: string, options: SchemaOptions) => string;
+  export declare const serializeExtraction: (compiled: Pick<CompilerResult, "extraction" | "schemaOptions" | "extensionDefinitions">, sourcesHash: string) => string;
 sha256Hex
   export declare const sha256Hex: (text: string) => Promise<string>;
 storeRefusal

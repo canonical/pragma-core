@@ -140,11 +140,23 @@ describe("graphpack round-trip (PROTECTED)", () => {
     expect(component?.box).toBe("tbox");
   });
 
-  it("compiles the pack's schema with the default options, and says so", async () => {
+  it("compiles the pack's schema with the default options, and states each of them", async () => {
     const { dir } = await build([{ path: "a.ttl", content: TTL }]);
 
     const artifact = JSON.parse(readFileSync(join(dir, SCHEMA_FILE), "utf-8"));
-    expect(artifact.options).toEqual({});
+    expect(artifact.options).toEqual({
+      mappings: {},
+      relay: true,
+      incremental: false,
+      nonNullOverrides: {},
+      mode: "annotated",
+      prefixing: "none",
+      validationReport: true,
+      provider: "unknown",
+      revision: "0",
+      standardVocabFields: {},
+    });
+    expect(artifact.extensionDefinitions).toEqual({});
 
     // An option that takes a field out of the schema would take it from
     // every session of the pack.

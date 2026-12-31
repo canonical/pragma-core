@@ -56,17 +56,12 @@ const store = await createStore({
 });
 t = mark(`createStore (WASM + ${N * 6 + 20} triples)`, t);
 
-const options = {
+const live = await compile(store, {
   mappings: { "ds:hasProperty": { graphqlName: "properties" } },
-};
-const live = await compile(store, options);
+});
 t = mark("compile() live (Pass 1 + 2-7 + validate)", t);
 
-const artifact = serializeExtraction(
-  live.extraction,
-  hashSources([ttl]),
-  options,
-);
+const artifact = serializeExtraction(live, hashSources([ttl]));
 const result = compileFromExtraction(artifact, { loaderCache: "process" });
 t = mark("compileFromExtraction (artifact boot)", t);
 

@@ -136,12 +136,13 @@ export async function buildPack(
     // quads and nothing a later step could add.
     writePackData(temp, store.serialize());
 
-    // Compiled with the default options, which the `{}` below states.
+    // Compiled with the default options: the schema file states each of them
+    // as the compile used it.
     const compiled = await compile(store);
     const sourcesHash = hashSources(inputs.map((input) => input.content));
     writeFileSync(
       join(temp, SCHEMA_FILE),
-      serializeExtraction(compiled.extraction, sourcesHash, {}),
+      serializeExtraction(compiled, sourcesHash),
     );
 
     const index = await buildIndex(store, store.prefixes, hash);

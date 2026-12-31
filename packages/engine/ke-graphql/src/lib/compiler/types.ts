@@ -32,18 +32,28 @@ export type CompileSource = Pick<
 /**
  * The JSON shape of a serialized extraction artifact: RawExtraction with its
  * Maps and Sets flattened to arrays, plus the artifact format version, the
- * fingerprint of the TTL sources it was built from, and the options that
- * shape its schema.
+ * fingerprint of the TTL sources it was built from, the options that shape
+ * its schema, and what its extensions defined.
  */
 export interface SerializedExtraction {
   version: typeof ARTIFACT_VERSION;
   /** Combined fingerprint of the TTL sources the extraction was built from. */
   sourcesHash: string;
   /**
-   * The options that shape the schema, as the compile was given them. An
-   * absent field is one the compile left to its default.
+   * The options that shape the schema, every one with the value the compile
+   * used: the one it was given, or the default of the library that built the
+   * artifact. A boot applies no default, so an artifact that leaves one out
+   * is refused. Replace a value on a parsed artifact to boot another schema
+   * than the one that was built.
    */
-  options: SchemaOptions;
+  options: Required<SchemaOptions>;
+  /**
+   * What the compile's `extensions` defined, as
+   * `CompilerResult.extensionDefinitions` states it: `{}` for a compile
+   * without extensions. Extensions hold functions and are not stored: a boot
+   * passes them again.
+   */
+  extensionDefinitions: Record<string, string>;
   classes: RawExtraction["classes"];
   properties: RawExtraction["properties"];
   inverses: RawExtraction["inverses"];
@@ -186,7 +196,7 @@ export type SchemaExtensionsInput =
 
 /**
  * The options that shape the schema or its printed SDL. They are plain data:
- * an extraction artifact holds every one that was set, and
+ * an extraction artifact holds every one, a default included, and
  * `compileFromExtraction` reads them from there.
  */
 export interface SchemaOptions {
@@ -253,8 +263,8 @@ export interface RuntimeOptions {
   /**
    * Fields the consumer adds to the generated types. They do shape the
    * schema, but they hold resolvers and graphql type objects, which are not
-   * data: an extraction artifact never holds them, and they are passed again
-   * at every boot.
+   * data: an extraction artifact holds only what they define, as SDL prints
+   * it, and they are passed again at every boot.
    */
   extensions?: SchemaExtensionsInput;
   /** Resolver-time warnings (coercion failures). Default: console.warn, deduplicated. */
@@ -300,9 +310,10 @@ export interface CompilerResult {
   extraction: RawExtraction;
   /**
    * The options that shaped the schema, every one with the value that was
-   * used: the one given, or its default. A frozen copy: it shares nothing with
-   * the options `compile` was given, and a write to any part of it is
-   * refused by the compiler and throws.
+   * used: the one given, or its default. serializeExtraction writes them and
+   * `extensionDefinitions` into the artifact. A frozen copy: it shares
+   * nothing with the options `compile` was given, and a write to any part of
+   * it is refused by the compiler and throws.
    */
   readonly schemaOptions: DeepReadonly<Required<SchemaOptions>>;
   /**

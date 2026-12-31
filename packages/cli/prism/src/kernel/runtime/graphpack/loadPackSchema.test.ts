@@ -8,6 +8,8 @@ import {
   type CompilerResult,
   compile,
   executeLocal,
+  type SchemaOptions,
+  type SerializedExtraction,
   serializeExtraction,
 } from "@canonical/ke-graphql";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,10 +47,9 @@ async function writeSchema(): Promise<Store> {
     sources: [{ content: TTL }],
     prefixes: { ex: "https://example.com/" },
   });
-  const { extraction } = await compile(store);
   writeFileSync(
     join(dir, SCHEMA_FILE),
-    serializeExtraction(extraction, "0", {}),
+    serializeExtraction(await compile(store), "0"),
   );
   return store;
 }
@@ -60,6 +61,15 @@ function rewriteSchema(fields: object): void {
     path,
     JSON.stringify({ ...JSON.parse(readFileSync(path, "utf-8")), ...fields }),
   );
+}
+
+/** Replace schema options the written schema file states, and keep the others. */
+function rewriteOptions(options: SchemaOptions): void {
+  const path = join(dir, SCHEMA_FILE);
+  const artifact: SerializedExtraction = JSON.parse(
+    readFileSync(path, "utf-8"),
+  );
+  rewriteSchema({ options: { ...artifact.options, ...options } });
 }
 
 /** Load the directory's schema, and fail the test when it is refused. */
@@ -92,7 +102,7 @@ describe("loadPackSchema", () => {
 
   it("compiles the schema with the options the pack states", async () => {
     await writeSchema();
-    rewriteSchema({ options: { validationReport: false } });
+    rewriteOptions({ validationReport: false });
 
     const schema = loadSchema();
 
@@ -100,9 +110,18 @@ describe("loadPackSchema", () => {
     expect(schema.getQueryType()?.getFields()).not.toHaveProperty("validation");
   });
 
+  it("keeps the option the pack states when the one it is given is undefined", async () => {
+    await writeSchema();
+    rewriteOptions({ validationReport: false });
+
+    const schema = loadSchema({ validationReport: undefined });
+
+    expect(schema.getQueryType()?.getFields()).not.toHaveProperty("validation");
+  });
+
   it("replaces an option the pack states with the one it is given", async () => {
     await writeSchema();
-    rewriteSchema({ options: { validationReport: false } });
+    rewriteOptions({ validationReport: false });
 
     const schema = loadSchema({ validationReport: true });
 

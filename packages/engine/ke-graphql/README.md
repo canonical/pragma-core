@@ -601,7 +601,7 @@ Pass 1 (the SPARQL extraction) is the only part of compilation that needs the st
 import { writeFileSync } from "node:fs";
 import { createStore } from "@canonical/ke";
 import { loadEngine, readSources } from "@canonical/ke/node";
-import { compile, hashSources, type SchemaOptions, serializeExtraction } from "@canonical/ke-graphql";
+import { compile, hashSources, serializeExtraction } from "@canonical/ke-graphql";
 
 const sources = readSources({
   patterns: ["ontology.ttl", "data/**/*.ttl"],
@@ -612,14 +612,13 @@ const store = await createStore({
   sources,
   prefixes: { lib: "https://example.org/library/" },
 });
-const options: SchemaOptions = { provider: "library" };
-const { extraction, sdl } = await compile(store, options);
+const compiled = await compile(store, { provider: "library" });
 
 const contents = sources.map((source) => source.content);
-writeFileSync("schema.graphql", sdl);
+writeFileSync("schema.graphql", compiled.sdl);
 writeFileSync(
   "extraction.json",
-  serializeExtraction(extraction, hashSources(contents), options),
+  serializeExtraction(compiled, hashSources(contents)),
 );
 ```
 
@@ -640,7 +639,11 @@ const storeReady = loadEngine().then((engine) =>
 const ctx = result.createContext(storeReady);
 ```
 
-Pass `serializeExtraction` the options `compile` was given. The artifact holds the options that shape the schema, so a boot gives the schema that was built. `compileFromExtraction` takes run-time options only: the compiler refuses a schema option there, and one passed from untyped code is ignored. `extensions` hold functions, so an artifact cannot store them: a schema built with extensions has them again only when every boot passes them. The extraction itself does not depend on those options, so a parsed artifact (`SerializedExtraction`) whose `options` you replace boots the schema that a compile of the same sources with the new options gives.
+Pass `serializeExtraction` the result of `compile`. It states the options that shaped the schema (`schemaOptions`), and the artifact holds every one of them with the value the compile used, a default included: a boot gives the schema that was built, and a later version of the library that changes a default boots the same schema from the artifact. `compileFromExtraction` takes run-time options only: the compiler refuses a schema option there, and one passed from untyped code is ignored.
+
+`extensions` hold functions, so an artifact cannot store them. It holds what they defined (`extensionDefinitions`), each as SDL prints it and under its schema coordinate: under `Type.field`, a field they added to a type of the schema, with its description, arguments, type and deprecation; under `Type`, a type they brought with them, which is one their fields refer to, directly or through another such type, and that the schema does not have without them. Every boot passes the extensions again: a schema built with them has them only then.
+
+The extraction itself does not depend on those options, so a parsed artifact (`SerializedExtraction`) boots another schema when you replace values in its `options`: the one that a compile of the same sources with the new options gives. Keep the options you do not replace (`{ ...artifact.options, validationReport: false }`), since an artifact that leaves one out is refused. A replacement that is `undefined` erases the value in that spread, and is refused in the same way: leave it out.
 
 The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. Compare it with `hashSources(contents)` of the sources you load before booting from it (`deserializeExtraction(artifact).sourcesHash`): on a match boot from the artifact, on a mismatch call `compile(store)`. The check is the caller's: `compileFromExtraction` builds whatever artifact it is given. `compile` throws a `CompilationError` on any error diagnostic, so running the build step in CI puts ontology changes under the same discipline as code.
 
@@ -679,8 +682,8 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 | `createSchemaPlugin(options)` in `plugins`, then `store.api<SchemaPluginApi>("ke-graphql")` | `await compile(store, options)` |
 | `SchemaPluginApi` | `CompilerResult`, which `compile()` and `compileFromExtraction()` return |
 | `SchemaPluginExtra.extraction` | `compileFromExtraction(artifact, runtimeOptions)`; comparing the artifact's `sourcesHash` with `hashSources()` of the sources is the caller's check |
-| `serializeExtraction(extraction, sourcesHash)` | `serializeExtraction(extraction, sourcesHash, options)`, with the options `compile` was given, or `{}` |
-| `compileFromExtraction(artifact, options)` with options that shape the schema | Pass those to `serializeExtraction`; `compileFromExtraction` takes `extensions`, `onRuntimeWarning`, `loaderCache` and `processCacheSize` |
+| `serializeExtraction(extraction, sourcesHash)` | `serializeExtraction(compiled, sourcesHash)`, with the result of `compile` |
+| `compileFromExtraction(artifact, options)` with options that shape the schema | Pass those to `compile`, whose result `serializeExtraction` writes; `compileFromExtraction` takes `extensions`, `onRuntimeWarning`, `loaderCache` and `processCacheSize` |
 | An artifact written by 0.53 | Build it again: it does not say which options shaped its schema, and it is refused |
 | The `sdlOutput` option | Write `result.sdl` to the file yourself |
 | `SchemaPluginOptions` | `CompileOptions` |

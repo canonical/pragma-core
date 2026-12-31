@@ -17,6 +17,8 @@ import ontologyTtl from "./graph.ttl";
 // Workers give a .wasm import as a compiled WebAssembly.Module
 import wasm from "./oxigraph.wasm";
 
+// The artifact states the schema options it was compiled with. Were it compiled
+// with `extensions`, they would be passed here again.
 const result = compileFromExtraction(artifact, { loaderCache: "process" });
 
 // The store is started by the first request. Not started here, in the global

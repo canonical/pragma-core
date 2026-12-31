@@ -83,8 +83,10 @@ export const XSD_PATTERN = `${XSD}pattern`;
  *
  * 5 — `options`, the options that shape the schema. A v4 artifact does not
  * say which ones it was built with, so a boot that did not repeat them served
- * another schema than the one that was built. Options are stored as given and
- * defaults are not, so a change to a default is also a change of format.
+ * another schema than the one that was built. Every option is stored with the
+ * value the compile used, a default included, so a change to a default changes
+ * no artifact that exists. `extensionDefinitions` holds what the compile's
+ * extensions defined.
  */
 export const ARTIFACT_VERSION = 5;
 
