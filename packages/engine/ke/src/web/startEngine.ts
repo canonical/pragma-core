@@ -18,11 +18,17 @@ function isAddress(input: unknown): input is string | URL | Request {
   );
 }
 
-/**
- * Whether a start was given the bytes of the file. An ArrayBuffer made in an
- * iframe or another context is no instance of the class of this one, so it
- * is known by its tag.
- */
+// A module or an ArrayBuffer made in an iframe or another context is no
+// instance of the class of this one, so both are known by their tag.
+
+/** Whether a start was given the compiled module. */
+function isModule(input: unknown): input is WebAssembly.Module {
+  return (
+    Object.prototype.toString.call(input) === "[object WebAssembly.Module]"
+  );
+}
+
+/** Whether a start was given the bytes of the file. */
 function isBytes(
   input: unknown,
 ): input is ArrayBuffer | ArrayBufferView<ArrayBuffer> {
@@ -39,7 +45,9 @@ function isBytes(
 function describeInput(input: unknown): string {
   if (input instanceof Request) return "the Request given";
   if (isAddress(input)) return "the address given";
-  return isBytes(input) ? "the bytes given" : "the module given";
+  if (isModule(input)) return "the module given";
+  if (isBytes(input)) return "the bytes given";
+  return "what was given";
 }
 
 /**
@@ -104,19 +112,24 @@ async function compileAddress(
 /**
  * Compile what a start was given, unless it is compiled already. Bytes are
  * handed to the platform where they are: `startEngine()` does not copy them.
+ * What it does not take, which code without types can pass, is rejected.
  */
-async function compileInput(
-  input: Parameters<typeof startEngine>[0],
-): Promise<WebAssembly.Module> {
+async function compileInput(input: unknown): Promise<WebAssembly.Module> {
   if (isAddress(input)) return compileAddress(input);
-  if (!isBytes(input)) return input;
-  // The platform refuses a `DataView` as the bytes to compile, so a view is
-  // read as bytes over the same memory.
-  const bytes = ArrayBuffer.isView(input)
-    ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
-    : input;
-  return WebAssembly.compile(bytes).catch((cause) =>
-    fail(input, describeCompileFailure(cause), cause),
+  if (isBytes(input)) {
+    // The platform refuses a `DataView` as the bytes to compile, so a view is
+    // read as bytes over the same memory.
+    const bytes = ArrayBuffer.isView(input)
+      ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+      : input;
+    return WebAssembly.compile(bytes).catch((cause) =>
+      fail(input, describeCompileFailure(cause), cause),
+    );
+  }
+  if (isModule(input)) return input;
+  return fail(
+    input,
+    "startEngine() takes the address of the file (a string or a URL), a Request, the bytes (an ArrayBuffer or a view of one) or a compiled WebAssembly.Module. It fetches the file itself: pass the address, not the answer of a fetch.",
   );
 }
 
@@ -153,6 +166,11 @@ async function compileInput(
  *   can reach the message that way. When the file could not be fetched or
  *   read, the `cause` is the platform's own error, which may hold the address
  *   as it was given.
+ * @throws When the call that starts the engine is given none of what the
+ *   signature names, as code without types can pass. The message names what
+ *   is taken, and no engine is left, so the next call starts again. A call
+ *   that shares a start, or comes after one, does not read its argument and
+ *   so does not throw this.
  *
  * @example
  * ```ts

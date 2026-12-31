@@ -72,6 +72,8 @@ const POSSIBLY =
   "It may be a page in place of the file, an incomplete download, or a host that forbids compiling WebAssembly.";
 const COPY =
   "as a file from another Oxigraph version does not. Copy web_bg.wasm from the oxigraph installed beside @canonical/ke.";
+const TAKES =
+  "startEngine() takes the address of the file (a string or a URL), a Request, the bytes (an ArrayBuffer or a view of one) or a compiled WebAssembly.Module. It fetches the file itself: pass the address, not the answer of a fetch.";
 
 /** Import a copy of `startEngine()` that has started nothing. */
 const importStartEngine = async () =>
@@ -112,12 +114,13 @@ const refuseToFetch = (cause: Error = new TypeError("refused")): void => {
   vi.stubGlobal("fetch", () => Promise.reject(cause));
 };
 
-/** Start with an input and give the error the start rejects with. */
-const failToStart = async (
-  input: Parameters<Awaited<ReturnType<typeof importStartEngine>>>[0],
-): Promise<Error> => {
+/**
+ * Start with an input and give the error the start rejects with. The input
+ * is unknown, since code without types can pass what the signature refuses.
+ */
+const failToStart = async (input: unknown): Promise<Error> => {
   const startEngine = await importStartEngine();
-  return startEngine(input).then(
+  return startEngine(input as never).then(
     () => {
       throw new Error("The engine started.");
     },
@@ -278,6 +281,23 @@ describe("the step of startEngine that failed", () => {
       `${AT_ADDRESS} Oxigraph could not start it (${error.cause}).`,
     );
   });
+
+  it.each([
+    ["a Response", () => new Response(WASM)],
+    ["the promise of one", () => Promise.resolve(new Response(WASM))],
+    ["nothing", () => undefined],
+    ["null", () => null],
+    ["a number", () => 3],
+    ["an object", () => ({ module_or_path: WASM })],
+  ])(
+    "says what it takes when code without types passes %s",
+    async (_kind, make) => {
+      const error = await failToStart(make());
+
+      expect(error.message).toBe(`${FROM} what was given failed: ${TAKES}`);
+      expect(error.cause).toBeUndefined();
+    },
+  );
 });
 
 describe("the address in the message of startEngine", () => {
@@ -327,6 +347,19 @@ describe("the address in the message of startEngine", () => {
   });
 });
 
+describe("startEngine given what it does not take", () => {
+  it("rejects only in the call that starts the engine", async () => {
+    const startEngine = await importStartEngine();
+    const pending = startEngine(WASM);
+
+    const shared = await startEngine(new Response(WASM) as never);
+    const later = await startEngine(undefined as never);
+
+    expect(shared).toBe(await pending);
+    expect(later).toBe(shared);
+  });
+});
+
 describe("startEngine after a start that failed", () => {
   it.each([
     ["whose file could not be fetched", ADDRESS, refuseToFetch],
@@ -342,12 +375,13 @@ describe("startEngine after a start that failed", () => {
     ],
     ["whose file could not be compiled", NOT_WASM, () => {}],
     ["whose file does not match", OTHER_VERSION, () => {}],
+    ["that was given what it does not take", new Response(WASM), () => {}],
   ])(
     "starts with its own argument after a start %s",
     async (_stage, input, arrange) => {
       arrange();
       const startEngine = await importStartEngine();
-      await expect(startEngine(input)).rejects.toThrow(FROM);
+      await expect(startEngine(input as never)).rejects.toThrow(FROM);
 
       const engine = await startEngine(WASM);
 
