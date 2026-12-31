@@ -135,6 +135,15 @@ type ExecuteLocalArgs
       operationName?: string | null;
       abortSignal?: AbortSignal;
   }
+type ExecutedOperation
+  export interface ExecutedOperation {
+      readonly schema: GraphQLSchema;
+      readonly document: DocumentNode;
+      readonly variableValues?: {
+          readonly [variable: string]: unknown;
+      };
+      readonly operationName?: string;
+  }
 type ExtractStaticOptions
   export interface ExtractStaticOptions {
       schema: GraphQLSchema;
@@ -226,6 +235,7 @@ type IncrementalResults
   export interface IncrementalResults {
       initialResult: InitialIncrementalResult;
       subsequentResults: AsyncGenerator<SubsequentIncrementalResult, void, void>;
+      readonly operation: ExecutedOperation;
   }
 type InitialIncrementalResult
   export interface InitialIncrementalResult extends ExecutionResult {
@@ -650,7 +660,7 @@ isSafeIri
 maskError
   export default function maskError(error: GraphQLError, mask: boolean): GraphQLFormattedError;
 mergeIncremental
-  export declare const mergeIncremental: (results: IncrementalResults) => Promise<ExecutionResult>;
+  export declare const mergeIncremental: (results: Pick<IncrementalResults, "initialResult" | "subsequentResults">) => Promise<ExecutionResult>;
 orderClassFields
   export default function orderClassFields(ir: OntologyIR, node: ClassNode): string[];
 paginateUriWindow

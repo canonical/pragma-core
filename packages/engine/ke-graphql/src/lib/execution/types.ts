@@ -10,7 +10,7 @@
 // format change.
 // =============================================================================
 
-import type { ExecutionResult } from "graphql";
+import type { DocumentNode, ExecutionResult, GraphQLSchema } from "graphql";
 
 /** A pending entry announcing a deferred fragment or stream (2023 format). */
 export interface PendingEntry {
@@ -48,10 +48,44 @@ export interface SubsequentIncrementalResult {
   hasNext: boolean;
 }
 
-/** An incremental execution: the initial result plus the payload stream. */
+/**
+ * The operation that an incremental result answers: what was executed, without
+ * the context it was executed in.
+ *
+ * `adaptToRelayPayloads` needs it. graphql does not announce a deferred
+ * fragment whose every field an earlier payload already held, so the payloads
+ * alone do not say which deferred fragments the operation has. The adapter
+ * finds them in the document, on the types of the schema, for the values of
+ * the variables.
+ *
+ * `executeLocal` writes it. A caller of graphql's own
+ * `experimentalExecuteIncrementally` writes it from the arguments it gave that
+ * function: `{ ...results, operation: { schema, document, variableValues,
+ * operationName } }`.
+ */
+export interface ExecutedOperation {
+  /** The schema the operation was executed against. */
+  readonly schema: GraphQLSchema;
+  /** The document that was executed, parsed. */
+  readonly document: DocumentNode;
+  /** The values of the operation's variables, as the executor was given them. */
+  readonly variableValues?: { readonly [variable: string]: unknown };
+  /** Which operation of the document was executed, when it holds several. */
+  readonly operationName?: string;
+}
+
+/**
+ * An incremental execution: the initial result, the payload stream, and the
+ * operation they answer. A copy made with a spread keeps all three.
+ */
 export interface IncrementalResults {
   initialResult: InitialIncrementalResult;
   subsequentResults: AsyncGenerator<SubsequentIncrementalResult, void, void>;
+  /**
+   * The operation that was executed. `adaptToRelayPayloads` reads it to find
+   * the deferred fragments that graphql does not announce.
+   */
+  readonly operation: ExecutedOperation;
 }
 
 /** What executeLocal returns: a plain result or an incremental stream. */

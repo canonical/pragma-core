@@ -16,7 +16,6 @@ export {
   type ExecuteLocalArgs,
   executeLocal,
   isIncrementalResults,
-  mapIncrementalResults,
   mergeIncremental,
 } from "./incremental.js";
 export { createPersistedManifest, sha256Hex } from "./persisted.js";

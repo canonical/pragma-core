@@ -6,18 +6,17 @@
 // =============================================================================
 
 import {
-  type ExecutionArgs,
   type ExecutionResult,
   GraphQLError,
   validateExecutionArgs,
 } from "graphql";
-import executionRecord from "./executionRecord.js";
 import findDeferredFragments from "./findDeferredFragments.js";
 import { isIncrementalResults } from "./incremental.js";
 import trackDelivered from "./trackDelivered.js";
 import type {
   CompletedEntry,
   DeferredFragment,
+  ExecutedOperation,
   IncrementalEntry,
   InitialIncrementalResult,
   LocalExecutionResult,
@@ -107,7 +106,7 @@ interface TranslationStep {
 /** Keeps what an incremental result delivered, from its initial result on. */
 const createLaterTranslator = (
   initialResult: InitialIncrementalResult,
-  operation: ExecutionArgs | undefined,
+  operation: ExecutedOperation,
 ): LaterTranslator => {
   const pendingById = new Map<string, PendingEntry>();
   // The fragments graphql announced, and those that had a payload without it.
@@ -125,9 +124,7 @@ const createLaterTranslator = (
       }
     }
   };
-  const fragments = operation
-    ? findDeferredFragments(validateExecutionArgs(operation))
-    : undefined;
+  const fragments = findDeferredFragments(validateExecutionArgs(operation));
   const foundByIdentity = new Map<string, DeferredFragment>();
   // Takes the fragments directly inside what was just delivered, after the
   // announcements that came with it: graphql announces the others never, so
@@ -171,9 +168,7 @@ const createLaterTranslator = (
     });
     withholdFailed(entryErrors);
     const unannounced = items.flatMap((item, offset) =>
-      completeUnannounced(
-        fragments?.findInItem(path, first + offset, item) ?? [],
-      ),
+      completeUnannounced(fragments.findInItem(path, first + offset, item)),
     );
     return [...payloads, ...unannounced];
   };
@@ -256,9 +251,7 @@ const createLaterTranslator = (
   return {
     completeInitial() {
       withholdFailed(initialResult.errors ?? []);
-      return completeUnannounced(
-        fragments?.findInResult(initialResult.data) ?? [],
-      );
+      return completeUnannounced(fragments.findInResult(initialResult.data));
     },
 
     translate({ pending, incremental, completed }) {
@@ -279,6 +272,12 @@ const createLaterTranslator = (
 /**
  * Translate what `executeLocal` returns into the payloads Relay's network
  * layer consumes (its legacy shape).
+ *
+ * Everything the translation depends on is in the arguments. An incremental
+ * result holds its operation as its `operation` member (`ExecutedOperation`),
+ * and a result without it is a type error. A copy made with a spread keeps it.
+ * A result of graphql's own `experimentalExecuteIncrementally` has none: its
+ * caller adds the member from the arguments it executed with.
  *
  * A plain result yields exactly one payload: its `data` when it has one, its
  * errors when it has some, its `extensions`, and no `path`. An incremental
@@ -310,8 +309,9 @@ const createLaterTranslator = (
  * already held. It gets its payload too, right after what delivered the last of
  * those fields and the fragment around it: Relay applies a deferred fragment,
  * and what is deferred inside it, only on a payload of its own. Such a fragment
- * is found in the operation, on the objects its type condition holds for; on an
- * interface or a union that takes the `__typename` that relay-compiler selects.
+ * is found in `result.operation`, on the objects its type condition holds for;
+ * on an interface or a union that takes the `__typename` that relay-compiler
+ * selects.
  * Fragments are told apart by label and path, so two without a label on the
  * same object count as one: when either adds nothing, the two get one payload.
  * relay-compiler labels every deferred fragment. An operation that passes
@@ -343,10 +343,6 @@ const createLaterTranslator = (
  * signal, the payloads of an aborted execution end as those of a complete one
  * do.
  *
- * The operation belongs to the object `executeLocal` returned. A copy of that
- * object has none, so the payloads of a copy leave out the fragments that
- * graphql did not announce.
- *
  * @experimental Coupled to graphql v17's 2023 incremental payload
  * format (pending/incremental/completed) — the reason `graphql` is pinned
  * exactly. May need adjustment when the payload shape changes.
@@ -356,13 +352,12 @@ export async function* adaptToRelayPayloads(
   options: { signal?: AbortSignal } = {},
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
   const { signal } = options;
-  const { operation } = executionRecord.read(result);
   signal?.throwIfAborted();
   if (!isIncrementalResults(result)) {
     yield translatePlain(result);
     return;
   }
-  const { initialResult, subsequentResults } = result;
+  const { initialResult, subsequentResults, operation } = result;
   const translator = createLaterTranslator(initialResult, operation);
 
   yield translateInitial(initialResult);

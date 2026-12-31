@@ -7,6 +7,7 @@
 
 import {
   buildSchema,
+  experimentalExecuteIncrementally,
   type GraphQLSchema,
   legacyExecuteIncrementally,
   parse,
@@ -244,21 +245,39 @@ describe("the payloads for Relay after the initial one", () => {
     await expect(payloads.next()).rejects.toThrow("gone");
   });
 
-  it("leave out a fragment that graphql does not announce when the result is a copy", async () => {
-    const result = await execute({
-      source: `
-        { item { title ...Outer @defer(label: "outer") } }
-        fragment Outer on Item { title ...Inner @defer(label: "inner") }
-        fragment Inner on Item { summary }
-      `,
-    });
+  const UNANNOUNCED = `
+    { item { title ...Outer @defer(label: "outer") } }
+    fragment Outer on Item { title ...Inner @defer(label: "inner") }
+    fragment Inner on Item { summary }
+  `;
+
+  it("include a fragment that graphql does not announce when the result is a copy", async () => {
+    const result = await execute({ source: UNANNOUNCED });
 
     const labels: unknown[] = [];
     for await (const { label } of adaptToRelayPayloads({ ...result })) {
       labels.push(label);
     }
 
-    expect(labels).toEqual([undefined, "inner"]);
+    expect(labels).toEqual([undefined, "outer", "inner"]);
+  });
+
+  it("include it for a result of graphql's own executor that was given its operation", async () => {
+    const operation = { schema: createSchema(), document: parse(UNANNOUNCED) };
+    const result = await experimentalExecuteIncrementally(operation);
+    if (!("initialResult" in result)) {
+      throw new Error("the operation did not defer");
+    }
+
+    const labels: unknown[] = [];
+    for await (const { label } of adaptToRelayPayloads({
+      ...result,
+      operation,
+    })) {
+      labels.push(label);
+    }
+
+    expect(labels).toEqual([undefined, "outer", "inner"]);
   });
 
   it("leave graphql's initial result as it was", async () => {

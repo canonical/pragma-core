@@ -6,8 +6,6 @@
 // - mergeIncremental: drain-and-merge fallback — folds every increment into
 //   one complete result (used by the handler for non-multipart clients and by
 //   Path B static extraction)
-// - mapIncrementalResults: applies a function to every payload, and keeps
-//   what is recorded for the execution
 // =============================================================================
 
 import {
@@ -21,7 +19,6 @@ import {
 } from "graphql";
 import { readsStoreData, refusalError, storeRefusal } from "../gate/index.js";
 import type { CompilerContext } from "../shared/index.js";
-import executionRecord from "./executionRecord.js";
 import type {
   IncrementalResults,
   LocalExecutionResult,
@@ -77,8 +74,9 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * with one STORE_NOT_CONFORMING error and no data (the schema's resolvers
  * refuse too, for any other executor).
  *
- * The operation of an incremental result is remembered, not its context, for
- * `adaptToRelayPayloads`.
+ * An incremental result has the operation it answers as its `operation`
+ * member: the schema, the document, the variables and the operation name, not
+ * the context. `adaptToRelayPayloads` reads it.
  *
  * `abortSignal` cancels the execution and nothing before it. The signal is
  * handed to graphql's executor and kept nowhere: the result does not know it,
@@ -143,16 +141,16 @@ export const executeLocal = async (
     contextValue: args.contextValue,
     abortSignal: args.abortSignal,
   };
-  const run = async (): Promise<LocalExecutionResult> =>
-    usesIncrementalDirectives(args.source) ||
-    schemaCarriesIncrementalDirectives(args.schema)
-      ? executionRecord.add(
-          (await experimentalExecuteIncrementally(
-            executionArgs,
-          )) as LocalExecutionResult,
-          { operation },
-        )
-      : execute(executionArgs);
+  const run = async (): Promise<LocalExecutionResult> => {
+    if (
+      !usesIncrementalDirectives(args.source) &&
+      !schemaCarriesIncrementalDirectives(args.schema)
+    ) {
+      return execute(executionArgs);
+    }
+    const executed = await experimentalExecuteIncrementally(executionArgs);
+    return "initialResult" in executed ? { ...executed, operation } : executed;
+  };
   // An operation that reads no data runs as it is, without waiting for a
   // lazy store: what it reads is the report or the compiled definitions.
   if (!readsStoreData(args.schema, document)) {
@@ -212,7 +210,7 @@ const setAtPath = (
  * `signal.aborted` before it uses the result.
  */
 export const mergeIncremental = async (
-  results: IncrementalResults,
+  results: Pick<IncrementalResults, "initialResult" | "subsequentResults">,
 ): Promise<ExecutionResult> => {
   const { initialResult, subsequentResults } = results;
   const data = (initialResult.data ?? null) as Record<string, unknown> | null;
@@ -259,24 +257,3 @@ export const mergeIncremental = async (
     ? ({ data, errors } as ExecutionResult)
     : ({ data } as ExecutionResult);
 };
-
-/**
- * The same incremental execution with `map` applied to the initial result and
- * to each later payload. What is recorded for the execution holds for the
- * returned object too, which a copy made by hand would not have.
- */
-export const mapIncrementalResults = (
-  results: IncrementalResults,
-  map: <Payload extends object>(payload: Payload) => Payload,
-): IncrementalResults =>
-  executionRecord.add(
-    {
-      initialResult: map(results.initialResult),
-      subsequentResults: (async function* () {
-        for await (const payload of results.subsequentResults) {
-          yield map(payload);
-        }
-      })(),
-    },
-    executionRecord.read(results),
-  );

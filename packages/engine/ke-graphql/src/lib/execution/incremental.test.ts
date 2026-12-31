@@ -16,12 +16,10 @@ import {
 } from "../../testing/index.js";
 import { type CompilerResult, compile } from "../compiler/index.js";
 import type { CompilerContext } from "../shared/index.js";
-import executionRecord from "./executionRecord.js";
 import extractStatic from "./extractStatic.js";
 import {
   executeLocal,
   isIncrementalResults,
-  mapIncrementalResults,
   mergeIncremental,
 } from "./incremental.js";
 
@@ -149,31 +147,49 @@ describe("executeLocal (in-process execution)", () => {
     }
   });
 
-  it("remembers the operation of an incremental result, not its context or its signal", async () => {
+  it("gives an incremental result its operation, without the context or the signal", async () => {
     const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
     const document = parse(DEFERRED_QUERY);
-    const { signal } = new AbortController();
+    const variableValues = {};
     const execution = await executeLocal({
       schema: result.schema,
       source: DEFERRED_QUERY,
       document,
       operationName: "ButtonQuery",
-      variableValues: {},
+      variableValues,
       contextValue: context,
-      abortSignal: signal,
+      abortSignal: new AbortController().signal,
     });
 
-    const record = executionRecord.read(execution);
-    expect(Object.keys(record)).toEqual(["operation"]);
-    const { operation } = record;
-    expect(Object.keys(operation ?? {}).sort()).toEqual([
+    expect(Object.keys(execution).sort()).toEqual([
+      "initialResult",
+      "operation",
+      "subsequentResults",
+    ]);
+    if (!isIncrementalResults(execution)) {
+      throw new Error("the operation did not defer");
+    }
+    expect(Object.keys(execution.operation).sort()).toEqual([
       "document",
       "operationName",
       "schema",
       "variableValues",
     ]);
-    expect(operation?.schema).toBe(result.schema);
-    expect(operation?.document).toBe(document);
+    expect(execution.operation.schema).toBe(result.schema);
+    expect(execution.operation.document).toBe(document);
+    expect(execution.operation.variableValues).toBe(variableValues);
+    expect(execution.operation.operationName).toBe("ButtonQuery");
+  });
+
+  it("gives a plain result of a schema with @defer no operation", async () => {
+    const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
+    const execution = await executeLocal({
+      schema: result.schema,
+      source: `{ component(uri: "ds:global.component.button") { name } }`,
+      contextValue: context,
+    });
+
+    expect(Object.keys(execution)).toEqual(["data"]);
   });
 });
 
@@ -301,46 +317,6 @@ describe("mergeIncremental (crafted payloads)", () => {
     expect(merged.data?.scalar).toBe("leaf");
     expect(merged.data?.obj).toEqual({ kind: "map" });
     expect(merged.data?.leaf).toBeNull();
-  });
-});
-
-describe("mapIncrementalResults", () => {
-  it("applies the function to the initial result and to each later payload", async () => {
-    const mapped = mapIncrementalResults(
-      craftIncrementalResults(
-        { data: { node: {} } },
-        { hasNext: true },
-        { completed: [], hasNext: false },
-      ),
-      (payload) => ({ ...payload, seen: true }),
-    );
-
-    const later: unknown[] = [];
-    for await (const payload of mapped.subsequentResults) {
-      later.push(payload);
-    }
-    expect(mapped.initialResult).toEqual({ data: { node: {} }, seen: true });
-    expect(later).toEqual([
-      { hasNext: true, seen: true },
-      { completed: [], hasNext: false, seen: true },
-    ]);
-  });
-
-  it("answers a result that has the operation of the one it was given", async () => {
-    const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
-    const execution = await executeLocal({
-      schema: result.schema,
-      source: DEFERRED_QUERY,
-      contextValue: context,
-    });
-    if (!isIncrementalResults(execution)) {
-      throw new Error("the operation did not defer");
-    }
-    const mapped = mapIncrementalResults(execution, (payload) => payload);
-
-    expect(executionRecord.read(mapped)).toEqual(
-      executionRecord.read(execution),
-    );
   });
 });
 
