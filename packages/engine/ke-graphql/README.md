@@ -687,6 +687,8 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 | `CompilerContext.servedRun` | None: a store has one run, `store.validation` |
 | The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
 | `relayFormatAdapter(results)` | `adaptToRelayPayloads(result)`, which also takes a plain result; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
+| A function, or another value that is not plain data, inside `mappings`, `nonNullOverrides` or `standardVocabFields`, which `compile` ignored | Remove it: `compile` throws an `Error` that names the option |
+| A list typed `NonNullOverrides[string]` that code writes to | Declare the list as `string[]`: `NonNullOverrides` is `Record<string, readonly string[]>` |
 
 ## Development
 

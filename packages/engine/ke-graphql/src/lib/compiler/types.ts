@@ -114,9 +114,10 @@ export type CustomMappings = Record<string, CustomMapping>;
  * @deprecated Declare `graphql:nonNull true` on the ontology property
  * instead. Both sources only ever promote, so the effective value is the
  * disjunction (no contradiction is expressible) and the config list keeps
- * working until removed.
+ * working until removed. The lists are read and never written, so one that
+ * cannot be written to, as on `CompilerResult.schemaOptions`, is taken too.
  */
-export type NonNullOverrides = Record<string, string[]>;
+export type NonNullOverrides = Record<string, readonly string[]>;
 
 /**
  * How much of the ontology is projected into object types.
@@ -276,6 +277,14 @@ export interface RuntimeOptions {
   processCacheSize?: number;
 }
 
+/**
+ * A value of plain data that cannot be written to at any depth: what
+ * `CompilerResult.schemaOptions` is.
+ */
+export type DeepReadonly<Value> = Value extends object
+  ? { readonly [Key in keyof Value]: DeepReadonly<Value[Key]> }
+  : Value;
+
 /** Options accepted by `compile`: those that shape the schema and those of its run. */
 export type CompileOptions = SchemaOptions & RuntimeOptions;
 
@@ -289,6 +298,29 @@ export interface CompilerResult {
   mapped: MappedIR;
   /** The Pass 1 output — serializable via serializeExtraction (artifact boots). */
   extraction: RawExtraction;
+  /**
+   * The options that shaped the schema, every one with the value that was
+   * used: the one given, or its default. A frozen copy: it shares nothing with
+   * the options `compile` was given, and a write to any part of it is
+   * refused by the compiler and throws.
+   */
+  readonly schemaOptions: DeepReadonly<Required<SchemaOptions>>;
+  /**
+   * What `extensions` defined, by schema coordinate: under `Type.field`,
+   * each field they added to a type of the schema, and under `Type`, each
+   * type they brought, which is one that a field of theirs refers to,
+   * directly or through another such type, and that the schema does not have
+   * without them. The fields come first, type after type by name and those
+   * of one type in the order the schema has them, then the types by name.
+   * `{}` without extensions.
+   *
+   * Each definition is the text SDL prints for it: for a field, its
+   * description, arguments with their defaults, type and deprecation; for a
+   * type, its whole definition. It is everything of an extension that an SDL
+   * says. The resolver of a field and the other functions of a type are not
+   * in it, nor is the value behind the name of an enum member. Frozen.
+   */
+  readonly extensionDefinitions: Readonly<Record<string, string>>;
   /**
    * Fresh DataLoaders per call ("request" mode) or shared caches
    * ("process" mode, over a store that is not a Promise). Accepts a Promise

@@ -38,6 +38,34 @@ describe("resolveSchemaOptions", () => {
     expect(resolveSchemaOptions(GIVEN)).toEqual(GIVEN);
   });
 
+  it("shares no object with what it is given, and cannot be written to", () => {
+    const given = structuredClone(GIVEN);
+    const resolved = resolveSchemaOptions(given);
+
+    given.mappings["ex:count"] = { graphqlName: "total" };
+    (given.nonNullOverrides.Thing as string[]).push("count");
+    given.standardVocabFields.Thing = {};
+
+    expect(resolved).toEqual(GIVEN);
+    expect(() => {
+      (resolved as SchemaOptions).relay = true;
+    }).toThrow(TypeError);
+    expect(() =>
+      (resolved.nonNullOverrides.Thing as string[]).push("count"),
+    ).toThrow(TypeError);
+  });
+
+  it.each(["mappings", "nonNullOverrides", "standardVocabFields"] as const)(
+    "refuses %s that hold a function, and names the option",
+    (name) => {
+      const untyped = { [name]: { Thing: { read: () => "" } } };
+
+      expect(() => resolveSchemaOptions(untyped as SchemaOptions)).toThrow(
+        `ke-graphql: the schema option \`${name}\` must be plain data, and holds a value that is not (DataCloneError: () => "" could not be cloned.) — give it objects, arrays, strings and booleans only: a compile keeps a copy of its schema options, and an extraction artifact stores them as JSON`,
+      );
+    },
+  );
+
   it("leaves out an option that shapes no schema", () => {
     const untyped: SchemaOptions = JSON.parse('{ "loaderCache": "process" }');
 

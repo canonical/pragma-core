@@ -23,6 +23,7 @@ import {
   GraphQLInt,
   GraphQLInterfaceType,
   GraphQLList,
+  type GraphQLNamedType,
   GraphQLNonNull,
   type GraphQLNullableOutputType,
   GraphQLObjectType,
@@ -31,9 +32,18 @@ import {
   GraphQLSchema,
   GraphQLStreamDirective,
   GraphQLString,
+  type GraphQLType,
   GraphQLUnionType,
+  getNamedType,
+  introspectionTypes,
+  isInputObjectType,
+  isInterfaceType,
+  isObjectType,
+  isUnionType,
   printSchema,
+  printType,
   specifiedDirectives,
+  specifiedScalarTypes,
   validateSchema,
 } from "graphql";
 import {
@@ -56,9 +66,11 @@ import {
 import { buildTBoxSchema } from "../tbox/index.js";
 import { GRAPHQL_SCHEMA_SPEC } from "./constants.js";
 import type { FieldPlan, SchemaPlan, TypeRef } from "./emit.js";
+import freezeDeep from "./freezeDeep.js";
 import type {
   FieldPrefixing,
   ProjectionMode,
+  SchemaExtensions,
   SchemaExtensionsInput,
 } from "./types.js";
 
@@ -208,11 +220,119 @@ const guard =
     return resolve(parent, args, ctx, info);
   };
 
-/** Composition output: the schema (null on C003 failure) and its SDL. */
+/**
+ * Composition output: the schema (null on a C003 failure), its SDL, and what
+ * the extensions define (see `CompilerResult.extensionDefinitions`). The
+ * definitions are printed once the schema is constructed: they are `{}`
+ * without extensions and when its construction or their printing threw, and
+ * those of a refused compile when the schema was constructed and then found
+ * invalid.
+ */
 export interface ComposedSchema {
   schema: GraphQLSchema | null;
   sdl: string;
+  extensionDefinitions: Readonly<Record<string, string>>;
 }
+
+/** Orders entries by their key, in code unit order. */
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]): number =>
+  Number(a > b) - Number(a < b);
+
+/**
+ * Add to `reached` every named type that `type` refers to: itself, and then
+ * the interfaces, members, fields and arguments of each type added. A type
+ * already in `reached` is not entered again, so the walk ends, and stops at
+ * the types it is given.
+ *
+ * `isSkipped` leaves a field of an object type out of the walk.
+ *
+ * @note Impure — adds to `reached`.
+ */
+const collectNamedTypes = (
+  type: GraphQLType,
+  reached: Set<GraphQLNamedType>,
+  isSkipped: (type: GraphQLObjectType, fieldName: string) => boolean,
+): void => {
+  const named = getNamedType(type);
+  if (reached.has(named)) {
+    return;
+  }
+  reached.add(named);
+  if (isUnionType(named)) {
+    for (const member of named.getTypes()) {
+      collectNamedTypes(member, reached, isSkipped);
+    }
+  } else if (isInputObjectType(named)) {
+    for (const field of Object.values(named.getFields())) {
+      collectNamedTypes(field.type, reached, isSkipped);
+    }
+  } else if (isObjectType(named) || isInterfaceType(named)) {
+    for (const implemented of named.getInterfaces()) {
+      collectNamedTypes(implemented, reached, isSkipped);
+    }
+    for (const field of Object.values(named.getFields())) {
+      if (isObjectType(named) && isSkipped(named, field.name)) {
+        continue;
+      }
+      collectNamedTypes(field.type, reached, isSkipped);
+      for (const argument of field.args) {
+        collectNamedTypes(argument.type, reached, isSkipped);
+      }
+    }
+  }
+};
+
+/**
+ * What a set of extensions defines, by schema coordinate: under
+ * `Type.field`, each field they add to a type of the schema, and under
+ * `Type`, each type they bring with them. The fields come first, type after
+ * type by name and those of one type in the order the extensions give them,
+ * which is the order the schema has them in; the types follow, by name. A type is brought when a field of
+ * an extension refers to it, directly or through another brought type, and
+ * the schema would not have it without the extensions: `ownTypes` are the
+ * ones it would have.
+ *
+ * Each definition is the text SDL prints for it. For a field that is its
+ * description, its arguments with their defaults, its type and its
+ * deprecation; for a type, all of its definition. It is everything of an
+ * extension that an SDL says: what it does not say is left out, such as the
+ * resolvers and the value behind the name of an enum member.
+ */
+const printExtensionDefinitions = (
+  extensions: SchemaExtensions,
+  ownTypes: ReadonlySet<GraphQLNamedType>,
+): Record<string, string> => {
+  const reached = new Set(ownTypes);
+  const skipNoField = (): boolean => false;
+  const fields: [string, string][] = [];
+  for (const [typeName, added] of Object.entries(extensions).sort(byKey)) {
+    for (const [fieldName, config] of Object.entries(added)) {
+      // graphql prints a field only as part of a type: this one holds the
+      // field alone, and its printed lines are those between the braces,
+      // set in by two spaces.
+      const holder = new GraphQLObjectType({
+        name: typeName,
+        fields: { [fieldName]: config },
+      });
+      const printed = printType(holder).split("\n").slice(1, -1);
+      fields.push([
+        `${typeName}.${fieldName}`,
+        printed.map((line) => line.slice(2)).join("\n"),
+      ]);
+      for (const field of Object.values(holder.getFields())) {
+        collectNamedTypes(field.type, reached, skipNoField);
+        for (const argument of field.args) {
+          collectNamedTypes(argument.type, reached, skipNoField);
+        }
+      }
+    }
+  }
+  const brought = [...reached]
+    .filter((type) => !ownTypes.has(type))
+    .map((type): [string, string] => [type.name, printType(type)])
+    .sort(byKey);
+  return Object.fromEntries([...fields, ...brought]);
+};
 
 /**
  * Compose the executable GraphQLSchema from the SchemaPlan, the TBox schema,
@@ -479,7 +599,8 @@ export default function compose(
 
   // C001 — extensions referencing unknown types (Query is always known).
   extensionsCache ??= resolveExtensions(options.extensions);
-  for (const typeName of Object.keys(extensionsCache)) {
+  const extensions = extensionsCache;
+  for (const typeName of Object.keys(extensions)) {
     if (typeName !== "Query" && !plan.types.has(typeName)) {
       diagnostics.push({
         severity: "error",
@@ -562,6 +683,8 @@ export default function compose(
 
   let schema: GraphQLSchema | null = null;
   let sdl = "";
+  let extensionDefinitions: ComposedSchema["extensionDefinitions"] =
+    Object.freeze({});
   try {
     // GraphQLObjectType constructors validate names eagerly; field thunks
     // run during validateSchema — both belong under the C003 umbrella so a
@@ -576,6 +699,35 @@ export default function compose(
         } satisfies GateMarker,
       },
     });
+    if (Object.keys(extensions).length > 0) {
+      // The types the schema has without its extensions: all that its own
+      // types reach when the fields the extensions added are left out. The
+      // types of graphql itself are among them whether or not a field uses
+      // them. Under the try: a type that cannot be walked or printed
+      // surfaces as a C003 diagnostic.
+      const ownTypes = new Set<GraphQLNamedType>([
+        ...specifiedScalarTypes,
+        ...introspectionTypes,
+      ]);
+      const addedFields = new Map(
+        Object.entries(extensions).map(([typeName, added]) => [
+          typeName,
+          new Set(Object.keys(added)),
+        ]),
+      );
+      for (const type of [queryType, ...allTypes]) {
+        collectNamedTypes(
+          type,
+          ownTypes,
+          (holder, fieldName) =>
+            (holder === queryType || objectTypes.get(holder.name) === holder) &&
+            (addedFields.get(holder.name)?.has(fieldName) ?? false),
+        );
+      }
+      extensionDefinitions = freezeDeep(
+        printExtensionDefinitions(extensions, ownTypes),
+      );
+    }
     guardSchema(schema);
     if (!options.skipValidation) {
       const validationErrors = validateSchema(schema);
@@ -622,5 +774,5 @@ export default function compose(
     schema = null;
   }
 
-  return { output: { schema, sdl }, diagnostics };
+  return { output: { schema, sdl, extensionDefinitions }, diagnostics };
 }

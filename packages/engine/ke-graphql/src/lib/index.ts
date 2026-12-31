@@ -25,6 +25,7 @@ export {
   compile,
   compileFromExtraction,
   createContextFactory,
+  type DeepReadonly,
   type Diagnostic,
   type DiagnosticCode,
   type DiagnosticSeverity,

@@ -48,6 +48,8 @@ type CompilerResult
       sdl: string;
       mapped: MappedIR;
       extraction: RawExtraction;
+      readonly schemaOptions: DeepReadonly<Required<SchemaOptions>>;
+      readonly extensionDefinitions: Readonly<Record<string, string>>;
       createContext(store: Store | Promise<Store>): CompilerContext;
       clearLoaderCache(): void;
   }
@@ -101,6 +103,10 @@ DEFAULT_PAGE_SIZE
   export declare const DEFAULT_PAGE_SIZE = 50;
 DEFAULT_PROCESS_CACHE_SIZE
   export declare const DEFAULT_PROCESS_CACHE_SIZE = 10000;
+type DeepReadonly
+  export type DeepReadonly<Value> = Value extends object ? {
+      readonly [Key in keyof Value]: DeepReadonly<Value[Key]>;
+  } : Value;
 type Diagnostic
   export interface Diagnostic {
       severity: DiagnosticSeverity;
@@ -296,7 +302,7 @@ type NamespaceInfo
       propertyCount: number;
   }
 type NonNullOverrides
-  export type NonNullOverrides = Record<string, string[]>;
+  export type NonNullOverrides = Record<string, readonly string[]>;
 type OntologyIR
   export interface OntologyIR {
       classes: ReadonlyMap<string, ClassNode>;

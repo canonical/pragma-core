@@ -24,7 +24,7 @@ import wireRelay from "./wireRelay.js";
  * extraction is store-free.
  *
  * The defaults of the schema options are applied here, once: the passes are
- * given every one of them.
+ * given every one of them, and the result states them as they were used.
  */
 export default function runPasses(
   extraction: RawExtraction,
@@ -83,6 +83,8 @@ export default function runPasses(
     nameMap: mapped.output.nameMap,
     mapped: mapped.output,
     extraction,
+    schemaOptions,
+    extensionDefinitions: composed.output.extensionDefinitions,
     createContext: factory,
     clearLoaderCache: factory.clearCache,
   };
