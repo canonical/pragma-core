@@ -8,6 +8,7 @@
 import {
   type ExecutionResult,
   GraphQLError,
+  Kind,
   type ValidatedExecutionArgs,
   validateExecutionArgs,
 } from "graphql";
@@ -100,22 +101,41 @@ const createMismatchError = (
     { cause },
   );
 
+/** The error for an `operation` member that is missing, or lacks a part. */
+const createMissingError = (missing: string): Error =>
+  new Error(
+    `adaptToRelayPayloads: ${missing}. Add the arguments the executor was given: { ...results, operation: { schema, document, variableValues, operationName } }.`,
+  );
+
 /**
  * The operation of an incremental result, as graphql validates it before it
  * executes. An incremental result exists only when its arguments were valid,
  * so a member that is refused here, or missing, is not what was executed.
+ * The parameter is wider than the type of the member: a cast, or a caller
+ * without types, can pass a result that lacks any part of it.
  */
 const validateOperation = (
-  operation: ExecutedOperation | undefined,
+  operation: Partial<ExecutedOperation> | undefined,
 ): ValidatedExecutionArgs => {
-  if (operation === undefined) {
-    throw new Error(
-      "adaptToRelayPayloads: the incremental result has no `operation` member. Add the arguments the executor was given: { ...results, operation: { schema, document, variableValues, operationName } }.",
+  if (operation == null) {
+    throw createMissingError(
+      "the incremental result has no `operation` member",
+    );
+  }
+  const { schema, document } = operation;
+  if (schema == null) {
+    throw createMissingError(
+      "the `operation` member of the incremental result has no `schema`",
+    );
+  }
+  if (document?.kind !== Kind.DOCUMENT) {
+    throw createMissingError(
+      "the `operation` member of the incremental result has no parsed `document`, as graphql's `parse` returns it",
     );
   }
   let validated: ReturnType<typeof validateExecutionArgs>;
   try {
-    validated = validateExecutionArgs(operation);
+    validated = validateExecutionArgs({ ...operation, schema, document });
   } catch (cause) {
     // graphql throws, and does not answer errors, for what is no schema.
     throw createMismatchError([cause], cause);

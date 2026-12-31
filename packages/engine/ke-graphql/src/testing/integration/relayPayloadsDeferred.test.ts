@@ -340,9 +340,9 @@ describe("the payloads for Relay after the initial one", () => {
         reason: 'Unknown operation named "Absent".',
       },
       {
-        mismatch: "has no schema",
-        operation: { ...executed, schema: undefined },
-        reason: "Expected undefined to be a GraphQL schema.",
+        mismatch: "has a schema that is none",
+        operation: { ...executed, schema: {} },
+        reason: "Expected {} to be a GraphQL schema.",
       },
     ])(
       "throw on the first read when it $mismatch",
@@ -357,11 +357,36 @@ describe("the payloads for Relay after the initial one", () => {
       },
     );
 
-    it("throw on the first read when the result has none", async () => {
-      const error = await readWith(undefined);
+    it.each([
+      {
+        lack: "the result has no operation member",
+        operation: undefined,
+        missing: "the incremental result has no `operation` member",
+      },
+      {
+        lack: "the member has no schema",
+        operation: { ...executed, schema: undefined },
+        missing:
+          "the `operation` member of the incremental result has no `schema`",
+      },
+      {
+        lack: "the member has no document",
+        operation: { ...executed, document: undefined },
+        missing:
+          "the `operation` member of the incremental result has no parsed `document`, as graphql's `parse` returns it",
+      },
+      {
+        lack: "the member has the source text for its document",
+        operation: { ...executed, document: TWO_OPERATIONS },
+        missing:
+          "the `operation` member of the incremental result has no parsed `document`, as graphql's `parse` returns it",
+      },
+    ])("throw on the first read when $lack", async ({ operation, missing }) => {
+      const error = await readWith(operation);
 
+      expect(error).toBeInstanceOf(Error);
       expect((error as Error).message).toBe(
-        "adaptToRelayPayloads: the incremental result has no `operation` member. Add the arguments the executor was given: { ...results, operation: { schema, document, variableValues, operationName } }.",
+        `adaptToRelayPayloads: ${missing}. Add the arguments the executor was given: { ...results, operation: { schema, document, variableValues, operationName } }.`,
       );
     });
   });
