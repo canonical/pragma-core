@@ -562,6 +562,8 @@ if ("initialResult" in results) {
 }
 ```
 
+The member must be the very arguments the executor was given. The first read throws, before any payload, when an incremental result has no `operation` or when graphql refuses the one it has: a required variable without a value, no `operationName` for a document that holds several operations, a name the document does not hold. Values that differ from those executed and are still valid cannot be detected: with `@defer(if: $on)`, `on: false` in the member where the execution had `on: true` leaves out a payload, with no error.
+
 ### A fetch function for Relay
 
 This package ships no Relay code and does not depend on `relay-runtime`. The function that puts a compiled schema behind a Relay network is application code, a few lines over `executeLocal` and `adaptToRelayPayloads`:

@@ -39,6 +39,10 @@ describe("adaptToRelayPayloads", () => {
     const withoutOperation = { initialResult, subsequentResults };
     // @ts-expect-error: in a variable too, where no excess property check runs
     adaptToRelayPayloads(withoutOperation);
+    // @ts-expect-error: nor is it a plain result, with a member of one beside it
+    adaptToRelayPayloads({ ...ofGraphql, extensions: {} });
+    // @ts-expect-error: whatever members of a plain result it has
+    adaptToRelayPayloads({ ...ofGraphql, data: null, errors: [] });
   });
 
   it("takes a result of graphql's own executor once it has its operation", () => {

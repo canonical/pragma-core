@@ -63,6 +63,13 @@ export interface SubsequentIncrementalResult {
  * function: `{ ...results, operation: { schema, document, variableValues,
  * operationName } }`. Each member takes what graphql's `ExecutionArgs` takes
  * for it, so those arguments are an `ExecutedOperation` as they are.
+ *
+ * The members must be the very arguments the executor was given.
+ * `adaptToRelayPayloads` throws when they cannot have been: a required
+ * variable without a value, no `operationName` for a document that holds
+ * several operations, a name the document does not hold. It cannot tell values
+ * that differ and are still valid: with `if: $on` on a `@defer`, `on: false`
+ * here where the execution had `on: true` gives wrong payloads and no error.
  */
 export interface ExecutedOperation {
   /** The schema the operation was executed against. */
@@ -89,8 +96,13 @@ export interface IncrementalResults {
   readonly operation: ExecutedOperation;
 }
 
-/** What executeLocal returns: a plain result or an incremental stream. */
-export type LocalExecutionResult = ExecutionResult | IncrementalResults;
+/**
+ * What executeLocal returns: a plain result or an incremental stream. The
+ * plain one has no `initialResult`, so an incremental result that lacks its
+ * `operation` is not taken for a plain result that has members beside its own.
+ */
+export type LocalExecutionResult =
+  (ExecutionResult & { initialResult?: never }) | IncrementalResults;
 
 /**
  * A payload in Relay's legacy incremental shape (path/label, is_final).

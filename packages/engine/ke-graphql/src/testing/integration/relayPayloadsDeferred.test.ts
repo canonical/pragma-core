@@ -17,12 +17,13 @@ import {
   adaptToRelayPayloads,
   type ExecuteLocalArgs,
   executeLocal,
+  type IncrementalResults,
   isIncrementalResults,
   mergeIncremental,
   type RelayLegacyPayload,
 } from "../../lib/execution/index.js";
 import type { CompilerContext } from "../../lib/shared/index.js";
-import { assertPresent, DEFERRED_CASES } from "../index.js";
+import { assertPresent, catchRejection, DEFERRED_CASES } from "../index.js";
 
 const SDL = `
   directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
@@ -278,6 +279,91 @@ describe("the payloads for Relay after the initial one", () => {
     }
 
     expect(labels).toEqual([undefined, "outer", "inner"]);
+  });
+
+  describe("for a result whose operation member is not what was executed", () => {
+    const TWO_OPERATIONS = `
+      query Q($count: Int!) { items(count: $count) { title ...F @defer(label: "f") } }
+      query Other { item { id } }
+      fragment F on Item { summary }
+    `;
+    const executed = {
+      schema: createSchema(),
+      document: parse(TWO_OPERATIONS),
+      variableValues: { count: 1 },
+      operationName: "Q",
+    };
+
+    /** What the first read rejects with, for the result with `operation`. */
+    const readWith = async (operation: unknown): Promise<unknown> => {
+      const result = await experimentalExecuteIncrementally(executed);
+      if (!("initialResult" in result)) {
+        throw new Error("the operation did not defer");
+      }
+      const copy = { ...result, operation } as IncrementalResults;
+      return catchRejection(adaptToRelayPayloads(copy).next());
+    };
+
+    it("yield the payloads when the member is the arguments that were executed", async () => {
+      const result = await experimentalExecuteIncrementally(executed);
+      if (!("initialResult" in result)) {
+        throw new Error("the operation did not defer");
+      }
+
+      const labels: unknown[] = [];
+      for await (const { label } of adaptToRelayPayloads({
+        ...result,
+        operation: executed,
+      })) {
+        labels.push(label);
+      }
+
+      expect(labels).toEqual([undefined, "f"]);
+    });
+
+    it.each([
+      {
+        mismatch: "lacks the value of a required variable",
+        operation: { ...executed, variableValues: undefined },
+        reason:
+          'Variable "$count" has invalid value: Expected a value of non-null type "Int!" to be provided.',
+      },
+      {
+        mismatch: "names no operation of a document that holds two",
+        operation: { ...executed, operationName: undefined },
+        reason:
+          "Must provide operation name if query contains multiple operations.",
+      },
+      {
+        mismatch: "names an operation the document does not hold",
+        operation: { ...executed, operationName: "Absent" },
+        reason: 'Unknown operation named "Absent".',
+      },
+      {
+        mismatch: "has no schema",
+        operation: { ...executed, schema: undefined },
+        reason: "Expected undefined to be a GraphQL schema.",
+      },
+    ])(
+      "throw on the first read when it $mismatch",
+      async ({ operation, reason }) => {
+        const error = await readWith(operation);
+
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toBe(
+          `adaptToRelayPayloads: the \`operation\` member of the incremental result is not the operation that was executed: ${reason} Give it the arguments the executor was given: schema, document, variableValues and operationName.`,
+        );
+        expect((error as Error).cause).toBeDefined();
+      },
+    );
+
+    it("throw on the first read when the result has none", async () => {
+      const error = await readWith(undefined);
+
+      expect((error as Error).message).toBe(
+        "adaptToRelayPayloads: the incremental result has no `operation` member. Add the arguments the executor was given: { ...results, operation: { schema, document, variableValues, operationName } }.",
+      );
+    });
   });
 
   it("hold objects without a prototype in their data, which a clone gives one", async () => {

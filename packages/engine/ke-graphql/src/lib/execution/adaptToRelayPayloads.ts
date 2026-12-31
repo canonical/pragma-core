@@ -8,6 +8,7 @@
 import {
   type ExecutionResult,
   GraphQLError,
+  type ValidatedExecutionArgs,
   validateExecutionArgs,
 } from "graphql";
 import findDeferredFragments from "./findDeferredFragments.js";
@@ -89,6 +90,42 @@ const markFinal = (last: RelayLegacyPayload | undefined): RelayLegacyPayload =>
       // is_final or it treats the operation as incomplete.
       { data: null, extensions: { is_final: true } };
 
+/** The error for an `operation` member that graphql refuses, with its reasons. */
+const createMismatchError = (
+  reasons: ReadonlyArray<unknown>,
+  cause: unknown,
+): Error =>
+  new Error(
+    `adaptToRelayPayloads: the \`operation\` member of the incremental result is not the operation that was executed: ${reasons.map((reason) => (reason as Error).message).join("; ")} Give it the arguments the executor was given: schema, document, variableValues and operationName.`,
+    { cause },
+  );
+
+/**
+ * The operation of an incremental result, as graphql validates it before it
+ * executes. An incremental result exists only when its arguments were valid,
+ * so a member that is refused here, or missing, is not what was executed.
+ */
+const validateOperation = (
+  operation: ExecutedOperation | undefined,
+): ValidatedExecutionArgs => {
+  if (operation === undefined) {
+    throw new Error(
+      "adaptToRelayPayloads: the incremental result has no `operation` member. Add the arguments the executor was given: { ...results, operation: { schema, document, variableValues, operationName } }.",
+    );
+  }
+  let validated: ReturnType<typeof validateExecutionArgs>;
+  try {
+    validated = validateExecutionArgs(operation);
+  } catch (cause) {
+    // graphql throws, and does not answer errors, for what is no schema.
+    throw createMismatchError([cause], cause);
+  }
+  if (!("operation" in validated)) {
+    throw createMismatchError(validated, validated);
+  }
+  return validated;
+};
+
 /** Translates what comes after the initial payload, in the order it came. */
 interface LaterTranslator {
   /** Those of the initial result that graphql does not announce. */
@@ -106,7 +143,7 @@ interface TranslationStep {
 /** Keeps what an incremental result delivered, from its initial result on. */
 const createLaterTranslator = (
   initialResult: InitialIncrementalResult,
-  operation: ExecutedOperation,
+  operation: ValidatedExecutionArgs,
 ): LaterTranslator => {
   const pendingById = new Map<string, PendingEntry>();
   // The fragments graphql announced, and those that had a payload without it.
@@ -124,7 +161,7 @@ const createLaterTranslator = (
       }
     }
   };
-  const fragments = findDeferredFragments(validateExecutionArgs(operation));
+  const fragments = findDeferredFragments(operation);
   const foundByIdentity = new Map<string, DeferredFragment>();
   // Takes the fragments directly inside what was just delivered, after the
   // announcements that came with it: graphql announces the others never, so
@@ -279,6 +316,15 @@ const createLaterTranslator = (
  * A result of graphql's own `experimentalExecuteIncrementally` has none: its
  * caller adds the member from the arguments it executed with.
  *
+ * The member must be those very arguments. The first read throws, before any
+ * payload, when the result has no `operation` or when graphql refuses it: a
+ * required variable without a value, no `operationName` for a document that
+ * holds several operations, a name the document does not hold. Such a member
+ * cannot be what was executed, and the fragments could not be found with it.
+ * Values that differ from those executed and are still valid cannot be told
+ * apart: with `if: $on` on a `@defer`, `on: false` in the member where the
+ * execution had `on: true` leaves out a payload, with no error.
+ *
  * A plain result yields exactly one payload: its `data` when it has one, its
  * errors when it has some, its `extensions`, and no `path`. An incremental
  * result yields several: the initial payload, then one payload per streamed
@@ -366,7 +412,10 @@ export async function* adaptToRelayPayloads(
     return;
   }
   const { initialResult, subsequentResults, operation } = result;
-  const translator = createLaterTranslator(initialResult, operation);
+  const translator = createLaterTranslator(
+    initialResult,
+    validateOperation(operation),
+  );
 
   yield translateInitial(initialResult);
   for (const payload of translator.completeInitial()) {

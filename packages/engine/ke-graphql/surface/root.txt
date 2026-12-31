@@ -248,7 +248,9 @@ type InstanceStats
       named: number;
   }
 type LocalExecutionResult
-  export type LocalExecutionResult = ExecutionResult | IncrementalResults;
+  export type LocalExecutionResult = (ExecutionResult & {
+      initialResult?: never;
+  }) | IncrementalResults;
 MAX_PAGE_SIZE
   export declare const MAX_PAGE_SIZE = 100;
 type MappedField
