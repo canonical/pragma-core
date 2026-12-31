@@ -54,13 +54,7 @@ import {
   STRUCTURAL_URI,
 } from "../shared/index.js";
 import { buildTBoxSchema } from "../tbox/index.js";
-import {
-  DEFAULT_MODE,
-  DEFAULT_PREFIXING,
-  DEFAULT_PROVIDER,
-  DEFAULT_REVISION,
-  GRAPHQL_SCHEMA_SPEC,
-} from "./constants.js";
+import { GRAPHQL_SCHEMA_SPEC } from "./constants.js";
 import type { FieldPlan, SchemaPlan, TypeRef } from "./emit.js";
 import type {
   FieldPrefixing,
@@ -78,10 +72,14 @@ const SCALARS: Record<string, GraphQLScalarType> = {
   ID: GraphQLID,
 };
 
-/** Options for the composition pass (extensions, directives, validation). */
+/**
+ * Options for the composition pass (extensions, directives, validation).
+ * Those that shape the schema are the resolved ones: no default is applied
+ * here.
+ */
 export interface ComposeOptions {
   extensions?: SchemaExtensionsInput;
-  incremental?: boolean;
+  incremental: boolean;
   /**
    * Skip validateSchema + printSchema (artifact boots: the schema is a
    * deterministic rebuild of an extraction that was validated when the
@@ -89,15 +87,15 @@ export interface ComposeOptions {
    */
   skipValidation?: boolean;
   /** Projection mode, stamped into the SDL provenance header. */
-  mode?: ProjectionMode;
+  mode: ProjectionMode;
   /** Provider identity, stamped into the SDL provenance header. */
-  provider?: string;
+  provider: string;
   /** Source revision, stamped into the SDL provenance header. */
-  revision?: string;
+  revision: string;
   /** Field-name prefixing policy, stamped into the SDL provenance header. */
-  prefixing?: FieldPrefixing;
-  /** Serve the validation report (default true). */
-  validationReport?: boolean;
+  prefixing: FieldPrefixing;
+  /** Serve the validation report. */
+  validationReport: boolean;
 }
 
 /**
@@ -151,11 +149,11 @@ const buildProvenanceHeader = (options: ComposeOptions): string =>
   [
     "# ke-graphql · canonical SDL",
     `# graphql-schema-spec: ${GRAPHQL_SCHEMA_SPEC}`,
-    `# provider: ${encodeHeaderValue(options.provider ?? DEFAULT_PROVIDER)}`,
-    `# mode: ${encodeHeaderValue(options.mode ?? DEFAULT_MODE)}`,
+    `# provider: ${encodeHeaderValue(options.provider)}`,
+    `# mode: ${encodeHeaderValue(options.mode)}`,
     "# validated-store: false",
-    `# revision: ${encodeHeaderValue(options.revision ?? DEFAULT_REVISION)}`,
-    `# prefixing: ${encodeHeaderValue(options.prefixing ?? DEFAULT_PREFIXING)}`,
+    `# revision: ${encodeHeaderValue(options.revision)}`,
+    `# prefixing: ${encodeHeaderValue(options.prefixing)}`,
     "",
     "",
   ].join("\n");
@@ -224,7 +222,7 @@ export interface ComposedSchema {
  */
 export default function compose(
   plan: SchemaPlan,
-  options: ComposeOptions = {},
+  options: ComposeOptions,
 ): PassResult<ComposedSchema> {
   const diagnostics: Diagnostic[] = [];
 
@@ -366,8 +364,8 @@ export default function compose(
     () => getConnectionType("Node"),
     {
       pageInfo,
-      explicit: (options.mode ?? DEFAULT_MODE) === "explicit",
-      report: options.validationReport ?? true,
+      explicit: options.mode === "explicit",
+      report: options.validationReport,
     },
   );
 
@@ -574,8 +572,7 @@ export default function compose(
       directives,
       extensions: {
         keGraphql: {
-          exposeReport:
-            options.validationReport !== false && options.mode !== "explicit",
+          exposeReport: options.validationReport && options.mode !== "explicit",
         } satisfies GateMarker,
       },
     });

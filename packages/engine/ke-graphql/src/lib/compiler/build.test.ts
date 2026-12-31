@@ -13,7 +13,19 @@ import {
   type RawShaclConstraint,
   XSD,
 } from "../shared/index.js";
-import build from "./build.js";
+import buildPass from "./build.js";
+import resolveSchemaOptions from "./resolveSchemaOptions.js";
+import type { CustomMappings, ProjectionMode } from "./types.js";
+
+/** Pass 2 with the options resolved, as a compile gives them. */
+const build = (
+  extraction: RawExtraction,
+  mappings?: CustomMappings,
+  mode?: ProjectionMode,
+) => {
+  const options = resolveSchemaOptions({ mappings, mode });
+  return buildPass(extraction, options.mappings, options.mode);
+};
 
 const NS = "http://example.org/";
 const uri = (local: string) => `${NS}${local}`;

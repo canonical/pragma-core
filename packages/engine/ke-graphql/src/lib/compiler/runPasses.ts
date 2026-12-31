@@ -5,6 +5,7 @@ import compose from "./compose.js";
 import createContextFactory from "./createContextFactory.js";
 import emit from "./emit.js";
 import map from "./map.js";
+import resolveSchemaOptions from "./resolveSchemaOptions.js";
 import type { CompileOptions, CompilerResult } from "./types.js";
 import validate from "./validate.js";
 import wireRelay from "./wireRelay.js";
@@ -21,6 +22,9 @@ import wireRelay from "./wireRelay.js";
  * minus silently dropped fields must never be served — a boot dies loudly
  * instead. Warnings and infos never abort. Pure — every pass after
  * extraction is store-free.
+ *
+ * The defaults of the schema options are applied here, once: the passes are
+ * given every one of them.
  */
 export default function runPasses(
   extraction: RawExtraction,
@@ -31,31 +35,32 @@ export default function runPasses(
   }: { diagnostics?: Diagnostic[]; skipValidation?: boolean } = {},
 ): CompilerResult {
   const diagnostics: Diagnostic[] = [...seed];
+  const schemaOptions = resolveSchemaOptions(options);
 
-  const built = build(extraction, options.mappings, options.mode);
+  const built = build(extraction, schemaOptions.mappings, schemaOptions.mode);
   diagnostics.push(...built.diagnostics);
 
   const validated = validate(built.output);
   diagnostics.push(...validated.diagnostics);
 
-  const mapped = map(validated.output, options);
+  const mapped = map(validated.output, schemaOptions);
   diagnostics.push(...mapped.diagnostics);
 
   const emitted = emit(mapped.output);
   diagnostics.push(...emitted.diagnostics);
 
-  const relayed = options.relay === false ? emitted : wireRelay(emitted.output);
-  diagnostics.push(...(options.relay === false ? [] : relayed.diagnostics));
+  const relayed = schemaOptions.relay ? wireRelay(emitted.output) : emitted;
+  diagnostics.push(...(schemaOptions.relay ? relayed.diagnostics : []));
 
   const composed = compose(relayed.output, {
     extensions: options.extensions,
-    incremental: options.incremental,
+    incremental: schemaOptions.incremental,
     skipValidation,
-    mode: options.mode,
-    provider: options.provider,
-    revision: options.revision,
-    prefixing: options.prefixing,
-    validationReport: options.validationReport,
+    mode: schemaOptions.mode,
+    provider: schemaOptions.provider,
+    revision: schemaOptions.revision,
+    prefixing: schemaOptions.prefixing,
+    validationReport: schemaOptions.validationReport,
   });
   diagnostics.push(...composed.diagnostics);
 

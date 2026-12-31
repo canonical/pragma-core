@@ -150,4 +150,17 @@ describe("compile", () => {
       (failure as CompilationError).diagnostics.map((d) => d.code),
     ).toContain("A001");
   });
+
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty"])(
+    "compiles a class named %s, as a member of every object is",
+    async (name) => {
+      const store = await boot(
+        MINIMAL_TTL.replaceAll("ex:Thing", `ex:${name}`),
+      );
+
+      const compiled = await compile(store);
+
+      expect(compiled.sdl).toContain(`type ${name} implements Node`);
+    },
+  );
 });

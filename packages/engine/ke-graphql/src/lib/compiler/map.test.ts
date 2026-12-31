@@ -15,8 +15,20 @@ import {
   type RawExtraction,
   XSD,
 } from "../shared/index.js";
-import build from "./build.js";
-import map from "./map.js";
+import buildPass from "./build.js";
+import mapPass from "./map.js";
+import resolveSchemaOptions from "./resolveSchemaOptions.js";
+import type { CustomMappings, SchemaOptions } from "./types.js";
+
+/** Pass 2 with the options resolved, as a compile gives them. */
+const build = (extraction: RawExtraction, mappings?: CustomMappings) => {
+  const options = resolveSchemaOptions({ mappings });
+  return buildPass(extraction, options.mappings, options.mode);
+};
+
+/** Pass 4 with the options resolved, as a compile gives them. */
+const map = (ir: OntologyIR, options: SchemaOptions = {}) =>
+  mapPass(ir, resolveSchemaOptions(options));
 
 const NS = "http://example.org/";
 const uri = (local: string) => `${NS}${local}`;

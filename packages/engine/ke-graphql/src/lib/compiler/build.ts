@@ -29,7 +29,7 @@ import {
   XSD_SCALARS,
 } from "../shared/index.js";
 import resolveGraphqlAnnotations from "./annotations.js";
-import { DEFAULT_MODE } from "./constants.js";
+
 import effectivePrefixes from "./effectivePrefixes.js";
 import isStandardVocab from "./isStandardVocab.js";
 import type { CustomMappings, ProjectionMode } from "./types.js";
@@ -127,11 +127,14 @@ const mergeConstraints = (constraints: RawShaclConstraint[]): ShapeSpec => {
  * with ancestor closure and cycle detection (B001), abstract/embeddable
  * detection, range resolution, SHACL cardinality merging, inverse-pair
  * completion, and property inheritance. Pure.
+ *
+ * `mappings` and `mode` are the resolved schema options: no default is
+ * applied here.
  */
 export default function build(
   extraction: RawExtraction,
-  mappings: CustomMappings = {},
-  mode: ProjectionMode = DEFAULT_MODE,
+  mappings: CustomMappings,
+  mode: ProjectionMode,
 ): PassResult<OntologyIR> {
   const diagnostics: Diagnostic[] = [];
 

@@ -94,8 +94,8 @@ export const ARTIFACT_VERSION = 5;
 // provider, mode, validated-store, revision, and prefixing.
 //
 // The values below are the DEFAULTS for the corresponding SchemaOptions
-// fields; compose reads `options.x ?? DEFAULT_X` so an unconfigured build still
-// prints a complete, diffable header.
+// fields; resolveSchemaOptions applies them before the passes run, so an
+// unconfigured build still prints a complete, diffable header.
 // ---------------------------------------------------------------------------
 
 /**
