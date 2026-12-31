@@ -4,7 +4,7 @@ import type {
 } from "graphql";
 import { describe, it } from "vitest";
 import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
-import { mergeIncremental } from "./incremental.js";
+import { isIncrementalResults, mergeIncremental } from "./incremental.js";
 import type {
   ExecutedOperation,
   IncrementalResults,
@@ -67,5 +67,16 @@ describe("mergeIncremental", () => {
 
   it("takes a result of graphql's own executor: it reads no operation", () => {
     mergeIncremental(ofGraphql);
+  });
+});
+
+describe("isIncrementalResults", () => {
+  it("takes what executeLocal returns", () => {
+    isIncrementalResults(local);
+  });
+
+  it("refuses a result of graphql's own executor, which has no operation", () => {
+    // @ts-expect-error: test `"initialResult" in result`, then add `operation`
+    isIncrementalResults(ofGraphql);
   });
 });
