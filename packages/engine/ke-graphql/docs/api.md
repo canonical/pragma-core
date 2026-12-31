@@ -136,7 +136,7 @@ The steps before graphql's executor are not cancelled: a syntax error, a validat
 ```ts
 mergeIncremental(results: Pick<IncrementalResults, "initialResult" | "subsequentResults">): Promise<ExecutionResult>
 ```
-Drain an incremental stream into one complete `{ data, errors }`. It reads no `operation`, so it takes a result of graphql's own executor as it is. It takes no abort signal. When the execution aborts while a read of the stream is waiting, graphql rejects that read and the promise rejects with the reason of the abort; when the stream is read later, the part that arrived is answered as if it were the whole, because graphql ends the stream of an aborted execution as it ends a complete one. A caller that aborted tests `signal.aborted` before it uses the result. The type guard distinguishes a stream from a plain result.
+Drain an incremental stream into one complete `{ data, errors }`. It reads no `operation`, so it takes a result of graphql's own executor as it is. It takes no abort signal. When the execution aborts while a read of the stream is waiting, graphql rejects that read and the promise rejects with the reason of the abort; when the stream is read later, the part that arrived is answered as if it were the whole, because graphql ends the stream of an aborted execution as it ends a complete one. A caller that aborted tests `signal.aborted` before it uses the result. The type guard distinguishes a stream from a plain result, for what `executeLocal` returns: a result of graphql's own executor has no `operation` and is not a `LocalExecutionResult`, so test `"initialResult" in result` on it.
 
 ### `adaptToRelayPayloads(result, options?)`
 ```ts

@@ -731,6 +731,7 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 | The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
 | `relayFormatAdapter(results)` | `adaptToRelayPayloads(result)`, which also takes a plain result; the payload of a deferred fragment holds all the data delivered so far at the fragment's path, no longer only what is new, and a fragment that adds nothing gets a payload too; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
 | An `IncrementalResults` written by hand, or taken from graphql's own executor | Add its `operation`, `{ schema, document, variableValues, operationName }` (`ExecutedOperation`): `adaptToRelayPayloads` requires it, `mergeIncremental` does not |
+| `isIncrementalResults(result)` on what graphql's own `experimentalExecuteIncrementally` returns | It no longer compiles: that result has no `operation`, so it is not a `LocalExecutionResult`. Test `"initialResult" in result`, then add the `operation`; `isIncrementalResults` is for what `executeLocal` returns |
 | A function, or another value that is not plain data, inside `mappings`, `nonNullOverrides` or `standardVocabFields`, which `compile` ignored | Remove it: `compile` throws an `Error` that names the option |
 | A list typed `NonNullOverrides[string]` that code writes to | Declare the list as `string[]`: `NonNullOverrides` is `Record<string, readonly string[]>` |
 
