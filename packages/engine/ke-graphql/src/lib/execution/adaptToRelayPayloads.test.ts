@@ -5,10 +5,11 @@
 // branch would be harder to see.
 // =============================================================================
 
-import { GraphQLError } from "graphql";
+import { buildSchema, GraphQLError, parse } from "graphql";
 import { describe, expect, it } from "vitest";
 import { collectAll, craftIncrementalResults } from "../../testing/index.js";
 import { adaptToRelayPayloads } from "./adaptToRelayPayloads.js";
+import type { IncrementalResults } from "./types.js";
 
 describe("adaptToRelayPayloads (crafted plain results)", () => {
   it("yields one final payload with the data for a result that has only data", async () => {
@@ -550,5 +551,131 @@ describe("adaptToRelayPayloads (crafted payloads)", () => {
     expect(failed?.label).toBeUndefined();
     expect(payloads).toHaveLength(3);
     expect(payloads.at(-1)?.extensions?.is_final).toBe(true);
+  });
+});
+
+describe("adaptToRelayPayloads (a crafted operation member)", () => {
+  const ADD =
+    "Add the arguments the executor was given: { ...results, operation: { schema, document, variableValues, operationName } }.";
+  const schema = buildSchema("type Query { a: Boolean b: Boolean }");
+  const document = parse("query A { a } query B { b }");
+  /** The complete crafted result, with `operation` in place of its own. */
+  const craftWith = (operation: unknown): IncrementalResults =>
+    ({
+      ...craftIncrementalResults(
+        { data: {}, hasNext: true },
+        { hasNext: false },
+      ),
+      operation,
+    }) as IncrementalResults;
+
+  it("yields the payloads when graphql validates the member", async () => {
+    const payloads = await collectAll(
+      adaptToRelayPayloads(craftWith({ schema, document, operationName: "A" })),
+    );
+
+    expect(payloads).toEqual([
+      { data: {} },
+      { data: null, extensions: { is_final: true } },
+    ]);
+  });
+
+  /** A fragment that adds nothing to the initial result: graphql announces none. */
+  const craftUnannounced = (): IncrementalResults =>
+    craftWith({
+      schema: buildSchema(`
+        directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
+        type Query { a: Boolean }
+      `),
+      document: parse('{ a ... @defer(label: "same") { a } }'),
+    });
+
+  it("yields a payload for a fragment of the member that graphql did not announce", async () => {
+    const payloads = await collectAll(
+      adaptToRelayPayloads({
+        ...craftUnannounced(),
+        initialResult: { data: { a: true }, hasNext: true },
+      }),
+    );
+
+    expect(payloads).toEqual([
+      { data: { a: true } },
+      { data: { a: true }, path: [], label: "same" },
+      { data: null, extensions: { is_final: true } },
+    ]);
+  });
+
+  it("yields no payload for such a fragment after an abort on the initial payload", async () => {
+    const controller = new AbortController();
+    const payloads = adaptToRelayPayloads(
+      {
+        ...craftUnannounced(),
+        initialResult: { data: { a: true }, hasNext: true },
+      },
+      { signal: controller.signal },
+    );
+    await payloads.next();
+    controller.abort();
+
+    await expect(payloads.next()).rejects.toBe(controller.signal.reason);
+  });
+
+  it("throws graphql's reason on the first read for a member it refuses", async () => {
+    const read = adaptToRelayPayloads(craftWith({ schema, document })).next();
+
+    await expect(read).rejects.toThrow(
+      new Error(
+        "adaptToRelayPayloads: the `operation` member of the incremental result is not the operation that was executed: Must provide operation name if query contains multiple operations. Give it the arguments the executor was given: schema, document, variableValues and operationName.",
+      ),
+    );
+  });
+
+  it("throws what graphql throws for a schema that is none, as the cause too", async () => {
+    const read = adaptToRelayPayloads(
+      craftWith({ schema: {}, document }),
+    ).next();
+
+    await expect(read).rejects.toMatchObject({
+      message:
+        "adaptToRelayPayloads: the `operation` member of the incremental result is not the operation that was executed: Expected {} to be a GraphQL schema. Give it the arguments the executor was given: schema, document, variableValues and operationName.",
+      cause: new Error("Expected {} to be a GraphQL schema."),
+    });
+  });
+
+  it.each([
+    {
+      lack: "no member",
+      operation: undefined,
+      missing: "the incremental result has no `operation` member",
+    },
+    {
+      lack: "a member that is null",
+      operation: null,
+      missing: "the incremental result has no `operation` member",
+    },
+    {
+      lack: "a member without a schema",
+      operation: { document },
+      missing:
+        "the `operation` member of the incremental result has no `schema`",
+    },
+    {
+      lack: "a member without a document",
+      operation: { schema },
+      missing:
+        "the `operation` member of the incremental result has no parsed `document`, as graphql's `parse` returns it",
+    },
+    {
+      lack: "a member whose document is the source text",
+      operation: { schema, document: "{ a }" },
+      missing:
+        "the `operation` member of the incremental result has no parsed `document`, as graphql's `parse` returns it",
+    },
+  ])("throws on the first read for $lack", async ({ operation, missing }) => {
+    const read = adaptToRelayPayloads(craftWith(operation)).next();
+
+    await expect(read).rejects.toThrow(
+      new Error(`adaptToRelayPayloads: ${missing}. ${ADD}`),
+    );
   });
 });
