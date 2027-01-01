@@ -38,9 +38,9 @@ import {
 } from "../shared/index.js";
 import areAllImplementorsEmbeddable from "./areAllImplementorsEmbeddable.js";
 import BidirectionalNameMap from "./BidirectionalNameMap.js";
-import { DEFAULT_MODE, DEFAULT_PREFIXING } from "./constants.js";
+
 import { sanitizeGraphQLName, sanitizePrefixComponent } from "./sanitizers.js";
-import type { CompileOptions, CustomMapping } from "./types.js";
+import type { CustomMapping, SchemaOptions } from "./types.js";
 
 const PHASE = "map";
 
@@ -79,7 +79,7 @@ const FIELD_COLLISION_REMEDIES = `${RENAME_REMEDY}; prefixing: "all" resolves it
 
 interface MapperState {
   ir: OntologyIR;
-  options: CompileOptions;
+  options: Required<SchemaOptions>;
   diagnostics: Diagnostic[];
   nameMap: BidirectionalNameMap;
   typeNames: Map<string, string>; // class URI → resolved GraphQL type name
@@ -90,16 +90,14 @@ const findMapping = (
   state: MapperState,
   uri: string,
 ): CustomMapping | undefined => {
-  const direct = state.options.mappings?.[uri];
+  const direct = state.options.mappings[uri];
   if (direct) {
     return direct;
   }
   const ns =
     state.ir.classes.get(uri)?.namespace ??
     state.ir.properties.get(uri)?.namespace;
-  return ns
-    ? state.options.mappings?.[`${ns}:${getLocalName(uri)}`]
-    : undefined;
+  return ns ? state.options.mappings[`${ns}:${getLocalName(uri)}`] : undefined;
 };
 
 /** Resolve every class URI to its GraphQL type name with collision handling. */
@@ -111,7 +109,7 @@ const resolveTypeNames = (state: MapperState): void => {
   // M001-dropped class downstream (no type, no root fields, tolerated by
   // every consumer of typeNames) — and A007 aggregates the whole dropped
   // set once, sorted, instead of one diagnostic per class.
-  const explicit = (state.options.mode ?? DEFAULT_MODE) === "explicit";
+  const explicit = state.options.mode === "explicit";
   const outsideAllowlist: string[] = [];
   for (const node of state.ir.classes.values()) {
     if (explicit && state.ir.graphql.classes.get(node.uri)?.expose !== true) {
@@ -217,7 +215,7 @@ const applyPrefixing = (
   owlUri: string,
   name: string,
 ): string => {
-  if ((state.options.prefixing ?? DEFAULT_PREFIXING) !== "all") {
+  if (state.options.prefixing !== "all") {
     return name;
   }
   const namespace = state.ir.properties.get(owlUri)?.namespace ?? "x";
@@ -530,8 +528,14 @@ const buildFields = (
     // Effective non-null = the consumer's per-type list OR graphql:nonNull —
     // both only ever promote, so the merge is a plain disjunction (no A005
     // contradiction is expressible here).
+    // Object.hasOwn, not a plain lookup: the lists are in a plain object,
+    // which answers for `constructor` or `toString` with a member of
+    // Object.prototype, and a class may be named so.
+    const listed = Object.hasOwn(state.options.nonNullOverrides, typeName)
+      ? state.options.nonNullOverrides[typeName]
+      : undefined;
     const nonNull =
-      (state.options.nonNullOverrides?.[typeName]?.includes(name) ?? false) ||
+      (listed?.includes(name) ?? false) ||
       (state.ir.graphql.properties.get(property.uri)?.nonNull ?? false);
     const fieldType = computeShapedFieldType(
       state,
@@ -548,7 +552,7 @@ const buildFields = (
     // emptied out (every member unexposed) is omitted the same way — an
     // empty union cannot compose. An unknown range (B003) keeps its String
     // fallback exactly as in every other mode.
-    if ((state.options.mode ?? DEFAULT_MODE) === "explicit") {
+    if (state.options.mode === "explicit") {
       const unexposedRange =
         property.range.kind === "class" &&
         state.ir.classes.has(property.range.uri) &&
@@ -644,7 +648,10 @@ const buildFields = (
   // Opt-in instance-level standard-vocab fields (deprecated — superseded by
   // the graphql:*From annotations). They share the prefixing policy and the
   // collision rules with every other field: no special case.
-  const vocabFields = state.options.standardVocabFields?.[typeName];
+  // An own-property lookup, as for the non-null lists above.
+  const vocabFields = Object.hasOwn(state.options.standardVocabFields, typeName)
+    ? state.options.standardVocabFields[typeName]
+    : undefined;
   if (vocabFields) {
     for (const [predicate, name] of Object.entries(vocabFields)) {
       addField({
@@ -668,10 +675,12 @@ const buildFields = (
  * Map the OntologyIR to the GraphQL-shaped MappedIR (Pass 4): resolved type
  * and field names, field type specs, resolver template assignments, and the
  * bidirectional name map. Pure.
+ *
+ * `options` are the resolved schema options: no default is applied here.
  */
 export default function map(
   ir: OntologyIR,
-  options: CompileOptions = {},
+  options: Required<SchemaOptions>,
 ): PassResult<MappedIR> {
   const diagnostics: Diagnostic[] = [];
   const state: MapperState = {
@@ -683,7 +692,7 @@ export default function map(
   };
 
   // Report custom mappings that reference nothing (M003).
-  for (const key of Object.keys(options.mappings ?? {})) {
+  for (const key of Object.keys(options.mappings)) {
     const full = ir.classes.has(key) || ir.properties.has(key);
     const prefixed = [...ir.classes.values(), ...ir.properties.values()].some(
       (n) => `${n.namespace}:${getLocalName(n.uri)}` === key,

@@ -4,13 +4,13 @@
  *
  * A pack is the content-addressed, boot-ready form of a set of RDF sources:
  * `data.nq` (the store's n-quads dump — a store is made from it with no TTL
- * parse), `schema.json` (the serialized ke-graphql extraction — boots via
- * `compileFromExtraction`, no live 7-pass compile), `index.json` (the storeless
- * entity index the completion tier and reads consume), `stories.json` (the read
- * stories the packages ship, carried verbatim as raw text), and `manifest.json`
- * (provenance + the prefixes the store was built with). A directory missing
- * `manifest.json` is treated as absent (a torn build), so writes are always
- * temp-dir + atomic rename.
+ * parse), `schema.json` (the serialized ke-graphql extraction with the options
+ * its schema was compiled with — boots via `compileFromExtraction`, no live
+ * 7-pass compile), `index.json` (the storeless entity index the completion tier
+ * and reads consume), `stories.json` (the read stories the packages ship,
+ * carried verbatim as raw text), and `manifest.json` (provenance + the prefixes
+ * the store was built with). A directory missing `manifest.json` is treated as
+ * absent (a torn build), so writes are always temp-dir + atomic rename.
  *
  * FIVE AND ONLY FIVE: the constants below are the single place the artifact set
  * is named, and three modules must agree with them — `buildPack` writes them,

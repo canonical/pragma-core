@@ -61,11 +61,8 @@ const live = await compile(store, {
 });
 t = mark("compile() live (Pass 1 + 2-7 + validate)", t);
 
-const artifact = serializeExtraction(live.extraction, hashSources([ttl]));
-const result = compileFromExtraction(artifact, {
-  mappings: { "ds:hasProperty": { graphqlName: "properties" } },
-  loaderCache: "process",
-});
+const artifact = serializeExtraction(live, hashSources([ttl]));
+const result = compileFromExtraction(artifact, { loaderCache: "process" });
 t = mark("compileFromExtraction (artifact boot)", t);
 
 const run = (source) =>
@@ -76,7 +73,10 @@ const run = (source) =>
   });
 
 const time = async (label, source, iters = 50) => {
-  await run(source); // warmup
+  const { errors } = await run(source); // warmup
+  if (errors !== undefined) {
+    throw new AggregateError(errors, `"${label}" does not answer`);
+  }
   const start = performance.now();
   for (let i = 0; i < iters; i++) {
     await run(source);
@@ -88,15 +88,15 @@ const time = async (label, source, iters = 50) => {
 
 await time(
   "detail page (1 entity + tier + blanks)",
-  `{ component(uri: "ds:global.component.c42") { id name summary tier { name } properties { name optional } } }`,
+  `{ component(uri: "ds:global.component.c42") { uri name summary tier { name } properties { name optional } } }`,
 );
 await time(
   `listing first:24 (slice-before-hydrate)`,
-  `{ components(first: 24) { edges { node { id name } } pageInfo { hasNextPage } } }`,
+  `{ components(first: 24) { edges { node { uri name } } pageInfo { hasNextPage } } }`,
 );
 await time(
   "TBox class + ClassProperties (store-free)",
-  `{ ontologyClass(uri: "https://ds.canonical.com/Component") { label properties { property { label } required } } }`,
+  `{ ontologyClass(uri: "https://ds.canonical.com/Component") { uri properties { edges { node { property { label } required } } } } }`,
 );
 console.log(
   `${"TOTAL boot -> ready".padEnd(44)} ${(t - t0).toFixed(1).padStart(8)} ms`,

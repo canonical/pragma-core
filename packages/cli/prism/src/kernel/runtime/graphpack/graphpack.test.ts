@@ -12,8 +12,9 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { loadEngine } from "@canonical/ke/node";
-import { executeLocal } from "@canonical/ke-graphql";
+import { ARTIFACT_VERSION, executeLocal } from "@canonical/ke-graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import copyPackAsOlderFormat from "../../../testing/helpers/copyPackAsOlderFormat.js";
 import { packDir, packsCacheDir } from "../paths.js";
 import { buildPack } from "./build.js";
 import { embeddedManifest, materializeEmbeddedPack } from "./embedded.js";
@@ -137,6 +138,30 @@ describe("graphpack round-trip (PROTECTED)", () => {
     );
     expect(component?.type).toBe("owl:Class");
     expect(component?.box).toBe("tbox");
+  });
+
+  it("compiles the pack's schema with the default options, and states each of them", async () => {
+    const { dir } = await build([{ path: "a.ttl", content: TTL }]);
+
+    const artifact = JSON.parse(readFileSync(join(dir, SCHEMA_FILE), "utf-8"));
+    expect(artifact.options).toEqual({
+      mappings: {},
+      relay: true,
+      incremental: false,
+      nonNullOverrides: {},
+      mode: "annotated",
+      prefixing: "none",
+      validationReport: true,
+      provider: "unknown",
+      revision: "0",
+      standardVocabFields: {},
+    });
+    expect(artifact.extensionDefinitions).toEqual({});
+
+    // An option that takes a field out of the schema would take it from
+    // every session of the pack.
+    const { schema } = await readPack(dir);
+    expect(schema.getQueryType()?.getFields()).toHaveProperty("validation");
   });
 });
 
@@ -750,4 +775,41 @@ describe("graphpack read — index format", () => {
       expect(caught.recovery?.cli).toBe("recipes sources update");
     },
   );
+});
+
+describe("graphpack read — extraction format", () => {
+  it("a pack of an earlier format is STORE_UNAVAILABLE naming both, and a build of its sources reads", async () => {
+    const inputs = [
+      {
+        path: "format.ttl",
+        content: `${TTL}\nex:Format a ex:Component ; rdfs:label "Format" .\n`,
+      },
+    ];
+    const built = await build(inputs);
+    const older = copyPackAsOlderFormat(built.dir);
+    // What an upgrade finds: the earlier version's pack, and none of its own.
+    rmSync(built.dir, { recursive: true });
+    expect(packIsComplete(older.dir)).toBe(true);
+
+    await expect(readPack(older.dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+      message: expect.stringMatching(
+        new RegExp(
+          `version ${older.version} .*expected ${ARTIFACT_VERSION}\\b`,
+        ),
+      ),
+      recovery: {
+        cli: "recipes sources update",
+        mcp: { tool: "sources_update" },
+      },
+    });
+
+    // The earlier version may still be installed: its pack is left to it.
+    expect(packIsComplete(older.dir)).toBe(true);
+    const rebuilt = await build(inputs);
+    expect(rebuilt.reused).toBe(false);
+    expect(rebuilt.dir).not.toBe(older.dir);
+    const session = await readPack(rebuilt.dir);
+    expect(session.schema.getType("Component")).toBeDefined();
+  });
 });

@@ -96,8 +96,9 @@ export default function createContextFactory(
         store,
         warn: options.onRuntimeWarning ?? createDefaultWarningHandler(),
       };
-      // Lazy-store gate: ABox loaders await the store at query time; TBox
-      // resolvers read the frozen IR and never touch it.
+      // Lazy-store gate: ABox loaders await the store at query time, and so
+      // do `OntologyClass.label` and a class's whole `_meta`; the other fields
+      // that describe the ontology read the frozen IR and never touch it.
       const query: QueryFn = async (q) =>
         (await Promise.resolve(store)).query(q as SPARQL<string>);
       // A store that enforces its shapes and cannot be served withholds its

@@ -1,9 +1,14 @@
 import { GraphQLString } from "graphql";
 import { describe, expect, it } from "vitest";
 import type { MappedIR, NameMap } from "../shared/index.js";
-import compose from "./compose.js";
+import composePass, { type ComposeOptions } from "./compose.js";
 import type { FieldPlan, InterfacePlan, SchemaPlan, TypePlan } from "./emit.js";
+import resolveSchemaOptions from "./resolveSchemaOptions.js";
 import type { SchemaExtensionsInput } from "./types.js";
+
+/** Pass 7 with the schema options resolved, as a compile gives them. */
+const compose = (plan: SchemaPlan, options: Partial<ComposeOptions> = {}) =>
+  composePass(plan, { ...resolveSchemaOptions(options), ...options });
 
 const nameMap: NameMap = {
   toGraphQL: () => undefined,

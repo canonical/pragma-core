@@ -31,13 +31,31 @@ export type CompileSource = Pick<
 
 /**
  * The JSON shape of a serialized extraction artifact: RawExtraction with its
- * Maps and Sets flattened to arrays, plus the artifact format version and
- * the fingerprint of the TTL sources it was built from.
+ * Maps and Sets flattened to arrays, plus the artifact format version, the
+ * fingerprint of the TTL sources it was built from, the options that shape
+ * its schema, and what its extensions defined.
  */
 export interface SerializedExtraction {
   version: typeof ARTIFACT_VERSION;
   /** Combined fingerprint of the TTL sources the extraction was built from. */
   sourcesHash: string;
+  /**
+   * The options that shape the schema, every one with the value the compile
+   * used: the one it was given, or the default of the library that built the
+   * artifact. A boot applies no default, so an artifact that leaves one out
+   * is refused. Replace a value on a parsed artifact to boot another schema
+   * than the one that was built.
+   */
+  options: Required<SchemaOptions>;
+  /**
+   * What the compile's `extensions` defined, as
+   * `CompilerResult.extensionDefinitions` states it: `{}` for a compile
+   * without extensions. Extensions hold functions and are not stored: a boot
+   * passes them again, and is refused when they do not define these fields
+   * and types with these texts. What an SDL does not say, such as a
+   * resolver, is not compared.
+   */
+  extensionDefinitions: Record<string, string>;
   classes: RawExtraction["classes"];
   properties: RawExtraction["properties"];
   inverses: RawExtraction["inverses"];
@@ -55,18 +73,16 @@ export interface SerializedExtraction {
   deepBlankNesting: boolean;
   /**
    * The `graphql:` vocabulary assertions (already plain sorted tuples).
-   * Optional: artifacts serialized before the vocabulary landed lack the
-   * field, and deserialization defaults it to [] — the state they were
-   * built under. An artifact older than its sources is the caller's to
-   * catch, by comparing `sourcesHash` with `hashSources` of what it loads.
+   * Optional: an extraction assembled by hand rather than by
+   * `serializeExtraction` may leave it out, and it then reads as []. An
+   * artifact older than its sources is the caller's to catch, by comparing
+   * `sourcesHash` with `hashSources` of what it loads.
    */
   graphqlAnnotations?: RawExtraction["graphqlAnnotations"];
   /**
    * Namespaces whose synthetic-prefix warning Pass 1 deferred to Pass 2 (see
-   * `RawExtraction.deferredSyntheticNamespaces`). Optional for the same
-   * reason as the field above: artifacts serialized before the deferral
-   * existed lack it, and [] is the state they were built under — no
-   * declaration could have deferred anything for them.
+   * `RawExtraction.deferredSyntheticNamespaces`). Optional like the field
+   * above: left out, it reads as [], and Pass 2 raises no deferred warning.
    */
   deferredSyntheticNamespaces?: RawExtraction["deferredSyntheticNamespaces"];
 }
@@ -110,9 +126,10 @@ export type CustomMappings = Record<string, CustomMapping>;
  * @deprecated Declare `graphql:nonNull true` on the ontology property
  * instead. Both sources only ever promote, so the effective value is the
  * disjunction (no contradiction is expressible) and the config list keeps
- * working until removed.
+ * working until removed. The lists are read and never written, so one that
+ * cannot be written to, as on `CompilerResult.schemaOptions`, is taken too.
  */
-export type NonNullOverrides = Record<string, string[]>;
+export type NonNullOverrides = Record<string, readonly string[]>;
 
 /**
  * How much of the ontology is projected into object types.
@@ -179,15 +196,18 @@ export type SchemaExtensionsInput =
       iface(name: string): import("graphql").GraphQLInterfaceType | undefined;
     }) => SchemaExtensions);
 
-/** Options accepted by the compile entry points. */
-export interface CompileOptions {
+/**
+ * The options that shape the schema or its printed SDL. They are plain data:
+ * an extraction artifact holds every one, a default included, and
+ * `compileFromExtraction` reads them from there.
+ */
+export interface SchemaOptions {
   /**
    * @deprecated Prefer the `graphql:` annotations on the ontology terms
    * (see CustomMapping). Kept working; a key shadowing an annotation with
    * a different value wins with an A005 warning.
    */
   mappings?: CustomMappings;
-  extensions?: SchemaExtensionsInput;
   /**
    * Wire the Relay conventions: Node membership, the injected uri + _meta
    * structural fields, connections, and the root node/lookup/listing query
@@ -235,13 +255,33 @@ export interface CompileOptions {
    * identically. Kept working, and collision-correct, for the migration.
    */
   standardVocabFields?: Record<string, Record<string, string>>;
+}
+
+/**
+ * The options of a running schema: functions, and settings that change no
+ * type and no field.
+ */
+export interface RuntimeOptions {
+  /**
+   * Fields the consumer adds to the generated types. They do shape the
+   * schema, but they hold resolvers and graphql type objects, which are not
+   * data: an extraction artifact holds only what they define, as SDL prints
+   * it, and they are passed again at every boot. `compileFromExtraction`
+   * refuses a boot whose extensions define another field or type than the
+   * artifact holds, or define one differently. What an SDL does not say is
+   * not compared: the resolver of a field and the other functions of a type,
+   * and the value behind the name of an enum member.
+   */
+  extensions?: SchemaExtensionsInput;
   /** Resolver-time warnings (coercion failures). Default: console.warn, deduplicated. */
   onRuntimeWarning?: RuntimeWarningHandler;
   /**
    * DataLoader cache scope. "request" (default): fresh caches per
    * createContext call. "process": LRU caches shared across contexts for the
    * lifetime of this CompilerResult — sound because a store does not change
-   * once it is made, and each store has caches of its own.
+   * once it is made, and each store has caches of its own. A context made
+   * over a Promise of a store takes no part: its caches are its own, as under
+   * "request". Pass createContext the store itself, once made, to share them.
    * Bounded (see processCacheSize) so enumeration can't grow them without
    * limit; failed batches are evicted, never memoized.
    */
@@ -252,6 +292,17 @@ export interface CompileOptions {
    */
   processCacheSize?: number;
 }
+
+/**
+ * A value of plain data that cannot be written to at any depth: what
+ * `CompilerResult.schemaOptions` is.
+ */
+export type DeepReadonly<Value> = Value extends object
+  ? { readonly [Key in keyof Value]: DeepReadonly<Value[Key]> }
+  : Value;
+
+/** Options accepted by `compile`: those that shape the schema and those of its run. */
+export type CompileOptions = SchemaOptions & RuntimeOptions;
 
 /** Everything a successful compilation produces: schema, SDL, IR, context factory. */
 export interface CompilerResult {
@@ -264,9 +315,35 @@ export interface CompilerResult {
   /** The Pass 1 output — serializable via serializeExtraction (artifact boots). */
   extraction: RawExtraction;
   /**
+   * The options that shaped the schema, every one with the value that was
+   * used: the one given, or its default. serializeExtraction writes them and
+   * `extensionDefinitions` into the artifact. A frozen copy: it shares
+   * nothing with the options `compile` was given, and a write to any part of
+   * it is refused by the compiler and throws.
+   */
+  readonly schemaOptions: DeepReadonly<Required<SchemaOptions>>;
+  /**
+   * What `extensions` defined, by schema coordinate: under `Type.field`,
+   * each field they added to a type of the schema, and under `Type`, each
+   * type they brought, which is one that a field of theirs refers to,
+   * directly or through another such type, and that the schema does not have
+   * without them. The fields come first, type after type by name and those
+   * of one type in the order the schema has them, then the types by name.
+   * `{}` without extensions.
+   *
+   * Each definition is the text SDL prints for it: for a field, its
+   * description, arguments with their defaults, type and deprecation; for a
+   * type, its whole definition. It is everything of an extension that an SDL
+   * says. The resolver of a field and the other functions of a type are not
+   * in it, nor is the value behind the name of an enum member. Frozen.
+   */
+  readonly extensionDefinitions: Readonly<Record<string, string>>;
+  /**
    * Fresh DataLoaders per call ("request" mode) or shared caches
-   * ("process" mode). Accepts a Promise for lazy-store boots: TBox
-   * queries answer before the store resolves; ABox loaders await it.
+   * ("process" mode, over a store that is not a Promise). Accepts a Promise
+   * for lazy-store boots: TBox queries answer before the store resolves,
+   * but for a class's `label`, `_meta` and `instances`; those and the ABox
+   * loaders await it.
    */
   createContext(store: Store | Promise<Store>): CompilerContext;
   /** Drop the shared caches ("process" mode); no-op otherwise. */

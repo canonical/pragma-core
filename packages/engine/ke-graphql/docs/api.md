@@ -20,9 +20,9 @@ Run the full pipeline against a store. `CompileSource` is `Pick<Store, "query" |
 
 ### `compileFromExtraction(artifact, options?, { assumeValid? }?)`
 ```ts
-compileFromExtraction(artifact: string | SerializedExtraction, options?: CompileOptions, opts?: { assumeValid?: boolean }): CompilerResult
+compileFromExtraction(artifact: string | SerializedExtraction, options?: RuntimeOptions & { [Field in keyof SchemaOptions]?: never }, opts?: { assumeValid?: boolean }): CompilerResult
 ```
-Boot the schema from a precomputed extraction **without touching the store** (passes 2–7 only). `assumeValid` (default `true`) also skips `validateSchema`/SDL printing. Pair with `hashSources` to check freshness.
+Boot the schema from a precomputed extraction **without touching the store** (passes 2–7 only). The options that shape the schema are read from the artifact, so the boot gives the schema that was built. `options` takes the run-time ones: the compiler refuses a schema option, in a variable as in a literal, and one passed from untyped code is ignored. The artifact cannot hold `extensions`, only what they defined, as SDL prints it: each field they added to a type of the schema and each type they brought. Pass them at every boot. A boot whose extensions define nothing when the artifact holds definitions, or define another field or type than it holds, or the same one with another text (another type, argument, member, description or deprecation), or the fields of a type in another order, throws an `Error` that lists each difference on lines of its own. What an SDL does not say is not compared: the resolver of a field, the other functions of a type (`resolveType`, `isTypeOf`, a scalar's `serialize` and `parseValue`), and the value behind the name of an enum member. A boot that passes the same definitions with other functions is not refused. `assumeValid` (default `true`) also skips `validateSchema`/SDL printing. Pair with `hashSources` to check freshness.
 
 ### `createContextFactory(mapped, options)`
 ```ts
@@ -48,8 +48,22 @@ The shapes band of `DiagnosticCode`: `V010` a field omitted by `sh:maxCount 0`, 
 Every schema carries `Query.validation: ValidationReport` and `EntityMeta.violations(severity:): [ValidationResult!]`. Both read the store's own recorded run (`store.validation`, written by ke when the store is created with `validation: "report"`) and are null when the store does not validate itself. `validationReport: false` leaves both out of the schema. A shape the engine cannot read refuses the compile (`E001`). `ValidationReport` has `error` (why the run could not complete; withheld under `mode: "explicit"`), `violationFree` (no result at `sh:Violation`; null under `mode: "explicit"` when results are hidden), `conforms` (SHACL's verdict, false on any warning under SHACL 1.2), `profile`, `resultCount(severity:)`, `results(first, after, last, before, severity, shape, focus)` as a Relay connection, `shapes(severity:)` (the broken shapes, most results first, each with `nodeShape`, `targets`, `severity`, `resultCount` and its own `results`) and `shape(id:)`. Under `mode: "explicit"` a result whose focus is not a served entity is counted and not listed.
 
 ### Result & key option shapes
-- **`CompilerResult`** — `{ schema, sdl, diagnostics, nameMap, mapped, extraction, createContext, clearLoaderCache }`. `extraction` is the Pass 1 output (`RawExtraction`) — the value `serializeExtraction` turns into a boot artifact.
-- **`CompileOptions`** — `mappings` (deprecated — prefer the `graphql:` annotations; a key shadowing an annotation wins with `A005`), `extensions`, `relay`, `incremental`, `nonNullOverrides` (deprecated — prefer `graphql:nonNull`, OR-merged), `prefixing` (`"none"`|`"all"`), `mode` (`"auto"`|`"annotated"`|`"explicit"`), `provider`, `revision`, `standardVocabFields` (deprecated), `onRuntimeWarning`, `validationReport` (default `true`; `false` leaves `Query.validation` and `EntityMeta.violations` out of the schema), `loaderCache` (`"request"`|`"process"`), `processCacheSize`.
+- **`CompilerResult`** — `{ schema, sdl, diagnostics, nameMap, mapped, extraction, schemaOptions, extensionDefinitions, createContext, clearLoaderCache }`. `extraction` is the Pass 1 output (`RawExtraction`). `schemaOptions` is every option that shaped the schema (`DeepReadonly<Required<SchemaOptions>>`), with the value given or its default. `extensionDefinitions` is what `extensions` defined (`Readonly<Record<string, string>>`): by schema coordinate, the text SDL prints for each field they added to a type of the schema (`Type.field`) and for each type they brought (`Type`), such as `{ "Query.motto": "motto(mood: Mood): String", Mood: "enum Mood {\n  CALM\n}" }`, and `{}` without extensions. The fields come first, type after type by name and those of one type in the order the schema has them, then the types by name. A type is brought when a field of an extension refers to it, directly or through another brought type, and the schema does not have it without the extensions. It holds everything of an extension that an SDL says, and no function. Both are frozen at every depth, and the types say so. `schemaOptions` is a copy that shares nothing with the options `compile` was given, so a later change to those reaches neither the schema nor an artifact; `compile` throws an `Error` that names the option when `mappings`, `nonNullOverrides` or `standardVocabFields` holds a value that is not plain data, such as a function. `serializeExtraction` writes these three into a boot artifact.
+- **`CompileOptions`** — `SchemaOptions & RuntimeOptions`, every option of `compile`.
+- **`SchemaOptions`** — the options that shape the schema or its printed SDL. All of them are plain data, and an extraction artifact holds them:
+  - `mappings` — renames, cardinality and shape of types and fields. Deprecated: prefer the `graphql:` annotations; a key shadowing an annotation wins with `A005`.
+  - `relay` (default `true`) — the `Node` interface, the connections and the root query fields.
+  - `incremental` (default `false`) — the `@defer` and `@stream` directives.
+  - `nonNullOverrides` — fields promoted to non-null. Deprecated: prefer `graphql:nonNull`, OR-merged.
+  - `mode` (`"auto"`|`"annotated"`|`"explicit"`) — which classes are projected, and how.
+  - `prefixing` (`"none"`|`"all"`) — the names of the fields.
+  - `validationReport` (default `true`) — `false` leaves `Query.validation`, `EntityMeta.violations` and their types out of the schema.
+  - `provider`, `revision` — stamped into the header of the SDL.
+  - `standardVocabFields` — standard-vocabulary properties added as fields. Deprecated.
+- **`RuntimeOptions`** — functions, and settings that change no type and no field:
+  - `extensions` — fields the consumer adds to the generated types. They shape the schema too, but they hold resolvers and graphql type objects, which are not data: an extraction artifact holds only what they define, as SDL prints it (the fields they add and the types they bring), and every boot passes them again. A boot is refused when its extensions define another field or type, or the same one differently; what an SDL does not say, such as their resolvers, is not compared.
+  - `onRuntimeWarning` — called for a value that a resolver could not coerce.
+  - `loaderCache` (`"request"`|`"process"`), `processCacheSize` — the scope and the size of the loader caches. A context made over a promise of a store has caches of its own, whatever `loaderCache` says.
 - **`FieldPrefixing`** — `"none"` (default) | `"all"`. `"all"` namespace-prefixes every generated field name (`lib:uri` → `libUri`). It always clears an `M005` — the structural names the compiler owns carry no prefix — but clears an `M001` only when the two colliding IRIs sit in **different** namespaces (`ex:name` + `ds:name` → `exName` + `dsName`). Same-namespace claimants take the same prefix and collide again (`ex:name` and `ex:hasName` both strip to `name`, both become `exName`), so that case still needs a `mappings` rename. An explicit `mappings[…].graphqlName` is never prefixed.
 - **`ProjectionMode`** — `"auto"` | `"annotated"` (default) | `"explicit"`, stamped into the SDL provenance header. `"auto"` never consults the `graphql:` annotation overlay (broken annotations still compile; `A006` notes ignored assertions). `"annotated"` binds the overlay per term over the heuristics. `"explicit"` projects only classes annotated `graphql:expose true` — everything else is skipped with the aggregated `A007`, a field whose range class is unexposed is omitted with `A008`, and an unexposed class's TBox `instances`/`instanceCount` answer empty/0 while the browser stays complete.
 - **`CustomMapping`** — `{ graphqlName?, singular?, abstract?, embeddable?, inverse?: { graphqlName } }`, keyed by IRI or prefixed name in `CustomMappings`. Deprecated as the primary transport: declare the same knobs as `graphql:` annotations on the ontology terms; a config key keeps working and wins per key (`A005`). The synthetic `inverse: { graphqlName }` form stays config-only.
@@ -69,14 +83,20 @@ Why a store made with `validation: "enforce"` is not served, or `undefined` when
 
 ## Artifact
 
-### `serializeExtraction(extraction, sourcesHash)` / `deserializeExtraction(artifact)`
+### `serializeExtraction(compiled, sourcesHash)` / `deserializeExtraction(artifact)`
 ```ts
-serializeExtraction(extraction: RawExtraction, sourcesHash: string): string
-deserializeExtraction(artifact: string | SerializedExtraction): { extraction: RawExtraction; sourcesHash: string }
+serializeExtraction(compiled: Pick<CompilerResult, "extraction" | "schemaOptions" | "extensionDefinitions">, sourcesHash: string): string
+deserializeExtraction(artifact: string | SerializedExtraction): { extraction: RawExtraction; sourcesHash: string; options: Required<SchemaOptions>; extensionDefinitions: Record<string, string> }
 ```
-Codec for the boot artifact. `deserializeExtraction` throws if `version !== ARTIFACT_VERSION`, and `ARTIFACT_VERSION` is now **2**. There is therefore **no pre-vocabulary compatibility**: every real v1 artifact is refused outright with a regenerate instruction, before any field defaulting happens. **Regenerate v1 artifacts** — no migration is possible, because v1 folded the namespace→prefix map before the annotation overlay could bind and what was folded is exactly what would have to be recovered. The cost is one recompile.
+Codec for the boot artifact. Pass `serializeExtraction` the result of `compile` (or of a boot). It writes the extraction, every schema option with the value the compile used (`options`), and what the compile's extensions defined (`extensionDefinitions`). No default is left for a boot to apply, so a later version of the library that changes a default boots the same schema from the artifact. Code that assembles an extraction without `compile` states the three members itself.
 
-The `graphqlAnnotations` field is still optional on the wire, but that tolerance applies only **within v2**: a current-format object that omits it — an extraction assembled by hand rather than by `serializeExtraction` — deserializes the field as `[]` and boots. An artifact older than its sources — one built before they gained an annotation, say — is not caught here: nothing in this package compares `sourcesHash`. The caller compares it with `hashSources` of the sources it loads and calls `compile(store)` on a mismatch.
+The extraction does not depend on these options: replace values in the `options` of a parsed artifact (`{ ...artifact.options, relay: false }`), and `compileFromExtraction` boots the schema that a compile of the same sources with the new options gives. Replace `extensionDefinitions` to boot with other extensions than the compile had: state what those define, as a compile with them gives it.
+
+`extensionDefinitions` is compared as text that `graphql` printed, and the package pins `graphql` to one version. A change of that version which prints a description, a default or any other part of a definition differently must change `ARTIFACT_VERSION` in the same release: otherwise an artifact built before it is refused as if its extensions had changed.
+
+`deserializeExtraction` throws when the artifact's `version` is not `ARTIFACT_VERSION`; the message names both and says to regenerate. An artifact of another version is never converted: each version added something that the ones before it do not say, so a converted artifact could boot another schema than the one its sources compile to. The cost is one recompile. It also throws when an artifact of the current version states no `options`, leaves a schema option out of them (the message names each one), or states no `extensionDefinitions`; and when one of these, or a value inside one, is another kind of value than it must be, such as `relay: "false"`, a `mode` that is none of the three or `nonNullOverrides: { Thing: "name" }`, which only an artifact changed by hand holds. That message has one line for each option that holds such a value, with the place of the first (`options.nonNullOverrides["Thing"]`), the value and what is expected. A compile does not check the kind of an option it is given from untyped code, so an artifact it wrote from such a value is refused in the same way.
+
+The `graphqlAnnotations` field is optional in the current format: an extraction assembled by hand rather than by `serializeExtraction` may omit it, and it then reads as `[]`. An artifact older than its sources — one built before they gained an annotation, say — is not caught here: nothing in this package compares `sourcesHash`. The caller compares it with `hashSources` of the sources it loads and calls `compile(store)` on a mismatch.
 
 ### `hashSources(contents)`
 ```ts
@@ -85,7 +105,7 @@ hashSources(contents: Iterable<string>): string
 FNV-1a fingerprint of the loaded TTL sources — the freshness key for `compileFromExtraction`.
 
 ### `ARTIFACT_VERSION`
-The artifact format version (a number); bump invalidates old artifacts.
+The artifact format version (a number). It moves when the serialized shape changes, or the default of an option that the artifact leaves unstated; artifacts of another version are refused.
 
 ---
 
@@ -191,7 +211,7 @@ The `node(id:)` admission gate — prefix-map-free, so the same id resolves iden
 
 ## Types
 
-The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `CompileOptions`, `StoreRefusal`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
+The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `CompileOptions`, `SchemaOptions`, `RuntimeOptions`, `StoreRefusal`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
 
 Every type that an exported signature names is exported too, so a caller can name what it receives:
 

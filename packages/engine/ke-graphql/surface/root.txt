@@ -1,5 +1,5 @@
 ARTIFACT_VERSION
-  export declare const ARTIFACT_VERSION = 4;
+  export declare const ARTIFACT_VERSION = 5;
 type ClassNode
   export interface ClassNode {
       uri: string;
@@ -26,22 +26,7 @@ CompilationError
       constructor(diagnostics: Diagnostic[]);
   }
 type CompileOptions
-  export interface CompileOptions {
-      mappings?: CustomMappings;
-      extensions?: SchemaExtensionsInput;
-      relay?: boolean;
-      incremental?: boolean;
-      nonNullOverrides?: NonNullOverrides;
-      mode?: ProjectionMode;
-      prefixing?: FieldPrefixing;
-      validationReport?: boolean;
-      provider?: string;
-      revision?: string;
-      standardVocabFields?: Record<string, Record<string, string>>;
-      onRuntimeWarning?: RuntimeWarningHandler;
-      loaderCache?: "request" | "process";
-      processCacheSize?: number;
-  }
+  export type CompileOptions = SchemaOptions & RuntimeOptions;
 type CompileSource
   export type CompileSource = Pick<Store, "query" | "describeShapes" | "prefixes">;
 type CompilerContext
@@ -63,6 +48,8 @@ type CompilerResult
       sdl: string;
       mapped: MappedIR;
       extraction: RawExtraction;
+      readonly schemaOptions: DeepReadonly<Required<SchemaOptions>>;
+      readonly extensionDefinitions: Readonly<Record<string, string>>;
       createContext(store: Store | Promise<Store>): CompilerContext;
       clearLoaderCache(): void;
   }
@@ -116,6 +103,10 @@ DEFAULT_PAGE_SIZE
   export declare const DEFAULT_PAGE_SIZE = 50;
 DEFAULT_PROCESS_CACHE_SIZE
   export declare const DEFAULT_PROCESS_CACHE_SIZE = 10000;
+type DeepReadonly
+  export type DeepReadonly<Value> = Value extends object ? {
+      readonly [Key in keyof Value]: DeepReadonly<Value[Key]>;
+  } : Value;
 type Diagnostic
   export interface Diagnostic {
       severity: DiagnosticSeverity;
@@ -311,7 +302,7 @@ type NamespaceInfo
       propertyCount: number;
   }
 type NonNullOverrides
-  export type NonNullOverrides = Record<string, string[]>;
+  export type NonNullOverrides = Record<string, readonly string[]>;
 type OntologyIR
   export interface OntologyIR {
       classes: ReadonlyMap<string, ClassNode>;
@@ -450,6 +441,13 @@ type RelayLegacyPayload
   }
 type ResolverTemplate
   export type ResolverTemplate = "datatype" | "datatype-list" | "object-singular" | "object-list" | "embedded-singular" | "embedded-list" | "inverse" | "meta";
+type RuntimeOptions
+  export interface RuntimeOptions {
+      extensions?: SchemaExtensionsInput;
+      onRuntimeWarning?: RuntimeWarningHandler;
+      loaderCache?: "request" | "process";
+      processCacheSize?: number;
+  }
 type RuntimeWarningHandler
   export type RuntimeWarningHandler = (warning: {
       property: string;
@@ -475,10 +473,25 @@ type SchemaExtensionsInput
       type(name: string): import("graphql").GraphQLObjectType | undefined;
       iface(name: string): import("graphql").GraphQLInterfaceType | undefined;
   }) => SchemaExtensions);
+type SchemaOptions
+  export interface SchemaOptions {
+      mappings?: CustomMappings;
+      relay?: boolean;
+      incremental?: boolean;
+      nonNullOverrides?: NonNullOverrides;
+      mode?: ProjectionMode;
+      prefixing?: FieldPrefixing;
+      validationReport?: boolean;
+      provider?: string;
+      revision?: string;
+      standardVocabFields?: Record<string, Record<string, string>>;
+  }
 type SerializedExtraction
   export interface SerializedExtraction {
       version: typeof ARTIFACT_VERSION;
       sourcesHash: string;
+      options: Required<SchemaOptions>;
+      extensionDefinitions: Record<string, string>;
       classes: RawExtraction["classes"];
       properties: RawExtraction["properties"];
       inverses: RawExtraction["inverses"];
@@ -590,7 +603,9 @@ clampConnectionArgs
 compile
   export default function compile(source: CompileSource, options?: CompileOptions): Promise<CompilerResult>;
 compileFromExtraction
-  export default function compileFromExtraction(artifact: string | SerializedExtraction, options?: CompileOptions, { assumeValid }?: {
+  export default function compileFromExtraction(artifact: string | SerializedExtraction, options?: RuntimeOptions & {
+      [Field in keyof SchemaOptions]?: never;
+  }, { assumeValid }?: {
       assumeValid?: boolean;
   }): CompilerResult;
 connectionFromPage
@@ -609,6 +624,8 @@ deserializeExtraction
   export declare const deserializeExtraction: (artifact: string | SerializedExtraction) => {
       extraction: RawExtraction;
       sourcesHash: string;
+      options: Required<SchemaOptions>;
+      extensionDefinitions: Record<string, string>;
   };
 emptyConnection
   export declare const emptyConnection: <T>() => Connection<T>;
@@ -637,7 +654,7 @@ orderClassFields
 paginateUriWindow
   export declare const paginateUriWindow: (uris: ReadonlyArray<string>, args: ConnectionArgs) => UriPage;
 serializeExtraction
-  export declare const serializeExtraction: (extraction: RawExtraction, sourcesHash: string) => string;
+  export declare const serializeExtraction: (compiled: Pick<CompilerResult, "extraction" | "schemaOptions" | "extensionDefinitions">, sourcesHash: string) => string;
 sha256Hex
   export declare const sha256Hex: (text: string) => Promise<string>;
 storeRefusal

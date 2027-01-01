@@ -460,8 +460,8 @@ export default async function extract(
   // ── graphql: vocabulary probe (no Q number, like the annotation probe) ──
   // Captures EVERY assertion whose predicate lives in the graphql: namespace,
   // unrecognized local names included — Pass 2 diagnoses those (A004) instead
-  // of extraction silently dropping them. Capture is mode-independent: the
-  // artifact must serve any projection mode at rebuild time. NamedNode and
+  // of extraction silently dropping them. Capture is mode-independent: one
+  // extraction serves every projection mode. NamedNode and
   // Literal objects are both kept, with their kind; a blank-node object has
   // no stable identity to serialize and is dropped. Rows are deduplicated
   // (RDF set semantics: one fact, however many files assert it) and sorted by
@@ -516,8 +516,8 @@ export default async function extract(
   // subject IRI itself when it IS a namespace, else subject + '#', else
   // subject + '/' (an ontology subject <…/ontology> declaring for
   // <…/ontology#>). Resolved here but NOT bound here: extraction is
-  // mode-independent (the artifact must serve any projection mode at rebuild
-  // time), and a declaration must not take effect under mode "auto", which
+  // mode-independent (one extraction serves every projection mode), and a
+  // declaration must not take effect under mode "auto", which
   // promises the annotations are never consulted. Pass 2 validates them and
   // binds them where the mode is known; all this map does below is DEFER the
   // synthetic-prefix warning for the namespaces whose answer may still be
@@ -741,7 +741,7 @@ export default async function extract(
   }
 
   // ── Annotation assertions (acceptanceCriteria/completionGuidance).
-  //    Extracted so the TBox schema is fully store-free at request time. ──
+  //    Extracted so that reading one asks nothing of the store. ──
   const annotations = new Map<string, Map<string, string>>();
   const annotationProps = [...propertyMap.values()]
     .filter((prop) => prop.kind === "annotation")

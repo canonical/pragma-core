@@ -48,12 +48,15 @@ Open `http://localhost:4000` and GraphiQL is talking to your ontology.
 
 ## What gets generated
 
-Everything below is the compiler's actual output for this input — regenerate it any time with `pragma graphql build`.
+Below are a small input and the schema that `compile` returns for it as `sdl`, shortened for reading.
 
 Given a small ontology and some data:
 
 ```turtle
-@prefix lib: <https://example.org/library/> .
+@prefix lib:  <https://example.org/library/> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
 lib:Work a owl:Class .
 lib:Book a owl:Class ; rdfs:subClassOf lib:Work .
@@ -79,7 +82,7 @@ lib:dune a lib:Book ;
 lib:herbert a lib:Author ; lib:name "Frank Herbert" .
 ```
 
-the compiler emits the following (fields lightly reordered for reading, Relay boilerplate and the TBox types elided — `pragma graphql build` regenerates the full file):
+the compiler emits the following. Fields are reordered for reading, and the comments beside them are this page's. Left out are the descriptions, the connection, edge and `PageInfo` types, and the types behind `ontologies`, `_meta.type`, `_meta.fields`, `_meta.slots` and `validation`; `sdl` holds the full text:
 
 ```graphql
 # ke-graphql · canonical SDL
@@ -104,6 +107,8 @@ type EntityMeta {          # every generic answer lives here, off the data surfa
   type: OntologyClass!
   field(name: String!): ClassProperty
   fields: [ClassProperty!]!
+  slots: EntitySlots!                    # the same eight questions, answered for every node
+  violations(severity: Severity): [ValidationResult!]  # null when the store does not validate itself
 }
 
 interface Work implements Node {
@@ -122,6 +127,14 @@ type Book implements Node & Work {
   inPrint: Boolean         # data stores "true" as a string — the resolver coerces
   authors(first: Int, after: String, last: Int, before: String): AuthorConnection!
   reviews: [Review!]!      # plain list — Review instances are blank nodes
+}
+
+type Film implements Node & Work {
+  uri: ID!
+  _meta: EntityMeta!
+  title: String
+  authors(first: Int, after: String, last: Int, before: String): AuthorConnection!
+  reviews: [Review!]!
 }
 
 type Author implements Node {
@@ -149,6 +162,8 @@ type Query {
   ontology(prefix: String!): Ontology
   ontologyClass(uri: String!): OntologyClass
   ontologyProperty(uri: String!): OntologyProperty
+  search(text: String!, first: Int, after: String, lang: String = "en"): NodeConnection!
+  validation: ValidationReport           # null when the store does not validate itself
 }
 ```
 
@@ -332,7 +347,7 @@ Every TBox list is a connection paged by `first` and `after` (`Ontology.classes`
 
 `slots.description` answers `{ text, mentions }`. `mentions` lists the nodes the text links to: Markdown inline links (`[words](target)`, `[words](<target>)`, images included) and autolinks (`<prefix:local>`), whose target, as written or percent-decoded, is an IRI `node(id:)` resolves or a compact name of the namespace inventory. Only the first 100 links are read; each node comes once, in the order of its first link; a bare IRI or a name in running prose is not a link, so no mention is guessed.
 
-This is what powers documentation UIs: "which fields *should* this entity have, which are required, what does good look like" — asked of the schema itself, in the same query as the data. The reflective surface reads the compiler's frozen IR, **not the store** — labels, definitions, cardinality, sub/superclasses, `isAbstract`, even `instanceCount` (a Pass 1 statistic) — so ontology browsing answers before the TTL finishes parsing, and it can't disagree with the schema's own shape because both came from the same compilation. The one exception is `OntologyClass.instances`: it hands back real entities, so it reaches the store through the same loaders as any data field and needs a live one.
+This is what powers documentation UIs: "which fields *should* this entity have, which are required, what does good look like" — asked of the schema itself, in the same query as the data. The reflective surface reads the compiler's frozen IR, **not the store** — definitions, cardinality, sub/superclasses, `isAbstract`, even `instanceCount` (a Pass 1 statistic) — so ontology browsing answers before the TTL finishes parsing, and it can't disagree with the schema's own shape because both came from the same compilation. Two things need a live store. A class's labels are read from it in every language, since the IR keeps one label per class: `OntologyClass.label` waits for them, and so does a class's `_meta` as a whole, whichever of its fields is asked. `OntologyClass.instances` hands back real entities, so it goes through the same loaders as any data field.
 
 ## Diagnostics
 
@@ -374,14 +389,19 @@ await compile(store, {
 });
 ```
 
-`compileFromExtraction(artifact, options)` takes the same options. The result carries the printed schema as `sdl`: write it to a file yourself where a tool such as relay-compiler reads one, and only when it is not empty, since a compile from an artifact prints none. A store does not change once it is made, so data that changed is a new store and, when its definitions changed, a new compile.
+`extensions`, `onRuntimeWarning`, `loaderCache` and `processCacheSize` are the run-time options (`RuntimeOptions`); the others shape the schema (`SchemaOptions`). `compileFromExtraction(artifact, options)` takes the run-time options only and reads the others from the artifact (see "Fast boot" below). The result carries the printed schema as `sdl`: write it to a file yourself where a tool such as relay-compiler reads one, and only when it is not empty, since a compile from an artifact prints none. A store does not change once it is made, so data that changed is a new store and, when its definitions changed, a new compile.
 
 ## Extensions
 
 Domain-specific computed fields stay out of the compiler and in your code. The object form covers scalar-typed fields; the **factory form** receives the generated types, for extension fields typed as them:
 
 ```typescript
-extensions: (types) => ({
+import { compile, type SchemaExtensionsInput } from "@canonical/ke-graphql";
+import { GraphQLList, GraphQLNonNull, GraphQLString } from "graphql";
+
+// `store`, `formatCitation`, `SearchHitType` and `searchIndex` are your own.
+
+const extensions: SchemaExtensionsInput = (types) => ({
   Book: {
     citation: {
       type: GraphQLString,
@@ -392,10 +412,12 @@ extensions: (types) => ({
     fullText: {
       type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(SearchHitType))),
       args: { query: { type: new GraphQLNonNull(GraphQLString) } },
-      resolve: (_s, args, ctx) => ctx.searchIndex.search(args.query),
+      resolve: (_source, args) => searchIndex.search(args.query),
     },
   },
-})
+});
+
+await compile(store, { extensions });
 ```
 
 Extensions are validated at composition: an unknown type name is `C001`, a clash with a generated field is `C002` — both fatal, both reported together. Extension resolvers receive the `CompilerContext` (the loaders, the name map, the store escape hatch) and may stash their own state on it.
@@ -405,6 +427,8 @@ Extensions are validated at composition: an unknown type name is `C001`, a clash
 ```typescript
 import { createGraphQLHandler } from "@canonical/ke-graphql/http";
 
+// `schema` and `createContext` come from `await compile(store)`. The complexity
+// rule and its `estimators`, `manifest`, `redact` and `metrics` are your own.
 const handler = createGraphQLHandler(schema, {
   context: (request) => createContext(store),   // fresh DataLoaders per request
   graphiql: true,            // GET + Accept: text/html → GraphiQL (dev default)
@@ -412,7 +436,7 @@ const handler = createGraphQLHandler(schema, {
   introspection: true,       // default: dev on, production off
   maxDepth: 12,              // built-in depth limit (default 20; 0 disables)
   validationRules: [         // add your own rules on top (e.g. cost analysis)
-    createComplexityRule({ maximumComplexity: 1000, estimators: [...] }),
+    createComplexityRule({ maximumComplexity: 1000, estimators }),
   ],
   persistedQueries: {        // strongest hardening: only build-time queries execute
     get: (hash) => manifest[hash] ?? null,
@@ -421,7 +445,7 @@ const handler = createGraphQLHandler(schema, {
   hideFieldSuggestions: true,   // no "Did you mean…?" schema enumeration (prod default)
   maskErrors: true,             // generic message for internal errors (prod default)
   formatError: (e) => redact(e),
-  onOperation: ({ operation, duration, errors }) => metrics.record(...),
+  onOperation: ({ operation, duration, errors }) => metrics.record({ operation, duration, errors }),
 });
 
 Bun.serve({ fetch: handler });   // or compose with other handlers by pathname
@@ -572,10 +596,30 @@ The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts
 
 Pass 1 (the SPARQL extraction) is the only part of compilation that needs the store — and its output is ~2 KiB of serializable JSON. Snapshot it at build time and every subsequent boot skips the store entirely:
 
-```bash
-pragma graphql build ./ontology.ttl "./data/**/*.ttl" \
-  --sdl schema.graphql --extraction extraction.json \
-  --prefix lib=https://example.org/library/
+```typescript
+// the build step: compile once from the store, write the two artifacts
+import { writeFileSync } from "node:fs";
+import { createStore } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
+import { compile, hashSources, serializeExtraction } from "@canonical/ke-graphql";
+
+const sources = readSources({
+  patterns: ["ontology.ttl", "data/**/*.ttl"],
+  cwd: import.meta.dirname,
+});
+const store = await createStore({
+  engine: await loadEngine(),
+  sources,
+  prefixes: { lib: "https://example.org/library/" },
+});
+const compiled = await compile(store, { provider: "library" });
+
+const contents = sources.map((source) => source.content);
+writeFileSync("schema.graphql", compiled.sdl);
+writeFileSync(
+  "extraction.json",
+  serializeExtraction(compiled, hashSources(contents)),
+);
 ```
 
 ```typescript
@@ -585,16 +629,25 @@ import { createStore } from "@canonical/ke";
 import { loadEngine } from "@canonical/ke/node";
 import { compileFromExtraction } from "@canonical/ke-graphql";
 
-const result = compileFromExtraction(artifactJson, { loaderCache: "process" });
-// The store is made meanwhile, and not awaited: TBox queries answer now,
-// data queries await the store.
+const result = compileFromExtraction(artifactJson);
+// The store is made meanwhile, and not awaited: TBox queries answer now, but
+// for a class's `label`, `_meta` and `instances`; those and data queries await
+// the store.
 const storeReady = loadEngine().then((engine) =>
   createStore({ engine, sources, prefixes }),
 );
 const ctx = result.createContext(storeReady);
 ```
 
-The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. Compare it with `hashSources(contents)` of the sources you load before booting from it (`deserializeExtraction(artifact).sourcesHash`): on a match boot from the artifact, on a mismatch call `compile(store)`. The check is the caller's: `compileFromExtraction` builds whatever artifact it is given. `pragma graphql check` runs the same compile with no outputs and fails on error diagnostics — the CI gate that puts ontology changes under the same discipline as code.
+Pass `serializeExtraction` the result of `compile`. It states the options that shaped the schema (`schemaOptions`), and the artifact holds every one of them with the value the compile used, a default included: a boot gives the schema that was built, and a later version of the library that changes a default boots the same schema from the artifact. `compileFromExtraction` takes run-time options only: the compiler refuses a schema option there, and one passed from untyped code is ignored.
+
+`extensions` hold functions, so an artifact cannot store them. It holds what they defined (`extensionDefinitions`), each as SDL prints it and under its schema coordinate: under `Type.field`, a field they added to a type of the schema, with its description, arguments, type and deprecation; under `Type`, a type they brought with them, which is one their fields refer to, directly or through another such type, and that the schema does not have without them. Every boot passes the extensions again: a boot that passes none, or some that define another field or type, or the same one differently, or the fields of a type in another order, throws instead of serving another schema, and the message lists each difference on lines of its own. What an SDL does not say is not compared: the resolver of a field, the other functions of a type (`resolveType`, `isTypeOf`, a scalar's `serialize` and `parseValue`), and the value behind the name of an enum member. A boot that passes the same definitions with other functions boots the same schema, and answers with what those functions return.
+
+The definitions are compared as text that `graphql` printed, so an artifact built with extensions is booted by the version of the library that built it. A release whose `graphql` prints a definition differently changes `ARTIFACT_VERSION`, and the artifact is then refused as one of another format and built again.
+
+The extraction itself does not depend on those options, so a parsed artifact (`SerializedExtraction`) boots another schema when you replace values in its `options`: the one that a compile of the same sources with the new options gives. Keep the options you do not replace (`{ ...artifact.options, validationReport: false }`), since an artifact that leaves one out is refused. A replacement that is `undefined` erases the value in that spread, and is refused in the same way: leave it out. To boot with other extensions, replace `extensionDefinitions` with what those define (`(await compile(store, { extensions })).extensionDefinitions`).
+
+The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. Compare it with `hashSources(contents)` of the sources you load before booting from it (`deserializeExtraction(artifact).sourcesHash`): on a match boot from the artifact, on a mismatch call `compile(store)`. The check is the caller's: `compileFromExtraction` builds whatever artifact it is given. `compile` throws a `CompilationError` on any error diagnostic, so running the build step in CI puts ontology changes under the same discipline as code.
 
 ## Performance
 
@@ -604,11 +657,11 @@ Measured by the committed benchmark (`bun run bench`, 250-entity graph):
 |---|---|
 | Schema boot from artifact (`compileFromExtraction`) | **~10 ms** — no store |
 | Live compile (Pass 1 + passes 2–7 + validate) | ~50–110 ms |
-| Detail page / `node()` with `loaderCache: "process"` | **~0.3 ms** |
-| Listing `first: 24` | **~0.7 ms** warm — pagination runs on the URI list; only the page hydrates |
-| TBox / ontology browsing | ~0.1 ms — store-free |
+| Detail page / `node()` with `loaderCache: "process"` | **~0.7 ms** |
+| Listing `first: 24` | **~0.6 ms** warm — pagination runs on the URI list; only the page hydrates |
+| TBox / ontology browsing | ~0.4 ms — store-free, but for a class's `label`, `_meta` and `instances` |
 
-`loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
+`loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. Only a context made over the store itself shares them: one made over a promise of a store (`createContext(storeReady)`) has caches of its own, whatever the option says, so pass the store once it is made. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
 
 The ladder to zero: a warm process answers in microseconds; Lambda-style containers pay one ~80 ms boot per container with the artifact; Cloudflare Workers (WASM precompiled at deploy, TTL in the bundle as text — see `examples/cloudflare-worker`) cold-start in ~25–60 ms; and with persisted queries in front of a CDN, responses are pure functions of *(hash, variables)* until the next deploy — cacheable to 0 ms. For fully static deployments, `extractStatic` removes the runtime altogether.
 
@@ -624,18 +677,24 @@ Consumers that never serve — static extraction in CI, SSR-only processes, test
 
 ## Migrating from 0.53
 
-The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is compiled from a store that exists. On Node, the package now declares the versions it is tested on, 24 and later (`engines` in its manifest); 0.53 declared none.
+The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is compiled from a store that exists. On Node, the package now declares the versions it runs on, 24 and later (`engines` in its manifest); 0.53 declared none.
 
 | Before | Now |
 |---|---|
 | `createSchemaPlugin(options)` in `plugins`, then `store.api<SchemaPluginApi>("ke-graphql")` | `await compile(store, options)` |
 | `SchemaPluginApi` | `CompilerResult`, which `compile()` and `compileFromExtraction()` return |
-| `SchemaPluginExtra.extraction` | `compileFromExtraction(artifact, options)`; comparing the artifact's `sourcesHash` with `hashSources()` of the sources is the caller's check |
+| `SchemaPluginExtra.extraction` | `compileFromExtraction(artifact, runtimeOptions)`; comparing the artifact's `sourcesHash` with `hashSources()` of the sources is the caller's check |
+| `serializeExtraction(extraction, sourcesHash)` | `serializeExtraction(compiled, sourcesHash)`, with the result of `compile` |
+| `compileFromExtraction(artifact, options)` with options that shape the schema | Pass those to `compile`, whose result `serializeExtraction` writes; `compileFromExtraction` takes `extensions`, `onRuntimeWarning`, `loaderCache` and `processCacheSize` |
+| `compileFromExtraction(artifact)` of a schema compiled with `extensions` | Pass the same `extensions`: a boot without them, or with a field they add or a type they bring defined differently, throws |
+| An artifact written by 0.53 | Build it again: it does not say which options shaped its schema, and it is refused |
 | The `sdlOutput` option | Write `result.sdl` to the file yourself |
 | `SchemaPluginOptions` | `CompileOptions` |
 | `CompilerContext.servedRun` | None: a store has one run, `store.validation` |
 | The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
 | `relayFormatAdapter(results)` | `adaptToRelayPayloads(result)`, which also takes a plain result; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
+| A function, or another value that is not plain data, inside `mappings`, `nonNullOverrides` or `standardVocabFields`, which `compile` ignored | Remove it: `compile` throws an `Error` that names the option |
+| A list typed `NonNullOverrides[string]` that code writes to | Declare the list as `string[]`: `NonNullOverrides` is `Record<string, readonly string[]>` |
 
 ## Development
 

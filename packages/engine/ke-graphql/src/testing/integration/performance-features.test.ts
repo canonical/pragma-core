@@ -63,7 +63,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
 
-    const artifact = serializeExtraction(live.extraction, hashSources(["x"]));
+    const artifact = serializeExtraction(live, hashSources(["x"]));
     const rebuilt = compileFromExtraction(artifact);
 
     // assumeValid skips printSchema — the SDL is a build-time artifact
@@ -84,7 +84,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const store = await boot(DS_REALISTIC_TTL);
     const live = await compile(store);
     const { extraction } = deserializeExtraction(
-      serializeExtraction(live.extraction, "0"),
+      serializeExtraction(live, "0"),
     );
     expect(extraction.functionals).toEqual(live.extraction.functionals);
     expect(extraction.instanceStats).toEqual(live.extraction.instanceStats);
@@ -100,14 +100,14 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // Guard against a vacuous pass: the fixture must actually carry rows.
     expect(live.extraction.graphqlAnnotations.length).toBeGreaterThan(0);
     const { extraction } = deserializeExtraction(
-      serializeExtraction(live.extraction, "0"),
+      serializeExtraction(live, "0"),
     );
     expect(extraction.graphqlAnnotations).toEqual(
       live.extraction.graphqlAnnotations,
     );
   });
 
-  it("defaults the deferred synthetic-prefix list for an older artifact", async () => {
+  it("defaults the deferred synthetic-prefix list to [] on a current-format artifact that omits it", async () => {
     const store = await boot(`${MINIMAL_TTL}
 <http://unreg.test/Widget> a <http://www.w3.org/2002/07/owl#Class> .
 <http://unreg.test/> <${GRAPHQL_TERMS.prefix}> "unr" .
@@ -117,7 +117,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     expect(live.extraction.deferredSyntheticNamespaces).toEqual([
       "http://unreg.test/",
     ]);
-    const artifact = JSON.parse(serializeExtraction(live.extraction, "0"));
+    const artifact = JSON.parse(serializeExtraction(live, "0"));
     expect(deserializeExtraction(artifact).extraction).toEqual(live.extraction);
     // Within the CURRENT format version, a missing field is simply absent and
     // defaults to the empty list.
@@ -145,7 +145,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // recompile.
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
-    const legacy = JSON.parse(serializeExtraction(live.extraction, "0"));
+    const legacy = JSON.parse(serializeExtraction(live, "0"));
     legacy.version = 1;
     delete legacy.deferredSyntheticNamespaces;
 
@@ -163,7 +163,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
     const { deferredSyntheticNamespaces: _dropped, ...bare } = live.extraction;
-    const serialized = serializeExtraction(bare, "0");
+    const serialized = serializeExtraction({ ...live, extraction: bare }, "0");
     expect(
       deserializeExtraction(serialized).extraction.deferredSyntheticNamespaces,
     ).toEqual([]);
@@ -178,11 +178,11 @@ describe("extraction artifact (DMMF-style boot)", () => {
   it("defaults graphqlAnnotations to [] on a current-format artifact that omits it", async () => {
     const store = await boot(MINIMAL_TTL);
     const live = await compile(store);
-    const artifact = JSON.parse(serializeExtraction(live.extraction, "0"));
+    const artifact = JSON.parse(serializeExtraction(live, "0"));
     // This is NOT a pre-vocabulary artifact and cannot be one: the preceding
     // case shows a real version 1 is refused outright, before any field
-    // defaulting runs. serializeExtraction stamps version 2, so what is built
-    // here is the CURRENT format missing an optional field — the shape a
+    // defaulting runs. serializeExtraction stamps the current version, so what
+    // is built here is the CURRENT format missing an optional field — the shape a
     // hand-assembled extraction takes — and absence must read as the empty
     // list. (Sources annotated after the artifact was built are a separate
     // case, and the caller's: it compares sourcesHash and recompiles.)
@@ -207,7 +207,7 @@ describe("extraction artifact (DMMF-style boot)", () => {
   it("carries the fingerprint of its sources, so a caller tells a fresh artifact from a stale one before it boots from it", async () => {
     const store = await boot(MINIMAL_TTL);
     const artifact = serializeExtraction(
-      (await compile(store)).extraction,
+      await compile(store),
       hashSources([MINIMAL_TTL]),
     );
 
@@ -301,6 +301,29 @@ describe("loaderCache: process", () => {
     result.clearLoaderCache();
     await run();
     expect(count()).toBeGreaterThan(afterFirst);
+  });
+
+  it("shares nothing between contexts made over a promise of the store", async () => {
+    const raw = await boot(MINIMAL_TTL);
+    const { store, count } = countingStore(raw);
+    const result = await compile(store, { loaderCache: "process" });
+    const storeReady = Promise.resolve(store);
+    const countQueries = async (over: Store | Promise<Store>) => {
+      const before = count();
+      const answer = await graphql({
+        schema: result.schema,
+        source: `{ thing(uri: "ex:widget") { name } }`,
+        contextValue: result.createContext(over),
+      });
+      expect(answer.errors).toBeUndefined();
+      return count() - before;
+    };
+
+    expect(await countQueries(storeReady)).toBeGreaterThan(0);
+    expect(await countQueries(storeReady)).toBeGreaterThan(0);
+    // Nor do they fill the caches that contexts over the store share.
+    expect(await countQueries(store)).toBeGreaterThan(0);
+    expect(await countQueries(store)).toBe(0);
   });
 
   it("request mode (default) re-queries per context", async () => {

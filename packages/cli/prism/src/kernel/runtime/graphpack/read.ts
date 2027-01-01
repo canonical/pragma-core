@@ -14,21 +14,16 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compileFromExtraction } from "@canonical/ke-graphql";
 import { BIN_NAME } from "../../../constants.js";
 import { callRecovery, PragmaError } from "../../error/index.js";
 import { BUILD_STORE_CALL } from "../../spec/call.js";
 import type { StoreSession } from "../types.js";
 import discardPackData from "./discardPackData.js";
+import loadPackSchema from "./loadPackSchema.js";
 import loadPackStore from "./loadPackStore.js";
 import { readManifest } from "./manifest.js";
 import { packIndexSchema } from "./schemas.js";
-import {
-  INDEX_FILE,
-  PACK_INDEX_VERSION,
-  type PackIndex,
-  SCHEMA_FILE,
-} from "./types.js";
+import { INDEX_FILE, PACK_INDEX_VERSION, type PackIndex } from "./types.js";
 
 /** STORE_UNAVAILABLE with the canonical `pragma sources update` recovery (CLI + MCP). */
 function packUnavailable(reason: string): PragmaError {
@@ -95,10 +90,12 @@ function readIndex(dir: string): PackIndex {
  * @returns The store session: store, schema, context factory, prefixes, index,
  *   and the pack's own manifest (its provenance, carried rather than re-read).
  * @throws PragmaError STORE_UNAVAILABLE when the pack is incomplete, its
- *   index is unreadable or written by a newer CLI, or its dump is missing,
- *   is not n-quads or is truncated.
+ *   index is unreadable or written by a newer CLI, its dump is missing, is
+ *   not n-quads or is truncated, or its schema is of another extraction
+ *   format than the engine reads.
  * @throws Error when the engine cannot make any store, whatever the dump
- *   holds (see `loadPackStore`).
+ *   holds (see `loadPackStore`), or when the schema is of the engine's own
+ *   format and does not compile (see `loadPackSchema`).
  * @note Impure — creates a store from the pack's n-quads dump, and removes a
  *   dump it refuses so the next build replaces the pack.
  */
@@ -114,13 +111,9 @@ export async function readPack(dir: string): Promise<StoreSession> {
   if ("refused" in loaded) throw packUnavailable(loaded.refused);
   const { store } = loaded;
 
-  // `loaderCache: "process"` shares the DataLoader caches across every context
-  // for this store's lifetime (the MCP p95 win) — sound because a store does
-  // not change once it is made.
-  const compiled = compileFromExtraction(
-    readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
-    { loaderCache: "process" },
-  );
+  const schema = loadPackSchema(dir);
+  if ("refused" in schema) throw packUnavailable(schema.refused);
+  const { compiled } = schema;
 
   // A pack built before the manifest recorded its triple count has no
   // count for `loadPackStore` to hold the store to. An empty store beside a

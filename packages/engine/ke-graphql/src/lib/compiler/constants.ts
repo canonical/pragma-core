@@ -80,17 +80,31 @@ export const XSD_PATTERN = `${XSD}pattern`;
  * a definitions graph every definition and shape row is read from that
  * graph alone. A v3 artifact has no blank group, and may hold definitions
  * the data stated.
+ *
+ * 5 — `options`, the options that shape the schema. A v4 artifact does not
+ * say which ones it was built with, so a boot that did not repeat them served
+ * another schema than the one that was built. Every option is stored with the
+ * value the compile used, a default included, so a change to a default changes
+ * no artifact that exists. `extensionDefinitions` holds what the compile's
+ * extensions defined, which those of a boot must define again.
+ *
+ * Those definitions are text that graphql printed, and a boot compares them
+ * with what its own graphql prints. A change of the pinned graphql version
+ * that prints any part of a definition differently (a description, a default
+ * value, a directive) is therefore a change of this format, and must move
+ * the version in the same release: an artifact built before it would
+ * otherwise be refused as if its extensions had changed.
  */
-export const ARTIFACT_VERSION = 4;
+export const ARTIFACT_VERSION = 5;
 
 // ---------------------------------------------------------------------------
 // Provenance — the seven-line contract block stamped onto the printed SDL:
 // a banner line, then one `# key: value` line each for graphql-schema-spec,
 // provider, mode, validated-store, revision, and prefixing.
 //
-// The values below are the DEFAULTS for the corresponding CompileOptions
-// fields; compose reads `options.x ?? DEFAULT_X` so an unconfigured build still
-// prints a complete, diffable header.
+// The values below are the DEFAULTS for the corresponding SchemaOptions
+// fields; resolveSchemaOptions applies them before the passes run, so an
+// unconfigured build still prints a complete, diffable header.
 // ---------------------------------------------------------------------------
 
 /**
@@ -102,10 +116,10 @@ export const ARTIFACT_VERSION = 4;
  */
 export const GRAPHQL_SCHEMA_SPEC = "1";
 
-/** Default projection mode (see CompileOptions.mode). */
+/** Default projection mode (see SchemaOptions.mode). */
 export const DEFAULT_MODE = "annotated";
 
-/** Default field-name prefixing policy (see CompileOptions.prefixing). */
+/** Default field-name prefixing policy (see SchemaOptions.prefixing). */
 export const DEFAULT_PREFIXING = "none";
 
 /** Provider identity stamped in the header when the consumer names none. */

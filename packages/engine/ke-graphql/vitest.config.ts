@@ -21,6 +21,7 @@ export default defineConfig({
       exclude: [
         "**/index.ts",
         "**/*.test.ts",
+        "**/*.test-d.ts",
         "**/*.d.ts",
         "**/types.ts",
         "**/constants.ts",

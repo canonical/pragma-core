@@ -111,8 +111,8 @@ interface LangArgs {
 /**
  * Get an annotation value on a property by the annotation property's local
  * name suffix. Annotation values live on PropertyNode (extracted in Pass 1)
- * — the TBox schema is fully store-free at request time. Matched by local
- * name so the convention works for any namespace's annotation properties.
+ * — so reading one asks nothing of the store. Matched by local name so the
+ * convention works for any namespace's annotation properties.
  */
 const getAnnotationValue = (
   property: PropertyNode,

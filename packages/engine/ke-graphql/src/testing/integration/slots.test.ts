@@ -785,7 +785,7 @@ ex:iUnlabelled a ex:Unlabelled .
 });
 
 describe("a store that never resolves", () => {
-  it("still answers the TBox's structure: only a class's labels wait for the store", async () => {
+  it("still answers the TBox's structure", async () => {
     const test = await createTestStore({ ttl: SLOTS_TTL, prefixes: PREFIXES });
     try {
       const result = await compile(test.store);
@@ -802,6 +802,32 @@ describe("a store that never resolves", () => {
         uri: `${EX}Block`,
         isAbstract: false,
       });
+    } finally {
+      test.cleanup();
+    }
+  });
+
+  it.each([
+    "label",
+    "_meta { curie }",
+    "_meta { definition }",
+    "_meta { type { uri } }",
+    "_meta { fields { name } }",
+    "instances(first: 1) { edges { node { uri } } }",
+  ])("leaves a class's `%s` waiting", async (selection) => {
+    const test = await createTestStore({ ttl: SLOTS_TTL, prefixes: PREFIXES });
+    try {
+      const result = await compile(test.store);
+      const answer = graphql({
+        schema: result.schema,
+        contextValue: result.createContext(new Promise<never>(() => {})),
+        source: `{ ontologyClass(uri: "ex:Block") { ${selection} } }`,
+      });
+      const raced = await Promise.race([
+        answer,
+        new Promise((resolve) => setTimeout(() => resolve("waiting"), 50)),
+      ]);
+      expect(raced).toBe("waiting");
     } finally {
       test.cleanup();
     }
