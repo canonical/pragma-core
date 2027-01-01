@@ -869,8 +869,20 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   const oxigraph = await loadOxigraph();
   const oxStore = new oxigraph.Store();
 
-  for (const source of sources) {
-    loadSource(oxStore, oxigraph.namedNode, source);
+  try {
+    for (const source of sources) {
+      loadSource(oxStore, oxigraph.namedNode, source);
+    }
+  } catch (error) {
+    // No store is returned to release this graph, so it is released here.
+    try {
+      release(oxStore);
+      /* v8 ignore next 4 -- only triggers when the engine itself has failed */
+    } catch {
+      // An engine that ran out of memory cannot free either: the error to
+      // report is the one that refused the source.
+    }
+    throw error;
   }
 
   const report = createReportGraph(oxStore);

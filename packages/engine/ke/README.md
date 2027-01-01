@@ -454,6 +454,8 @@ async function refresh(): Promise<void> {
 
 Releasing ends a store; it does not change it. A store is whole from the moment `createStore()` returns it until it is released, and a released store holds no other graph: `query()`, `validate()`, `describeShapes()`, `serialize()` and `size` throw an error that names the store as released and the member that was read (the three that return a promise reject with it). `prefixes`, `validationMode` and `validation` stay readable: they are plain frozen data made with the store, and they read no graph. Releasing a store twice does nothing the second time. Each member reads the graph in one synchronous step, so a release never interrupts a read: a read that began before it has finished, and one that begins after it throws.
 
+`createStore()` releases the graph itself when it throws, and so does `store.validate({ shapes })` for the store it loads the shapes into: only a store that was returned is the caller's to release.
+
 For the types, `Store` is a `Disposable`. TypeScript declares `Symbol.dispose` and `Disposable` in its `esnext.disposable` library, which `@types/node` includes: a project that has neither adds `"esnext.disposable"` to the `lib` of its `tsconfig.json`. Without it, TypeScript refuses `store[Symbol.dispose]()` and `using` where the project writes them, and refuses the declaration in ke's own types when the project checks them (`skipLibCheck: false`). TypeScript compiles `using` from version 5.2, and Node 24 runs it as written.
 
 ### A store that is only dropped

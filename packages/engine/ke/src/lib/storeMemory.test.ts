@@ -203,4 +203,20 @@ describe("A released store's memory", () => {
 
     expect(engineMemory() - settled).toBe(0);
   }, 60_000);
+
+  it("is taken by the next store when a source fails to load, with no collection", async () => {
+    // The last line is not N-Triples: the graph is loaded up to it, and
+    // createStore() returns no store that could be released.
+    const content = `${writeLargeGraph()}\nnot a triple`;
+    const failToMake = () =>
+      expect(
+        createStore({ sources: [{ content, format: "ntriples" }] }),
+      ).rejects.toThrow();
+    await failToMake();
+    const settled = engineMemory();
+
+    for (let i = 0; i < 30; i++) await failToMake();
+
+    expect(engineMemory() - settled).toBe(0);
+  }, 60_000);
 });
