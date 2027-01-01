@@ -528,10 +528,11 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 ## Development
 
 ```bash
-bun run demo     # GraphiQL on http://localhost:4000/graphql in under a second
-bun run test     # the fixture-suite tests, with coverage gates
-bun run check    # biome + tsc + webarchitect
-bun run bench    # the numbers in this README
+bun run demo            # GraphiQL on http://localhost:4000/graphql in under a second
+bun run test            # the fixture-suite tests, with coverage gates
+bun run check           # biome + tsc + webarchitect
+bun run bench           # the numbers in this README
+bun run record:surface  # re-records surface/ from the sources
 ```
 
 `bun run demo` boots `demo/server.ts` against `demo/graph.ttl` — the library
@@ -541,6 +542,16 @@ activity (sources, triple counts), the compiler diagnostics, and a ready-made
 above can be pasted straight in. The folder is type-checked and linted with
 the package but ships nowhere: it is excluded from the build and the npm
 tarball.
+
+`surface/` holds the recorded public surface: one text file for each entry of the `exports` map (`root.txt` for `@canonical/ke-graphql`, `http.txt`, `naming.txt`), listing every exported name with the text of its declarations. A name whose re-export or import carries `type` is listed as `type <name>`. A module exported as a namespace (`export * as ns`) is listed as its exports, each named `ns.<member>`. An entry cannot re-export from another package, whether one name or all of them (`export * from "<package>"`): a signature declared outside this package cannot be listed, so the test fails with an error that names the export or the module.
+
+`bun run test` compares the files of `surface/` with the declarations the compiler emits from the current sources. It fails when a file is absent, differs, or matches no entry, and it never writes one. When a change to the surface is intended, run `bun run record:surface` and commit the difference with the change, so that the review shows every name and signature that moved.
+
+`surface/unexported-types.txt` lists each declaration that an exported signature reaches and that no entry exports: the types it names, the `unique symbol` constants it uses as property keys, every export of a module it names whole (`typeof import("./x.js")`), and what those declarations name in turn. Each one has a line `<name> (<declaring file>) <- <entry>: <exported names that reach it>`, followed by the text of its declarations, so a change to its fields fails the test too. A caller can receive such a type but cannot name it. The recorded list is the state today; a new block in it fails the test like any other difference.
+
+`surface/augmentations.txt` lists each `declare module "…"` and `declare global` block of a declaration file that an entry loads. This package has none, so the file is empty.
+
+The check and the command are the scripts of `@canonical/ke`, in `../ke/scripts`, run on this package. They read the declarations through the compiler's programmatic entry points, which TypeScript 7 publishes only as `typescript/unstable/*`, so a compiler update can require a change to them.
 
 The intermediate representations (`RawExtraction`, `OntologyIR`, `MappedIR`) are exported public contracts, not internals — tooling can consume them the way Prisma generators consume the DMMF. They are pinned by the golden-SDL snapshot in the test suite, so changes to the emitted shape are caught.
 

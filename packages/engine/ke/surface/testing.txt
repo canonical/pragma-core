@@ -1,0 +1,47 @@
+COMPONENTS_TTL
+  export declare const COMPONENTS_TTL = "\n@prefix ds: <https://ds.canonical.com/> .\n\nds:button a ds:Component ;\n  ds:name \"Button\" ;\n  ds:tier ds:global .\n\nds:card a ds:Component ;\n  ds:name \"Card\" ;\n  ds:tier ds:global .\n\nds:tile a ds:Component ;\n  ds:name \"Tile\" ;\n  ds:tier ds:apps .\n";
+EMPTY_TTL
+  export declare const EMPTY_TTL = "";
+type GraphSource
+  export interface GraphSource {
+      ttl: string;
+      graph: string;
+  }
+MINIMAL_TTL
+  export declare const MINIMAL_TTL = "\n@prefix ex: <http://example.org/> .\nex:subject ex:predicate \"object\" .\n";
+MULTI_TYPE_TTL
+  export declare const MULTI_TYPE_TTL = "\n@prefix ex: <http://example.org/> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nex:resource1 ex:stringProp \"hello\" .\nex:resource1 ex:intProp \"42\"^^xsd:integer .\nex:resource1 ex:boolProp \"true\"^^xsd:boolean .\nex:resource1 ex:dateProp \"2025-01-01\"^^xsd:date .\nex:resource1 ex:uriProp ex:other .\n";
+ONTOLOGY_TTL
+  export declare const ONTOLOGY_TTL = "\n@prefix ds: <https://ds.canonical.com/> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n\nds:UIBlock a owl:Class ;\n  rdfs:label \"UI Block\" .\n\nds:Component a owl:Class ;\n  rdfs:subClassOf ds:UIBlock ;\n  rdfs:label \"Component\" .\n\nds:name a owl:DatatypeProperty ;\n  rdfs:domain ds:UIBlock ;\n  rdfs:label \"name\" .\n\nds:tier a owl:ObjectProperty ;\n  rdfs:domain ds:UIBlock ;\n  rdfs:label \"tier\" .\n";
+ORGANIZATIONS_TTL
+  export declare const ORGANIZATIONS_TTL = "\n@prefix schema: <http://schema.org/> .\n@prefix ex: <http://example.org/> .\n\nex:canonical a schema:Organization ;\n  schema:name \"Canonical\" ;\n  schema:employee ex:alice, ex:bob .\n\nex:acme a schema:Organization ;\n  schema:name \"ACME Corp\" ;\n  schema:employee ex:charlie .\n";
+PEOPLE_TTL
+  export declare const PEOPLE_TTL = "\n@prefix schema: <http://schema.org/> .\n@prefix ex: <http://example.org/> .\n\nex:alice a schema:Person ;\n  schema:name \"Alice\" ;\n  schema:age 30 ;\n  schema:email \"alice@example.org\" .\n\nex:bob a schema:Person ;\n  schema:name \"Bob\" ;\n  schema:age 25 ;\n  schema:knows ex:alice .\n\nex:charlie a schema:Person ;\n  schema:name \"Charlie\" ;\n  schema:age 35 ;\n  schema:knows ex:alice, ex:bob .\n";
+SHACL_PREFIXES
+  export declare const SHACL_PREFIXES = "\n@prefix ex: <http://example.org/> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\n";
+STANDARDS_TTL
+  export declare const STANDARDS_TTL = "\n@prefix cso: <http://pragma.canonical.com/codestandards#> .\n\ncso:react-folder a cso:CodeStandard ;\n  cso:name \"react/component/folder-structure\" ;\n  cso:description \"Components must follow the standard folder layout\" .\n\ncso:react-props a cso:CodeStandard ;\n  cso:name \"react/component/props\" ;\n  cso:description \"Props must extend the base HTML element type\" .\n";
+type TestStoreOptions
+  export interface TestStoreOptions {
+      ttl?: string | string[];
+      graphs?: GraphSource[];
+      prefixes?: PrefixMap;
+  }
+type TestStoreResult
+  export interface TestStoreResult {
+      store: Store;
+      tmpDir: string;
+      cleanup: () => void;
+  }
+createTestStore
+  export default function createTestStore(options?: TestStoreOptions): Promise<TestStoreResult>;
+expectAsk
+  export declare function expectAsk(result: QueryResult): AskResult;
+expectConstruct
+  export declare function expectConstruct(result: QueryResult): ConstructResult;
+expectSelect
+  export declare function expectSelect(result: QueryResult): SelectResult;
+registerMatchers
+  export declare function registerMatchers(): void;
+validateTurtle
+  export default function validateTurtle(ttl: string, options?: ValidateOptions): Promise<ValidationReport>;

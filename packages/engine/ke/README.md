@@ -495,6 +495,24 @@ The store lost what changed it after it was made: plugins, `reload` and the file
 
 ke uses Oxigraph compiled to WASM. This means the store runs anywhere JavaScript runs---Node, Bun, browsers---without native dependencies. The trade-off is a ~4MB WASM binary added to the bundle, and Oxigraph's SPARQL coverage, which implements SPARQL 1.1 Query but not SPARQL 1.1 Update (no INSERT/DELETE). A store does not change once it is made: different data is a different store.
 
+## Development
+
+```bash
+bun run test            # the tests, with coverage gates
+bun run check           # biome + tsc + webarchitect
+bun run record:surface  # re-records surface/ from the sources
+```
+
+`surface/` holds the recorded public surface: one text file for each entry of the `exports` map (`root.txt` for `@canonical/ke`, `http.txt`, `testing.txt`), listing every exported name with the text of its declarations. A name whose re-export or import carries `type` is listed as `type <name>`. A module exported as a namespace (`export * as ns`) is listed as its exports, each named `ns.<member>`. An entry cannot re-export from another package, whether one name or all of them (`export * from "<package>"`): a signature declared outside this package cannot be listed, so the test fails with an error that names the export or the module.
+
+`bun run test` compares the files of `surface/` with the declarations the compiler emits from the current sources. It fails when a file is absent, differs, or matches no entry, and it never writes one. When a change to the surface is intended, run `bun run record:surface` and commit the difference with the change, so that the review shows every name and signature that moved.
+
+`surface/unexported-types.txt` lists each declaration that an exported signature reaches and that no entry exports: the types it names, the `unique symbol` constants it uses as property keys, every export of a module it names whole (`typeof import("./x.js")`), and what those declarations name in turn. Each one has a line `<name> (<declaring file>) <- <entry>: <exported names that reach it>`, followed by the text of its declarations, so a change to its fields fails the test too. A caller can receive such a type but cannot name it. The recorded list is the state today; a new block in it fails the test like any other difference.
+
+`surface/augmentations.txt` lists each `declare module "…"` and `declare global` block of a declaration file that an entry loads, with the text of the block. Such a block changes types outside this package for whoever imports the entry: `@canonical/ke/testing` adds the signatures of its matchers to `vitest` this way.
+
+The scripts are in `scripts/`: `readPublicSurface.ts` reads the surface, `checkPublicSurface.ts` compares it, `recordPublicSurface.ts` writes it. They read the declarations through the compiler's programmatic entry points, which TypeScript 7 publishes only as `typescript/unstable/*`, so a compiler update can require a change to them. `@canonical/ke-graphql` runs the same scripts on itself.
+
 ## Licence
 
 LGPL-3.0

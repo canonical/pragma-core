@@ -1,0 +1,199 @@
+ClassRange (lib/shared/types.d.ts) <- .: RangeSpec
+  export interface ClassRange {
+      kind: "class";
+      uri: string;
+  }
+CompletedEntry (lib/execution/types.d.ts) <- .: IncrementalResults
+  export interface CompletedEntry {
+      id: string;
+      errors?: ReadonlyArray<unknown>;
+  }
+ExecuteLocalArgs (lib/execution/incremental.d.ts) <- .: executeLocal
+  export interface ExecuteLocalArgs {
+      schema: GraphQLSchema;
+      source: string;
+      document?: DocumentNode;
+      variableValues?: Record<string, unknown> | null;
+      contextValue: CompilerContext;
+      operationName?: string | null;
+  }
+ExtractStaticOptions (lib/execution/extractStatic.d.ts) <- .: extractStatic
+  export interface ExtractStaticOptions {
+      schema: GraphQLSchema;
+      mapped: MappedIR;
+      context: CompilerContext;
+      queries: StaticQuery[];
+  }
+FieldTypeSpec (lib/shared/types.d.ts) <- .: MappedField
+  export type FieldTypeSpec = {
+      kind: "scalar";
+      name: string;
+  } | {
+      kind: "type";
+      name: string;
+  } | {
+      kind: "union";
+      name: string;
+      members: readonly string[];
+  };
+GraphqlAnnotationRow (lib/shared/types.d.ts) <- .: RawExtraction
+  export type GraphqlAnnotationRow = readonly [
+      target: string,
+      term: string,
+      value: string,
+      kind: GraphqlAnnotationValueKind
+  ];
+GraphqlAnnotationValueKind (lib/shared/types.d.ts) <- .: RawExtraction
+  export type GraphqlAnnotationValueKind = "iri" | "literal";
+GraphqlClassOverlay (lib/shared/types.d.ts) <- .: OntologyIR
+  export interface GraphqlClassOverlay {
+      name?: string;
+      abstract?: boolean;
+      embeddable?: boolean;
+      expose?: boolean;
+      titleFrom?: string;
+      labelFrom?: string;
+      commentFrom?: string;
+      definitionFrom?: string;
+      locationFrom?: string;
+      parentFrom?: string;
+      statusFrom?: string;
+      versionFrom?: string;
+  }
+GraphqlOverlay (lib/shared/types.d.ts) <- .: OntologyIR
+  export interface GraphqlOverlay {
+      classes: ReadonlyMap<string, GraphqlClassOverlay>;
+      properties: ReadonlyMap<string, GraphqlPropertyOverlay>;
+      prefixes: ReadonlyMap<string, string>;
+  }
+GraphqlPropertyOverlay (lib/shared/types.d.ts) <- .: OntologyIR
+  export interface GraphqlPropertyOverlay {
+      name?: string;
+      singular?: boolean;
+      nonNull?: boolean;
+      inverse?: string;
+      searchable?: boolean;
+  }
+IncrementalEntry (lib/execution/types.d.ts) <- .: IncrementalResults
+  export interface IncrementalEntry {
+      id: string;
+      data?: Record<string, unknown> | null;
+      items?: ReadonlyArray<unknown>;
+      subPath?: ReadonlyArray<string | number>;
+      errors?: ReadonlyArray<unknown>;
+  }
+InitialIncrementalResult (lib/execution/types.d.ts) <- .: IncrementalResults
+  export interface InitialIncrementalResult extends ExecutionResult {
+      pending?: ReadonlyArray<PendingEntry>;
+      hasNext?: boolean;
+  }
+MappedUnion (lib/shared/types.d.ts) <- .: MappedIR
+  export interface MappedUnion {
+      name: string;
+      members: readonly string[];
+  }
+PendingEntry (lib/execution/types.d.ts) <- .: IncrementalResults
+  export interface PendingEntry {
+      id: string;
+      path: ReadonlyArray<string | number>;
+      label?: string;
+  }
+PropertyKind (lib/shared/types.d.ts) <- .: PropertyNode
+  export type PropertyKind = RawPropertyKind;
+RawClass (lib/shared/types.d.ts) <- .: RawExtraction
+  export interface RawClass {
+      uri: string;
+      label?: string;
+      definition?: string;
+      superclasses: string[];
+  }
+RawDatatype (lib/shared/types.d.ts) <- .: RawExtraction
+  export interface RawDatatype {
+      uri: string;
+      baseType?: string;
+      pattern?: string;
+      members?: string[];
+  }
+RawInverse (lib/shared/types.d.ts) <- .: RawExtraction
+  export interface RawInverse {
+      property: string;
+      inverse: string;
+  }
+RawProperty (lib/shared/types.d.ts) <- .: RawExtraction
+  export interface RawProperty {
+      uri: string;
+      label?: string;
+      definition?: string;
+      kind: RawPropertyKind;
+      domains: string[];
+      ranges: string[];
+  }
+RawPropertyKind (lib/shared/types.d.ts) <- .: PropertyNode, RawExtraction
+  export type RawPropertyKind = "object" | "datatype" | "annotation";
+RawShaclConstraint (lib/shared/types.d.ts) <- .: RawExtraction
+  export interface RawShaclConstraint {
+      targetClass: string;
+      property: string;
+      shape: string;
+      severity: string;
+      fromOr?: boolean;
+      minCount?: number;
+      maxCount?: number;
+      datatype?: string;
+      classes?: string[];
+      nodeKind?: string;
+      inValues?: string[];
+      pattern?: string;
+      minLength?: number;
+      maxLength?: number;
+      uniqueLang?: boolean;
+      names?: RawText[];
+      descriptions?: RawText[];
+      order?: number;
+      group?: string;
+      defaultValue?: string;
+  }
+RawShapeGroup (lib/shared/types.d.ts) <- .: RawExtraction
+  export interface RawShapeGroup {
+      uri: string;
+      labels: RawText[];
+      order?: number;
+  }
+RawText (lib/shared/types.d.ts) <- .: RawExtraction, ShapeSpec
+  export type RawText = readonly [value: string, language: string];
+RawUnion (lib/shared/types.d.ts) <- .: RawExtraction
+  export interface RawUnion {
+      uri?: string;
+      property?: string;
+      members: string[];
+  }
+ScalarRange (lib/shared/types.d.ts) <- .: RangeSpec
+  export interface ScalarRange {
+      kind: "scalar";
+      xsd: string;
+      graphqlScalar: "String" | "Boolean" | "Int" | "Float";
+      customDatatype?: string;
+      assumed?: boolean;
+  }
+Sortable (lib/resolver/types.d.ts) <- .: connectionFromPage, toConnection
+  export interface Sortable {
+      uri: string | null;
+  }
+SubsequentIncrementalResult (lib/execution/types.d.ts) <- .: IncrementalResults
+  export interface SubsequentIncrementalResult {
+      pending?: ReadonlyArray<PendingEntry>;
+      incremental?: ReadonlyArray<IncrementalEntry>;
+      completed?: ReadonlyArray<CompletedEntry>;
+      hasNext: boolean;
+  }
+UnionRange (lib/shared/types.d.ts) <- .: RangeSpec
+  export interface UnionRange {
+      kind: "union";
+      name?: string;
+      members: readonly string[];
+  }
+UnknownRange (lib/shared/types.d.ts) <- .: RangeSpec
+  export interface UnknownRange {
+      kind: "unknown";
+      raw: string;
+  }

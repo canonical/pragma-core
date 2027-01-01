@@ -1,0 +1,34 @@
+type GraphQLHandlerOptions
+  export interface GraphQLHandlerOptions {
+      graphiql?: boolean;
+      cors?: boolean;
+      maxQueryLength?: number;
+      maxBodyBytes?: number;
+      maxDepth?: number;
+      maxSearches?: number;
+      context: (request: Request) => CompilerContext | Promise<CompilerContext>;
+      validationRules?: ReadonlyArray<ValidationRule> | ((request: Request) => ReadonlyArray<ValidationRule>);
+      introspection?: boolean;
+      persistedQueries?: {
+          get(hash: string): string | null | Promise<string | null>;
+          allowArbitraryQueries?: boolean;
+      };
+      hideFieldSuggestions?: boolean;
+      formatError?: (error: GraphQLFormattedError) => GraphQLFormattedError;
+      maskErrors?: boolean;
+      onOperation?: (event: OperationEvent) => void;
+      incremental?: boolean;
+      incrementalFormat?: "graphql17" | "relay-legacy";
+      graphiqlHtml?: (endpoint: string) => string;
+  }
+type OperationEvent
+  export interface OperationEvent {
+      operation: string | null;
+      duration: number;
+      errors: ReadonlyArray<GraphQLFormattedError>;
+      persisted: boolean;
+  }
+createGraphQLHandler
+  export default function createGraphQLHandler(schema: GraphQLSchema, options: GraphQLHandlerOptions): (request: Request) => Promise<Response>;
+graphiqlHtml
+  export default function graphiqlHtml(endpoint: string): string;
