@@ -93,18 +93,36 @@ The artifact format version (a number); bump invalidates old artifacts.
 
 ### `executeLocal(args)`
 ```ts
-executeLocal(args: { schema, source: string, document?: DocumentNode, variableValues?, contextValue: CompilerContext, operationName? }): Promise<LocalExecutionResult>
+executeLocal(args: { schema, source: string, document?: DocumentNode, variableValues?, contextValue: CompilerContext, operationName?, abortSignal?: AbortSignal }): Promise<LocalExecutionResult>
 ```
 In-process execution (no HTTP). Plain documents return an `ExecutionResult`; `@defer`/`@stream` (or any incremental-capable schema) return `IncrementalResults`. Pass `document` to skip an internal parse.
 
-### `mergeIncremental(results)` / `isIncrementalResults(result)`
-Drain an `IncrementalResults` stream into one complete `{ data, errors }`; the type guard distinguishes a stream from a plain result.
+`abortSignal` cancels the execution. It is handed to graphql's executor, so the settlement is graphql's and depends on the moment of the abort; it is also remembered for the result, so that `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. Test `signal.aborted`, not the error class:
 
-### `relayFormatAdapter(results)`
+- aborted before graphql starts: the promise rejects with `signal.reason`, and no loader is called;
+- aborted while graphql executes: the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store;
+- aborted after the initial result of a deferred operation: graphql ends the stream. A `subsequentResults.next()` that is waiting, or called at once, rejects with `signal.reason`; one called later resolves as done, as at the end of a complete stream, so a caller that reads the stream itself tests `signal.aborted` when it ends; a stream nobody reads rejects nothing;
+- aborted after the last payload: nothing happens.
+
+The steps before graphql's executor are not cancelled: a syntax error, a validation error and the refusal of a store that enforces its shapes are answered as an errors result even when the signal is already aborted, and the wait for a lazy `Promise<Store>` lasts until that promise settles. Over a store that enforces its shapes and conforms, the deferred payloads are drained inside `executeLocal`, so an abort during the drain rejects its promise with `signal.reason`.
+
+### `mergeIncremental(results)` / `isIncrementalResults(result)`
+Drain an `IncrementalResults` stream into one complete `{ data, errors }`. It rejects with `signal.reason` when the `abortSignal` given to `executeLocal` aborts before the last payload was read. The type guard distinguishes a stream from a plain result.
+
+### `adaptToRelayPayloads(result)`
 ```ts
-relayFormatAdapter(results: IncrementalResults): AsyncGenerator<RelayLegacyPayload>
+adaptToRelayPayloads(result: LocalExecutionResult): AsyncGenerator<RelayLegacyPayload, void, void>
 ```
-Translate v17 incremental payloads to Relay's legacy `path`/`label`/`is_final` shape. **`@experimental`** — coupled to the graphql v17 payload format.
+Translate what `executeLocal` returns into the payloads Relay's network layer consumes.
+
+- A plain result yields exactly one payload: its `data` when it has one, its `errors` when it has some, its `extensions`, with `is_final` added. It has no `path`. The mark matters for a store that enforces its shapes, which answers a `@defer` operation in one plain result: Relay reads the deferred fragments out of that payload only when it is final. Relay then warns, in development, that the operation ran in non-streaming mode.
+- An incremental result yields several, in Relay's legacy `path`/`label`/`is_final` shape: the initial payload, then one payload for each deferred fragment or streamed item with its `path`, its `label` and its errors, and `extensions.is_final` on the last. **`@experimental`** — coupled to the graphql v17 payload format.
+
+The payloads are plain data. Each `GraphQLError` is yielded as the object its `toJSON()` returns (`message`, and `locations`, `path` and `extensions` when it has them), and an error that is not an instance is yielded as given; a payload therefore survives `structuredClone` and `postMessage` unchanged. What a custom resolver returns, and the `extensions` it gives an error, are yielded as they are: a function in one of them makes the payload impossible to clone.
+
+No payload is yielded after the `abortSignal` given to `executeLocal` aborts: the next read rejects with `signal.reason`, whether the payload was still to come from graphql or already translated, and whether the result is plain or incremental. An abort after the last payload changes nothing. The signal belongs to the object `executeLocal` returned; a copy of that object has none.
+
+The fetch function an application writes for Relay over `executeLocal` and this generator is [`examples/relay/createFetch.ts`](../examples/relay/createFetch.ts); the README shows it.
 
 ### `extractStatic(options)`
 ```ts
@@ -174,6 +192,13 @@ The `node(id:)` admission gate — prefix-map-free, so the same id resolves iden
 ## Types
 
 The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `CompileOptions`, `StoreRefusal`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
+
+Every type that an exported signature names is exported too, so a caller can name what it receives:
+
+- parts of the raw extraction: `RawClass`, `RawProperty`, `RawPropertyKind`, `RawDatatype`, `RawInverse`, `RawUnion`, `RawShaclConstraint`, `RawShapeGroup`, `RawText`, `GraphqlAnnotationRow`, `GraphqlAnnotationValueKind`;
+- parts of the ontology and mapped representations: `PropertyKind`, `GraphqlOverlay`, `GraphqlClassOverlay`, `GraphqlPropertyOverlay`, `ClassRange`, `ScalarRange`, `UnionRange`, `UnknownRange`, `MappedUnion`, `FieldTypeSpec`;
+- arguments: `ExecuteLocalArgs`, `ExtractStaticOptions`, `Sortable`;
+- parts of an incremental result: `InitialIncrementalResult`, `SubsequentIncrementalResult`, `PendingEntry`, `IncrementalEntry`, `CompletedEntry`.
 
 ---
 

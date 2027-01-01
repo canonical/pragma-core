@@ -432,7 +432,7 @@ GraphiQL's assets load as version-pinned UMD bundles from unpkg; air-gapped depl
 
 `incremental: true` on the compile adds the `@defer`/`@stream` directives (graphql v17 doesn't define them by default), and `incremental: true` on the handler streams deferred payloads as `multipart/mixed` to clients that accept it — everyone else gets a single, complete, drained-and-merged JSON response. Correctness can't be lost to a transport mismatch, only streaming.
 
-One ecosystem wrinkle this package absorbs for you: graphql v17 emits the 2023 incremental payload format (`pending`/`incremental`/`completed`), while Relay's network layer still consumes the legacy shape (`path`/`label` per payload, `is_final`). The `relayFormatAdapter` translates between them — used in-process for SSR and by the handler's `incrementalFormat: "relay-legacy"` option. This is also why `graphql` is **pinned exactly**: the adapter is coupled to the pinned version's payload format, and upgrades should be deliberate, snapshot-diffed events.
+One ecosystem wrinkle this package absorbs for you: graphql v17 emits the 2023 incremental payload format (`pending`/`incremental`/`completed`), while Relay's network layer still consumes the legacy shape (`path`/`label` per payload, `is_final`). `adaptToRelayPayloads` translates between them — used in-process for SSR and by the handler's `incrementalFormat: "relay-legacy"` option. It takes whatever `executeLocal` returns: a plain result yields exactly one payload, a deferred one several, and the last one is marked `is_final`. Its payloads are plain data: each `GraphQLError` is yielded as the object its `toJSON()` returns, so a payload survives `structuredClone` and `postMessage` unchanged, unless a resolver of your own put something that cannot be cloned, such as a function, in its value or in the `extensions` of its error. This is also why `graphql` is **pinned exactly**: the adapter is coupled to the pinned version's payload format, and upgrades should be deliberate, snapshot-diffed events.
 
 ## Executing without a server
 
@@ -464,6 +464,103 @@ const artifacts = await extractStatic({
   ],
 });
 ```
+
+### Cancelling an execution
+
+`executeLocal` takes an `abortSignal`, which cancels the execution and ends the reading of its result by `adaptToRelayPayloads` and `mergeIncremental`. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
+
+```typescript
+const controller = new AbortController();
+try {
+  const result = await executeLocal({
+    schema,
+    source,
+    contextValue: createContext(store),
+    abortSignal: controller.signal,
+  });
+  // use the result
+} catch (error) {
+  if (!controller.signal.aborted) {
+    throw error; // a failure, not a cancellation
+  }
+}
+```
+
+| The signal aborts | What the caller observes |
+|---|---|
+| before graphql starts | the promise rejects with `signal.reason` (by default a `DOMException` named `AbortError`); no loader is called |
+| while graphql executes | the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store |
+| after the initial result of a deferred operation | graphql ends the stream: a `subsequentResults.next()` that is waiting, or called at once, rejects with `signal.reason`; one called later resolves as done, as at the end of a complete stream; a stream nobody reads rejects nothing |
+| after the last payload | nothing |
+
+A caller that reads `subsequentResults` itself therefore tests `signal.aborted` when the stream ends: the end alone does not say that the stream is complete.
+
+What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
+
+`adaptToRelayPayloads` makes that test itself. Once the signal given to `executeLocal` aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. The signal belongs to the object `executeLocal` returned; a copy of that object has none. `mergeIncremental` rejects with `signal.reason` too when the signal aborts before the last payload was read, so it never answers a part of the data as the whole.
+
+### A fetch function for Relay
+
+This package ships no Relay code and does not depend on `relay-runtime`. The function that puts a compiled schema behind a Relay network is application code, a few lines over `executeLocal` and `adaptToRelayPayloads`:
+
+```typescript
+import {
+  adaptToRelayPayloads,
+  type CompilerContext,
+  executeLocal,
+} from "@canonical/ke-graphql";
+import type { GraphQLSchema } from "graphql";
+import {
+  type FetchFunction,
+  type GraphQLResponse,
+  Observable,
+} from "relay-runtime";
+
+/**
+ * The fetch function of a Relay network that executes each operation in this
+ * process, against a compiled schema. `createContext` is called once for each
+ * operation and returns its context, as `result.createContext(store)` does.
+ */
+export default function createFetch(
+  schema: GraphQLSchema,
+  createContext: () => CompilerContext,
+): FetchFunction {
+  return (request, variables) =>
+    Observable.create<GraphQLResponse>((sink) => {
+      const controller = new AbortController();
+      const run = async (): Promise<void> => {
+        if (request.text === null) {
+          // A persisted operation has an id and no text to execute.
+          throw new Error(`The operation ${request.name} has no text.`);
+        }
+        const result = await executeLocal({
+          schema,
+          source: request.text,
+          variableValues: variables,
+          contextValue: createContext(),
+          abortSignal: controller.signal,
+        });
+        for await (const payload of adaptToRelayPayloads(result)) {
+          // Relay's response type does not accept a payload as it is typed
+          // here: this cast is the application's statement that it does.
+          sink.next(payload as GraphQLResponse);
+        }
+        sink.complete();
+      };
+      run().catch((error: Error) => {
+        // An aborted execution rejects with one of several errors: test the
+        // signal, not the error class.
+        if (!controller.signal.aborted) {
+          sink.error(error);
+        }
+      });
+      // Relay calls this when it unsubscribes from the request.
+      return () => controller.abort();
+    });
+}
+```
+
+The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the execution, which ends the payloads with an error; the function tests `signal.aborted` before it reports one. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts. An operation compiled without its text (a persisted one) is reported as an error: resolve its text first if you persist operations.
 
 ## Fast boot: the extraction artifact
 
@@ -507,7 +604,7 @@ The ladder to zero: a warm process answers in microseconds; Lambda-style contain
 
 | Entry | Exports | Dependencies |
 |---|---|---|
-| `@canonical/ke-graphql` | `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`/`STORE_NOT_CONFORMING`, `extractStatic`, `mergeIncremental`, `relayFormatAdapter`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
+| `@canonical/ke-graphql` | `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`/`STORE_NOT_CONFORMING`, `extractStatic`, `mergeIncremental`, `adaptToRelayPayloads`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
 | `@canonical/ke-graphql/http` | `createGraphQLHandler`, `graphiqlHtml` | the root, plus platform-native fetch |
 | `@canonical/ke-graphql/naming` | `camelize`, `pluralize`, `pluralizeSingular`, `stripVerbPrefix` | none |
 
@@ -526,6 +623,7 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 | `SchemaPluginOptions` | `CompileOptions` |
 | `CompilerContext.servedRun` | None: a store has one run, `store.validation` |
 | The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
+| `relayFormatAdapter(results)` | `adaptToRelayPayloads(result)`, which also takes a plain result; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
 
 ## Development
 
@@ -545,11 +643,13 @@ above can be pasted straight in. The folder is type-checked and linted with
 the package but ships nowhere: it is excluded from the build and the npm
 tarball.
 
+`examples/relay/createFetch.ts` is type-checked and linted with the package in the same way. It imports `@canonical/ke-graphql` as an application does; `tsconfig.json` maps that name to `src/index.ts` so the example is checked against the sources, not against a build. `examples/relay/relay-runtime.d.ts` declares the names of `relay-runtime` it uses, because this package does not install Relay.
+
 `surface/` holds the recorded public surface: one text file for each entry of the `exports` map (`root.txt` for `@canonical/ke-graphql`, `http.txt`, `naming.txt`), listing every exported name with the text of its declarations. A name whose re-export or import carries `type` is listed as `type <name>`. A module exported as a namespace (`export * as ns`) is listed as its exports, each named `ns.<member>`. An entry cannot re-export from another package, whether one name or all of them (`export * from "<package>"`): a signature declared outside this package cannot be listed, so the test fails with an error that names the export or the module.
 
 `bun run test` compares the files of `surface/` with the declarations the compiler emits from the current sources. It fails when a file is absent, differs, or matches no entry, and it never writes one. When a change to the surface is intended, run `bun run record:surface` and commit the difference with the change, so that the review shows every name and signature that moved.
 
-`surface/unexported-types.txt` lists each declaration that an exported signature reaches and that no entry exports: the types it names, the `unique symbol` constants it uses as property keys, every export of a module it names whole (`typeof import("./x.js")`), and what those declarations name in turn. Each one has a line `<name> (<declaring file>) <- <entry>: <exported names that reach it>`, followed by the text of its declarations, so a change to its fields fails the test too. A caller can receive such a type but cannot name it. The recorded list is the state today; a new block in it fails the test like any other difference.
+`surface/unexported-types.txt` lists each declaration that an exported signature reaches and that no entry exports: the types it names, the `unique symbol` constants it uses as property keys, every export of a module it names whole (`typeof import("./x.js")`), and what those declarations name in turn. Each one has a line `<name> (<declaring file>) <- <entry>: <exported names that reach it>`, followed by the text of its declarations, so a change to its fields fails the test too. A caller can receive such a type but cannot name it. The root entry exports every type its signatures name, so the file is empty, and a test holds it empty: a signature that reaches a type no entry exports fails the test until the type is exported.
 
 `surface/augmentations.txt` lists each `declare module "…"` and `declare global` block of a declaration file that an entry loads. This package has none, so the file is empty.
 

@@ -1,0 +1,36 @@
+# ke-graphql behind Relay, without a server
+
+`createFetch.ts` is the fetch function an application writes to run Relay
+operations in the same process as the store: a page that holds its graph, a
+server render, a test. Nothing in `@canonical/ke-graphql` depends on Relay;
+the function is application code, and this copy is the documented example.
+
+```ts
+import { Environment, Network, RecordSource, Store } from "relay-runtime";
+import createFetch from "./createFetch.js";
+
+const { schema, createContext } = await compile(store, { incremental: true });
+const environment = new Environment({
+  network: Network.create(createFetch(schema, () => createContext(store))),
+  store: new Store(new RecordSource()),
+});
+```
+
+What it relies on:
+
+- `executeLocal` takes the signal Relay's unsubscription aborts. An aborted
+  execution rejects with one of several errors, so the function tests
+  `signal.aborted`, not the error class, before it reports an error.
+- `adaptToRelayPayloads` yields one payload for a plain operation and several
+  for a deferred one, as plain data, and none after the signal aborts.
+- Relay gives a persisted operation an id and no text. The function reports
+  such an operation as an error; an application that persists its operations
+  resolves the text first.
+- Relay's `GraphQLResponse` type does not accept a payload without a cast.
+  The cast is the application's.
+
+`relay-runtime.d.ts` declares the few names of `relay-runtime` the example
+uses, so that this package type-checks the example without installing Relay.
+An application installs `relay-runtime` and its types and does not need that
+file. The example is type-checked and linted with the package and ships
+nowhere: it is outside the build and the npm tarball.

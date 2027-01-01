@@ -6,9 +6,10 @@
 // - mergeIncremental: drain-and-merge fallback — folds every increment into
 //   one complete result (used by the handler for non-multipart clients and by
 //   Path B static extraction)
-// - relayFormatAdapter: translates v17's 2023 payload format
-//   (pending/id/incremental/completed) into Relay's legacy shape
-//   (path/label per payload, is_final extension)
+// - adaptToRelayPayloads: translates a plain result into one payload for
+//   Relay, and v17's 2023 payload format (pending/id/incremental/completed)
+//   into Relay's legacy shape (path/label per payload, is_final extension),
+//   as plain data
 // =============================================================================
 
 import {
@@ -16,6 +17,7 @@ import {
   type ExecutionResult,
   execute,
   experimentalExecuteIncrementally,
+  GraphQLError,
   type GraphQLSchema,
   parse,
   validate,
@@ -48,7 +50,29 @@ export interface ExecuteLocalArgs {
   variableValues?: Record<string, unknown> | null;
   contextValue: CompilerContext;
   operationName?: string | null;
+  /**
+   * Cancels the execution, and ends the reading of its result by
+   * `adaptToRelayPayloads` and `mergeIncremental`. `executeLocal` documents how an aborted call
+   * settles.
+   */
+  abortSignal?: AbortSignal;
 }
+
+// The signal each result of executeLocal was executed under, for the functions
+// that read the result afterwards. graphql ends the stream of an aborted
+// execution as it ends a complete one once its rejection was delivered, so the
+// stream alone does not tell a reader that it was cut short.
+const signalByResult = new WeakMap<LocalExecutionResult, AbortSignal>();
+
+const recordSignal = <Result extends LocalExecutionResult>(
+  result: Result,
+  signal: AbortSignal | undefined,
+): Result => {
+  if (signal) {
+    signalByResult.set(result, signal);
+  }
+  return result;
+};
 
 const usesIncrementalDirectives = (source: string): boolean =>
   source.includes("@defer") || source.includes("@stream");
@@ -72,10 +96,43 @@ const schemaCarriesIncrementalDirectives = (schema: GraphQLSchema): boolean =>
  * with one STORE_NOT_CONFORMING error and no data (the schema's resolvers
  * refuse too, for any other executor).
  *
+ * `abortSignal` cancels the execution and nothing before it. The signal is
+ * handed to graphql's executor, and remembered for the result, so that
+ * `adaptToRelayPayloads` and `mergeIncremental` stop when it aborts. How an
+ * aborted call settles depends on when the signal aborts, so a caller tests
+ * `signal.aborted`, not the error class:
+ *
+ * - already aborted when graphql starts: the promise rejects with
+ *   `signal.reason`, and no loader is called;
+ * - while graphql executes: the promise rejects with graphql's
+ *   `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`. Loader
+ *   calls that graphql had already reached may still follow and read the
+ *   store;
+ * - after the initial result of a deferred operation: graphql ends the
+ *   stream. A `subsequentResults.next()` that is waiting, or that is called
+ *   at once, rejects with `signal.reason`; one called later resolves as done,
+ *   as at the end of a complete stream. A caller that reads the stream itself
+ *   tests `signal.aborted` when it ends. A stream nobody reads rejects
+ *   nothing;
+ * - after the last payload: nothing happens.
+ *
+ * What runs before graphql's executor is not cancelled: a document that
+ * fails to parse or to validate, and a refused store, answer their errors
+ * result even when the signal is already aborted, and the wait for a lazy
+ * `Promise<Store>` lasts until that promise settles. Over a store that
+ * enforces its shapes the result is drained here, so an abort while the
+ * deferred payloads are produced rejects this promise with `signal.reason`.
+ *
  * @note Impure — resolvers read the store through the context's loaders
  * while the operation executes.
  */
 export const executeLocal = async (
+  args: ExecuteLocalArgs,
+): Promise<LocalExecutionResult> =>
+  recordSignal(await executeGated(args), args.abortSignal);
+
+/** `executeLocal`, before the signal is recorded for its result. */
+const executeGated = async (
   args: ExecuteLocalArgs,
 ): Promise<LocalExecutionResult> => {
   let document: DocumentNode;
@@ -103,6 +160,7 @@ export const executeLocal = async (
     variableValues: args.variableValues ?? undefined,
     contextValue: args.contextValue,
     operationName: args.operationName ?? undefined,
+    abortSignal: args.abortSignal,
   };
   const run = async (): Promise<LocalExecutionResult> =>
     usesIncrementalDirectives(args.source) ||
@@ -129,7 +187,7 @@ export const executeLocal = async (
   if (refusal) {
     return { errors: [refusalError(refusal, args.schema)] };
   }
-  const executed = await run();
+  const executed = recordSignal(await run(), args.abortSignal);
   return isIncrementalResults(executed)
     ? await mergeIncremental(executed)
     : executed;
@@ -156,11 +214,16 @@ const setAtPath = (
 /**
  * Drain every increment and fold it into one complete ExecutionResult.
  * Correctness-preserving fallback: streaming is lost, data is identical.
+ *
+ * Rejects with `signal.reason` when the `abortSignal` given to `executeLocal`
+ * aborts before the last payload was read, never answering a part of the data
+ * as the whole.
  */
 export const mergeIncremental = async (
   results: IncrementalResults,
 ): Promise<ExecutionResult> => {
   const { initialResult, subsequentResults } = results;
+  let complete = false;
   const data = (initialResult.data ?? null) as Record<string, unknown> | null;
   const errors: unknown[] = [...(initialResult.errors ?? [])];
   const pendingById = new Map<string, PendingEntry>();
@@ -169,6 +232,7 @@ export const mergeIncremental = async (
   }
 
   for await (const payload of subsequentResults) {
+    complete = !payload.hasNext;
     for (const pending of payload.pending ?? []) {
       pendingById.set(pending.id, pending);
     }
@@ -201,30 +265,92 @@ export const mergeIncremental = async (
     }
   }
 
+  if (!complete) {
+    signalByResult.get(results)?.throwIfAborted();
+  }
+
   return errors.length > 0
     ? ({ data, errors } as ExecutionResult)
     : ({ data } as ExecutionResult);
 };
 
+// A GraphQLError instance loses its locations, path and extensions when it is
+// cloned or posted to another thread: they are not own enumerable properties.
+// Its toJSON() is the plain object a response carries. Anything else (an
+// error already formatted) is yielded as it was given.
+const toPlainErrors = (errors: ReadonlyArray<unknown>): unknown[] =>
+  errors.map((error) =>
+    error instanceof GraphQLError ? error.toJSON() : error,
+  );
+
+// graphql groups streamed items, with the errors of all of them beside the
+// group, while Relay takes one payload per item. An error belongs to the item
+// whose list index its path names; one that names none of the group (a caller's
+// error formatter may drop the path) goes with the last item, so none is lost.
+const findItemIndex = (
+  error: unknown,
+  depth: number,
+  first: number,
+  last: number,
+): number => {
+  const { path } = error as { path?: ReadonlyArray<string | number> };
+  const index = path?.[depth];
+  return typeof index === "number" && index >= first && index <= last
+    ? index
+    : last;
+};
+
 /**
- * Translate graphql v17 incremental results into Relay's legacy payload
- * stream: the initial payload plain, then one payload per deferred fragment /
- * streamed item with path + label, and is_final on the last payload.
+ * Translate what `executeLocal` returns into the payloads Relay's network
+ * layer consumes (its legacy shape).
+ *
+ * A plain result yields exactly one payload: its `data` when it has one, its
+ * errors when it has some, its `extensions`, and no `path`. An incremental
+ * result yields several: the initial payload, then one payload per deferred
+ * fragment / streamed item with path + label and its errors. The last payload, and so the
+ * only one of a plain result, has `is_final` in its extensions.
+ *
+ * The payloads are plain data: each `GraphQLError` is yielded as the object
+ * its `toJSON()` returns, so a payload survives `structuredClone` and
+ * `postMessage` unchanged. What a custom resolver returns, and the
+ * `extensions` it gives an error, are yielded as they are: a function in one
+ * of them makes the payload impossible to clone.
+ *
+ * No payload is yielded after the `abortSignal` given to `executeLocal`
+ * aborts: the next read rejects with `signal.reason`, whether the payload it
+ * would have yielded was still to come from graphql or already here, and
+ * whether the result is plain or incremental. An abort after the last payload
+ * changes nothing. The signal belongs to the object `executeLocal` returned; a
+ * copy of that object has none.
  *
  * @experimental Coupled to graphql v17's 2023 incremental payload
  * format (pending/incremental/completed) — the reason `graphql` is pinned
  * exactly. May need adjustment when the payload shape changes.
  */
-export async function* relayFormatAdapter(
-  results: IncrementalResults,
+export async function* adaptToRelayPayloads(
+  result: LocalExecutionResult,
 ): AsyncGenerator<RelayLegacyPayload, void, void> {
+  const signal = signalByResult.get(result);
+  signal?.throwIfAborted();
+  if (!isIncrementalResults(result)) {
+    yield {
+      ...(result.data !== undefined ? { data: result.data } : {}),
+      ...(result.errors?.length
+        ? { errors: toPlainErrors(result.errors) }
+        : {}),
+      // Relay reads a deferred fragment out of this payload only when it is
+      // final: a store that enforces its shapes answers @defer in one result.
+      extensions: { ...result.extensions, is_final: true },
+    };
+    return;
+  }
   const pendingById = new Map<string, PendingEntry>();
   const streamCounters = new Map<string, number>();
   // @stream(initialCount: n): the first incremental item is list index n —
   // seed each stream counter from the length of the array already delivered
   // at the pending path in the initial result.
   const computeInitialIndex = (pending: PendingEntry): number => {
-    let cursor: unknown = results.initialResult.data ?? null;
+    let cursor: unknown = result.initialResult.data ?? null;
     for (const segment of pending.path) {
       if (cursor == null || typeof cursor !== "object") {
         return 0;
@@ -233,22 +359,19 @@ export async function* relayFormatAdapter(
     }
     return Array.isArray(cursor) ? cursor.length : 0;
   };
-  for (const pending of results.initialResult.pending ?? []) {
+  for (const pending of result.initialResult.pending ?? []) {
     pendingById.set(pending.id, pending);
   }
 
   yield {
-    data: (results.initialResult.data ?? null) as Record<
-      string,
-      unknown
-    > | null,
-    ...(results.initialResult.errors?.length
-      ? { errors: results.initialResult.errors }
+    data: (result.initialResult.data ?? null) as Record<string, unknown> | null,
+    ...(result.initialResult.errors?.length
+      ? { errors: toPlainErrors(result.initialResult.errors) }
       : {}),
   };
 
   const buffered: RelayLegacyPayload[] = [];
-  for await (const payload of results.subsequentResults) {
+  for await (const payload of result.subsequentResults) {
     for (const pending of payload.pending ?? []) {
       pendingById.set(pending.id, pending);
     }
@@ -262,17 +385,30 @@ export async function* relayFormatAdapter(
           data: entry.data ?? null,
           path: [...pending.path, ...(entry.subPath ?? [])],
           ...(pending.label ? { label: pending.label } : {}),
-          ...(entry.errors?.length ? { errors: entry.errors } : {}),
+          ...(entry.errors?.length
+            ? { errors: toPlainErrors(entry.errors) }
+            : {}),
         });
       }
-      for (const item of entry.items ?? []) {
-        const index =
-          streamCounters.get(entry.id) ?? computeInitialIndex(pending);
-        streamCounters.set(entry.id, index + 1);
+      const items = entry.items ?? [];
+      if (items.length === 0) {
+        continue;
+      }
+      const first =
+        streamCounters.get(entry.id) ?? computeInitialIndex(pending);
+      const last = first + items.length - 1;
+      streamCounters.set(entry.id, last + 1);
+      for (const [offset, item] of items.entries()) {
+        const index = first + offset;
+        const errors = (entry.errors ?? []).filter(
+          (error) =>
+            findItemIndex(error, pending.path.length, first, last) === index,
+        );
         buffered.push({
           data: item as Record<string, unknown>,
           path: [...pending.path, index],
           ...(pending.label ? { label: pending.label } : {}),
+          ...(errors.length > 0 ? { errors: toPlainErrors(errors) } : {}),
         });
       }
     }
@@ -285,7 +421,7 @@ export async function* relayFormatAdapter(
       const pending = pendingById.get(completed.id);
       buffered.push({
         data: null,
-        errors: completed.errors,
+        errors: toPlainErrors(completed.errors),
         ...(pending ? { path: pending.path } : {}),
         ...(pending?.label ? { label: pending.label } : {}),
       });
@@ -293,14 +429,17 @@ export async function* relayFormatAdapter(
     // Flush all but the last buffered payload; the final one needs is_final.
     if (payload.hasNext) {
       while (buffered.length > 0) {
+        signal?.throwIfAborted();
         yield buffered.shift() as RelayLegacyPayload;
       }
     }
   }
 
   while (buffered.length > 1) {
+    signal?.throwIfAborted();
     yield buffered.shift() as RelayLegacyPayload;
   }
+  signal?.throwIfAborted();
   const last = buffered.shift();
   if (last) {
     yield { ...last, extensions: { ...last.extensions, is_final: true } };

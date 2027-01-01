@@ -33,6 +33,14 @@ describe("the recorded public surface", { timeout: 60_000 }, () => {
     expect(await checkPublicSurface(packageDir)).toEqual([]);
   });
 
+  it("has no type that a caller receives and cannot name", () => {
+    const recorded = readFileSync(
+      join(packageDir, "surface", "unexported-types.txt"),
+      "utf8",
+    );
+    expect(recorded).toBe("");
+  });
+
   it("no longer matches when an export is removed, and is not rewritten", async () => {
     const barrel = join(copy, "src", "lib", "index.ts");
     const source = readFileSync(barrel, "utf8");
