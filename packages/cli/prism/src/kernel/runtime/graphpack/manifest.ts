@@ -94,8 +94,8 @@ export function readManifest(dir: string): Manifest | undefined {
 /** Whether a pack directory holds a complete pack: a valid manifest AND every
  * non-empty content artifact — the `data.nq` dump, the extracted `schema.json`,
  * the entity `index.json`, and the carried `stories.json`. The manifest alone is
- * not enough: an intact manifest beside a missing/truncated `data.nq` boots
- * EMPTY (a silent, then permanent, loss), and a torn or evicted
+ * not enough: an intact manifest beside a missing or emptied `data.nq` would be
+ * REUSED by `buildPack` and then refused at every boot, and a torn or evicted
  * `schema.json`/`index.json` (manifest + dump intact) would be REUSED by
  * `buildPack` and then fail at BOOT as an internal error. `stories.json` is
  * gated for the same reason and unconditionally: it is written even when empty
@@ -151,7 +151,7 @@ export function packArtifactsPresent(dir: string): boolean {
  * — a story a third party got wrong must not make the whole pack unreadable.
  *
  * `data.nq` and `schema.json` stay SIZE-gated on purpose. A truncated `data.nq`
- * is caught downstream by `readPack`'s A9 triple-count cross-check, which is
+ * is caught downstream by `loadPackStore`'s triple-count check, which is
  * stronger than any parse here; a corrupt `schema.json` still surfaces
  * unclassified, and that gap is pinned separately rather than absorbed into this
  * one — this is the fast path, and it parses only the artifact whose failure is

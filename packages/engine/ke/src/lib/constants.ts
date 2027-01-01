@@ -6,9 +6,8 @@
  * consumer reads it to take what describes classes and properties from the
  * definitions alone, whatever the data says about the same IRIs.
  *
- * A source is Turtle, N-Triples or RDF/XML, none of which can name a graph,
- * so a data file never writes into this graph: only a source the store's
- * configuration loads into it does, or a plugin through `ctx.load` (with
- * this `graph`) or `ctx.update`.
+ * A Turtle, N-Triples or RDF/XML source names no graph, so such a data file
+ * never writes into this graph: only a source the store's configuration
+ * loads into it does, or an N-Quads source whose statements name it.
  */
 export const DEFINITIONS_GRAPH = "urn:ke:definitions";

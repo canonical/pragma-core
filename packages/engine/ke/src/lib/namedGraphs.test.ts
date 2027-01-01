@@ -8,9 +8,7 @@ import {
 import { expectAsk, expectConstruct, expectSelect } from "../testing/index.js";
 import { registerMatchers } from "../testing/registerMatchers.js";
 import type { TestStoreResult } from "../testing/types.js";
-import definePlugin from "./definePlugin.js";
 import { sparql } from "./sparql.js";
-import type { ResolvedSource } from "./types.js";
 
 registerMatchers();
 
@@ -283,37 +281,29 @@ describe("Named graphs", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Plugin onLoad receives graph info
+  // Graph assignment
   // ---------------------------------------------------------------------------
 
-  describe("plugin onLoad receives graph info", () => {
-    it("onLoad source includes graph URI when assigned", async () => {
-      const loadedSources: ResolvedSource[] = [];
-      const plugin = definePlugin({
-        name: "graph-tracker",
-        onLoad(source) {
-          loadedSources.push(source);
-        },
-      });
-
+  describe("graph assignment", () => {
+    it("loads each source into the graph it names, and the others into no named graph", async () => {
       testResult = await createTestStore({
         ttl: ONTOLOGY_TTL,
         graphs: [
           { ttl: COMPONENTS_TTL, graph: "urn:test:components" },
           { ttl: STANDARDS_TTL, graph: "urn:test:standards" },
         ],
-        plugins: [plugin],
       });
 
-      // 3 sources total: ontology (default), components (named), standards (named)
-      expect(loadedSources).toHaveLength(3);
+      const graphs = expectSelect(
+        await testResult.store.query(
+          sparql`SELECT DISTINCT ?g WHERE { GRAPH ?g { ?s ?p ?o } } ORDER BY ?g`,
+        ),
+      );
 
-      // Default graph source has no graph property
-      expect(loadedSources[0].graph).toBeUndefined();
-
-      // Named graph sources carry their graph URI
-      expect(loadedSources[1].graph).toBe("urn:test:components");
-      expect(loadedSources[2].graph).toBe("urn:test:standards");
+      expect(graphs.bindings).toEqual([
+        { g: "urn:test:components" },
+        { g: "urn:test:standards" },
+      ]);
     });
   });
 });

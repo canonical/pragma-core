@@ -13,7 +13,7 @@
 // orchestrator.
 // =============================================================================
 
-import type { Store, ValidationReport } from "@canonical/ke";
+import type { Store } from "@canonical/ke";
 import type DataLoader from "dataloader";
 
 // ---------------------------------------------------------------------------
@@ -695,13 +695,6 @@ export interface CompilerContext {
   store: Store | Promise<Store>;
   /** Resolver-time warning channel (e.g. literal coercion failures). */
   warn: RuntimeWarningHandler;
-  /**
-   * The validation run the context was made under: recorded when it is made
-   * over a resolved store, else at its first use. Over a store that
-   * enforces its shapes, the context is refused once its store has a newer
-   * run, since its loaders hold the older graph.
-   */
-  servedRun?: { readonly run: ValidationReport | undefined };
   /** Extension state (search index, back-link index, …) — consumer-owned. */
   [key: string]: unknown;
 }
@@ -718,8 +711,8 @@ export type RuntimeWarningHandler = (warning: {
 // ---------------------------------------------------------------------------
 
 /**
- * The query surface the compiler needs. Satisfied by both ke's
- * PluginContext.query (compile time) and Store.query (request time).
+ * The query surface the compiler needs. Satisfied by ke's Store.query, at
+ * compile time and at request time.
  */
 export type QueryFn = (
   query: string,

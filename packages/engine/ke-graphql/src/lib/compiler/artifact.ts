@@ -4,9 +4,10 @@
 // store; rebuild the executable schema anywhere in milliseconds — no Oxigraph,
 // no TTL parse, no SPARQL.
 //
-// `sourcesHash` keeps the artifact honest: it fingerprints the TTL inputs
-// (FNV-1a 64 — staleness detection, not security), and consumers fall back
-// to a live compile when it no longer matches the loaded sources.
+// `sourcesHash` is how a caller tells a stale artifact: it fingerprints the
+// TTL inputs (FNV-1a 64 — staleness detection, not security). Nothing here
+// compares it. The caller checks it against `hashSources` of the sources it
+// loads and runs a live compile on a mismatch.
 // =============================================================================
 
 import type { RawExtraction } from "../shared/index.js";

@@ -91,33 +91,32 @@ async function compareReport(
  * expected report is read from the same parse as the data when the data is
  * the manifest itself, so the blank nodes both reports name are the same.
  *
- * @note Impure — reads the case files and creates Oxigraph stores.
+ * @note Impure — reads the case files, and creates Oxigraph stores that it
+ * releases.
  */
 export default async function runShaclCase(
   testCase: ShaclSuiteCase,
   profile: ShaclProfileName,
 ): Promise<ShaclCaseOutcome> {
-  const data = await loadTurtleFile(testCase.data);
-  const manifest =
+  using data = await loadTurtleFile(testCase.data);
+  // When the manifest is the data, the one store is released twice, and the
+  // second time does nothing.
+  using manifest =
     testCase.data === testCase.manifest
       ? data
       : await loadTurtleFile(testCase.manifest);
-  try {
-    const run = () =>
-      data.validate({
-        profile,
-        ...(testCase.shapes === testCase.data
-          ? {}
-          : { shapes: [readTurtleSource(testCase.shapes)] }),
-        ...(testCase.disallows.length > 0
-          ? { conformanceDisallows: testCase.disallows }
-          : {}),
-      });
-    return testCase.failure
-      ? await compareFailure(run)
-      : await compareReport(await readTurtleIndex(manifest), testCase, run);
-  } finally {
-    data.dispose();
-    if (manifest !== data) manifest.dispose();
-  }
+  const run = () =>
+    data.validate({
+      profile,
+      ...(testCase.shapes === testCase.data
+        ? {}
+        : { shapes: [readTurtleSource(testCase.shapes)] }),
+      ...(testCase.disallows.length > 0
+        ? { conformanceDisallows: testCase.disallows }
+        : {}),
+    });
+  // Awaited here: the stores are released when this block ends.
+  return testCase.failure
+    ? await compareFailure(run)
+    : await compareReport(await readTurtleIndex(manifest), testCase, run);
 }

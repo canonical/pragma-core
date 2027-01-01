@@ -1,4 +1,4 @@
-import type { SPARQL, Store, ValidationReport } from "@canonical/ke";
+import type { SPARQL, Store } from "@canonical/ke";
 import {
   createEntityLoader,
   createInverseLoader,
@@ -16,7 +16,7 @@ import type {
   QueryFn,
   RuntimeWarningHandler,
 } from "../shared/index.js";
-import type { ContextFactory, SchemaPluginOptions } from "./types.js";
+import type { CompileOptions, ContextFactory } from "./types.js";
 
 /**
  * Create the default runtime-warning handler: logs each distinct
@@ -39,15 +39,6 @@ const createDefaultWarningHandler = (): RuntimeWarningHandler => {
   };
 };
 
-/** The refusal a loader raises when the store reloaded under its context. */
-const reloadedError = () =>
-  refusalError({
-    reason: "reloaded",
-    message:
-      "The store reloaded after this operation began, so its answer could mix two graphs; send the operation again.",
-    violations: 0,
-  });
-
 /**
  * Create the CompilerContext factory for a compiled MappedIR: each call
  * produces a context with fresh DataLoaders ("request" mode) or loaders
@@ -59,16 +50,16 @@ const reloadedError = () =>
  */
 export default function createContextFactory(
   mapped: MappedIR,
-  options: SchemaPluginOptions,
+  options: CompileOptions,
 ): ContextFactory {
   // Process-lifetime loader caches (loaderCache "process"), bounded LRU
   // (hardening) so ID enumeration can't grow them without limit. They hold
-  // one graph: the one of the store's current validation run. A context
-  // made over a store with a newer run gets new caches, so nothing a
-  // previous graph filled them with is ever served again; over a store that
-  // enforces its shapes, the gate refuses a context of an older run. A lazy
-  // store (a Promise) gets request-scoped loaders: the run its context will
-  // serve is not known yet.
+  // one graph: the one of the store the latest context was made over. A
+  // store does not change once it is made, so the store itself names its
+  // graph. One schema may serve several stores: a context over another
+  // store gets new caches, so nothing one store's graph filled them with is
+  // served for another. A lazy store (a Promise) gets request-scoped
+  // loaders: the store its context will serve is not known yet.
   const cacheSize = options.processCacheSize ?? DEFAULT_PROCESS_CACHE_SIZE;
   const createCaches = () => ({
     entity: createBoundedCache<string, Promise<EntityValue | null>>(cacheSize),
@@ -77,13 +68,13 @@ export default function createContextFactory(
   });
   let current:
     | {
-        run: ValidationReport | undefined;
+        store: Store;
         caches: ReturnType<typeof createCaches>;
       }
     | undefined;
-  const cachesFor = (run: ValidationReport | undefined) => {
-    if (current === undefined || current.run !== run) {
-      current = { run, caches: createCaches() };
+  const cachesFor = (store: Store) => {
+    if (current === undefined || current.store !== store) {
+      current = { store, caches: createCaches() };
     }
     return current.caches;
   };
@@ -93,7 +84,7 @@ export default function createContextFactory(
       const resolved = store instanceof Promise ? undefined : store;
       const caches =
         options.loaderCache === "process" && resolved
-          ? cachesFor(resolved.validation)
+          ? cachesFor(resolved)
           : undefined;
       const context: CompilerContext = {
         // Replaced below: the loaders need the context they serve.
@@ -104,24 +95,11 @@ export default function createContextFactory(
         namespaces: mapped.namespaces,
         store,
         warn: options.onRuntimeWarning ?? createDefaultWarningHandler(),
-        ...(resolved ? { servedRun: { run: resolved.validation } } : {}),
       };
       // Lazy-store gate: ABox loaders await the store at query time; TBox
-      // resolvers read the frozen IR and never touch it. Over a store that
-      // enforces its shapes, every answer the store gives is checked to come
-      // from the graph the context serves: a reload swapped in between
-      // refuses instead of mixing two graphs into one answer.
-      const query: QueryFn = async (q) => {
-        const live = await Promise.resolve(store);
-        const result = await live.query(q as SPARQL<string>);
-        if (live.validationMode === "enforce") {
-          context.servedRun ??= { run: live.validation };
-          if (live.validation !== context.servedRun.run) {
-            throw reloadedError();
-          }
-        }
-        return result;
-      };
+      // resolvers read the frozen IR and never touch it.
+      const query: QueryFn = async (q) =>
+        (await Promise.resolve(store)).query(q as SPARQL<string>);
       // A store that enforces its shapes and cannot be served withholds its
       // data in one place: an entity still loads (its IRI and typename
       // identify a result's subject) but its triples refuse every read, and

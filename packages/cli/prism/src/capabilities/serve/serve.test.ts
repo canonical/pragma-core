@@ -8,12 +8,22 @@
  */
 
 import { spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
+import { compile } from "@canonical/ke-graphql";
 import { satisfiesContract } from "@canonical/prism-contract";
 import {
   CONFORMANCE_CORPUS,
@@ -32,6 +42,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROJECT_CONFIG_FILENAME } from "../../constants.js";
 import { PragmaError } from "../../kernel/error/index.js";
 import { bootRuntime } from "../../kernel/runtime/boot.js";
+import {
+  packIsComplete,
+  readManifest,
+} from "../../kernel/runtime/graphpack/manifest.js";
+import {
+  DATA_FILE,
+  DATA_FILE_SHA256,
+} from "../../kernel/runtime/graphpack/types.js";
+import writePackData from "../../kernel/runtime/graphpack/writePackData.js";
 import { resolvePackDir } from "../../kernel/runtime/loadSession.js";
 import { corpusToTurtle } from "../../testing/helpers/corpusTurtle.js";
 import { TEST_FLAGS } from "../../testing/helpers/projectCli.js";
@@ -348,15 +367,112 @@ describe("serve — the policy on the listening thread", () => {
 });
 
 describe("serve — the executor, on the example catalogue", () => {
+  let dir: string;
   let pack: OpenedPack;
   let execute: ReturnType<typeof createExecutor>;
 
   beforeAll(async () => {
-    pack = await openPack((await builtProject(CATALOGUE)).dir);
+    ({ dir } = await builtProject(CATALOGUE));
+    pack = await openPack(dir);
     execute = createExecutor(pack.schema, pack.context);
   }, 60_000);
 
-  afterAll(() => pack.store.dispose());
+  it("answers as a store made straight from the catalogue's files does", async () => {
+    const store = await createStore({
+      sources: [
+        { patterns: ["definitions/*.ttl"], graph: DEFINITIONS_GRAPH },
+        "data/*.ttl",
+      ],
+      cwd: CATALOGUE,
+      prefixes: { ...readManifest(dir)?.prefixes },
+    });
+    const compiled = await compile(store, { validationReport: false });
+    const direct = createExecutor(compiled.schema, () =>
+      compiled.createContext(store),
+    );
+    // A load gives every blank node a new label, so the quads are compared
+    // with the labels taken out.
+    const readLines = (nquads: string) =>
+      nquads
+        .split("\n")
+        .filter((line) => line !== "")
+        .map((line) => line.replace(/_:[0-9a-z]+/gi, "_:b"))
+        .sort();
+    const query = served(`{
+      products(first: 50) { edges { node { uri name sku releaseDate } } }
+      reviews(first: 50) { edges { node { uri } } }
+      ontologyClass(uri: "schema:Product") { uri instanceCount }
+    }`);
+
+    const fromPack = await execute(query);
+
+    expect(JSON.parse(fromPack.body).errors).toBeUndefined();
+    expect(JSON.parse(fromPack.body).data.products.edges).toHaveLength(15);
+    expect(fromPack.body).toBe((await direct(query)).body);
+    expect(readLines(pack.store.serialize())).toEqual(
+      readLines(store.serialize()),
+    );
+    expect(readLines(readFileSync(join(dir, DATA_FILE), "utf-8"))).toEqual(
+      readLines(store.serialize()),
+    );
+  });
+
+  it.each([
+    ["no longer matches", false],
+    ["matches", true],
+  ])(
+    "refuses a pack whose dump is not n-quads and %s its checksum, and discards the dump, so the next build replaces it",
+    async (_, matching) => {
+      const root = pkg({
+        "definitions/broken.ttl":
+          "<https://example.com/Broken> a <http://www.w3.org/2002/07/owl#Class> .",
+      });
+      const broken = await builtProject(root);
+      if (matching) writePackData(broken.dir, "NOT VALID NQUADS <<<>>>");
+      else
+        writeFileSync(join(broken.dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+      // The size gate cannot tell a ruined dump from a good one.
+      expect(packIsComplete(broken.dir)).toBe(true);
+
+      await expect(openPack(broken.dir)).rejects.toThrow(/corrupt data cache/);
+
+      expect(existsSync(join(broken.dir, DATA_FILE))).toBe(false);
+      expect(existsSync(join(broken.dir, DATA_FILE_SHA256))).toBe(false);
+      expect(packIsComplete(broken.dir)).toBe(false);
+
+      const rebuilt = await builtProject(root);
+      expect(rebuilt.dir).toBe(broken.dir);
+      const opened = await openPack(rebuilt.dir);
+      const answer = await createExecutor(
+        opened.schema,
+        opened.context,
+      )(served('{ ontologyClass(uri: "https://example.com/Broken") { uri } }'));
+      expect(JSON.parse(answer.body).errors).toBeUndefined();
+      expect(JSON.parse(answer.body).data.ontologyClass).not.toBeNull();
+    },
+    60_000,
+  );
+
+  it("refuses a pack whose dump holds fewer triples than were built, and discards the dump", async () => {
+    const truncated = await builtProject(
+      pkg({
+        "definitions/truncated.ttl":
+          "<https://example.com/Truncated> a <http://www.w3.org/2002/07/owl#Class> .\n<https://example.com/Other> a <http://www.w3.org/2002/07/owl#Class> .",
+      }),
+    );
+    const dataPath = join(truncated.dir, DATA_FILE);
+    const lines = readFileSync(dataPath, "utf-8")
+      .split("\n")
+      .filter((line) => line !== "");
+    writeFileSync(dataPath, `${lines.slice(0, -1).join("\n")}\n`);
+
+    await expect(openPack(truncated.dir)).rejects.toThrow(
+      `expected at least ${lines.length} triples, loaded ${lines.length - 1}`,
+    );
+
+    expect(existsSync(dataPath)).toBe(false);
+    expect(packIsComplete(truncated.dir)).toBe(false);
+  }, 60_000);
 
   it("serves a schema that satisfies the contract, every field answering", async () => {
     const answer = await conformanceOf(execute)(getIntrospectionQuery());
@@ -499,7 +615,6 @@ describe("serve — the conformance corpus", () => {
     const pack = await openPack(dir);
     const execute = createExecutor(pack.schema, pack.context);
     expect(await checkCorpusSlots(conformanceOf(execute))).toEqual([]);
-    pack.store.dispose();
   }, 60_000);
 });
 
@@ -873,6 +988,25 @@ describe("serve — over a socket", () => {
     child.kill("SIGINT");
     expect(await exit).toBe(0);
     expect(stderr).toMatch(/warning: listening on 0\.0\.0\.0.*docs\.internal/);
+  }, 60_000);
+
+  it("exits 3 with the build recovery when the pack's data is ruined, and serves after that build", async () => {
+    const root = pkg({
+      "definitions/ruined.ttl":
+        "<https://example.com/Ruined> a <http://www.w3.org/2002/07/owl#Class> .",
+    });
+    const { cwd, dir } = await builtProject(root);
+    writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+
+    const result = runCli(["serve", "--port", "0"], { cwd });
+
+    expect(result.exitCode).toBe(3);
+    expect(result.stderr).toContain("corrupt data cache");
+    expect(result.stderr).toContain("sources update");
+    // The recovery it names works: the build writes the data again.
+    const rebuilt = await builtProject(root);
+    expect(rebuilt.dir).toBe(dir);
+    await expect(openPack(dir)).resolves.toBeDefined();
   }, 60_000);
 
   it("exits 3 with the build recovery when the store is not built", () => {

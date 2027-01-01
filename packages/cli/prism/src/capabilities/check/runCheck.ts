@@ -113,7 +113,6 @@ export async function runCheck(runtime: PragmaRuntime): Promise<CheckData> {
       await checkShapes(session),
     ]);
   } finally {
-    session.store.dispose();
     if (contract.discard !== undefined) {
       rmSync(contract.discard, { recursive: true, force: true });
     }

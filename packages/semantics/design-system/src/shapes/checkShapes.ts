@@ -100,18 +100,14 @@ async function readTargets(
   shapes: SourceSpec[],
 ): Promise<SelectResult["termBindings"]> {
   const store = await createStore({ sources: shapes });
-  try {
-    const rows = (await store.query(
-      sparql`SELECT ?shape ?class ?property WHERE {
-        { ?shape <http://www.w3.org/ns/shacl#targetClass> ?class }
-        UNION
-        { ?shape <http://www.w3.org/ns/shacl#targetSubjectsOf> ?property }
-      }`,
-    )) as SelectResult;
-    return rows.termBindings;
-  } finally {
-    store.dispose();
-  }
+  const rows = (await store.query(
+    sparql`SELECT ?shape ?class ?property WHERE {
+      { ?shape <http://www.w3.org/ns/shacl#targetClass> ?class }
+      UNION
+      { ?shape <http://www.w3.org/ns/shacl#targetSubjectsOf> ?property }
+    }`,
+  )) as SelectResult;
+  return rows.termBindings;
 }
 
 /**
@@ -137,65 +133,61 @@ export async function checkShapes(
     );
   }
   const store = await createStore({ sources });
-  try {
-    // Only class targets count: a shape on the subjects of rdf:type also
-    // reaches the ontology's own terms, which are there with no data at all.
-    const classes = new Set(
-      targets.flatMap((row) => (row.class ? [row.class.value] : [])),
+  // Only class targets count: a shape on the subjects of rdf:type also
+  // reaches the ontology's own terms, which are there with no data at all.
+  const classes = new Set(
+    targets.flatMap((row) => (row.class ? [row.class.value] : [])),
+  );
+  const typed = (await store.query(
+    sparql`SELECT DISTINCT ?focus ?class WHERE {
+      ?focus a/<http://www.w3.org/2000/01/rdf-schema#subClassOf>* ?class
+    }`,
+  )) as SelectResult;
+  const focusNodes = new Set(
+    typed.termBindings
+      .filter((row) => classes.has(row.class.value))
+      .map((row) => row.focus.value),
+  ).size;
+  if (focusNodes < minimum.focusNodes) {
+    throw new Error(
+      `The graph holds ${focusNodes} node(s) the shapes target, fewer than the ${minimum.focusNodes} expected: is data/ missing or empty?`,
     );
-    const typed = (await store.query(
-      sparql`SELECT DISTINCT ?focus ?class WHERE {
-        ?focus a/<http://www.w3.org/2000/01/rdf-schema#subClassOf>* ?class
-      }`,
-    )) as SelectResult;
-    const focusNodes = new Set(
-      typed.termBindings
-        .filter((row) => classes.has(row.class.value))
-        .map((row) => row.focus.value),
-    ).size;
-    if (focusNodes < minimum.focusNodes) {
-      throw new Error(
-        `The graph holds ${focusNodes} node(s) the shapes target, fewer than the ${minimum.focusNodes} expected: is data/ missing or empty?`,
-      );
-    }
-    const report = await store.validate({ shapes });
-    const holders = new Map<string, string>();
-    const held = (await store.query(
-      sparql`SELECT ?holder ?property ?record WHERE { ?holder ?property ?record FILTER(isBlank(?record)) }`,
-    )) as SelectResult;
-    for (const row of held.termBindings) {
-      holders.set(
-        row.record.value,
-        `${compact(row.holder.value)} › ${localName(row.property.value)}`,
-      );
-    }
-    const name = (term: Term): string =>
-      term.termType === "BlankNode"
-        ? (holders.get(term.value) ?? `_:${term.value}`)
-        : compact(term.value);
-
-    const check: ShapeCheck = {
-      violations: [],
-      warnings: [],
-      nodeShapes,
-      focusNodes,
-    };
-    for (const result of report.results) {
-      const property = pathName(result.path);
-      const finding: ShapeFinding = {
-        thing: name(result.focus),
-        ...(property === undefined ? {} : { property }),
-        message: result.messages[0]?.value ?? result.component,
-        ...(result.value ? { value: name(result.value) } : {}),
-      };
-      (result.severity === VIOLATION ? check.violations : check.warnings).push(
-        finding,
-      );
-    }
-    return check;
-  } finally {
-    store.dispose();
   }
+  const report = await store.validate({ shapes });
+  const holders = new Map<string, string>();
+  const held = (await store.query(
+    sparql`SELECT ?holder ?property ?record WHERE { ?holder ?property ?record FILTER(isBlank(?record)) }`,
+  )) as SelectResult;
+  for (const row of held.termBindings) {
+    holders.set(
+      row.record.value,
+      `${compact(row.holder.value)} › ${localName(row.property.value)}`,
+    );
+  }
+  const name = (term: Term): string =>
+    term.termType === "BlankNode"
+      ? (holders.get(term.value) ?? `_:${term.value}`)
+      : compact(term.value);
+
+  const check: ShapeCheck = {
+    violations: [],
+    warnings: [],
+    nodeShapes,
+    focusNodes,
+  };
+  for (const result of report.results) {
+    const property = pathName(result.path);
+    const finding: ShapeFinding = {
+      thing: name(result.focus),
+      ...(property === undefined ? {} : { property }),
+      message: result.messages[0]?.value ?? result.component,
+      ...(result.value ? { value: name(result.value) } : {}),
+    };
+    (result.severity === VIOLATION ? check.violations : check.warnings).push(
+      finding,
+    );
+  }
+  return check;
 }
 
 /**

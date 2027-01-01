@@ -88,7 +88,7 @@ export const ARTIFACT_VERSION = 4;
 // a banner line, then one `# key: value` line each for graphql-schema-spec,
 // provider, mode, validated-store, revision, and prefixing.
 //
-// The values below are the DEFAULTS for the corresponding SchemaPluginOptions
+// The values below are the DEFAULTS for the corresponding CompileOptions
 // fields; compose reads `options.x ?? DEFAULT_X` so an unconfigured build still
 // prints a complete, diffable header.
 // ---------------------------------------------------------------------------
@@ -102,10 +102,10 @@ export const ARTIFACT_VERSION = 4;
  */
 export const GRAPHQL_SCHEMA_SPEC = "1";
 
-/** Default projection mode (see SchemaPluginOptions.mode). */
+/** Default projection mode (see CompileOptions.mode). */
 export const DEFAULT_MODE = "annotated";
 
-/** Default field-name prefixing policy (see SchemaPluginOptions.prefixing). */
+/** Default field-name prefixing policy (see CompileOptions.prefixing). */
 export const DEFAULT_PREFIXING = "none";
 
 /** Provider identity stamped in the header when the consumer names none. */

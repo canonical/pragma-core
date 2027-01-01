@@ -14,31 +14,19 @@ Exhaustive types ship in the `.d.ts`; this document is the callable surface grou
 
 ### `compile(source, options?)`
 ```ts
-compile(source: CompileSource, options?: SchemaPluginOptions): Promise<CompilerResult>
+compile(source: CompileSource, options?: CompileOptions): Promise<CompilerResult>
 ```
-Run the full pipeline against a store. `CompileSource` is `Pick<PluginContext, "query" | "describeShapes" | "prefixes">`: a ke `Store` and a plugin context both satisfy it. Pass 1 executes SPARQL through `source.query` and reads the SHACL shapes through `source.describeShapes()` — the knowledge engine is the one reader of SHACL. Throws `CompilationError` whenever the compile produces any error-severity diagnostic; warnings and infos surface in `result.diagnostics`. Most consumers use `createSchemaPlugin` instead and never call this directly.
+Run the full pipeline against a store. `CompileSource` is `Pick<Store, "query" | "describeShapes" | "prefixes">`: a ke `Store` satisfies it. Pass 1 executes SPARQL through `source.query` and reads the SHACL shapes through `source.describeShapes()` — the knowledge engine is the one reader of SHACL. Throws `CompilationError` whenever the compile produces any error-severity diagnostic; warnings and infos surface in `result.diagnostics`.
 
 ### `compileFromExtraction(artifact, options?, { assumeValid? }?)`
 ```ts
-compileFromExtraction(artifact: string | SerializedExtraction, options?: SchemaPluginOptions, opts?: { assumeValid?: boolean }): CompilerResult
+compileFromExtraction(artifact: string | SerializedExtraction, options?: CompileOptions, opts?: { assumeValid?: boolean }): CompilerResult
 ```
 Boot the schema from a precomputed extraction **without touching the store** (passes 2–7 only). `assumeValid` (default `true`) also skips `validateSchema`/SDL printing. Pair with `hashSources` to check freshness.
 
-### `createSchemaPlugin(options?)`
-```ts
-createSchemaPlugin(options?: SchemaPluginOptions & SchemaPluginExtra): Plugin<SchemaPluginApi>
-```
-The ke plugin. Compiles on `onReady`, recompiles on `onReload`, registers `SchemaPluginApi` under `"ke-graphql"`. `SchemaPluginExtra.extraction` boots from an artifact (path or parsed) when its `sourcesHash` matches the loaded TTL.
-
-```ts
-const graphql = createSchemaPlugin({ mappings: { "lib:authored": { graphqlName: "works" } } });
-const store = await createStore({ sources, prefixes, plugins: [graphql] });
-const { schema, createContext } = store.api<SchemaPluginApi>("ke-graphql")!;
-```
-
 ### `createContextFactory(mapped, options)`
 ```ts
-createContextFactory(mapped: MappedIR, options: SchemaPluginOptions): ContextFactory
+createContextFactory(mapped: MappedIR, options: CompileOptions): ContextFactory
 ```
 Build the per-request `CompilerContext` factory (fresh DataLoaders, or shared `"process"` caches). `factory(store)` → context; `factory.clearCache()` drops shared caches. Usually obtained as `result.createContext`.
 
@@ -61,12 +49,21 @@ Every schema carries `Query.validation: ValidationReport` and `EntityMeta.violat
 
 ### Result & key option shapes
 - **`CompilerResult`** — `{ schema, sdl, diagnostics, nameMap, mapped, extraction, createContext, clearLoaderCache }`. `extraction` is the Pass 1 output (`RawExtraction`) — the value `serializeExtraction` turns into a boot artifact.
-- **`SchemaPluginApi`** — `{ schema, diagnostics, nameMap, sdl, createContext, clearLoaderCache }` (the `store.api("ke-graphql")` surface).
-- **`SchemaPluginOptions`** — `mappings` (deprecated — prefer the `graphql:` annotations; a key shadowing an annotation wins with `A005`), `extensions`, `relay`, `incremental`, `sdlOutput`, `nonNullOverrides` (deprecated — prefer `graphql:nonNull`, OR-merged), `prefixing` (`"none"`|`"all"`), `mode` (`"auto"`|`"annotated"`|`"explicit"`), `provider`, `revision`, `standardVocabFields` (deprecated), `onRuntimeWarning`, `loaderCache` (`"request"`|`"process"`), `processCacheSize`.
+- **`CompileOptions`** — `mappings` (deprecated — prefer the `graphql:` annotations; a key shadowing an annotation wins with `A005`), `extensions`, `relay`, `incremental`, `nonNullOverrides` (deprecated — prefer `graphql:nonNull`, OR-merged), `prefixing` (`"none"`|`"all"`), `mode` (`"auto"`|`"annotated"`|`"explicit"`), `provider`, `revision`, `standardVocabFields` (deprecated), `onRuntimeWarning`, `validationReport` (default `true`; `false` leaves `Query.validation` and `EntityMeta.violations` out of the schema), `loaderCache` (`"request"`|`"process"`), `processCacheSize`.
 - **`FieldPrefixing`** — `"none"` (default) | `"all"`. `"all"` namespace-prefixes every generated field name (`lib:uri` → `libUri`). It always clears an `M005` — the structural names the compiler owns carry no prefix — but clears an `M001` only when the two colliding IRIs sit in **different** namespaces (`ex:name` + `ds:name` → `exName` + `dsName`). Same-namespace claimants take the same prefix and collide again (`ex:name` and `ex:hasName` both strip to `name`, both become `exName`), so that case still needs a `mappings` rename. An explicit `mappings[…].graphqlName` is never prefixed.
 - **`ProjectionMode`** — `"auto"` | `"annotated"` (default) | `"explicit"`, stamped into the SDL provenance header. `"auto"` never consults the `graphql:` annotation overlay (broken annotations still compile; `A006` notes ignored assertions). `"annotated"` binds the overlay per term over the heuristics. `"explicit"` projects only classes annotated `graphql:expose true` — everything else is skipped with the aggregated `A007`, a field whose range class is unexposed is omitted with `A008`, and an unexposed class's TBox `instances`/`instanceCount` answer empty/0 while the browser stays complete.
 - **`CustomMapping`** — `{ graphqlName?, singular?, abstract?, embeddable?, inverse?: { graphqlName } }`, keyed by IRI or prefixed name in `CustomMappings`. Deprecated as the primary transport: declare the same knobs as `graphql:` annotations on the ontology terms; a config key keeps working and wins per key (`A005`). The synthetic `inverse: { graphqlName }` form stays config-only.
 - **`GraphqlOverlay`** — the resolved `graphql:` annotation overlay on `OntologyIR.graphql`: `classes` (`name`, `abstract`, `embeddable`, `expose`, `titleFrom`/`labelFrom`/`commentFrom`/`definitionFrom`), `properties` (`name`, `singular`, `nonNull`, `inverse`, `searchable` — IR capture only), and the validated `prefixes` map.
+
+---
+
+## A store that enforces its shapes
+
+### `storeRefusal(store)`
+```ts
+storeRefusal(store: Store): StoreRefusal | undefined
+```
+Why a store made with `validation: "enforce"` is not served, or `undefined` when it is: its recorded run completed with no result at `sh:Violation`. A store in another mode is never refused. `StoreRefusal` is `{ reason, message, violations, details? }`, and `reason` is `"failed"` (the run could not complete) or `"violations"` (the run has a result at `sh:Violation`). The schema's own resolvers and `executeLocal` ask it for every operation that reads the store's data, and answer one error whose `extensions.code` is `STORE_NOT_CONFORMING`. A store that enforces its shapes always holds its run, which the `Store` type states: checking the mode is enough.
 
 ---
 
@@ -79,7 +76,7 @@ deserializeExtraction(artifact: string | SerializedExtraction): { extraction: Ra
 ```
 Codec for the boot artifact. `deserializeExtraction` throws if `version !== ARTIFACT_VERSION`, and `ARTIFACT_VERSION` is now **2**. There is therefore **no pre-vocabulary compatibility**: every real v1 artifact is refused outright with a regenerate instruction, before any field defaulting happens. **Regenerate v1 artifacts** — no migration is possible, because v1 folded the namespace→prefix map before the annotation overlay could bind and what was folded is exactly what would have to be recovered. The cost is one recompile.
 
-The `graphqlAnnotations` field is still optional on the wire, but that tolerance applies only **within v2**: a current-format object that omits it — an extraction assembled by hand rather than by `serializeExtraction` — deserializes the field as `[]` and boots. `sourcesHash` covers the rest, forcing a live recompile the moment the sources gain an annotation the artifact has not seen.
+The `graphqlAnnotations` field is still optional on the wire, but that tolerance applies only **within v2**: a current-format object that omits it — an extraction assembled by hand rather than by `serializeExtraction` — deserializes the field as `[]` and boots. An artifact older than its sources — one built before they gained an annotation, say — is not caught here: nothing in this package compares `sourcesHash`. The caller compares it with `hashSources` of the sources it loads and calls `compile(store)` on a mismatch.
 
 ### `hashSources(contents)`
 ```ts
@@ -176,7 +173,7 @@ The `node(id:)` admission gate — prefix-map-free, so the same id resolves iden
 
 ## Types
 
-The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `SchemaPluginApi`, `SchemaPluginOptions`, `SchemaPluginExtra`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
+The exported IR and value types: `RawExtraction`, `OntologyIR`, `MappedIR`, `ClassNode`, `PropertyNode`, `MappedType`, `MappedInterface`, `MappedField`, `RangeSpec`, `ShapeSpec`, `NameMap`, `NamespaceInfo`, `InstanceStats`, `EntityValue`, `TripleSet`, `TripleValue`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`, `PassResult`, `CompileSource`, `ResolverTemplate`, `RuntimeWarningHandler`, `CompilerContext`, `ContextFactory`, `CompilerResult`, `CompileOptions`, `StoreRefusal`, `CustomMapping`, `CustomMappings`, `NonNullOverrides`, `FieldPrefixing`, `ProjectionMode`, `SchemaExtensions`, `SchemaExtensionsInput`, `SerializedExtraction`, `Connection`, `ConnectionArgs`, `UriPage`, `IncrementalResults`, `LocalExecutionResult`, `RelayLegacyPayload`, `StaticQuery`.
 
 ---
 

@@ -573,10 +573,9 @@ async function isolateBadSource(
   const { createStore } = await import("@canonical/ke");
   for (const input of inputs) {
     try {
-      const store = await createStore({
+      await createStore({
         sources: [{ content: input.content, path: input.path }],
       });
-      store.dispose();
     } catch (error) {
       return {
         path: input.path,
@@ -604,10 +603,9 @@ async function collectBadSources(
   const bad: { path: string; message: string }[] = [];
   for (const input of inputs) {
     try {
-      const store = await createStore({
+      await createStore({
         sources: [{ content: input.content, path: input.path }],
       });
-      store.dispose();
     } catch (error) {
       bad.push({
         path: input.path,

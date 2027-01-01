@@ -1,7 +1,7 @@
 // =============================================================================
 // What a store that enforces its shapes can rely on, case by case: an
 // entity served as a type is an instance of it, whatever IRI the client or
-// the data names; no cache outlives the validation run it was filled under;
+// the data names; no cache outlives the store it was filled from;
 // any execution of the schema is gated, not only executeLocal; the schema
 // reads its definitions, texts included, from the definitions graph alone;
 // the validator reads the definitions' shapes as they state them; and the
@@ -26,14 +26,12 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CompilationError,
+  type CompileOptions,
   type CompilerResult,
   compile,
-  type SchemaPluginOptions,
 } from "../../lib/compiler/index.js";
-import createSchemaPlugin from "../../lib/createSchemaPlugin.js";
 import { executeLocal } from "../../lib/execution/index.js";
 import { storeRefusal } from "../../lib/gate/index.js";
-import type { SchemaPluginApi } from "../../lib/index.js";
 
 const HEAD = `
 @prefix ex: <http://example.org/> .
@@ -69,12 +67,11 @@ afterEach(() => {
   cleanups = [];
 });
 
-/** A store over a file the test rewrites. */
+/** A store over a definitions file and a data file. */
 const fileStore = async (
   ttl: string,
   options: {
     validation?: ValidationMode;
-    plugin?: SchemaPluginOptions;
     /** Data apart from the definitions (`ttl` goes to the definitions graph). */
     data?: string;
   } = {},
@@ -87,13 +84,11 @@ const fileStore = async (
   const store = await createStore({
     sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }, dataFile],
     validation: options.validation ?? "enforce",
-    plugins: options.plugin ? [createSchemaPlugin(options.plugin)] : [],
   });
   cleanups.push(() => {
-    store.dispose();
     rmSync(dir, { recursive: true, force: true });
   });
-  return { store, write: (content: string) => writeFileSync(file, content) };
+  return { store };
 };
 
 /** The printed type of `Type.field`. */
@@ -184,7 +179,7 @@ describe("an entity served as a type is an instance of it", () => {
   });
 });
 
-describe("no cache outlives the run it was filled under", () => {
+describe("no cache outlives the store it was filled from", () => {
   const FIRST = `${ONTOLOGY}
     ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
     ex:o1 a ex:Owner ; ex:oname "one" .`;
@@ -194,63 +189,24 @@ describe("no cache outlives the run it was filled under", () => {
   const LOOKUP =
     '{ thing(uri: "http://example.org/t") { uri owner { uri oname } } }';
 
-  it("serves the new graph from the plugin's result with process caches after a clean reload", async () => {
-    const { store, write } = await fileStore(FIRST, {
-      plugin: { loaderCache: "process" },
-    });
-    const result = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
-    expect((await run(result, store, LOOKUP)).errors).toBeUndefined();
-    write(SECOND);
-    await store.reload({ force: true });
-    expect(await run(result, store, LOOKUP)).toEqual({
-      data: {
-        thing: {
-          uri: "http://example.org/t",
-          owner: { uri: "http://example.org/o2", oname: "two" },
-        },
-      },
-    });
-  });
-
-  it("serves the new graph from a result compiled before a reload, with process caches", async () => {
-    const { store, write } = await fileStore(FIRST);
-    const result = await compile(store, { loaderCache: "process" });
-    expect((await run(result, store, LOOKUP)).errors).toBeUndefined();
-    write(SECOND);
-    await store.reload({ force: true });
-    // The caches filled under the first run are not used under the second.
-    expect((await run(result, store, LOOKUP)).data).toMatchObject({
-      thing: { owner: { oname: "two" } },
-    });
-  });
-
-  it("serves one schema to two stores, each from its own run", async () => {
-    const a = await fileStore(FIRST);
-    const b = await fileStore(FIRST);
-    const result = await compile(a.store);
-    for (const { store } of [a, b, a, b]) {
-      expect((await run(result, store, LOOKUP)).errors).toBeUndefined();
-    }
-  });
-
-  it("refuses a context made before a reload and used after it", async () => {
-    const { store, write } = await fileStore(FIRST, {
-      plugin: { loaderCache: "process" },
-    });
-    const result = store.api<SchemaPluginApi>("ke-graphql") as SchemaPluginApi;
-    const context = result.createContext(store);
-    write(SECOND);
-    await store.reload({ force: true });
-    const answer = (await executeLocal({
-      schema: result.schema,
-      source: LOOKUP,
-      contextValue: context,
-    })) as ExecutionResult;
-    expect(answer.errors?.[0]?.extensions).toMatchObject({
-      code: "STORE_NOT_CONFORMING",
-      reason: "reloaded",
-    });
-  });
+  it.each(["enforce", "report", "off"] as const)(
+    "serves one schema to two stores with process caches, each from its own graph (validation %s)",
+    async (validation) => {
+      const a = await fileStore(FIRST, { validation });
+      const b = await fileStore(SECOND, { validation });
+      const result = await compile(a.store, { loaderCache: "process" });
+      for (const [store, oname] of [
+        [a.store, "one"],
+        [b.store, "two"],
+        [a.store, "one"],
+        [b.store, "two"],
+      ] as const) {
+        expect((await run(result, store, LOOKUP)).data).toMatchObject({
+          thing: { owner: { oname } },
+        });
+      }
+    },
+  );
 });
 
 describe("any execution of the schema is gated", () => {
@@ -342,11 +298,7 @@ describe("the schema reads class and property texts from the definitions", () =>
           ],
           validation,
         });
-        try {
-          return (await compile(store)).sdl;
-        } finally {
-          store.dispose();
-        }
+        return (await compile(store)).sdl;
       };
       const alone = await compileFrom(false);
       expect(alone).toContain("The owner's name.");
@@ -364,7 +316,6 @@ describe("the schema reads class and property texts from the definitions", () =>
         { content: `${HEAD}\nex:Owner rdfs:label "Data label"@en .` },
       ],
     });
-    cleanups.push(() => store.dispose());
     const result = await compile(store);
     const answer = await graphql({
       schema: result.schema,
@@ -403,11 +354,7 @@ describe("data never changes the schema of a store with a definitions graph", ()
           ],
           validation,
         });
-        try {
-          return await compile(store);
-        } finally {
-          store.dispose();
-        }
+        return await compile(store);
       };
       const clean = await compileWith([]);
       let seed = 7;
@@ -482,7 +429,7 @@ describe("the refusal leaks nothing the report would withhold", () => {
     ex:t a ex:Thing ; ex:name "secret-value-t" ; ex:owner ex:o1 .
     ex:o1 a ex:Owner .`;
 
-  it.each<[string, SchemaPluginOptions, boolean]>([
+  it.each<[string, CompileOptions, boolean]>([
     ["by default", {}, true],
     ["with validationReport: false", { validationReport: false }, false],
     ["under mode explicit", { mode: "explicit" }, false],

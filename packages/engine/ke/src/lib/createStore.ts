@@ -2,33 +2,30 @@
 // @canonical/ke — Store creation and implementation
 //
 // This is the core of ke. The `createStore()` function is the sole entry point.
-// It boots an Oxigraph WASM triple store, loads RDF sources, wires
-// up plugins and prefixes, and returns a Store interface.
+// It boots an Oxigraph WASM triple store, loads RDF sources into it,
+// validates the graph when the configuration asks for it, and returns a
+// Store type.
 //
 // Architecture:
-//   createStore(config) → [load Oxigraph WASM] → [resolve sources] → [parse TTL]
-//     → [run onLoad plugins] → [run onReady plugins] → [write cache] → KeStore
+//   createStore(config) → [load Oxigraph WASM] → [resolve sources] → [parse]
+//     → [validate] → KeStore
+//
+// A store is whole when createStore() returns it: nothing loads into it,
+// replaces its graph or hooks into its queries afterwards. Different data is
+// a different store.
 //
 // The KeStore class wraps the Oxigraph Store with:
 //   - Automatic prefix expansion (PREFIX declarations prepended to queries)
-//   - Plugin hooks (onLoad, onReady, onQuery, onResult, onReload, onDispose)
 //   - Query result parsing into discriminated union types
 //   - Named graph support via use_default_graph_as_union
-//   - N-Quads cache for fast subsequent boots
-//   - Plugin API exposure via store.api()
+//   - Its validation run, kept as data and as a graph
+//   - Its quads as N-Quads text, which another store loads as a source
+//   - Its release, which frees the graph's memory and ends the store
 // =============================================================================
 
-import { createHash, randomUUID } from "node:crypto";
-import {
-  existsSync,
-  globSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, extname, resolve } from "node:path";
+import { existsSync, globSync, readFileSync } from "node:fs";
+import { extname, resolve } from "node:path";
+import freezeDeep from "./freezeDeep.js";
 import {
   createReportTriples,
   describeShapes,
@@ -44,13 +41,10 @@ import type {
   DescribeShapesOptions,
   InferQueryResult,
   InlineSource,
-  Plugin,
-  PluginContext,
   PrefixMap,
   Quad,
   QueryResult,
-  ReloadOptions,
-  ResolvedSource,
+  RdfFormat,
   SelectResult,
   ShapesDescription,
   SourceConfig,
@@ -58,11 +52,12 @@ import type {
   SPARQL,
   Store,
   StoreConfig,
+  StoreMembers,
+  StoreValidation,
   Term,
   TermBinding,
   Triple,
   ValidateOptions,
-  ValidationMode,
   ValidationReport,
 } from "./types.js";
 
@@ -86,11 +81,10 @@ type Oxigraph = typeof import("oxigraph");
 // Oxigraph uses MIME types internally; we expose friendlier names in the API.
 // ---------------------------------------------------------------------------
 
-type RdfFormat = "turtle" | "ntriples" | "rdfxml";
-
 const FORMAT_MIME: Record<RdfFormat, string> = {
   turtle: "text/turtle",
   ntriples: "application/n-triples",
+  nquads: "application/n-quads",
   rdfxml: "application/rdf+xml",
 };
 
@@ -104,12 +98,15 @@ function toMimeType(format: RdfFormat): string {
  * Defaults to Turtle (.ttl) for unknown extensions — Turtle is the most
  * common format in the design system data.
  */
-function inferFormat(filePath: string): "turtle" | "ntriples" | "rdfxml" {
+function inferFormat(filePath: string): RdfFormat {
   const ext = extname(filePath).toLowerCase();
   switch (ext) {
     case ".nt":
     case ".ntriples":
       return "ntriples";
+    case ".nq":
+    case ".nquads":
+      return "nquads";
     case ".rdf":
     case ".xml":
     case ".rdfxml":
@@ -130,9 +127,27 @@ function inferFormat(filePath: string): "turtle" | "ntriples" | "rdfxml" {
 // file content as a string, ready to be parsed by Oxigraph.
 // ---------------------------------------------------------------------------
 
-/** Inline sources carry their content directly — no glob/file resolution. */
+/** A source after glob resolution and file reading, ready for Oxigraph to parse. */
+interface ResolvedSource {
+  /** What an error calls the source: its file, or an inline source's `path`. */
+  label: string;
+  /** Named graph the source is loaded into, if specified. */
+  graph?: string;
+  /** Detected or specified RDF format. */
+  format: RdfFormat;
+  /** The raw content (Turtle, N-Triples, N-Quads or RDF/XML as a string). */
+  content: string;
+  /** Whether the caller vouches for the content: its terms are not checked. */
+  trusted?: boolean;
+}
+
+/**
+ * Inline sources carry their content directly — no glob/file resolution.
+ * The content decides, not the key: the types let a file source state
+ * `content: undefined`, and it is still a file source.
+ */
 function isInlineSource(spec: SourceSpec): spec is InlineSource {
-  return typeof spec !== "string" && "content" in spec;
+  return typeof spec !== "string" && typeof spec.content === "string";
 }
 
 /** Convert a path/glob SourceSpec to a normalized SourceConfig. */
@@ -180,19 +195,21 @@ function resolveGlobsSync(patterns: string[], cwd: string): string[] {
  */
 function resolveSources(specs: SourceSpec[], cwd: string): ResolvedSource[] {
   const resolved: ResolvedSource[] = [];
-  let inlineIndex = 0;
 
   for (const spec of specs) {
     assertNotValidationGraph(
       typeof spec === "string" ? undefined : spec.graph,
-      `the source ${isInlineSource(spec) ? (spec.path ?? "inline") : normalizeSource(spec).patterns.join(", ")}`,
+      isInlineSource(spec)
+        ? (spec.path ?? "inline")
+        : normalizeSource(spec).patterns.join(", "),
     );
     if (isInlineSource(spec)) {
       resolved.push({
-        path: spec.path ?? `inline:${inlineIndex++}`,
+        label: spec.path ?? "inline",
         graph: spec.graph,
         format: spec.format ?? "turtle",
         content: spec.content,
+        trusted: spec.trusted,
       });
       continue;
     }
@@ -204,7 +221,7 @@ function resolveSources(specs: SourceSpec[], cwd: string): ResolvedSource[] {
       const content = readFileSync(filePath, "utf-8");
 
       resolved.push({
-        path: filePath,
+        label: filePath,
         graph: config.graph,
         format,
         content,
@@ -229,8 +246,8 @@ function resolveSources(specs: SourceSpec[], cwd: string): ResolvedSource[] {
 // - Array of Quad (objects with .subject) → CONSTRUCT or DESCRIBE query
 // - string → when results_format is specified (we don't use this)
 //
-// parseRawResult() is used by both KeStore.query() and PluginContext.query()
-// to avoid duplicating the detection + conversion logic.
+// parseRawResult() serves both KeStore.query() and the SELECT runner the
+// validator reads the store through.
 // ---------------------------------------------------------------------------
 
 /**
@@ -351,7 +368,7 @@ function expandPrefixes(queryStr: string, prefixes: PrefixMap): string {
  * been read into a plain value. Oxigraph frees an object it handed out
  * only when a finalizer runs, which waits for a turn of the event loop:
  * the thousands of terms a validation run reads would otherwise pile up
- * across back-to-back reloads.
+ * when stores are made back to back.
  *
  * @note Impure — the term must not be read again.
  */
@@ -390,30 +407,26 @@ function toTerm(term: OxTerm): Term {
     return { termType: "BlankNode", value: term.value };
   }
   if (term.termType === "Literal") {
-    const literal: Term = { termType: "Literal", value: term.value };
     // Every Oxigraph literal has a datatype, read as a new term.
     const datatypeTerm = (term as { datatype: OxNamedNode }).datatype;
     const datatype = datatypeTerm.value;
     freeTerm(datatypeTerm);
-    // xsd:string, rdf:langString and rdf:dirLangString are implied by the
-    // language/direction tags — omit them to keep the term canonical.
-    if (
-      datatype &&
+    const language = (term as { language?: string }).language;
+    const direction = (term as { direction?: "ltr" | "rtl" }).direction;
+    return {
+      termType: "Literal",
+      value: term.value,
+      // xsd:string, rdf:langString and rdf:dirLangString are implied by the
+      // language/direction tags — omit them to keep the term canonical.
+      ...(datatype &&
       datatype !== XSD_STRING &&
       datatype !== RDF_LANG_STRING &&
       datatype !== RDF_DIR_LANG_STRING
-    ) {
-      literal.datatype = datatype;
-    }
-    const language = (term as { language?: string }).language;
-    if (language) {
-      literal.language = language;
-    }
-    const direction = (term as { direction?: string }).direction;
-    if (direction) {
-      literal.direction = direction as "ltr" | "rtl";
-    }
-    return literal;
+        ? { datatype }
+        : {}),
+      ...(language ? { language } : {}),
+      ...(direction ? { direction } : {}),
+    };
   }
   // The remaining case is NamedNode. Variable / DefaultGraph / quoted-triple
   // terms do not occur in SELECT bindings or CONSTRUCT subject/predicate/object,
@@ -428,13 +441,14 @@ function toTerm(term: OxTerm): Term {
 // validation graph included, so a query reads results beside the data
 // whether or not it names the graph, at no cost to any other query.
 //
-// No validation run ever sees the report. A recorded run (boot, reload,
-// the cache path of reload) validates a graph that holds no report yet. A run by hand, store.validate(), takes the report's quads out
-// and puts the same quads back around the validation, which is
-// synchronous: no other code, and so no query, runs between the two, so
-// nothing can observe the missing report. The engine only ever removes
-// triples it wrote in the validation graph, and a source may not load
-// into it.
+// No validation run ever sees the report. The recorded run, at creation,
+// validates a graph that holds no report yet. A run by hand,
+// store.validate(), takes the report's quads out and puts the same quads
+// back around the validation, which is synchronous: no other code, and so
+// no query, runs between the two, so nothing can observe the missing
+// report. Serializing leaves the report out the same way. The engine only
+// ever removes triples it wrote in the validation graph, and a source may
+// not load into it.
 // ---------------------------------------------------------------------------
 
 /** The validation graph of a store, as the engine wrote it. */
@@ -530,7 +544,10 @@ function createReportGraph(oxStore: OxStore): ReportGraph {
 }
 
 /**
- * Release a graph's memory (Oxigraph's WebAssembly store is not collected).
+ * Release a graph's memory at once. Left alone, Oxigraph frees a store's
+ * WebAssembly memory only when the store has been collected and a finalizer
+ * runs, which waits for a turn of the event loop and for a collection that
+ * some versions of Node never make.
  *
  * @note Impure — frees the store; it must not be read again.
  */
@@ -538,88 +555,30 @@ function release(graph: OxStore): void {
   (graph as unknown as { free(): void }).free();
 }
 
+/** Create the error for a member that reads the graph of a released store. */
+function createReleasedError(member: string): Error {
+  return new Error(
+    `ke: cannot read ${member} of a released store: store[Symbol.dispose]() or the end of its \`using\` block freed its graph. Make a new store with createStore(), and release a store only when nothing reads it any more`,
+  );
+}
+
 /**
- * Refuse a source that would load into the validation graph, which belongs
- * to the engine.
+ * Create the error for a source that would write into the validation graph,
+ * which belongs to the engine.
+ */
+function createValidationGraphError(label: string): Error {
+  return new Error(
+    `ke: the source ${label} cannot load into ${VALIDATION_GRAPH}: that graph holds the store's validation report`,
+  );
+}
+
+/**
+ * Refuse a source configured to load into the validation graph.
  *
  * @throws When the graph is the validation graph.
  */
 function assertNotValidationGraph(graph: string | undefined, label: string) {
-  if (graph === VALIDATION_GRAPH) {
-    throw new Error(
-      `ke: ${label} cannot load into ${VALIDATION_GRAPH}: that graph holds the store's validation report`,
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Plugin context
-//
-// A PluginContext is a privileged handle given to plugin lifecycle hooks.
-// It wraps the Oxigraph store and exposes query + controlled write access
-// without exposing reload/dispose (which would cause infinite loops).
-//
-// The context's query() does NOT run onQuery/onResult hooks — plugin queries
-// bypass other plugins to avoid surprising cross-talk.
-// ---------------------------------------------------------------------------
-
-/**
- * Create a PluginContext over the graph `graph()` names: the store's
- * current graph, or a graph a reload is building until it is swapped in;
- * a context never reads a graph the store has released.
- * Used by onLoad, onReady, onReload, onQuery, and onResult hooks.
- */
-function createPluginContext(
-  graph: () => OxStore,
-  oxNamedNode: (value: string) => OxNamedNode,
-  prefixes: PrefixMap,
-  validationMode: ValidationMode,
-): PluginContext {
-  return {
-    validationMode,
-
-    async query<Q extends string>(
-      sparqlQuery: SPARQL<Q>,
-    ): Promise<InferQueryResult<Q>> {
-      let queryStr = sparqlQuery as string;
-      queryStr = expandPrefixes(queryStr, prefixes);
-
-      const rawResult = graph().query(queryStr, {
-        use_default_graph_as_union: true,
-      });
-
-      return parseRawResult(rawResult) as InferQueryResult<Q>;
-    },
-
-    update(sparql: string): void {
-      graph().update(sparql);
-    },
-
-    load(
-      content: string,
-      options?: {
-        format?: "turtle" | "ntriples" | "rdfxml";
-        graph?: string;
-      },
-    ): void {
-      assertNotValidationGraph(options?.graph, "ctx.load()");
-      const mimeType = toMimeType(options?.format ?? "turtle");
-      if (options?.graph) {
-        graph().load(content, {
-          format: mimeType,
-          to_graph_name: oxNamedNode(options.graph),
-        });
-      } else {
-        graph().load(content, { format: mimeType });
-      }
-    },
-
-    prefixes,
-
-    async describeShapes(options?: DescribeShapesOptions) {
-      return describeShapes(createSelectRunner(graph()), options);
-    },
-  };
+  if (graph === VALIDATION_GRAPH) throw createValidationGraphError(label);
 }
 
 // ---------------------------------------------------------------------------
@@ -629,265 +588,94 @@ function createPluginContext(
 /**
  * Internal Store implementation wrapping an Oxigraph WASM store.
  *
- * This class is not exported — consumers interact with the Store interface.
+ * This class is not exported — consumers interact with the Store type.
  * createStore() is the only way to create an instance.
  */
-class KeStore implements Store {
-  private oxStore: OxStore;
-  private config: StoreConfig;
-  private _prefixes: PrefixMap;
-  private plugins: Plugin<unknown>[];
-  private oxNamedNode: (value: string) => OxNamedNode;
-  private oxigraph: Oxigraph;
-  private pluginApis: Map<string, unknown>;
-  private report: ReportGraph;
-  private run: ValidationReport | undefined;
-  /** Counts reloads, so a reload a newer one overtook never swaps in. */
-  private generation = 0;
+class KeStore<V extends StoreValidation> implements StoreMembers {
+  readonly prefixes: Readonly<PrefixMap>;
+  readonly validation: V["validation"];
+  readonly validationMode: V["validationMode"];
+  // Private in the language, not only in the types: what holds the store
+  // cannot be reached from outside it, so nothing outside can change it.
+  // The graph is the one part that ends: releasing the store frees it and
+  // leaves undefined here, and members read it through #graph() alone, so
+  // none can hand Oxigraph a graph it has freed. Freezing the store does not
+  // reach a private field.
+  #oxStore: OxStore | undefined;
+  readonly #cwd: string;
+  readonly #oxigraph: Oxigraph;
+  readonly #report: ReportGraph;
 
   constructor(
-    oxStore: OxStore,
-    config: StoreConfig,
-    prefixes: PrefixMap,
-    plugins: Plugin<unknown>[],
-    oxigraph: Oxigraph,
-    report: ReportGraph,
+    parts: {
+      oxStore: OxStore;
+      oxigraph: Oxigraph;
+      report: ReportGraph;
+      prefixes: Readonly<PrefixMap>;
+      cwd: string;
+    },
+    validation: V,
   ) {
-    this.report = report;
-    this.oxStore = oxStore;
-    this.config = config;
-    this._prefixes = { ...prefixes }; // Shallow copy — consumer can't mutate
-    this.plugins = plugins;
-    this.oxigraph = oxigraph; // Held for validate(), which builds a separate shapes store
-    this.oxNamedNode = oxigraph.namedNode; // Held for reload(), which needs to create NamedNodes
-    this.pluginApis = new Map();
+    this.#oxStore = parts.oxStore;
+    this.#oxigraph = parts.oxigraph; // Held for validate(), which builds a separate shapes store
+    this.#report = parts.report;
+    this.#cwd = parts.cwd;
+    this.prefixes = parts.prefixes;
+    this.validationMode = validation.validationMode;
+    this.validation = validation.validation;
+    // `readonly` is erased when the code runs: freezing is what makes a
+    // write to a member of the store throw.
+    Object.freeze(this);
+  }
+
+  /**
+   * The store's graph, for the member that reads it.
+   *
+   * @throws When the store was released.
+   */
+  #graph(member: string): OxStore {
+    if (!this.#oxStore) throw createReleasedError(member);
+    return this.#oxStore;
   }
 
   /** @see Store.size */
   get size(): number {
-    return this.oxStore.size - this.report.size;
-  }
-
-  get prefixes(): Readonly<PrefixMap> {
-    return this._prefixes;
-  }
-
-  get validation(): ValidationReport | undefined {
-    return this.run;
-  }
-
-  /** @internal — the graph being served, for the contexts handed to plugins. */
-  get graph(): OxStore {
-    return this.oxStore;
-  }
-
-  get validationMode(): ValidationMode {
-    return this.config.validation ?? "off";
-  }
-
-  /**
-   * Validate the store as its validation mode says, keep the run, and
-   * write it into the validation graph of the graph being served (new at
-   * boot and after every reload); with validation off, keep neither.
-   * A run that cannot complete (an ill-formed or recursive shape) is kept
-   * as a failed run, never thrown: the store serves its data whatever the
-   * validation says.
-   *
-   * @internal — used by createStore() and reload() once the plugins ran.
-   */
-  recordValidation(): void {
-    // The graph is new (at boot, or swapped in by a reload): it holds no
-    // report, so the run never reads one.
-    this.run = undefined;
-    if (this.validationMode === "off") return;
-    const select = createSelectRunner(this.oxStore);
-    let run: ValidationReport;
-    try {
-      run = validateGraph(select, select);
-    } catch (error) {
-      run = {
-        conforms: false,
-        results: [],
-        profile: "shacl-1.2",
-        error: (error as Error).message,
-      };
-    }
-    this.run = mintResultIds(run);
-    this.report.write(this.run);
-  }
-
-  api<T = unknown>(pluginName: string): T | undefined {
-    return this.pluginApis.get(pluginName) as T | undefined;
-  }
-
-  /** @internal — used by createStore() to set plugin APIs after onReady. */
-  setPluginApi(name: string, value: unknown): void {
-    this.pluginApis.set(name, value);
+    return this.#graph("size").size - this.#report.size;
   }
 
   async query<Q extends string>(
     sparqlQuery: SPARQL<Q>,
   ): Promise<InferQueryResult<Q>> {
-    let queryStr = sparqlQuery as string;
+    const graph = this.#graph("query()");
 
-    // Step 1: Prepend registered PREFIX declarations
-    queryStr = expandPrefixes(queryStr, this._prefixes);
+    // Prepend the registered PREFIX declarations.
+    const queryStr = expandPrefixes(sparqlQuery as string, this.prefixes);
 
-    // Step 2: Create plugin context for hooks that need it
-    const ctx = createPluginContext(
-      () => this.oxStore,
-      this.oxNamedNode,
-      this._prefixes,
-      this.validationMode,
-    );
-
-    // Step 3: Run onQuery plugin hooks (in array order)
-    // Plugins can rewrite the query string, e.g., to add LIMIT clauses
-    for (const plugin of this.plugins) {
-      if (plugin.onQuery) {
-        const modified = plugin.onQuery(queryStr, ctx);
-        if (typeof modified === "string") {
-          queryStr = modified;
-        }
-      }
-    }
-
-    // Step 4: Execute via Oxigraph
     // The default graph is the union of every graph, so you don't need
-    // explicit GRAPH clauses to query across graphs
-    const rawResult = this.oxStore.query(queryStr, {
+    // explicit GRAPH clauses to query across graphs.
+    const rawResult = graph.query(queryStr, {
       use_default_graph_as_union: true,
     });
 
-    // Step 5: Parse into discriminated union
-    let result = parseRawResult(rawResult);
-
-    // Step 6: Run onResult plugin hooks (in array order)
-    // Plugins can transform results, e.g., to add computed fields
-    for (const plugin of this.plugins) {
-      if (plugin.onResult) {
-        const modified = plugin.onResult(result, ctx);
-        if (modified) {
-          result = modified;
-        }
-      }
-    }
-
-    return result as InferQueryResult<Q>;
-  }
-
-  async reload(options?: ReloadOptions): Promise<void> {
-    const force = options?.force ?? false;
-    // The reload builds the new graph beside the one being served and swaps
-    // it in, with its plugin APIs and its validation run, in one
-    // synchronous step: until then every query reads the previous graph,
-    // whole, with its report; after it, the new one, and the previous graph
-    // is released (every read of a graph is synchronous, so none is under
-    // way). A reload that fails, or that a newer reload overtook, releases
-    // what it built and changes nothing.
-    const generation = ++this.generation;
-    const next = new this.oxigraph.Store();
-    const building = { done: false };
-    try {
-      if (
-        !force &&
-        this.config.cache &&
-        tryLoadCache(next, this.config.cache)
-      ) {
-        this.swap(next, new Map(), generation, false);
-        return;
-      }
-
-      // The context follows the graph being built, then the store's current
-      // graph once this reload is over.
-      const ctx = createPluginContext(
-        () => (building.done ? this.oxStore : next),
-        this.oxNamedNode,
-        this._prefixes,
-        this.validationMode,
-      );
-
-      // Re-resolve sources from disk (files may have changed)
-      const sources = resolveSources(
-        this.config.sources,
-        this.config.cwd ?? process.cwd(),
-      );
-
-      for (const source of sources) {
-        // Run onLoad plugins for each source
-        for (const plugin of this.plugins) {
-          if (plugin.onLoad) {
-            await plugin.onLoad(source, ctx);
-          }
-        }
-
-        loadSource(next, this.oxNamedNode, source);
-      }
-
-      // Run onReload plugins after all sources are loaded
-      const apis = new Map<string, unknown>();
-      for (const plugin of this.plugins) {
-        if (plugin.onReload) {
-          const api = await plugin.onReload(ctx);
-          if (api !== undefined && api !== null) {
-            apis.set(plugin.name, api);
-          }
-        }
-      }
-
-      this.swap(next, apis, generation, Boolean(this.config.cache));
-    } finally {
-      building.done = true;
-      if (this.oxStore !== next) release(next);
-    }
-  }
-
-  /**
-   * Serve a newly built graph, unless a newer reload has started since it
-   * began: swap it in with the plugin APIs its reload produced, validate it,
-   * write the cache (without the report) and release the previous graph,
-   * all synchronously, so no query runs between the previous graph and the
-   * new one with its run.
-   */
-  private swap(
-    next: OxStore,
-    apis: ReadonlyMap<string, unknown>,
-    generation: number,
-    cache: boolean,
-  ): void {
-    if (generation !== this.generation) return;
-    const previous = this.oxStore;
-    this.oxStore = next;
-    this.report = createReportGraph(next);
-    for (const [name, api] of apis) {
-      this.pluginApis.set(name, api);
-    }
-    this.recordValidation();
-    if (cache) {
-      this.report.without(() => writeCache(next, this.config.cache as string));
-    }
-    release(previous);
+    return parseRawResult(rawResult) as InferQueryResult<Q>;
   }
 
   async validate(options: ValidateOptions = {}): Promise<ValidationReport> {
-    // Shapes run their queries straight on Oxigraph: plugin query hooks and
-    // registered prefixes apply to consumer queries, not to compiled shapes.
-    const data = createSelectRunner(this.oxStore);
+    // Shapes run their queries straight on Oxigraph: registered prefixes
+    // apply to consumer queries, not to compiled shapes.
+    const data = createSelectRunner(this.#graph("validate()"));
     if (!options.shapes) {
       // validateGraph is synchronous, so no query can see the report missing.
-      return this.report.without(() => validateGraph(data, data, options));
+      return this.#report.without(() => validateGraph(data, data, options));
     }
-    const shapesStore = new this.oxigraph.Store();
+    const shapesStore = new this.#oxigraph.Store();
     try {
-      const sources = resolveSources(
-        options.shapes,
-        this.config.cwd ?? process.cwd(),
-      );
+      const sources = resolveSources(options.shapes, this.#cwd);
       for (const source of sources) {
-        loadSource(shapesStore, this.oxNamedNode, source);
+        loadSource(shapesStore, this.#oxigraph.namedNode, source);
       }
       const shapes = createSelectRunner(shapesStore);
-      return this.report.without(() => validateGraph(data, shapes, options));
+      return this.#report.without(() => validateGraph(data, shapes, options));
     } finally {
       release(shapesStore);
     }
@@ -896,23 +684,60 @@ class KeStore implements Store {
   async describeShapes(
     options?: DescribeShapesOptions,
   ): Promise<ShapesDescription> {
-    return describeShapes(createSelectRunner(this.oxStore), options);
+    return describeShapes(
+      createSelectRunner(this.#graph("describeShapes()")),
+      options,
+    );
   }
 
-  dispose(): void {
-    // Run onDispose hooks in reverse order (LIFO, like destructors)
-    for (let i = this.plugins.length - 1; i >= 0; i--) {
-      const plugin = this.plugins[i] as (typeof this.plugins)[number];
-      if (plugin.onDispose) {
-        try {
-          plugin.onDispose();
-        } catch {
-          // Swallow errors during dispose — don't break the chain
-        }
-      }
-    }
-    this.pluginApis.clear();
+  serialize(): string {
+    const graph = this.#graph("serialize()");
+    // Serializing is synchronous, so no query can see the report missing.
+    return this.#report.without(() =>
+      graph.dump({ format: toMimeType("nquads") }),
+    );
   }
+
+  [Symbol.dispose](): void {
+    // Every member reads the graph synchronously, so none is part-way
+    // through it here.
+    if (!this.#oxStore) return;
+    release(this.#oxStore);
+    this.#oxStore = undefined;
+  }
+}
+
+/**
+ * Validate a loaded graph against its own shapes, write the run into the
+ * validation graph, and return it frozen. A run that cannot complete (an
+ * ill-formed or recursive shape) is recorded as a failed run, never thrown:
+ * the store serves its data whatever the validation says.
+ *
+ * It runs once, when everything is loaded: the graph holds no report yet,
+ * so the run never reads one.
+ *
+ * @note Impure — writes the validation graph, the one place a query reads
+ * the run as RDF.
+ */
+function recordValidation(
+  oxStore: OxStore,
+  report: ReportGraph,
+): ValidationReport {
+  const select = createSelectRunner(oxStore);
+  let run: ValidationReport;
+  try {
+    run = validateGraph(select, select);
+  } catch (error) {
+    run = {
+      conforms: false,
+      results: [],
+      profile: "shacl-1.2",
+      error: (error as Error).message,
+    };
+  }
+  const recorded = freezeDeep(mintResultIds(run));
+  report.write(recorded);
+  return recorded;
 }
 
 /**
@@ -936,101 +761,40 @@ function createSelectRunner(oxStore: OxStore): SelectRunner {
 /**
  * Load a single resolved source into the Oxigraph store.
  * If the source specifies a named graph, triples are loaded into that graph.
- * Otherwise they go into the default graph.
+ * Otherwise they go into the default graph. An N-Quads statement that names
+ * its graph goes there whatever the source specifies.
+ *
+ * It runs before the store's report is written, and on the store a run by
+ * hand loads its shapes into: any quad the validation graph holds afterwards
+ * came from the source.
  *
  * @note Impure — mutates the Oxigraph store.
+ * @throws When the content cannot be parsed, or is N-Quads that names the
+ * validation graph.
  */
 function loadSource(
   oxStore: OxStore,
   oxNamedNode: (value: string) => OxNamedNode,
   source: ResolvedSource,
 ): void {
-  const mimeType = toMimeType(source.format);
-
-  if (source.graph) {
+  // The name of the graph is an Oxigraph object apart from the store, which
+  // releasing the store does not free.
+  const graphName = source.graph ? oxNamedNode(source.graph) : undefined;
+  try {
     oxStore.load(source.content, {
-      format: mimeType,
-      to_graph_name: oxNamedNode(source.graph),
+      format: toMimeType(source.format),
+      ...(graphName ? { to_graph_name: graphName } : {}),
+      ...(source.trusted ? { lenient: true } : {}),
     });
-  } else {
-    oxStore.load(source.content, { format: mimeType });
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Cache
-//
-// The cache serializes the entire store to N-Quads format on first boot.
-// On subsequent boots, the N-Quads file is loaded directly into Oxigraph,
-// skipping source resolution, file reading, and TTL parsing.
-//
-// N-Quads is used because it preserves named graph information and is
-// Oxigraph's fastest serialization format.
-//
-// Cache invalidation is manual: consumers call `store.reload({ force: true })`
-// or delete the cache file. Automatic invalidation (e.g., mtime checking)
-// may be added in a future version.
-//
-// The dump is written atomically, with a sha256 sidecar beside it.
-// ---------------------------------------------------------------------------
-
-const CHECKSUM_SUFFIX = ".sha256";
-
-/**
- * Try to load the store from a serialized N-Quads cache file.
- * Returns true if the cache was loaded successfully, false otherwise.
- *
- * @note Impure — reads serialized cache from disk into the store.
- */
-function tryLoadCache(oxStore: OxStore, cachePath: string): boolean {
-  const absPath = resolve(cachePath);
-  if (!existsSync(absPath)) return false;
-
-  try {
-    const data = readFileSync(absPath, "utf-8");
-    let lenient = false;
-    const checksumPath = `${absPath}${CHECKSUM_SUFFIX}`;
-    if (existsSync(checksumPath)) {
-      // Lenient only on bytes proven identical to writeCache's own dump.
-      lenient = readFileSync(checksumPath, "utf-8").trim() === checksumOf(data);
-    }
-    oxStore.load(data, { format: "application/n-quads", lenient });
-    return true;
-  } catch {
-    // Cache is corrupted or unreadable — fall through to normal loading.
-    return false;
-  }
-}
-
-/**
- * Serialize the entire store to an N-Quads cache file.
- * Creates parent directories if they don't exist.
- *
- * @note Impure — writes serialized store to disk as N-Quads.
- */
-function writeCache(oxStore: OxStore, cachePath: string): void {
-  const absPath = resolve(cachePath);
-  const dir = dirname(absPath);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-  }
-  const data = oxStore.dump({ format: "application/n-quads" });
-  const tempPath = `${absPath}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(tempPath, data, "utf-8");
-    renameSync(tempPath, absPath);
   } finally {
-    rmSync(tempPath, { force: true });
+    if (graphName) freeTerm(graphName);
   }
-  try {
-    writeFileSync(`${absPath}${CHECKSUM_SUFFIX}`, checksumOf(data), "utf-8");
-  } catch {
-    // Best-effort — a failed write only means a strict next boot.
+  if (
+    source.format === "nquads" &&
+    oxStore.query(`ASK { GRAPH <${VALIDATION_GRAPH}> { ?s ?p ?o } }`)
+  ) {
+    throw createValidationGraphError(source.label);
   }
-}
-
-function checksumOf(data: string): string {
-  return createHash("sha256").update(data).digest("hex");
 }
 
 // ---------------------------------------------------------------------------
@@ -1069,14 +833,17 @@ async function loadOxigraph() {
  * This is the only way to create a Store. It:
  * 1. Loads the Oxigraph WASM module
  * 2. Creates a new Oxigraph Store instance
- * 3. Tries to load from cache (if configured)
- * 4. If no cache hit: resolves sources, reads files, runs onLoad plugins,
- *    parses TTL into the store
- * 5. Runs onReady plugins (can query/inject computed data)
- * 6. Writes cache (after plugins, so injected triples are cached)
- * 7. Returns a Store interface with prefix expansion and plugin hooks
+ * 3. Resolves the sources, reads their files and parses them into the store
+ * 4. Validates the graph, if the configuration asks for it
+ * 5. Returns a Store with prefix expansion
  *
- * @note Impure — reads TTL files from disk, loads WASM module, writes cache.
+ * The store it returns is whole: it holds what the sources held, and
+ * nothing changes it afterwards. `store[Symbol.dispose]()`, or a `using`
+ * declaration, frees its memory when the caller is done with it.
+ *
+ * @note Impure — reads source files from disk and loads the WASM module,
+ * which is how the data and the engine get into memory. It writes no file.
+ * @throws When a source cannot be parsed or names the validation graph.
  *
  * @example
  * ```ts
@@ -1089,89 +856,49 @@ async function loadOxigraph() {
  *     ds: "https://ds.canonical.com/",
  *     cso: "http://pragma.canonical.com/codestandards#",
  *   },
- *   plugins: [statsPlugin()],
- *   cache: "./.cache/ke-store.nq",
  * });
  *
  * const result = await store.query(sparql`SELECT ?name WHERE { ?c a ds:UIBlock ; ds:name ?name }`);
  * // result.type === "select"
  * // result.bindings === [{ name: "Button" }, { name: "Card" }, ...]
- *
- * store.dispose();
  * ```
  */
 export default async function createStore(config: StoreConfig): Promise<Store> {
+  // Everything the store reads of its configuration is read here, once: a
+  // caller that changes the object afterwards changes nothing of the store.
+  const cwd = config.cwd ?? process.cwd();
+  const validationMode = config.validation ?? "off";
+  const prefixes = Object.freeze({ ...config.prefixes });
+  // The sources are read before anything is awaited, so that no change to
+  // the configuration made while the engine loads reaches the store.
+  const sources = resolveSources(config.sources, cwd);
+
   const oxigraph = await loadOxigraph();
   const oxStore = new oxigraph.Store();
 
-  const cwd = config.cwd ?? process.cwd();
-  const prefixes = config.prefixes ?? {};
-  const plugins = config.plugins ?? [];
-
-  // Try cache first — if it hits, we skip all source resolution and parsing
-  let loadedFromCache = false;
-  if (config.cache) {
-    loadedFromCache = tryLoadCache(oxStore, config.cache);
-  }
-
-  // Create plugin context for lifecycle hooks
-  const report = createReportGraph(oxStore);
-  // The boot context follows the store's current graph, across reloads.
-  let current: () => OxStore = () => oxStore;
-  const ctx = createPluginContext(
-    () => current(),
-    oxigraph.namedNode,
-    prefixes,
-    config.validation ?? "off",
-  );
-
-  // No cache hit — resolve sources, run plugins, load into Oxigraph
-  if (!loadedFromCache) {
-    const sources = resolveSources(config.sources, cwd);
-
+  try {
     for (const source of sources) {
-      // Run onLoad plugin hooks before Oxigraph parses the content
-      for (const plugin of plugins) {
-        if (plugin.onLoad) {
-          await plugin.onLoad(source, ctx);
-        }
-      }
-
       loadSource(oxStore, oxigraph.namedNode, source);
     }
-  }
-
-  // Create the store instance
-  const store = new KeStore(
-    oxStore,
-    config,
-    prefixes,
-    plugins,
-    oxigraph,
-    report,
-  );
-  current = () => store.graph;
-
-  // Run onReady plugins — store is fully populated and queryable.
-  // Skipped on cache hit only if onReady is not defined — if a plugin
-  // has onReady, it always runs (it may compute derived data or APIs).
-  for (const plugin of plugins) {
-    if (plugin.onReady) {
-      const api = await plugin.onReady(ctx);
-      if (api !== undefined && api !== null) {
-        store.setPluginApi(plugin.name, api);
-      }
+  } catch (error) {
+    // No store is returned to release this graph, so it is released here.
+    try {
+      release(oxStore);
+      /* v8 ignore next 4 -- only triggers when the engine itself has failed */
+    } catch {
+      // An engine that ran out of memory cannot free either: the error to
+      // report is the one that refused the source.
     }
+    throw error;
   }
 
-  // Write cache AFTER onReady plugins, so plugin-injected triples are cached
-  if (!loadedFromCache && config.cache) {
-    writeCache(oxStore, config.cache);
+  const report = createReportGraph(oxStore);
+  const parts = { oxStore, oxigraph, report, prefixes, cwd };
+  if (validationMode === "off") {
+    return new KeStore(parts, { validationMode, validation: undefined });
   }
-
-  // Validate last: the run covers what the plugins added, and the cache
-  // never holds a report
-  store.recordValidation();
-
-  return store;
+  return new KeStore(parts, {
+    validationMode,
+    validation: recordValidation(oxStore, report),
+  });
 }

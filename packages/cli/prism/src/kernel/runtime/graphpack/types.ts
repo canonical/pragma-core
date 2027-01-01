@@ -3,7 +3,7 @@
  * as hand-written types with NO runtime dependency.
  *
  * A pack is the content-addressed, boot-ready form of a set of RDF sources:
- * `data.nq` (the store's n-quads dump — boots via ke's cache path, no TTL
+ * `data.nq` (the store's n-quads dump — a store is made from it with no TTL
  * parse), `schema.json` (the serialized ke-graphql extraction — boots via
  * `compileFromExtraction`, no live 7-pass compile), `index.json` (the storeless
  * entity index the completion tier and reads consume), `stories.json` (the read
@@ -32,10 +32,12 @@
  * imports zod — so the split cannot silently close.
  */
 
-/** The n-quads store dump — ke boots it via `createStore({ cache })`. */
+/** The n-quads store dump — ke loads it as an inline source of format `"nquads"`. */
 export const DATA_FILE = "data.nq";
 /**
- * The sha256 of `data.nq`, in ke's `${cache}.sha256` sidecar role.
+ * The sha256 of `data.nq`, compared by the reader with the text it read:
+ * when it matches, the text is the one the build wrote and loads as a
+ * trusted source, without the parser's checks on its terms.
  * Regenerable from the dump, so `packIsComplete` does not gate on it.
  */
 export const DATA_FILE_SHA256 = "data.nq.sha256";

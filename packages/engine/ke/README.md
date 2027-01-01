@@ -4,7 +4,7 @@
 
 Headless triple store runtime built on [Oxigraph](https://oxigraph.org/) WASM. Load RDF data, query it with SPARQL, get typed results.
 
-ke is a library, not a server. Import it, call `createStore()`, and query in-process. No HTTP, no daemon, no port allocation. The consumer controls the lifecycle.
+ke is a library, not a server. Import it, call `createStore()`, and query in-process. No HTTP, no daemon, no port allocation. A store lives until the consumer releases it: `store[Symbol.dispose]()`, or a `using` declaration, frees its memory at once, where a store that is only dropped keeps it until the JavaScript engine collects the store, if it does (see [Releasing a store](#releasing-a-store)).
 
 ## Installation
 
@@ -53,7 +53,22 @@ const store = await createStore({
 });
 ```
 
-Globs are resolved at creation time. Each file is read and parsed by Oxigraph. Format is auto-detected from extension (`.ttl` → Turtle, `.nt` → N-Triples, `.rdf` → RDF/XML). For control over which graph receives the data, use the detailed form.
+Globs are resolved at creation time. Each file is read and parsed by Oxigraph. Format is auto-detected from extension (`.ttl` → Turtle, `.nt` → N-Triples, `.nq` → N-Quads, `.rdf` → RDF/XML). For control over which graph receives the data, use the detailed form.
+
+N-Quads is the one format whose statements name their graph. A statement that names a graph is loaded into it; the statements that name none go to the source's `graph`, as those of every other format do. N-Quads that names `urn:ke:validation` is refused, like a source configured to load there: that graph holds the store's validation report.
+
+A source can also be text the caller already holds, with no file involved:
+
+```typescript
+const store = await createStore({
+  sources: [
+    { content: turtleText },
+    { content: nquadsText, format: "nquads", path: "data.nq" },
+  ],
+});
+```
+
+`format` defaults to `"turtle"`. `path` is the name the source goes by in the one error that names a source, the refusal of a source for the validation graph; a parse error names no source, inline or file. `trusted` is for inline sources only: a file source is always checked as it loads, and the types refuse `trusted` beside `patterns`, as they refuse `content` beside `patterns`. `trusted: true` says the caller vouches for the content: its terms are not checked when it loads, so an IRI that is not absolute, which the parser refuses otherwise, is taken as written. The syntax is still parsed, so text that is not in the stated format is refused either way.
 
 ## Prefixes
 
@@ -162,51 +177,36 @@ const query = sparql`SELECT ?name WHERE { ?c ${rdf("type")} ${ds("UIBlock")} ; $
 // → SELECT ?name WHERE { ?c <http://www.w3.org/.../type> <https://ds.../UIBlock> ; <https://ds.../name> ?name }
 ```
 
-## Plugins
+## Serializing a store
 
-The store lifecycle is extensible through plugins. Three hooks, called in array order:
+A store hands its content over as text, and another store loads that text as a source. `store.serialize()` returns the quads as N-Quads, the format that keeps the named graphs:
 
 ```typescript
-import { createStore, definePlugin } from "@canonical/ke";
+const nquads = store.serialize();
+// Keep it wherever suits: a file, a bundle, a response body.
 
-const logger = definePlugin({
-  name: "logger",
-  onLoad(source) {
-    console.log(`Loading: ${source.path} (${source.format})`);
-  },
-  onQuery(sparql) {
-    console.log(`Query: ${sparql.slice(0, 80)}...`);
-    // Return a string to rewrite the query, or void to pass through
-  },
-  onResult(result) {
-    console.log(`Result: ${result.type}`);
-    // Return a modified result, or void to pass through
-  },
-});
-
-const store = await createStore({
-  sources: ["./data.ttl"],
-  plugins: [logger],
+const copy = await createStore({
+  sources: [{ content: nquads, format: "nquads" }],
 });
 ```
 
-## Cache
+ke reads and writes no file for the text: where it lives is the caller's choice. Parsing large Turtle datasets on every boot is slow, so a caller that boots often keeps the text beside its sources and makes the store from it. The text leaves out the validation report the store wrote, so a store made from it runs its own validation. Blank nodes get new labels at every load, so the texts of two stores over the same data differ in those labels.
 
-Parsing large TTL datasets on every boot is slow. The cache option serialises the store to N-Quads after first load, bypassing source resolution and parsing on subsequent boots:
+What a store made from checked sources serializes loads as it is. A store made from trusted content holds whatever that content held, an IRI that is not absolute for one, and so does its text: loading it takes `trusted: true`. ke computes and compares no checksum. A caller that keeps the text and wants to trust it keeps a checksum of its own beside it, and passes `trusted` only when the two match:
 
 ```typescript
-const store = await createStore({
-  sources: ["./large-dataset/**/*.ttl"],
-  cache: "./.cache/ke-store.nq",
-});
-// First boot: resolves globs, reads files, parses TTL, writes cache
-// Subsequent boots: loads from cache (skips source resolution + parsing)
+import { createHash } from "node:crypto";
 
-// Force a full reload (bypasses cache)
-await store.reload({ force: true });
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+const copy = await createStore({
+  sources: [
+    { content: nquads, format: "nquads", trusted: sha256(nquads) === stored },
+  ],
+});
 ```
 
-The cache is written atomically (temp file + rename) with a sha256 sidecar file (`${cache}.sha256`) beside it. On boot, a verified checksum lets the N-Quads load skip parser validation; a mismatched or missing sidecar falls back to strict parsing. The sidecar detects accidental corruption, not tampering — anything that can write the cache file can write a matching sidecar too. A cache whose checksum verifies may therefore contain IRIs strict parsing would reject; the sidecar's job is only to make the dumps ke itself wrote cheap to trust.
+A checksum detects accidental corruption, not tampering: anything that can change the text can change its checksum too.
 
 ## HTTP handler
 
@@ -310,7 +310,7 @@ The package runs the W3C SHACL test suites in its tests. SHACL 1.0 Core passes 9
 
 ## Describing shapes
 
-`store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. A group, and a shape's `group`, is known by a stable identity: a named group's IRI, a blank group's `urn:ke:group:<digest>` (a digest of what it says, never its label in the store), and groups are listed named ones first by IRI, then blank ones by their labels and identities, so the same shapes describe the same way on every load. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity. Plugins reach it as `ctx.describeShapes()`.
+`store.describeShapes()` returns what the validator reads from the shapes, as plain data: every shape with its targets, its property shapes, its conditions, whether it is deactivated, its active constraints (component, effective severity, parameters, the shapes they refer to) and its presentation hints (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`), plus the property groups the shapes name. A group, and a shape's `group`, is known by a stable identity: a named group's IRI, a blank group's `urn:ke:group:<digest>` (a digest of what it says, never its label in the store), and groups are listed named ones first by IRI, then blank ones by their labels and identities, so the same shapes describe the same way on every load. It is read by the validator's own reader under the same profile, so a consumer — a schema compiler, a form — and `validate()` agree on what is deactivated, conditional or at which severity.
 
 A shape's severity is its own: a property shape under a node shape with `sh:severity sh:Warning` is still at `sh:Violation` unless it says otherwise, as SHACL defines. Put `sh:severity` on each property shape you mean to soften.
 
@@ -323,17 +323,17 @@ A shape's severity is its own: a property shape under a node shape with `sh:seve
 | Mode | What the store does |
 |------|---------------------|
 | `"off"` (default) | Nothing. `store.validation` is undefined and the validation graph is empty. |
-| `"report"` | After every load and reload, once the plugins ran, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
-| `"enforce"` | Validates exactly as `"report"` does, and declares that the data may be served only while the latest run completed with no result at `sh:Violation`. The store itself still answers every query and keeps its report, so what is broken stays readable; a consumer that serves the data reads `store.validationMode` and refuses to serve it while the run failed or has a violation. `@canonical/ke-graphql` does: it refuses every operation that reads the data, but the report, while the store does not conform. The mode promises only "no violation of the shapes loaded": it makes no field required and needs no particular graph. Warnings and infos never refuse. |
+| `"report"` | When the store is made, once the sources are loaded, validates its graph against its own shapes under SHACL 1.2, keeps the run as `store.validation` and writes it into the named graph `urn:ke:validation` (`VALIDATION_GRAPH`). The data is served whatever the report says: a shape the validator cannot read makes a *failed run* — no results, `conforms: false`, and `error` saying why — never an exception. |
+| `"enforce"` | Validates exactly as `"report"` does, and declares that the data may be served only when its recorded run completed with no result at `sh:Violation`. The store itself still answers every query and keeps its report, so what is broken stays readable; a consumer that serves the data reads `store.validationMode` and refuses to serve it when the run failed or has a violation. `@canonical/ke-graphql` does: it refuses every operation that reads the data, but the report, while the store does not conform. The mode promises only "no violation of the shapes loaded": it makes no field required and needs no particular graph. Warnings and infos never refuse. |
 
 A run's `conforms` follows SHACL: under SHACL 1.2 it is false as soon as there is any result, a warning or an info included. Only results at `sh:Violation` make data invalid, so read the severities to tell a broken graph from one that only has warnings.
 
 The validation graph holds the run in the SHACL results vocabulary: one `sh:ValidationReport` (`urn:ke:validation#report`) with `sh:conforms` and one `sh:result` per result, each a `sh:ValidationResult` with `sh:focusNode`, `sh:resultPath`, `sh:value`, `sh:sourceShape`, `sh:sourceConstraint`, `sh:sourceConstraintComponent`, `sh:resultSeverity` and `sh:resultMessage`, plus `urn:ke:validation#shape`, the source shape's stable identity. A failed run carries `urn:ke:validation#error` on the report node instead of results. About nine triples per result.
 
 - **Where it lives.** The validation graph is part of the default graph, like every graph of the store, so a query reads results beside the data with or without `GRAPH <urn:ke:validation>`, and no other query pays for it. It also means a query over "everything" sees the report: `?x a ?class` counts `sh:ValidationReport` and `sh:ValidationResult`, and `COUNT(*)` counts its triples. To read the data only, exclude the graph on the subject you count, `FILTER NOT EXISTS { GRAPH <urn:ke:validation> { ?x ?anyP ?anyO } }`; the graph's name is exported as `VALIDATION_GRAPH`, and its subjects are IRIs under `urn:ke:validation#` plus the blank nodes of complex result paths. `store.size` does not count the report. A source may not load into the validation graph, and the engine only ever removes triples it wrote there.
-- **No run reads it.** A recorded run (at boot, at reload, on the cache path of reload) validates a newly built graph, which holds no report yet. `store.validate()`, with or without `shapes` or `focus`, takes the report's quads out of the store and puts the same quads back around the validation, which is synchronous: no other code, so no query, runs in between, and nothing can see the report missing. So no run ever sees a report as data, shapes, focus nodes or values, and two runs on the same data give the same results.
-- **When it changes.** Each run replaces the report in one synchronous step, so a query sees the old report or the new one, never a mix. A reload builds the new graph beside the one being served and swaps it in, with its plugin APIs and its run, in one synchronous step: until then every query reads the previous graph whole, with its report and `store.validation`; a reload that fails, or that a newer reload overtook, leaves them in place; the previous graph is then released, and the cache is written only for a graph that was swapped in. A context handed to a plugin follows the graph the store serves (a reload's own context reads the graph it builds until the reload is over), so it never reads a released graph. With validation off, the engine writes nothing. The cache file never holds a report.
-- **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI across reloads and while other results come and go; `ValidationResult.id` carries it. A shape's identity is its IRI, or for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents' identities, path, targets, constraints, messages and hints, each sorted: the same on every load whatever the order of the triples, and different as soon as anything the shape says changes. `sh:sourceShape` still points at the real node (a blank-node label is stable within one load only); group by `urn:ke:validation#shape` across loads.
+- **No run reads it.** The recorded run, when the store is made, validates a graph that holds no report yet. `store.validate()`, with or without `shapes` or `focus`, takes the report's quads out of the store and puts the same quads back around the validation, which is synchronous: no other code, so no query, runs in between, and nothing can see the report missing. So no run ever sees a report as data, shapes, focus nodes or values, and two runs on the same data give the same results.
+- **When it changes.** Never: the run is recorded once, when the store is made, and the store does not change afterwards. Data that changed is a new store, with its own run. With validation off, the engine writes nothing. `store.serialize()` never writes the report.
+- **Identity.** A result is an IRI, `urn:ke:validation#result-<digest>`, minted from the fields that tell results apart with blank nodes left out, so the same data gives the same triples and a result keeps its IRI from one store to the next and while other results come and go; `ValidationResult.id` carries it. A shape's identity is its IRI, or for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents' identities, path, targets, constraints, messages and hints, each sorted: the same on every load whatever the order of the triples, and different as soon as anything the shape says changes. `sh:sourceShape` still points at the real node (a blank-node label is stable within one load only); group by `urn:ke:validation#shape` across loads.
 - **Messages.** `{$this}`, `{$value}`, `{$path}` and `{$<parameter>}` (as `{$minCount}`) in a `sh:message` are filled; a placeholder with no value is removed.
 - **Size.** There is no cap: the triples grow with the results, about nine each, and SPARQL pages them with `LIMIT` and `OFFSET`.
 
@@ -359,7 +359,7 @@ ORDER BY ?shape ?component
 
 | Aspect | Detail |
 |--------|--------|
-| Test files | 40 (unit + integration) |
+| Test files | 44 (unit + integration) |
 | Environment | Node (vitest) |
 | Coverage | 100% enforced (statements, branches, functions, lines) |
 | Posture | Enforced |
@@ -391,24 +391,28 @@ test("finds components", async () => {
 });
 ```
 
+`cleanup()` releases the store and removes the temp files it was loaded from: call it last, once nothing reads the store (see [Releasing a store](#releasing-a-store)).
+
 ## API summary
 
 | Export | Description |
 |--------|-------------|
-| `createStore(config)` | Create a store from TTL sources (sole entry point) |
-| `sparql\`...\`` | Tagged template for safe SPARQL construction |
+| `createStore(config)` | Create a store from RDF sources (sole entry point) |
+| `` sparql`...` `` | Tagged template for safe SPARQL construction |
 | `createNamespace(iri)` | Create a typed URI constructor |
-| `definePlugin(plugin)` | Define a plugin with type inference |
 | `escapeSparqlValue(v)` | Escape a value for SPARQL interpolation |
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
 | `markAsURI(str)` | Mark a string as a URI at runtime |
+| `store.serialize()` | The store's quads as N-Quads, without its validation report: an inline source of format `"nquads"` loads the text |
 | `store.validate(options)` | Validate the store against SHACL shapes |
 | `store.describeShapes(options)` | Describe the store's SHACL shapes as data |
-| `store.validation` | The latest recorded run, under `validation: "report"` or `"enforce"` |
-| `store.validationMode` | How the store validates itself (also on a plugin's context) |
+| `store.validation` | The recorded run, under `validation: "report"` or `"enforce"`; frozen |
+| `store.validationMode` | How the store validates itself |
+| `store[Symbol.dispose]()` | Release the store: free its memory at once. A `using` declaration calls it at the end of its block |
+| `Store`, `StoreMembers`, `StoreValidation` | The type of a store: what every store has (`StoreMembers`) and the validation mode with the run that goes with it (`StoreValidation`) |
 | `describeValidationResult(result, options)` | Put a validation result into words |
 | `VALIDATION_GRAPH` | The named graph that holds the recorded run |
-| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A source is Turtle, N-Triples or RDF/XML, none of which names a graph, so data writes into it only through a source configured for it or a plugin's `ctx.load`/`ctx.update` |
+| `DEFINITIONS_GRAPH` | The named graph to load definitions (ontologies, shapes) into. A shape described there is validated as described there: data can add shapes, never alter, deactivate, condition or default one of these. A Turtle, N-Triples or RDF/XML source names no graph, so data writes into it only through a source configured for it or an N-Quads source whose statements name it |
 
 ### Sub-path exports
 
@@ -418,9 +422,78 @@ test("finds components", async () => {
 | `@canonical/ke/http` | SPARQL Protocol HTTP handler |
 | `@canonical/ke/testing` | Test utilities (createTestStore, validateTurtle, matchers) |
 
+## A store is fixed once it is made
+
+`createStore()` reads its configuration once, sources included, before it awaits anything. Changing the configuration object afterwards, even before the promise resolves, changes nothing of the store: `store.validationMode`, `store.prefixes` and the directory relative paths resolve from (`cwd`, else the working directory when `createStore()` was called) are those of creation, the last for `store.validate({ shapes })` too. The store, `store.prefixes` and `store.validation` with everything in it are frozen, so a write to any of them throws, and what holds the graph is private to the store, out of reach of other code. Releasing a store ends it and changes nothing it held: until then it is the store `createStore()` returned, and afterwards it answers no read of its graph (see [Releasing a store](#releasing-a-store)). `store.validation` is typed with the mode: it is a report when `store.validationMode` is `"report"` or `"enforce"` and undefined when it is `"off"`, so checking the mode is enough. A report `store.validate()` returns is a new object each time and is not frozen; the report types (`ValidationReport`, `ValidationResult`, `Term`, `ShaclPath`) are read-only for both, so code that changes a report copies it first.
+
+## Releasing a store
+
+A store's graph lives in Oxigraph's WebAssembly memory. `store[Symbol.dispose]()` frees it at once. A `using` declaration makes the call at the end of its block, whether the block returns or throws:
+
+```typescript
+import { createStore } from "@canonical/ke";
+
+async function countQuads(sources: string[]): Promise<number> {
+  using store = await createStore({ sources });
+  return store.size;
+} // the store is released here
+```
+
+A program that makes stores one after another releases each when it is done with it. A program that replaces its store when its data changes makes the new store first, then releases the one it replaces, once nothing reads it any more:
+
+```typescript
+import { createStore, type Store } from "@canonical/ke";
+
+const sources = ["./data/**/*.ttl"];
+let store: Store = await createStore({ sources });
+
+async function refresh(): Promise<void> {
+  const previous = store;
+  store = await createStore({ sources });
+  previous[Symbol.dispose]();
+}
+```
+
+Releasing ends a store; it does not change it. A store is whole from the moment `createStore()` returns it until it is released, and a released store holds no other graph: `query()`, `validate()`, `describeShapes()`, `serialize()` and `size` throw an error that names the store as released and the member that was read (the three that return a promise reject with it). `prefixes`, `validationMode` and `validation` stay readable: they are plain frozen data made with the store, and they read no graph. Releasing a store twice does nothing the second time. Each member reads the graph in one synchronous step, so a release never interrupts a read: a read that began before it has finished, and one that begins after it throws.
+
+`createStore()` releases the graph itself when it throws, and so does `store.validate({ shapes })` for the store it loads the shapes into: only a store that was returned is the caller's to release.
+
+For the types, `Store` is a `Disposable`. TypeScript declares `Symbol.dispose` and `Disposable` in its `esnext.disposable` library, which `@types/node` includes: a project that has neither adds `"esnext.disposable"` to the `lib` of its `tsconfig.json`. Without it, TypeScript refuses `store[Symbol.dispose]()` and `using` where the project writes them, and refuses the declaration in ke's own types when the project checks them (`skipLibCheck: false`). TypeScript compiles `using` from version 5.2, and Node 24 runs it as written.
+
+### A store that is only dropped
+
+A store that is dropped without being released is freed by a finalizer of Oxigraph's: after the store has become unreachable, the JavaScript engine has collected it, and the event loop has turned. When the engine collects it, and whether it does, is the engine's choice. It collects as its own heap fills, and a store is small there: the weight of a store, about 16 MB for 40,000 triples, is in the WebAssembly memory. What was observed, for a loop that made stores of 40,000 triples and gave the event loop a turn after each, releasing none:
+
+| Runtime | Observation |
+|---------|-------------|
+| Node 24.22 | It counts WebAssembly memory as external memory, which brings collections on. In one run of 900 stores the memory reached about 670 MB, the weight of some 40 stores, and was still rising slowly; in another, about 570 MB |
+| Node 26.14 | It does not count WebAssembly memory as external memory, and collected few of the stores or none. In each of three runs the memory grew by about 15 MB a store to the 4 GB that WebAssembly memory can reach, and a `createStore()` then failed: the 268th in one run and the 602nd in another, both with `RuntimeError: unreachable`, and the 704th in the third |
+| Bun 1.5.0 | In one run of 200 stores the process levelled off near 330 MB, and in one of 150 near 300 MB |
+
+The same loop with each store released stayed flat on Node 24.22 and on Node 26.14: in one run of 700 stores on each, the process held between about 105 and 120 MB throughout, which is one store and the runtime.
+
+WebAssembly memory never shrinks. The space a released or collected store leaves is taken by the stores made after it, and is not returned to the system: the process keeps what its stores took when the most of them were alive at once.
+
+## Migrating from 0.53
+
+The store lost what changed it after it was made: plugins, `reload` and the file cache. `dispose()` is now `[Symbol.dispose]()`, and frees the store.
+
+| Before | Now |
+|--------|-----|
+| `plugins`, `definePlugin`, `Plugin`, `PluginContext`, `store.api()` | Run the code after `createStore()` returns, with the store it returned |
+| `@canonical/ke/plugins/stats` (`statsPlugin`, `StatsApi`, `ClassCount`, `STATS_GRAPH`) | A SPARQL `COUNT` grouped by class, through `store.query()` |
+| `store.reload()`, `ReloadOptions` | Call `createStore()` again, then release the store it replaces with `previous[Symbol.dispose]()`: different data is a different store (see [Releasing a store](#releasing-a-store)) |
+| `cache: path` | `store.serialize()`, kept where the caller likes, and loaded as `{ content, format: "nquads" }`; add `trusted: true` when the caller's own checksum of the text matches |
+| `store.dispose()` | `store[Symbol.dispose]()`, or declare the store with `using`. It frees the store's memory, which `dispose()` did not, and the store answers no read of its graph afterwards (see [Releasing a store](#releasing-a-store)) |
+| `ResolvedSource` | None: it was the argument of a plugin hook |
+| `store.validation` checked for undefined after checking the mode | Check `store.validationMode` alone: `Store` is a union type that ties the two, so it can no longer be extended or implemented as an interface. `StoreMembers` is the interface of what every store has, and `StoreValidation` the union of the mode and its run |
+| A source object with both `patterns` and `content`, or with `patterns` and `trusted` | Choose one: `{ patterns }` reads files and `{ content }` is the text itself. The types refuse the mix, and `trusted` is for `{ content }` only |
+| A write to a `ValidationReport`, a `ValidationResult`, a `Term` or a `ShaclPath` | Copy it first (`[...report.results]`): their members are read-only |
+| `plugins` and `cache` of `createTestStore()` | None |
+
 ## Trade-offs
 
-ke uses Oxigraph compiled to WASM. This means the store runs anywhere JavaScript runs---Node, Bun, browsers---without native dependencies. The trade-off is a ~4MB WASM binary added to the bundle, and Oxigraph's SPARQL coverage, which implements SPARQL 1.1 Query but not SPARQL 1.1 Update (no INSERT/DELETE). Data mutation happens through `reload()`, not through SPARQL.
+ke uses Oxigraph compiled to WASM. This means the store runs anywhere JavaScript runs---Node, Bun, browsers---without native dependencies. The trade-off is a ~4MB WASM binary added to the bundle, and Oxigraph's SPARQL coverage, which implements SPARQL 1.1 Query but not SPARQL 1.1 Update (no INSERT/DELETE). A store does not change once it is made: different data is a different store.
 
 ## Licence
 

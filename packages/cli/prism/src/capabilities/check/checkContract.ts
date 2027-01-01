@@ -512,7 +512,7 @@ function shapeRefusal(error: unknown): string[] | undefined {
 /** What the contract check hands on. */
 export interface ContractOutcome {
   readonly step: CheckStep;
-  /** The booted session, for the shapes check; the caller disposes it. */
+  /** The booted session, for the shapes check. */
   readonly session?: StoreSession;
   /** Why the engine refused a shape, when that stopped the build. */
   readonly shapeRefusal?: readonly string[];

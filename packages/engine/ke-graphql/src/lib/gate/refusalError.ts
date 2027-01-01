@@ -1,4 +1,3 @@
-import type { Store } from "@canonical/ke";
 import {
   type DocumentNode,
   type GraphQLCompositeType,
@@ -8,8 +7,7 @@ import {
   visit,
   visitWithTypeInfo,
 } from "graphql";
-import type { CompilerContext } from "../shared/index.js";
-import storeRefusal, { type StoreRefusal } from "./storeRefusal.js";
+import type { StoreRefusal } from "./storeRefusal.js";
 
 /** The error code of an operation refused because the store cannot be served. */
 export const STORE_NOT_CONFORMING = "STORE_NOT_CONFORMING";
@@ -80,35 +78,8 @@ export const readsStoreData = (
   return reads;
 };
 
-/**
- * Why a store may not be served to `context` now, or undefined: the
- * store's own refusal (only a store that enforces its shapes has one);
- * else, on such a store, a run newer than the one the context was made
- * under, since its caches and loaders hold the old graph.
- */
-export const refusalFor = (
-  store: Store,
-  context: CompilerContext,
-): StoreRefusal | undefined => {
-  // A context made before its store resolved is bound at its first use.
-  context.servedRun ??= { run: store.validation };
-  const refusal = storeRefusal(store);
-  if (refusal || store.validationMode !== "enforce") {
-    return refusal;
-  }
-  if (context.servedRun.run !== store.validation) {
-    return {
-      reason: "reloaded",
-      message:
-        "The store reloaded after this operation began, so its answer could mix two graphs; send the operation again.",
-      violations: 0,
-    };
-  }
-  return undefined;
-};
-
 /** The message a client reads, which names no data. */
-const CLIENT_MESSAGES: Partial<Record<StoreRefusal["reason"], string>> = {
+const CLIENT_MESSAGES: Record<StoreRefusal["reason"], string> = {
   violations:
     "The store does not conform to its shapes, so this schema does not serve it; query `validation` for the report.",
   failed:
@@ -125,7 +96,7 @@ export const refusalError = (
   refusal: StoreRefusal,
   schema?: GraphQLSchema,
 ): GraphQLError =>
-  new GraphQLError(CLIENT_MESSAGES[refusal.reason] ?? refusal.message, {
+  new GraphQLError(CLIENT_MESSAGES[refusal.reason], {
     extensions: {
       code: STORE_NOT_CONFORMING,
       reason: refusal.reason,

@@ -196,9 +196,7 @@ describe("createSparqlHandler", () => {
         throw "string error";
       },
       prefixes: {},
-      api: () => undefined,
-      reload: async () => {},
-      dispose: () => {},
+      serialize: () => "",
     };
     const handler = createSparqlHandler(
       fakeStore as unknown as import("../lib/types.js").Store,

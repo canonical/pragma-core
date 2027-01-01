@@ -23,7 +23,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /** The graph noun as this distribution registers it — worded with its examples. */
 const graphModule = capabilities.find(
@@ -60,9 +60,6 @@ function exampleArg(spec: VerbSpec, index: number): string {
 let rt: PragmaRuntime;
 beforeAll(() => {
   rt = bootRuntime(TEST_FLAGS);
-});
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 describe("documented examples resolve against the shipped graph (PROTECTED)", () => {

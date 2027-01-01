@@ -5,9 +5,9 @@
 // its violation, and loading them changes nothing in the compiled schema.
 // =============================================================================
 
-import { createStore, DEFINITIONS_GRAPH, type Store } from "@canonical/ke";
+import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { compile } from "@canonical/ke-graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readContractShapes } from "../../lib/contractShapes.js";
 
 const GRAPHQL = "https://pragma.canonical.com/graphql#";
@@ -47,12 +47,6 @@ ex:reading-room a ex:Room ; rdfs:label "Reading room" .
 ex:atlas a ex:Book ; rdfs:label "Atlas" ; ex:note "worn" ; ex:room ex:reading-room .
 `;
 
-let stores: Store[] = [];
-afterEach(() => {
-  for (const store of stores) store.dispose();
-  stores = [];
-});
-
 const storeOf = async (graph: string, shapes = true) => {
   const store = await createStore({
     sources: [
@@ -63,7 +57,6 @@ const storeOf = async (graph: string, shapes = true) => {
     ],
     validation: "report",
   });
-  stores.push(store);
   return store;
 };
 

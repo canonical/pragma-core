@@ -65,42 +65,37 @@ async function requiredFields(
     ],
     prefixes: { ds: DS },
   });
-  try {
-    const compiled = await compile(store);
-    const fields = new Map<string, boolean>();
-    for (const name of classes) {
-      const result = (await executeLocal({
-        schema: compiled.schema,
-        source: `{ ontologyClass(uri: "${DS}${name}") { properties(first: 100) {
-          edges { node { name required } }
-          pageInfo { hasNextPage }
-        } } }`,
-        contextValue: compiled.createContext(store),
-      })) as {
-        data?: {
-          ontologyClass: {
-            properties: {
-              edges: { node: { name: string; required: boolean } }[];
-              pageInfo: { hasNextPage: boolean };
-            };
+  const compiled = await compile(store);
+  const fields = new Map<string, boolean>();
+  for (const name of classes) {
+    const result = (await executeLocal({
+      schema: compiled.schema,
+      source: `{ ontologyClass(uri: "${DS}${name}") { properties(first: 100) {
+        edges { node { name required } }
+        pageInfo { hasNextPage }
+      } } }`,
+      contextValue: compiled.createContext(store),
+    })) as {
+      data?: {
+        ontologyClass: {
+          properties: {
+            edges: { node: { name: string; required: boolean } }[];
+            pageInfo: { hasNextPage: boolean };
           };
         };
-        errors?: unknown[];
       };
-      expect(result.errors).toBeUndefined();
-      // One page holds every property of a design-system class.
-      expect(result.data?.ontologyClass.properties.pageInfo.hasNextPage).toBe(
-        false,
-      );
-      for (const { node } of result.data?.ontologyClass.properties.edges ??
-        []) {
-        fields.set(`${name}.${node.name}`, node.required);
-      }
+      errors?: unknown[];
+    };
+    expect(result.errors).toBeUndefined();
+    // One page holds every property of a design-system class.
+    expect(result.data?.ontologyClass.properties.pageInfo.hasNextPage).toBe(
+      false,
+    );
+    for (const { node } of result.data?.ontologyClass.properties.edges ?? []) {
+      fields.set(`${name}.${node.name}`, node.required);
     }
-    return fields;
-  } finally {
-    store.dispose();
   }
+  return fields;
 }
 
 describe("the design-system shapes in the browsable ontology", () => {
@@ -148,13 +143,9 @@ describe("the schema compiled from the packs' definitions", () => {
         .map((file) => join(definitions, file));
     });
     const store = await createStore({ sources });
-    try {
-      const compiled = await compile(store);
-      await expect(fieldSignatures(compiled.schema)).toMatchFileSnapshot(
-        "__fixtures__/packFields.txt",
-      );
-    } finally {
-      store.dispose();
-    }
+    const compiled = await compile(store);
+    await expect(fieldSignatures(compiled.schema)).toMatchFileSnapshot(
+      "__fixtures__/packFields.txt",
+    );
   }, 60_000);
 });

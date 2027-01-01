@@ -8,13 +8,9 @@ async function validateApart(data: string, shapes: string) {
   const store = await createStore({
     sources: [{ content: `${SHACL_PREFIXES}\n${data}` }],
   });
-  try {
-    return await store.validate({
-      shapes: [{ content: `${SHACL_PREFIXES}\n${shapes}` }],
-    });
-  } finally {
-    store.dispose();
-  }
+  return store.validate({
+    shapes: [{ content: `${SHACL_PREFIXES}\n${shapes}` }],
+  });
 }
 
 describe("validateGraph", () => {

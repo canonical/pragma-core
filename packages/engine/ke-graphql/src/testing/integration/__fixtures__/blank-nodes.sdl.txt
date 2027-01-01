@@ -328,7 +328,7 @@ One SHACL validation result: a constraint a focus node fails. The same result is
 """
 type ValidationResult {
   """
-  The result's IRI in the store's validation graph: stable across reloads, and the cursor that pages it.
+  The result's IRI in the store's validation graph: the same in every store made from the same data, and the cursor that pages it.
   """
   id: ID!
 
@@ -407,7 +407,7 @@ type Query {
 }
 
 """
-The SHACL validation report of the store this schema serves: the store's latest validation run, which its validation graph also holds.
+The SHACL validation report of the store this schema serves: the validation run the store recorded when it was made, which its validation graph also holds.
 """
 type ValidationReport {
   """

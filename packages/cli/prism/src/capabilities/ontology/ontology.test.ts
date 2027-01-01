@@ -36,9 +36,6 @@ beforeAll(async () => {
     prefixes: RECIPE_PREFIXES,
   }));
 });
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
-});
 
 describe("ontology list", () => {
   it("groups the ex namespace with class and property counts", async () => {
@@ -178,9 +175,6 @@ an:dial a owl:NamedIndividual, an:Widget ;
       },
     }));
   });
-  afterAll(async () => {
-    (await anonRt.store.get()).store.dispose();
-  });
 
   it("a class whose only instances are blank nodes reports their count", async () => {
     const data = (await lookupVerb.run(
@@ -220,9 +214,6 @@ an:partOf a owl:ObjectProperty ;
         rdfs: "http://www.w3.org/2000/01/rdf-schema#",
       },
     }));
-  });
-  afterAll(async () => {
-    (await restrictionRt.store.get()).store.dispose();
   });
 
   it("skips an owl:Restriction and keeps the named superclass", async () => {

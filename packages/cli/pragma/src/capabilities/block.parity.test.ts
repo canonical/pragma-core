@@ -41,7 +41,7 @@ import {
   storyModules,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { BLOCK_PREFIXES, BLOCK_TTL } from "../testing/fixtures/blockGraph.js";
 
 const blockModule = storyModules.get("block");
@@ -64,10 +64,6 @@ beforeAll(async () => {
     prefixes: BLOCK_PREFIXES,
     detail: "detailed",
   }));
-});
-
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
 });
 
 async function lookup(name: string): Promise<Record<string, unknown>> {
@@ -191,18 +187,14 @@ ds:Component a owl:Class .
 `,
       prefixes: BLOCK_PREFIXES,
     });
-    try {
-      const page = (await verb("list").run({}, emptyRt)) as PackPage;
-      expect(page.rows).toEqual([]);
-      // The same semantics, on the empty-state seam: the calm message + its
-      // runnable hint now reach the user via stderr (`notice`), keeping
-      // plain stdout pure data.
-      const notice = verb("list").output.formatters.notice?.(page);
-      expect(notice).toContain("No blocks in the store.");
-      expect(notice).toContain("pragma sources update");
-    } finally {
-      (await emptyRt.store.get()).store.dispose();
-    }
+    const page = (await verb("list").run({}, emptyRt)) as PackPage;
+    expect(page.rows).toEqual([]);
+    // The same semantics, on the empty-state seam: the calm message + its
+    // runnable hint now reach the user via stderr (`notice`), keeping
+    // plain stdout pure data.
+    const notice = verb("list").output.formatters.notice?.(page);
+    expect(notice).toContain("No blocks in the store.");
+    expect(notice).toContain("pragma sources update");
   });
 });
 

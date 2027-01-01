@@ -39,7 +39,7 @@ export const DEFAULT_MAX_SEARCHES = 1;
  * Default maximum entries per process-lifetime loader cache (LRU) when
  * `loaderCache: "process"` is used. Bounds memory: enumerating distinct entity
  * IDs (misses are cached too) can't grow the caches without limit. Evicted
- * entries are simply re-queried — the store is immutable between reloads, so
+ * entries are simply re-queried — a store does not change once it is made, so
  * eviction never returns stale data.
  */
 export const DEFAULT_PROCESS_CACHE_SIZE = 10_000;

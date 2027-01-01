@@ -18,11 +18,7 @@ async function describeTurtle(
   const store = await createStore({
     sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
   });
-  try {
-    return await store.describeShapes(options);
-  } finally {
-    store.dispose();
-  }
+  return await store.describeShapes(options);
 }
 
 /** The shape with an IRI key, failing the test when there is none. */
@@ -201,7 +197,6 @@ describe("describeShapes", () => {
       });
       const description = await store.describeShapes({ profile });
       const report = await store.validate({ profile });
-      store.dispose();
 
       // What the description says decides; what the validator reports follows.
       const off = shapeOf(description, "off");
@@ -273,7 +268,6 @@ describe("describeShapes", () => {
     });
     const description = await store.describeShapes();
     const report = await store.validate();
-    store.dispose();
     expect(shapeOf(description, "S").severity).toBe(`${SH}Warning`);
     const property = description.shapes.find((shape) =>
       shape.key.startsWith("_:"),
@@ -386,18 +380,14 @@ describe("shapes read from one graph", () => {
         },
       ],
     });
-    try {
-      const all = await store.describeShapes();
-      const one = await store.describeShapes({ graph: "urn:ke:definitions" });
-      const named = (d: ShapesDescription) =>
-        d.shapes.flatMap((shape) =>
-          shape.term.termType === "NamedNode" ? [shape.term.value] : [],
-        );
-      expect(named(all).sort()).toEqual([`${EX}Data`, `${EX}Def`]);
-      expect(named(one)).toEqual([`${EX}Def`]);
-    } finally {
-      store.dispose();
-    }
+    const all = await store.describeShapes();
+    const one = await store.describeShapes({ graph: "urn:ke:definitions" });
+    const named = (d: ShapesDescription) =>
+      d.shapes.flatMap((shape) =>
+        shape.term.termType === "NamedNode" ? [shape.term.value] : [],
+      );
+    expect(named(all).sort()).toEqual([`${EX}Data`, `${EX}Def`]);
+    expect(named(one)).toEqual([`${EX}Def`]);
   });
 });
 
@@ -433,16 +423,12 @@ describe("a parameter the store cannot use", () => {
       sources: [{ content: ttl }],
       validation: "report",
     });
-    try {
-      await expect(store.describeShapes()).rejects.toThrow(message);
-      // A store that validates itself records a run that could not complete.
-      expect(store.validation?.results).toEqual([]);
-      expect(store.validation?.error).toContain(message);
-      expect(store.validation?.error).toContain(
-        `the property shape on <${EX}p> of <${EX}S>`,
-      );
-    } finally {
-      store.dispose();
-    }
+    await expect(store.describeShapes()).rejects.toThrow(message);
+    // A store that validates itself records a run that could not complete.
+    expect(store.validation?.results).toEqual([]);
+    expect(store.validation?.error).toContain(message);
+    expect(store.validation?.error).toContain(
+      `the property shape on <${EX}p> of <${EX}S>`,
+    );
   });
 });

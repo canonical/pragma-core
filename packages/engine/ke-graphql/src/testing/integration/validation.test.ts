@@ -4,16 +4,13 @@
 // what SPARQL reads from the store's validation graph.
 // =============================================================================
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createStore, type Store, type ValidationMode } from "@canonical/ke";
 import { graphql } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
+  type CompileOptions,
   type CompilerResult,
   compile,
-  type SchemaPluginOptions,
 } from "../../lib/compiler/index.js";
 import { PREFIXES } from "../index.js";
 
@@ -43,15 +40,9 @@ ex:HiddenShape a sh:NodeShape ; sh:targetClass ex:Hidden ;
   sh:property [ sh:path ex:secret ; sh:minCount 1 ; sh:severity sh:Info ] .
 `;
 
-let stores: Store[] = [];
-afterEach(() => {
-  for (const store of stores) store.dispose();
-  stores = [];
-});
-
 const setup = async (
   validation: ValidationMode,
-  options: SchemaPluginOptions = {},
+  options: CompileOptions = {},
   ttl = TTL,
 ): Promise<{ result: CompilerResult; store: Store }> => {
   const store = await createStore({
@@ -59,7 +50,6 @@ const setup = async (
     prefixes: PREFIXES,
     validation,
   });
-  stores.push(store);
   return { result: await compile(store, options), store };
 };
 
@@ -306,7 +296,6 @@ describe("the validation report in GraphQL", () => {
       prefixes: PREFIXES,
       validation: "report",
     });
-    stores.push(broken);
     const ask = async (result: CompilerResult) =>
       (
         await graphql({
@@ -383,51 +372,49 @@ describe("the validation report in GraphQL", () => {
     });
   });
 
-  it("keeps a result's id and cursor across a reload that adds a result", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "kg-ids-"));
-    const file = join(dir, "data.ttl");
-    writeFileSync(file, TTL);
-    const store = await createStore({
-      sources: [file],
-      prefixes: PREFIXES,
-      validation: "report",
-    });
-    stores.push(store);
-    const result = await compile(store);
-    const page = async (after?: string) =>
-      (
-        await graphql({
-          schema: result.schema,
-          source: `query($a: String) { validation { results(first: 100, after: $a) { edges { cursor node { id sourceShape } } } } }`,
-          variableValues: { a: after ?? null },
-          contextValue: result.createContext(store),
-        })
-      ).data as {
-        validation: {
-          results: {
-            edges: Array<{
-              cursor: string;
-              node: { id: string; sourceShape: string };
-            }>;
-          };
-        };
-      };
-    const before = (await page()).validation.results.edges;
-    writeFileSync(file, `${TTL}\nex:aaa a ex:Block .`);
-    await store.reload();
-    const after = (await page()).validation.results.edges;
+  it("keeps a result's id and cursor in a store made over the same data with one more result", async () => {
+    const pageOf = async (ttl: string) => {
+      const store = await createStore({
+        sources: [{ content: ttl }],
+        prefixes: PREFIXES,
+        validation: "report",
+      });
+      const result = await compile(store);
+      return async (after?: string) =>
+        (
+          (
+            await graphql({
+              schema: result.schema,
+              source: `query($a: String) { validation { results(first: 100, after: $a) { edges { cursor node { id sourceShape } } } } }`,
+              variableValues: { a: after ?? null },
+              contextValue: result.createContext(store),
+            })
+          ).data as {
+            validation: {
+              results: {
+                edges: Array<{
+                  cursor: string;
+                  node: { id: string; sourceShape: string };
+                }>;
+              };
+            };
+          }
+        ).validation.results.edges;
+    };
+    const before = await (await pageOf(TTL))();
+    const page = await pageOf(`${TTL}\nex:aaa a ex:Block .`);
+    const after = await page();
     expect(after).toHaveLength(before.length + 1);
     for (const edge of before) {
       expect(after).toContainEqual(edge);
       expect(edge.node.id).toMatch(/^urn:ke:validation#result-/);
       expect(edge.node.sourceShape).toMatch(/^urn:ke:shape:/);
     }
-    // Paging on from a cursor taken before the reload neither repeats nor skips.
+    // Paging on from a cursor taken in the first store neither repeats nor skips.
     const last = before.at(-1) as { cursor: string; node: { id: string } };
-    const rest = (await page(last.cursor)).validation.results.edges;
+    const rest = await page(last.cursor);
     const position = after.findIndex((edge) => edge.node.id === last.node.id);
     expect(rest).toEqual(after.slice(position + 1));
-    rmSync(dir, { recursive: true, force: true });
   });
 
   it("serves the same results SPARQL reads from the validation graph", async () => {

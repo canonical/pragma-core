@@ -1,5 +1,5 @@
 import { createStore } from "@canonical/ke";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   OWL_EXPORT_ABOX_SUBJECTS,
   OWL_EXPORT_PREFIXES,
@@ -32,10 +32,6 @@ describe("buildIndex — real-data counters/classifiers (backlog A)", () => {
       prefixes: OWL_EXPORT_PREFIXES,
     });
     index = await buildIndex(store, OWL_EXPORT_PREFIXES, "test-hash");
-  });
-
-  afterAll(() => {
-    store.dispose();
   });
 
   const byName = (name: string): PackIndex["entities"][number][] =>
@@ -157,10 +153,6 @@ describe("buildIndex — the declared alternative-name property", () => {
       sources: [{ content: RECIPE_TTL, path: "recipes.ttl" }],
       prefixes: RECIPE_PREFIXES,
     });
-  });
-
-  afterAll(() => {
-    store.dispose();
   });
 
   it("projects it into altNames when the pack binds its prefix", async () => {

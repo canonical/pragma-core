@@ -22,7 +22,7 @@
  * property, determinism, was only half of it.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { BAKERY_AMBIGUOUS_TTL } from "../../testing/fixtures/example/bakery.js";
 import { KITCHEN_TTL } from "../../testing/fixtures/packs/kitchen.js";
 import { RECIPE_PREFIXES } from "../../testing/fixtures/packs/recipe.js";
@@ -69,10 +69,6 @@ describe("pack lookup addressing (PROTECTED)", () => {
       prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     }));
-  });
-
-  afterAll(async () => {
-    (await rt.store.get()).store.dispose();
   });
 
   const lookupVia = (
@@ -415,9 +411,6 @@ describe("a glob says what it did", () => {
       prefixes: RECIPE_PREFIXES,
       detail: "detailed",
     }));
-  });
-  afterAll(async () => {
-    (await rt.store.get()).store.dispose();
   });
 
   const lookup = (...name: string[]): Promise<LookupOutput> => {

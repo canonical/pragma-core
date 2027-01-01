@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -9,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { createStore, DEFINITIONS_GRAPH } from "@canonical/ke";
 import { executeLocal } from "@canonical/ke-graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { packDir, packsCacheDir } from "../paths.js";
@@ -22,12 +24,14 @@ import { activeStories } from "./stories.js";
 import type { PackIndex } from "./types.js";
 import {
   DATA_FILE,
+  DATA_FILE_SHA256,
   INDEX_FILE,
   MANIFEST_FILE,
   PACK_INDEX_VERSION,
   SCHEMA_FILE,
   STORIES_FILE,
 } from "./types.js";
+import writePackData from "./writePackData.js";
 
 const PREFIXES = {
   ex: "https://pragma.canonical.com/sample#",
@@ -100,42 +104,38 @@ describe("graphpack round-trip (PROTECTED)", () => {
   it("boots the pack: SPARQL data + an executable schema + the entity index", async () => {
     const { dir } = await build([{ path: "a.ttl", content: TTL }]);
     const session = await readPack(dir);
-    try {
-      const count = await session.store.query(
-        "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never,
-      );
-      expect(count.type).toBe("select");
-      if (count.type !== "select") {
-        throw new Error("expected a select result");
-      }
-      expect(Number(count.bindings[0]?.n)).toBeGreaterThan(0);
-
-      // compileFromExtraction produced a working schema.
-      expect(session.schema.getType("Component")).toBeDefined();
-
-      // A GraphQL query resolves ABox data through the booted store.
-      const gql = await executeLocal({
-        schema: session.schema,
-        source: "{ __schema { queryType { name } } }",
-        contextValue: session.createContext(session.store),
-      });
-      expect((gql as { errors?: unknown[] }).errors).toBeUndefined();
-
-      // The index carries the FROZEN { name, type } minimum.
-      const names = session.index.entities.map((e) => e.name);
-      expect(names).toContain("ex:Button");
-      expect(names).toContain("ex:Component");
-      const button = session.index.entities.find((e) => e.name === "ex:Button");
-      expect(button?.type).toBe("ex:Component");
-      expect(button?.box).toBe("abox");
-      const component = session.index.entities.find(
-        (e) => e.name === "ex:Component",
-      );
-      expect(component?.type).toBe("owl:Class");
-      expect(component?.box).toBe("tbox");
-    } finally {
-      session.store.dispose();
+    const count = await session.store.query(
+      "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" as never,
+    );
+    expect(count.type).toBe("select");
+    if (count.type !== "select") {
+      throw new Error("expected a select result");
     }
+    expect(Number(count.bindings[0]?.n)).toBeGreaterThan(0);
+
+    // compileFromExtraction produced a working schema.
+    expect(session.schema.getType("Component")).toBeDefined();
+
+    // A GraphQL query resolves ABox data through the booted store.
+    const gql = await executeLocal({
+      schema: session.schema,
+      source: "{ __schema { queryType { name } } }",
+      contextValue: session.createContext(session.store),
+    });
+    expect((gql as { errors?: unknown[] }).errors).toBeUndefined();
+
+    // The index carries the FROZEN { name, type } minimum.
+    const names = session.index.entities.map((e) => e.name);
+    expect(names).toContain("ex:Button");
+    expect(names).toContain("ex:Component");
+    const button = session.index.entities.find((e) => e.name === "ex:Button");
+    expect(button?.type).toBe("ex:Component");
+    expect(button?.box).toBe("abox");
+    const component = session.index.entities.find(
+      (e) => e.name === "ex:Component",
+    );
+    expect(component?.type).toBe("owl:Class");
+    expect(component?.box).toBe("tbox");
   });
 });
 
@@ -187,11 +187,7 @@ describe("the committed embedded pack (PROTECTED)", () => {
     // 0.5.6; oxigraph is pinned by caret, so this is where a future version
     // that deduplicates the union would be caught.
     const session = await readPack(dir);
-    try {
-      expect(session.store.size).toBe(manifest.tripleCount);
-    } finally {
-      session.store.dispose();
-    }
+    expect(session.store.size).toBe(manifest.tripleCount);
   });
 });
 
@@ -377,11 +373,12 @@ describe("the manifest hand validator agrees with the schema (PROTECTED)", () =>
   }
 });
 
-describe("graphpack read — truncated data cache (A9)", () => {
-  it("a truncated-but-non-empty data.nq surfaces STORE_UNAVAILABLE", async () => {
+describe("graphpack read — truncated data cache", () => {
+  it("a truncated-but-non-empty data.nq surfaces STORE_UNAVAILABLE and is discarded, and the next build replaces the pack", async () => {
     // A UNIQUE graph so corrupting its cache never poisons the shared TTL pack.
     const uniqueTtl = `${TTL}\nex:Truncated a ex:Component ; rdfs:label "Truncated" .\n`;
-    const { dir } = await build([{ path: "trunc.ttl", content: uniqueTtl }]);
+    const inputs = [{ path: "trunc.ttl", content: uniqueTtl }];
+    const { dir, manifest } = await build(inputs);
     const dataPath = join(dir, DATA_FILE);
     const lines = readFileSync(dataPath, "utf-8")
       .split("\n")
@@ -391,15 +388,45 @@ describe("graphpack read — truncated data cache (A9)", () => {
     // non-empty (so it passes the size>0 completeness gate) but fewer triples
     // than the manifest recorded, which the boot cross-check must catch.
     writeFileSync(dataPath, `${lines.slice(0, -1).join("\n")}\n`);
+    expect(packIsComplete(dir)).toBe(true);
 
-    let caught: unknown;
-    try {
-      const session = await readPack(dir);
-      session.store.dispose();
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toMatchObject({ code: "STORE_UNAVAILABLE" });
+    await expect(readPack(dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+      message: expect.stringContaining(
+        `expected at least ${manifest.tripleCount} triples, loaded ${lines.length - 1}`,
+      ),
+    });
+
+    expect(existsSync(dataPath)).toBe(false);
+    expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
+    expect(packIsComplete(dir)).toBe(false);
+
+    const rebuilt = await build(inputs);
+    expect(rebuilt.reused).toBe(false);
+    expect(rebuilt.dir).toBe(dir);
+    const session = await readPack(dir);
+    expect(session.store.size).toBe(manifest.tripleCount);
+  });
+
+  it("a pack with no recorded count and an empty store beside a populated index is refused and discarded", async () => {
+    const uniqueTtl = `${TTL}\nex:Uncounted a ex:Component ; rdfs:label "Uncounted" .\n`;
+    const { dir } = await build([
+      { path: "uncounted.ttl", content: uniqueTtl },
+    ]);
+    const manifestPath = join(dir, MANIFEST_FILE);
+    const { tripleCount: _, ...uncounted } = JSON.parse(
+      readFileSync(manifestPath, "utf-8"),
+    ) as { tripleCount: number };
+    writeFileSync(manifestPath, JSON.stringify(uncounted));
+    // Well-formed n-quads that hold no statement.
+    writeFileSync(join(dir, DATA_FILE), "# no statements\n");
+
+    await expect(readPack(dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+    });
+
+    expect(existsSync(join(dir, DATA_FILE))).toBe(false);
+    expect(packIsComplete(dir)).toBe(false);
   });
 
   it("tolerates a benign superset (actual > recorded), not corruption", async () => {
@@ -422,8 +449,121 @@ describe("graphpack read — truncated data cache (A9)", () => {
     // superset. On the pre-fix exact-equality guard this threw; now it boots.
     const session = await readPack(dir);
     expect(session.index.entities.length).toBeGreaterThan(0);
-    session.store.dispose();
   });
+});
+
+describe("the pack dump", () => {
+  // A load gives every blank node a new label, so two stores holding the
+  // same quads are compared with the labels taken out.
+  const readLines = (nquads: string) =>
+    nquads
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => line.replace(/_:[0-9a-z]+/gi, "_:b"))
+      .sort();
+  const dumpInputs = (label: string) => [
+    {
+      path: `dump-${label}/definitions/shapes.ttl`,
+      content: `${TTL}\nex:${label} a owl:Class ; rdfs:label "${label}" .\n`,
+    },
+    {
+      path: `dump-${label}/data/things.ttl`,
+      content: `@prefix ex: <https://pragma.canonical.com/sample#> .\nex:Nested ex:componentName "Nested" ; ex:part [ ex:componentName "Anonymous" ] .\n`,
+    },
+  ];
+
+  it("holds the quads of a store made from the same sources, and a read gives them back", async () => {
+    const inputs = dumpInputs("Same");
+    const { dir } = await build(inputs);
+    const fromSources = await createStore({
+      sources: inputs.map((input) => ({
+        content: input.content,
+        path: input.path,
+        ...(input.path.includes("/definitions/")
+          ? { graph: DEFINITIONS_GRAPH }
+          : {}),
+      })),
+      prefixes: PREFIXES,
+    });
+    const session = await readPack(dir);
+    const file = readFileSync(join(dir, DATA_FILE), "utf-8");
+    const expected = readLines(fromSources.serialize());
+    expect(expected.length).toBeGreaterThan(0);
+    expect(expected.some((line) => line.includes("_:b"))).toBe(true);
+    expect(
+      expected.some((line) => line.endsWith(`<${DEFINITIONS_GRAPH}> .`)),
+    ).toBe(true);
+    expect(readLines(file)).toEqual(expected);
+    expect(readLines(session.store.serialize())).toEqual(expected);
+    expect(readFileSync(join(dir, DATA_FILE_SHA256), "utf-8")).toBe(
+      createHash("sha256").update(file).digest("hex"),
+    );
+  });
+
+  it("is left as it was built by a read", async () => {
+    const { dir } = await build(dumpInputs("Untouched"));
+    const snapshot = () =>
+      readdirSync(dir)
+        .sort()
+        .map((file) => [file, readFileSync(join(dir, file), "base64")]);
+    const built = snapshot();
+
+    await readPack(dir);
+
+    expect(snapshot()).toEqual(built);
+  });
+
+  it("reads without its checksum file", async () => {
+    const { dir } = await build(dumpInputs("Unchecked"));
+    rmSync(join(dir, DATA_FILE_SHA256));
+
+    const session = await readPack(dir);
+
+    expect(session.store.size).toBeGreaterThan(0);
+    expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
+  });
+
+  it("a missing data.nq surfaces STORE_UNAVAILABLE", async () => {
+    const { dir } = await build(dumpInputs("Missing"));
+    rmSync(join(dir, DATA_FILE));
+
+    await expect(readPack(dir)).rejects.toMatchObject({
+      code: "STORE_UNAVAILABLE",
+    });
+
+    expect(existsSync(join(dir, DATA_FILE))).toBe(false);
+  });
+
+  it.each([
+    ["no longer matches", false],
+    ["matches", true],
+  ])(
+    "a data.nq that is not n-quads and %s its checksum is refused and discarded, and the next build replaces the pack",
+    async (_, matching) => {
+      const inputs = dumpInputs(matching ? "RuinedWhole" : "Ruined");
+      const { dir } = await build(inputs);
+      const first = await readPack(dir);
+      const healthy = first.store.size;
+      if (matching) writePackData(dir, "NOT VALID NQUADS <<<>>>");
+      else writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+      // The size gate cannot tell a ruined dump from a good one.
+      expect(packIsComplete(dir)).toBe(true);
+
+      await expect(readPack(dir)).rejects.toMatchObject({
+        code: "STORE_UNAVAILABLE",
+      });
+
+      expect(existsSync(join(dir, DATA_FILE))).toBe(false);
+      expect(existsSync(join(dir, DATA_FILE_SHA256))).toBe(false);
+      expect(packIsComplete(dir)).toBe(false);
+
+      const rebuilt = await build(inputs);
+      expect(rebuilt.reused).toBe(false);
+      expect(rebuilt.dir).toBe(dir);
+      const session = await readPack(dir);
+      expect(session.store.size).toBe(healthy);
+    },
+  );
 });
 
 describe("graphpack read — incomplete pack recovery (CLI + MCP)", () => {
@@ -566,8 +706,7 @@ describe("graphpack read — index format", () => {
   /** The error `readPack` rejects with. */
   const readError = async (dir: string): Promise<unknown> => {
     try {
-      const session = await readPack(dir);
-      session.store.dispose();
+      await readPack(dir);
     } catch (error) {
       return error;
     }

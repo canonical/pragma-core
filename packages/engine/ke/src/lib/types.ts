@@ -53,7 +53,7 @@ export type GraphName = string & { [GraphNameBrand]: true };
 //
 // How it works internally:
 // 1. Consumer passes `prefixes: { ds: "https://ds.canonical.com/" }` to `createStore()`
-// 2. The store saves a shallow copy of this map
+// 2. The store keeps a frozen copy of this map
 // 3. On every `store.query()` call, `expandPrefixes()` prepends
 //    `PREFIX ds: <https://ds.canonical.com/>` before the query string
 // 4. Oxigraph's SPARQL parser resolves `ds:UIBlock` → `<https://ds.canonical.com/UIBlock>`
@@ -86,6 +86,12 @@ export type PrefixMap = Record<string, string>;
 // ---------------------------------------------------------------------------
 
 /**
+ * An RDF serialization a source is written in. `"nquads"` is the one whose
+ * statements name their graph.
+ */
+export type RdfFormat = "turtle" | "ntriples" | "nquads" | "rdfxml";
+
+/**
  * Detailed source configuration. Use when you need to assign sources to a
  * specific named graph or override the format auto-detection.
  */
@@ -96,15 +102,26 @@ export interface SourceConfig {
   /**
    * Named graph URI to load these triples into. If omitted, triples go into
    * the default graph. Named graphs enable provenance queries — you can ask
-   * "which graph did this triple come from?" using GRAPH clauses.
+   * "which graph did this triple come from?" using GRAPH clauses. An N-Quads
+   * statement that names its graph keeps it; only the statements that name
+   * none go here.
    */
   graph?: string;
 
   /**
    * RDF serialization format. Auto-detected from file extension if omitted.
-   * .ttl → turtle, .nt → ntriples, .rdf → rdfxml
+   * .ttl → turtle, .nt → ntriples, .nq → nquads, .rdf → rdfxml
    */
-  format?: "turtle" | "ntriples" | "rdfxml";
+  format?: RdfFormat;
+
+  /** A file source carries no content: content makes an InlineSource. */
+  content?: never;
+
+  /**
+   * Files are always checked as they load: only an InlineSource can be
+   * `trusted`. To load a file unchecked, read it and pass its text inline.
+   */
+  trusted?: never;
 }
 
 /**
@@ -113,14 +130,34 @@ export interface SourceConfig {
  * data that ships inside the bundle.
  */
 export interface InlineSource {
-  /** Raw RDF content (TTL, N-Triples, or RDF/XML as a string). */
+  /** Raw RDF content (Turtle, N-Triples, N-Quads or RDF/XML as a string). */
   content: string;
   /** Serialization format. Defaults to "turtle". */
-  format?: "turtle" | "ntriples" | "rdfxml";
-  /** Named graph URI to load into (default graph when omitted). */
+  format?: RdfFormat;
+  /**
+   * Named graph URI to load into (default graph when omitted). An N-Quads
+   * statement that names its graph keeps it; only the statements that name
+   * none go here.
+   */
   graph?: string;
-  /** Label for diagnostics and plugin onLoad hooks. Default: "inline". */
+  /**
+   * The name the source goes by where the store names one: in the error
+   * that refuses a source for the validation graph. A parse error names no
+   * source. Default: "inline".
+   */
   path?: string;
+  /**
+   * The caller vouches for the content, and its terms are not checked when
+   * it loads: an IRI that is not absolute, which the parser refuses
+   * otherwise, is taken as written. The syntax is still parsed, so text that
+   * is not in `format` is refused either way. Meant for text the caller
+   * wrote with `Store.serialize()` and knows to be unchanged, by a checksum
+   * of its own for one. Default: false.
+   */
+  trusted?: boolean;
+
+  /** An inline source names no files: patterns make a SourceConfig. */
+  patterns?: never;
 }
 
 /**
@@ -136,16 +173,8 @@ export type SourceSpec = string | SourceConfig | InlineSource;
 
 /** Configuration object passed to `createStore()`. */
 export interface StoreConfig {
-  /** RDF data sources to load. File paths, globs, or SourceConfig objects. */
+  /** RDF data sources to load: file paths, globs, SourceConfig objects or inline content. */
   sources: SourceSpec[];
-
-  /**
-   * Plugin chain. Plugins are called in array order for each lifecycle event.
-   * Each plugin may expose its own API via `onReady`; the array is typed over
-   * `unknown` so a plugin that returns a typed API and one that returns nothing
-   * coexist in the same chain.
-   */
-  plugins?: Plugin<unknown>[];
 
   /**
    * Namespace prefix map. These prefixes are prepended as PREFIX declarations
@@ -154,21 +183,9 @@ export interface StoreConfig {
   prefixes?: PrefixMap;
 
   /**
-   * File path for serialized store cache (N-Quads format).
-   * If provided, the store will:
-   * 1. On first boot: load sources normally, then serialize to this path
-   * 2. On subsequent boots: load from cache (skipping source resolution)
-   * This dramatically speeds up boot time for large datasets.
-   * Use `store.reload({ force: true })` to bypass the cache.
-   *
-   * A `${cache}.sha256` sidecar file is written beside the cache; the cache
-   * loads without parser validation only when the checksum verifies.
-   */
-  cache?: string;
-
-  /**
-   * Base directory for resolving relative source paths and glob patterns.
-   * Defaults to `process.cwd()` if omitted.
+   * Base directory for resolving relative source paths and glob patterns,
+   * those of `Store.validate({ shapes })` included. Defaults to
+   * `process.cwd()` as it is when `createStore()` is called.
    */
   cwd?: string;
 
@@ -184,19 +201,19 @@ export interface StoreConfig {
  *
  * - `"off"`: no validation runs; `store.validation` is undefined and the
  *   validation graph is empty.
- * - `"report"`: after every load and reload, once the plugins' `onReady`
- *   or `onReload` ran, the store validates its graph under SHACL 1.2, keeps
- *   the run as `store.validation`, and writes it as a SHACL validation
+ * - `"report"`: when it is made, once the sources are loaded, the store
+ *   validates its graph under SHACL 1.2, keeps the run as
+ *   `store.validation`, and writes it as a SHACL validation
  *   report into the named graph `VALIDATION_GRAPH`, which is part of the
  *   default graph. The store serves its data whatever the report says: a
  *   shape the validator cannot read makes a failed run (`error` set, no
- *   results), not an exception. No run ever reads a previous report.
+ *   results), not an exception. No run ever reads a report.
  * - `"enforce"`: validates exactly as `"report"` does, and declares that
- *   the store's data may be served only while its latest run completed
+ *   the store's data may be served only when its recorded run completed
  *   with no result at `sh:Violation`. The store still answers every query
  *   and still holds its report, so what is broken stays readable; a
  *   consumer that serves the data (a GraphQL schema) reads
- *   `validationMode` and refuses to serve it while the run failed or has
+ *   `validationMode` and refuses to serve it when the run failed or has
  *   a violation. The promise is only "no violation of the shapes loaded":
  *   the mode makes no field required and needs no particular graph.
  *   Warnings and infos never refuse.
@@ -207,42 +224,6 @@ export interface StoreConfig {
  * a broken graph from one that only has warnings.
  */
 export type ValidationMode = "off" | "report" | "enforce";
-
-// ---------------------------------------------------------------------------
-// Resolved source (internal, but exposed for plugins)
-// ---------------------------------------------------------------------------
-
-/**
- * A source after glob resolution and file reading. This is what plugins
- * receive in their `onLoad` hook — the file has been read but not yet
- * parsed by Oxigraph. A plugin could modify `content` to transform TTL
- * before loading, or log `path` for diagnostics.
- */
-export interface ResolvedSource {
-  /** Absolute file path, or a diagnostic label (e.g. "inline:0") for inline sources. */
-  path: string;
-
-  /** Named graph this source will be loaded into, if specified. */
-  graph?: string;
-
-  /** Detected or specified RDF format. */
-  format: "turtle" | "ntriples" | "rdfxml";
-
-  /** The raw file content (TTL, N-Triples, or RDF/XML as a string). */
-  content: string;
-}
-
-// ---------------------------------------------------------------------------
-// Reload options
-// ---------------------------------------------------------------------------
-
-export interface ReloadOptions {
-  /**
-   * When true, bypasses the cache and re-reads all sources from disk.
-   * When false (default), uses the cache if available.
-   */
-  force?: boolean;
-}
 
 // ---------------------------------------------------------------------------
 // Query result types
@@ -290,15 +271,15 @@ export interface Triple {
 
 /** An RDF term with its kind and literal annotations preserved. */
 export type Term =
-  | { termType: "NamedNode"; value: string }
-  | { termType: "BlankNode"; value: string }
+  | { readonly termType: "NamedNode"; readonly value: string }
+  | { readonly termType: "BlankNode"; readonly value: string }
   | {
-      termType: "Literal";
-      value: string;
-      datatype?: string;
-      language?: string;
+      readonly termType: "Literal";
+      readonly value: string;
+      readonly datatype?: string;
+      readonly language?: string;
       /** Base direction ("ltr"/"rtl") for RDF 1.2 directional literals. */
-      direction?: "ltr" | "rtl";
+      readonly direction?: "ltr" | "rtl";
     };
 
 /**
@@ -421,126 +402,17 @@ export type InferQueryResult<Q extends string> =
         : QueryResult;
 
 // ---------------------------------------------------------------------------
-// Plugin context
-//
-// A privileged handle passed to plugin lifecycle hooks that need store access.
-// It provides read access via `query()` and controlled write access via
-// `update()` and `load()`. This is NOT the public Store — it deliberately
-// omits `reload()` and `dispose()` to prevent infinite loops and misuse.
-//
-// Plugins should NOT store references to this context beyond the hook
-// invocation — it is scoped to the lifecycle event.
-// ---------------------------------------------------------------------------
-
-/**
- * A context object passed to plugin lifecycle hooks that need store access.
- * Provides read access via `query()` and controlled write access via
- * `update()` and `load()`.
- */
-export interface PluginContext {
-  /** Execute a read-only SPARQL query (same semantics as Store.query). */
-  query<Q extends string>(sparql: SPARQL<Q>): Promise<InferQueryResult<Q>>;
-
-  /**
-   * Execute a SPARQL UPDATE operation (INSERT DATA, DELETE DATA, etc.).
-   * Use for injecting computed triples into the store.
-   */
-  update(sparql: string): void;
-
-  /**
-   * Load raw RDF content into the store, optionally into a named graph.
-   * Equivalent to loading a source file but from a string.
-   */
-  load(
-    content: string,
-    options?: {
-      format?: "turtle" | "ntriples" | "rdfxml";
-      graph?: string;
-    },
-  ): void;
-
-  /** The registered prefix map (readonly). */
-  prefixes: Readonly<PrefixMap>;
-
-  /** Describe the SHACL shapes in the store (same semantics as Store.describeShapes). */
-  describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
-
-  /** How the store validates itself (same as Store.validationMode). */
-  readonly validationMode: ValidationMode;
-}
-
-// ---------------------------------------------------------------------------
-// Plugin interface
-//
-// Plugins hook into store lifecycle events, called in array order:
-//
-// 1. onLoad(source)   — per source file, after reading, before Oxigraph parse.
-// 2. onReady(ctx)     — once after ALL sources loaded. Store is queryable.
-//                       Return a value to expose it as the plugin's API.
-// 3. onQuery(sparql)  — before each query. Return modified string or void.
-// 4. onResult(result) — after each query. Return modified result or void.
-// 5. onReload(ctx)    — after a reload() completes. Same as onReady.
-// 6. onDispose()      — on store disposal. Runs in reverse plugin order.
-//
-// The generic `TApi` parameter types the return value of `onReady` and
-// `onReload`. The returned value is stored and accessible to consumers via
-// `store.api<TApi>("pluginName")`. Defaults to `void` — existing plugins
-// that don't return anything continue to work unchanged.
-// ---------------------------------------------------------------------------
-
-/** A ke plugin that hooks into store lifecycle events. */
-export interface Plugin<TApi = void> {
-  /** Unique name for this plugin. Used for error attribution and API lookup. */
-  name: string;
-
-  /**
-   * Called for each source file after reading, before Oxigraph parsing.
-   * Receives both the resolved source and the plugin context.
-   */
-  onLoad?(source: ResolvedSource, ctx: PluginContext): Promise<void> | void;
-
-  /**
-   * Called once after ALL sources have been loaded and parsed.
-   * The store is fully populated and queryable. Use `ctx.update()` or
-   * `ctx.load()` to inject computed triples.
-   *
-   * Return a value to expose it as the plugin's API via `store.api()`.
-   */
-  onReady?(ctx: PluginContext): Promise<TApi> | TApi | undefined;
-
-  /**
-   * Called before query execution. Receives the query string
-   * (with prefixes expanded) and the plugin context.
-   * Return a modified query string, or undefined.
-   */
-  onQuery?(sparql: string, ctx: PluginContext): string | undefined;
-
-  /**
-   * Called after query execution. Receives the parsed result
-   * and the plugin context. Return a modified result, or undefined.
-   */
-  onResult?(result: QueryResult, ctx: PluginContext): QueryResult | undefined;
-
-  /**
-   * Called after a `reload()` completes and all sources are re-loaded.
-   * Same capabilities as `onReady`. Returned value replaces the plugin API.
-   */
-  onReload?(ctx: PluginContext): Promise<TApi> | TApi | undefined;
-
-  /** Called when the store is disposed. Use for cleanup (timers, handles). */
-  onDispose?(): void;
-}
-
-// ---------------------------------------------------------------------------
-// Store interface
+// Store type
 //
 // The Store is what consumers interact with after calling `createStore()`.
 // It is a thin wrapper around an Oxigraph WASM store with prefix expansion,
-// plugin hooks, and cache support layered on top.
+// self-validation and N-Quads serialization layered on top. It is whole when
+// `createStore()` returns it and does not change afterwards: releasing it
+// ends it, and gives it no other content.
 // ---------------------------------------------------------------------------
 
-/** The ke store — query, reload, and inspect a triple store. */
-export interface Store {
+/** What every store has, whatever its validation mode. */
+export interface StoreMembers {
   /**
    * Execute a SPARQL query against the store.
    *
@@ -560,17 +432,13 @@ export interface Store {
   query<Q extends string>(sparql: SPARQL<Q>): Promise<InferQueryResult<Q>>;
 
   /**
-   * Reload the store from its configured sources.
-   * Clears all triples and re-reads source files.
-   * Pass `{ force: true }` to bypass the cache.
+   * Serialize the store's quads as N-Quads, named graphs included, without
+   * the validation report the store wrote: a store made from the text
+   * validates for itself. The text loads as an inline source of format
+   * `"nquads"`. Blank nodes are written under the labels this store gave
+   * them, which differ from one store to the next.
    */
-  reload(options?: ReloadOptions): Promise<void>;
-
-  /**
-   * Dispose the store and release resources.
-   * The store should not be used after calling dispose().
-   */
-  dispose(): void;
+  serialize(): string;
 
   /**
    * The number of quads the store holds.
@@ -582,22 +450,11 @@ export interface Store {
    */
   readonly size: number;
 
-  /** The registered prefix map (readonly). See PrefixMap documentation. */
-  prefixes: Readonly<PrefixMap>;
-
   /**
-   * Access a plugin's exposed API by plugin name.
-   * Returns undefined if the plugin doesn't exist or didn't expose an API.
-   *
-   * @example
-   * ```ts
-   * const stats = store.api<StatsApi>("stats");
-   * if (stats) {
-   *   const counts = stats.getCounts();
-   * }
-   * ```
+   * The registered prefix map: a frozen copy of `StoreConfig.prefixes`,
+   * taken when the store is made. See PrefixMap documentation.
    */
-  api<T = unknown>(pluginName: string): T | undefined;
+  readonly prefixes: Readonly<PrefixMap>;
 
   /**
    * Validate the store's graph against SHACL shapes and return the report.
@@ -616,18 +473,6 @@ export interface Store {
   validate(options?: ValidateOptions): Promise<ValidationReport>;
 
   /**
-   * The latest validation run when the store validates itself
-   * (`StoreConfig.validation` is `"report"` or `"enforce"`); undefined when
-   * validation is off. During a reload it is the run of the graph still
-   * served, until the new graph is swapped in with its own run. It is the
-   * same run the validation graph holds.
-   */
-  readonly validation: ValidationReport | undefined;
-
-  /** How the store validates itself: `StoreConfig.validation`, else `"off"`. */
-  readonly validationMode: ValidationMode;
-
-  /**
    * Describe, as plain data, the SHACL shapes in the store: what the
    * validator reads from them under the profile, with the shapes'
    * presentation hints. The description and `validate()` read the shapes
@@ -637,7 +482,67 @@ export interface Store {
    * @throws When a shape is ill-formed or recursive.
    */
   describeShapes(options?: DescribeShapesOptions): Promise<ShapesDescription>;
+
+  /**
+   * Release the store: free the memory of its graph at once, where a store
+   * that is only dropped keeps it until the JavaScript engine collects the
+   * store, which it may never do. A `using` declaration calls this at the
+   * end of its block.
+   *
+   * Releasing ends the store and changes nothing it held. Afterwards
+   * `query()`, `validate()`, `describeShapes()`, `serialize()` and `size`
+   * throw an error that names the store as released; `prefixes`,
+   * `validationMode` and `validation` are plain data made with the store
+   * and stay readable. Releasing a store twice does nothing the second
+   * time.
+   *
+   * @example
+   * ```ts
+   * {
+   *   using store = await createStore({ sources: ["./data.ttl"] });
+   *   console.log(store.size);
+   * } // released here
+   * ```
+   */
+  [Symbol.dispose](): void;
 }
+
+/**
+ * A store's validation mode and its recorded run, which go together: a
+ * store that validates itself holds a run, and a store that does not holds
+ * none. Narrowing on `validationMode` narrows `validation`.
+ */
+export type StoreValidation =
+  | {
+      /** Validation is off (`StoreConfig.validation` is `"off"` or omitted). */
+      readonly validationMode: "off";
+      /** A store that does not validate itself records no run. */
+      readonly validation: undefined;
+    }
+  | {
+      /**
+       * How the store validates itself: `StoreConfig.validation` as it was
+       * when the store was made.
+       */
+      readonly validationMode: Exclude<ValidationMode, "off">;
+      /**
+       * The store's validation run. It is recorded once, when the store is
+       * made, and is the same run the validation graph holds. The run and
+       * everything in it are frozen: a write to any part throws. A report
+       * `validate()` returns is a new object each time and is not frozen;
+       * the report types are read-only for both.
+       */
+      readonly validation: ValidationReport;
+    };
+
+/**
+ * The ke store — query, validate, serialize, inspect and release a triple
+ * store.
+ *
+ * `validationMode` tells how the store validates itself and `validation` is
+ * the run it recorded: undefined exactly when the mode is `"off"`.
+ */
+export type Store = StoreMembers & StoreValidation;
 
 // ---------------------------------------------------------------------------
 // SHACL validation
@@ -653,13 +558,13 @@ export type ShaclProfileName = "shacl-1.2" | "shacl-1.0";
 
 /** A SHACL property path, as read from a property shape's `sh:path`. */
 export type ShaclPath =
-  | { kind: "predicate"; iri: string }
-  | { kind: "inverse"; path: ShaclPath }
-  | { kind: "sequence"; paths: ShaclPath[] }
-  | { kind: "alternative"; paths: ShaclPath[] }
-  | { kind: "zeroOrMore"; path: ShaclPath }
-  | { kind: "oneOrMore"; path: ShaclPath }
-  | { kind: "zeroOrOne"; path: ShaclPath };
+  | { readonly kind: "predicate"; readonly iri: string }
+  | { readonly kind: "inverse"; readonly path: ShaclPath }
+  | { readonly kind: "sequence"; readonly paths: readonly ShaclPath[] }
+  | { readonly kind: "alternative"; readonly paths: readonly ShaclPath[] }
+  | { readonly kind: "zeroOrMore"; readonly path: ShaclPath }
+  | { readonly kind: "oneOrMore"; readonly path: ShaclPath }
+  | { readonly kind: "zeroOrOne"; readonly path: ShaclPath };
 
 /** Options for `store.validate()`. */
 export interface ValidateOptions {
@@ -686,53 +591,58 @@ export interface ValidateOptions {
   conformanceDisallows?: string[];
 }
 
-/** One validation result: a constraint a focus node fails. */
+/**
+ * One validation result: a constraint a focus node fails. Results and
+ * reports are values to read: their members are read-only, down to their
+ * terms and paths.
+ */
 export interface ValidationResult {
   /** The focus node that was validated. */
-  focus: Term;
+  readonly focus: Term;
   /** The path of the property shape, or the property a closed shape refuses. */
-  path?: ShaclPath;
+  readonly path?: ShaclPath;
   /** The value that caused the result, when the component names one. */
-  value?: Term;
+  readonly value?: Term;
   /** IRI of the constraint component, e.g. `sh:MinCountConstraintComponent`. */
-  component: string;
+  readonly component: string;
   /** IRI of the severity, e.g. `sh:Violation`. */
-  severity: string;
+  readonly severity: string;
   /** The shape that declares the constraint. */
-  sourceShape: Term;
+  readonly sourceShape: Term;
   /**
    * The shape's stable identity: its IRI, or for a blank-node shape an IRI
    * `urn:ke:shape:<digest>` minted from where it sits and what it says (see
-   * `ShapeDescription.id`). Unlike a blank-node label, it survives a reload.
+   * `ShapeDescription.id`). Unlike a blank-node label, it is the same in
+   * every store made from the same shapes.
    */
-  sourceShapeId: string;
+  readonly sourceShapeId: string;
   /**
    * The result's IRI in the validation graph, on a recorded run
    * (`store.validation`): one identity for the result as data, as RDF and
    * in GraphQL.
    */
-  id?: string;
+  readonly id?: string;
   /** The `sh:sparql` constraint that produced the result, if any. */
-  sourceConstraint?: Term;
+  readonly sourceConstraint?: Term;
   /** Messages copied from the shapes graph (literals). */
-  messages: Term[];
+  readonly messages: readonly Term[];
 }
 
 /** The outcome of a validation. */
 export interface ValidationReport {
   /** True when no result has a disallowed severity (SHACL 1.0: no result at all). */
-  conforms: boolean;
+  readonly conforms: boolean;
   /** Every result, ordered by focus node, path, component, value and source shape. */
-  results: ValidationResult[];
+  readonly results: readonly ValidationResult[];
   /** The profile the shapes were read under. */
-  profile: ShaclProfileName;
+  readonly profile: ShaclProfileName;
   /** The disallowed severities, present only when they differ from the default. */
-  conformanceDisallows?: string[];
+  readonly conformanceDisallows?: readonly string[];
   /**
    * Why the run could not complete, on a recorded run only (an ill-formed
    * or recursive shape). A failed run has no results and does not conform.
    */
-  error?: string;
+  readonly error?: string;
 }
 
 // ---------------------------------------------------------------------------

@@ -6,16 +6,13 @@ import {
 
 const SH_VIOLATION = "http://www.w3.org/ns/shacl#Violation";
 
-/** Why a store that enforces its shapes cannot be served now. */
+/** Why a store that enforces its shapes is not served. */
 export interface StoreRefusal {
   /**
-   * - `"validating"`: the store has no recorded run yet.
    * - `"failed"`: the run could not complete (an unreadable shape).
    * - `"violations"`: the run has a result at sh:Violation.
-   * - `"reloaded"`: the store reloaded after the operation's context was
-   *   made, or while the operation ran.
    */
-  reason: "validating" | "failed" | "violations" | "reloaded";
+  reason: "failed" | "violations";
   /**
    * One sentence for the operator: the count and the first thing and
    * property. It names data: a server logs it, and GraphQL answers only
@@ -78,7 +75,7 @@ const refusalOfRun = (
 
 /**
  * Why a store that enforces its shapes (`validation: "enforce"`) may not
- * be served now, or undefined when it may: its latest run completed with
+ * be served, or undefined when it may: its recorded run completed with
  * no result at sh:Violation. Warnings and infos never refuse, and a store
  * in another mode promises nothing, so it is never refused. A server logs
  * the message at boot and keeps serving the report; a command line prints
@@ -88,15 +85,8 @@ export default function storeRefusal(store: Store): StoreRefusal | undefined {
   if (store.validationMode !== "enforce") {
     return undefined;
   }
+  // A store that enforces its shapes holds its run: the type says so.
   const run = store.validation;
-  if (run === undefined) {
-    return {
-      reason: "validating",
-      message:
-        "The store has not validated its data yet; send the operation again.",
-      violations: 0,
-    };
-  }
   let own = byRun.get(run);
   if (!own) {
     own = { refusal: refusalOfRun(run, store) };

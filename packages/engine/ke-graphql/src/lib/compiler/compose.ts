@@ -40,7 +40,7 @@ import {
   GATED_FIELDS,
   type GateMarker,
   refusalError,
-  refusalFor,
+  storeRefusal,
   UNGATED_ROOTS,
 } from "../gate/index.js";
 import {
@@ -108,7 +108,7 @@ export interface ComposeOptions {
  * line-DELIMITED: its lines are GraphQL comments, and a comment runs to the
  * next line terminator. A value carrying LF or CR therefore does not just
  * look wrong, it ENDS the comment, and everything after it is parsed as SDL.
- * A revision of `1\ntype Evil { x: String }` would make `sdlOutput` describe
+ * A revision of `1\ntype Evil { x: String }` would make the printed SDL describe
  * a type the executable schema does not have — an SDL disagreeing with its
  * own schema is the one failure the canonical SDL exists to prevent.
  *
@@ -164,10 +164,8 @@ const buildProvenanceHeader = (options: ComposeOptions): string =>
  * Put the gate in the schema itself, so that any execution of it is gated,
  * not only executeLocal: every field that reads the store's data (each
  * root field but the report and the ontology roots, and a class's
- * instances) first asks whether the store can be served to this context,
- * and raises STORE_NOT_CONFORMING when a store that enforces its shapes
- * cannot, then asks again once its value is in, so a reload swapped in
- * while it was being loaded refuses rather than answer from two graphs. A
+ * instances) first asks whether the store can be served, and raises
+ * STORE_NOT_CONFORMING when a store that enforces its shapes cannot. A
  * store in another mode is never refused, and a field that reads only the
  * definitions never waits for a lazy store.
  *
@@ -195,8 +193,8 @@ const guardSchema = (schema: GraphQLSchema): void => {
 };
 
 /**
- * A resolver that asks whether the store can be served to this context
- * before and after it runs (see guardSchema). Also put on every extension
+ * A resolver that asks whether the store can be served before it runs
+ * (see guardSchema). Also put on every extension
  * field of an entity type: its resolver is the consumer's, and may read the
  * store directly rather than through the sealed entity.
  */
@@ -205,17 +203,11 @@ const guard =
     resolve: GraphQLFieldResolver<TSource, CompilerContext>,
   ): GraphQLFieldResolver<TSource, CompilerContext> =>
   async (parent, args, ctx, info) => {
-    const store = await ctx.store;
-    const before = refusalFor(store, ctx);
-    if (before) {
-      throw refusalError(before, info.schema);
+    const refusal = storeRefusal(await ctx.store);
+    if (refusal) {
+      throw refusalError(refusal, info.schema);
     }
-    const value = await resolve(parent, args, ctx, info);
-    const after = refusalFor(store, ctx);
-    if (after) {
-      throw refusalError(after, info.schema);
-    }
-    return value;
+    return resolve(parent, args, ctx, info);
   };
 
 /** Composition output: the schema (null on C003 failure) and its SDL. */

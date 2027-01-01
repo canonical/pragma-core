@@ -13,11 +13,9 @@ import {
   compileFromExtraction,
   deserializeExtraction,
   hashSources,
-  type SchemaPluginApi,
   serializeExtraction,
 } from "../../lib/compiler/index.js";
 import runPasses from "../../lib/compiler/runPasses.js";
-import { createSchemaPlugin } from "../../lib/index.js";
 import { GRAPHQL_TERMS } from "../../lib/shared/index.js";
 import {
   assertData,
@@ -46,13 +44,11 @@ const boot = async (ttl: string) => {
 /** Wrap a store so SPARQL round-trips are countable. */
 const countingStore = (store: Store): { store: Store; count: () => number } => {
   let queries = 0;
-  // A class instance: its getters and methods do not spread, so the
-  // members a compile reads are passed on by name.
+  // A class instance: its fields spread (the prefixes, the mode and the
+  // run), its getters and methods do not, so the methods a compile calls
+  // are passed on by name.
   const wrapped: Store = {
     ...store,
-    prefixes: store.prefixes,
-    validation: store.validation,
-    validationMode: store.validationMode,
     describeShapes: (options) => store.describeShapes(options),
     query: ((q: SPARQL<string>) => {
       queries++;
@@ -188,8 +184,8 @@ describe("extraction artifact (DMMF-style boot)", () => {
     // defaulting runs. serializeExtraction stamps version 2, so what is built
     // here is the CURRENT format missing an optional field — the shape a
     // hand-assembled extraction takes — and absence must read as the empty
-    // list. (sourcesHash covers the annotated-sources case separately, by
-    // forcing a live recompile on mismatch.)
+    // list. (Sources annotated after the artifact was built are a separate
+    // case, and the caller's: it compares sourcesHash and recompiles.)
     delete artifact.graphqlAnnotations;
     const { extraction } = deserializeExtraction(artifact);
     expect(extraction.graphqlAnnotations).toEqual([]);
@@ -208,52 +204,17 @@ describe("extraction artifact (DMMF-style boot)", () => {
     expect(hashSources(["a"])).not.toBe(hashSources(["b"]));
   });
 
-  it("plugin boots from a fresh artifact and falls back when stale", async () => {
-    // Build the artifact through the plugin so sourcesHash matches ke's load.
-    const probe = createSchemaPlugin();
-    const first = await createTestStore({
-      ttl: MINIMAL_TTL,
-      prefixes: PREFIXES,
-      plugins: [probe],
-    });
-    cleanups.push(first.cleanup);
-    // Recover the hash the plugin computed by re-deriving it from the file
-    // ke wrote: simplest faithful source is a second boot with the artifact.
-    const liveApi = first.store.api<SchemaPluginApi>("ke-graphql");
-    const ttlHash = hashSources([MINIMAL_TTL]);
-    const artifact = JSON.parse(
-      serializeExtraction((await compile(first.store)).extraction, ttlHash),
+  it("carries the fingerprint of its sources, so a caller tells a fresh artifact from a stale one before it boots from it", async () => {
+    const store = await boot(MINIMAL_TTL);
+    const artifact = serializeExtraction(
+      (await compile(store)).extraction,
+      hashSources([MINIMAL_TTL]),
     );
-    expect(liveApi).toBeDefined();
 
-    const fresh = await createTestStore({
-      ttl: MINIMAL_TTL,
-      prefixes: PREFIXES,
-      plugins: [createSchemaPlugin({ extraction: artifact })],
-    });
-    cleanups.push(fresh.cleanup);
-    const freshApi = fresh.store.api<SchemaPluginApi>("ke-graphql");
-    // Artifact boot skips printSchema — that IS the fast path marker.
-    expect(freshApi?.sdl).toBe("");
-    expect(freshApi?.schema.getType("Thing")).toBeDefined();
+    const { sourcesHash } = deserializeExtraction(artifact);
 
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const stale = await createTestStore({
-      ttl: MINIMAL_TTL,
-      prefixes: PREFIXES,
-      plugins: [
-        createSchemaPlugin({
-          extraction: { ...artifact, sourcesHash: "deadbeef" },
-        }),
-      ],
-    });
-    cleanups.push(stale.cleanup);
-    const staleApi = stale.store.api<SchemaPluginApi>("ke-graphql");
-    // Fallback = full live compile, SDL present again.
-    expect(staleApi?.sdl).toContain("type Thing");
-    expect(
-      warn.mock.calls.some(([message]) => String(message).includes("stale")),
-    ).toBe(true);
+    expect(sourcesHash).toBe(hashSources([MINIMAL_TTL]));
+    expect(sourcesHash).not.toBe(hashSources([`${MINIMAL_TTL}\n# edited`]));
   });
 });
 
@@ -397,32 +358,5 @@ describe("slice-before-hydrate listings", () => {
     expect((page2.data.modifiers as { edges: unknown[] }).edges).toHaveLength(
       0,
     );
-  });
-});
-
-describe("store-free TBox (tboxLoader removed)", () => {
-  it("serves class structure and annotations after the store is disposed", async () => {
-    const { store, cleanup } = await createTestStore({
-      ttl: DS_REALISTIC_TTL,
-      prefixes: PREFIXES,
-    });
-    const result = await compile(store);
-    const ctx = result.createContext(store);
-    cleanup(); // disposes the store — TBox must not notice
-
-    const tbox = await graphql({
-      schema: result.schema,
-      source: `{
-        ontologyProperty(uri: "https://ds.canonical.com/name") { acceptanceCriteria }
-        ontologyClass(uri: "https://ds.canonical.com/Component") { isAbstract superclasses { edges { node { label } } } }
-      }`,
-      contextValue: ctx,
-    });
-    expect(tbox.errors).toBeUndefined();
-    assertData(tbox);
-    expect(
-      (tbox.data.ontologyProperty as { acceptanceCriteria: string })
-        .acceptanceCriteria,
-    ).toBe("Must be a human-readable display name.");
   });
 });

@@ -5,12 +5,12 @@
 
 import { createStore, type Store } from "@canonical/ke";
 import { graphql, printSchema } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CompilationError,
+  type CompileOptions,
   type CompilerResult,
   compile,
-  type SchemaPluginOptions,
 } from "../../lib/compiler/index.js";
 import { getLocalName } from "../../lib/shared/index.js";
 import { PREFIXES } from "../index.js";
@@ -24,24 +24,17 @@ const HEAD = `
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 `;
 
-let stores: Store[] = [];
-afterEach(() => {
-  for (const store of stores) store.dispose();
-  stores = [];
-});
-
 const boot = async (ttl: string): Promise<Store> => {
   const store = await createStore({
     sources: [{ content: `${HEAD}${ttl}` }],
     prefixes: PREFIXES,
   });
-  stores.push(store);
   return store;
 };
 
 const setup = async (
   ttl: string,
-  options: SchemaPluginOptions = {},
+  options: CompileOptions = {},
 ): Promise<{ result: CompilerResult; store: Store }> => {
   const store = await boot(ttl);
   return { result: await compile(store, options), store };
@@ -546,7 +539,6 @@ ex:t a ex:Thing ; ex:a "a" ; ex:b "b" ; ex:c "c" .`;
         ],
         prefixes: PREFIXES,
       });
-      stores.push(store);
       const result = await compile(store);
       const { data } = await graphql({
         schema: result.schema,

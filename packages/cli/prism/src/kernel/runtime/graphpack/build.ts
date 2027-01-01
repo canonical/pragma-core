@@ -3,7 +3,7 @@
  *
  * This is the ONE place the live ke-graphql 7-pass `compile` runs (~210 ms):
  * building is when we can afford it. The store is created once (parsing the
- * TTL and writing the `data.nq` n-quads dump via ke's cache), the schema is
+ * TTL), its n-quads dump is written as `data.nq`, the schema is
  * extracted and serialized, the entity index is built, and a manifest is
  * written LAST so the directory is only ever observed complete. Writes go to a
  * temp directory and are atomically renamed into `packs/v<format>/<contentHash>/`, so a
@@ -31,13 +31,13 @@ import { buildIndex } from "./buildIndex.js";
 import { contentHash, hashSources } from "./hash.js";
 import { packIsComplete, readManifest } from "./manifest.js";
 import {
-  DATA_FILE,
   INDEX_FILE,
   MANIFEST_FILE,
   type Manifest,
   SCHEMA_FILE,
   STORIES_FILE,
 } from "./types.js";
+import writePackData from "./writePackData.js";
 
 /** One RDF source to build into a pack. */
 export interface BuildPackInput {
@@ -96,9 +96,10 @@ export async function buildPack(
   );
   const dir = packDir(hash);
 
-  // Reuse only a COMPLETE pack (manifest + non-empty dump). A corrupt cache
-  // (intact manifest, ruined `data.nq`) must rebuild, not be reused — otherwise
-  // an emptied dump would be permanent.
+  // Reuse only a COMPLETE pack (manifest + non-empty dump). A pack whose dump
+  // is missing or emptied must rebuild, not be reused. A dump that is not
+  // n-quads is not seen here (the gate reads sizes only): the read that
+  // refuses it removes it, which makes the pack incomplete for this check.
   if (packIsComplete(dir)) {
     const cached = readManifest(dir);
     if (cached)
@@ -127,67 +128,65 @@ export async function buildPack(
           : {}),
       })),
       prefixes,
-      // ke writes the n-quads dump here after loading — our `data.nq`.
-      cache: join(temp, DATA_FILE),
     });
 
-    try {
-      const compiled = await compile(store);
-      const sourcesHash = hashSources(inputs.map((input) => input.content));
-      writeFileSync(
-        join(temp, SCHEMA_FILE),
-        serializeExtraction(compiled.extraction, sourcesHash),
-      );
+    // Before anything else reads the store: the dump holds the sources'
+    // quads and nothing a later step could add.
+    writePackData(temp, store.serialize());
 
-      const index = await buildIndex(store, store.prefixes, hash);
-      writeFileSync(join(temp, INDEX_FILE), JSON.stringify(index));
+    const compiled = await compile(store);
+    const sourcesHash = hashSources(inputs.map((input) => input.content));
+    writeFileSync(
+      join(temp, SCHEMA_FILE),
+      serializeExtraction(compiled.extraction, sourcesHash),
+    );
 
-      // Written UNCONDITIONALLY (`[]` when the packages ship none): the artifact
-      // set is FIVE AND ONLY FIVE, and `packIsComplete` gates on it, so a pack
-      // whose hash covers stories always holds them.
-      writeFileSync(
-        join(temp, STORIES_FILE),
-        JSON.stringify(
-          stories.map((story) => ({
-            source: story.path,
-            content: story.content,
-          })),
-        ),
-      );
+    const index = await buildIndex(store, store.prefixes, hash);
+    writeFileSync(join(temp, INDEX_FILE), JSON.stringify(index));
 
-      const tripleCount = await countTriples(store);
-      // Distinct abox subjects — the same figure `entityTotal` reports (A10),
-      // so `sources status` reads it from the manifest without parsing the
-      // whole index.json. Keep this in sync with `entityTotal` in entitySource.
-      const entityCount = new Set(
-        index.entities
-          .filter((entity) => entity.box === "abox")
-          .map((entity) => entity.uri ?? entity.name),
-      ).size;
+    // Written UNCONDITIONALLY (`[]` when the packages ship none): the artifact
+    // set is FIVE AND ONLY FIVE, and `packIsComplete` gates on it, so a pack
+    // whose hash covers stories always holds them.
+    writeFileSync(
+      join(temp, STORIES_FILE),
+      JSON.stringify(
+        stories.map((story) => ({
+          source: story.path,
+          content: story.content,
+        })),
+      ),
+    );
 
-      const manifest: Manifest = {
-        name: options.name,
-        version: options.version,
-        sourceRef: options.sourceRef,
-        contentHash: hash,
-        prefixes: { ...store.prefixes },
-        createdAt: new Date().toISOString(),
-        tripleCount,
-        entityCount,
-      };
-      // Written LAST — the completeness marker for the directory.
-      writeFileSync(join(temp, MANIFEST_FILE), JSON.stringify(manifest));
+    const tripleCount = await countTriples(store);
+    // Distinct abox subjects — the same figure `entityTotal` reports (A10),
+    // so `sources status` reads it from the manifest without parsing the
+    // whole index.json. Keep this in sync with `entityTotal` in entitySource.
+    const entityCount = new Set(
+      index.entities
+        .filter((entity) => entity.box === "abox")
+        .map((entity) => entity.uri ?? entity.name),
+    ).size;
 
-      // Publish atomically. A concurrent builder may have won the race — its
-      // pack is content-identical, so keep it and drop ours.
-      if (!packIsComplete(dir)) {
-        rmSync(dir, { recursive: true, force: true });
-        renameSync(temp, dir);
-      }
-      return { dir, contentHash: hash, manifest, reused: false };
-    } finally {
-      store.dispose();
+    const manifest: Manifest = {
+      name: options.name,
+      version: options.version,
+      sourceRef: options.sourceRef,
+      contentHash: hash,
+      prefixes: { ...store.prefixes },
+      createdAt: new Date().toISOString(),
+      tripleCount,
+      entityCount,
+    };
+    // Written LAST — the completeness marker for the directory.
+    writeFileSync(join(temp, MANIFEST_FILE), JSON.stringify(manifest));
+
+    // Publish atomically. A concurrent builder may have won the race — its
+    // pack is content-identical, so keep it and drop ours.
+    if (!packIsComplete(dir)) {
+      rmSync(dir, { recursive: true, force: true });
+      renameSync(temp, dir);
     }
+    return { dir, contentHash: hash, manifest, reused: false };
   } finally {
     if (existsSync(temp)) rmSync(temp, { recursive: true, force: true });
   }

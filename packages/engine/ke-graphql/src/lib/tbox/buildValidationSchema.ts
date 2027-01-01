@@ -7,7 +7,7 @@
 // graph). Nothing here validates. A result is known by the IRI the store
 // minted for it, which is also its cursor, and a shape by its stable
 // identity, so the report reads the same in data, RDF and GraphQL and pages
-// the same across reloads. Under mode "explicit" the report is cut down to
+// the same from one store to the next over the same data. Under mode "explicit" the report is cut down to
 // what the schema exposes before anything is counted.
 // =============================================================================
 
@@ -253,7 +253,7 @@ export default function buildValidationSchema(
       id: {
         type: new GraphQLNonNull(GraphQLID),
         description:
-          "The result's IRI in the store's validation graph: stable across reloads, and the cursor that pages it.",
+          "The result's IRI in the store's validation graph: the same in every store made from the same data, and the cursor that pages it.",
         resolve: (e) => e.uri,
       },
       focus: {
@@ -472,7 +472,7 @@ export default function buildValidationSchema(
   const report = new GraphQLObjectType<RunIndex, CompilerContext>({
     name: "ValidationReport",
     description:
-      "The SHACL validation report of the store this schema serves: the store's latest validation run, which its validation graph also holds.",
+      "The SHACL validation report of the store this schema serves: the validation run the store recorded when it was made, which its validation graph also holds.",
     fields: () => ({
       error: {
         type: GraphQLString,

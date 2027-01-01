@@ -377,7 +377,7 @@ describe("compose full construction", () => {
     // git describe). The header's lines are GraphQL comments, which run to the
     // next line terminator — so a raw newline does not merely look wrong, it
     // CLOSES the comment and everything after it is parsed as SDL. That is an
-    // sdlOutput describing a type the executable schema does not have.
+    // SDL describing a type the executable schema does not have.
     const plan = emptyPlan({
       types: new Map([
         [

@@ -45,7 +45,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /** The graph noun as this distribution registers it — worded with its examples. */
 const graphModule = capabilities.find(
@@ -71,9 +71,6 @@ let session: StoreSession;
 beforeAll(async () => {
   rt = bootRuntime(TEST_FLAGS);
   session = await rt.store.get();
-});
-afterAll(() => {
-  session.store.dispose();
 });
 
 /** Ask one connect question through the verb, as a projector would. */

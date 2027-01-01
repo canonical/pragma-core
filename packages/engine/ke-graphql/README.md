@@ -16,22 +16,19 @@ bun add @canonical/ke-graphql
 
 ## Quick start
 
-The compiler runs as a ke plugin: when the store finishes loading, the schema is ready alongside it.
+The compiler reads a ke store: create the store, then compile the schema from it.
 
 ```typescript
 import { createStore } from "@canonical/ke";
-import { createSchemaPlugin, type SchemaPluginApi } from "@canonical/ke-graphql";
+import { compile } from "@canonical/ke-graphql";
 import { createGraphQLHandler } from "@canonical/ke-graphql/http";
-
-const graphql = createSchemaPlugin();
 
 const store = await createStore({
   sources: ["./ontology.ttl", "./data/**/*.ttl"],
   prefixes: { lib: "https://example.org/library/" }, // display prefixes + the `lib:dune` lookup shorthand
-  plugins: [graphql],
 });
 
-const { schema, sdl, createContext } = store.api<SchemaPluginApi>("ke-graphql")!;
+const { schema, sdl, createContext } = await compile(store);
 
 Bun.serve({
   port: 4000,
@@ -190,7 +187,7 @@ The class-side terms are `name`, `abstract`, `embeddable`, `expose`, the four de
 Config mappings survive as the workspace-local shadow: keys are full IRIs or prefixed names; values override one aspect each. A config key that contradicts an annotation **wins per key** with an `A005` warning naming both values — the draft-locally workflow. Upstream the value into the ontology and delete the key when it stabilizes. (The synthetic `inverse: { graphqlName }` form stays config-only: a synthesized field has no IRI to annotate.)
 
 ```typescript
-const graphql = createSchemaPlugin({
+const compiled = await compile(store, {
   mappings: {
     // rename: fix the mechanical plural
     "lib:authored": { graphqlName: "works" },
@@ -242,7 +239,7 @@ The compiler reads SHACL through the knowledge engine (`store.describeShapes()`)
 
 ## The validation report
 
-Create the store with `validation: "report"` and it validates itself after every load and reload. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, shape targets name no unexposed class and no node, a failed run's reason is withheld, and `violationFree` and `conforms` are null whenever a result is hidden, since the schema cannot vouch for what it does not show; in every other mode they are never null. A public deployment of a store that validates itself should set `validationReport: false`.
+Create the store with `validation: "report"` and it validates itself when it is made. The schema serves that run — the same one the store writes into its validation graph — and serves `null` when the store does not validate. `validationReport: false` leaves the report out of the schema altogether (default `true`: a store only has a report when it was made to validate itself). Under `mode: "explicit"`, results about things the schema does not expose are neither listed nor counted, shape targets name no unexposed class and no node, a failed run's reason is withheld, and `violationFree` and `conforms` are null whenever a result is hidden, since the schema cannot vouch for what it does not show; in every other mode they are never null. A public deployment of a store that validates itself should set `validationReport: false`.
 
 ```graphql
 {
@@ -262,13 +259,13 @@ Create the store with `validation: "report"` and it validates itself after every
 }
 ```
 
-`shape(id:)` answers one broken shape and, through its `results`, the things that break it. A result's `id` (also its cursor) is its IRI in the store's validation graph, and `sourceShape` and `shape` are the shape's stable identity (its IRI, or `urn:ke:shape:<digest>` for a blank-node shape), so a result and a shape read the same in GraphQL, in SPARQL and across reloads. Results are data, never GraphQL errors.
+`shape(id:)` answers one broken shape and, through its `results`, the things that break it. A result's `id` (also its cursor) is its IRI in the store's validation graph, and `sourceShape` and `shape` are the shape's stable identity (its IRI, or `urn:ke:shape:<digest>` for a blank-node shape), so a result and a shape read the same in GraphQL, in SPARQL and from one store to the next over the same data. Results are data, never GraphQL errors.
 
 ## A store that enforces its shapes
 
-Create the store with `validation: "enforce"` and it validates exactly as under `"report"`, and the schema refuses to serve its data while the latest run has a result at `sh:Violation` or could not complete. The schema is the same in every mode (the SDL is byte-identical under `"off"`, `"report"` and `"enforce"`): no field becomes non-null because a shape requires it, so a wrong answer is at worst a `null` in a nullable field, never a missing parent. What the mode promises is only "no violation of the shapes loaded"; it needs no definitions graph.
+Create the store with `validation: "enforce"` and it validates exactly as under `"report"`, and the schema refuses to serve its data when the run the store recorded has a result at `sh:Violation` or could not complete. The schema is the same in every mode (the SDL is byte-identical under `"off"`, `"report"` and `"enforce"`): no field becomes non-null because a shape requires it, so a wrong answer is at worst a `null` in a nullable field, never a missing parent. What the mode promises is only "no violation of the shapes loaded"; it needs no definitions graph.
 
-While the store cannot be served, every field that reads its data answers one error, from the schema's own resolvers (so `graphql()` and `execute()` are gated too) and, before anything runs, from `executeLocal`:
+For a store it refuses, every field that reads its data answers one error, from the schema's own resolvers (so `graphql()` and `execute()` are gated too) and, before anything runs, from `executeLocal`:
 
 ```json
 { "errors": [{ "message": "The store does not conform to its shapes, so this schema does not serve it; query `validation` for the report.",
@@ -276,13 +273,13 @@ While the store cannot be served, every field that reads its data answers one er
     "first": { "focus": "http://example.org/d2", "path": "<http://example.org/title>", "message": "A document needs a title." } } }] }
 ```
 
-The fields that read data are every root field except `validation` and the ontology roots (`ontologies`, `ontology`, `ontologyClass`, `ontologyProperty`, which read the definitions compiled into the schema), and a class's `instances` (its `instanceCount` is a count frozen into the schema at compile time). A refused store still serves its report and which shapes are broken, by design; of the things the report names it serves only what identifies them (`uri`, `__typename`): the entity loader seals the data of every entity it loads from a refused store, so any other field of it, reached by any path (a result's focus, `_meta`, an object field), answers `STORE_NOT_CONFORMING`, and the loaders that find more entities refuse. What a refused store still serves all comes from the report: each result's `focusUri`, `path`, `property`, `message` and `value` (the offending value, an IRI or a data literal; messages fill `{$value}` and `{$this}`), the `violations` under `_meta`, the shapes' targets, and cursors that are result IRIs. A public deployment of a refusing store therefore serves the values that broke its shapes; `validationReport: false` hides them. Extension fields on entity types are gated like the roots, since their resolvers may read the store directly. The message names no data; `first` (or, for a failed run, `error`) rides in `extensions` only where the schema shows the report too, never under mode `"explicit"` nor with `validationReport: false`. Warnings and infos never refuse, and the next reload free of violations serves again. An operation during which the store reloaded is refused (`reason: "reloaded"`) rather than answered from two graphs. At boot, `storeRefusal(store)` gives the reason as data for a server to log or a command line to print; it is undefined for a store in another mode.
+The fields that read data are every root field except `validation` and the ontology roots (`ontologies`, `ontology`, `ontologyClass`, `ontologyProperty`, which read the definitions compiled into the schema), and a class's `instances` (its `instanceCount` is a count frozen into the schema at compile time). A refused store still serves its report and which shapes are broken, by design; of the things the report names it serves only what identifies them (`uri`, `__typename`): the entity loader seals the data of every entity it loads from a refused store, so any other field of it, reached by any path (a result's focus, `_meta`, an object field), answers `STORE_NOT_CONFORMING`, and the loaders that find more entities refuse. What a refused store still serves all comes from the report: each result's `focusUri`, `path`, `property`, `message` and `value` (the offending value, an IRI or a data literal; messages fill `{$value}` and `{$this}`), the `violations` under `_meta`, the shapes' targets, and cursors that are result IRIs. A public deployment of a refusing store therefore serves the values that broke its shapes; `validationReport: false` hides them. Extension fields on entity types are gated like the roots, since their resolvers may read the store directly. The message names no data; `first` (or, for a failed run, `error`) rides in `extensions` only where the schema shows the report too, never under mode `"explicit"` nor with `validationReport: false`. Warnings and infos never refuse, and a store made from data free of violations is served through the same schema. At boot, `storeRefusal(store)` gives the reason as data for a server to log or a command line to print; it is undefined for a store in another mode.
 
 ## What the schema reads, and what an entity is served as
 
 When the store loads its definitions into ke's `DEFINITIONS_GRAPH` (load each definitions file with `{ patterns: [path], graph: DEFINITIONS_GRAPH }`; the command line's packs do), the compiler reads every definition from that graph alone, in every mode: classes and subclass links, properties with their domains and ranges, inverses, datatypes, unions, `graphql:` annotations, annotation values, labels and comments, and shapes. A data file can then never change a definition nor break the compile: a definition stated outside that graph is ignored with a warning (`V021`) naming its subject, and a shape stated there still validates the store but never shapes the schema. One thing still counts the data: a class that is not declared `graphql:abstract` or `graphql:embeddable` is inferred abstract (no direct instance, some subclass) or embeddable (only blank-node instances) from the instances in the whole store, as on main: one data triple that types a node directly with a class the schema shows as an interface turns that class into a concrete type. Declare the class to make the schema independent of the data. Without a definitions graph the schema reads the whole store, as before.
 
-The entity loader is the one place that decides what an entity is served as: every lookup, listing, object, list, inverse and union field asks for its IRI as the field's type, and answers null (or leaves it out of a list) unless the entity is an instance of that type's class or a declared subclass; a union serves a member's subclass instance as that member. `node(id:)`, the report's `focus` and a class's `instances` ask for the entity as its own type. Process-lifetime loader caches (`loaderCache: "process"`) hold one validation run: a context made under a newer run gets new caches.
+The entity loader is the one place that decides what an entity is served as: every lookup, listing, object, list, inverse and union field asks for its IRI as the field's type, and answers null (or leaves it out of a list) unless the entity is an instance of that type's class or a declared subclass; a union serves a member's subclass instance as that member. `node(id:)`, the report's `focus` and a class's `instances` ask for the entity as its own type. Process-lifetime loader caches (`loaderCache: "process"`) hold one store's graph: a context made over another store gets new caches, so one schema serves several stores without mixing their graphs, whatever their validation mode.
 
 ## The second schema: `_meta` and the ontology browser
 
@@ -328,7 +325,7 @@ Every TBox list is a connection paged by `first` and `after` (`Ontology.classes`
 
 `slots.description` answers `{ text, mentions }`. `mentions` lists the nodes the text links to: Markdown inline links (`[words](target)`, `[words](<target>)`, images included) and autolinks (`<prefix:local>`), whose target, as written or percent-decoded, is an IRI `node(id:)` resolves or a compact name of the namespace inventory. Only the first 100 links are read; each node comes once, in the order of its first link; a bare IRI or a name in running prose is not a link, so no mention is guessed.
 
-This is what powers documentation UIs: "which fields *should* this entity have, which are required, what does good look like" — asked of the schema itself, in the same query as the data. The reflective surface reads the compiler's frozen IR, **not the store** — labels, definitions, cardinality, sub/superclasses, `isAbstract`, even `instanceCount` (a Pass 1 statistic) — so ontology browsing answers before the TTL finishes parsing and even against a disposed store, and it can't disagree with the schema's own shape because both came from the same compilation. The one exception is `OntologyClass.instances`: it hands back real entities, so it reaches the store through the same loaders as any data field and needs a live one.
+This is what powers documentation UIs: "which fields *should* this entity have, which are required, what does good look like" — asked of the schema itself, in the same query as the data. The reflective surface reads the compiler's frozen IR, **not the store** — labels, definitions, cardinality, sub/superclasses, `isAbstract`, even `instanceCount` (a Pass 1 statistic) — so ontology browsing answers before the TTL finishes parsing, and it can't disagree with the schema's own shape because both came from the same compilation. The one exception is `OntologyClass.instances`: it hands back real entities, so it reaches the store through the same loaders as any data field and needs a live one.
 
 ## Diagnostics
 
@@ -347,17 +344,14 @@ The compiler collects problems instead of aborting on the first one (the `tsc` m
 
 **Any error-severity diagnostic refuses the compile** — `compile()` throws `CompilationError` carrying the complete diagnostic list. A schema minus silently dropped fields must never be served, so a boot dies loudly instead. Warnings and infos surface in `result.diagnostics` while the schema builds; the consumer chooses its policy for those.
 
-## Plugin options
+## Compile options
 
 ```typescript
-createSchemaPlugin({
+await compile(store, {
   mappings,                          // DEPRECATED — CustomMappings (above); config wins per key with A005
   extensions,                        // consumer fields — object or factory form (below)
   relay: true,                       // Node/uri/_meta/connections/root queries (default true)
   incremental: false,                // add @defer/@stream directives (below)
-  sdlOutput: "./schema.graphql",     // write the SDL on every compile that prints one — feed
-                                     // relay-compiler (artifact boots skip printing and leave
-                                     // the file untouched)
   nonNullOverrides: { Book: ["title"] },  // DEPRECATED — prefer graphql:nonNull (OR-merged)
   prefixing: "none",                 // or "all" — namespace-prefix EVERY field name
   mode: "annotated",                 // "auto" (ignore annotations) | "annotated" (bind them)
@@ -367,13 +361,13 @@ createSchemaPlugin({
   standardVocabFields: {             // DEPRECATED, superseded by the graphql:*From annotations:
     Category: { "http://www.w3.org/2000/01/rdf-schema#label": "label" },
   },                                 // opt-in instance-level rdfs:label/comment as ordinary fields
+  validationReport: true,            // false leaves the validation report out of the schema
   loaderCache: "request",            // or "process" — see Performance
-  extraction: "./extraction.json",   // precomputed boot artifact — see Fast boot
   onRuntimeWarning: (w) => log.warn(w),  // coercion failures at resolve time
 });
 ```
 
-`onReload` recompiles when the store reloads — note that with ke's `cache:` configured, `store.reload()` short-circuits on a cache hit, so dev flows that edit TTL should call `reload({ force: true })`.
+`compileFromExtraction(artifact, options)` takes the same options. The result carries the printed schema as `sdl`: write it to a file yourself where a tool such as relay-compiler reads one, and only when it is not empty, since a compile from an artifact prints none. A store does not change once it is made, so data that changed is a new store and, when its definitions changed, a new compile.
 
 ## Extensions
 
@@ -434,7 +428,7 @@ GraphiQL's assets load as version-pinned UMD bundles from unpkg; air-gapped depl
 
 ## Incremental delivery (`@defer`)
 
-`incremental: true` on the plugin adds the `@defer`/`@stream` directives (graphql v17 doesn't define them by default), and `incremental: true` on the handler streams deferred payloads as `multipart/mixed` to clients that accept it — everyone else gets a single, complete, drained-and-merged JSON response. Correctness can't be lost to a transport mismatch, only streaming.
+`incremental: true` on the compile adds the `@defer`/`@stream` directives (graphql v17 doesn't define them by default), and `incremental: true` on the handler streams deferred payloads as `multipart/mixed` to clients that accept it — everyone else gets a single, complete, drained-and-merged JSON response. Correctness can't be lost to a transport mismatch, only streaming.
 
 One ecosystem wrinkle this package absorbs for you: graphql v17 emits the 2023 incremental payload format (`pending`/`incremental`/`completed`), while Relay's network layer still consumes the legacy shape (`path`/`label` per payload, `is_final`). The `relayFormatAdapter` translates between them — used in-process for SSR and by the handler's `incrementalFormat: "relay-legacy"` option. This is also why `graphql` is **pinned exactly**: the adapter is coupled to the pinned version's payload format, and upgrades should be deliberate, snapshot-diffed events.
 
@@ -480,10 +474,8 @@ pragma graphql build ./ontology.ttl "./data/**/*.ttl" \
 ```
 
 ```typescript
-// boots the schema in ~10 ms — no Oxigraph, no TTL parse, no SPARQL
-createSchemaPlugin({ extraction: "./extraction.json" });
-
-// or with no store at all until the first data query:
+// boots the schema in ~10 ms — no Oxigraph, no TTL parse, no SPARQL —
+// with no store at all until the first data query:
 import { compileFromExtraction } from "@canonical/ke-graphql";
 const result = compileFromExtraction(artifactJson, { loaderCache: "process" });
 const storeReady = createStore({ sources, prefixes });   // not awaited!
@@ -491,7 +483,7 @@ const ctx = result.createContext(storeReady);            // TBox answers now;
                                                          // data queries await the store
 ```
 
-The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. The plugin re-fingerprints the sources as ke loads them: match → fast boot; mismatch → a warning and a live compile. A stale artifact can cost you milliseconds, never wrong answers. `pragma graphql check` runs the same compile with no outputs and fails on error diagnostics — the CI gate that puts ontology changes under the same discipline as code.
+The artifact embeds a `sourcesHash` fingerprint of the TTL it was built from. Compare it with `hashSources(contents)` of the sources you load before booting from it (`deserializeExtraction(artifact).sourcesHash`): on a match boot from the artifact, on a mismatch call `compile(store)`. The check is the caller's: `compileFromExtraction` builds whatever artifact it is given. `pragma graphql check` runs the same compile with no outputs and fails on error diagnostics — the CI gate that puts ontology changes under the same discipline as code.
 
 ## Performance
 
@@ -505,7 +497,7 @@ Measured by the committed benchmark (`bun run bench`, 250-entity graph):
 | Listing `first: 24` | **~0.7 ms** warm — pagination runs on the URI list; only the page hydrates |
 | TBox / ontology browsing | ~0.1 ms — store-free |
 
-`loaderCache: "process"` shares DataLoader caches across requests — sound because the store is immutable between reloads, and a reload produces a new compile (automatic invalidation). The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
+`loaderCache: "process"` shares DataLoader caches across requests — sound because a store does not change once it is made, and a context over another store gets new caches. The shared caches are **bounded LRUs** (`processCacheSize`, default 10,000 entries each), so enumerating distinct IDs can't grow them without limit; evicted entries are simply re-queried, and failed batches are evicted, never memoized. The default `"request"` keeps the textbook per-request isolation.
 
 The ladder to zero: a warm process answers in microseconds; Lambda-style containers pay one ~80 ms boot per container with the artifact; Cloudflare Workers (WASM precompiled at deploy, TTL as ke inline sources — see `examples/cloudflare-worker`) cold-start in ~25–60 ms; and with persisted queries in front of a CDN, responses are pure functions of *(hash, variables)* until the next deploy — cacheable to 0 ms. For fully static deployments, `extractStatic` removes the runtime altogether.
 
@@ -513,11 +505,25 @@ The ladder to zero: a warm process answers in microseconds; Lambda-style contain
 
 | Entry | Exports | Dependencies |
 |---|---|---|
-| `@canonical/ke-graphql` | `createSchemaPlugin`, `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`/`STORE_NOT_CONFORMING`, `extractStatic`, `mergeIncremental`, `relayFormatAdapter`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
+| `@canonical/ke-graphql` | `compile`, `compileFromExtraction`, `serializeExtraction`/`deserializeExtraction`/`hashSources`, `executeLocal`, `storeRefusal`/`STORE_NOT_CONFORMING`, `extractStatic`, `mergeIncremental`, `relayFormatAdapter`, `createPersistedManifest`, connection/pagination helpers, all IR + diagnostic types | `graphql` (pinned), `dataloader` |
 | `@canonical/ke-graphql/http` | `createGraphQLHandler`, `graphiqlHtml` | the root, plus platform-native fetch |
 | `@canonical/ke-graphql/naming` | `camelize`, `pluralize`, `pluralizeSingular`, `stripVerbPrefix` | none |
 
 Consumers that never serve — static extraction in CI, SSR-only processes, tests — never load a byte of HTTP or GraphiQL code.
+
+## Migrating from 0.53
+
+The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is compiled from a store that exists.
+
+| Before | Now |
+|---|---|
+| `createSchemaPlugin(options)` in `plugins`, then `store.api<SchemaPluginApi>("ke-graphql")` | `await compile(store, options)` |
+| `SchemaPluginApi` | `CompilerResult`, which `compile()` and `compileFromExtraction()` return |
+| `SchemaPluginExtra.extraction` | `compileFromExtraction(artifact, options)`; comparing the artifact's `sourcesHash` with `hashSources()` of the sources is the caller's check |
+| The `sdlOutput` option | Write `result.sdl` to the file yourself |
+| `SchemaPluginOptions` | `CompileOptions` |
+| `CompilerContext.servedRun` | None: a store has one run, `store.validation` |
+| The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
 
 ## Development
 

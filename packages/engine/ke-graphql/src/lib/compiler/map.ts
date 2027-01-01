@@ -40,7 +40,7 @@ import areAllImplementorsEmbeddable from "./areAllImplementorsEmbeddable.js";
 import BidirectionalNameMap from "./BidirectionalNameMap.js";
 import { DEFAULT_MODE, DEFAULT_PREFIXING } from "./constants.js";
 import { sanitizeGraphQLName, sanitizePrefixComponent } from "./sanitizers.js";
-import type { CustomMapping, SchemaPluginOptions } from "./types.js";
+import type { CompileOptions, CustomMapping } from "./types.js";
 
 const PHASE = "map";
 
@@ -79,7 +79,7 @@ const FIELD_COLLISION_REMEDIES = `${RENAME_REMEDY}; prefixing: "all" resolves it
 
 interface MapperState {
   ir: OntologyIR;
-  options: SchemaPluginOptions;
+  options: CompileOptions;
   diagnostics: Diagnostic[];
   nameMap: BidirectionalNameMap;
   typeNames: Map<string, string>; // class URI → resolved GraphQL type name
@@ -671,7 +671,7 @@ const buildFields = (
  */
 export default function map(
   ir: OntologyIR,
-  options: SchemaPluginOptions = {},
+  options: CompileOptions = {},
 ): PassResult<MappedIR> {
   const diagnostics: Diagnostic[] = [];
   const state: MapperState = {

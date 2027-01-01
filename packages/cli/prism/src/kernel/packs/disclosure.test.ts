@@ -86,7 +86,6 @@ async function lookupAt(
   const verb = lookupVerb();
   if (!verb) throw new Error("no widget lookup");
   const output = (await verb.run({ name: ["Button"] }, rt)) as LookupOutput;
-  (await rt.store.get()).store.dispose();
   return output.results.at(0) as Record<string, unknown>;
 }
 

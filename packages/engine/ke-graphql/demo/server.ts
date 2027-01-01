@@ -3,7 +3,7 @@
 //
 //   bun run demo        (from packages/runtime/ke-graphql)
 //
-// Boots a ke store from demo/graph.ttl, logs ke's load activity, compiles
+// Boots a ke store from demo/graph.ttl, logs what it loaded, compiles
 // the schema, and serves GraphQL + GraphiQL on http://localhost:4000/graphql.
 //
 // demo/ is not part of the published package: it is type-checked and linted,
@@ -11,51 +11,34 @@
 // (files: ["dist"]).
 // =============================================================================
 
-import {
-  createStore,
-  definePlugin,
-  type Plugin,
-  type SelectResult,
-  sparql,
-} from "@canonical/ke";
+import { createStore, type SelectResult, sparql } from "@canonical/ke";
 import { createGraphQLHandler } from "../src/http/index.js";
-import { createSchemaPlugin, type SchemaPluginApi } from "../src/index.js";
+import { compile } from "../src/index.js";
 
 const port = Number(process.env.PORT ?? 4000);
 const started = performance.now();
 
-/**
- * Log ke's lifecycle to the console: one line per loaded source, then
- * store-wide counts once the store is queryable.
- *
- * @note Impure — writes to the console and queries the store.
- */
-const createActivityLogPlugin = (): Plugin =>
-  definePlugin({
-    name: "demo-activity-log",
-    onLoad(source) {
-      console.info(
-        `[ke] loaded ${source.path} (${source.format}, ${source.content.length} bytes)`,
-      );
-    },
-    async onReady(ctx) {
-      const triples = (await ctx.query(
-        sparql`SELECT (COUNT(*) AS ?total) WHERE { ?s ?p ?o }`,
-      )) as SelectResult;
-      const subjects = (await ctx.query(
-        sparql`SELECT (COUNT(DISTINCT ?s) AS ?total) WHERE { ?s a ?type }`,
-      )) as SelectResult;
-      console.info(
-        `[ke] store ready — ${triples.bindings[0]?.total} triples, ${subjects.bindings[0]?.total} typed subjects`,
-      );
-    },
-  });
+const source = new URL("./graph.ttl", import.meta.url).pathname;
+const store = await createStore({
+  sources: [source],
+  prefixes: { lib: "https://example.org/library/" },
+});
+
+const triples = (await store.query(
+  sparql`SELECT (COUNT(*) AS ?total) WHERE { ?s ?p ?o }`,
+)) as SelectResult;
+const subjects = (await store.query(
+  sparql`SELECT (COUNT(DISTINCT ?s) AS ?total) WHERE { ?s a ?type }`,
+)) as SelectResult;
+console.info(
+  `[ke] loaded ${source} — ${triples.bindings[0]?.total} triples, ${subjects.bindings[0]?.total} typed subjects`,
+);
 
 // The mappings the README walks through: rename the mechanical plural on
 // the inverse side of hasAuthor/authored, mark hasPublisher singular (no
 // owl:FunctionalProperty in the data), and synthesize reverse fields —
 // Publisher.works and Book.adaptations — that the ontology never declares.
-const graphql = createSchemaPlugin({
+const api = await compile(store, {
   mappings: {
     "lib:authored": { graphqlName: "works" },
     "lib:hasPublisher": { singular: true, inverse: { graphqlName: "works" } },
@@ -63,19 +46,8 @@ const graphql = createSchemaPlugin({
   },
   incremental: true,
 });
-
-// biome-ignore lint: Plugin generic variance requires explicit unknown
-const plugins: Plugin<any>[] = [createActivityLogPlugin(), graphql];
-
-const store = await createStore({
-  sources: [new URL("./graph.ttl", import.meta.url).pathname],
-  prefixes: { lib: "https://example.org/library/" },
-  plugins,
-});
-
-const api = store.api<SchemaPluginApi>("ke-graphql");
-if (!api) {
-  throw new Error("ke-graphql plugin did not register its API");
+for (const diagnostic of api.diagnostics) {
+  console.info(`[ke-graphql] ${diagnostic.code}: ${diagnostic.message}`);
 }
 
 const handler = createGraphQLHandler(api.schema, {

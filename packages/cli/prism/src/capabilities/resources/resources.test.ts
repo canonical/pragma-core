@@ -458,7 +458,6 @@ describe("resource surface over the server (a built pack)", () => {
       { uri: STEW_NAME },
       rt,
     )) as InspectResult;
-    (await rt.store.get()).store.dispose();
 
     const llm = inspect.output?.formatters?.llm;
     expect(llm).toBeDefined();
@@ -480,7 +479,6 @@ describe("resource surface over the server (a built pack)", () => {
     const result = await store.query(
       ke.sparql`SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }`,
     );
-    store.dispose();
     if (result.type !== "select") {
       throw new Error("expected a select result");
     }

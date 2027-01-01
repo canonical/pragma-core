@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import createStore from "../lib/createStore.js";
-import type { SourceSpec, StoreConfig } from "../lib/types.js";
+import type { SourceSpec } from "../lib/types.js";
 import { PEOPLE_TTL } from "./fixtures.js";
 import type { TestStoreOptions, TestStoreResult } from "./types.js";
 
@@ -10,7 +10,8 @@ import type { TestStoreOptions, TestStoreResult } from "./types.js";
  * Create a test store from TTL string(s), optionally with named graphs.
  *
  * Writes TTL to temp files and creates a store from them.
- * Call cleanup() when done to remove temp files and dispose the store.
+ * Call cleanup() when done: it releases the store and removes the temp
+ * files, so nothing reads the store after it.
  *
  * @note Impure — writes temp files, creates Oxigraph store, reads TTL.
  *
@@ -65,24 +66,18 @@ export default async function createTestStore(
     }
   }
 
-  const config: StoreConfig = {
-    sources,
-    plugins: options.plugins,
-    prefixes: options.prefixes,
-  };
-
-  if (options.cache) {
-    config.cache = join(tmpDir, ".cache.nq");
-  }
-
-  const store = await createStore(config);
+  const store = await createStore({ sources, prefixes: options.prefixes });
 
   const cleanup = () => {
-    store.dispose();
+    // The files go whether or not the store could be released.
     try {
-      rmSync(tmpDir, { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup errors in tests
+      store[Symbol.dispose]();
+    } finally {
+      try {
+        rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // Ignore cleanup errors in tests
+      }
     }
   };
 

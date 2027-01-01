@@ -7,15 +7,12 @@ import readTurtleIndex from "./shacl/readTurtleIndex.js";
  * Index a Turtle graph, with the usual SHACL test prefixes declared, to
  * test code that reads a shapes graph.
  *
- * @note Impure — creates and disposes an Oxigraph store.
+ * @note Impure — creates an Oxigraph store, and releases it.
  */
 export default async function indexTurtle(ttl: string): Promise<GraphIndex> {
-  const store = await createStore({
+  using store = await createStore({
     sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
   });
-  try {
-    return await readTurtleIndex(store);
-  } finally {
-    store.dispose();
-  }
+  // Awaited here: the store is released when this block ends.
+  return await readTurtleIndex(store);
 }

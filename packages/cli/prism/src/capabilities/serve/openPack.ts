@@ -13,17 +13,15 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createStore, type Store } from "@canonical/ke";
+import type { Store } from "@canonical/ke";
 import {
   type CompilerContext,
   compileFromExtraction,
 } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
+import loadPackStore from "../../kernel/runtime/graphpack/loadPackStore.js";
 import { readManifest } from "../../kernel/runtime/graphpack/manifest.js";
-import {
-  DATA_FILE,
-  SCHEMA_FILE,
-} from "../../kernel/runtime/graphpack/types.js";
+import { SCHEMA_FILE } from "../../kernel/runtime/graphpack/types.js";
 
 /** An opened pack: its store, its schema and a context per request. */
 export interface OpenedPack {
@@ -37,19 +35,20 @@ export interface OpenedPack {
  *
  * @param dir - A complete pack directory.
  * @returns The opened pack.
- * @throws Error when the pack has no manifest.
- * @note Impure — loads the store from the pack's dump.
+ * @throws Error when the pack has no manifest, its dump is missing, is not
+ *   n-quads the store can load or is truncated, or the engine cannot make
+ *   any store (see `loadPackStore`).
+ * @note Impure — loads the store from the pack's dump, and removes a dump it
+ *   refuses so the next build replaces the pack.
  */
 export async function openPack(dir: string): Promise<OpenedPack> {
   const manifest = readManifest(dir);
   if (manifest === undefined) {
     throw new Error(`The pack at ${dir} is incomplete.`);
   }
-  const store = await createStore({
-    sources: [],
-    prefixes: manifest.prefixes,
-    cache: join(dir, DATA_FILE),
-  });
+  const loaded = await loadPackStore(dir, manifest);
+  if ("refused" in loaded) throw new Error(loaded.refused);
+  const { store } = loaded;
   const compiled = compileFromExtraction(
     readFileSync(join(dir, SCHEMA_FILE), "utf-8"),
     { loaderCache: "process", validationReport: false },

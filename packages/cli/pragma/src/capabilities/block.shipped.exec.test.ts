@@ -39,7 +39,7 @@ import {
   TEST_FLAGS,
   verbKey,
 } from "@canonical/prism-cli/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const story = declaredStories.get("block");
 if (!story?.lookup) {
@@ -182,9 +182,6 @@ beforeAll(async () => {
   // otherwise pay the whole lazy-load cost and time out under contention.
   await rt.store.get();
 }, 60_000);
-afterAll(async () => {
-  (await rt.store.get()).store.dispose();
-});
 
 /** One scalar from the shipped graph, queried directly. */
 async function scalar(query: string): Promise<string | undefined> {
