@@ -11,6 +11,11 @@ describe("Store", () => {
       expectTypeOf(store.validation).toEqualTypeOf<ValidationReport>();
     }
   });
+
+  it("is a Disposable, which a using declaration takes", () => {
+    expectTypeOf<Store>().toExtend<Disposable>();
+    expectTypeOf(store[Symbol.dispose]).toEqualTypeOf<() => void>();
+  });
 });
 
 describe("ValidationReport", () => {
