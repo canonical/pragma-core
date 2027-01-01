@@ -398,7 +398,7 @@ test("finds components", async () => {
 | Export | Description |
 |--------|-------------|
 | `createStore(config)` | Create a store from RDF sources (sole entry point) |
-| `sparql\`...\`` | Tagged template for safe SPARQL construction |
+| `` sparql`...` `` | Tagged template for safe SPARQL construction |
 | `createNamespace(iri)` | Create a typed URI constructor |
 | `escapeSparqlValue(v)` | Escape a value for SPARQL interpolation |
 | `escapeSparqlURI(uri)` | Wrap a URI in angle brackets |
