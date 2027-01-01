@@ -37,6 +37,7 @@ export interface TestStoreOptions {
 export interface TestStoreResult {
   store: Store;
   tmpDir: string;
+  /** Release the store and remove the temp files. */
   cleanup: () => void;
 }
 

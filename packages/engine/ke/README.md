@@ -391,6 +391,8 @@ test("finds components", async () => {
 });
 ```
 
+`cleanup()` releases the store and removes the temp files it was loaded from: call it last, once nothing reads the store (see [Releasing a store](#releasing-a-store)).
+
 ## API summary
 
 | Export | Description |
