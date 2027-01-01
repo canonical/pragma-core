@@ -777,11 +777,18 @@ function loadSource(
   oxNamedNode: (value: string) => OxNamedNode,
   source: ResolvedSource,
 ): void {
-  oxStore.load(source.content, {
-    format: toMimeType(source.format),
-    ...(source.graph ? { to_graph_name: oxNamedNode(source.graph) } : {}),
-    ...(source.trusted ? { lenient: true } : {}),
-  });
+  // The name of the graph is an Oxigraph object apart from the store, which
+  // releasing the store does not free.
+  const graphName = source.graph ? oxNamedNode(source.graph) : undefined;
+  try {
+    oxStore.load(source.content, {
+      format: toMimeType(source.format),
+      ...(graphName ? { to_graph_name: graphName } : {}),
+      ...(source.trusted ? { lenient: true } : {}),
+    });
+  } finally {
+    if (graphName) freeTerm(graphName);
+  }
   if (
     source.format === "nquads" &&
     oxStore.query(`ASK { GRAPH <${VALIDATION_GRAPH}> { ?s ?p ?o } }`)

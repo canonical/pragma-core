@@ -220,3 +220,48 @@ describe("A released store's memory", () => {
     expect(engineMemory() - settled).toBe(0);
   }, 60_000);
 });
+
+// A source that names its graph has Oxigraph make an object for the name,
+// apart from the store: releasing the store does not free it, so it is freed
+// when its source has loaded or has failed to. Left in the memory, the names
+// made here would take more room than the whole memory has when these tests
+// start, so it would grow by megabytes whatever the tests before them left
+// free. Freed, they leave it where it was, but for a page or two: the
+// allocator has been seen to take one more page of 64 KiB some tens of stores
+// after the first, once, when a test runs alone. The tests hold the growth
+// under a mebibyte, far above the one and far below the other.
+const SETTLING = 1024 * 1024;
+
+describe("The memory of a source's graph name", () => {
+  it("is free once the source has loaded, with no collection", async () => {
+    const sources = Array.from({ length: 1000 }, (_, i) => ({
+      content: "<urn:a> <urn:b> <urn:c> .",
+      graph: `http://example.org/graph/${i}`,
+    }));
+    const makeNamedGraphs = async () => {
+      using store = await createStore({ sources });
+      return store.size;
+    };
+    expect(await makeNamedGraphs()).toBe(1000);
+    const settled = engineMemory();
+
+    for (let i = 0; i < 600; i++) await makeNamedGraphs();
+
+    expect(engineMemory() - settled).toBeLessThan(SETTLING);
+  }, 120_000);
+
+  it("is free once the source has failed to load, with no collection", async () => {
+    const failToMake = () =>
+      expect(
+        createStore({
+          sources: [{ content: "not a triple", graph: "http://example.org/g" }],
+        }),
+      ).rejects.toThrow();
+    await failToMake();
+    const settled = engineMemory();
+
+    for (let i = 0; i < 150_000; i++) await failToMake();
+
+    expect(engineMemory() - settled).toBeLessThan(SETTLING);
+  }, 120_000);
+});
