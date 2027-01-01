@@ -105,7 +105,13 @@ export interface GraphQLHandlerOptions {
   onOperation?: (event: OperationEvent) => void;
   /** Incremental delivery over multipart/mixed. Default: false. */
   incremental?: boolean;
-  /** Payload format for incremental parts. Default: 'graphql17'. */
+  /**
+   * Payload format for incremental parts. Default: 'graphql17', the parts
+   * graphql produces, in which each field is sent once. 'relay-legacy' sends
+   * the payloads of `adaptToRelayPayloads`: the part of a deferred fragment
+   * holds all the data sent so far at the fragment's path, without the fields
+   * whose error was already sent.
+   */
   incrementalFormat?: "graphql17" | "relay-legacy";
   /**
    * Override the GraphiQL HTML. The default template loads version-pinned
@@ -563,7 +569,10 @@ export default function createGraphQLHandler(
           : {}),
       } as Payload;
     };
+    // The copy keeps the operation of the result, which the translation for
+    // Relay reads.
     const masked: IncrementalResults = {
+      ...results,
       initialResult: maskPayload(results.initialResult),
       subsequentResults: (async function* () {
         for await (const payload of results.subsequentResults) {

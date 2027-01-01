@@ -84,6 +84,7 @@ export {
   adaptToRelayPayloads,
   type CompletedEntry,
   createPersistedManifest,
+  type ExecutedOperation,
   type ExecuteLocalArgs,
   type ExtractStaticOptions,
   executeLocal,

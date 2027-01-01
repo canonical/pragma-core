@@ -1,8 +1,8 @@
 // =============================================================================
 // The payloads Relay's network layer receives, through a compiled schema and
 // a live store: how many payloads a plain operation and a deferred one yield,
-// what each one carries, and that every payload is plain data, which a clone or
-// a message to another thread leaves unchanged.
+// what each one carries, and that every payload is plain data, equal in content
+// to its clone and to a message that carries it to another thread.
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
@@ -136,7 +136,7 @@ const findPlacesNotPlain = (value: unknown, place = "$"): string[] => {
   );
 };
 
-/** Asserts that a clone, or a message to another thread, changes no payload. */
+/** Asserts that each payload is plain data, equal in content to its clone. */
 const expectPlainData = (payloads: RelayLegacyPayload[]): void => {
   expect(payloads.length).toBeGreaterThan(0);
   for (const payload of payloads) {

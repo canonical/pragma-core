@@ -34,7 +34,9 @@ export default function createFetch(
           contextValue: createContext(),
           abortSignal: controller.signal,
         });
-        for await (const payload of adaptToRelayPayloads(result)) {
+        for await (const payload of adaptToRelayPayloads(result, {
+          signal: controller.signal,
+        })) {
           // Relay's response type does not accept a payload as it is typed
           // here: this cast is the application's statement that it does.
           sink.next(payload as GraphQLResponse);

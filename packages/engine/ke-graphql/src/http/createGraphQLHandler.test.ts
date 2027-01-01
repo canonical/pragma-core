@@ -1,6 +1,8 @@
 // =============================================================================
 // HTTP handler tests: request parsing, GraphiQL,
 // hardening seams, persisted queries, multipart incremental + fallback.
+// It is one long file because the cases are the list of what one function
+// answers to a request: divided, a missing answer would be harder to see.
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
@@ -694,6 +696,97 @@ describe("incremental delivery over HTTP", () => {
     const text = await response.text();
     expect(text).toContain("Internal server error");
     expect(text).not.toContain("connection refused");
+  });
+
+  describe("a deferred fragment that shares fields with the query", () => {
+    /** The parts of the response, without the final boundary. */
+    const readParts = async (
+      incrementalFormat: "graphql17" | "relay-legacy",
+      query: string,
+    ): Promise<unknown[]> => {
+      const schema = buildDeferSchema({
+        type: GraphQLString,
+        resolve: () => {
+          throw new Error("connection refused: db://secret@host");
+        },
+      });
+      const handler = createGraphQLHandler(schema, {
+        context: deferContext,
+        maskErrors: true,
+        incremental: true,
+        incrementalFormat,
+      });
+      const response = await handler(
+        post({ query }, { Accept: "multipart/mixed" }),
+      );
+      const text = await response.text();
+      return text
+        .split("\r\n--graphql")
+        .slice(1, -1)
+        .map((part) => JSON.parse(part.slice(part.indexOf("{"))));
+    };
+    const shared = `
+      { root { ok ... D @defer(label: "d") } }
+      fragment D on Inner { ok late: ok leaf }
+    `;
+    const nested = `
+      { root { ok ... Outer @defer(label: "outer") } }
+      fragment Outer on Inner { ok ... Late @defer(label: "late") }
+      fragment Late on Inner { late: ok }
+    `;
+    const masked = {
+      message: "Internal server error",
+      extensions: { code: "INTERNAL_SERVER_ERROR" },
+      path: ["root", "leaf"],
+      locations: expect.any(Array),
+    };
+
+    it("is whole in its relay-legacy part, its error masked", async () => {
+      expect(await readParts("relay-legacy", shared)).toEqual([
+        { data: { root: { ok: "fine" } } },
+        {
+          path: ["root"],
+          label: "d",
+          data: { ok: "fine", late: "fine", leaf: null },
+          errors: [masked],
+          extensions: { is_final: true },
+        },
+      ]);
+    });
+
+    it("has a relay-legacy part for the fragment around it that graphql does not announce", async () => {
+      expect(await readParts("relay-legacy", nested)).toEqual([
+        { data: { root: { ok: "fine" } } },
+        {
+          path: ["root"],
+          label: "outer",
+          data: { ok: "fine" },
+        },
+        {
+          path: ["root"],
+          label: "late",
+          data: { ok: "fine", late: "fine" },
+          extensions: { is_final: true },
+        },
+      ]);
+    });
+
+    it("has only what is new in its graphql17 part", async () => {
+      expect(await readParts("graphql17", shared)).toEqual([
+        {
+          data: { root: { ok: "fine" } },
+          pending: [{ id: "0", path: ["root"], label: "d" }],
+          hasNext: true,
+        },
+        {
+          incremental: [
+            { id: "0", data: { late: "fine", leaf: null }, errors: [masked] },
+          ],
+          completed: [{ id: "0" }],
+          hasNext: false,
+        },
+      ]);
+    });
   });
 
   it.each(["graphql17", "relay-legacy"] as const)(

@@ -135,6 +135,15 @@ type ExecuteLocalArgs
       operationName?: string | null;
       abortSignal?: AbortSignal;
   }
+type ExecutedOperation
+  export interface ExecutedOperation {
+      readonly schema: GraphQLSchema;
+      readonly document: DocumentNode;
+      readonly variableValues?: {
+          readonly [variable: string]: unknown;
+      } | null;
+      readonly operationName?: string | null;
+  }
 type ExtractStaticOptions
   export interface ExtractStaticOptions {
       schema: GraphQLSchema;
@@ -226,6 +235,7 @@ type IncrementalResults
   export interface IncrementalResults {
       initialResult: InitialIncrementalResult;
       subsequentResults: AsyncGenerator<SubsequentIncrementalResult, void, void>;
+      readonly operation: ExecutedOperation;
   }
 type InitialIncrementalResult
   export interface InitialIncrementalResult extends ExecutionResult {
@@ -238,7 +248,9 @@ type InstanceStats
       named: number;
   }
 type LocalExecutionResult
-  export type LocalExecutionResult = ExecutionResult | IncrementalResults;
+  export type LocalExecutionResult = (ExecutionResult & {
+      initialResult?: never;
+  }) | IncrementalResults;
 MAX_PAGE_SIZE
   export declare const MAX_PAGE_SIZE = 100;
 type MappedField
@@ -589,7 +601,9 @@ type UriPage
       hasPreviousPage: boolean;
   }
 adaptToRelayPayloads
-  export declare function adaptToRelayPayloads(result: LocalExecutionResult): AsyncGenerator<RelayLegacyPayload, void, void>;
+  export declare function adaptToRelayPayloads(result: LocalExecutionResult, options?: {
+      signal?: AbortSignal;
+  }): AsyncGenerator<RelayLegacyPayload, void, void>;
 clampConnectionArgs
   export default function clampConnectionArgs<T extends {
       first?: number | null;
@@ -648,7 +662,7 @@ isSafeIri
 maskError
   export default function maskError(error: GraphQLError, mask: boolean): GraphQLFormattedError;
 mergeIncremental
-  export declare const mergeIncremental: (results: IncrementalResults) => Promise<ExecutionResult>;
+  export declare const mergeIncremental: (results: Pick<IncrementalResults, "initialResult" | "subsequentResults">) => Promise<ExecutionResult>;
 orderClassFields
   export default function orderClassFields(ir: OntologyIR, node: ClassNode): string[];
 paginateUriWindow

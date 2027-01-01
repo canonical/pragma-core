@@ -1,6 +1,6 @@
 // =============================================================================
 // Execution paths: local execution, @defer incremental
-// delivery, drain-and-merge, the translation for Relay, static extraction.
+// delivery, drain-and-merge, static extraction.
 // =============================================================================
 
 import { createTestStore } from "@canonical/ke/testing";
@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   assertData,
   assertPresent,
+  craftIncrementalResults,
   DS_REALISTIC_TTL,
   MINIMAL_TTL,
   PREFIXES,
@@ -17,17 +18,11 @@ import { type CompilerResult, compile } from "../compiler/index.js";
 import type { CompilerContext } from "../shared/index.js";
 import extractStatic from "./extractStatic.js";
 import {
-  adaptToRelayPayloads,
   executeLocal,
   isIncrementalResults,
   mergeIncremental,
 } from "./incremental.js";
-import type {
-  IncrementalResults,
-  InitialIncrementalResult,
-  RelayLegacyPayload,
-  SubsequentIncrementalResult,
-} from "./types.js";
+import type { SubsequentIncrementalResult } from "./types.js";
 
 type Cleanup = () => void;
 let cleanups: Cleanup[] = [];
@@ -152,39 +147,62 @@ describe("executeLocal (in-process execution)", () => {
       expect((component.tier as { name: string }).name).toBe("global");
     }
   });
+
+  it("gives an incremental result its operation, without the context or the signal", async () => {
+    const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
+    const document = parse(DEFERRED_QUERY);
+    const variableValues = {};
+    const execution = await executeLocal({
+      schema: result.schema,
+      source: DEFERRED_QUERY,
+      document,
+      operationName: "ButtonQuery",
+      variableValues,
+      contextValue: context,
+      abortSignal: new AbortController().signal,
+    });
+
+    expect(Object.keys(execution).sort()).toEqual([
+      "initialResult",
+      "operation",
+      "subsequentResults",
+    ]);
+    if (!isIncrementalResults(execution)) {
+      throw new Error("the operation did not defer");
+    }
+    expect(Object.keys(execution.operation).sort()).toEqual([
+      "document",
+      "operationName",
+      "schema",
+      "variableValues",
+    ]);
+    expect(execution.operation.schema).toBe(result.schema);
+    expect(execution.operation.document).toBe(document);
+    expect(execution.operation.variableValues).toBe(variableValues);
+    expect(execution.operation.operationName).toBe("ButtonQuery");
+  });
+
+  it("gives a plain result of a schema with @defer no operation", async () => {
+    const { result, context } = await setup(DS_REALISTIC_TTL, dsOptions);
+    const execution = await executeLocal({
+      schema: result.schema,
+      source: `{ component(uri: "ds:global.component.button") { name } }`,
+      contextValue: context,
+    });
+
+    expect(Object.keys(execution)).toEqual(["data"]);
+  });
 });
 
 // ---------------------------------------------------------------------------
-// Unit-level coverage of the merge/translate branches, driven by hand-crafted
+// Unit-level coverage of the merge branches, driven by hand-crafted
 // v17 incremental payloads (the 2023 pending/incremental/completed shape).
 // ---------------------------------------------------------------------------
-
-const makeResults = (
-  initialResult: InitialIncrementalResult,
-  ...payloads: SubsequentIncrementalResult[]
-): IncrementalResults => ({
-  initialResult,
-  subsequentResults: (async function* () {
-    for (const payload of payloads) {
-      yield payload;
-    }
-  })(),
-});
-
-const collect = async (
-  gen: AsyncGenerator<RelayLegacyPayload, void, void>,
-): Promise<RelayLegacyPayload[]> => {
-  const out: RelayLegacyPayload[] = [];
-  for await (const payload of gen) {
-    out.push(payload);
-  }
-  return out;
-};
 
 describe("mergeIncremental (crafted payloads)", () => {
   it("merges deferred-fragment data into the initial tree", async () => {
     const merged = await mergeIncremental(
-      makeResults(
+      craftIncrementalResults(
         {
           data: { node: { name: "x" } },
           pending: [{ id: "0", path: ["node"], label: "frag" }],
@@ -202,7 +220,7 @@ describe("mergeIncremental (crafted payloads)", () => {
 
   it("pushes streamed items onto the array at the pending path", async () => {
     const merged = await mergeIncremental(
-      makeResults(
+      craftIncrementalResults(
         { data: { list: [0] }, pending: [{ id: "1", path: ["list"] }] },
         { incremental: [{ id: "1", items: [1, 2] }], hasNext: true },
         {
@@ -217,7 +235,7 @@ describe("mergeIncremental (crafted payloads)", () => {
 
   it("collects errors from incremental entries and completed notices", async () => {
     const merged = await mergeIncremental(
-      makeResults(
+      craftIncrementalResults(
         {
           data: { a: { keep: true }, b: null },
           pending: [
@@ -242,7 +260,7 @@ describe("mergeIncremental (crafted payloads)", () => {
     // data === null short-circuits the merge; an unknown id has no pending;
     // the `?? null`/`?? []` defaults fire because data/pending are absent.
     const merged = await mergeIncremental(
-      makeResults(
+      craftIncrementalResults(
         { errors: [new GraphQLError("seed")] },
         { hasNext: true },
         {
@@ -257,7 +275,7 @@ describe("mergeIncremental (crafted payloads)", () => {
 
   it("registers a pending announced in a subsequent payload", async () => {
     const merged = await mergeIncremental(
-      makeResults(
+      craftIncrementalResults(
         { data: { node: { name: "x" } } },
         // pending "0" is announced here, not in the initial result.
         {
@@ -273,7 +291,7 @@ describe("mergeIncremental (crafted payloads)", () => {
 
   it("tolerates a pending path that walks through a non-object and a non-array items target", async () => {
     const merged = await mergeIncremental(
-      makeResults(
+      craftIncrementalResults(
         {
           // ["scalar","deeper"] walks into a string → defensive bail-out;
           // ["obj"] is an object, so items push finds a non-array container;
@@ -303,410 +321,57 @@ describe("mergeIncremental (crafted payloads)", () => {
   });
 });
 
-describe("adaptToRelayPayloads (crafted plain results)", () => {
-  it("yields one final payload with the data for a result that has only data", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads({ data: { node: { name: "x" } }, errors: [] }),
+describe("mergeIncremental (a stream that ends before its last payload)", () => {
+  const CUT =
+    "mergeIncremental: the stream of the incremental result ended before its last payload, the one with `hasNext: false`, so the result is not whole. A stream ends so when its execution was aborted, or when its `subsequentResults` was closed with `return()`. Execute the operation again; a caller that aborted on purpose tests `signal.aborted`.";
+  /** One of two items arrived, and no payload says `hasNext: false`. */
+  const craftCut = () =>
+    craftIncrementalResults(
+      { data: { items: [] }, pending: [{ id: "0", path: ["items"] }] },
+      { incremental: [{ id: "0", items: ["a"] }], hasNext: true },
     );
-    expect(payloads).toEqual([
-      { data: { node: { name: "x" } }, extensions: { is_final: true } },
-    ]);
-    expect(Object.keys(payloads[0] ?? {})).toEqual(["data", "extensions"]);
+
+  it("rejects with an error that says so, and answers no part", async () => {
+    await expect(mergeIncremental(craftCut())).rejects.toThrow(new Error(CUT));
   });
 
-  it("yields one payload without a data member for a result that has only errors", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads({
-        errors: [new GraphQLError("refused", { extensions: { code: "NO" } })],
-      }),
-    );
-    expect(payloads).toEqual([
-      {
-        errors: [{ message: "refused", extensions: { code: "NO" } }],
-        extensions: { is_final: true },
-      },
-    ]);
-    expect(Object.keys(payloads[0] ?? {})).toEqual(["errors", "extensions"]);
-    expect(payloads[0]?.errors?.[0]).not.toBeInstanceOf(GraphQLError);
+  it("rejects so when the stream has no payload at all", async () => {
+    await expect(
+      mergeIncremental(craftIncrementalResults({ data: {}, hasNext: true })),
+    ).rejects.toThrow(new Error(CUT));
   });
 
-  it("keeps null data, the errors and the extensions of a result that has them", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads({
-        data: null,
-        errors: [new GraphQLError("failed", { path: ["node"] })],
-        extensions: { took: 3 },
-      }),
+  it("rejects so when the stream was closed before it was read", async () => {
+    const results = craftIncrementalResults(
+      { data: {}, hasNext: true },
+      { hasNext: false },
     );
-    expect(payloads).toEqual([
-      {
-        data: null,
-        errors: [{ message: "failed", path: ["node"] }],
-        extensions: { took: 3, is_final: true },
-      },
-    ]);
-  });
-});
+    await results.subsequentResults.return();
 
-describe("adaptToRelayPayloads (crafted payloads)", () => {
-  it("emits the initial payload with errors, then a labelled deferred payload with is_final", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          {
-            data: { node: { name: "x" } },
-            errors: [new GraphQLError("warn")],
-            pending: [{ id: "0", path: ["node"], label: "frag" }],
-          },
-          {
-            incremental: [{ id: "0", data: { extra: "y" } }],
-            completed: [{ id: "0" }],
-            hasNext: false,
-          },
+    await expect(mergeIncremental(results)).rejects.toThrow(new Error(CUT));
+  });
+
+  it("does not take a payload without `hasNext` for the last", async () => {
+    const decoded = JSON.parse(
+      '{"incremental":[{"id":"0","items":["a"]}]}',
+    ) as SubsequentIncrementalResult;
+
+    await expect(
+      mergeIncremental(
+        craftIncrementalResults(
+          { data: { items: [] }, pending: [{ id: "0", path: ["items"] }] },
+          decoded,
         ),
       ),
-    );
-    expect(payloads[0]?.path).toBeUndefined();
-    expect(payloads[0]?.errors).toHaveLength(1);
-    const last = payloads[payloads.length - 1];
-    expect(last?.path).toEqual(["node"]);
-    expect(last?.label).toBe("frag");
-    expect(last?.data).toEqual({ extra: "y" });
-    expect(last?.extensions?.is_final).toBe(true);
+    ).rejects.toThrow(new Error(CUT));
   });
 
-  it("yields each GraphQLError as the plain object of its toJSON, and any other error as given", async () => {
-    const located = new GraphQLError("located", {
-      path: ["node", "name"],
-      extensions: { code: "CODE" },
-    });
-    const formatted = { message: "already formatted" };
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          {
-            data: { node: null },
-            errors: [located],
-            pending: [
-              { id: "0", path: ["node"] },
-              { id: "1", path: ["other"] },
-            ],
-          },
-          {
-            incremental: [
-              { id: "0", data: { extra: "y" }, errors: [located, formatted] },
-            ],
-            completed: [{ id: "1", errors: [located, formatted] }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    const plain = {
-      message: "located",
-      path: ["node", "name"],
-      extensions: { code: "CODE" },
-    };
-    expect(payloads).toHaveLength(3);
-    const [initial, ...later] = payloads;
-    expect(initial?.errors).toEqual([plain]);
-    expect(initial?.errors?.[0]).not.toBeInstanceOf(GraphQLError);
-    for (const payload of later) {
-      expect(payload.errors).toEqual([plain, formatted]);
-      expect(payload.errors?.[0]).not.toBeInstanceOf(GraphQLError);
-      expect(payload.errors?.[1]).toBe(formatted);
-    }
-  });
-
-  it("indexes streamed items from the initial array length and flushes while hasNext", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          // No label on this pending → the label-omitting branches run.
-          { data: { list: ["a"] }, pending: [{ id: "1", path: ["list"] }] },
-          { incremental: [{ id: "1", items: ["b", "c"] }], hasNext: true },
-          {
-            incremental: [{ id: "1", items: ["d"] }],
-            completed: [{ id: "1" }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    const streamed = payloads.slice(1);
-    // initial array length is 1, so the first streamed item is index 1.
-    expect(streamed.map((p) => p.path)).toEqual([
-      ["list", 1],
-      ["list", 2],
-      ["list", 3],
-    ]);
-    expect(streamed.every((p) => p.label === undefined)).toBe(true);
-    expect(streamed[streamed.length - 1]?.extensions?.is_final).toBe(true);
-  });
-
-  it("yields the error of a streamed item with that item, as a plain object", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          { data: { list: ["a"] }, pending: [{ id: "1", path: ["list"] }] },
-          {
-            incremental: [
-              {
-                id: "1",
-                items: ["b", null, "d"],
-                errors: [new GraphQLError("failed", { path: ["list", 2] })],
-              },
-            ],
-            completed: [{ id: "1" }],
-            hasNext: false,
-          },
-        ),
-      ),
+  it("answers an initial result that says it is the last, with no later payload", async () => {
+    const merged = await mergeIncremental(
+      craftIncrementalResults({ data: { a: 1 }, hasNext: false }),
     );
 
-    expect(payloads.slice(1)).toEqual([
-      { data: "b", path: ["list", 1] },
-      {
-        data: null,
-        path: ["list", 2],
-        errors: [{ message: "failed", path: ["list", 2] }],
-      },
-      { data: "d", path: ["list", 3], extensions: { is_final: true } },
-    ]);
-    expect(payloads[2]?.errors?.[0]).not.toBeInstanceOf(GraphQLError);
-  });
-
-  it.each([
-    { names: "no path", error: { message: "masked" } },
-    {
-      names: "an item before the group",
-      error: { message: "failed", path: ["list", 0] },
-    },
-    {
-      names: "an item after the group",
-      error: { message: "failed", path: ["list", 9] },
-    },
-  ])(
-    "yields a streamed error that names $names with the last item of its group",
-    async ({ error }) => {
-      const payloads = await collect(
-        adaptToRelayPayloads(
-          makeResults(
-            { data: { list: ["a"] }, pending: [{ id: "1", path: ["list"] }] },
-            {
-              incremental: [{ id: "1", items: ["b", "c"], errors: [error] }],
-              completed: [{ id: "1" }],
-              hasNext: false,
-            },
-          ),
-        ),
-      );
-
-      expect(payloads.map((payload) => payload.errors)).toEqual([
-        undefined,
-        undefined,
-        [error],
-      ]);
-    },
-  );
-
-  it("translates a completed-only error and a null deferred payload, keeping path/label", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          {
-            data: { node: { name: "x" }, other: null },
-            pending: [
-              { id: "0", path: ["node"], label: "ok" },
-              { id: "1", path: ["other"], label: "bad" },
-            ],
-          },
-          {
-            // entry.data === null → relay still buffers a null-data payload.
-            incremental: [{ id: "0", data: null }],
-            hasNext: true,
-          },
-          {
-            completed: [{ id: "1", errors: [{ message: "fragment failed" }] }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    const nullData = payloads.find((p) => p.label === "ok");
-    expect(nullData?.data).toBeNull();
-    const failed = payloads.find((p) => p.label === "bad");
-    expect(failed?.data).toBeNull();
-    expect(failed?.errors).toHaveLength(1);
-    expect(failed?.path).toEqual(["other"]);
-  });
-
-  it("flushes more than one trailing payload and marks only the last is_final", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          {
-            data: { a: {}, b: {} },
-            pending: [
-              { id: "0", path: ["a"] },
-              { id: "1", path: ["b"] },
-            ],
-          },
-          {
-            incremental: [
-              { id: "0", data: { x: 1 } },
-              { id: "1", data: { y: 2 } },
-            ],
-            completed: [{ id: "0" }, { id: "1" }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    const trailing = payloads.slice(1);
-    expect(trailing).toHaveLength(2);
-    expect(trailing[0]?.extensions?.is_final).toBeUndefined();
-    expect(trailing[1]?.extensions?.is_final).toBe(true);
-  });
-
-  it("emits a synthetic is_final payload when everything was flushed before the final notice", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          { data: { node: {} }, pending: [{ id: "0", path: ["node"] }] },
-          // Flushed during hasNext: true …
-          { incremental: [{ id: "0", data: { x: 1 } }], hasNext: true },
-          // … the final payload carries only completed bookkeeping.
-          { completed: [{ id: "0" }], hasNext: false },
-        ),
-      ),
-    );
-    const last = payloads[payloads.length - 1];
-    expect(last?.data).toBeNull();
-    expect(last?.extensions?.is_final).toBe(true);
-    // The flushed deferred payload came before the synthetic final.
-    expect(payloads.some((p) => p.path?.[0] === "node")).toBe(true);
-  });
-
-  it("seeds the stream index at 0 when the initial result has no data and the path is absent", async () => {
-    // initialResult.data is undefined → the `?? null` default and the
-    // null-cursor guard in computeInitialIndex both run; index starts at 0.
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          { pending: [{ id: "1", path: ["missing"] }] },
-          {
-            incremental: [{ id: "1", items: ["only"] }],
-            completed: [{ id: "1" }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    expect(payloads[0]?.data).toBeNull();
-    const streamed = payloads.slice(1);
-    expect(streamed[0]?.path).toEqual(["missing", 0]);
-  });
-
-  it("seeds the stream index at 0 when the path leads to a non-array value", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          {
-            data: { box: { notAList: true } },
-            pending: [{ id: "1", path: ["box"] }],
-          },
-          {
-            incremental: [{ id: "1", items: ["x"] }],
-            completed: [{ id: "1" }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    expect(payloads.slice(1)[0]?.path).toEqual(["box", 0]);
-  });
-
-  it("skips incremental entries whose id has no pending announcement", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          { data: { node: {} } },
-          {
-            incremental: [{ id: "ghost", data: { ignored: true } }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    // Only the initial payload plus the synthetic is_final; nothing buffered.
-    const last = payloads[payloads.length - 1];
-    expect(last?.extensions?.is_final).toBe(true);
-    expect(
-      payloads.some((p) => (p.data as { ignored?: boolean })?.ignored),
-    ).toBe(false);
-  });
-
-  it("honors a pending announced in a subsequent payload, with labelled items and per-entry errors", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          { data: { feed: ["seed"] } },
-          // The pending for "9" arrives in this subsequent payload, not the
-          // initial result — the subsequent-pending loop registers it.
-          {
-            pending: [{ id: "9", path: ["feed"], label: "stream" }],
-            incremental: [
-              { id: "9", items: ["one"], errors: [{ message: "item warn" }] },
-            ],
-            hasNext: true,
-          },
-          {
-            incremental: [
-              {
-                id: "9",
-                data: { tail: 1 },
-                errors: [{ message: "frag warn" }],
-              },
-            ],
-            completed: [{ id: "9" }],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    const labelled = payloads.filter((p) => p.label === "stream");
-    expect(labelled.length).toBeGreaterThan(0);
-    // Each payload carried the errors of its entry through.
-    const messages = payloads.flatMap((p) => p.errors ?? []);
-    expect(messages).toEqual([
-      { message: "item warn" },
-      { message: "frag warn" },
-    ]);
-    // The streamed item picked up the label too.
-    const item = payloads.find((p) => p.path?.[1] === 1);
-    expect(item?.label).toBe("stream");
-  });
-
-  it("emits a completed-error payload without path/label when the id was never announced", async () => {
-    const payloads = await collect(
-      adaptToRelayPayloads(
-        makeResults(
-          { data: { node: {} } },
-          {
-            completed: [
-              { id: "unknown", errors: [{ message: "orphan failure" }] },
-            ],
-            hasNext: false,
-          },
-        ),
-      ),
-    );
-    const failed = payloads.find((p) => p.errors !== undefined);
-    expect(failed?.errors).toHaveLength(1);
-    expect(failed?.path).toBeUndefined();
-    expect(failed?.label).toBeUndefined();
-    expect(failed?.extensions?.is_final).toBe(true);
+    expect(merged).toEqual({ data: { a: 1 } });
   });
 });
 

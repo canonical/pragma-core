@@ -461,7 +461,21 @@ GraphiQL's assets load as version-pinned UMD bundles from unpkg; air-gapped depl
 
 `incremental: true` on the compile adds the `@defer`/`@stream` directives (graphql v17 doesn't define them by default), and `incremental: true` on the handler streams deferred payloads as `multipart/mixed` to clients that accept it — everyone else gets a single, complete, drained-and-merged JSON response. Correctness can't be lost to a transport mismatch, only streaming.
 
-One ecosystem wrinkle this package absorbs for you: graphql v17 emits the 2023 incremental payload format (`pending`/`incremental`/`completed`), while Relay's network layer still consumes the legacy shape (`path`/`label` per payload, `is_final`). `adaptToRelayPayloads` translates between them — used in-process for SSR and by the handler's `incrementalFormat: "relay-legacy"` option. It takes whatever `executeLocal` returns: a plain result yields exactly one payload, a deferred one several, and the last one is marked `is_final`. Its payloads are plain data: each `GraphQLError` is yielded as the object its `toJSON()` returns, so a payload survives `structuredClone` and `postMessage` unchanged, unless a resolver of your own put something that cannot be cloned, such as a function, in its value or in the `extensions` of its error. This is also why `graphql` is **pinned exactly**: the adapter is coupled to the pinned version's payload format, and upgrades should be deliberate, snapshot-diffed events.
+One ecosystem wrinkle this package absorbs for you: graphql v17 emits the 2023 incremental payload format (`pending`/`incremental`/`completed`), while Relay's network layer still consumes the legacy shape (`path`/`label` per payload, `is_final`). `adaptToRelayPayloads` translates between them — used in-process for SSR and by the handler's `incrementalFormat: "relay-legacy"` option. It takes whatever `executeLocal` returns: a plain result yields exactly one payload, a deferred one several, and the last one is marked `is_final`. An incremental result holds the operation it answers as its `operation` member, which the adapter reads; a copy of the result made with a spread keeps it, and a result without it does not type-check. A deferred fragment yields one payload, at its own path, with all the data delivered so far at that path: graphql leaves out what an earlier payload said, and Relay would lose fields that way ([what a deferred payload holds](#what-a-deferred-payload-holds)). Its payloads are plain data: each `GraphQLError` is yielded as the object its `toJSON()` returns, so the clone that `structuredClone` or `postMessage` makes of a payload is equal to it in content, unless a resolver of your own put something that cannot be cloned, such as a function, in its value or in the `extensions` of its error. The objects in `data` have no prototype, as graphql builds its results with `Object.create(null)`. As observed, relay-runtime 21.0.1 accepts them and relay-runtime 18.2.0 failed on them with `hasOwnProperty is not a function`; no other version was tried. An application whose Relay fails so copies each payload in its own fetch function, for example with `structuredClone`, whose clone has prototypes. This is also why `graphql` is **pinned exactly**: the adapter is coupled to the pinned version's payload format, and upgrades should be deliberate, snapshot-diffed events.
+
+### What a deferred payload holds
+
+An incremental result yields the initial payload, then one payload per streamed item and one per deferred fragment. graphql v17 sends each field once: it leaves out of a deferred fragment whatever an earlier payload held, and gives a nested object that is only completed at a deeper path. Relay reads each payload on its own, at the fragment's path, and takes a field that is missing for one the server did not send; it can then drop the fields beside it without an error. So `adaptToRelayPayloads` repeats: the payload of a fragment holds everything delivered so far at the fragment's path, not only what is new.
+
+- **Order.** Nothing waits: the initial payload does not wait for a deferred fragment, nor a finished fragment for another.
+- **Size.** A payload grows by what was already delivered at its path. A fragment on a list item repeats that item, and only that item; a fragment on the root repeats the whole result, and several of them repeat it as many times, those that add nothing included. Put `@defer` on the smallest object that needs it. The adapter keeps the whole result until the stream ends, and its time grows with the length of a list, not with its square.
+- **Errors.** An error is yielded with the fragment graphql names for it. That is one fragment, unless a field that several fragments share fails and cannot be null: each of them fails, and each yields the error. A field that failed is left out of the payloads that follow the error, since Relay would drop the error it keeps for the field on reading the field again. The field is found by the `path` of the error: a `formatError` that removes the path leaves the field in. A list item that an error emptied stays, as `null`, since the items after it would change places without it.
+- **Fragments that add nothing.** graphql does not announce a fragment whose every field an earlier payload already held. `adaptToRelayPayloads` finds it in the `operation` member of the result and gives it a payload too, as soon as what is around it is delivered, which is the fragment it is in, the streamed item it is on, or else the initial payload: Relay fills a `@connection` that the fragment declares, and applies a fragment deferred inside it, only on a payload of its own. The fragment is found where its type condition holds. On an interface or a union that is read from the `__typename` the operation asks for, which relay-compiler always adds, under any alias that is not also the key of another field there; without one, a fragment on a narrower type gets no payload. Fragments are told apart by label and path, so two without a label on the same object count as one: when either adds nothing, the two get one payload. relay-compiler labels every deferred fragment. An operation that passes arguments to fragments, an experiment of graphql's parser, has only the fragments graphql announces. When no deferred fragment of the operation adds anything and nothing is streamed, graphql answers a plain result, and so there is one payload.
+- **Null items of a stream.** A streamed item that is null, or that an error emptied, is a payload whose `data` is null. relay-runtime 21 rejects the operation on such a payload (`No data returned for operation`). Only when it is the last payload and has no error does Relay skip it instead, and the item is then missing from the list. A null item that comes with the initial payload is read as null. Put `@stream` only on a list that holds no null item.
+- **Local changes.** Relay writes a repeated field again, so a change made to that field in the Relay store between the two payloads is overwritten.
+- **Sharing.** A payload is never changed after it is yielded. Two payloads can share an object, so read them and do not change them.
+
+Over HTTP this concerns `incrementalFormat: "relay-legacy"` only. The parts of `"graphql17"` are graphql's own, and the merged answer is the same whole result.
 
 ## Executing without a server
 
@@ -497,7 +511,7 @@ const artifacts = await extractStatic({
 
 ### Cancelling an execution
 
-`executeLocal` takes an `abortSignal`, which cancels the execution and ends the reading of its result by `adaptToRelayPayloads` and `mergeIncremental`. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
+`executeLocal` takes an `abortSignal`, which cancels the execution. The result does not hold the signal. `adaptToRelayPayloads` and `mergeIncremental` refuse the stream of an aborted execution without it; given the same signal, as `{ signal }`, the adapter yields no payload once it aborts. Test `signal.aborted`, not the error class: how an aborted call settles depends on when the signal aborts.
 
 ```typescript
 const controller = new AbortController();
@@ -520,14 +534,37 @@ try {
 |---|---|
 | before graphql starts | the promise rejects with `signal.reason` (by default a `DOMException` named `AbortError`); no loader is called |
 | while graphql executes | the promise rejects with graphql's `AbortedGraphQLExecutionError`, whose `cause` is `signal.reason`; loader calls that graphql had already reached may still follow and read the store |
-| after the initial result of a deferred operation | graphql ends the stream: a `subsequentResults.next()` that is waiting, or called at once, rejects with `signal.reason`; one called later resolves as done, as at the end of a complete stream; a stream nobody reads rejects nothing |
+| after the initial result of a deferred operation | graphql ends the stream: a `subsequentResults.next()` that is waiting, or called at once, rejects with `signal.reason`; one called later resolves as done, with no payload whose `hasNext` is `false` before it; a stream nobody reads rejects nothing |
 | after the last payload | nothing |
 
-A caller that reads `subsequentResults` itself therefore tests `signal.aborted` when the stream ends: the end alone does not say that the stream is complete.
+graphql ends every complete stream with a payload whose `hasNext` is `false`, and ends the stream of an aborted execution, or one closed with `return()`, without it. A caller that reads `subsequentResults` itself therefore takes a stream that ends without that payload as cut short, whatever the signal says.
 
 What runs before graphql's executor is not cancelled. A document that fails to parse or to validate, and a store that enforces its shapes and is refused, answer their errors result even when the signal is already aborted. The wait for a lazy `Promise<Store>` lasts until that promise settles; the call then rejects with `signal.reason`. Over a store that enforces its shapes and conforms, `executeLocal` drains the deferred payloads itself, so an abort during that drain rejects its promise with `signal.reason`.
 
-`adaptToRelayPayloads` makes that test itself. Once the signal given to `executeLocal` aborts, it yields no payload, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one. An abort after the last payload changes nothing. The signal belongs to the object `executeLocal` returned; a copy of that object has none. `mergeIncremental` rejects with `signal.reason` too when the signal aborts before the last payload was read, so it never answers a part of the data as the whole.
+`adaptToRelayPayloads` and `mergeIncremental` make that test themselves, and need no signal for it: a stream that ends before its last payload is not answered as the whole. The merge rejects, and the adapter rejects in place of a payload with `is_final`, with an error that says ``the stream of the incremental result ended before its last payload``. Hand them the result with its stream unread: a payload the caller read from `subsequentResults` beforehand is not seen, the last payload still says `hasNext: false`, and the result passes as whole with that payload's data missing.
+
+Only the adapter takes the signal, and it adds this. `adaptToRelayPayloads(result, { signal })` yields no payload once the signal aborts, not even one already translated: the next read rejects with `signal.reason`, for a plain result as for a deferred one; without the signal, the payloads already translated are still yielded before the read rejects. `mergeIncremental(results)` takes no signal. When the execution aborts while the merge waits for a payload, its promise rejects with `signal.reason`: that rejection is graphql's, and the adapter passes it on the same way. When the merge reads the stream after graphql has ended it, its promise rejects with the error above, so test `signal.aborted` to tell a cancellation from a failure. For both, an abort after the last payload changes nothing.
+
+```typescript
+const result = await executeLocal({ schema, source, contextValue, abortSignal: controller.signal });
+for await (const payload of adaptToRelayPayloads(result, { signal: controller.signal })) {
+  // no payload arrives after controller.abort()
+}
+```
+
+An incremental result of graphql's own `experimentalExecuteIncrementally` has no `operation` member, so `adaptToRelayPayloads` refuses it at compile time. Add the member from the arguments the executor was given (its type is `ExecutedOperation`); `mergeIncremental` reads no operation and takes the result as it is:
+
+```typescript
+const operation = { schema, document, variableValues, operationName };
+const results = await experimentalExecuteIncrementally({ ...operation, contextValue });
+if ("initialResult" in results) {
+  for await (const payload of adaptToRelayPayloads({ ...results, operation })) {
+    // each deferred fragment has its payload, announced by graphql or not
+  }
+}
+```
+
+The member must be the very arguments the executor was given. The first read throws, before any payload, when an incremental result has no `operation` or when graphql refuses the one it has: a required variable without a value, no `operationName` for a document that holds several operations, a name the document does not hold. Values that differ from those executed and are still valid cannot be detected: with `@defer(if: $on)`, `on: false` in the member where the execution had `on: true` leaves out a payload, with no error.
 
 ### A fetch function for Relay
 
@@ -570,7 +607,9 @@ export default function createFetch(
           contextValue: createContext(),
           abortSignal: controller.signal,
         });
-        for await (const payload of adaptToRelayPayloads(result)) {
+        for await (const payload of adaptToRelayPayloads(result, {
+          signal: controller.signal,
+        })) {
           // Relay's response type does not accept a payload as it is typed
           // here: this cast is the application's statement that it does.
           sink.next(payload as GraphQLResponse);
@@ -590,7 +629,7 @@ export default function createFetch(
 }
 ```
 
-The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the execution, which ends the payloads with an error; the function tests `signal.aborted` before it reports one. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts. An operation compiled without its text (a persisted one) is reported as an error: resolve its text first if you persist operations.
+The same text is [`examples/relay/createFetch.ts`](examples/relay/createFetch.ts), which this package type-checks; a test holds the two equal. `Network.create(createFetch(schema, () => createContext(store)))` is the network of the environment. Relay's unsubscription aborts the signal, which the function gives to both `executeLocal` and `adaptToRelayPayloads`: the execution is cancelled and the payloads end with an error, and the function tests `signal.aborted` before it reports one. Relay's `GraphQLResponse` type does not accept a payload as this package types it, so the application casts. An operation compiled without its text (a persisted one) is reported as an error: resolve its text first if you persist operations.
 
 ## Fast boot: the extraction artifact
 
@@ -692,7 +731,10 @@ The schema plugin is gone with the store plugins of `@canonical/ke`: a schema is
 | `SchemaPluginOptions` | `CompileOptions` |
 | `CompilerContext.servedRun` | None: a store has one run, `store.validation` |
 | The refusal reasons `"reloaded"` and `"validating"` | None: `StoreRefusal["reason"]` is `"failed"` or `"violations"` |
-| `relayFormatAdapter(results)` | `adaptToRelayPayloads(result)`, which also takes a plain result; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
+| `relayFormatAdapter(results)` | `adaptToRelayPayloads(result)`, which also takes a plain result; the payload of a deferred fragment holds all the data delivered so far at the fragment's path, no longer only what is new, and a fragment that adds nothing gets a payload too; a payload carries each `GraphQLError` as the plain object its `toJSON()` returns, no longer as the instance |
+| An `IncrementalResults` written by hand, or taken from graphql's own executor | Add its `operation`, `{ schema, document, variableValues, operationName }` (`ExecutedOperation`): `adaptToRelayPayloads` requires it, `mergeIncremental` does not |
+| `isIncrementalResults(result)` on what graphql's own `experimentalExecuteIncrementally` returns | It no longer compiles: that result has no `operation`, so it is not a `LocalExecutionResult`. Test `"initialResult" in result`, then add the `operation`; `isIncrementalResults` is for what `executeLocal` returns |
+| An incremental stream that ends without a payload whose `hasNext` is `false` (written by hand, or of an execution that was aborted), which `mergeIncremental` merged from the part that arrived and `relayFormatAdapter` ended with `is_final` | `mergeIncremental` and `adaptToRelayPayloads` reject: ``the stream of the incremental result ended before its last payload``. End a stream written by hand with `{ hasNext: false }`, or give its initial result `hasNext: false` when it has no later payload |
 | A function, or another value that is not plain data, inside `mappings`, `nonNullOverrides` or `standardVocabFields`, which `compile` ignored | Remove it: `compile` throws an `Error` that names the option |
 | A list typed `NonNullOverrides[string]` that code writes to | Declare the list as `string[]`: `NonNullOverrides` is `Record<string, readonly string[]>` |
 

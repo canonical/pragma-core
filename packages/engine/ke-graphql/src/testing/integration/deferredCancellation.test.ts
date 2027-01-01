@@ -63,8 +63,8 @@ describe("a deferred operation aborted after its initial result", () => {
   });
 
   // graphql delivers the rejection to the reads it holds when it aborts. One
-  // made later finds the stream ended, as after a complete execution: only
-  // the signal tells the two apart.
+  // made later finds the stream ended, and no payload said `hasNext: false`
+  // before: that is what tells it from the end of a complete execution.
   it("ends the stream without a rejection for a read made later", async () => {
     const { controller, execution } = await start();
     controller.abort();
@@ -90,25 +90,31 @@ describe("a deferred operation aborted after its initial result", () => {
     expect(error).toBe(controller.signal.reason);
   });
 
-  it.each([
-    { read: "at once", wait: async () => {} },
-    {
-      read: "later",
-      wait: () => new Promise<void>((resolve) => setImmediate(resolve)),
-    },
-  ])(
-    "is not merged from the part that arrived, when it is read $read",
-    async ({ wait }) => {
-      const { controller, execution } = await start();
-      controller.abort();
-      await wait();
+  // The merge takes no signal. Read later, the stream ends with no rejection
+  // and no last payload, and the merge refuses it by that alone.
+  it("is not merged from the part that arrived, when it is read later", async () => {
+    const { controller, execution } = await start();
+    controller.abort();
+    await new Promise((resolve) => setImmediate(resolve));
 
-      const error = await catchRejection(mergeIncremental(execution));
+    const error = await catchRejection(mergeIncremental(execution));
 
-      expect(controller.signal.aborted).toBe(true);
-      expect(error).toBe(controller.signal.reason);
-    },
-  );
+    expect(error).not.toBe(controller.signal.reason);
+    expect((error as Error).message).toContain(
+      "mergeIncremental: the stream of the incremental result ended before its last payload",
+    );
+  });
+
+  // Read at once, the read is waiting when graphql ends the stream, and the
+  // rejection is graphql's.
+  it("is not merged from the part that arrived, when it is read at once", async () => {
+    const { controller, execution } = await start();
+    controller.abort();
+
+    const error = await catchRejection(mergeIncremental(execution));
+
+    expect(error).toBe(controller.signal.reason);
+  });
 
   it("is merged whole when the signal aborts on the last payload", async () => {
     const { controller, execution } = await start();
