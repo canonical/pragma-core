@@ -9,12 +9,12 @@ import { expectSelect } from "./narrow.js";
  * prefixes declared, that has no definitions graph and no reifier: it answers
  * the query for every triple, and any other query with no rows.
  *
- * @note Impure — creates an Oxigraph store.
+ * @note Impure — creates an Oxigraph store, and releases it.
  */
 export default async function createShapesRunner(
   ttl: string,
 ): Promise<SelectRunner> {
-  const store = await createStore({
+  using store = await createStore({
     sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
   });
   const triples = expectSelect(
