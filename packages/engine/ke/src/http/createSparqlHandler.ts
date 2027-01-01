@@ -66,8 +66,12 @@ const CORS_HEADERS: Record<string, string> = {
  * ```ts
  * import { createStore } from "@canonical/ke";
  * import { createSparqlHandler } from "@canonical/ke/http";
+ * import { loadEngine, readSources } from "@canonical/ke/node";
  *
- * const store = await createStore({ sources: ["./data.ttl"] });
+ * const store = await createStore({
+ *   engine: await loadEngine(),
+ *   sources: readSources({ patterns: ["data.ttl"], cwd: import.meta.dirname }),
+ * });
  * const handler = createSparqlHandler(store, { cors: true });
  *
  * // Bun

@@ -26,10 +26,11 @@ export type URI = string & { [URIBrand]: true };
 /**
  * A string that represents a SPARQL query. Created via the `sparql` tagged template.
  *
- * The type parameter `Q` captures the literal string type of the query,
- * enabling `InferQueryResult<Q>` to narrow the return type at compile time.
- * For example, `sparql\`SELECT ...\`` produces `SPARQL<"SELECT ...">`, which
- * makes `store.query()` return `SelectResult` instead of the full union.
+ * The type parameter `Q` is what the type knows of the query's text, which
+ * `InferQueryResult<Q>` reads to narrow the return type of `store.query()`.
+ * The compiler does not read the text of a tagged template, so the caller
+ * names the query's form: `sparql<"SELECT">\`SELECT ...\`` makes
+ * `store.query()` return `SelectResult` instead of the full union.
  */
 declare const SPARQLBrand: unique symbol;
 export type SPARQL<Q extends string = string> = Q & { [SPARQLBrand]: true };
@@ -37,6 +38,17 @@ export type SPARQL<Q extends string = string> = Q & { [SPARQLBrand]: true };
 /** A string that represents an RDF named graph identifier. */
 declare const GraphNameBrand: unique symbol;
 export type GraphName = string & { [GraphNameBrand]: true };
+
+declare const EngineBrand: unique symbol;
+
+/**
+ * The RDF engine a store runs on, ready to use. It is opaque: hand it to
+ * `createStore()` as it is. `loadEngine()` of `@canonical/ke/node` gives it
+ * on Node, `startEngine()` of `@canonical/ke/web` in a browser or a worker.
+ */
+export interface Engine {
+  readonly [EngineBrand]: true;
+}
 
 // ---------------------------------------------------------------------------
 // Prefix map
@@ -70,19 +82,12 @@ export type GraphName = string & { [GraphNameBrand]: true };
 export type PrefixMap = Record<string, string>;
 
 // ---------------------------------------------------------------------------
-// Source specification
+// Sources
 //
-// Sources tell ke where to find RDF data to load into the store. A source
-// can be a simple file path string or a SourceConfig object with more control.
+// A source is RDF text, wherever it came from: a bundle, a response, a file
+// `readSources()` of `@canonical/ke/node` read.
 //
-// Simple form (just a path or glob):
-//   sources: ["./ontology.ttl", "./data/**/*.ttl"]
-//
-// Config form (control graph assignment and format):
-//   sources: [{ patterns: ["./data/*.ttl"], graph: "urn:pragma:data", format: "turtle" }]
-//
-// Glob patterns are resolved at store creation time using Node's globSync.
-// Each resolved file is read into memory and parsed by Oxigraph.
+//   sources: [{ content: turtle }, { content: nquads, format: "nquads" }]
 // ---------------------------------------------------------------------------
 
 /**
@@ -91,51 +96,15 @@ export type PrefixMap = Record<string, string>;
  */
 export type RdfFormat = "turtle" | "ntriples" | "nquads" | "rdfxml";
 
-/**
- * Detailed source configuration. Use when you need to assign sources to a
- * specific named graph or override the format auto-detection.
- */
-export interface SourceConfig {
-  /** File paths or glob patterns to resolve. Relative paths are resolved from cwd. */
-  patterns: string[];
-
-  /**
-   * Named graph URI to load these triples into. If omitted, triples go into
-   * the default graph. Named graphs enable provenance queries — you can ask
-   * "which graph did this triple come from?" using GRAPH clauses. An N-Quads
-   * statement that names its graph keeps it; only the statements that name
-   * none go here.
-   */
-  graph?: string;
-
-  /**
-   * RDF serialization format. Auto-detected from file extension if omitted.
-   * .ttl → turtle, .nt → ntriples, .nq → nquads, .rdf → rdfxml
-   */
-  format?: RdfFormat;
-
-  /** A file source carries no content: content makes an InlineSource. */
-  content?: never;
-
-  /**
-   * Files are always checked as they load: only an InlineSource can be
-   * `trusted`. To load a file unchecked, read it and pass its text inline.
-   */
-  trusted?: never;
-}
-
-/**
- * Inline RDF content — no filesystem involved. This is the source form for
- * runtimes without fs access (Cloudflare Workers, edge isolates) and for
- * data that ships inside the bundle.
- */
-export interface InlineSource {
-  /** Raw RDF content (Turtle, N-Triples, N-Quads or RDF/XML as a string). */
+/** RDF text to load into a store, with what loading it needs to know. */
+export interface Source {
+  /** The RDF text, in `format`. */
   content: string;
   /** Serialization format. Defaults to "turtle". */
   format?: RdfFormat;
   /**
-   * Named graph URI to load into (default graph when omitted). An N-Quads
+   * Named graph URI to load into (default graph when omitted). Named graphs
+   * tell where a triple came from, through GRAPH clauses. An N-Quads
    * statement that names its graph keeps it; only the statements that name
    * none go here.
    */
@@ -145,7 +114,7 @@ export interface InlineSource {
    * that refuses a source for the validation graph. A parse error names no
    * source. Default: "inline".
    */
-  path?: string;
+  label?: string;
   /**
    * The caller vouches for the content, and its terms are not checked when
    * it loads: an IRI that is not absolute, which the parser refuses
@@ -155,17 +124,7 @@ export interface InlineSource {
    * of its own for one. Default: false.
    */
   trusted?: boolean;
-
-  /** An inline source names no files: patterns make a SourceConfig. */
-  patterns?: never;
 }
-
-/**
- * A source can be a simple file path/glob string, a detailed SourceConfig,
- * or inline content. Simple strings are normalized to
- * `{ patterns: [theString] }` internally.
- */
-export type SourceSpec = string | SourceConfig | InlineSource;
 
 // ---------------------------------------------------------------------------
 // Store configuration
@@ -173,21 +132,17 @@ export type SourceSpec = string | SourceConfig | InlineSource;
 
 /** Configuration object passed to `createStore()`. */
 export interface StoreConfig {
-  /** RDF data sources to load: file paths, globs, SourceConfig objects or inline content. */
-  sources: SourceSpec[];
+  /** The engine the store runs on. */
+  engine: Engine;
+
+  /** The RDF text to load. */
+  sources: Source[];
 
   /**
    * Namespace prefix map. These prefixes are prepended as PREFIX declarations
    * to every SPARQL query. See PrefixMap documentation above for details.
    */
   prefixes?: PrefixMap;
-
-  /**
-   * Base directory for resolving relative source paths and glob patterns,
-   * those of `Store.validate({ shapes })` included. Defaults to
-   * `process.cwd()` as it is when `createStore()` is called.
-   */
-  cwd?: string;
 
   /**
    * Whether the store validates its graph against the SHACL shapes in its
@@ -337,12 +292,13 @@ export type QueryResult = SelectResult | ConstructResult | AskResult;
 // time — there is zero runtime cost.
 //
 // Example:
-//   const result = await store.query(sparql`SELECT ?name WHERE { ... }`);
+//   const result = await store.query(sparql<"SELECT">`SELECT ?name WHERE { ... }`);
 //   //    ^? SelectResult  (not QueryResult — TypeScript narrows it)
 //
 // How it works:
-// 1. `sparql\`SELECT ...\`` captures the literal type `"SELECT ..."`
-// 2. `SPARQL<"SELECT ...">` carries the string as a type parameter
+// 1. The caller names the form, `sparql<"SELECT">`: the compiler does not read
+//    the text of a tagged template
+// 2. `SPARQL<"SELECT">` carries it as a type parameter
 // 3. `store.query<Q>()` passes Q to `InferQueryResult<Q>`
 // 4. `InferQueryResult` strips PREFIX declarations, trims whitespace, and
 //    checks if the uppercase string starts with SELECT, CONSTRUCT, or ASK
@@ -435,7 +391,7 @@ export interface StoreMembers {
   /**
    * Serialize the store's quads as N-Quads, named graphs included, without
    * the validation report the store wrote: a store made from the text
-   * validates for itself. The text loads as an inline source of format
+   * validates for itself. The text loads as a source of format
    * `"nquads"`. Blank nodes are written under the labels this store gave
    * them, which differ from one store to the next.
    */
@@ -471,7 +427,7 @@ export interface StoreMembers {
    *
    * @example
    * ```ts
-   * const report = await store.validate({ shapes: ["./shapes.ttl"] });
+   * const report = await store.validate({ shapes: [{ content: shapes }] });
    * if (!report.conforms) console.log(report.results);
    * ```
    */
@@ -506,7 +462,7 @@ export interface StoreMembers {
    * @example
    * ```ts
    * {
-   *   using store = await createStore({ sources: ["./data.ttl"] });
+   *   using store = await createStore({ engine, sources });
    *   console.log(store.size);
    * } // released here
    * ```
@@ -576,11 +532,11 @@ export type ShaclPath =
 /** Options for `store.validate()`. */
 export interface ValidateOptions {
   /**
-   * Where the shapes come from, in the same forms as `StoreConfig.sources`.
-   * They are loaded apart from the data. Omit to read the shapes from the
+   * The RDF text of the shapes, as `StoreConfig.sources` takes the data's.
+   * It is loaded apart from the data. Omit to read the shapes from the
    * store itself.
    */
-  shapes?: SourceSpec[];
+  shapes?: Source[];
 
   /** The SHACL version to follow. Default: "shacl-1.2". */
   profile?: ShaclProfileName;

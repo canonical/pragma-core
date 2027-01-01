@@ -1,4 +1,5 @@
 import { createStore, type Store } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { describe, expect, it } from "vitest";
 import storeRefusal from "./storeRefusal.js";
 
@@ -16,11 +17,12 @@ const NAMELESS = "ex:a a ex:C . ex:b a ex:C .";
 const RECURSIVE = `${PREFIXES}
 ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:node ex:S .`;
 
-const storeOf = (
+const storeOf = async (
   content: string,
   validation: "off" | "report" | "enforce" = "enforce",
 ): Promise<Store> =>
   createStore({
+    engine: await loadEngine(),
     sources: [{ content }],
     prefixes: { ex: "http://example.org/" },
     validation,

@@ -2,7 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import createStore from "../lib/createStore.js";
-import type { SourceSpec } from "../lib/types.js";
+import type { Source } from "../lib/types.js";
+import { loadEngine, readSources } from "../node/index.js";
 import { PEOPLE_TTL } from "./fixtures.js";
 import type { TestStoreOptions, TestStoreResult } from "./types.js";
 
@@ -17,8 +18,15 @@ import type { TestStoreOptions, TestStoreResult } from "./types.js";
  *
  * @example
  * ```ts
+ * import {
+ *   COMPONENTS_TTL,
+ *   createTestStore,
+ *   ONTOLOGY_TTL,
+ *   STANDARDS_TTL,
+ * } from "@canonical/ke/testing";
+ *
  * // Simple — default graph only
- * const { store, cleanup } = await createTestStore({ ttl: MY_TTL });
+ * const simple = await createTestStore({ ttl: ONTOLOGY_TTL });
  *
  * // Named graphs — ontology in default, data in named graph
  * const { store, cleanup } = await createTestStore({
@@ -39,7 +47,7 @@ export default async function createTestStore(
   );
   mkdirSync(tmpDir, { recursive: true });
 
-  const sources: SourceSpec[] = [];
+  const sources: Source[] = [];
   let fileIndex = 0;
 
   // Write default graph TTL files (no graph assignment)
@@ -47,26 +55,33 @@ export default async function createTestStore(
   const ttlArray = Array.isArray(ttlContent) ? ttlContent : [ttlContent];
 
   for (const ttl of ttlArray) {
-    const filePath = join(tmpDir, `test-${fileIndex}.ttl`);
-    writeFileSync(filePath, ttl, "utf-8");
-    sources.push(filePath);
+    const fileName = `test-${fileIndex}.ttl`;
+    writeFileSync(join(tmpDir, fileName), ttl, "utf-8");
+    sources.push(...readSources({ patterns: [fileName], cwd: tmpDir }));
     fileIndex++;
   }
 
   // Write named graph TTL files (each assigned to its graph URI)
   if (options.graphs) {
     for (const graphSource of options.graphs) {
-      const filePath = join(tmpDir, `test-${fileIndex}.ttl`);
-      writeFileSync(filePath, graphSource.ttl, "utf-8");
-      sources.push({
-        patterns: [filePath],
-        graph: graphSource.graph,
-      });
+      const fileName = `test-${fileIndex}.ttl`;
+      writeFileSync(join(tmpDir, fileName), graphSource.ttl, "utf-8");
+      sources.push(
+        ...readSources({
+          patterns: [fileName],
+          cwd: tmpDir,
+          graph: graphSource.graph,
+        }),
+      );
       fileIndex++;
     }
   }
 
-  const store = await createStore({ sources, prefixes: options.prefixes });
+  const store = await createStore({
+    engine: await loadEngine(),
+    sources,
+    prefixes: options.prefixes,
+  });
 
   const cleanup = () => {
     // The files go whether or not the store could be released.

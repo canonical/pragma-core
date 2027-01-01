@@ -304,8 +304,9 @@ is `ontology.ttl` followed by the files of `data/` in path order, and `idsShapes
 is `shapes.ttl`, both as they were when the ids were first recorded. The record holds
 the shapes and groups as `store.describeShapes()` gives them for the shapes, and the
 results of the run a store records over the graph and the shapes. A second package
-test (`src/shapes/readIds.tests.ts`) compares what ke computes with the record. It
-fails when the record is absent and never writes it.
+test (`src/shapes/readIds.tests.ts`) compares what ke computes with the record, on its
+engine for Node and on the one for the web. It fails when the record is absent and
+never writes it.
 
 The copy does not follow `data/` or `definitions/`, so neither a Coda sync nor an edit
 to the shapes changes the record: a difference always means that ke computes other

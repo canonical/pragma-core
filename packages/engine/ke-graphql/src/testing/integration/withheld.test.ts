@@ -13,6 +13,7 @@ import {
   type Store,
   sparql,
 } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { expectSelect } from "@canonical/ke/testing";
 import {
   type GraphQLField,
@@ -67,6 +68,7 @@ const DATA_ONLY = [
 
 const served = async (data: string) => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [
       { content: DEFINITIONS, graph: DEFINITIONS_GRAPH },
       { content: data },
@@ -174,6 +176,7 @@ describe("a refused store withholds its data on every path", () => {
 
   it("refuses an extension field on an entity type, which may read the store itself", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [
         { content: DEFINITIONS, graph: DEFINITIONS_GRAPH },
         { content: BROKEN },

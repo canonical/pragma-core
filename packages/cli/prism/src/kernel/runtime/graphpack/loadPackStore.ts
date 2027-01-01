@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createStore, type Store } from "@canonical/ke";
+import { createStore, type Engine, type Store } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import discardPackData from "./discardPackData.js";
 import { DATA_FILE, DATA_FILE_SHA256, type Manifest } from "./types.js";
 
@@ -25,12 +26,13 @@ function readPackChecksum(dir: string): string | undefined {
  * Whether the engine can make a store at all, asked after it failed to make
  * one from a pack's data: an empty store needs the engine and nothing else.
  *
+ * @param engine - The engine that failed.
  * @returns `false` when the engine fails with no data to blame.
- * @note Impure — loads the engine and creates a store.
+ * @note Impure — creates a store.
  */
-async function engineMakesStores(): Promise<boolean> {
+async function engineMakesStores(engine: Engine): Promise<boolean> {
   try {
-    await createStore({ sources: [] });
+    await createStore({ engine, sources: [] });
     return true;
   } catch {
     return false;
@@ -80,10 +82,10 @@ export type LoadedPackStore =
  *   it is not N-Quads the store can load, or it holds fewer triples than
  *   the manifest records.
  * @throws Error when `data.nq` exists and cannot be read, or when the
- *   engine cannot make any store. Nothing is discarded.
- * @note Impure — reads the data file from disk and creates a store. It
- *   leaves a directory whose data it loads as it found it, and removes
- *   `data.nq` and its checksum when it refuses them.
+ *   engine cannot load or cannot make any store. Nothing is discarded.
+ * @note Impure — reads the data file from disk, loads the engine and creates
+ *   a store. It leaves a directory whose data it loads as it found it, and
+ *   removes `data.nq` and its checksum when it refuses them.
  */
 export default async function loadPackStore(
   dir: string,
@@ -102,16 +104,21 @@ export default async function loadPackStore(
   // that matches the checksum loads without those checks.
   const trusted =
     readPackChecksum(dir) === createHash("sha256").update(nquads).digest("hex");
+  // Loaded after the files are read, so nothing can publish other data
+  // between the two reads; and outside the `try`, since an engine that cannot
+  // load says nothing about the data.
+  const engine = await loadEngine();
   let store: Store;
   try {
     store = await createStore({
+      engine,
       sources: [
-        { content: nquads, format: "nquads", path: DATA_FILE, trusted },
+        { content: nquads, format: "nquads", label: DATA_FILE, trusted },
       ],
       prefixes: { ...manifest.prefixes },
     });
   } catch (error) {
-    if (!(await engineMakesStores())) throw error;
+    if (!(await engineMakesStores(engine))) throw error;
     discardPackData(dir, nquads);
     return { refused: `${corrupt}.` };
   }

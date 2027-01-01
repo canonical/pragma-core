@@ -32,7 +32,7 @@
  * imports zod — so the split cannot silently close.
  */
 
-/** The n-quads store dump — ke loads it as an inline source of format `"nquads"`. */
+/** The n-quads store dump — ke loads it as a source of format `"nquads"`. */
 export const DATA_FILE = "data.nq";
 /**
  * The sha256 of `data.nq`, compared by the reader with the text it read:

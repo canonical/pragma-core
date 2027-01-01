@@ -4,6 +4,7 @@ import {
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { type CompilerResult, compile } from "../lib/compiler/index.js";
 
 /**
@@ -15,6 +16,7 @@ export default async function bootStore(
   options: { incremental: boolean; validation?: ValidationMode },
 ): Promise<{ store: Store; api: CompilerResult }> {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: ttl, graph: DEFINITIONS_GRAPH }],
     validation: options.validation,
   });

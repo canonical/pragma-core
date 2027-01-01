@@ -25,21 +25,16 @@ type DescribeShapesOptions
       profile?: ShaclProfileName;
       graph?: string;
   }
+type Engine
+  export interface Engine {
+      readonly [EngineBrand]: true;
+  }
 type GraphName
   export type GraphName = string & {
       [GraphNameBrand]: true;
   };
 type InferQueryResult
   export type InferQueryResult<Q extends string> = StartsWithSelect<StripPrefixes<Q>> extends true ? SelectResult : StartsWithConstruct<StripPrefixes<Q>> extends true ? ConstructResult : StartsWithAsk<StripPrefixes<Q>> extends true ? AskResult : QueryResult;
-type InlineSource
-  export interface InlineSource {
-      content: string;
-      format?: RdfFormat;
-      graph?: string;
-      path?: string;
-      trusted?: boolean;
-      patterns?: never;
-  }
 type PrefixMap
   export type PrefixMap = Record<string, string>;
 type PropertyGroupDescription
@@ -147,23 +142,21 @@ type ShapesDescription
       shapes: ShapeDescription[];
       groups: PropertyGroupDescription[];
   }
-type SourceConfig
-  export interface SourceConfig {
-      patterns: string[];
-      graph?: string;
+type Source
+  export interface Source {
+      content: string;
       format?: RdfFormat;
-      content?: never;
-      trusted?: never;
+      graph?: string;
+      label?: string;
+      trusted?: boolean;
   }
-type SourceSpec
-  export type SourceSpec = string | SourceConfig | InlineSource;
 type Store
   export type Store = StoreMembers & StoreValidation;
 type StoreConfig
   export interface StoreConfig {
-      sources: SourceSpec[];
+      engine: Engine;
+      sources: Source[];
       prefixes?: PrefixMap;
-      cwd?: string;
       validation?: ValidationMode;
   }
 type StoreMembers
@@ -214,7 +207,7 @@ VALIDATION_GRAPH
   export declare const VALIDATION_GRAPH = "urn:ke:validation";
 type ValidateOptions
   export interface ValidateOptions {
-      shapes?: SourceSpec[];
+      shapes?: Source[];
       profile?: ShaclProfileName;
       focus?: string[];
       conformanceDisallows?: string[];

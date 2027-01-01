@@ -1,0 +1,9 @@
+loadEngine
+  export default function loadEngine(): Promise<Engine>;
+readSources
+  export default function readSources(options: {
+      patterns: string[];
+      cwd: string;
+      format?: RdfFormat;
+      graph?: string;
+  }): Source[];

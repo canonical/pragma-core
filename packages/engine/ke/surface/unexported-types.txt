@@ -1,3 +1,5 @@
+EngineBrand (lib/types.d.ts) <- .: Engine
+  declare const EngineBrand: unique symbol;
 GraphNameBrand (lib/types.d.ts) <- .: GraphName
   declare const GraphNameBrand: unique symbol;
 SPARQLBrand (lib/types.d.ts) <- .: SPARQL

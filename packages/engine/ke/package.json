@@ -14,9 +14,17 @@
       "types": "./dist/types/http/index.d.ts",
       "import": "./dist/esm/http/index.js"
     },
+    "./node": {
+      "types": "./dist/types/node/index.d.ts",
+      "import": "./dist/esm/node/index.js"
+    },
     "./testing": {
       "types": "./dist/types/testing/index.d.ts",
       "import": "./dist/esm/testing/index.js"
+    },
+    "./web": {
+      "types": "./dist/types/web/index.d.ts",
+      "import": "./dist/esm/web/index.js"
     }
   },
   "files": [
@@ -67,5 +75,8 @@
   },
   "dependencies": {
     "oxigraph": "^0.5.0"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

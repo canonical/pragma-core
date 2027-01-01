@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { describe, expect, it, vi } from "vitest";
 import { capabilities } from "../../capabilities/index.js";
 import { BIN_NAME } from "../../constants.js";
@@ -16,12 +17,17 @@ import { buildCompletionModel } from "./model.js";
 import { parseWords } from "./parse.js";
 import { resolveRequest } from "./resolve.js";
 
-// The store constructor (oxigraph WASM boot). Mocked so an entity `__complete`
+// The store constructor and its engine (oxigraph WASM boot). Mocked so an entity `__complete`
 // can be proven to resolve names from the index WITHOUT ever booting it — the
 // runtime companion to the static import-graph guarantee below.
 vi.mock("@canonical/ke", () => ({
   createStore: vi.fn(() => {
     throw new Error("createStore called on the storeless completion path");
+  }),
+}));
+vi.mock("@canonical/ke/node", () => ({
+  loadEngine: vi.fn(() => {
+    throw new Error("loadEngine called on the storeless completion path");
   }),
 }));
 
@@ -308,6 +314,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     expect(matches).toContain("ex:pancakes");
     // …and it did so without ever constructing the store.
     expect(vi.mocked(createStore)).not.toHaveBeenCalled();
+    expect(vi.mocked(loadEngine)).not.toHaveBeenCalled();
   });
 
   it("every declared name source resolves without constructing the store", async () => {
@@ -349,6 +356,7 @@ describe("storeless guarantee (PROTECTED)", () => {
     ).resolves.toEqual([]);
 
     expect(vi.mocked(createStore)).not.toHaveBeenCalled();
+    expect(vi.mocked(loadEngine)).not.toHaveBeenCalled();
   });
 
   it("the spawned __complete fast path answers without touching any state", async () => {

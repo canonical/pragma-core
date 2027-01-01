@@ -1,7 +1,7 @@
-import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { createStore } from "@canonical/ke";
+import { loadEngine, readSources } from "@canonical/ke/node";
 import { compile, executeLocal } from "@canonical/ke-graphql";
 import type { GraphQLSchema } from "graphql";
 import { isInterfaceType, isObjectType } from "graphql";
@@ -57,12 +57,12 @@ function fieldSignatures(schema: GraphQLSchema): string {
 async function requiredFields(
   classes: string[],
 ): Promise<Map<string, boolean>> {
-  const definitions = definitionsOf("@canonical/design-system");
   const store = await createStore({
-    sources: [
-      join(definitions, "ontology.ttl"),
-      join(definitions, "shapes.ttl"),
-    ],
+    engine: await loadEngine(),
+    sources: readSources({
+      patterns: ["ontology.ttl", "shapes.ttl"],
+      cwd: definitionsOf("@canonical/design-system"),
+    }),
     prefixes: { ds: DS },
   });
   const compiled = await compile(store);
@@ -135,14 +135,10 @@ describe("the schema compiled from the packs' definitions", () => {
     // fields (`providesTypes` and `providesType`) and changes their types, which
     // breaks every query that selects them. This pins all of them; regenerate it
     // with `vitest -u` only for a change that is meant to break those queries.
-    const sources = Object.keys(DEFINITIONS).flatMap((pack) => {
-      const definitions = definitionsOf(pack);
-      return readdirSync(definitions)
-        .filter((file) => file.endsWith(".ttl"))
-        .sort()
-        .map((file) => join(definitions, file));
-    });
-    const store = await createStore({ sources });
+    const sources = Object.keys(DEFINITIONS).flatMap((pack) =>
+      readSources({ patterns: ["*.ttl"], cwd: definitionsOf(pack) }),
+    );
+    const store = await createStore({ engine: await loadEngine(), sources });
     const compiled = await compile(store);
     await expect(fieldSignatures(compiled.schema)).toMatchFileSnapshot(
       "__fixtures__/packFields.txt",

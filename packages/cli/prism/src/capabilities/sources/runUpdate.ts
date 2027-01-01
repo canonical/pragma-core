@@ -571,10 +571,14 @@ async function isolateBadSource(
   inputs: readonly { readonly path: string; readonly content: string }[],
 ): Promise<{ path: string; message: string } | undefined> {
   const { createStore } = await import("@canonical/ke");
+  const { loadEngine } = await import("@canonical/ke/node");
+  // Outside the loop's `try`: an engine that cannot load is no bad source.
+  const engine = await loadEngine();
   for (const input of inputs) {
     try {
       await createStore({
-        sources: [{ content: input.content, path: input.path }],
+        engine,
+        sources: [{ content: input.content, label: input.path }],
       });
     } catch (error) {
       return {
@@ -600,11 +604,15 @@ async function collectBadSources(
   inputs: readonly { readonly path: string; readonly content: string }[],
 ): Promise<{ path: string; message: string }[]> {
   const { createStore } = await import("@canonical/ke");
+  const { loadEngine } = await import("@canonical/ke/node");
+  // Outside the loop's `try`: an engine that cannot load is no bad source.
+  const engine = await loadEngine();
   const bad: { path: string; message: string }[] = [];
   for (const input of inputs) {
     try {
       await createStore({
-        sources: [{ content: input.content, path: input.path }],
+        engine,
+        sources: [{ content: input.content, label: input.path }],
       });
     } catch (error) {
       bad.push({

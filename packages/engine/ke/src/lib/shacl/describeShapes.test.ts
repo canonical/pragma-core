@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import loadEngine from "../../node/loadEngine.js";
 import { SHACL_PREFIXES } from "../../testing/fixtures.js";
 import createStore from "../createStore.js";
 import type {
@@ -16,6 +17,7 @@ async function describeTurtle(
   options?: DescribeShapesOptions,
 ): Promise<ShapesDescription> {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
   });
   return await store.describeShapes(options);
@@ -193,6 +195,7 @@ describe("describeShapes", () => {
       ex:a ex:p4 1 .`;
     for (const profile of ["shacl-1.2", "shacl-1.0"] as const) {
       const store = await createStore({
+        engine: await loadEngine(),
         sources: [{ content: `${SHACL_PREFIXES}\n${ttl}` }],
       });
       const description = await store.describeShapes({ profile });
@@ -257,6 +260,7 @@ describe("describeShapes", () => {
 
   it("keeps a property shape at its own severity, whatever its node shape's", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [
         {
           content: `${SHACL_PREFIXES}
@@ -382,6 +386,7 @@ describe("describeShapes", () => {
 describe("shapes read from one graph", () => {
   it("describes only the shapes of the graph asked for", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [
         {
           content: `${SHACL_PREFIXES}\nex:Def sh:targetClass ex:C ; sh:property [ sh:path ex:p ; sh:minCount 1 ] .`,
@@ -432,6 +437,7 @@ describe("a parameter the store cannot use", () => {
       ex:a a ex:C ; ex:p "x" .
       ex:S sh:targetClass ex:C ; sh:property [ sh:path ex:p ; ${parameter} ] .`;
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [{ content: ttl }],
       validation: "report",
     });

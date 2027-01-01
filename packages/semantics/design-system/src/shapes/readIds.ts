@@ -1,6 +1,7 @@
 import {
   createStore,
-  type SourceSpec,
+  type Engine,
+  type Source,
   type ValidationReport,
 } from "@canonical/ke";
 
@@ -21,8 +22,9 @@ import {
  * (`validation: "report"`) over the graph and the shapes together: only a recorded
  * run gives its results ids.
  *
- * @param sources - The graph, in the forms `createStore` takes.
- * @param shapes - The shapes, in the forms `createStore` takes.
+ * @param engine - The engine the stores run on.
+ * @param sources - The graph, as text.
+ * @param shapes - The shapes, as text.
  * @returns The text of the record, ending in a newline. It has three sections,
  * `# shapes`, `# groups` and `# results`, with one id per line: shapes and groups in
  * the order `store.describeShapes()` gives them, results in the order of their ids.
@@ -30,12 +32,14 @@ import {
  * no results to record.
  */
 export default async function readIds(
-  sources: SourceSpec[],
-  shapes: SourceSpec[],
+  engine: Engine,
+  sources: Source[],
+  shapes: Source[],
 ): Promise<string> {
-  const shapesStore = await createStore({ sources: shapes });
+  const shapesStore = await createStore({ engine, sources: shapes });
   const description = await shapesStore.describeShapes();
   const store = await createStore({
+    engine,
     sources: [...sources, ...shapes],
     validation: "report",
   });

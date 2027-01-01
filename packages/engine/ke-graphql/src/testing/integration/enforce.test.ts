@@ -12,6 +12,7 @@ import {
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { type ExecutionResult, graphql } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
@@ -54,6 +55,7 @@ const REPORT =
 /** A store with `ttl` in its definitions graph, and the schema compiled from it. */
 const bootStore = async (ttl: string, validation: ValidationMode) => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: ttl, graph: DEFINITIONS_GRAPH }],
     validation,
   });
@@ -168,6 +170,7 @@ describe("a refused store", () => {
 
   it("serves a store that does not enforce its shapes, whatever store the schema came from", async () => {
     const enforcing = await createStore({
+      engine: await loadEngine(),
       sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
     });
@@ -175,7 +178,10 @@ describe("a refused store", () => {
       (await compile(enforcing)).extraction,
       "0",
     );
-    const off = await createStore({ sources: [{ content: BROKEN }] });
+    const off = await createStore({
+      engine: await loadEngine(),
+      sources: [{ content: BROKEN }],
+    });
     const result = compileFromExtraction(artifact);
     const served = (await executeLocal({
       schema: result.schema,
@@ -188,6 +194,7 @@ describe("a refused store", () => {
 
   it("states a message with no property for a constraint on the node itself", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [
         {
           content: `${GOOD}\nex:Closed sh:targetNode ex:d1 ; sh:class ex:Missing ; sh:message "Not a missing thing" .`,
@@ -238,6 +245,7 @@ describe("what the gate covers", () => {
 describe("an answer over a store that enforces its shapes", () => {
   it("drains @defer before it answers, so the payloads arrive as one result", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [{ content: GOOD, graph: DEFINITIONS_GRAPH }],
       validation: "enforce",
     });
@@ -258,6 +266,7 @@ describe("the schema is the same in every mode", () => {
   it("prints the same SDL under off, report and enforce", async () => {
     const sdlUnder = async (validation: ValidationMode) => {
       const store = await createStore({
+        engine: await loadEngine(),
         sources: [{ content: BROKEN, graph: DEFINITIONS_GRAPH }],
         validation,
       });

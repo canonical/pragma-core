@@ -4,9 +4,11 @@
  * @example
  * ```ts
  * import { createStore, sparql } from "@canonical/ke";
+ * import { loadEngine } from "@canonical/ke/node";
  *
  * const store = await createStore({
- *   sources: ["./ontology.ttl"],
+ *   engine: await loadEngine(),
+ *   sources: [{ content: '<urn:alice> <http://schema.org/name> "Alice" .' }],
  *   prefixes: { schema: "http://schema.org/" },
  * });
  *

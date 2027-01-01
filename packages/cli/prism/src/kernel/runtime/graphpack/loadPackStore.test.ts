@@ -15,8 +15,9 @@ import loadPackStore from "./loadPackStore.js";
 import { DATA_FILE, DATA_FILE_SHA256, type Manifest } from "./types.js";
 import writePackData from "./writePackData.js";
 
-// The engine, with a switch that makes it fail whatever it is given.
-const engine = vi.hoisted(() => ({ broken: false }));
+// The engine, with a switch that makes it fail whatever it is given, and one
+// that keeps it from loading.
+const engine = vi.hoisted(() => ({ broken: false, missing: false }));
 
 vi.mock("@canonical/ke", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@canonical/ke")>();
@@ -26,6 +27,17 @@ vi.mock("@canonical/ke", async (importOriginal) => {
       engine.broken
         ? Promise.reject(new Error("the engine cannot load"))
         : actual.createStore(config),
+  };
+});
+
+vi.mock("@canonical/ke/node", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@canonical/ke/node")>();
+  return {
+    ...actual,
+    loadEngine: () =>
+      engine.missing
+        ? Promise.reject(new Error("the engine is not installed"))
+        : actual.loadEngine(),
   };
 });
 
@@ -49,6 +61,7 @@ beforeEach(() => {
 
 afterEach(() => {
   engine.broken = false;
+  engine.missing = false;
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -199,6 +212,19 @@ describe("loadPackStore", () => {
 
       expect(snapshot()).toEqual(before);
     }
+  });
+
+  it("rejects with the engine's error, and keeps the files, when the engine cannot load", async () => {
+    // Data at fault too: an engine that did not load has not refused it.
+    writeFileSync(join(dir, DATA_FILE), "NOT VALID NQUADS <<<>>>");
+    const before = snapshot();
+    engine.missing = true;
+
+    await expect(loadPackStore(dir, manifest())).rejects.toThrow(
+      "the engine is not installed",
+    );
+
+    expect(snapshot()).toEqual(before);
   });
 
   it("keeps data published while it was refusing the data it read", async () => {

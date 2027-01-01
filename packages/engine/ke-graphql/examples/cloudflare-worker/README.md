@@ -11,9 +11,14 @@ cp <your graph>.ttl graph.ttl
 wrangler deploy
 ```
 
+`wrangler.toml` runs `copy-engine.mjs` before each `wrangler dev` and
+`wrangler deploy`. It copies the WebAssembly of the Oxigraph version installed
+to `oxigraph.wasm`, which the worker imports, so the two always match.
+
 Constraints: paid plan recommended (the wasm is a few MB; free tier's
 compressed size limit is tight), 128 MB isolate memory (fine ≤ ~100k
-triples), `nodejs_compat` flag required.
+triples). No compatibility flag is needed: nothing the worker imports needs a
+Node module.
 
 For 0 ms: put the Cache API in front of persisted queries
 (`createPersistedManifest` + `allowArbitraryQueries: false`) — responses

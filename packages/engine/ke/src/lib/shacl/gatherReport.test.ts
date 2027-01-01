@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import loadEngine from "../../node/loadEngine.js";
 import { SHACL_PREFIXES } from "../../testing/fixtures.js";
 import validateTurtle from "../../testing/validateTurtle.js";
 import createStore from "../createStore.js";
@@ -6,6 +7,7 @@ import createStore from "../createStore.js";
 /** Validates data against shapes loaded apart from it. */
 async function validateApart(data: string, shapes: string) {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: `${SHACL_PREFIXES}\n${data}` }],
   });
   return store.validate({
@@ -149,6 +151,7 @@ describe("gatherReport", () => {
 
   it("reports the disallowed severities the run was started with", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [
         {
           content: `${SHACL_PREFIXES}

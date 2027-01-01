@@ -8,22 +8,20 @@
 // refusal leaks nothing the report would withhold.
 // =============================================================================
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   createStore,
   DEFINITIONS_GRAPH,
   type Store,
   type ValidationMode,
 } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import {
   type ExecutionResult,
   type GraphQLSchema,
   GraphQLString,
   graphql,
 } from "graphql";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CompilationError,
   type CompileOptions,
@@ -61,14 +59,8 @@ ex:OwnerShape a sh:NodeShape ; sh:targetClass ex:Owner ;
   sh:property [ sh:path ex:oname ; sh:minCount 1 ; sh:datatype xsd:string ] .
 `;
 
-let cleanups: (() => void)[] = [];
-afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
-  cleanups = [];
-});
-
-/** A store over a definitions file and a data file. */
-const fileStore = async (
+/** A store over definitions and data. */
+const storeOf = async (
   ttl: string,
   options: {
     validation?: ValidationMode;
@@ -76,17 +68,13 @@ const fileStore = async (
     data?: string;
   } = {},
 ) => {
-  const dir = mkdtempSync(join(tmpdir(), "ke-graphql-safety-"));
-  const file = join(dir, "graph.ttl");
-  const dataFile = join(dir, "data.ttl");
-  writeFileSync(file, ttl);
-  writeFileSync(dataFile, `${HEAD}\n${options.data ?? ""}`);
   const store = await createStore({
-    sources: [{ patterns: [file], graph: DEFINITIONS_GRAPH }, dataFile],
+    engine: await loadEngine(),
+    sources: [
+      { content: ttl, graph: DEFINITIONS_GRAPH },
+      { content: `${HEAD}\n${options.data ?? ""}` },
+    ],
     validation: options.validation ?? "enforce",
-  });
-  cleanups.push(() => {
-    rmSync(dir, { recursive: true, force: true });
   });
   return { store };
 };
@@ -118,7 +106,7 @@ describe("an entity served as a type is an instance of it", () => {
     ex:o1 ex:owns ex:x, ex:o1 .`;
 
   it("answers a singular lookup of another class's entity with null", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}
+    const { store } = await storeOf(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const result = await compile(store);
@@ -134,7 +122,7 @@ describe("an entity served as a type is an instance of it", () => {
   });
 
   it("never serves an object field's value as its type when it is another class", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}${DATA}`);
+    const { store } = await storeOf(`${ONTOLOGY}${DATA}`);
     const result = await compile(store);
     const answer = await run(
       result,
@@ -149,7 +137,7 @@ describe("an entity served as a type is an instance of it", () => {
   });
 
   it("serves a subclass instance in a union as the member it is one of", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}
+    const { store } = await storeOf(`${ONTOLOGY}
       ex:SubOwner a owl:Class ; rdfs:subClassOf ex:Owner .
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 ; ex:either ex:s1 .
       ex:o1 a ex:Owner ; ex:oname "one" .
@@ -166,7 +154,7 @@ describe("an entity served as a type is an instance of it", () => {
   });
 
   it("still answers node(id:) with the entity's own type", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}${DATA}`);
+    const { store } = await storeOf(`${ONTOLOGY}${DATA}`);
     const result = await compile(store);
     const answer = await run(
       result,
@@ -192,8 +180,8 @@ describe("no cache outlives the store it was filled from", () => {
   it.each(["enforce", "report", "off"] as const)(
     "serves one schema to two stores with process caches, each from its own graph (validation %s)",
     async (validation) => {
-      const a = await fileStore(FIRST, { validation });
-      const b = await fileStore(SECOND, { validation });
+      const a = await storeOf(FIRST, { validation });
+      const b = await storeOf(SECOND, { validation });
       const result = await compile(a.store, { loaderCache: "process" });
       for (const [store, oname] of [
         [a.store, "one"],
@@ -211,7 +199,7 @@ describe("no cache outlives the store it was filled from", () => {
 
 describe("any execution of the schema is gated", () => {
   it("refuses through graphql() itself, and still answers the report", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}
+    const { store } = await storeOf(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const result = await compile(store);
@@ -242,7 +230,7 @@ describe("any execution of the schema is gated", () => {
   });
 
   it("guards a root field an extension adds without a resolver", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}
+    const { store } = await storeOf(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const result = await compile(store, {
@@ -254,7 +242,7 @@ describe("any execution of the schema is gated", () => {
       contextValue: result.createContext(store),
     });
     expect(answer.errors?.[0]?.extensions?.code).toBe("STORE_NOT_CONFORMING");
-    const healthy = await fileStore(`${ONTOLOGY}
+    const healthy = await storeOf(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const served = await compile(healthy.store, {
@@ -271,7 +259,7 @@ describe("any execution of the schema is gated", () => {
   });
 
   it("validates the document before it runs it", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}
+    const { store } = await storeOf(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const result = await compile(store);
@@ -292,6 +280,7 @@ describe("the schema reads class and property texts from the definitions", () =>
     async (validation) => {
       const compileFrom = async (withData: boolean) => {
         const store = await createStore({
+          engine: await loadEngine(),
           sources: [
             { content: ONTOLOGY, graph: DEFINITIONS_GRAPH },
             ...(withData ? [{ content: DATA }] : []),
@@ -308,6 +297,7 @@ describe("the schema reads class and property texts from the definitions", () =>
 
   it("reads a class's labels from the definitions alone", async () => {
     const store = await createStore({
+      engine: await loadEngine(),
       sources: [
         {
           content: `${ONTOLOGY}\nex:Owner rdfs:label "Owner"@en .`,
@@ -348,6 +338,7 @@ describe("data never changes the schema of a store with a definitions graph", ()
     async (validation) => {
       const compileWith = async (strays: string[]) => {
         const store = await createStore({
+          engine: await loadEngine(),
           sources: [
             { content: ONTOLOGY, graph: DEFINITIONS_GRAPH },
             { content: `${DATA}\n${strays.join("\n")}` },
@@ -408,7 +399,7 @@ describe("one reading of the definitions' shapes, for the schema and the validat
   it.each(OVERRIDES)(
     "refuses the store when the data says %s",
     async (override) => {
-      const { store } = await fileStore(DEFS, {
+      const { store } = await storeOf(DEFS, {
         data: `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\nex:t a ex:Thing .\n${override}`,
       });
       const result = await compile(store);
@@ -436,7 +427,7 @@ describe("the refusal leaks nothing the report would withhold", () => {
   ])(
     "states a generic message, with details %s only where the report shows them",
     async (_, options, exposed) => {
-      const { store } = await fileStore(
+      const { store } = await storeOf(
         options.mode === "explicit"
           ? `${BROKEN}\nex:Thing graphql:expose true . ex:Owner graphql:expose true .`
           : BROKEN,
@@ -466,7 +457,7 @@ describe("the refusal leaks nothing the report would withhold", () => {
 
 describe("the refusal's details", () => {
   it("names no IRI for a violation on a blank node", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}
+    const { store } = await storeOf(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 ; ex:keeper [ a ex:Owner ] .
       ex:o1 a ex:Owner ; ex:oname "one" .`);
     const refusal = storeRefusal(store);
@@ -476,7 +467,7 @@ describe("the refusal's details", () => {
 
 describe("a shape the store cannot run", () => {
   it("refuses the compile and the enforcing store, naming the shape and the path", async () => {
-    const { store } = await fileStore(`${ONTOLOGY}
+    const { store } = await storeOf(`${ONTOLOGY}
       ex:t a ex:Thing ; ex:name "t" ; ex:owner ex:o1 .
       ex:o1 a ex:Owner ; ex:oname "one" .
       ex:Bad a sh:NodeShape ; sh:targetClass ex:Thing ;

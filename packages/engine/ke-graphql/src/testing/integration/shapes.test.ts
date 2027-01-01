@@ -4,6 +4,7 @@
 // =============================================================================
 
 import { createStore, type Store } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { graphql, printSchema } from "graphql";
 import { describe, expect, it } from "vitest";
 import {
@@ -26,6 +27,7 @@ const HEAD = `
 
 const boot = async (ttl: string): Promise<Store> => {
   const store = await createStore({
+    engine: await loadEngine(),
     sources: [{ content: `${HEAD}${ttl}` }],
     prefixes: PREFIXES,
   });
@@ -533,6 +535,7 @@ ex:t a ex:Thing ; ex:a "a" ; ex:b "b" ; ex:c "c" .`;
   it("orders fields the same whatever the order of the files that state the groups", async () => {
     const compileIn = async (order: string[]) => {
       const store = await createStore({
+        engine: await loadEngine(),
         sources: [
           { content: `${HEAD}${DEFINITIONS}` },
           ...order.map((shape) => ({ content: `${HEAD}${shape}` })),

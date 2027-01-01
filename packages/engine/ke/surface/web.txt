@@ -1,0 +1,2 @@
+startEngine
+  export default function startEngine(input: string | URL | Request | ArrayBuffer | ArrayBufferView<ArrayBuffer> | WebAssembly.Module): Promise<Engine>;

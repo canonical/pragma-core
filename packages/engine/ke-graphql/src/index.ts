@@ -9,10 +9,15 @@
  * @example
  * ```ts
  * import { createStore } from "@canonical/ke";
+ * import { loadEngine, readSources } from "@canonical/ke/node";
  * import { compile, executeLocal } from "@canonical/ke-graphql";
  *
  * const store = await createStore({
- *   sources: ["./ontology.ttl", "./data/*.ttl"],
+ *   engine: await loadEngine(),
+ *   sources: readSources({
+ *     patterns: ["ontology.ttl", "data/*.ttl"],
+ *     cwd: import.meta.dirname,
+ *   }),
  *   prefixes: { ds: "https://ds.canonical.com/" },
  * });
  * const { schema, createContext } = await compile(store);

@@ -1,4 +1,5 @@
 import { createStore, sparql, type Term } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 
 /** One term as a comparable line: blank nodes collapse to `_:`, labels vary. */
 function writeTerm(term: Term | undefined): string {
@@ -22,7 +23,10 @@ function writeTerm(term: Term | undefined): string {
  * @returns One `subject predicate object` line per triple, sorted.
  */
 export default async function readTriples(turtle: string): Promise<string[]> {
-  const store = await createStore({ sources: [{ content: turtle }] });
+  const store = await createStore({
+    engine: await loadEngine(),
+    sources: [{ content: turtle }],
+  });
   const result = await store.query(sparql`SELECT ?s ?p ?o WHERE { ?s ?p ?o }`);
   if (result.type !== "select") return [];
   return result.termBindings

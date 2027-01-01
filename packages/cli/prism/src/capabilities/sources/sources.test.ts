@@ -14,6 +14,7 @@ import {
 import type { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadEngine } from "@canonical/ke/node";
 import { runTask } from "@canonical/task/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BIN_NAME, PROJECT_CONFIG_FILENAME, VERSION } from "../../constants.js";
@@ -47,6 +48,9 @@ import { collectStatus } from "./collectStatus.js";
 import { sourcesModule } from "./index.js";
 import { buildUpdateTask } from "./runUpdate.js";
 import { renderSourcesStatusPlain } from "./status.render.js";
+
+// Every function keeps its behaviour, until a test makes loadEngine() fail.
+vi.mock("@canonical/ke/node", { spy: true });
 
 const FLAGS: GlobalFlags = {
   llm: false,
@@ -710,6 +714,38 @@ describe("sources update — hidden files and --skip-invalid", () => {
     });
     expect(readActivePack(cwd)).toBeUndefined();
   });
+});
+
+describe("sources update — an engine that cannot load", () => {
+  afterEach(() => vi.mocked(loadEngine).mockReset());
+
+  it.each([{ skipInvalid: false }, { skipInvalid: true }])(
+    "reports the engine's error, not a bad source (skipInvalid: $skipInvalid)",
+    async ({ skipInvalid }) => {
+      vi.mocked(loadEngine).mockRejectedValue(
+        new Error("the engine cannot load"),
+      );
+      // Content no other test builds: a pack that is already built is reused
+      // without an engine.
+      const pkg = filePackage();
+      writeFileSync(
+        join(pkg, "definitions", "engine.ttl"),
+        "<urn:engine:a> <urn:engine:b> <urn:engine:c> .\n",
+      );
+      const reports: string[] = [];
+      const runtime: PragmaRuntime = {
+        ...runtimeFor(tmp("pragma-proj-"), [
+          { name: "pkg-a", source: `file://${pkg}` },
+        ]),
+        report: (message: string) => reports.push(message),
+      };
+
+      await expect(buildUpdateTask(runtime, skipInvalid)).rejects.toThrow(
+        /^the engine cannot load$/,
+      );
+      expect(reports.join("\n")).not.toContain("invalid source");
+    },
+  );
 });
 
 describe("sources update — progress streaming (U7/U11)", () => {

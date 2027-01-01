@@ -1,4 +1,5 @@
 import { createStore } from "@canonical/ke";
+import { loadEngine } from "@canonical/ke/node";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   OWL_EXPORT_ABOX_SUBJECTS,
@@ -28,7 +29,8 @@ describe("buildIndex — real-data counters/classifiers (backlog A)", () => {
 
   beforeAll(async () => {
     store = await createStore({
-      sources: [{ content: OWL_EXPORT_TTL, path: "owl-export.ttl" }],
+      engine: await loadEngine(),
+      sources: [{ content: OWL_EXPORT_TTL }],
       prefixes: OWL_EXPORT_PREFIXES,
     });
     index = await buildIndex(store, OWL_EXPORT_PREFIXES, "test-hash");
@@ -150,7 +152,8 @@ describe("buildIndex — the declared alternative-name property", () => {
 
   beforeAll(async () => {
     store = await createStore({
-      sources: [{ content: RECIPE_TTL, path: "recipes.ttl" }],
+      engine: await loadEngine(),
+      sources: [{ content: RECIPE_TTL }],
       prefixes: RECIPE_PREFIXES,
     });
   });
