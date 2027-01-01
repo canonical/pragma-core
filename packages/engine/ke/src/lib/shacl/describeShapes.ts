@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type {
   ConstraintDescription,
   DescribeShapesOptions,
@@ -9,6 +8,7 @@ import type {
 } from "../types.js";
 import checkPatterns from "./checkPatterns.js";
 import { RDF_TYPE, RDFS_LABEL, SH, SH_VIOLATION } from "./constants.js";
+import digestSha256 from "./digestSha256.js";
 import formatTerm from "./formatTerm.js";
 import readList from "./readList.js";
 import readShapeIds from "./readShapeIds.js";
@@ -140,12 +140,15 @@ const GROUP_PREDICATES = [
 
 /**
  * A group's stable identity: a named group's IRI; a blank group's
- * `urn:ke:group:<digest>`, a digest of what it says (its type, labels,
+ * `urn:ke:group:<digest>`, the first 32 hexadecimal digits of a SHA-256
+ * digest of what it says (its type, labels,
  * order, names and descriptions, blank values written as `_`),
  * so it is the same on every load whatever its label in the store. Two
  * blank groups that say the same thing share it: nothing tells them apart.
+ *
+ * @throws When the group is blank and the platform has no `crypto.subtle`.
  */
-function groupIdOf(graph: GraphIndex, term: Term): string {
+async function groupIdOf(graph: GraphIndex, term: Term): Promise<string> {
   if (term.termType === "NamedNode") return term.value;
   const said = GROUP_PREDICATES.flatMap((predicate) =>
     graph
@@ -155,7 +158,7 @@ function groupIdOf(graph: GraphIndex, term: Term): string {
           `${predicate} ${value.termType === "BlankNode" ? "_" : formatTerm(value)}`,
       ),
   ).sort();
-  return `${GROUP_ID}${createHash("sha256").update(said.join("\n")).digest("hex").slice(0, 32)}`;
+  return `${GROUP_ID}${(await digestSha256(said.join("\n"))).slice(0, 32)}`;
 }
 
 /** A property group as data: its identity, labels and order. */
@@ -180,18 +183,22 @@ function describeGroup(
  * (`sh:name`, `sh:description`, `sh:order`, `sh:group`, `sh:defaultValue`)
  * and the property groups the shapes name.
  *
+ * Every query runs before the first identity is computed, which is the
+ * first thing awaited.
+ *
  * @note Impure — runs queries against the store behind `shapes`.
- * @throws When a shape is ill-formed or recursive.
+ * @throws When a shape is ill-formed or recursive, or when a blank-node shape
+ * or group needs an identity and the platform has no `crypto.subtle`.
  */
-export default function describeShapes(
+export default async function describeShapes(
   shapes: SelectRunner,
   options: DescribeShapesOptions = {},
-): ShapesDescription {
+): Promise<ShapesDescription> {
   const profile = resolveProfile(options.profile);
   const graph = readShapesGraph(shapes, options.graph);
   const model = readShapes(graph, profile);
   checkPatterns(shapes, graph, model);
-  const ids = readShapeIds(graph, model);
+  const ids = await readShapeIds(graph, model);
   // Shapes in the order of their identities; named groups in the order of
   // their IRIs, then blank groups by their labels and identities: never by
   // a load-local label.
@@ -200,9 +207,10 @@ export default function describeShapes(
     const group = graph.findObjects(shape.term, `${SH}group`).at(0);
     if (group) groupTerms.set(formatTerm(group), group);
   }
-  const groupIds = new Map(
-    [...groupTerms].map(([key, term]) => [key, groupIdOf(graph, term)]),
-  );
+  const groupIds = new Map<string, string>();
+  for (const [key, term] of groupTerms) {
+    groupIds.set(key, await groupIdOf(graph, term));
+  }
   const described = [...model.values()]
     .map((shape) => describeShape(graph, shape, ids, groupIds))
     .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id));

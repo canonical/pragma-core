@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import compilePath from "./compilePath.js";
 import { SH } from "./constants.js";
+import digestSha256 from "./digestSha256.js";
 import formatTerm from "./formatTerm.js";
 import readList from "./readList.js";
 import type { GraphIndex, ShapeModel, ShapesModel } from "./types.js";
@@ -12,7 +12,8 @@ const byString = (a: string, b: string) => Number(a > b) - Number(a < b);
 
 /**
  * The stable identity of every shape of a model: a named shape's IRI, and
- * for a blank-node shape `urn:ke:shape:<digest>`, a digest of its parents'
+ * for a blank-node shape `urn:ke:shape:<digest>`, the first 32 hexadecimal
+ * digits of a SHA-256 digest of its parents'
  * identities, its path, its targets and its constraints (component and
  * parameters, an RDF list read as its members, a blank node written as
  * `_`), its messages, severity, deactivation and presentation hints, each
@@ -20,11 +21,14 @@ const byString = (a: string, b: string) => Number(a > b) - Number(a < b);
  * order of triples, and changes when what the shape says changes. Blank
  * shapes that say exactly the same thing in the same place share a digest
  * and are numbered; being identical, which is which is not observable.
+ *
+ * @throws When there is a blank-node shape and the platform has no
+ * `crypto.subtle` (see `digestSha256`).
  */
-export default function readShapeIds(
+export default async function readShapeIds(
   graph: GraphIndex,
   model: ShapesModel,
-): Map<string, string> {
+): Promise<Map<string, string>> {
   const parents = new Map<string, string[]>();
   for (const shape of model.values()) {
     for (const child of shape.properties) {
@@ -34,16 +38,25 @@ export default function readShapeIds(
   const spell = (term: Parameters<typeof formatTerm>[0]): string =>
     term.termType === "BlankNode" ? "_" : formatTerm(term);
   const digests = new Map<string, string>();
-  const digestOf = (shape: ShapeModel, seen: string[]): string => {
+  // A digest is kept once computed, as a shape is reached both by itself and
+  // as the parent of others.
+  const digestOf = async (
+    shape: ShapeModel,
+    seen: string[],
+  ): Promise<string> => {
     const known = digests.get(shape.key);
     if (known) return known;
     if (shape.term.termType === "NamedNode") return shape.term.value;
-    const parentIds = (parents.get(shape.key) ?? [])
-      .filter((key) => !seen.includes(key))
-      .map((key) =>
-        digestOf(model.get(key) as ShapeModel, [...seen, shape.key]),
-      )
-      .sort(byString);
+    const parentIds: string[] = [];
+    const unseen = (parents.get(shape.key) ?? []).filter(
+      (key) => !seen.includes(key),
+    );
+    for (const key of unseen) {
+      parentIds.push(
+        await digestOf(model.get(key) as ShapeModel, [...seen, shape.key]),
+      );
+    }
+    parentIds.sort(byString);
     const constraints = shape.constraints
       .map((constraint) =>
         [
@@ -96,8 +109,8 @@ export default function readShapeIds(
             .join(" ")}`,
       )
       .join("\u0003");
-    const digest = createHash("sha256")
-      .update(
+    const digest = (
+      await digestSha256(
         [
           parentIds.join(" "),
           shape.path ? compilePath(shape.path) : "",
@@ -106,8 +119,7 @@ export default function readShapeIds(
           said,
         ].join("\u0000"),
       )
-      .digest("hex")
-      .slice(0, 32);
+    ).slice(0, 32);
     const id = `${SHAPE_ID}${digest}`;
     digests.set(shape.key, id);
     return id;
@@ -115,7 +127,7 @@ export default function readShapeIds(
   const ids = new Map<string, string>();
   const repeats = new Map<string, number>();
   for (const key of [...model.keys()].sort(byString)) {
-    const id = digestOf(model.get(key) as ShapeModel, []);
+    const id = await digestOf(model.get(key) as ShapeModel, []);
     const repeat = repeats.get(id) ?? 0;
     repeats.set(id, repeat + 1);
     ids.set(key, repeat === 0 ? id : `${id}-${repeat}`);

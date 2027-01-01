@@ -29,9 +29,10 @@ import freezeDeep from "./freezeDeep.js";
 import {
   createReportTriples,
   describeShapes,
+  gatherReport,
   mintResultIds,
+  runValidation,
   VALIDATION_GRAPH,
-  validateGraph,
 } from "./shacl/index.js";
 import type { SelectRunner } from "./shacl/types.js";
 import type {
@@ -444,9 +445,12 @@ function toTerm(term: OxTerm): Term {
 // No validation run ever sees the report. The recorded run, at creation,
 // validates a graph that holds no report yet. A run by hand,
 // store.validate(), takes the report's quads out and puts the same quads
-// back around the validation, which is synchronous: no other code, and so
-// no query, runs between the two, so nothing can observe the missing
-// report. Serializing leaves the report out the same way. The engine only
+// back around the reads and the queries of the validation, which are
+// synchronous: no other code, and so no query, runs between the two, so
+// nothing can observe the missing report. The report of the run is
+// gathered from the rows once the quads are back: the identities of its
+// shapes are digests, which are awaited, and nothing is awaited while the
+// report is out. Serializing leaves the report out the same way. The engine only
 // ever removes triples it wrote in the validation graph, and a source may
 // not load into it.
 // ---------------------------------------------------------------------------
@@ -665,8 +669,10 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
     // apply to consumer queries, not to compiled shapes.
     const data = createSelectRunner(this.#graph("validate()"));
     if (!options.shapes) {
-      // validateGraph is synchronous, so no query can see the report missing.
-      return this.#report.without(() => validateGraph(data, data, options));
+      // runValidation is synchronous, so no query can see the report missing.
+      return gatherReport(
+        this.#report.without(() => runValidation(data, data, options)),
+      );
     }
     const shapesStore = new this.#oxigraph.Store();
     try {
@@ -675,7 +681,11 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
         loadSource(shapesStore, this.#oxigraph.namedNode, source);
       }
       const shapes = createSelectRunner(shapesStore);
-      return this.#report.without(() => validateGraph(data, shapes, options));
+      // The run holds everything it read of the shapes, so their store is
+      // released while the report is gathered.
+      return gatherReport(
+        this.#report.without(() => runValidation(data, shapes, options)),
+      );
     } finally {
       release(shapesStore);
     }
@@ -710,8 +720,9 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
 /**
  * Validate a loaded graph against its own shapes, write the run into the
  * validation graph, and return it frozen. A run that cannot complete (an
- * ill-formed or recursive shape) is recorded as a failed run, never thrown:
- * the store serves its data whatever the validation says.
+ * ill-formed or recursive shape, or a platform without `crypto.subtle` to
+ * compute an identity with) is recorded as a failed run, never thrown: the
+ * store serves its data whatever the validation says.
  *
  * It runs once, when everything is loaded: the graph holds no report yet,
  * so the run never reads one.
@@ -719,14 +730,16 @@ class KeStore<V extends StoreValidation> implements StoreMembers {
  * @note Impure — writes the validation graph, the one place a query reads
  * the run as RDF.
  */
-function recordValidation(
+async function recordValidation(
   oxStore: OxStore,
   report: ReportGraph,
-): ValidationReport {
+): Promise<ValidationReport> {
   const select = createSelectRunner(oxStore);
   let run: ValidationReport;
   try {
-    run = validateGraph(select, select);
+    run = await mintResultIds(
+      await gatherReport(runValidation(select, select)),
+    );
   } catch (error) {
     run = {
       conforms: false,
@@ -735,7 +748,7 @@ function recordValidation(
       error: (error as Error).message,
     };
   }
-  const recorded = freezeDeep(mintResultIds(run));
+  const recorded = freezeDeep(run);
   report.write(recorded);
   return recorded;
 }
@@ -899,6 +912,6 @@ export default async function createStore(config: StoreConfig): Promise<Store> {
   }
   return new KeStore(parts, {
     validationMode,
-    validation: recordValidation(oxStore, report),
+    validation: await recordValidation(oxStore, report),
   });
 }

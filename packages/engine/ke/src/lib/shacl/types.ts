@@ -285,6 +285,22 @@ export interface CompiledQuery {
   kind: "core" | "sparql" | "failure";
 }
 
+/** A validation whose queries have run and whose report is not gathered yet. */
+export interface ValidationRun {
+  /** The shapes graph the shapes were read from. */
+  graph: GraphIndex;
+  /** The shapes that were validated. */
+  model: ShapesModel;
+  /** The profile the shapes were read under. */
+  profile: ShaclProfile;
+  /** The disallowed severities the caller named, copied; undefined when it named none. */
+  conformanceDisallows: string[] | undefined;
+  /** Whether a severity makes the graph non-conforming. */
+  disallowed: (severity: string) => boolean;
+  /** Each compiled query with the rows the data gave it, in the order they ran. */
+  answers: { compiled: CompiledQuery; rows: TermBinding[] }[];
+}
+
 /** Options of a compilation. */
 export interface CompileOptions {
   /** Whether a severity makes a node non-conforming. */

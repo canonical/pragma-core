@@ -618,7 +618,7 @@ ex:g a sh:PropertyGroup ; sh:order 1 .`,
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
-  it("refuses, naming the shape, when the store cannot describe its shapes", async () => {
+  it("refuses, giving the reason, when the store cannot describe its shapes", async () => {
     for (const failure of [new Error("recursive"), "plain"]) {
       const { output, diagnostics } = await extract({
         ...fromQuery(router([]), PREFIXES),
@@ -631,7 +631,7 @@ ex:g a sh:PropertyGroup ; sh:order 1 .`,
         expect.objectContaining({
           severity: "error",
           code: "E001",
-          message: `Q7 shapes: ${failure instanceof Error ? failure.message : failure} — the schema is not built from a partial reading of the shapes; fix the shape`,
+          message: `Q7 shapes: ${failure instanceof Error ? failure.message : failure} — the schema is not built from a partial reading of the shapes`,
         }),
       );
     }

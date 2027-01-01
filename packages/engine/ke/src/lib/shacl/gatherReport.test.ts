@@ -13,7 +13,7 @@ async function validateApart(data: string, shapes: string) {
   });
 }
 
-describe("validateGraph", () => {
+describe("gatherReport", () => {
   it("returns a conforming report for a graph without shapes", async () => {
     expect(await validateTurtle("ex:a ex:p 1 .")).toEqual({
       conforms: true,
@@ -145,6 +145,25 @@ describe("validateGraph", () => {
       ex:s sh:targetNode ex:a ; sh:node ex:n .
       ex:n sh:sparql [ sh:select "SELECT $this ?failure WHERE { BIND(false AS ?failure) }" ] .`);
     expect(report.conforms).toBe(false);
+  });
+
+  it("reports the disallowed severities the run was started with", async () => {
+    const store = await createStore({
+      sources: [
+        {
+          content: `${SHACL_PREFIXES}
+            ex:s sh:targetNode ex:a ; sh:severity sh:Warning ; sh:nodeKind sh:Literal .`,
+        },
+      ],
+    });
+    const violation = "http://www.w3.org/ns/shacl#Violation";
+    const conformanceDisallows = [violation];
+    const pending = store.validate({ conformanceDisallows });
+    conformanceDisallows.push("http://www.w3.org/ns/shacl#Warning");
+    expect(await pending).toMatchObject({
+      conforms: true,
+      conformanceDisallows: [violation],
+    });
   });
 
   it("orders results by focus node, path, component and value", async () => {

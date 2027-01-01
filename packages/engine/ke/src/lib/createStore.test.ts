@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import createTestStore from "../testing/createTestStore.js";
 import {
   MINIMAL_TTL,
@@ -1054,6 +1054,54 @@ ex:S sh:targetClass ex:C ;
   }, 60_000);
 });
 
+describe("On a platform without crypto.subtle", () => {
+  // A browser page outside a secure context: Web Crypto is there, and its
+  // digests are not.
+  const { crypto } = globalThis;
+  const MISSING = "the platform has no crypto.subtle";
+  const NAMED = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:S a sh:NodeShape ; sh:targetNode ex:a ; sh:nodeKind sh:Literal .`;
+  const BLANK = `
+@prefix ex: <http://example.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+ex:S a sh:NodeShape ; sh:targetNode ex:a ;
+  sh:property [ sh:path ex:p ; sh:minCount 1 ] .`;
+
+  beforeEach(() => {
+    vi.stubGlobal("crypto", {
+      getRandomValues: (array: Uint8Array) => crypto.getRandomValues(array),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["a result", NAMED],
+    ["a blank shape", BLANK],
+  ])(
+    "records a failed run when the id of %s cannot be computed",
+    async (_what, content) => {
+      const store = await createStore({
+        sources: [{ content }],
+        validation: "report",
+      });
+      expect(store.validation).toMatchObject({ conforms: false, results: [] });
+      expect(store.validation?.error).toContain(MISSING);
+      expect(store.size).toBeGreaterThan(0);
+    },
+  );
+
+  it("rejects a run by hand and a description that need the id of a blank shape", async () => {
+    const store = await createStore({ sources: [{ content: BLANK }] });
+    await expect(store.validate()).rejects.toThrow(MISSING);
+    await expect(store.describeShapes()).rejects.toThrow(MISSING);
+  });
+});
+
 describe("No validation run reads the report", () => {
   const TTL = `
 @prefix ex: <http://example.org/> .
@@ -1085,6 +1133,9 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     const byHand = key((await store.validate()).results);
     expect(byHand).toEqual(recorded);
     expect(key((await store.validate()).results)).toEqual(recorded);
+    // Shapes given apart do not read it either.
+    const apart = await store.validate({ shapes: [{ content: TTL }] });
+    expect(key(apart.results)).toEqual(recorded);
     expect(
       key((await store.validate({ focus: ["http://example.org/a"] })).results),
     ).toEqual(recorded.filter((focus) => focus === "http://example.org/a"));
@@ -1100,6 +1151,28 @@ ex:V a sh:NodeShape ; sh:targetNode ex:a ; sh:sparql [ sh:select """
     await store.validate();
     expect(expectSelect(await store.query(count)).bindings).toEqual(before);
   });
+
+  it.each([
+    ["the store's own shapes", {}],
+    ["shapes given apart", { shapes: [{ content: TTL }] }],
+  ])(
+    "serves the whole report while a run by hand with %s is pending",
+    async (_what, options) => {
+      const store = await createStore({
+        sources: [{ content: TTL }],
+        validation: "report",
+      });
+      const size = store.size;
+      const count = sparql`SELECT (COUNT(*) AS ?n) WHERE { GRAPH <urn:ke:validation> { ?s ?p ?o } }`;
+      const before = expectSelect(await store.query(count)).bindings;
+      // The run is started and not awaited: what follows runs while the
+      // identities of its shapes are still being computed.
+      const pending = store.validate(options);
+      expect(store.size).toBe(size);
+      expect(expectSelect(await store.query(count)).bindings).toEqual(before);
+      expect((await pending).results.length).toBeGreaterThan(0);
+    },
+  );
 
   it("keeps the report out of a run restricted to focus nodes", async () => {
     // ex:W flags ex:a, so the report holds a result whose focus is ex:a.
