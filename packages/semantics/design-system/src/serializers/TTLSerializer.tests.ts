@@ -1,3 +1,4 @@
+import { DataFactory, Parser, type Quad } from "n3";
 import { describe, expect, it } from "vitest";
 import { NAMESPACES, PREDICATES } from "../constants.js";
 import { GraphStore, PrefixMap } from "../graph/index.js";
@@ -6,6 +7,7 @@ import serializeToTurtle from "./TTLSerializer.js";
 const buttonUri = `${NAMESPACES.ds}button`;
 const globalUri = `${NAMESPACES.ds}global`;
 const componentType = `${NAMESPACES.ds}Component`;
+const hasPart = DataFactory.namedNode(`${NAMESPACES.ds}hasPart`);
 
 function createPrefixMap(): PrefixMap {
   const prefixes = new PrefixMap();
@@ -170,5 +172,126 @@ describe("serializeToTurtle: literals survive inlining", () => {
       .filter((q) => q.object.termType === "Literal")
       .map((q) => q.object.value);
     expect(literals).toContain(nasty);
+  });
+});
+
+describe("serializeToTurtle: the output has the data of the store", () => {
+  /** Quads as text, without the labels of blank nodes, which can change. */
+  const toLines = (quads: Quad[]) =>
+    quads
+      .map(({ subject, predicate, object }) =>
+        [subject, predicate, object]
+          .map((term) => (term.termType === "BlankNode" ? "_:" : term.value))
+          .join(" "),
+      )
+      .sort();
+
+  async function expectRoundTrip(
+    store: GraphStore,
+    prefixes: PrefixMap = createPrefixMap(),
+  ): Promise<string> {
+    const ttl = await serializeToTurtle(store, { prefixes });
+    expect(toLines(new Parser().parse(ttl))).toEqual(toLines(store.getQuads()));
+    return ttl;
+  }
+
+  it("shortens an IRI with dots in its name", async () => {
+    const store = new GraphStore();
+    store.addQuad(
+      `${NAMESPACES.ds}global.component.button`,
+      PREDICATES.tier,
+      globalUri,
+    );
+
+    const ttl = await expectRoundTrip(store);
+
+    expect(ttl).toContain("ds:global.component.button ds:tier ds:global.");
+  });
+
+  it("keeps an IRI in full when its name is not valid after a prefix", async () => {
+    const names = ["global.component/button", "button.", "a,b", "-button", "é"];
+    const store = new GraphStore();
+    for (const name of names) {
+      store.addLiteral(`${NAMESPACES.ds}${name}`, PREDICATES.name, name);
+    }
+
+    const ttl = await expectRoundTrip(store);
+
+    for (const name of names) {
+      expect(ttl).toContain(`<${NAMESPACES.ds}${name}>`);
+    }
+  });
+
+  it("does not change a namespace that starts with another one", async () => {
+    const prefixes = createPrefixMap();
+    prefixes.add("data", `${NAMESPACES.ds}data/`);
+    const store = new GraphStore();
+    store.addQuad(
+      `${NAMESPACES.ds}data/button.small`,
+      PREDICATES.type,
+      componentType,
+    );
+
+    const ttl = await expectRoundTrip(store, prefixes);
+
+    expect(ttl).toContain(`@prefix data: <${NAMESPACES.ds}data/>.`);
+    expect(ttl).toContain("data:button.small a ds:Component");
+  });
+
+  it("does not shorten an IRI inside a literal", async () => {
+    const store = new GraphStore();
+    store.addLiteral(
+      buttonUri,
+      PREDICATES.summary,
+      `see <${NAMESPACES.ds}docs> for more`,
+    );
+
+    await expectRoundTrip(store);
+  });
+
+  it("keeps a blank node that nothing points to", async () => {
+    const store = new GraphStore();
+    store.addQuad(buttonUri, PREDICATES.type, componentType);
+    store.addLiteralFromBlankNode(
+      store.createBlankNode(),
+      PREDICATES.name,
+      "alone",
+    );
+
+    await expectRoundTrip(store);
+  });
+
+  it("does not duplicate a blank node that two subjects point to", async () => {
+    const store = new GraphStore();
+    const shared = store.createBlankNode();
+    store.addBlankNodeQuad(buttonUri, `${NAMESPACES.ds}hasProperty`, shared);
+    store.addBlankNodeQuad(globalUri, `${NAMESPACES.ds}hasProperty`, shared);
+    store.addLiteralFromBlankNode(shared, PREDICATES.name, "shared");
+
+    await expectRoundTrip(store);
+  });
+
+  it("writes nested blank nodes inline", async () => {
+    const store = new GraphStore();
+    const outer = store.createBlankNode();
+    const inner = store.createBlankNode();
+    store.addBlankNodeQuad(buttonUri, `${NAMESPACES.ds}hasProperty`, outer);
+    store.addLiteralFromBlankNode(outer, PREDICATES.name, "outer");
+    store.getN3Store().addQuad(outer, hasPart, inner);
+    store.addLiteralFromBlankNode(inner, PREDICATES.name, "inner");
+
+    const ttl = await expectRoundTrip(store);
+
+    expect(ttl).not.toContain("_:");
+  });
+
+  it("keeps blank nodes that point to each other", async () => {
+    const store = new GraphStore();
+    const first = store.createBlankNode();
+    const second = store.createBlankNode();
+    store.getN3Store().addQuad(first, hasPart, second);
+    store.getN3Store().addQuad(second, hasPart, first);
+
+    await expectRoundTrip(store);
   });
 });
